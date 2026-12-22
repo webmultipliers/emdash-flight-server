@@ -109,20 +109,82 @@ A slot that takes only banners keeps its tallest banner's height until the answe
 
 **Reports** follow each placement from request to click, so a slot that asks and stays empty is easy to find.
 
+### When a slot stays empty
+
+If Test a request shows an ad and the page doesn't, check these:
+
+- **The domain.** The page's address has to be one of the site's domains. `example.com` covers `www.example.com` too, but no other subdomain. A port counts, so a local page needs `localhost:3000` on the list. A page on another domain gets no ads, and the script doesn't say why.
+- **The script's age.** Browsers keep it for up to five minutes, so a new placement can take that long to appear.
+- **The size.** A banner needs a slot at least as wide as it is.
+- **An ad blocker.** Try a window without one.
+
 ## Without the script
 
-The script uses two addresses, and another client on one of the site's domains can too. Both take JSON as `text/plain`, and need the site's `Origin`.
+The script uses these addresses, and another client can too. Send JSON as `text/plain`, in a `POST` of at most 20,000 characters, with an `Origin` header that names one of the site's domains.
+
+### Ask for ads
 
 ```json
 POST /v1/decide
-{ "v": 1, "site": "example-magazine", "device": "phone", "placements": [ { "id": "article-sidebar", "keys": [ "/blog/*", "topic:cooking" ], "sizes": [ "300x250" ] } ] }
+{
+	"v": 1,
+	"site": "example-magazine",
+	"device": "phone",
+	"placements": [ { "id": "article-sidebar", "keys": [ "/blog/*", "topic:cooking" ], "sizes": [ "300x250" ] } ],
+	"shown": []
+}
 ```
 
-The answer lists the placements in the order asked. One with `fields` has an ad and a `token`. Send the token back as things happen:
+| Field | What it is |
+| --- | --- |
+| `v` | Always `1` |
+| `site` | The site's key |
+| `device` | `phone`, `tablet` or `desktop`. Without it, flights for some devices only are left out |
+| `placements` | 1 to 20 slots |
+| `placements[].id` | The placement's key |
+| `placements[].keys` | What the page is: which of the site's listed addresses it is at, and its targeting. At most 40 |
+| `placements[].sizes` | The banner sizes there is room for. Without them, no banner is chosen |
+| `placements[].token` | When asking again about a slot that shows an ad: that ad's token |
+| `shown` | The tokens of ads in the page's other slots, so the same creative isn't chosen twice while there is another |
+
+The answer lists the placements in the order asked:
+
+```json
+{
+	"ok": true,
+	"count": true,
+	"again": 300,
+	"placements": [ { "keep": false, "token": "...", "format": "text", "fields": { "sponsored": "...", "desc": "...", "ctatext": "...", "url": "https://..." } } ]
+}
+```
+
+- `again` is how many seconds later to ask about the shown ads again, each with its `token`.
+- `"keep": true` means the ad in that slot stays. Draw and count nothing new.
+- `"keep": false` without `fields` means the slot is empty.
+- `{ "ok": false }` means the request was refused: it can't be read, the site is unknown or off, the `Origin` isn't one of its domains, or there were too many requests. One network can send 300 a minute.
+
+What `fields` holds depends on `format`:
+
+| Field | `text` | `image` | `banner` | What it is |
+| --- | --- | --- | --- | --- |
+| `sponsored` | yes | yes | yes | The sponsor's name. A banner doesn't show it |
+| `title` | | yes | | The headline |
+| `desc` | yes | yes | | The message. It can be empty in an image ad |
+| `ctatext` | yes | yes | | The link's text |
+| `url` | yes | yes | yes | Where the ad goes |
+| `img`, `alt` | | yes | yes | The picture, at `/v1/image/<img>`, and its description |
+| `icon` | | yes | | The sponsor's square icon, at `/v1/image/<icon>`, or empty |
+| `size` | | | yes | The size to show it in, such as `300x250`. The picture may be twice as large |
+
+Put a label such as "Sponsored" over every ad. The answer doesn't hold the site's label. Write the words as text, never as HTML, and give the link `rel="sponsored"`.
+
+### Count what happened
 
 ```json
 POST /v1/count
 { "v": 1, "token": "...", "events": [ "served", "seen", "click" ] }
 ```
+
+Send every event so far each time. Repeats count once, and the answer is always `{ "ok": true }`, so it says nothing about whether something counted.
 
 Send `served` once the ad is really drawn, within five minutes of the answer. A `seen` or `click` less than a second after it isn't counted; send it again later if it still holds. Everything counts on the day of the answer, in the site's time zone, so an ad served before midnight and clicked after it is one day's.

@@ -39,6 +39,9 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/inspect.ts`       | Test a request: why each flight wins or loses, by the rules a real one runs                     |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
 | `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
+| `src/flight/sites.ts`         | A site as it is read from its row, and whether a page's domain is one of its own                |
+| `src/flight/time.ts`          | Days and clocks in a site's time zone                                                           |
+| `src/flight/sender.ts`        | A sender's address, shortened, for the limits                                                   |
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
@@ -97,8 +100,7 @@ Checks: `pnpm test` (the rules, tokens, limits and records), `pnpm typecheck`, a
 
 Agent skills are in `.agents/skills/`. Load them when working on specific tasks:
 
-- **building-emdash-site** -- Querying content, rendering Portable Text, schema design, seed files, site features (menus, widgets, search, SEO, comments, bylines). Start here.
-- **creating-plugins** -- Building EmDash plugins with hooks, storage, admin UI, API routes, and Portable Text block types.
+- **creating-plugins** -- EmDash plugins: hooks, routes, MCP tools and the admin's Block Kit. Flight's screens and tools are one. Start here.
 - **emdash-cli** -- CLI commands for content management, seeding, type generation, and visual editing flow.
 
 ## Documentation

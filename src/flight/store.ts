@@ -137,12 +137,14 @@ export async function load(db: D1Database): Promise<Records> {
 export interface Change {
 	at: number;
 	actor: string;
+	/** How it was made: on a screen, or by a tool. */
+	via: Actor["via"];
 	what: string;
 }
 
 /** The latest changes to one record. */
 export async function history(db: D1Database, table: Table, id: number): Promise<Change[]> {
-	const { results } = await db.prepare("SELECT at, actor, what FROM changes WHERE record = ? AND record_id = ? ORDER BY id DESC LIMIT 20").bind(ONE[table], id).all<Change>();
+	const { results } = await db.prepare("SELECT at, actor, via, what FROM changes WHERE record = ? AND record_id = ? ORDER BY id DESC LIMIT 20").bind(ONE[table], id).all<Change>();
 	return results;
 }
 
@@ -207,6 +209,14 @@ function share(values: Values): number {
 	return value;
 }
 
+function price(values: Values): { amount: number | null; currency: string } {
+	const currency = text(values, "currency").toUpperCase() || "USD";
+	const typed = text(values, "amount");
+	const amount = typed === "" ? null : toUnits(typed, currency);
+	if (typed !== "" && amount === null) throw new Problem("Write the amount as a number, such as 750.00, and the currency as its three letters, such as USD.");
+	return { amount, currency };
+}
+
 function goal(values: Values): number {
 	const value = Number(values.goal ?? 0);
 	if (!Number.isInteger(value) || value < 0) throw new Problem("The goal must be a whole number, or empty for none.");
@@ -223,7 +233,7 @@ function several(values: Values, name: string, known: (one: string) => boolean):
 }
 
 /** A record as its form would send it, so a form or a tool can send only what changes. */
-function typed(table: Table, record: Records[Table][number]): Values {
+export function typed(table: Table, record: Records[Table][number]): Values {
 	const values: Values = Object.fromEntries(Object.entries(record).map(([name, value]) => [name, value === null ? "" : String(value)]));
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
@@ -294,10 +304,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!(status in STATUSES)) throw new Problem("Choose the order’s status.");
 		if (!(payment in PAYMENTS)) throw new Problem("That payment state isn’t known.");
 		if (due !== "" && !isDay(due)) throw new Problem("The payment date isn’t a date.");
-		const currency = text(values, "currency").toUpperCase() || "USD";
-		const typed = text(values, "amount");
-		const amount = typed === "" ? null : toUnits(typed, currency);
-		if (typed !== "" && amount === null) throw new Problem("Write the amount as a number, such as 750.00, and the currency as its three letters, such as USD.");
+		const { amount, currency } = price(values);
 		const reference = text(values, "reference");
 		if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as an invoice number, not a link.");
 		return { sponsor_id: sponsor, name: text(values, "name"), kind, status, ...term(values), amount, currency, payment, due, reference };
@@ -313,7 +320,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 	},
 };
 
-function rules(values: Values): Row {
+function rules(values: Values): { pages: string; except_pages: string; devices: string } {
 	const [pages, except] = ["pages", "except_pages"].map((name) => several(values, name, isPageKey));
 	const both = parts(pages).find((key) => parts(except).includes(key));
 	if (both) throw new Problem(`“${both}” is both chosen and left out.`);
@@ -417,38 +424,64 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 /**
  * Book one message in one or more placements, on any of the sites: a sponsor,
  * its message, an order and one flight for each placement, all or nothing. A
- * sponsor with that name is used again.
+ * sponsor with that name is used again, and so is a creative named by its ID.
+ *
+ * A booking can have a name of its own. Asked for twice, it is made once.
  */
-export async function book(db: D1Database, values: Values, actor: Actor, now: number): Promise<number> {
+export async function book(db: D1Database, values: Values, actor: Actor, now: number, status: "authorized" | "draft" = "authorized"): Promise<{ id: number; again: boolean }> {
 	const all = await load(db);
-	const sponsor = text(values, "sponsored");
+	const name = text(values, "booking");
+	const find = (booking: string) => db.prepare("SELECT order_id AS id FROM bookings WHERE name = ?").bind(booking).first<{ id: number }>();
+	const made = name === "" ? null : await find(name);
+	if (made) return { id: made.id, again: true };
+
+	const creative = values.creative_id === undefined ? null : chosen(all.creatives, values, "creative_id", "a creative");
+	const sponsor = creative ? (all.sponsors.find((one) => one.id === creative.sponsor_id)?.name ?? "") : text(values, "sponsored");
 	if (sponsor === "") throw new Problem("The booking needs a sponsor.");
 	const kind = text(values, "kind");
 	if (!(kind in KINDS)) throw new Problem("Choose the kind of order.");
 	const { starts, ends } = term(values);
-	const [part, tier] = [share(values), kind === "house" ? "house" : "paid"];
+	const { amount, currency } = price(values);
+	const [part, count, aimed, tier] = [share(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];
 	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
 	const placements = all.placements.filter((one) => ids.has(one.id));
-	if (placements.length === 0) throw new Problem("Choose at least one placement.");
+	if (placements.length === 0 || placements.length < ids.size) throw new Problem("Choose at least one placement.");
 
+	const named = name || crypto.randomUUID();
 	const ORDER = "(SELECT MAX(id) FROM orders)";
-	const results = await db.batch([
-		db.prepare("INSERT INTO sponsors (name) VALUES (?) ON CONFLICT DO NOTHING").bind(sponsor),
-		db
-			.prepare("INSERT INTO creatives (sponsor_id, format, sponsored, desc, ctatext, url) SELECT id, 'text', ?, ?, ?, ? FROM sponsors WHERE name = ?")
-			.bind(sponsor, text(values, "desc"), text(values, "ctatext"), text(values, "url"), sponsor),
-		db.prepare("INSERT INTO orders (sponsor_id, kind, status, starts, ends) SELECT id, ?, 'authorized', ?, ? FROM sponsors WHERE name = ?").bind(kind, starts, ends, sponsor),
-		...placements.map(({ id }) =>
+	const SPONSOR = "(SELECT id FROM sponsors WHERE name = ?)";
+	try {
+		await db.batch([
+			db.prepare("INSERT INTO sponsors (name) VALUES (?) ON CONFLICT DO NOTHING").bind(sponsor),
+			...(creative
+				? []
+				: [
+						db
+							.prepare(`INSERT INTO creatives (sponsor_id, format, sponsored, desc, ctatext, url) VALUES (${SPONSOR}, 'text', ?, ?, ?, ?)`)
+							.bind(sponsor, sponsor, text(values, "desc"), text(values, "ctatext"), text(values, "url")),
+					]),
 			db
-				.prepare(
-					`INSERT INTO flights (order_id, creative_id, placement_id, tier, share, starts, ends)
-					VALUES (${ORDER}, (SELECT MAX(id) FROM creatives), ?, ?, ?, ?, ?)`,
-				)
-				.bind(id, tier, part, starts, ends),
-		),
-		db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, 'Booked')`).bind(now, actor.name, actor.via),
-	]);
-	return results[2].meta.last_row_id;
+				.prepare(`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?)`)
+				.bind(sponsor, text(values, "name"), kind, status, starts, ends, amount, currency),
+			...placements.map(({ id }) =>
+				db
+					.prepare(
+						`INSERT INTO flights (order_id, creative_id, placement_id, tier, share, goal, starts, ends, pages, except_pages, devices)
+						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					)
+					.bind(creative?.id ?? null, id, tier, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices),
+			),
+			db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`).bind(now, actor.name, actor.via, status === "draft" ? "Booked as a draft" : "Booked"),
+			// Last, so its ID is this order's. A name already there undoes it all.
+			db.prepare(`INSERT INTO bookings (name, order_id) VALUES (?, ${ORDER})`).bind(named),
+		]);
+	} catch (error) {
+		// Two asked at the same moment. The other one made it.
+		const theirs = name !== "" && String(error).includes("UNIQUE") ? await find(name) : null;
+		if (theirs) return { id: theirs.id, again: true };
+		throw error;
+	}
+	return { id: (await find(named))?.id as number, again: false };
 }
 
 /** Pause an order everywhere it runs, or let it run again. */

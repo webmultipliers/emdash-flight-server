@@ -15,8 +15,13 @@ Sign in at `/_emdash/admin`. The menu lists:
 - **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, and the pages and targeting its flights can be for.
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.
+- **Claude**: how to let Claude run the ad server with you.
 
 [docs/implementation.md](docs/implementation.md) is the guide for the website's side: slots, targeting, the JavaScript API and its events.
+
+## With Claude
+
+Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, book, save, pause, delete, and make a preview link. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
 
 ## Local development
 

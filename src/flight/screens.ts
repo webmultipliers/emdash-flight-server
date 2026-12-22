@@ -13,6 +13,7 @@ import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server"
 import { DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, LIMITS, shapeNote, SIZES } from "./creative.ts";
 import { type Reason, TIERS } from "./engine.ts";
 import type { Tested } from "./inspect.ts";
+import type { Image } from "./library.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "./orders.ts";
 import { DEVICES, type Page, parts, writePages } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "./preview.ts";
@@ -21,7 +22,7 @@ import type { Change, Creative, Day, Flight, ONE, Order, Placement, Records, Sta
 import { standing } from "./store.ts";
 import { dayIn } from "./time.ts";
 
-export type View = "overview" | "reports" | "test" | Table;
+export type View = "overview" | "reports" | "test" | "claude" | Table;
 
 /** The pages in the admin's menu, in order. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
@@ -34,6 +35,7 @@ export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "sites", label: "Sites", icon: "globe" },
 	{ view: "test", label: "Test a request", icon: "search" },
 	{ view: "reports", label: "Reports", icon: "chart" },
+	{ view: "claude", label: "Claude", icon: "link" },
 ];
 
 /** What a screen shows: a page, one record on it, or a new one with some fields filled in. */
@@ -55,11 +57,6 @@ export interface Details {
 	tested?: Tested | null;
 	/** The creative's preview token, while its link works. */
 	preview?: string;
-}
-
-export interface Image {
-	key: string;
-	name: string;
 }
 
 const ENDS_SOON = 14;
@@ -384,6 +381,19 @@ function previewing(creative: Creative, all: Records, token: string | undefined,
 	];
 }
 
+/** How Claude is let in: EmDash keeps a plugin's tools off until an administrator approves them. */
+function connecting(server: string): Block[] {
+	return [
+		{ type: "header", text: "Claude" },
+		{ type: "section", text: "Claude can run this ad server with you: find out why an ad isn’t showing, book one, pause a sponsor, or write up last month’s results." },
+		{ type: "section", text: "1. Turn the tools on. On the next page, open Flight with the arrow and switch on Agent access. An update that changes a tool stops them until you switch them off and on again." },
+		{ type: "actions", elements: [{ type: "link", label: "Turn the tools on", appearance: "primary", target: { kind: "external", url: `${server}/_emdash/admin/plugins-manager` } }] },
+		{ type: "section", text: "2. In Claude, open Settings, then Connectors, and add a custom connector with this address. Sign in when it asks, and approve Flight’s tools and the media library." },
+		{ type: "code", language: "jsonc", code: `${server}/_emdash/api/mcp` },
+		{ type: "context", text: "Claude books as a draft, and is told to ask you before anything goes live, stops or is deleted. Every change it makes is in the record’s list of changes, under your name and “through MCP”." },
+	];
+}
+
 const slot = (one: Placement): string => `<div data-flight="${one.key}"></div>`;
 
 /** What goes on the website: the script, a slot for each placement, and what a page can add. */
@@ -510,7 +520,7 @@ function record(view: Table, id: number, all: Records, stood: Stood[], details: 
 		{ type: "section", text: "Changes" },
 		table(
 			[{ key: "at", label: "When", format: "relative_time" }, { key: "what", label: "What" }, { key: "actor", label: "Who" }],
-			details.changes.map((one) => ({ at: new Date(one.at * 1000).toISOString(), what: one.what, actor: one.actor })),
+			details.changes.map((one) => ({ at: new Date(one.at * 1000).toISOString(), what: one.what, actor: one.via === "mcp" ? `${one.actor}, through MCP` : one.actor })),
 			"No changes yet.",
 		),
 		{
@@ -728,6 +738,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
 	if (view === "overview") return overview(all, stood, today);
 	if (view === "test") return testing(all, stood, details.tested);
+	if (view === "claude") return connecting(server);
 	if (view === "reports") return details.report ? reports(all, details.report, server) : [];
 	if (id === "new") {
 		return [

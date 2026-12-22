@@ -4,17 +4,18 @@ import { env } from "cloudflare:workers";
 import type { BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server";
 import { definePlugin } from "emdash";
 
-import { IMAGE_KEY } from "./creative.ts";
 import { inspect } from "./inspect.ts";
+import { images, sized } from "./library.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { readAsked, report } from "./report.ts";
 import type { FlightEnv } from "./router.ts";
-import { type Image, PAGES, type Place, screen, type View } from "./screens.ts";
-import { allows } from "./sites.ts";
+import { PAGES, type Place, screen, type View } from "./screens.ts";
+import { onSites } from "./sites.ts";
 import { type Actor, book, days, history, load, ONE, Problem, remove, save, setPaused, setPreview, type Table, type Values } from "./store.ts";
 import { dayIn } from "./time.ts";
+import { run, TOOLS } from "./tools.ts";
 
-const VERSION = "0.2.0";
+const VERSION = "0.3.0";
 
 const isView = (value: unknown): value is View => PAGES.some((page) => page.view === value);
 const isTable = (value: unknown): value is Table => typeof value === "string" && value in ONE;
@@ -30,33 +31,11 @@ function toPlace(value: unknown): Place {
 
 type Bindings = FlightEnv & { /** EmDash's own database, where the media library is. */ DB: D1Database };
 
-const MOST_IMAGES = 300;
-
-/** The media library's pictures that a website can be sent, newest first. */
-async function images(library: D1Database): Promise<Image[]> {
-	const { results } = await library.prepare("SELECT storage_key AS key, filename AS name FROM media WHERE status = 'ready' AND mime_type LIKE 'image/%' ORDER BY created_at DESC LIMIT ?").bind(MOST_IMAGES).all<Image>();
-	return results.filter((one) => IMAGE_KEY.test(one.key));
-}
-
-/** A creative's fields, with its image's size from the media library. */
-async function sized(library: D1Database, values: Values): Promise<Values> {
-	if (typeof values.img !== "string") return values;
-	const size = await library.prepare("SELECT width AS img_width, height AS img_height FROM media WHERE storage_key = ?").bind(values.img).first<Values>();
-	return { ...values, ...(size ?? { img_width: 0, img_height: 0 }) };
-}
-
 /** A form's words, without its numbers and switches. */
 const typedText = (values: Values): Record<string, string> => Object.fromEntries(Object.entries(values).filter((one): one is [string, string] => typeof one[1] === "string"));
 
 /** What was typed, as a form is filled in again with it. */
 const typedBack = (values: Values): Record<string, string> => Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "boolean" ? String(Number(value)) : String(value ?? "")]));
-
-/** A preview is shown on a page of one of the sites, where the script is. */
-async function previewPage(db: D1Database, address: string | undefined): Promise<void> {
-	const { sites } = await load(db);
-	const url = address && URL.canParse(address) ? new URL(address) : null;
-	if (!url || !["https:", "http:"].includes(url.protocol) || !sites.some((site) => allows(site, url.origin))) throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
-}
 
 interface Outcome {
 	place: Place;
@@ -70,13 +49,13 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 	const { action_id: action } = interaction;
 
 	if (interaction.type === "form_submit") {
-		if (action === "book") return { place: { view: "orders", id: await book(db, interaction.values, actor, now) }, done: "Booked." };
+		if (action === "book") return { place: { view: "orders", id: (await book(db, interaction.values, actor, now)).id }, done: "Booked." };
 		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
 		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
 		const [verb, table, which] = action.split(":");
 		if (verb === "preview") {
 			const { page: address } = typedText(interaction.values);
-			await previewPage(db, address);
+			if (!onSites((await load(db)).sites, address ?? "")) throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
 			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now);
 			return { place: { view: "creatives", id: Number(table), given: { page: address } }, done: "The link is ready to copy." };
 		}
@@ -119,12 +98,29 @@ function same(interaction: BlockInteraction): Place {
 	return { view: "overview" };
 }
 
+/** Each tool is a private route, and the MCP server calls it with who asked. */
+const toolRoutes = Object.fromEntries(
+	Object.keys(TOOLS).map((name) => [
+		`tools/${name}`,
+		{
+			permission: "plugins:manage" as const,
+			methods: ["POST" as const],
+			handler: async (ctx: { input: unknown; user?: { email: string } }) => {
+				const { FLIGHT_DB: db, DB: library } = env as unknown as Bindings;
+				return run(name, { db, library, actor: { name: ctx.user?.email ?? "unknown", via: "mcp" }, now: Math.floor(Date.now() / 1000) }, ctx.input);
+			},
+		},
+	]),
+);
+
 export function createPlugin() {
 	return definePlugin({
 		id: "flight",
 		version: VERSION,
 		admin: { pages: PAGES.map(({ view, label, icon }) => ({ path: `/${view}`, label, icon })), widgets: [{ id: "overview", title: "Flight", size: "full" }] },
+		mcp: { tools: Object.fromEntries(Object.entries(TOOLS).map(([name, { description, input, destructive }]) => [name, { description, input, destructive, route: `tools/${name}` }])) },
 		routes: {
+			...toolRoutes,
 			admin: {
 				permission: "plugins:manage",
 				handler: async (ctx): Promise<BlockResponse> => {

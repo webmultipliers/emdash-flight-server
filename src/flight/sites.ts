@@ -22,6 +22,11 @@ export function toSite(row: SiteRow): Site {
 	return { ...row, domains: JSON.parse(row.domains) as string[], enabled: row.enabled === 1, pages: JSON.parse(row.pages) as Page[] };
 }
 
+/** Whether an address is a page on one of the sites. */
+export function onSites(sites: Site[], address: string): boolean {
+	return /^https?:/i.test(address) && URL.canParse(address) && sites.some((site) => allows(site, new URL(address).origin));
+}
+
 /**
  * Whether a browser's Origin header names one of the site's domains, with or
  * without www. A script

@@ -157,6 +157,8 @@ export const MIGRATIONS: string[][] = [
 			PRIMARY KEY (day, placement_id)
 		) WITHOUT ROWID`,
 	],
+	// What a tool named each booking it made, so asking again finds the same one.
+	["CREATE TABLE IF NOT EXISTS bookings (name TEXT PRIMARY KEY, order_id INTEGER NOT NULL) WITHOUT ROWID"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

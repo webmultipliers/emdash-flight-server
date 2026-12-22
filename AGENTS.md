@@ -57,6 +57,8 @@ Rules that break things:
 
 - Stored data only grows. A migration adds; it never renames or removes a table or column, so the previous version still runs after a rollback.
 - A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
+- A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
+- A banner counts once its picture has loaded. A `seen` or `click` within a second of the answer isn't counted (`count.ts`).
 - `standing()` in `store.ts` says in words what `decide.ts` does. Change both; `tests/records.test.ts` holds them together.
 - A save refuses only what can't be stored or would break another record. Anything else is saved and named as a problem.
 - What a page is has two sources (`pages.ts`): its address, matched in the browser against the site's list (`matcher()`), and targeting it sets (`topic:cooking`). Only the keys that fit are sent, never the address. Flights store keys, so a site never renames one.

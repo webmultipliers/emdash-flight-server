@@ -17,14 +17,14 @@ export function d1(sqlite: DatabaseSync): D1Database {
 			const after = sqlite.prepare("SELECT total_changes() AS n, last_insert_rowid() AS id").get() as { n: number; id: number };
 			return { results, meta: { changes: after.n - before.n, last_row_id: after.id } };
 		};
-		return { bind: (...bound: SQLInputValue[]) => prepare(text, bound), run, all: async () => run(), first: async () => run().results[0] ?? null };
+		return { bind: (...bound: SQLInputValue[]) => prepare(text, bound), now: run, run: async () => run(), all: async () => run(), first: async () => run().results[0] ?? null };
 	};
 	return {
 		prepare,
-		batch: async (statements: { run: () => unknown }[]) => {
+		batch: async (statements: { now: () => unknown }[]) => {
 			sqlite.exec("BEGIN");
 			try {
-				const results = statements.map((one) => one.run());
+				const results = statements.map((one) => one.now());
 				sqlite.exec("COMMIT");
 				return results;
 			} catch (error) {

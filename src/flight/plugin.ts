@@ -11,7 +11,7 @@ import { readAsked, report } from "./report.ts";
 import type { FlightEnv } from "./router.ts";
 import { PAGES, type Place, screen, type View } from "./screens.ts";
 import { onSites } from "./sites.ts";
-import { type Actor, book, days, history, load, ONE, Problem, remove, save, setPaused, setPreview, type Table, type Values } from "./store.ts";
+import { type Actor, book, days, history, load, ONE, Outdated, Problem, remove, save, setPaused, setPreview, type Table, type Values } from "./store.ts";
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
 
@@ -30,6 +30,12 @@ function toPlace(value: unknown): Place {
 }
 
 type Bindings = FlightEnv & { /** EmDash's own database, where the media library is. */ DB: D1Database };
+
+/** The newest change there was when a form was drawn: its block's ID ends with it (screens.ts). */
+const drawnAt = (block: string | undefined): number | undefined => {
+	const found = /-(\d+)$/.exec(block ?? "");
+	return found ? Number(found[1]) : undefined;
+};
 
 /** A form's words, without its numbers and switches. */
 const typedText = (values: Values): Record<string, string> => Object.fromEntries(Object.entries(values).filter((one): one is [string, string] => typeof one[1] === "string"));
@@ -61,7 +67,7 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 		}
 		if (verb !== "save" || !isTable(table)) return { place: page };
 		const values = table === "creatives" ? await sized(library, interaction.values) : interaction.values;
-		const id = await save(db, table, which === "new" ? null : Number(which), values, actor, now);
+		const id = await save(db, table, which === "new" ? null : Number(which), values, actor, now, drawnAt(interaction.block_id));
 		return { place: { view: table, id }, done: which === "new" ? "Added." : "Saved." };
 	}
 
@@ -137,6 +143,8 @@ export function createPlugin() {
 					} catch (error) {
 						if (!(error instanceof Problem)) throw error;
 						place = same(interaction);
+						// What was typed goes: saved again, it would undo the change it missed.
+						if (error instanceof Outdated) place = { view: place.view, id: place.id };
 						toast = { type: "error", message: error.message };
 					}
 

@@ -275,9 +275,9 @@
 		return ad;
 	}
 
-	/** A picture in its own size, or narrower where there is less room. */
+	/** A picture in its own size, or narrower where there is less room. draw() waits for it. */
 	function bannerAd( { img, alt, size }, link ) {
-		const image = picture( img, alt, () => link.closest( '.box' ).remove() );
+		const image = picture( img, alt, () => {} );
 		[ image.width, image.height ] = size.split( 'x' ).map( Number );
 		link.append( image );
 		return link;
@@ -323,9 +323,25 @@
 		element.append( message );
 		element.hidden = false;
 		showings.set( element, showing );
-		count( showing, 'served' );
-		tell( element, 'render', about );
-		watch( showing );
+		const drawn = () => {
+			count( showing, 'served' );
+			tell( element, 'render', about );
+			watch( showing );
+		};
+		if ( format !== 'banner' ) {
+			drawn();
+			return showing;
+		}
+		// A banner is only its picture: until that is here, nothing was shown. It may be gone again by then.
+		const still = () => showings.get( element ) === showing;
+		const image = link.querySelector( 'img' );
+		image.addEventListener( 'load', () => still() && drawn(), { once: true } );
+		image.addEventListener( 'error', () => {
+			if ( still() ) {
+				takeDown( element );
+				close( element );
+			}
+		}, { once: true } );
 		return showing;
 	}
 
@@ -334,6 +350,12 @@
 		showing?.unwatch();
 		showing?.message.remove();
 		showings.delete( element );
+	}
+
+	/** Hide a slot that has nothing to show. */
+	function close( element ) {
+		element.hidden = true;
+		tell( element, 'empty', {} );
 	}
 
 	/** Put an answer on the page. */
@@ -352,8 +374,7 @@
 			if ( one?.fields && Object.hasOwn( DRAWN, one.format ) && /^https?:\/\//i.test( one.fields.url ) ) {
 				draw( element, one ).due = due;
 			} else {
-				element.hidden = true;
-				tell( element, 'empty', {} );
+				close( element );
 			}
 		} );
 		clearTimeout( timer );

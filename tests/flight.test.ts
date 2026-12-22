@@ -1,15 +1,18 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { read as readCount } from "../src/flight/count.ts";
-import { creativeProblems, isWebAddress } from "../src/flight/creative.ts";
+import { creativeProblems, isWebAddress, type TextAd } from "../src/flight/creative.ts";
 import { read as readDecide } from "../src/flight/decide.ts";
 import { type Candidate, draw, explain, pick } from "../src/flight/engine.ts";
+import { MIGRATIONS } from "../src/flight/schema.ts";
 import { shorten } from "../src/flight/sender.ts";
 import { allows, type Site } from "../src/flight/sites.ts";
 import { dayIn, isDay, leftToday } from "../src/flight/time.ts";
 import { issue, open } from "../src/flight/tokens.ts";
+import { TRIAL } from "../src/flight/trial.ts";
 
 const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({ id, creative: 100 + id, tier: "paid", share: 1, starts: "2027-01-01", ends: "", problems: [], ...more });
 
@@ -112,4 +115,26 @@ test("a message's problems are named", () => {
 	assert.deepEqual(creativeProblems(good), []);
 	assert.equal(creativeProblems({ ...good, desc: "x".repeat(141), url: "javascript:alert(1)" }).length, 2);
 	assert.equal(isWebAddress("https://user:pass@example.com/"), false);
+});
+
+test("the proof's records are added once, around any made by hand", () => {
+	const db = new DatabaseSync(":memory:");
+	const run = (statements: string[]) => statements.forEach((one) => db.exec(one));
+	run(MIGRATIONS[0]);
+	db.exec(`INSERT INTO sites (key, name, domains, time_zone) VALUES ('freewp', 'By hand', '["freewp.com"]', 'America/New_York')`);
+	run(TRIAL);
+	run(TRIAL);
+
+	assert.deepEqual(
+		db.prepare("SELECT s.name AS site, p.key, p.selector, p.position, f.order_id, f.tier FROM flights f JOIN placements p ON p.id = f.placement_id JOIN sites s ON s.id = p.site_id ORDER BY s.id").all().map((row) => ({ ...row })),
+		[
+			{ site: "By hand", key: "sponsors-page", selector: "", position: "", order_id: 1, tier: "house" },
+			{ site: "Flight server", key: "home-page", selector: ".intro", position: "afterend", order_id: 1, tier: "house" },
+		],
+	);
+	for (const table of ["sponsors", "creatives", "orders", "changes"]) {
+		assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n, 1, table);
+	}
+	const ad = db.prepare("SELECT sponsored, desc, ctatext, url FROM creatives").get() as unknown as TextAd;
+	assert.deepEqual(creativeProblems(ad), []);
 });

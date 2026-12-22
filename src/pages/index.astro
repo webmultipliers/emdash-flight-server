@@ -166,7 +166,20 @@ const gridPostsWithTags = gridPosts.map((post) => ({
 			</>
 		)
 	}
+	{/* Flight on its own home page. The "home-page" placement goes in after .intro. */}
+	<script is:inline async src="/flight-server/flight.js"></script>
 </Base>
+
+<style is:global>
+	[data-flight="home-page"] {
+		width: var(--frame-width);
+		margin-inline: auto;
+		padding: var(--spacing-6) var(--frame-padding);
+		--flight-border: 0;
+		--flight-background: var(--color-surface);
+		--flight-label-color: var(--color-muted);
+	}
+</style>
 
 <style>
 	.home-intro {

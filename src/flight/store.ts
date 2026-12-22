@@ -1,6 +1,8 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
-import { creativeProblems, type TextAd } from "./creative.ts";
+import { creativeProblems, isWebAddress, type TextAd } from "./creative.ts";
+import { TIERS } from "./engine.ts";
+import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { ready } from "./schema.ts";
 import { KEY, type Site, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, isDay, isTimeZone } from "./time.ts";
@@ -13,14 +15,139 @@ export interface Actor {
 	via: "screen" | "mcp";
 }
 
-const POSITIONS = ["beforebegin", "afterbegin", "beforeend", "afterend"];
+export type Table = "sites" | "placements" | "sponsors" | "creatives" | "orders" | "flights";
 
-function logged(db: D1Database, actor: Actor, now: number, record: string, id: string, what: string): D1PreparedStatement {
-	// The ID is one of the fixed expressions below, never anything typed.
-	return db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, ?, ${id}, ?)`).bind(now, actor.name, actor.via, record, what);
+/** What one of each is called, in the change log and on the screens. */
+export const ONE: Record<Table, string> = { sites: "site", placements: "placement", sponsors: "sponsor", creatives: "creative", orders: "order", flights: "flight" };
+
+export interface Placement {
+	id: number;
+	site_id: number;
+	key: string;
+	name: string;
+	selector: string;
+	position: string;
+	enabled: number;
 }
 
-const NEWEST = (table: "sites" | "placements" | "orders") => `(SELECT MAX(id) FROM ${table})`;
+export interface Sponsor {
+	id: number;
+	name: string;
+	website: string;
+	contact: string;
+}
+
+export interface Creative extends TextAd {
+	id: number;
+	sponsor_id: number;
+	name: string;
+	format: string;
+}
+
+export interface Order {
+	id: number;
+	sponsor_id: number;
+	name: string;
+	kind: string;
+	status: string;
+	starts: string;
+	ends: string;
+	amount: number | null;
+	currency: string;
+	payment: string;
+	due: string;
+	reference: string;
+}
+
+export interface Flight {
+	id: number;
+	order_id: number;
+	creative_id: number;
+	placement_id: number;
+	tier: string;
+	share: number;
+	starts: string;
+	ends: string;
+	enabled: number;
+	served: number;
+	seen: number;
+	clicks: number;
+}
+
+/** Every record, by its table. */
+export interface Records {
+	sites: Site[];
+	placements: Placement[];
+	sponsors: Sponsor[];
+	creatives: Creative[];
+	orders: Order[];
+	flights: Flight[];
+	refused: { reason: string; refused: number }[];
+	/** The newest change's ID. It is different after every save. */
+	version: number;
+}
+
+/** The most of one kind a screen reads. */
+const MOST = 1000;
+
+/** Everything the screens show. */
+export async function load(db: D1Database): Promise<Records> {
+	await ready(db);
+	const [sites, placements, sponsors, creatives, orders, flights, refused, version] = await db.batch([
+		db.prepare(`SELECT * FROM sites ORDER BY name LIMIT ${MOST}`),
+		db.prepare(`SELECT * FROM placements ORDER BY site_id, name LIMIT ${MOST}`),
+		db.prepare(`SELECT * FROM sponsors ORDER BY name LIMIT ${MOST}`),
+		db.prepare(`SELECT * FROM creatives ORDER BY id DESC LIMIT ${MOST}`),
+		db.prepare(`SELECT * FROM orders ORDER BY id DESC LIMIT ${MOST}`),
+		db.prepare(
+			`SELECT f.*, COALESCE(SUM(t.served), 0) AS served, COALESCE(SUM(t.seen), 0) AS seen, COALESCE(SUM(t.clicks), 0) AS clicks
+			FROM flights f LEFT JOIN totals t ON t.flight_id = f.id
+			GROUP BY f.id ORDER BY f.id DESC LIMIT ${MOST}`,
+		),
+		db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
+		db.prepare("SELECT COALESCE(MAX(id), 0) AS version FROM changes"),
+	]);
+	return {
+		sites: (sites.results as SiteRow[]).map(toSite),
+		placements: placements.results as Placement[],
+		sponsors: sponsors.results as Sponsor[],
+		creatives: creatives.results as Creative[],
+		orders: orders.results as Order[],
+		flights: flights.results as Flight[],
+		refused: refused.results as Records["refused"],
+		version: (version.results as { version: number }[])[0].version,
+	};
+}
+
+export interface Change {
+	at: number;
+	actor: string;
+	what: string;
+}
+
+/** The latest changes to one record. */
+export async function history(db: D1Database, table: Table, id: number): Promise<Change[]> {
+	const { results } = await db.prepare("SELECT at, actor, what FROM changes WHERE record = ? AND record_id = ? ORDER BY id DESC LIMIT 20").bind(ONE[table], id).all<Change>();
+	return results;
+}
+
+export interface Day {
+	day: string;
+	served: number;
+	seen: number;
+	clicks: number;
+}
+
+/** A flight's latest days with anything counted. */
+export async function days(db: D1Database, flight: number): Promise<Day[]> {
+	const { results } = await db
+		.prepare("SELECT day, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE flight_id = ? GROUP BY day ORDER BY day DESC LIMIT 30")
+		.bind(flight)
+		.all<Day>();
+	return results;
+}
+
+const POSITIONS = ["beforebegin", "afterbegin", "beforeend", "afterend"];
 
 function domain(value: string): string {
 	try {
@@ -32,86 +159,230 @@ function domain(value: string): string {
 	throw new Problem(`“${value}” isn’t a domain. Use one such as example.com.`);
 }
 
-export async function addSite(db: D1Database, input: { key: string; name: string; domains: string; timeZone: string }, actor: Actor, now: number): Promise<void> {
-	await ready(db);
-	if (input.name === "") throw new Problem("The site needs a name.");
-	if (!KEY.test(input.key)) throw new Problem("The site’s key must start with a letter and hold only small letters, numbers and dashes.");
-	if (!isTimeZone(input.timeZone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
-	const domains = [...new Set(input.domains.split(/[\s,]+/).filter(Boolean).map(domain))];
-	if (domains.length === 0) throw new Problem("The site needs at least one domain.");
-	if (await db.prepare("SELECT id FROM sites WHERE key = ?").bind(input.key).first()) throw new Problem("Another site already has that key.");
-	await db.batch([
-		db.prepare("INSERT INTO sites (key, name, domains, time_zone) VALUES (?, ?, ?, ?)").bind(input.key, input.name, JSON.stringify(domains), input.timeZone),
-		logged(db, actor, now, "site", NEWEST("sites"), `Added ${input.name}`),
-	]);
+/** What a form or a tool sends: its fields, as typed. */
+export type Values = Record<string, unknown>;
+type Row = Record<string, string | number | null>;
+
+const text = (values: Values, name: string): string => (typeof values[name] === "string" ? values[name].trim() : "");
+
+function term(values: Values): { starts: string; ends: string } {
+	const [starts, ends] = [text(values, "starts"), text(values, "ends")];
+	if (!isDay(starts)) throw new Problem("Choose the first day.");
+	if (ends !== "" && !isDay(ends)) throw new Problem("The last day isn’t a date.");
+	if (ends !== "" && ends < starts) throw new Problem("The last day is before the first.");
+	return { starts, ends };
 }
 
-export async function addPlacement(
-	db: D1Database,
-	input: { site: number; key: string; name: string; selector: string; position: string },
-	actor: Actor,
-	now: number,
-): Promise<void> {
-	await ready(db);
-	if (input.name === "") throw new Problem("The placement needs a name.");
-	if (!KEY.test(input.key)) throw new Problem("The placement’s key must start with a letter and hold only small letters, numbers and dashes.");
-	if (input.selector !== "" && !POSITIONS.includes(input.position)) throw new Problem("Choose where the placement goes, next to its element.");
-	if (!(await db.prepare("SELECT id FROM sites WHERE id = ?").bind(input.site).first())) throw new Problem("Choose a site.");
-	if (await db.prepare("SELECT id FROM placements WHERE site_id = ? AND key = ?").bind(input.site, input.key).first()) {
-		throw new Problem("That site already has a placement with that key.");
+function key(values: Values, what: string): string {
+	const value = text(values, "key");
+	if (!KEY.test(value)) throw new Problem(`The ${what}’s key must start with a letter and hold only small letters, numbers and dashes.`);
+	return value;
+}
+
+function chosen<T extends { id: number }>(list: T[], values: Values, name: string, what: string): T {
+	const found = list.find((one) => one.id === Number(values[name]));
+	if (!found) throw new Problem(`Choose ${what}.`);
+	return found;
+}
+
+function share(values: Values): number {
+	const value = Number(values.share);
+	if (!Number.isInteger(value) || value < 1 || value > 100) throw new Problem("The share must be a whole number from 1 to 100.");
+	return value;
+}
+
+const on = (values: Values): number => (values.enabled === false ? 0 : 1);
+
+/**
+ * What each record's form becomes in its table. It refuses only what can't be
+ * stored or would break another record. Anything else, such as a message that
+ * is too long, is saved and named as a problem on the screens.
+ */
+const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][number] | undefined) => Row } = {
+	sites(values, _all, old) {
+		const name = text(values, "name");
+		if (name === "") throw new Problem("The site needs a name.");
+		const domains = [...new Set(text(values, "domains").split(/[\s,]+/).filter(Boolean).map(domain))];
+		if (domains.length === 0) throw new Problem("The site needs at least one domain.");
+		const timeZone = text(values, "time_zone");
+		if (!isTimeZone(timeZone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
+		return { key: old?.key ?? key(values, "site"), name, domains: JSON.stringify(domains), time_zone: timeZone, label: text(values, "label") || "Sponsored", enabled: on(values) };
+	},
+	placements(values, all, old) {
+		const site = old?.site_id ?? chosen(all.sites, values, "site_id", "a site").id;
+		const name = text(values, "name");
+		if (name === "") throw new Problem("The placement needs a name.");
+		const selector = text(values, "selector");
+		const position = text(values, "position");
+		if (selector !== "" && !POSITIONS.includes(position)) throw new Problem("Choose where the placement goes, next to its element.");
+		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, enabled: on(values) };
+	},
+	sponsors(values) {
+		const name = text(values, "name");
+		if (name === "") throw new Problem("The sponsor needs a name.");
+		const website = text(values, "website");
+		if (website !== "" && !isWebAddress(website)) throw new Problem("The website isn’t a full web address, such as https://example.com/.");
+		return { name, website, contact: text(values, "contact") };
+	},
+	creatives(values, all, old) {
+		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
+		if (old && old.sponsor_id !== sponsor && all.flights.some((one) => one.creative_id === old.id)) {
+			throw new Problem("This creative is used by a flight, so its sponsor can’t change. Make a new creative instead.");
+		}
+		return { sponsor_id: sponsor, format: "text", name: text(values, "name"), sponsored: text(values, "sponsored"), desc: text(values, "desc"), ctatext: text(values, "ctatext"), url: text(values, "url") };
+	},
+	orders(values, all, old) {
+		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
+		if (old && old.sponsor_id !== sponsor && all.flights.some((one) => one.order_id === old.id)) {
+			throw new Problem("This order has flights, so its sponsor can’t change. Make a new order instead.");
+		}
+		const [kind, status, payment, due] = ["kind", "status", "payment", "due"].map((name) => text(values, name));
+		if (!(kind in KINDS)) throw new Problem("Choose the kind of order.");
+		if (!(status in STATUSES)) throw new Problem("Choose the order’s status.");
+		if (!(payment in PAYMENTS)) throw new Problem("That payment state isn’t known.");
+		if (due !== "" && !isDay(due)) throw new Problem("The payment date isn’t a date.");
+		const currency = text(values, "currency").toUpperCase() || "USD";
+		const typed = text(values, "amount");
+		const amount = typed === "" ? null : toUnits(typed, currency);
+		if (typed !== "" && amount === null) throw new Problem("Write the amount as a number, such as 750.00, and the currency as its three letters, such as USD.");
+		const reference = text(values, "reference");
+		if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as an invoice number, not a link.");
+		return { sponsor_id: sponsor, name: text(values, "name"), kind, status, ...term(values), amount, currency, payment, due, reference };
+	},
+	flights(values, all) {
+		const order = chosen(all.orders, values, "order_id", "an order");
+		const creative = chosen(all.creatives, values, "creative_id", "a creative");
+		const placement = chosen(all.placements, values, "placement_id", "a placement");
+		if (order.sponsor_id !== creative.sponsor_id) throw new Problem("The order and the creative belong to different sponsors.");
+		const tier = text(values, "tier");
+		if (!TIERS.includes(tier)) throw new Problem("Choose a tier.");
+		return { order_id: order.id, creative_id: creative.id, placement_id: placement.id, tier, share: share(values), ...term(values), enabled: on(values) };
+	},
+};
+
+const LABELS: Record<string, string> = {
+	time_zone: "time zone",
+	site_id: "site",
+	sponsor_id: "sponsor",
+	order_id: "order",
+	creative_id: "creative",
+	placement_id: "placement",
+	sponsored: "sponsor name",
+	desc: "message",
+	ctatext: "link text",
+	url: "link",
+	starts: "first day",
+	ends: "last day",
+	selector: "element",
+	due: "payment date",
+};
+
+/** What changed, in words: each field, from what to what. */
+function difference(old: Row, row: Row): string {
+	const said = (value: string | number | null | undefined) => (value === "" || value === null || value === undefined ? "empty" : `“${value}”`);
+	const amounts = (one: Row): Row => ("amount" in one ? { ...one, amount: one.amount === null ? null : fromUnits(Number(one.amount), String(one.currency)) } : one);
+	const [from, to] = [amounts(old), amounts(row)];
+	return Object.keys(row)
+		.filter((name) => row[name] !== old[name])
+		.map((name) => {
+			if (name === "enabled") return row.enabled ? "turned on" : "turned off";
+			return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
+		})
+		.join(", ");
+}
+
+const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** Save a new record, or changes to one there is. Returns its ID. */
+export async function save(db: D1Database, table: Table, id: number | null, values: Values, actor: Actor, now: number): Promise<number> {
+	const all = await load(db);
+	const old = id === null ? undefined : (all[table] as { id: number }[]).find((one) => one.id === id);
+	if (id !== null && !old) throw new Problem(`That ${ONE[table]} is gone.`);
+	const row = (CLEAN[table] as (values: Values, all: Records, old: unknown) => Row)(values, all, old);
+	const columns = Object.keys(row);
+
+	const before = old && ("domains" in old ? { ...old, domains: JSON.stringify(old.domains), enabled: Number((old as unknown as Site).enabled) } : old);
+	const what = before ? sentence(difference(before as unknown as Row, row)) : "Added";
+	if (what === "") return id as number;
+
+	try {
+		const [result] = await db.batch([
+			id === null
+				? db.prepare(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`).bind(...Object.values(row))
+				: db.prepare(`UPDATE ${table} SET ${columns.map((one) => `${one} = ?`).join(", ")} WHERE id = ?`).bind(...Object.values(row), id),
+			db
+				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, ?, ${id === null ? "last_insert_rowid()" : "?"}, ?)`)
+				.bind(...[now, actor.name, actor.via, ONE[table], ...(id === null ? [] : [id]), what]),
+		]);
+		return id ?? result.meta.last_row_id;
+	} catch (error) {
+		if (String(error).includes("UNIQUE")) throw new Problem(table === "sponsors" ? "Another sponsor already has that name." : `Another ${ONE[table]} already has that key.`);
+		throw error;
 	}
-	await db.batch([
-		db
-			.prepare("INSERT INTO placements (site_id, key, name, selector, position) VALUES (?, ?, ?, ?, ?)")
-			.bind(input.site, input.key, input.name, input.selector, input.selector === "" ? "" : input.position),
-		logged(db, actor, now, "placement", NEWEST("placements"), `Added ${input.name}`),
-	]);
 }
 
-export interface NewBooking extends TextAd {
-	kind: string;
-	starts: string;
-	ends: string;
-	share: number;
-	placements: number[];
+/** What keeps a record from being deleted: anything that uses it, and any count. */
+const USED: Record<Table, string> = {
+	sites: "SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1",
+	placements: "SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1",
+	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
+	creatives: "SELECT 1 FROM flights WHERE creative_id = ?1 UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1",
+	orders: "SELECT 1 FROM flights WHERE order_id = ?1",
+	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
+};
+
+/** Delete a record nothing uses and nothing was counted for. Its change log stays. */
+export async function remove(db: D1Database, table: Table, id: number, actor: Actor, now: number): Promise<void> {
+	await ready(db);
+	const [deleted] = await db.batch([
+		db.prepare(`DELETE FROM ${table} WHERE id = ?1 AND NOT EXISTS (${USED[table]})`).bind(id),
+		db
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, 'Deleted' WHERE changes() > 0")
+			.bind(now, actor.name, actor.via, ONE[table], id),
+	]);
+	if (deleted.meta.changes === 0) {
+		throw new Problem(table === "flights" ? "This flight has counts, so it can’t be deleted. Turn it off instead." : `This ${ONE[table]} is in use, so it can’t be deleted.`);
+	}
 }
 
 /**
  * Book one message in one or more placements, on any of the sites: a sponsor,
  * its message, an order and one flight for each placement, all or nothing. A
- * message with a problem is saved and doesn't run until it is fixed.
+ * sponsor with that name is used again.
  */
-export async function book(db: D1Database, input: NewBooking, actor: Actor, now: number): Promise<void> {
-	await ready(db);
-	if (input.sponsored === "") throw new Problem("The booking needs a sponsor.");
-	if (!["paid", "house"].includes(input.kind)) throw new Problem("Choose Paid or House.");
-	if (!isDay(input.starts)) throw new Problem("Choose the first day.");
-	if (input.ends !== "" && !isDay(input.ends)) throw new Problem("The last day isn’t a date.");
-	if (!Number.isInteger(input.share) || input.share < 1 || input.share > 100) throw new Problem("The share must be a whole number from 1 to 100.");
-	const placements = [...new Set(input.placements)];
+export async function book(db: D1Database, values: Values, actor: Actor, now: number): Promise<number> {
+	const all = await load(db);
+	const sponsor = text(values, "sponsored");
+	if (sponsor === "") throw new Problem("The booking needs a sponsor.");
+	const kind = text(values, "kind");
+	if (!(kind in KINDS)) throw new Problem("Choose the kind of order.");
+	const { starts, ends } = term(values);
+	const [part, tier] = [share(values), kind === "house" ? "house" : "paid"];
+	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
+	const placements = all.placements.filter((one) => ids.has(one.id));
 	if (placements.length === 0) throw new Problem("Choose at least one placement.");
 
-	await db.batch([
-		db.prepare("INSERT INTO sponsors (name) VALUES (?) ON CONFLICT DO NOTHING").bind(input.sponsored),
+	const ORDER = "(SELECT MAX(id) FROM orders)";
+	const results = await db.batch([
+		db.prepare("INSERT INTO sponsors (name) VALUES (?) ON CONFLICT DO NOTHING").bind(sponsor),
 		db
 			.prepare("INSERT INTO creatives (sponsor_id, format, sponsored, desc, ctatext, url) SELECT id, 'text', ?, ?, ?, ? FROM sponsors WHERE name = ?")
-			.bind(input.sponsored, input.desc, input.ctatext, input.url, input.sponsored),
-		db
-			.prepare("INSERT INTO orders (sponsor_id, kind, status, starts, ends) SELECT id, ?, 'authorized', ?, ? FROM sponsors WHERE name = ?")
-			.bind(input.kind, input.starts, input.ends, input.sponsored),
-		...placements.map((placement) =>
+			.bind(sponsor, text(values, "desc"), text(values, "ctatext"), text(values, "url"), sponsor),
+		db.prepare("INSERT INTO orders (sponsor_id, kind, status, starts, ends) SELECT id, ?, 'authorized', ?, ? FROM sponsors WHERE name = ?").bind(kind, starts, ends, sponsor),
+		...placements.map(({ id }) =>
 			db
 				.prepare(
 					`INSERT INTO flights (order_id, creative_id, placement_id, tier, share, starts, ends)
-					VALUES (${NEWEST("orders")}, (SELECT MAX(id) FROM creatives), ?, ?, ?, ?, ?)`,
+					VALUES (${ORDER}, (SELECT MAX(id) FROM creatives), ?, ?, ?, ?, ?)`,
 				)
-				.bind(placement, input.kind, input.share, input.starts, input.ends),
+				.bind(id, tier, part, starts, ends),
 		),
-		logged(db, actor, now, "order", NEWEST("orders"), `Booked ${input.sponsored}`),
+		db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, 'Booked')`).bind(now, actor.name, actor.via),
 	]);
+	return results[2].meta.last_row_id;
 }
 
-/** Pause a booking everywhere it runs, or let it run again. */
+/** Pause an order everywhere it runs, or let it run again. */
 export async function setPaused(db: D1Database, order: number, paused: boolean, actor: Actor, now: number): Promise<void> {
 	await ready(db);
 	const [changed] = await db.batch([
@@ -120,71 +391,42 @@ export async function setPaused(db: D1Database, order: number, paused: boolean, 
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, order, paused ? "Paused" : "Resumed"),
 	]);
-	if (changed.meta.changes === 0) throw new Problem(paused ? "That booking isn’t running." : "That booking isn’t paused.");
+	if (changed.meta.changes === 0) throw new Problem(paused ? "That order isn’t running." : "That order isn’t paused.");
 }
 
-export interface PlacementView {
-	id: number;
-	site_id: number;
-	key: string;
-	name: string;
-	selector: string;
-}
-
-export interface FlightView extends TextAd {
-	id: number;
-	order_id: number;
-	status: string;
-	kind: string;
-	starts: string;
+export interface Standing {
+	state: string;
+	problems: string[];
+	/** The last day it can run, or empty. */
 	ends: string;
-	placement_id: number;
-	served: number;
-	seen: number;
-	clicks: number;
 }
 
-export interface Overview {
-	sites: Site[];
-	placements: PlacementView[];
-	flights: FlightView[];
-	refused: { reason: string; refused: number }[];
-}
+/**
+ * What a flight is doing today on its site, in a word or two, and what is
+ * wrong with it. It follows the same rules as a decision (decide.ts): change
+ * both.
+ */
+export function standing(flight: Flight, all: Records, now: number): Standing {
+	const order = all.orders.find((one) => one.id === flight.order_id);
+	const creative = all.creatives.find((one) => one.id === flight.creative_id);
+	const placement = all.placements.find((one) => one.id === flight.placement_id);
+	const site = all.sites.find((one) => one.id === placement?.site_id);
+	if (!order || !creative || !placement || !site) return { state: "Not running", problems: ["One of its records is missing."], ends: flight.ends };
 
-/** Everything the screen shows. */
-export async function overview(db: D1Database): Promise<Overview> {
-	await ready(db);
-	const [sites, placements, flights, refused] = await db.batch([
-		db.prepare("SELECT * FROM sites ORDER BY name"),
-		db.prepare("SELECT id, site_id, key, name, selector FROM placements ORDER BY id"),
-		db.prepare(
-			`SELECT f.id, f.order_id, f.placement_id, o.status, o.kind, f.starts, f.ends, c.sponsored, c.desc, c.ctatext, c.url,
-				COALESCE(SUM(t.served), 0) AS served, COALESCE(SUM(t.seen), 0) AS seen, COALESCE(SUM(t.clicks), 0) AS clicks
-			FROM flights f JOIN orders o ON o.id = f.order_id JOIN creatives c ON c.id = f.creative_id
-			LEFT JOIN totals t ON t.flight_id = f.id
-			GROUP BY f.id ORDER BY f.order_id DESC, f.id LIMIT 500`,
-		),
-		db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
-	]);
-	return {
-		sites: (sites.results as SiteRow[]).map(toSite),
-		placements: placements.results as PlacementView[],
-		flights: flights.results as FlightView[],
-		refused: refused.results as Overview["refused"],
-	};
-}
-
-/** What a flight is doing today on its site, in one word, and what is wrong with it. */
-export function standing(flight: FlightView, site: Site, now: number): { state: string; problems: string[] } {
 	const today = dayIn(now, site.time_zone);
-	const problems = creativeProblems(flight);
-	if (flight.ends !== "" && flight.ends < flight.starts) problems.push("Its last day is before its first.");
-	let state = "Live";
-	if (flight.status === "paused") state = "Paused";
-	else if (flight.ends !== "" && flight.ends < today) state = "Ended";
-	else if (problems.length > 0) state = "Not running";
-	else if (!site.enabled) state = "Site is off";
-	else if (flight.starts > today) state = "Scheduled";
-	return { state, problems };
-}
+	const days = shared(flight, order);
+	const problems = creativeProblems(creative);
+	if (order.sponsor_id !== creative.sponsor_id) problems.push("Its order and its creative belong to different sponsors.");
+	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
+	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
 
+	let state = "Live";
+	if (order.status !== "authorized") state = order.status === "paused" ? "Paused" : `Order ${STATUSES[order.status]?.toLowerCase()}`;
+	else if (!flight.enabled) state = "Off";
+	else if (days.ends !== "" && days.ends < today && days.ends >= days.starts) state = "Ended";
+	else if (problems.length > 0) state = "Not running";
+	else if (!site.enabled) state = "Site off";
+	else if (!placement.enabled) state = "Placement off";
+	else if (days.starts > today) state = "Scheduled";
+	return { state, problems, ends: days.ends };
+}

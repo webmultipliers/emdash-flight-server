@@ -4,8 +4,8 @@
  * from EmDash's.
  *
  * Migrations only add. A step already released is never edited, so the
- * previous version still runs after a rollback, and each step is safe to run
- * twice because two Workers can start at the same moment.
+ * previous version still runs after a rollback. Two Workers can start at the
+ * same moment: start() lets the second one use what the first one did.
  */
 
 import { TRIAL } from "./trial.ts";
@@ -105,6 +105,21 @@ export const MIGRATIONS: string[][] = [
 		)`,
 	],
 	TRIAL,
+	// The full records: what an order agreed, who a sponsor is, a name for each
+	// creative and order, and a switch for one flight.
+	[
+		"ALTER TABLE sponsors ADD COLUMN website TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsors ADD COLUMN contact TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN name TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE orders ADD COLUMN name TEXT NOT NULL DEFAULT ''",
+		// In the currency's smallest unit. Empty when nothing was agreed yet.
+		"ALTER TABLE orders ADD COLUMN amount INTEGER",
+		"ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD'",
+		"ALTER TABLE orders ADD COLUMN payment TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE orders ADD COLUMN due TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE orders ADD COLUMN reference TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE flights ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */
@@ -133,14 +148,21 @@ async function start(db: D1Database): Promise<string> {
 	if (version >= MIGRATIONS.length && meta.secret) return meta.secret;
 
 	const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
-	await db.batch([
+	const steps = [
 		...MIGRATIONS.slice(version).flat().map((sql) => db.prepare(sql)),
 		// The first Worker to get here sets the secret; every other one reads it.
 		db.prepare("INSERT INTO meta (key, value) VALUES ('secret', ?) ON CONFLICT DO NOTHING").bind(secret),
 		db
 			.prepare("INSERT INTO meta (key, value) VALUES ('version', ?) ON CONFLICT (key) DO UPDATE SET value = MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER))")
 			.bind(String(MIGRATIONS.length)),
-	]);
+	];
+	try {
+		await db.batch(steps);
+	} catch (error) {
+		// Two Workers can start at once, and a column can only be added once.
+		// The batch is all or nothing, so the second finds the first one's work.
+		if (Number((await readMeta(db)).version ?? 0) < MIGRATIONS.length) throw error;
+	}
 	const made = (await readMeta(db)).secret;
 	if (!made) throw new Error("The Flight database has no token secret.");
 	return made;

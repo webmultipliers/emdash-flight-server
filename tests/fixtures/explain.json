@@ -1,0 +1,619 @@
+{
+	"about": "Cases for the deciding rules, read by tests/php/EngineTest.php (Engine\\explain()).",
+	"zone": "category-header",
+	"target": "142",
+	"now": 1800000000,
+	"cases": [
+		{
+			"name": "the highest tier with any wins; the rest are a lower tier",
+			"shown": [],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "house",
+					"weight": 100,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 3,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "exclusive",
+					"weight": 1,
+					"creative": 103,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 4,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 104,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "lower-tier",
+					"2": "lower-tier",
+					"3": "in",
+					"4": "lower-tier"
+				},
+				"tier": "exclusive",
+				"pool": [
+					3
+				],
+				"shares": {
+					"3": 100
+				}
+			}
+		},
+		{
+			"name": "flights naming the target beat Any ones in the same tier",
+			"shown": [],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 3,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "house",
+					"weight": 1,
+					"creative": 103,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "any-target",
+					"2": "in",
+					"3": "lower-tier"
+				},
+				"tier": "paid",
+				"pool": [
+					2
+				],
+				"shares": {
+					"2": 100
+				}
+			}
+		},
+		{
+			"name": "why a flight is out before tiers: zone, target, invalid, not started, ended",
+			"shown": [],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "home-list",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": "7",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 3,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 0,
+					"creative": 103,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 4,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "gold",
+					"weight": 1,
+					"creative": 104,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 5,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1800000001,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 105,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 6,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1799999999,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 106,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 7,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 0,
+					"tier": "house",
+					"weight": 1,
+					"creative": 107,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "zone",
+					"2": "target",
+					"3": "invalid",
+					"4": "invalid",
+					"5": "not-started",
+					"6": "ended",
+					"7": "in"
+				},
+				"tier": "house",
+				"pool": [
+					7
+				],
+				"shares": {
+					"7": 100
+				}
+			}
+		},
+		{
+			"name": "creatives already shown on the page step aside while others remain",
+			"shown": [
+				101
+			],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "shown",
+					"2": "in"
+				},
+				"tier": "paid",
+				"pool": [
+					2
+				],
+				"shares": {
+					"2": 100
+				}
+			}
+		},
+		{
+			"name": "when every creative was shown, they all stay in",
+			"shown": [
+				101,
+				102
+			],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "in",
+					"2": "in"
+				},
+				"tier": "paid",
+				"pool": [
+					1,
+					2
+				],
+				"shares": {
+					"1": 50,
+					"2": 50
+				}
+			}
+		},
+		{
+			"name": "shares follow the weights, to one decimal",
+			"shown": [],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 2,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "in",
+					"2": "in"
+				},
+				"tier": "paid",
+				"pool": [
+					1,
+					2
+				],
+				"shares": {
+					"1": 33.3,
+					"2": 66.7
+				}
+			}
+		},
+		{
+			"name": "nothing can show",
+			"shown": [],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1799999999,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "ended"
+				},
+				"tier": "",
+				"pool": [],
+				"shares": {}
+			}
+		},
+		{
+			"name": "each rule keeps a flight out for its own reason, and an exception wins over being aimed there",
+			"shown": [],
+			"visit": {
+				"pages": [
+					"post:9",
+					"type:post",
+					"term:5"
+				],
+				"device": "phone",
+				"minute": 600
+			},
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0,
+					"rules": {
+						"on": [
+							"term:5",
+							"term:6"
+						],
+						"except": [],
+						"devices": [],
+						"days": [],
+						"opens": "",
+						"closes": ""
+					}
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0,
+					"rules": {
+						"on": [
+							"home"
+						],
+						"except": [],
+						"devices": [],
+						"days": [],
+						"opens": "",
+						"closes": ""
+					}
+				},
+				{
+					"id": 3,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 103,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0,
+					"rules": {
+						"on": [
+							"term:5"
+						],
+						"except": [
+							"post:9"
+						],
+						"devices": [],
+						"days": [],
+						"opens": "",
+						"closes": ""
+					}
+				},
+				{
+					"id": 4,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 104,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0,
+					"rules": {
+						"on": [],
+						"except": [],
+						"devices": [
+							"desktop"
+						],
+						"days": [],
+						"opens": "",
+						"closes": ""
+					}
+				},
+				{
+					"id": 5,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 105,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0,
+					"rules": {
+						"on": [],
+						"except": [],
+						"devices": [],
+						"days": [
+							2
+						],
+						"opens": "",
+						"closes": ""
+					}
+				},
+				{
+					"id": 6,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 106,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0,
+					"rules": {
+						"on": [],
+						"except": [],
+						"devices": [],
+						"days": [],
+						"opens": "09:00",
+						"closes": "17:00"
+					}
+				},
+				{
+					"id": 7,
+					"zone": "category-header",
+					"target": "any",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 107,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0,
+					"rules": {
+						"on": [],
+						"except": [],
+						"devices": [],
+						"days": [],
+						"opens": "10:01",
+						"closes": ""
+					}
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "in",
+					"2": "page",
+					"3": "except",
+					"4": "device",
+					"5": "hours",
+					"6": "any-target",
+					"7": "hours"
+				},
+				"tier": "paid",
+				"pool": [
+					1
+				],
+				"shares": {
+					"1": 100
+				}
+			}
+		}
+	]
+}

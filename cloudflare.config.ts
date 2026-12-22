@@ -26,6 +26,15 @@ export default defineConfig(({ isPreview }) => ({
 			DB: !isPreview && bindings.d1({
 				name: "my-emdash-site",
 			}),
+			// Every sponsorship record, apart from EmDash's own database.
+			FLIGHT_DB: !isPreview && bindings.d1({
+				name: "freewp-flight",
+			}),
+			// The most one sender may ask or count in a minute.
+			FLIGHT_LIMIT: !isPreview && bindings.rateLimit({
+				namespace: "1001",
+				simple: { limit: 300, period: 60 },
+			}),
 			MEDIA: !isPreview && bindings.r2({
 				name: "my-emdash-media",
 			}),

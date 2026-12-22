@@ -6,6 +6,8 @@ A clean, minimal blog built with [EmDash](https://github.com/emdash-cms/emdash) 
 
 ![Blog template homepage](https://raw.githubusercontent.com/emdash-cms/emdash/main/assets/templates/blog/latest/homepage-light-desktop.jpg)
 
+It is also Flight, the server that fills the sponsored placements on FreeWP and other websites. The Flight screen in the admin adds sites, placements and bookings, and gives each site its script. How it is built is in [AGENTS.md](AGENTS.md#flight).
+
 ## What's Included
 
 - Featured post hero on the homepage

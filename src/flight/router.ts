@@ -1,0 +1,131 @@
+/**
+ * The ad endpoints. They answer before EmDash does and use only the Flight
+ * database, so a problem in EmDash's screens doesn't stop ads.
+ *
+ * - GET  /<site>/flight.js  the site's script, with its placements
+ * - POST /v1/decide         what each placement shows
+ * - POST /v1/count          what happened to it
+ */
+
+import script from "./client/flight.js?raw";
+import { count } from "./count.ts";
+import { decide } from "./decide.ts";
+import { ready } from "./schema.ts";
+import { shorten } from "./sender.ts";
+import { type SiteRow, toSite } from "./sites.ts";
+import { hex } from "./tokens.ts";
+
+export interface FlightEnv {
+	FLIGHT_DB: D1Database;
+	FLIGHT_LIMIT: RateLimit;
+}
+
+/** The longest body either address reads, in characters. */
+const MOST_BODY = 20000;
+
+/** Answer one of Flight's addresses, or return null for anything else. */
+export function handleFlight(request: Request, env: FlightEnv): Promise<Response> | null {
+	const { pathname, origin } = new URL(request.url);
+	const site = /^\/([a-z][a-z0-9-]{0,39})\/flight\.js$/.exec(pathname);
+	if (site) return serveScript(env.FLIGHT_DB, site[1], origin);
+	if (pathname === "/v1/decide") return answer(request, env, onDecide);
+	if (pathname === "/v1/count") return answer(request, env, onCount);
+	return null;
+}
+
+type Handler = (request: Request, env: FlightEnv, body: unknown) => Promise<Response>;
+
+async function answer(request: Request, env: FlightEnv, handler: Handler): Promise<Response> {
+	if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
+	const headers = {
+		"Cache-Control": "no-store",
+		"Access-Control-Allow-Origin": request.headers.get("Origin") ?? "null",
+		Vary: "Origin",
+	};
+	let response: Response;
+	try {
+		response = await handler(request, env, await readBody(request));
+	} catch (error) {
+		console.error("[flight]", error);
+		response = refused();
+	}
+	for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
+	return response;
+}
+
+const refused = () => Response.json({ ok: false });
+
+async function onDecide(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
+	if (await tooMany(request, env, "decide")) return refused();
+	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock());
+	return decision ? Response.json(decision) : refused();
+}
+
+/** The same answer whatever happened, so a sender learns nothing by probing. */
+async function onCount(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
+	try {
+		if (!(await tooMany(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock());
+	} catch (error) {
+		console.error("[flight] A message wasn't counted:", error);
+	}
+	return Response.json({ ok: true });
+}
+
+const clock = () => Math.floor(Date.now() / 1000);
+
+/** A JSON body sent as text/plain, or null. */
+async function readBody(request: Request): Promise<unknown> {
+	if (Number(request.headers.get("Content-Length") ?? 0) > MOST_BODY) return null;
+	try {
+		const text = await request.text();
+		return text.length > MOST_BODY ? null : JSON.parse(text);
+	} catch {
+		return null;
+	}
+}
+
+/**
+ * Whether this sender has sent too much in the last minute. The address is
+ * shortened and scrambled before the limiter sees it, and never stored.
+ */
+async function tooMany(request: Request, env: FlightEnv, what: string): Promise<boolean> {
+	const address = request.headers.get("CF-Connecting-IP") ?? "";
+	const secret = await ready(env.FLIGHT_DB);
+	const day = new Date().toISOString().slice(0, 10);
+	const sender = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${secret}.${day}.${shorten(address)}`)));
+	return !(await env.FLIGHT_LIMIT.limit({ key: `${what}:${sender}` })).success;
+}
+
+interface PlacementRow {
+	key: string;
+	selector: string;
+	position: string;
+}
+
+/** The script holds the site's placements and nothing about sponsors, so it may be cached. */
+async function serveScript(db: D1Database, key: string, server: string): Promise<Response> {
+	const headers = { "Content-Type": "text/javascript; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin" };
+	try {
+		await ready(db);
+		const [sites, placements] = await db.batch([
+			db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
+			db.prepare("SELECT key, selector, position FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id").bind(key),
+		]);
+		const row = (sites.results as SiteRow[])[0];
+		if (!row) return new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...headers, "Cache-Control": "no-store" } });
+		const site = toSite(row);
+		const config = {
+			server,
+			site: site.key,
+			label: site.label,
+			placements: site.enabled ? (placements.results as PlacementRow[]).map(({ key: id, selector, position }) => ({ id, selector, position })) : [],
+		};
+		return new Response(
+			script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)),
+			{ headers: { ...headers, "Cache-Control": "public, max-age=300" } },
+		);
+	} catch (error) {
+		console.error("[flight]", error);
+		return new Response("// Flight isn’t available.\n", { status: 503, headers: { ...headers, "Cache-Control": "no-store" } });
+	}
+}

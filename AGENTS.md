@@ -20,6 +20,34 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 | `src/layouts/Base.astro` | Base layout with EmDash wiring (menus, search, page contributions)                 |
 | `src/pages/`             | Astro pages -- all server-rendered                                                 |
 
+## Flight
+
+This server also decides what shows in the sponsored placements of other websites, and counts it. That is Flight, in `src/flight/`. EmDash gives it sign-in and the admin screen; nothing else is shared. The spec is "Flight Server: spec for feedback" (December 22, 2026). What is here is its Release 0, the proof.
+
+| File                          | Purpose                                                                                         |
+| ----------------------------- | ----------------------------------------------------------------------------------------------- |
+| `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
+| `src/flight/router.ts`        | Those addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`                   |
+| `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
+| `src/flight/engine.ts`        | The deciding rules, pure, and the only copy                                                     |
+| `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
+| `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
+| `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
+| `src/flight/store.ts`         | Everything the admin screen reads and changes, with the change log                              |
+| `src/flight/plugin.ts`        | The Flight screen in EmDash (Block Kit)                                                         |
+| `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, served as it is                           |
+
+Rules that break things:
+
+- Stored data only grows. A migration adds; it never renames or removes a table or column, so the previous version still runs after a rollback.
+- A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
+- The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
+- Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
+- `tests/fixtures/explain.json` is copied from the WordPress plugin (`webmultipliers/freewp-flight`). It keeps the two engines deciding alike: change both or neither.
+- A branch preview has no database, bucket, trigger or rate limit (`cloudflare.config.ts`): it proves that the branch builds and uploads, and can't open the site. `cf previews deploy` creates no resources, so real previews would need theirs made first and named by ID.
+
+Checks: `pnpm test` (the rules, tokens and limits), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses a booking during traffic and times decisions.
+
 ## Skills
 
 Agent skills are in `.agents/skills/`. Load them when working on specific tasks:

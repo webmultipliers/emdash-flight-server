@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
 import { d1, r2 } from "@emdash-cms/cloudflare";
@@ -28,6 +30,15 @@ export default defineConfig({
 		emdash({
 			database: d1({ binding: "DB", session: "auto", coalesce: true }),
 			storage: r2({ binding: "MEDIA" }),
+			plugins: [
+				{
+					id: "flight",
+					displayName: "Flight",
+					version: "0.1.0",
+					entrypoint: fileURLToPath(new URL("./src/flight/plugin.ts", import.meta.url)),
+					adminPages: [{ path: "/bookings", label: "Bookings" }],
+				},
+			],
 		}),
 	],
 	fonts: [

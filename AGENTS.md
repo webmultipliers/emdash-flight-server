@@ -29,6 +29,7 @@ This server also decides what shows in the sponsored placements of other website
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
 | `src/flight/router.ts`        | Those addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`                   |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
+| `src/flight/trial.ts`         | The sites, placements and booking Release 0's proof runs on, added once by a migration          |
 | `src/flight/engine.ts`        | The deciding rules, pure, and the only copy                                                     |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |

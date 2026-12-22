@@ -8,7 +8,9 @@
  * twice because two Workers can start at the same moment.
  */
 
-const MIGRATIONS: string[][] = [
+import { TRIAL } from "./trial.ts";
+
+export const MIGRATIONS: string[][] = [
 	[
 		`CREATE TABLE IF NOT EXISTS sites (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -102,6 +104,7 @@ const MIGRATIONS: string[][] = [
 			what TEXT NOT NULL
 		)`,
 	],
+	TRIAL,
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

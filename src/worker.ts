@@ -2,6 +2,7 @@ import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
 import { purge } from "./flight/count.ts";
 import { handleFlight, type FlightEnv } from "./flight/router.ts";
+import { checkForUpdate } from "./flight/updates.ts";
 import { guardSetup, type SetupEnv } from "./setup.ts";
 
 export { EmDashRoom, EmDashRoomSite, PluginBridge } from "@emdash-cms/cloudflare/worker";
@@ -25,9 +26,12 @@ export default class extends EmDashWorker {
 	}
 
 	scheduled(controller: ScheduledController): void | Promise<void> {
-		// The trigger runs every minute, for EmDash. Used tokens are cleared once an hour.
-		if (new Date(controller.scheduledTime).getUTCMinutes() === 0) {
-			this.ctx.waitUntil(purge((this.env as FlightEnv).FLIGHT_DB, Math.floor(controller.scheduledTime / 1000)));
+		// The trigger runs every minute, for EmDash. Used tokens are cleared once an hour, and a newer version is looked for once a day.
+		const { FLIGHT_DB: db } = this.env as FlightEnv;
+		const time = new Date(controller.scheduledTime);
+		if (time.getUTCMinutes() === 0) this.ctx.waitUntil(purge(db, Math.floor(controller.scheduledTime / 1000)));
+		if (time.getUTCHours() === 9 && time.getUTCMinutes() === 30) {
+			this.ctx.waitUntil(checkForUpdate(db).catch((error) => console.warn("Couldn't look for a newer version.", error)));
 		}
 		return super.scheduled(controller);
 	}

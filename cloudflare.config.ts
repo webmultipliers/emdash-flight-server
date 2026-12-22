@@ -1,6 +1,8 @@
 import { bindings, defineConfig, exports, triggers } from "cf/config";
 
-export default defineConfig({
+// A pull request's preview gets a database and bucket of its own, so it never
+// reads or changes the live ones.
+export default defineConfig(({ isPreview }) => ({
 	worker: {
 		name: "freewp-flight-emdash",
 		compatibilityDate: "2026-02-24",
@@ -18,12 +20,13 @@ export default defineConfig({
 		],
 		env: {
 			DB: bindings.d1({
-				name: "my-emdash-site",
+				name: isPreview ? "my-emdash-site-preview" : "my-emdash-site",
 			}),
 			MEDIA: bindings.r2({
-				name: "my-emdash-media",
+				name: isPreview ? "my-emdash-media-preview" : "my-emdash-media",
 			}),
-			EMDASH_ROOMS: bindings.durableObject({
+			// Editing together. A preview goes without: this names the live Worker's rooms.
+			EMDASH_ROOMS: !isPreview && bindings.durableObject({
 				worker: "freewp-flight-emdash",
 				exportName: "EmDashRoom",
 			}),
@@ -36,4 +39,4 @@ export default defineConfig({
 			}),
 		},
 	},
-});
+}));

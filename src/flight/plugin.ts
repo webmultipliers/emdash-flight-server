@@ -4,9 +4,10 @@ import { env } from "cloudflare:workers";
 import type { BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server";
 import { definePlugin } from "emdash";
 
+import { IMAGE_KEY } from "./creative.ts";
 import type { FlightEnv } from "./router.ts";
-import { PAGES, type Place, screen, type View } from "./screens.ts";
-import { type Actor, book, days, history, load, ONE, Problem, remove, save, setPaused, type Table } from "./store.ts";
+import { type Image, PAGES, type Place, screen, type View } from "./screens.ts";
+import { type Actor, book, days, history, load, ONE, Problem, remove, save, setPaused, type Table, type Values } from "./store.ts";
 
 const VERSION = "0.2.0";
 
@@ -22,13 +23,30 @@ function toPlace(value: unknown): Place {
 	return { view, id: known, given: Object.fromEntries(text) };
 }
 
+type Bindings = FlightEnv & { /** EmDash's own database, where the media library is. */ DB: D1Database };
+
+const MOST_IMAGES = 300;
+
+/** The media library's pictures that a website can be sent, newest first. */
+async function images(library: D1Database): Promise<Image[]> {
+	const { results } = await library.prepare("SELECT storage_key AS key, filename AS name FROM media WHERE status = 'ready' AND mime_type LIKE 'image/%' ORDER BY created_at DESC LIMIT ?").bind(MOST_IMAGES).all<Image>();
+	return results.filter((one) => IMAGE_KEY.test(one.key));
+}
+
+/** A creative's fields, with its image's size from the media library. */
+async function sized(library: D1Database, values: Values): Promise<Values> {
+	if (typeof values.img !== "string") return values;
+	const size = await library.prepare("SELECT width AS img_width, height AS img_height FROM media WHERE storage_key = ?").bind(values.img).first<Values>();
+	return { ...values, ...(size ?? { img_width: 0, img_height: 0 }) };
+}
+
 interface Outcome {
 	place: Place;
 	done?: string;
 }
 
 /** Do what was asked, and say where that leads. */
-async function act(db: D1Database, interaction: BlockInteraction, actor: Actor, now: number): Promise<Outcome> {
+async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockInteraction, actor: Actor, now: number): Promise<Outcome> {
 	const page: Place = toPlace({ view: interaction.page?.split("/").filter(Boolean).at(-1) });
 	if (interaction.type === "page_load") return { place: page };
 	const { action_id: action } = interaction;
@@ -37,7 +55,8 @@ async function act(db: D1Database, interaction: BlockInteraction, actor: Actor, 
 		if (action === "book") return { place: { view: "orders", id: await book(db, interaction.values, actor, now) }, done: "Booked." };
 		const [verb, table, which] = action.split(":");
 		if (verb !== "save" || !isTable(table)) return { place: page };
-		const id = await save(db, table, which === "new" ? null : Number(which), interaction.values, actor, now);
+		const values = table === "creatives" ? await sized(library, interaction.values) : interaction.values;
+		const id = await save(db, table, which === "new" ? null : Number(which), values, actor, now);
 		return { place: { view: table, id }, done: which === "new" ? "Added." : "Saved." };
 	}
 
@@ -79,13 +98,14 @@ export function createPlugin() {
 			admin: {
 				permission: "plugins:manage",
 				handler: async (ctx): Promise<BlockResponse> => {
-					const db = (env as unknown as FlightEnv).FLIGHT_DB;
+					const bindings = env as unknown as Bindings;
+					const db = bindings.FLIGHT_DB;
 					const interaction = ctx.input as BlockInteraction;
 					const now = Math.floor(Date.now() / 1000);
 					let place: Place;
 					let toast: BlockResponse["toast"];
 					try {
-						const outcome = await act(db, interaction, { name: ctx.user?.email ?? "unknown", via: "screen" }, now);
+						const outcome = await act(bindings, interaction, { name: ctx.user?.email ?? "unknown", via: "screen" }, now);
 						place = outcome.place;
 						if (outcome.done) toast = { type: "success", message: outcome.done };
 					} catch (error) {
@@ -96,8 +116,8 @@ export function createPlugin() {
 
 					const { view, id } = place;
 					const one = view !== "overview" && typeof id === "number" ? { view, id } : null;
-					const [all, changes, counted] = await Promise.all([load(db), one ? history(db, one.view, one.id) : [], one?.view === "flights" ? days(db, one.id) : []]);
-					return { blocks: screen(place, all, { changes, days: counted }, new URL(ctx.request.url).origin, now), toast };
+					const [all, changes, counted, pictures] = await Promise.all([load(db), one ? history(db, one.view, one.id) : [], one?.view === "flights" ? days(db, one.id) : [], view === "creatives" && id !== undefined ? images(bindings.DB) : []]);
+					return { blocks: screen(place, all, { changes, days: counted, images: pictures }, new URL(ctx.request.url).origin, now), toast };
 				},
 			},
 		},

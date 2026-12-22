@@ -3,6 +3,7 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { test } from "node:test";
 
 import { decide } from "../src/flight/decide.ts";
+import { shapeNote } from "../src/flight/creative.ts";
 import { fromUnits, toUnits } from "../src/flight/orders.ts";
 import { MIGRATIONS } from "../src/flight/schema.ts";
 import { PAGES, screen } from "../src/flight/screens.ts";
@@ -70,7 +71,7 @@ test("money is stored in its smallest unit", () => {
 });
 
 test("a flight's state on screen agrees with what a site is told", async () => {
-	const { db, site, placement, creative, order, orderValues, flight, flightValues, shows, state } = await setUp();
+	const { db, site, placement, sponsor, creative, order, orderValues, flight, flightValues, shows, state } = await setUp();
 	const cases: [Table, number, Values, Values, string][] = [
 		["orders", order, orderValues, { status: "draft" }, "Order draft"],
 		["orders", order, orderValues, { status: "paused" }, "Paused"],
@@ -82,18 +83,67 @@ test("a flight's state on screen agrees with what a site is told", async () => {
 		["flights", flight, flightValues, { tier: "house" }, "Not running"],
 		["placements", placement, { name: "Top" }, { enabled: false }, "Placement off"],
 		["sites", site, { name: "Shop", domains: "shop.example", time_zone: "America/New_York" }, { enabled: false }, "Site off"],
-		["creatives", creative, { sponsor_id: "2", sponsored: "Northwind", desc: "Managed hosting.", ctatext: "Try it", url: "https://northwind.example/" }, { url: "http" }, "Not running"],
+		["creatives", creative, { sponsor_id: String(sponsor), sponsored: "Northwind", desc: "Managed hosting.", ctatext: "Try it", url: "https://northwind.example/" }, { url: "http" }, "Not running"],
 	];
 	for (const [table, id, good, change, expected] of cases) {
 		await add(db, table, { ...good, ...change }, id);
 		assert.equal((await state()).state, expected);
 		assert.equal((await shows())?.token, undefined, expected);
-		await add(db, table, good, id);
+		await add(db, table, { ...good, ...("enabled" in change && { enabled: true }) }, id);
 		assert.equal((await state()).state, "Live", `after ${expected}`);
 		assert.ok((await shows())?.token, `after ${expected}`);
 	}
 	const answer = JSON.stringify(await shows());
 	for (const secret of ["1250", "USD", "paid", "2027"]) assert.equal(answer.includes(secret), false, secret);
+});
+
+test("a flight shows only on its pages and devices, and beats one for every page", async () => {
+	const { db, flight, order, sponsor, flightValues, site } = await setUp();
+	await add(db, "sites", { pages: "category:hosting Hosting\ncategory:email Email" }, site);
+	assert.equal((await load(db)).sites.find((one) => one.id === site)?.domains.length, 2, "what isn’t sent stays");
+	const shows = async (keys: string[], device = "phone", own?: string[]) =>
+		Boolean(((await decide(db, { v: 1, site: "shop", keys, device, placements: [{ id: "top", ...(own && { keys: own }) }] }, "https://shop.example", NOW))?.placements[0] as { token?: string }).token);
+
+	await add(db, "flights", { pages: ["category:hosting"], devices: ["phone"] }, flight);
+	assert.deepEqual([await shows(["category:hosting"]), await shows(["category:email"]), await shows([]), await shows(["category:hosting"], "desktop")], [true, false, false, false]);
+	// A list filtered to another category than its page.
+	assert.deepEqual([await shows(["category:email"], "phone", ["category:hosting"]), await shows(["category:hosting"], "phone", [])], [true, false]);
+	assert.equal((await history(db, "flights", flight))[0].what, "Pages from empty to “category:hosting”, devices from empty to “phone”");
+	await assert.rejects(add(db, "flights", { except_pages: ["category:hosting"] }, flight), /both chosen and left out/);
+	await assert.rejects(add(db, "flights", { devices: ["watch"] }, flight), /can be chosen/);
+
+	// One left open when its reader moves to another category is replaced.
+	const ask = (keys: string[], token = "") => decide(db, { v: 1, site: "shop", keys, device: "phone", placements: [{ id: "top", token }] }, "https://shop.example", NOW);
+	const { token } = (await ask(["category:hosting"]))?.placements[0] as { token: string };
+	assert.deepEqual([(await ask(["category:hosting"], token))?.placements[0], (await ask(["category:email"], token))?.placements[0]], [{ keep: true }, { keep: false }]);
+
+	const second = await add(db, "creatives", { sponsor_id: String(sponsor), sponsored: "Anywhere", desc: "Every page.", ctatext: "Go", url: "https://northwind.example/" });
+	await add(db, "flights", { ...flightValues, order_id: String(order), creative_id: String(second) });
+	const name = async (keys: string[]) => ((await ask(keys))?.placements[0] as { fields: { sponsored: string } }).fields.sponsored;
+	for (let turn = 0; turn < 20; turn++) assert.deepEqual([await name(["category:hosting"]), await name(["category:email"])], ["Northwind", "Anywhere"]);
+});
+
+test("an image ad shows its picture, only where a placement takes one", async () => {
+	const { db, placement, creative, shows, state } = await setUp();
+	const key = "01MAFP86KMF87WG1TJZ8BNNQZP.01MAFP86PC3S99SQ517MQDWD4Z.png";
+	await assert.rejects(add(db, "creatives", { format: "image", img: "https://evil.example/a.png" }, creative), /media library/);
+	await add(db, "creatives", { format: "image", desc: "" }, creative);
+	assert.deepEqual([(await state()).problems, await shows()], [["It has no headline.", "It has no image."], { keep: false }]);
+	await add(db, "creatives", { title: "Hosting that stays up", img: key, img_width: 800, img_height: 800, alt: "A server room" }, creative);
+	const answer = (await shows()) as { format: string; fields: Record<string, string> };
+	assert.deepEqual([answer.format, answer.fields.img, answer.fields.alt, Object.keys(answer.fields).some((name) => /width|sponsor_id|name$/.test(name))], ["image", key, "A server room", false]);
+	assert.match(shapeNote((await load(db)).creatives.find((one) => one.id === creative)!) ?? "", /800 by 800/);
+
+	const draw = (images: { key: string; name: string }[]) => JSON.stringify(screen({ view: "creatives", id: creative }, all, { changes: [], days: [], images }, "https://flight.example", NOW));
+	const all = await load(db);
+	assert.match(draw([]), /No longer in the media library/);
+	assert.doesNotMatch(draw([{ key, name: "server.png" }]), /No longer in the media library/);
+
+	await add(db, "placements", { formats: ["text"] }, placement);
+	assert.deepEqual([(await state()).problems, await shows()], [["Its placement doesn’t take image ads."], { keep: false }]);
+	await assert.rejects(add(db, "placements", { formats: [] }, placement), /at least one/);
+	await add(db, "creatives", { format: "text", desc: "Words only." }, creative);
+	assert.deepEqual([(await state()).state, Object.keys(((await shows()) as { fields: object }).fields)], ["Live", ["sponsored", "desc", "ctatext", "url"]]);
 });
 
 test("records that would break each other are refused, and nothing is saved", async () => {
@@ -169,11 +219,11 @@ test("every list, form and record can be drawn", async () => {
 	for (const { view } of PAGES) {
 		const records = view === "overview" ? [] : all[view].map((one) => one.id);
 		for (const id of [undefined, "new" as const, ...records]) {
-			const blocks = screen({ view, id }, all, { changes: [], days: [] }, "https://flight.example", NOW);
+			const blocks = screen({ view, id }, all, { changes: [], days: [], images: [] }, "https://flight.example", NOW);
 			assert.equal(blocks[0].type, "header");
 			assert.equal(blocks.some((block) => block.type === "form"), view !== "overview" && id !== undefined, `${view} ${id}`);
 		}
-		assert.ok(screen({ view }, nothing, { changes: [], days: [] }, "https://flight.example", NOW).length > 1);
+		assert.ok(screen({ view }, nothing, { changes: [], days: [], images: [] }, "https://flight.example", NOW).length > 1);
 	}
 });
 
@@ -185,7 +235,9 @@ test("a database from the version before is brought up to date with its records"
 	// Two Workers start at the same moment, and both find the old version.
 	const [all, same] = await Promise.all([load(d1(sqlite)), load(d1(sqlite))]);
 	assert.deepEqual(same, all);
-	assert.deepEqual([all.flights.length, all.flights[0].enabled, all.orders[0].amount, all.orders[0].currency], [2, 1, null, "USD"]);
-	assert.equal(standing(all.flights[0], all, NOW).state, "Live");
+	assert.deepEqual([all.flights.length, all.flights[0].enabled, all.orders[0].amount, all.orders[0].currency], [3, 1, 10000, "USD"]);
+	// The plugin's records came along, turned off, under the sponsor already here.
+	assert.deepEqual(all.flights.map((one) => standing(one, all, NOW)).map(({ state, problems }) => [state, problems]), [["Placement off", []], ["Live", []], ["Live", []]]);
+	assert.deepEqual([all.sponsors.length, all.orders.length, all.sites.find((one) => one.key === "freewp")?.pages.length], [1, 2, 25]);
 	assert.equal(sqlite.prepare("SELECT value FROM meta WHERE key = 'secret'").get()?.value, "kept");
 });

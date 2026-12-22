@@ -19,8 +19,8 @@ export default defineConfig({
 			toolbar: false,
 			admin: {
 				siteName: "FreeWP Flight",
-				// EmDash's own content features. This server has no content.
-				hiddenNavItems: ["calendar", "media", "comments", "menus", "redirects", "widgets", "sections", "bylines", "import"],
+				// EmDash's own content features. This server has no content, only the pictures its ads show.
+				hiddenNavItems: ["calendar", "comments", "menus", "redirects", "widgets", "sections", "bylines", "import"],
 			},
 			plugins: [
 				{

@@ -8,6 +8,7 @@
  * same moment: start() lets the second one use what the first one did.
  */
 
+import { FREEWP } from "./freewp.ts";
 import { TRIAL } from "./trial.ts";
 
 export const MIGRATIONS: string[][] = [
@@ -119,6 +120,26 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE orders ADD COLUMN due TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE orders ADD COLUMN reference TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE flights ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1",
+	],
+	// The pages a site's flights can be for, and which pages and devices each
+	// flight is for: comma-separated, and empty is no limit.
+	[
+		"ALTER TABLE sites ADD COLUMN pages TEXT NOT NULL DEFAULT '[]'",
+		"ALTER TABLE flights ADD COLUMN pages TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE flights ADD COLUMN except_pages TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE flights ADD COLUMN devices TEXT NOT NULL DEFAULT ''",
+	],
+	FREEWP,
+	// Image ads: their headline and pictures, and which formats a placement takes.
+	[
+		"ALTER TABLE creatives ADD COLUMN title TEXT NOT NULL DEFAULT ''",
+		// Keys in the media library, and the main image's size and description.
+		"ALTER TABLE creatives ADD COLUMN img TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN img_width INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE creatives ADD COLUMN img_height INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE creatives ADD COLUMN alt TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN icon TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE placements ADD COLUMN formats TEXT NOT NULL DEFAULT 'text,image'",
 	],
 ];
 

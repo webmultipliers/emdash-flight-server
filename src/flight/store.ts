@@ -1,8 +1,9 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
-import { creativeProblems, isWebAddress, type TextAd } from "./creative.ts";
+import { type Ad, creativeProblems, FORMATS, IMAGE_KEY, isWebAddress } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
+import { DEVICES, PAGE_KEY, parts, readPages, writePages } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { KEY, type Site, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, isDay, isTimeZone } from "./time.ts";
@@ -27,6 +28,8 @@ export interface Placement {
 	name: string;
 	selector: string;
 	position: string;
+	/** The formats it takes, comma-separated. */
+	formats: string;
 	enabled: number;
 }
 
@@ -37,11 +40,12 @@ export interface Sponsor {
 	contact: string;
 }
 
-export interface Creative extends TextAd {
+export interface Creative extends Ad {
 	id: number;
 	sponsor_id: number;
 	name: string;
-	format: string;
+	img_width: number;
+	img_height: number;
 }
 
 export interface Order {
@@ -69,6 +73,10 @@ export interface Flight {
 	starts: string;
 	ends: string;
 	enabled: number;
+	/** Page keys and devices, comma-separated. Empty is no limit. */
+	pages: string;
+	except_pages: string;
+	devices: string;
 	served: number;
 	seen: number;
 	clicks: number;
@@ -191,6 +199,24 @@ function share(values: Values): number {
 	return value;
 }
 
+/** Some of a list, from checkboxes or as it is stored. */
+function several(values: Values, name: string, known: (one: string) => boolean): string {
+	const value = values[name];
+	const list = Array.isArray(value) ? value.map(String) : parts(text(values, name));
+	const odd = list.find((one) => !known(one));
+	if (odd !== undefined) throw new Problem(`“${odd}” isn’t one that can be chosen.`);
+	return [...new Set(list)].join(",");
+}
+
+/** A record as its form would send it, so a form or a tool can send only what changes. */
+function typed(table: Table, record: Records[Table][number]): Values {
+	const values: Values = Object.fromEntries(Object.entries(record).map(([name, value]) => [name, value === null ? "" : String(value)]));
+	if ("enabled" in record) values.enabled = Boolean(record.enabled);
+	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
+	if (table === "orders") values.amount = (record as Order).amount === null ? "" : fromUnits((record as Order).amount as number, (record as Order).currency);
+	return values;
+}
+
 const on = (values: Values): number => (values.enabled === false ? 0 : 1);
 
 /**
@@ -206,7 +232,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (domains.length === 0) throw new Problem("The site needs at least one domain.");
 		const timeZone = text(values, "time_zone");
 		if (!isTimeZone(timeZone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
-		return { key: old?.key ?? key(values, "site"), name, domains: JSON.stringify(domains), time_zone: timeZone, label: text(values, "label") || "Sponsored", enabled: on(values) };
+		const { pages, bad } = readPages(text(values, "pages"));
+		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write a key and a name, such as category:hosting Hosting.`);
+		return { key: old?.key ?? key(values, "site"), name, domains: JSON.stringify(domains), pages: JSON.stringify(pages), time_zone: timeZone, label: text(values, "label") || "Sponsored", enabled: on(values) };
 	},
 	placements(values, all, old) {
 		const site = old?.site_id ?? chosen(all.sites, values, "site_id", "a site").id;
@@ -215,7 +243,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const selector = text(values, "selector");
 		const position = text(values, "position");
 		if (selector !== "" && !POSITIONS.includes(position)) throw new Problem("Choose where the placement goes, next to its element.");
-		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, enabled: on(values) };
+		const formats = values.formats === undefined ? Object.keys(FORMATS).join(",") : several(values, "formats", (one) => one in FORMATS);
+		if (formats === "") throw new Problem("Choose at least one kind of ad the placement takes.");
+		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, formats, enabled: on(values) };
 	},
 	sponsors(values) {
 		const name = text(values, "name");
@@ -229,7 +259,13 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (old && old.sponsor_id !== sponsor && all.flights.some((one) => one.creative_id === old.id)) {
 			throw new Problem("This creative is used by a flight, so its sponsor can’t change. Make a new creative instead.");
 		}
-		return { sponsor_id: sponsor, format: "text", name: text(values, "name"), sponsored: text(values, "sponsored"), desc: text(values, "desc"), ctatext: text(values, "ctatext"), url: text(values, "url") };
+		const format = text(values, "format") || "text";
+		if (!(format in FORMATS)) throw new Problem("Choose a text ad or an image ad.");
+		const [img, icon] = [text(values, "img"), text(values, "icon")];
+		if ([img, icon].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
+		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
+		const size = (name: string) => (img === "" ? 0 : Math.round(Number(values[name])) || 0);
+		return { sponsor_id: sponsor, format, ...words, img, img_width: size("img_width"), img_height: size("img_height"), icon };
 	},
 	orders(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
@@ -256,9 +292,16 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (order.sponsor_id !== creative.sponsor_id) throw new Problem("The order and the creative belong to different sponsors.");
 		const tier = text(values, "tier");
 		if (!TIERS.includes(tier)) throw new Problem("Choose a tier.");
-		return { order_id: order.id, creative_id: creative.id, placement_id: placement.id, tier, share: share(values), ...term(values), enabled: on(values) };
+		return { order_id: order.id, creative_id: creative.id, placement_id: placement.id, tier, share: share(values), ...term(values), enabled: on(values), ...rules(values) };
 	},
 };
+
+function rules(values: Values): Row {
+	const [pages, except] = ["pages", "except_pages"].map((name) => several(values, name, (key) => PAGE_KEY.test(key)));
+	const both = parts(pages).find((key) => parts(except).includes(key));
+	if (both) throw new Problem(`“${both}” is both chosen and left out.`);
+	return { pages, except_pages: except, devices: several(values, "devices", (one) => one in DEVICES) };
+}
 
 const LABELS: Record<string, string> = {
 	time_zone: "time zone",
@@ -275,6 +318,11 @@ const LABELS: Record<string, string> = {
 	ends: "last day",
 	selector: "element",
 	due: "payment date",
+	except_pages: "pages left out",
+	formats: "kinds of ad",
+	title: "headline",
+	img: "image",
+	alt: "image description",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -283,8 +331,11 @@ function difference(old: Row, row: Row): string {
 	const amounts = (one: Row): Row => ("amount" in one ? { ...one, amount: one.amount === null ? null : fromUnits(Number(one.amount), String(one.currency)) } : one);
 	const [from, to] = [amounts(old), amounts(row)];
 	return Object.keys(row)
-		.filter((name) => row[name] !== old[name])
+		// An image's size changes with the image.
+		.filter((name) => row[name] !== old[name] && !name.startsWith("img_"))
 		.map((name) => {
+			// A site's list of pages is long, and only what can be chosen.
+			if (name === "pages" && "domains" in row) return "the list of pages";
 			if (name === "enabled") return row.enabled ? "turned on" : "turned off";
 			return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
 		})
@@ -293,15 +344,15 @@ function difference(old: Row, row: Row): string {
 
 const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
-/** Save a new record, or changes to one there is. Returns its ID. */
+/** Save a new record, or changes to one there is: what isn't sent stays. Returns its ID. */
 export async function save(db: D1Database, table: Table, id: number | null, values: Values, actor: Actor, now: number): Promise<number> {
 	const all = await load(db);
 	const old = id === null ? undefined : (all[table] as { id: number }[]).find((one) => one.id === id);
 	if (id !== null && !old) throw new Problem(`That ${ONE[table]} is gone.`);
-	const row = (CLEAN[table] as (values: Values, all: Records, old: unknown) => Row)(values, all, old);
+	const row = (CLEAN[table] as (values: Values, all: Records, old: unknown) => Row)(old ? { ...typed(table, old as Records[Table][number]), ...values } : values, all, old);
 	const columns = Object.keys(row);
 
-	const before = old && ("domains" in old ? { ...old, domains: JSON.stringify(old.domains), enabled: Number((old as unknown as Site).enabled) } : old);
+	const before = old && ("domains" in old ? { ...old, domains: JSON.stringify(old.domains), pages: JSON.stringify((old as unknown as Site).pages), enabled: Number((old as unknown as Site).enabled) } : old);
 	const what = before ? sentence(difference(before as unknown as Row, row)) : "Added";
 	if (what === "") return id as number;
 
@@ -418,6 +469,7 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	const problems = creativeProblems(creative);
 	if (order.sponsor_id !== creative.sponsor_id) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
+	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${FORMATS[creative.format]?.toLowerCase()}s.`);
 	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
 
 	let state = "Live";

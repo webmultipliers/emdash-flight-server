@@ -7,6 +7,8 @@
  * statement is safe to run twice.
  */
 
+import { sql } from "./sql.ts";
+
 const SITES = [
 	{ key: "freewp", name: "FreeWP", domains: ["freewp.com", "www.freewp.com"], placement: { key: "sponsors-page", name: "Sponsors page", selector: "", position: "" } },
 	{
@@ -24,9 +26,6 @@ const AD = {
 	url: "https://freewp.com/disclosures/",
 };
 const STARTS = "2026-12-22";
-
-/** A value as SQL text. Everything here is written above, and nothing comes from outside. */
-const sql = (value: string): string => `'${value.replaceAll("'", "''")}'`;
 
 const SPONSOR = `(SELECT id FROM sponsors WHERE name = ${sql(AD.sponsored)})`;
 const CREATIVE = `(SELECT MIN(id) FROM creatives WHERE sponsor_id = ${SPONSOR} AND desc = ${sql(AD.desc)})`;

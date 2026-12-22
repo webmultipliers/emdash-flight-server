@@ -1,6 +1,6 @@
 /**
  * Flight's script: finds a site's placements, asks what each shows, and draws
- * it as text. It decides nothing, and is never told what else could have run.
+ * it: words as text, and pictures from the server. It decides nothing, and is never told what else could have run.
  * It sets no cookies and stores nothing on the reader's device.
  *
  * Served as /<site>/flight.js with the site's own settings written in.
@@ -15,21 +15,52 @@
 	/** The most placements one request asks about. */
 	const MOST = 20;
 
+	/** How long the page must rest after a change before it is looked at again. */
+	const REST = 100;
+	const MOST_KEYS = 40;
+
 	const EVENTS = [ 'served', 'seen', 'click' ];
 
 	const STYLE = `
 		:host { display: block; font: var(--flight-font, inherit); color: var(--flight-color, inherit); }
-		p { margin: 0; padding: var(--flight-padding, 0.75em 1em); border: var(--flight-border, 1px solid currentColor); background: var(--flight-background, transparent); line-height: 1.5; }
+		.box { padding: var(--flight-padding, 0.75em 1em); border: var(--flight-border, 1px solid currentColor); background: var(--flight-background, transparent); line-height: 1.5; }
 		.label { display: block; font-size: 0.8em; color: var(--flight-label-color, inherit); }
+		.ad { display: flex; flex-wrap: wrap; gap: 0.75em 1em; margin-top: 0.25em; }
+		.picture { flex: 1 1 10em; max-width: var(--flight-image-width, 20em); }
+		.picture img { display: block; width: 100%; height: auto; aspect-ratio: 1.91; object-fit: cover; }
+		.words { flex: 2 1 12em; min-width: 0; }
+		.words > * { display: block; }
+		.icon { width: 1.25em; height: 1.25em; margin-right: 0.4em; object-fit: cover; vertical-align: middle; }
 		a { color: var(--flight-link-color, inherit); }
 	`;
 
 	/** What each placement shows: {token, creative's element, events, due}. */
 	const showings = new Map();
 	const waiting = new Set();
-	const filled = new WeakSet();
+	/** Each placement found, and what it is: its name and the keys it was asked about with. */
+	const known = new WeakMap();
+	/** The elements a placement was already put next to. */
+	const anchors = new WeakSet();
+	let looking = 0;
 	let busy = false;
 	let timer = 0;
+
+	/** The keys in a list separated by spaces. */
+	const read = ( list ) => list.split( /\s+/ ).filter( Boolean ).slice( 0, MOST_KEYS );
+
+	/** What a page says it is, in its head. */
+	const pageKeys = () => read( document.querySelector( 'meta[name="flight-keys"]' )?.content ?? '' );
+
+	/** The width of the window, in the plugin's words. */
+	function device() {
+		return window.innerWidth < 768 ? 'phone' : window.innerWidth <= 1024 ? 'tablet' : 'desktop';
+	}
+
+	/** A placement on a list about something else than its page has keys of its own. */
+	function ask( element ) {
+		const { flight, flightKeys } = element.dataset;
+		return { id: flight, token: showings.get( element )?.token, keys: flightKeys === undefined ? undefined : read( flightKeys ) };
+	}
 
 	/** Ask what some placements show, within the time limit. A late answer is no answer. */
 	async function decide( elements ) {
@@ -46,7 +77,9 @@
 				body: JSON.stringify( {
 					v: 1,
 					site: config.site,
-					placements: elements.map( ( element ) => ( { id: element.dataset.flight, token: showings.get( element )?.token } ) ),
+					keys: pageKeys(),
+					device: device(),
+					placements: elements.map( ask ),
 					shown: others.map( ( [ , showing ] ) => showing.token ),
 				} ),
 			} );
@@ -120,8 +153,48 @@
 		return element;
 	}
 
-	/** Draw a text ad: the label first, every word as text, in styles of its own. */
-	function draw( element, { token, fields } ) {
+	/** A picture from the server. One that can't be loaded leaves the words. */
+	function picture( key, alt, onError ) {
+		const image = document.createElement( 'img' );
+		image.alt = alt;
+		image.decoding = 'async';
+		image.referrerPolicy = 'no-referrer';
+		image.addEventListener( 'error', onError ?? ( () => image.remove() ) );
+		image.src = config.server + '/v1/image/' + encodeURIComponent( key );
+		return image;
+	}
+
+	/** A message's one line: who, what and the link. */
+	function textAd( { sponsored, desc }, link ) {
+		const line = document.createDocumentFragment();
+		line.append( make( 'strong', sponsored ), ' ', make( 'span', desc ), ' ', link );
+		return line;
+	}
+
+	/** The picture beside the words, or above them where there is no room. */
+	function imageAd( { sponsored, title, desc, img, alt, icon }, link ) {
+		const ad = make( 'div', '', 'ad' );
+		// The picture goes where the link does. The keyboard stops only at the link.
+		const frame = link.cloneNode();
+		frame.className = 'picture';
+		frame.tabIndex = -1;
+		frame.append( picture( img, alt, () => frame.remove() ) );
+		const by = make( 'span', sponsored );
+		if ( icon ) {
+			const mark = picture( icon, '' );
+			mark.className = 'icon';
+			by.prepend( mark );
+		}
+		const words = make( 'div', '', 'words' );
+		words.append( by, make( 'strong', title ), ...( desc ? [ make( 'span', desc ) ] : [] ), link );
+		ad.append( frame, words );
+		return ad;
+	}
+
+	const DRAWN = { text: textAd, image: imageAd };
+
+	/** Draw a message: the label first, every word as text, in styles of its own. */
+	function draw( element, { token, format, fields } ) {
 		const message = document.createElement( 'flight-message' );
 		message.setAttribute( 'role', 'group' );
 		message.setAttribute( 'aria-label', config.label );
@@ -138,14 +211,16 @@
 		const link = make( 'a', fields.ctatext );
 		link.href = fields.url;
 		link.rel = 'sponsored nofollow noopener';
-		const line = document.createElement( 'p' );
-		line.append( make( 'span', config.label, 'label' ), make( 'strong', fields.sponsored ), ' ', make( 'span', fields.desc ), ' ', link );
-		root.append( line );
+		const box = make( 'div', '', 'box' );
+		box.append( make( 'span', config.label, 'label' ), DRAWN[ format ]( fields, link ) );
+		root.append( box );
 
 		const showing = { token, message, events: new Set(), due: 0, unwatch() {} };
-		// A click, the keyboard, or the middle button.
-		link.addEventListener( 'click', () => count( showing, 'click' ) );
-		link.addEventListener( 'auxclick', ( event ) => event.button === 1 && count( showing, 'click' ) );
+		// A click, the keyboard, or the middle button, on the words or the picture.
+		for ( const one of root.querySelectorAll( 'a' ) ) {
+			one.addEventListener( 'click', () => count( showing, 'click' ) );
+			one.addEventListener( 'auxclick', ( event ) => event.button === 1 && count( showing, 'click' ) );
+		}
 
 		element.append( message );
 		element.hidden = false;
@@ -174,7 +249,7 @@
 				return;
 			}
 			takeDown( element );
-			if ( one?.format === 'text' && /^https?:\/\//i.test( one.fields.url ) ) {
+			if ( one?.token && Object.hasOwn( DRAWN, one.format ) && /^https?:\/\//i.test( one.fields.url ) ) {
 				draw( element, one ).due = due;
 			} else {
 				element.hidden = true;
@@ -196,7 +271,9 @@
 			if ( element.isConnected ) {
 				waiting.add( element );
 			} else {
+				// Off the page. If it comes back, it is a new one.
 				takeDown( element );
+				known.delete( element );
 			}
 		}
 		work();
@@ -211,7 +288,11 @@
 		while ( waiting.size ) {
 			const elements = [ ...waiting ].slice( 0, MOST );
 			elements.forEach( ( element ) => waiting.delete( element ) );
-			put( elements, await decide( elements ) );
+			const were = elements.map( signature );
+			const answer = await decide( elements );
+			// One that changed while the answer came is asked about again as what it is now.
+			const same = elements.filter( ( element, index ) => signature( element ) === were[ index ] );
+			put( same, answer && { ...answer, placements: answer.placements.filter( ( _, index ) => same.includes( elements[ index ] ) ) } );
 		}
 		busy = false;
 	}
@@ -228,26 +309,56 @@
 		{ rootMargin: '100% 0px' }
 	);
 
-	/** Find the placements marked by hand, and insert the ones placed by element. */
-	function start() {
+	const signature = ( element ) => {
+		const { flight, flightKeys } = element.dataset;
+		return JSON.stringify( [ flight, flightKeys === undefined ? pageKeys() : read( flightKeys ) ] );
+	};
+
+	/**
+	 * Find the placements marked by hand, and insert the ones placed by
+	 * element. Runs again as the page changes: a placement that is new, or
+	 * now about something else, is asked about.
+	 */
+	function look() {
+		looking = 0;
 		for ( const { id, selector, position } of config.placements ) {
 			const marked = () => [ ...document.querySelectorAll( `[data-flight="${ id }"]` ) ];
 			if ( selector && ! marked().length ) {
 				try {
-					const element = document.createElement( 'div' );
-					element.dataset.flight = id;
-					document.querySelector( selector )?.insertAdjacentElement( position, element );
+					const anchor = document.querySelector( selector );
+					// Once for each: a page that takes it out again means it.
+					if ( anchor && ! anchors.has( anchor ) ) {
+						anchors.add( anchor );
+						const element = document.createElement( 'div' );
+						element.dataset.flight = id;
+						anchor.insertAdjacentElement( position, element );
+					}
 				} catch {
 					// A selector the browser can't read places nothing.
 				}
 			}
 			for ( const element of marked() ) {
-				if ( ! filled.has( element ) ) {
-					filled.add( element );
-					near.observe( element );
+				const now = signature( element );
+				if ( known.get( element ) === now ) {
+					continue;
 				}
+				known.set( element, now );
+				takeDown( element );
+				// A copy of a filled placement holds an empty message.
+				element.querySelectorAll( 'flight-message' ).forEach( ( message ) => message.remove() );
+				element.hidden = false;
+				near.unobserve( element );
+				near.observe( element );
 			}
 		}
+	}
+
+	function start() {
+		look();
+		// Lists that change without a page load, and sites that move between pages in place.
+		new MutationObserver( () => {
+			looking = looking || setTimeout( look, REST );
+		} ).observe( document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: [ 'data-flight', 'data-flight-keys', 'content' ] } );
 	}
 
 	if ( document.readyState === 'loading' ) {

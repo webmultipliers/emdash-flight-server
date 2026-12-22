@@ -8,6 +8,10 @@ import { d1 } from "./helpers.ts";
 const CODE = "correct horse battery";
 const HOME = "https://ads.example/_emdash/admin/setup";
 
+/** Tries without end, or none. */
+const limiter = (success = true) => ({ limit: async () => ({ success }) }) as unknown as RateLimit;
+const SETUP_LIMIT = limiter();
+
 const get = (cookie = "", url = HOME) => new Request(url, { headers: { Cookie: cookie } });
 const enter = (code: string) => new Request(HOME, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code }).toString() });
 const claim = (cookie = "") => new Request("https://ads.example/_emdash/api/setup/admin", { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: "{}" });
@@ -19,7 +23,7 @@ function emdash() {
 
 test("a new installation opens only with its setup code", async () => {
 	const { DB } = emdash();
-	const env = { DB, SETUP_CODE: CODE };
+	const env = { DB, SETUP_CODE: CODE, SETUP_LIMIT };
 	assert.match(await (await guardSetup(get(), env))!.text(), /name="code"/);
 	assert.equal((await guardSetup(claim(), env))?.status, 403);
 	// However the address is written.
@@ -39,34 +43,42 @@ test("a new installation opens only with its setup code", async () => {
 	assert.equal(await guardSetup(get(`other=1; ${cookie}`), env), null);
 	assert.equal(await guardSetup(claim(cookie), env), null);
 	// Another code makes the old proof worthless.
-	assert.equal((await guardSetup(claim(cookie), { DB, SETUP_CODE: "another code entirely" }))?.status, 403);
+	assert.equal((await guardSetup(claim(cookie), { DB, SETUP_CODE: "another code entirely", SETUP_LIMIT }))?.status, 403);
+});
+
+test("a sender who tries too often is stopped, even with the right code", async () => {
+	const { DB } = emdash();
+	const answer = (await guardSetup(enter(CODE), { DB, SETUP_CODE: CODE, SETUP_LIMIT: limiter(false) }))!;
+	assert.equal(answer.status, 429);
+	assert.equal(answer.headers.get("Set-Cookie"), null);
+	assert.match(await answer.text(), /Too many tries/);
 });
 
 test("without a code, or with one that can be guessed, it stays closed", async () => {
 	for (const SETUP_CODE of [undefined, "", "short"]) {
 		const { DB } = emdash();
-		const answer = (await guardSetup(get(), { DB, SETUP_CODE }))!;
+		const answer = (await guardSetup(get(), { DB, SETUP_CODE, SETUP_LIMIT }))!;
 		assert.equal(answer.status, 403);
 		assert.match(await answer.text(), /choose a setup code/);
-		assert.equal((await guardSetup(enter(SETUP_CODE ?? ""), { DB, SETUP_CODE }))?.headers.get("Set-Cookie"), null);
-		assert.equal((await guardSetup(claim(), { DB, SETUP_CODE }))?.status, 403);
+		assert.equal((await guardSetup(enter(SETUP_CODE ?? ""), { DB, SETUP_CODE, SETUP_LIMIT }))?.headers.get("Set-Cookie"), null);
+		assert.equal((await guardSetup(claim(), { DB, SETUP_CODE, SETUP_LIMIT }))?.status, 403);
 	}
 });
 
 test("a server with an administrator needs no code, and half a setup isn't one", async () => {
 	const { sqlite, DB } = emdash();
 	sqlite.exec("CREATE TABLE options (name TEXT PRIMARY KEY, value TEXT NOT NULL); CREATE TABLE users (id TEXT)");
-	assert.equal((await guardSetup(claim(), { DB }))?.status, 403);
+	assert.equal((await guardSetup(claim(), { DB, SETUP_LIMIT }))?.status, 403);
 	sqlite.exec("INSERT INTO options VALUES ('emdash:setup_complete', 'true')");
-	assert.equal((await guardSetup(claim(), { DB }))?.status, 403);
+	assert.equal((await guardSetup(claim(), { DB, SETUP_LIMIT }))?.status, 403);
 	sqlite.exec("INSERT INTO users VALUES ('one')");
-	assert.equal(await guardSetup(claim(), { DB }), null);
-	assert.equal(await guardSetup(get(), { DB }), null);
+	assert.equal(await guardSetup(claim(), { DB, SETUP_LIMIT }), null);
+	assert.equal(await guardSetup(get(), { DB, SETUP_LIMIT }), null);
 	// A branch preview has no database.
-	assert.equal(await guardSetup(get(), {}), null);
+	assert.equal(await guardSetup(get(), { SETUP_LIMIT }), null);
 });
 
 test("a database that can't be read isn't taken for a new installation", async () => {
 	const DB = { prepare: () => ({ first: async () => { throw new Error("D1_ERROR: overloaded"); } }) } as unknown as D1Database;
-	await assert.rejects(guardSetup(get(), { DB, SETUP_CODE: CODE }), /overloaded/);
+	await assert.rejects(guardSetup(get(), { DB, SETUP_CODE: CODE, SETUP_LIMIT }), /overloaded/);
 });

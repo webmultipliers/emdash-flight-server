@@ -150,7 +150,7 @@ export interface Records {
 }
 
 /** The most of one kind a screen reads. */
-const MOST = 1000;
+export const MOST = 1000;
 const MOST_REQUESTS = 200;
 
 /** Flights with all they have counted. */
@@ -187,6 +187,9 @@ export async function load(db: D1Database): Promise<Records> {
 		version: (version.results as { version: number }[])[0].version,
 	};
 }
+
+/** The kinds there are too many of to read whole, so the older ones can't be opened, saved or booked. */
+export const cutOff = (all: Records): Table[] => (Object.keys(ONE) as Table[]).filter((table) => all[table].length >= MOST);
 
 /** One order and what it runs, and nothing of anyone else's. */
 export async function loadOrder(db: D1Database, id: number): Promise<Records> {
@@ -543,7 +546,7 @@ export const ORDER = "(SELECT MAX(id) FROM orders)";
 export async function book(db: D1Database, values: Values, actor: Actor, now: number, status: "authorized" | "draft" = "authorized", also: D1PreparedStatement[] = []): Promise<{ id: number; again: boolean }> {
 	const all = await load(db);
 	const name = text(values, "booking");
-	const find = (booking: string) => db.prepare("SELECT order_id AS id FROM bookings WHERE name = ?").bind(booking).first<{ id: number }>();
+	const find = (booking: string) => db.prepare("SELECT o.id FROM bookings b JOIN orders o ON o.id = b.order_id WHERE b.name = ?").bind(booking).first<{ id: number }>();
 	const made = name === "" ? null : await find(name);
 	if (made) return { id: made.id, again: true };
 
@@ -584,6 +587,8 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 					.bind(creative?.id ?? null, id, tier, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices),
 			),
 			db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`).bind(now, actor.name, actor.via, status === "draft" ? "Booked as a draft" : "Booked"),
+			// A name whose order was deleted is free again.
+			db.prepare("DELETE FROM bookings WHERE name = ? AND order_id NOT IN (SELECT id FROM orders)").bind(named),
 			...also,
 			// Last, so its ID is this order's. A name already there undoes it all.
 			db.prepare(`INSERT INTO bookings (name, order_id) VALUES (?, ${ORDER})`).bind(named),

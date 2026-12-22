@@ -12,15 +12,15 @@ You need a Cloudflare account and a GitHub account. The Workers Paid plan, from 
 
 1. **Deploy.** The button copies this repository to your GitHub account and creates the databases, the image storage and the session store.
 2. **Give it an address.** In Cloudflare, open the Worker, then Settings, Domains & Routes, and add a domain such as `sponsors.example.com`. Do it before the next step: your passkey works only at the address where you make it.
-3. **Choose a setup code.** In the Worker's Settings, Variables and Secrets, add a secret named `SETUP_CODE` with 16 characters or more. Until there is an administrator, the server lets in only someone who knows it, so a stranger can't claim it first.
+3. **Choose a setup code.** In the Worker's Settings, Variables and Secrets, add a secret named `SETUP_CODE` with 16 random characters or more, such as a password manager makes. Until there is an administrator, the server lets in only someone who knows it, so a stranger can't claim it first.
 4. **Create the administrator.** Open `/_emdash/admin` at your address, enter the code and finish the setup. The secret has done its work and can be deleted.
 5. **Add your first site and placement.** The Overview leads you there. The site's page has the script and slots to paste into your website.
 
 Things to know:
 
-- **A second installation in the same account** needs names of its own. Change the Worker's, both databases' and the bucket's in `cloudflare.config.ts` before its first deploy, or it uses the first one's data.
-- **Never rename a database or bucket later.** The next deploy starts with an empty one, and the old data stays behind under the old name.
-- **If the first deploy stops halfway**, the next can fail because the session store "already exists". Delete the KV namespace whose name ends in `-session` in Cloudflare, while nothing uses it yet, and deploy again.
+- **Several installations** can share a Cloudflare account: each makes its own databases and storage, named after its Worker. Give each Worker a different name.
+- **Don't delete the Worker or rename the bindings** in `cloudflare.config.ts` (`DB`, `FLIGHT_DB`, `MEDIA`, `SESSION`). The Worker's bindings are what connect it to its data, so the next deploy would start empty, or stop because the names are taken.
+- **If the first deploy stops halfway**, the next can fail because something "already exists". While nothing uses them yet, delete what the first one made in Cloudflare: the databases, bucket and KV namespace that start with the Worker's name. Then deploy again.
 
 ## Using it
 
@@ -51,7 +51,7 @@ Flight takes no payment and sends no email: look at the Overview for new request
 
 ## With Claude
 
-Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request, book, save, pause, delete, and make a preview link. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
+Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request, book, save, pause, delete, and make a preview link. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, and an ad whose picture is deleted loses it. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
 
 ## Local development
 

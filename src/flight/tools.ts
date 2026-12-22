@@ -277,7 +277,7 @@ export const TOOLS: Record<string, Tool> = {
 				...(asked.sponsor === 0 && { placements: path }),
 				not_counted: refused,
 				money: money(all.orders, asked),
-				money_note: "Money is for the operator only. Never put it in anything a sponsor is sent.",
+				money_note: "Each order that runs on any of these days is here at its full amount, not the part for these days, so months can't be added up. Money is for the operator only. Never put it in anything a sponsor is sent.",
 			};
 		},
 	}),

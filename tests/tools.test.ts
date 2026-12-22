@@ -29,6 +29,19 @@ test("a booking is a draft, is made once, and runs when its order is authorized"
 	assert.equal((await history(db, "orders", first.order.id))[0].via, "mcp");
 });
 
+test("a booking whose order was deleted can be made again", async () => {
+	const { db, ids } = await setUp();
+	const call = (name: string, input: object) => run(name, { db, library: db, actor: { name: "test@example.com", via: "mcp" }, now: NOW }, input) as Promise<any>;
+	const asked = { booking: "spring", creative_id: ids.creative, placements: [ids.placement], kind: "paid", starts: "2027-01-01" };
+	const first = await call("book", asked);
+	for (const flight of first.flights) await call("delete", { kind: "flights", id: flight.id });
+	assert.equal((await call("delete", { kind: "orders", id: first.order.id })).result, "Deleted.");
+	const second = await call("book", asked);
+	assert.match(second.result, /draft/);
+	assert.notEqual(second.order.id, first.order.id);
+	assert.equal((await call("book", asked)).order.id, second.order.id);
+});
+
 test("two bookings asked for at once make one order", async () => {
 	const { db, ids } = await setUp();
 	const call = caller(db);

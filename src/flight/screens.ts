@@ -11,6 +11,7 @@
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 
 import { DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, LIMITS, shapeNote, SIZES } from "./creative.ts";
+import { CEILING } from "./count.ts";
 import { type Reason, TIERS } from "./engine.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
@@ -20,7 +21,7 @@ import { FRAGMENT, PREVIEW_DAYS } from "./preview.ts";
 import { money as worth, NOTE, percent, type Report, type Row, sum } from "./report.ts";
 import { packageProblems } from "./requests.ts";
 import type { Change, Creative, Day, Flight, ONE, Order, Package, Placement, Records, SponsorRequest, Standing, Table } from "./store.ts";
-import { standing } from "./store.ts";
+import { cutOff, MOST, standing } from "./store.ts";
 import { dayIn } from "./time.ts";
 
 export type View = "overview" | "requests" | "reports" | "test" | "claude" | Table;
@@ -702,6 +703,8 @@ function overview(all: Records, stood: Stood[], today: string): Block[] {
 	const attention = stood.filter((one) => one.state === "Not running");
 	const ending = live.filter((one) => one.ends !== "" && one.ends <= soon);
 	const sums = total(stood);
+	const cut = cutOff(all);
+	const over = all.refused.find((one) => one.reason === "ceiling");
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	return [
 		{ type: "header", text: "Overview" },
@@ -717,6 +720,8 @@ function overview(all: Records, stood: Stood[], today: string): Block[] {
 				{ label: "Clicks", value: sums.clicks },
 			],
 		},
+		...(cut.length > 0 ? [{ type: "banner", variant: "alert", title: "Some records can’t be reached", description: `Flight reads at most ${MOST.toLocaleString("en-US")} of each kind, and there are that many ${cut.join(" and ")} or more. Ads keep running, but the ones past that can’t be opened, changed or booked.` } as Block] : []),
+		...(over ? [{ type: "banner", variant: "alert", title: "Some counts were left out", description: `A flight counts at most ${CEILING.toLocaleString("en-US")} of a kind in one placement in a day, to stop a flood. ${over.refused.toLocaleString("en-US")} came after that, all time. If they were real readers, raise CEILING in src/flight/count.ts.` } as Block] : []),
 		...(attention.length > 0 ? [{ type: "section", text: "Needs attention" } as Block, flightTable(attention, all, "")] : []),
 		{ type: "section", text: "Live now" },
 		flightTable(live, all, "Nothing is live."),

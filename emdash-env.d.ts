@@ -3,4 +3,9 @@
 
 /// <reference types="emdash/locals" />
 
-export {};
+import type { BylineSummary, ContentBylineCredit, TaxonomyTerm } from "emdash";
+
+declare module "emdash" {
+  interface EmDashCollections {
+  }
+}

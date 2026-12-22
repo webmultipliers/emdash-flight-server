@@ -60,6 +60,7 @@ Rules that break things:
 - Stored data only grows. A migration adds; it never renames or removes a table or column, so the previous version still runs after a rollback.
 - A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
 - A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
+- Everything about a showing counts on the day it was decided, in its site's time zone, however late it comes.
 - A banner counts once its picture has loaded. A `seen` or `click` within a second of the answer isn't counted (`count.ts`).
 - `standing()` in `store.ts` says in words what `decide.ts` does. Change both; `tests/records.test.ts` holds them together.
 - A save refuses only what can't be stored or would break another record. Anything else is saved and named as a problem.
@@ -79,8 +80,8 @@ Rules that break things:
 - A new reason in `engine.ts` needs its words in `WHY` (`screens.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - `tests/fixtures/explain.json` holds cases for the deciding rules. They were first written for FreeWP's WordPress plugin.
-- This repository is a template, and at least one live server deploys from it. No account's ID, address or secret goes in it, and the database and bucket names in `cloudflare.config.ts` never change: a deploy under a new name starts empty.
-- Until there is an administrator, `src/setup.ts` answers every address but Flight's own, whatever the address is. Don't make it match addresses. It is off in development.
+- This repository is a template, and at least one live server deploys from it. No account's ID, address or secret goes in it. The databases, bucket and session store have no names in `cloudflare.config.ts`, so that two installations in one account never share data; a deploy keeps what the Worker is already bound to. Never rename those bindings: a deploy would start empty.
+- Until there is an administrator, `src/setup.ts` answers every address but Flight's own, whatever the address is, and limits how often a code can be tried. Don't make it match addresses. It is off in development.
 - `SETUP_CODE` isn't declared in `cloudflare.config.ts`: a declared secret has to exist before a deploy, and a server that is set up doesn't need one.
 - A branch preview has no database, bucket, trigger or rate limit (`cloudflare.config.ts`): it proves that the branch builds and uploads, and can't open the site. `cf previews deploy` creates no resources, so real previews would need theirs made first and named by ID.
 

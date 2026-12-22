@@ -350,7 +350,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const selector = text(values, "selector");
 		const position = text(values, "position");
 		if (selector !== "" && !POSITIONS.includes(position)) throw new Problem("Choose where the placement goes, next to its element.");
-		const formats = values.formats === undefined ? DEFAULT_FORMATS.join(",") : several(values, "formats", (one) => one in FORMATS);
+		const formats = values.formats === undefined ? DEFAULT_FORMATS.join(",") : several(values, "formats", (one) => Object.hasOwn(FORMATS, one));
 		if (formats === "") throw new Problem("Choose at least one kind of ad the placement takes.");
 		const others = text(values, "other_sizes").toLowerCase().split(/[\s,]+/).filter(Boolean);
 		const sizes = several({ sizes: [...parts(several(values, "sizes", (one) => SIZE.test(one))), ...others] }, "sizes", (one) => SIZE.test(one));
@@ -381,7 +381,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			throw new Problem("This creative is used by a flight, so its sponsor can’t change. Make a new creative instead.");
 		}
 		const format = text(values, "format") || "text";
-		if (!(format in FORMATS)) throw new Problem("Choose a text ad, an image ad or a banner.");
+		if (!Object.hasOwn(FORMATS, format)) throw new Problem("Choose a text ad, an image ad or a banner.");
 		const [img, icon] = [text(values, "img"), text(values, "icon")];
 		if ([img, icon].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
 		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
@@ -394,9 +394,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			throw new Problem("This order has flights, so its sponsor can’t change. Make a new order instead.");
 		}
 		const [kind, status, payment, due] = ["kind", "status", "payment", "due"].map((name) => text(values, name));
-		if (!(kind in KINDS)) throw new Problem("Choose the kind of order.");
-		if (!(status in STATUSES)) throw new Problem("Choose the order’s status.");
-		if (!(payment in PAYMENTS)) throw new Problem("That payment state isn’t known.");
+		if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
+		if (!Object.hasOwn(STATUSES, status)) throw new Problem("Choose the order’s status.");
+		if (!Object.hasOwn(PAYMENTS, payment)) throw new Problem("That payment state isn’t known.");
 		if (due !== "" && !isDay(due)) throw new Problem("The payment date isn’t a date.");
 		const { amount, currency } = price(values);
 		const reference = text(values, "reference");
@@ -418,7 +418,7 @@ function rules(values: Values): { pages: string; except_pages: string; devices: 
 	const [pages, except] = ["pages", "except_pages"].map((name) => several(values, name, isPageKey));
 	const both = parts(pages).find((key) => parts(except).includes(key));
 	if (both) throw new Problem(`“${both}” is both chosen and left out.`);
-	return { pages, except_pages: except, devices: several(values, "devices", (one) => one in DEVICES) };
+	return { pages, except_pages: except, devices: several(values, "devices", (one) => Object.hasOwn(DEVICES, one)) };
 }
 
 const LABELS: Record<string, string> = {
@@ -555,7 +555,7 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 	const sponsor = owner === undefined ? text(values, "sponsored") : (all.sponsors.find((one) => one.id === owner)?.name ?? "");
 	if (sponsor === "") throw new Problem("The booking needs a sponsor.");
 	const kind = text(values, "kind");
-	if (!(kind in KINDS)) throw new Problem("Choose the kind of order.");
+	if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
 	const { starts, ends } = term(values);
 	const { amount, currency } = price(values);
 	const [part, count, aimed, tier] = [share(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];

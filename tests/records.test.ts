@@ -348,3 +348,17 @@ test("the overview says when counts were left out, and when there are more recor
 	sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT INTO sponsors (name) SELECT 'Sponsor ' || i FROM n");
 	assert.match(await overview(), /that many sponsors or more/);
 });
+
+test("a value every object has isn't one of the choices", async () => {
+	const { db, creative, order, orderValues, flight, placement } = await setUp();
+	const wrong: [Table, number, Values][] = [
+		...["kind", "status", "payment"].map((name): [Table, number, Values] => ["orders", order, { ...orderValues, [name]: "constructor" }]),
+		["creatives", creative, { format: "constructor" }],
+		["placements", placement, { formats: ["constructor"] }],
+		["flights", flight, { devices: ["constructor"] }],
+	];
+	const { version } = await load(db);
+	for (const [table, id, values] of wrong) await assert.rejects(add(db, table, values, id), JSON.stringify(values));
+	await assert.rejects(book(db, { sponsored: "X", desc: "X", ctatext: "X", url: "https://x.example/", kind: "constructor", starts: "2027-01-01", placements: [placement] }, ACTOR, NOW), /kind of order/);
+	assert.equal((await load(db)).version, version);
+});

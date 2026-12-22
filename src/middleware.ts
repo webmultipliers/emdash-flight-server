@@ -1,7 +1,6 @@
 /**
- * The admin opens on Flight, not on EmDash's content dashboard. The first time
- * an administrator opens it, it is also set up for that: the blog this server
- * was installed with is removed (blog.ts), and the menu starts with Flight.
+ * The admin opens on Flight, not on EmDash's content dashboard, and each
+ * person's menu starts with Flight.
  *
  * An app that connects is offered Flight's tools, not the whole server.
  */
@@ -10,7 +9,6 @@ import { defineMiddleware } from "astro:middleware";
 import { env } from "cloudflare:workers";
 import { UserRepository } from "emdash";
 
-import { removeBlog } from "./blog.ts";
 import { csv, readAsked, report } from "./flight/report.ts";
 import type { FlightEnv } from "./flight/router.ts";
 import { PAGES } from "./flight/screens.ts";
@@ -32,8 +30,6 @@ const OFFERS = ["/.well-known/oauth-protected-resource", "/.well-known/oauth-aut
 
 /** All that Flight's tools need: themselves, and the pictures ads use. */
 const SCOPES = ["mcp:tools:flight", "media:read", "media:write"];
-
-let blogRemoved: Promise<void> | undefined;
 
 /** The file a sponsor is sent, for the Reports screen's button. */
 async function sponsorFile(url: URL): Promise<Response> {
@@ -61,12 +57,10 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 	if (path === `${ADMIN}/flight-report.csv`) return user.role >= ADMINISTRATOR ? sponsorFile(url) : new Response(null, { status: 403 });
 
 	try {
-		if (user.role >= ADMINISTRATOR) await (blogRemoved ??= removeBlog(emdash.db, (env as unknown as { DB: D1Database }).DB));
 		if (user.data?.adminLayout === undefined) await new UserRepository(emdash.db).setDataKey(user.id, "adminLayout", MENU);
 	} catch (error) {
 		// The admin still works. The next visit tries again.
-		blogRemoved = undefined;
-		console.error("Setting up the admin failed", error);
+		console.error("Setting up the menu failed", error);
 	}
 	return path === ADMIN ? redirect(`${ADMIN}/plugins/flight/overview`) : next();
 });

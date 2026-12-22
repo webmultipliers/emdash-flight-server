@@ -21,7 +21,7 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 
 ## Flight
 
-Flight decides what shows in the sponsored placements of other websites, and counts it. It is in `src/flight/`. EmDash gives it sign-in, users and the frame its screens sit in; its records are its own, in a database of its own, and none of them are EmDash content types. The spec is "Flight Server: spec for feedback" (December 22, 2026).
+Flight decides what shows in the sponsored placements of other websites, and counts it. It is in `src/flight/`. EmDash gives it sign-in, users and the frame its screens sit in; its records are its own, in a database of its own, and none of them are EmDash content types.
 
 The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts one creative of an order in one placement, for some days, in a tier.
 
@@ -29,7 +29,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, and limits what a connecting app can ask for |
-| `src/blog.ts`                 | Removes the blog this server was first installed with, once                                     |
+| `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
 | `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `GET /v1/image/<key>` |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | The deciding rules, pure, and the only copy                                                     |
@@ -75,9 +75,12 @@ Rules that break things:
 - A new reason in `engine.ts` needs its words in `WHY` (`screens.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - `tests/fixtures/explain.json` holds cases for the deciding rules. They were first written for FreeWP's WordPress plugin.
+- This repository is a template, and at least one live server deploys from it. No account's ID, address or secret goes in it, and the database and bucket names in `cloudflare.config.ts` never change: a deploy under a new name starts empty.
+- Until there is an administrator, `src/setup.ts` answers every address but Flight's own, whatever the address is. Don't make it match addresses. It is off in development.
+- `SETUP_CODE` isn't declared in `cloudflare.config.ts`: a declared secret has to exist before a deploy, and a server that is set up doesn't need one.
 - A branch preview has no database, bucket, trigger or rate limit (`cloudflare.config.ts`): it proves that the branch builds and uploads, and can't open the site. `cf previews deploy` creates no resources, so real previews would need theirs made first and named by ID.
 
-Checks: `pnpm test` (the rules, tokens, limits and records), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions.
+Checks: `pnpm test` (the rules, tokens, limits and records), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions. `.github/workflows/checks.yml` runs the first two and the build on every pull request.
 
 ## Skills
 

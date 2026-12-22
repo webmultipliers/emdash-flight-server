@@ -5,13 +5,18 @@
  * - GET  /<site>/flight.js  the site's script, with its placements
  * - POST /v1/decide         what each placement shows
  * - POST /v1/count          what happened to it
+ * - POST /v1/preview        the creative a preview link shows
  * - GET  /v1/image/<key>    a picture an image ad shows
  */
+
+import { waitUntil } from "cloudflare:workers";
 
 import script from "./client/flight.js?raw";
 import { count } from "./count.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
 import { decide } from "./decide.ts";
+import { isAddress, matcher, parts } from "./pages.ts";
+import { preview } from "./preview.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
@@ -34,6 +39,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (site) return serveScript(env.FLIGHT_DB, site[1], origin);
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
+	if (pathname === "/v1/preview") return answer(request, env, onPreview);
 	if (pathname === "/v1/count") return answer(request, env, onCount);
 	return null;
 }
@@ -62,8 +68,14 @@ const refused = () => Response.json({ ok: false });
 
 async function onDecide(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await tooMany(request, env, "decide")) return refused();
-	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock());
+	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), (work) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error))));
 	return decision ? Response.json(decision) : refused();
+}
+
+async function onPreview(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
+	if (await tooMany(request, env, "preview")) return refused();
+	const shown = await preview(env.FLIGHT_DB, body, request.headers.get("Origin"), clock());
+	return shown ? Response.json(shown) : refused();
 }
 
 /** The same answer whatever happened, so a sender learns nothing by probing. */
@@ -115,16 +127,18 @@ interface PlacementRow {
 	key: string;
 	selector: string;
 	position: string;
+	formats: string;
+	sizes: string;
 }
 
-/** The script holds the site's placements and nothing about sponsors, so it may be cached. */
+/** The script holds the site's placements and its list of addresses, and nothing about sponsors, so it may be cached. */
 async function serveScript(db: D1Database, key: string, server: string): Promise<Response> {
 	const headers = { "Content-Type": "text/javascript; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin" };
 	try {
 		await ready(db);
 		const [sites, placements] = await db.batch([
 			db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
-			db.prepare("SELECT key, selector, position FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id").bind(key),
+			db.prepare("SELECT key, selector, position, formats, sizes FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id").bind(key),
 		]);
 		const row = (sites.results as SiteRow[])[0];
 		if (!row) return new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...headers, "Cache-Control": "no-store" } });
@@ -133,7 +147,8 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			server,
 			site: site.key,
 			label: site.label,
-			placements: site.enabled ? (placements.results as PlacementRow[]).map(({ key: id, selector, position }) => ({ id, selector, position })) : [],
+			pages: site.pages.map((page) => page.key).filter(isAddress).map(matcher),
+			placements: site.enabled ? (placements.results as PlacementRow[]).map(({ key: id, selector, position, formats, sizes }) => ({ id, selector, position, sizes: parts(formats).includes("banner") ? parts(sizes) : [], onlyBanners: formats === "banner" })) : [],
 		};
 		return new Response(
 			script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)),

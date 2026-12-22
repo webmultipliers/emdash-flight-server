@@ -5,9 +5,14 @@ import type { BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server"
 import { definePlugin } from "emdash";
 
 import { IMAGE_KEY } from "./creative.ts";
+import { inspect } from "./inspect.ts";
+import { PREVIEW_DAYS, previewToken } from "./preview.ts";
+import { readAsked, report } from "./report.ts";
 import type { FlightEnv } from "./router.ts";
 import { type Image, PAGES, type Place, screen, type View } from "./screens.ts";
-import { type Actor, book, days, history, load, ONE, Problem, remove, save, setPaused, type Table, type Values } from "./store.ts";
+import { allows } from "./sites.ts";
+import { type Actor, book, days, history, load, ONE, Problem, remove, save, setPaused, setPreview, type Table, type Values } from "./store.ts";
+import { dayIn } from "./time.ts";
 
 const VERSION = "0.2.0";
 
@@ -40,6 +45,19 @@ async function sized(library: D1Database, values: Values): Promise<Values> {
 	return { ...values, ...(size ?? { img_width: 0, img_height: 0 }) };
 }
 
+/** A form's words, without its numbers and switches. */
+const typedText = (values: Values): Record<string, string> => Object.fromEntries(Object.entries(values).filter((one): one is [string, string] => typeof one[1] === "string"));
+
+/** What was typed, as a form is filled in again with it. */
+const typedBack = (values: Values): Record<string, string> => Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "boolean" ? String(Number(value)) : String(value ?? "")]));
+
+/** A preview is shown on a page of one of the sites, where the script is. */
+async function previewPage(db: D1Database, address: string | undefined): Promise<void> {
+	const { sites } = await load(db);
+	const url = address && URL.canParse(address) ? new URL(address) : null;
+	if (!url || !["https:", "http:"].includes(url.protocol) || !sites.some((site) => allows(site, url.origin))) throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
+}
+
 interface Outcome {
 	place: Place;
 	done?: string;
@@ -53,7 +71,15 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 
 	if (interaction.type === "form_submit") {
 		if (action === "book") return { place: { view: "orders", id: await book(db, interaction.values, actor, now) }, done: "Booked." };
+		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
+		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
 		const [verb, table, which] = action.split(":");
+		if (verb === "preview") {
+			const { page: address } = typedText(interaction.values);
+			await previewPage(db, address);
+			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now);
+			return { place: { view: "creatives", id: Number(table), given: { page: address } }, done: "The link is ready to copy." };
+		}
 		if (verb !== "save" || !isTable(table)) return { place: page };
 		const values = table === "creatives" ? await sized(library, interaction.values) : interaction.values;
 		const id = await save(db, table, which === "new" ? null : Number(which), values, actor, now);
@@ -67,6 +93,9 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 		case "resume":
 			await setPaused(db, Number(value), action === "pause", actor, now);
 			return { place: { view: "orders", id: Number(value) }, done: action === "pause" ? "Paused everywhere it runs." : "Running again." };
+		case "preview-off":
+			await setPreview(db, Number(value), 0, actor, now);
+			return { place: { view: "creatives", id: Number(value) }, done: "The preview link no longer works." };
 		case "delete": {
 			const place = toPlace(value);
 			if (!isTable(place.view) || typeof place.id !== "number") return { place: page };
@@ -82,7 +111,8 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
 		const [verb, view, id] = interaction.action_id.split(":");
-		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id) });
+		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
+		if (verb === "preview") return { view: "creatives", id: Number(view) };
 	}
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
@@ -115,9 +145,14 @@ export function createPlugin() {
 					}
 
 					const { view, id } = place;
-					const one = view !== "overview" && typeof id === "number" ? { view, id } : null;
+					const one = isTable(view) && typeof id === "number" ? { view, id } : null;
 					const [all, changes, counted, pictures] = await Promise.all([load(db), one ? history(db, one.view, one.id) : [], one?.view === "flights" ? days(db, one.id) : [], view === "creatives" && id !== undefined ? images(bindings.DB) : []]);
-					return { blocks: screen(place, all, { changes, days: counted, images: pictures }, new URL(ctx.request.url).origin, now), toast };
+					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
+					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;
+					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
+					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
+					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
+					return { blocks: screen(place, all, { changes, days: counted, images: pictures, report: shown, tested, preview: token }, new URL(ctx.request.url).origin, now), toast };
 				},
 			},
 		},

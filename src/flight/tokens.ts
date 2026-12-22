@@ -32,10 +32,19 @@ export function hex(bytes: ArrayBuffer | Uint8Array): string {
 	return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
+export async function sign(text: string, secret: string): Promise<string> {
+	return hex(await crypto.subtle.sign("HMAC", await key(secret), encoder.encode(text)));
+}
+
+export async function signed(text: string, signature: string, secret: string): Promise<boolean> {
+	const bytes = Uint8Array.from(signature.match(/../g) ?? [], (pair) => parseInt(pair, 16));
+	return crypto.subtle.verify("HMAC", await key(secret), bytes, encoder.encode(text));
+}
+
 export async function issue(showing: Showing, secret: string): Promise<string> {
 	const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
 	const body = [showing.site, showing.placement, showing.flight, showing.creative, showing.issued, nonce].join(".");
-	return `${body}.${hex(await crypto.subtle.sign("HMAC", await key(secret), encoder.encode(body)))}`;
+	return `${body}.${await sign(body, secret)}`;
 }
 
 /** Read a token, or null for anything this server didn't make. Says nothing about its age. */
@@ -43,8 +52,7 @@ export async function open(token: unknown, secret: string): Promise<Showing | nu
 	if (typeof token !== "string" || token.length > 256) return null;
 	const found = /^((\d{1,15})\.(\d{1,15})\.(\d{1,15})\.(\d{1,15})\.(\d{1,12})\.[a-f0-9]{32})\.([a-f0-9]{64})$/.exec(token);
 	if (!found) return null;
-	const signature = Uint8Array.from(found[7].match(/../g) ?? [], (pair) => parseInt(pair, 16));
-	if (!(await crypto.subtle.verify("HMAC", await key(secret), signature, encoder.encode(found[1])))) return null;
+	if (!(await signed(found[1], found[7], secret))) return null;
 	const [site, placement, flight, creative, issued] = found.slice(2, 7).map(Number);
 	return { site, placement, flight, creative, issued };
 }

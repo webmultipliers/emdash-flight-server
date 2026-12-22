@@ -6,10 +6,10 @@
  * Migrations only add. A step already released is never edited, so the
  * previous version still runs after a rollback. Two Workers can start at the
  * same moment: start() lets the second one use what the first one did.
+ *
+ * They hold tables only, never records. An empty step once added records to
+ * the first installation: a database counts its steps, so the place stays.
  */
-
-import { FREEWP } from "./freewp.ts";
-import { TRIAL } from "./trial.ts";
 
 export const MIGRATIONS: string[][] = [
 	[
@@ -105,7 +105,7 @@ export const MIGRATIONS: string[][] = [
 			what TEXT NOT NULL
 		)`,
 	],
-	TRIAL,
+	[],
 	// The full records: what an order agreed, who a sponsor is, a name for each
 	// creative and order, and a switch for one flight.
 	[
@@ -129,7 +129,7 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE flights ADD COLUMN except_pages TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE flights ADD COLUMN devices TEXT NOT NULL DEFAULT ''",
 	],
-	FREEWP,
+	[],
 	// Image ads: their headline and pictures, and which formats a placement takes.
 	[
 		"ALTER TABLE creatives ADD COLUMN title TEXT NOT NULL DEFAULT ''",
@@ -140,6 +140,22 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE creatives ADD COLUMN alt TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE creatives ADD COLUMN icon TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE placements ADD COLUMN formats TEXT NOT NULL DEFAULT 'text,image'",
+	],
+	// The served impressions a flight was sold. 0 is no goal.
+	["ALTER TABLE flights ADD COLUMN goal INTEGER NOT NULL DEFAULT 0"],
+	// When a creative's preview link ends, in seconds. 0 is no link.
+	["ALTER TABLE creatives ADD COLUMN preview_ends INTEGER NOT NULL DEFAULT 0"],
+	// The banner sizes a placement has room for, such as 728x90, comma-separated.
+	[
+		"ALTER TABLE placements ADD COLUMN sizes TEXT NOT NULL DEFAULT ''",
+		// How often a placement asked for an ad, and how often one was found.
+		`CREATE TABLE IF NOT EXISTS requests (
+			day TEXT NOT NULL,
+			placement_id INTEGER NOT NULL,
+			requests INTEGER NOT NULL DEFAULT 0,
+			filled INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (day, placement_id)
+		) WITHOUT ROWID`,
 	],
 ];
 

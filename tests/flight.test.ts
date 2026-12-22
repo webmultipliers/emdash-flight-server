@@ -1,62 +1,60 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { read as readCount } from "../src/flight/count.ts";
-import { creativeProblems, isWebAddress, type Ad } from "../src/flight/creative.ts";
+import { bannerSize, creativeProblems, isWebAddress, type Ad } from "../src/flight/creative.ts";
 import { read as readDecide } from "../src/flight/decide.ts";
 import { type Candidate, draw, explain, pick } from "../src/flight/engine.ts";
-import { MOST_KEYS, readKeys, readPages, ruledOut, type Rules } from "../src/flight/pages.ts";
-import { MIGRATIONS } from "../src/flight/schema.ts";
+import { matcher, MOST_KEYS, pageKey, readKeys, readPages, ruledOut, type Rules } from "../src/flight/pages.ts";
 import { shorten } from "../src/flight/sender.ts";
 import { allows, type Site } from "../src/flight/sites.ts";
 import { dayIn, isDay, leftToday } from "../src/flight/time.ts";
 import { issue, open } from "../src/flight/tokens.ts";
-import { TRIAL } from "../src/flight/trial.ts";
 
-const ANYWHERE: Rules = { pages: [], except: [], devices: [] };
-const VISIT = { keys: ["category:hosting"], device: "phone" };
-const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({ id, creative: 100 + id, tier: "paid", share: 1, starts: "2027-01-01", ends: "", rules: ANYWHERE, problems: [], ...more });
+const ANYWHERE: Rules = { pages: [], except: [], devices: [], size: "" };
+const VISIT = { keys: ["category:hosting"], device: "phone", sizes: ["320x50"] };
+const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({ id, order: id, creative: 100 + id, tier: "paid", share: 1, starts: "2027-01-01", ends: "", rules: ANYWHERE, spent: null, problems: [], ...more });
 
 /**
- * The plugin's own cases (freewp-flight, tests/fixtures/explain.json). A
- * target is a page rule here, so its reasons have the rules' names. Cases with
- * hours or goals wait until those are here.
+ * The rules' cases (tests/fixtures/explain.json), first written for FreeWP's
+ * WordPress rules. A target is a page rule here, so its reasons have the
+ * rules' names. Cases with hours wait until those are here.
  */
-interface PluginCase {
+interface RuleCase {
 	name: string;
 	target?: string;
 	shown: number[];
-	out?: unknown;
+	out?: Record<string, string>;
 	visit?: { pages: string[]; device: string };
 	flights: { id: number; zone: string; target: string; from: number; to: number; tier: string; weight: number; creative: number; rules?: { on: string[]; except: string[]; devices: string[]; days: number[]; opens: string; closes: string } }[];
 	expect: { reasons: Record<string, string>; pool: number[] };
 }
-const plugin = JSON.parse(readFileSync(new URL("./fixtures/explain.json", import.meta.url), "utf8")) as { zone: string; target: string; now: number; cases: PluginCase[] };
-const portable = plugin.cases.filter((one) => !one.out);
+const rules = JSON.parse(readFileSync(new URL("./fixtures/explain.json", import.meta.url), "utf8")) as { zone: string; target: string; now: number; cases: RuleCase[] };
+const portable = rules.cases.filter((one) => Object.values(one.out ?? {}).every((why) => why === "goal"));
 const RENAMED: Record<string, string> = { target: "page", "any-target": "any-page" };
-const rulesOf = (each: PluginCase["flights"][number]): Rules => ({
+const rulesOf = (each: RuleCase["flights"][number]): Rules => ({
 	pages: [...(each.rules?.on ?? []), ...(each.target === "any" ? [] : [`term:${each.target}`])],
 	except: each.rules?.except ?? [],
 	devices: each.rules?.devices ?? [],
+	size: "",
 });
-const hourly = (each: PluginCase["flights"][number]) => Boolean(each.rules && (each.rules.days.length > 0 || each.rules.opens || each.rules.closes));
+const hourly = (each: RuleCase["flights"][number]) => Boolean(each.rules && (each.rules.days.length > 0 || each.rules.opens || each.rules.closes));
 
-test("some of the plugin's cases apply", () => assert.ok(portable.length > 0));
+test("some of the cases apply", () => assert.ok(portable.length > 0));
 
 for (const one of portable) {
-	test(`plugin case: ${one.name}`, () => {
+	test(`case: ${one.name}`, () => {
 		const day = (time: number) => new Date(time * 1000).toISOString().slice(0, 10);
 		// The cases end a flight by the second. Here a flight ends with its day, so one over by now ended the day before, and one yet to start starts the day after.
-		const firstDay = (from: number) => day(from > plugin.now ? from + 86400 : from);
-		const lastDay = (to: number) => (to === 0 ? "" : day(to < plugin.now ? to - 86400 : to));
+		const firstDay = (from: number) => day(from > rules.now ? from + 86400 : from);
+		const lastDay = (to: number) => (to === 0 ? "" : day(to < rules.now ? to - 86400 : to));
 		const flights = one.flights
-			.filter((each) => each.zone === plugin.zone && !hourly(each))
-			.map((each) => flight(each.id, { creative: each.creative, tier: each.tier, share: each.weight, starts: firstDay(each.from), ends: lastDay(each.to), rules: rulesOf(each) }));
-		const target = one.target ?? plugin.target;
-		const visit = { keys: [...(one.visit?.pages ?? []), `term:${target}`], device: one.visit?.device ?? "" };
-		const { reasons, pool } = explain(flights, day(plugin.now), visit, one.shown);
+			.filter((each) => each.zone === rules.zone && !hourly(each))
+			.map((each) => flight(each.id, { creative: each.creative, tier: each.tier, share: each.weight, starts: firstDay(each.from), ends: lastDay(each.to), rules: rulesOf(each), spent: one.out?.[each.id] ? "goal" : null }));
+		const target = one.target ?? rules.target;
+		const visit = { keys: [...(one.visit?.pages ?? []), `term:${target}`], device: one.visit?.device ?? "", sizes: [] };
+		const { reasons, pool } = explain(flights, day(rules.now), visit, one.shown);
 		assert.deepEqual(pool.map((each) => each.id), one.expect.pool.filter((id) => flights.some((each) => each.id === id)));
 		for (const each of flights) {
 			const reason = one.expect.reasons[each.id];
@@ -85,8 +83,11 @@ test("page and device rules, with exceptions first", () => {
 	assert.equal(out({ pages: ["category:hosting"], except: ["category:hosting"] }), "except");
 	assert.equal(out({ devices: ["desktop"] }), "device");
 	// A page that says nothing, as every page of a site that prints no keys.
-	const silent = { keys: [], device: "" };
+	const silent = { keys: [], device: "", sizes: [] };
 	assert.deepEqual([out({}, silent), out({ pages: ["category:hosting"] }, silent), out({ except: ["category:email"] }, silent), out({ devices: ["phone"] }, silent)], [null, "page", "except", "device"]);
+	// Its address is always known, so one that isn't on the list isn't left out.
+	assert.deepEqual([out({ except: ["/blog/*"] }, silent), out({ except: ["/blog/*"] }, { ...silent, keys: ["/blog/*"] }), out({ except: ["/blog/*", "topic:x"] }, { ...silent, keys: ["/shop"] })], [null, "except", "except"]);
+	assert.deepEqual([out({ size: "320x50" }), out({ size: "728x90" })], [null, "size"]);
 });
 
 test("page keys are read or left out", () => {
@@ -94,6 +95,44 @@ test("page keys are read or left out", () => {
 	assert.equal(readKeys(Array(60).fill("a:b")).length, MOST_KEYS);
 	assert.deepEqual(readPages("category:hosting  Web Hosting\n\n page:home"), { pages: [{ key: "category:hosting", name: "Web Hosting" }, { key: "page:home", name: "page:home" }], bad: null });
 	assert.equal(readPages("Hosting").bad, "Hosting");
+	assert.deepEqual(readPages("/blog/* The blog\n/pricing/").pages, [{ key: "/blog/*", name: "The blog" }, { key: "/pricing", name: "/pricing" }]);
+});
+
+test("a page is told by its address, on any website", () => {
+	const at = (typed: string, path: string, search = "") => {
+		const [, pattern, query] = matcher(pageKey(typed)!);
+		const asked = new URLSearchParams(search);
+		return new RegExp(pattern).test(path) && Object.entries(query).every(([name, value]) => asked.has(name) && new RegExp(value).test(asked.get(name)!));
+	};
+	const cases: [string, string, string, boolean][] = [
+		["/", "/", "", true],
+		["/", "/blog", "", false],
+		["/blog/*", "/blog", "", true],
+		["/blog/*", "/blog/", "", true],
+		["/blog/*", "/blog/2027/a-post.html", "", true],
+		["/blog/*", "/blogging", "", false],
+		["/blog", "/blog/", "", true],
+		["/blog", "/blog/a-post", "", false],
+		["/*/reviews", "/shoes/reviews/", "", true],
+		["/a.b(c)", "/a.b(c)", "", true],
+		["/a.b", "/axb", "", false],
+		["/café", "/caf%C3%A9", "", true],
+		["/search?type=jobs", "/search", "q=x&type=jobs", true],
+		["/search?type=jobs", "/search", "type=jobs-old", false],
+		["/?cat=*", "/", "cat=12", true],
+		["/?cat=*", "/", "", false],
+		["/*", "/anything/at/all", "", true],
+	];
+	for (const [typed, path, search, expected] of cases) assert.equal(at(typed, path, search), expected, `${typed} at ${path}?${search}`);
+	for (const bad of ["blog", "//evil.example/", "/a,b", "/a#b", "/*/*/*/*/*", "https://example.com/blog"]) assert.equal(pageKey(bad), null, bad);
+});
+
+test("of one order's banners, the widest there is room for shows", () => {
+	const banner = (id: number, size: string, order: number) => flight(id, { order, rules: { ...ANYWHERE, size } });
+	const flights = [banner(1, "728x90", 1), banner(2, "320x50", 1), banner(3, "320x50", 2)];
+	const pool = (sizes: string[]) => explain(flights, "2027-01-05", { ...VISIT, sizes }).pool.map((one) => one.id);
+	assert.deepEqual([pool(["728x90", "320x50"]), pool(["320x50"]), pool([])], [[1, 3], [2, 3], []]);
+	assert.deepEqual([[728, 90], [1456, 180], [700, 90]].map(([img_width, img_height]) => bannerSize({ img_width, img_height }, ["728x90"])), ["728x90", "728x90", ""]);
 });
 
 test("a draw follows the shares", () => {
@@ -120,20 +159,21 @@ test("a click was seen, and unreadable messages are refused", () => {
 });
 
 test("a question is read or refused", () => {
-	assert.deepEqual(readDecide({ v: 1, site: "freewp", placements: [{ id: "home-list" }], shown: ["a", 1] }), { site: "freewp", placements: [{ id: "home-list", token: "", keys: [] }], device: "", shown: ["a"] });
-	assert.deepEqual(readDecide({ v: 1, site: "freewp", keys: ["category:hosting", "<b>"], device: "phone", placements: [{ id: "a" }, { id: "b", keys: ["category:email"] }, { id: "c", keys: [] }] }), {
-		site: "freewp",
-		placements: [{ id: "a", token: "", keys: ["category:hosting"] }, { id: "b", token: "", keys: ["category:email"] }, { id: "c", token: "", keys: [] }],
+	assert.deepEqual(readDecide({ v: 1, site: "shop", placements: [{ id: "sidebar" }], shown: ["a", 1] }), { site: "shop", placements: [{ id: "sidebar", token: "", keys: [], sizes: [] }], device: "", shown: ["a"] });
+	assert.deepEqual(readDecide({ v: 1, site: "shop", keys: ["/blog/*", "<b>"], device: "phone", placements: [{ id: "a", sizes: ["320x50", 5] }, { id: "b", keys: ["topic:email"] }, { id: "c", keys: [] }] }), {
+		site: "shop",
+		placements: [{ id: "a", token: "", keys: ["/blog/*"], sizes: ["320x50"] }, { id: "b", token: "", keys: ["topic:email"], sizes: [] }, { id: "c", token: "", keys: [], sizes: [] }],
 		device: "phone",
 		shown: [],
 	});
-	for (const bad of [null, { v: 1, site: "freewp", placements: [] }, { v: 1, site: "Free WP", placements: [{ id: "a" }] }, { v: 1, site: "freewp", placements: Array(21).fill({ id: "a" }) }]) assert.equal(readDecide(bad), null);
+	for (const bad of [null, { v: 1, site: "shop", placements: [] }, { v: 1, site: "The Shop", placements: [{ id: "a" }] }, { v: 1, site: "shop", placements: Array(21).fill({ id: "a" }) }]) assert.equal(readDecide(bad), null);
 });
 
 test("only a site's own domains may ask", () => {
 	const site = { domains: ["example.com", "localhost:8080"] } as Site;
 	assert.ok(allows(site, "https://example.com"));
 	assert.ok(allows(site, "http://localhost:8080"));
+	assert.ok(allows(site, "https://www.example.com"));
 	for (const origin of [null, "null", "https://evil.example.com", "https://example.com.evil.test"]) assert.equal(allows(site, origin), false);
 });
 
@@ -153,30 +193,8 @@ test("days follow the site's clock", () => {
 });
 
 test("a message's problems are named", () => {
-	const good: Ad = { format: "text", sponsored: "Northwind", title: "", desc: "Managed hosting.", ctatext: "Try it", url: "https://northwind.example/", img: "", alt: "", icon: "" };
+	const good: Ad = { format: "text", sponsored: "Northwind", title: "", desc: "Managed hosting.", ctatext: "Try it", url: "https://northwind.example/", img: "", img_width: 0, img_height: 0, alt: "", icon: "" };
 	assert.deepEqual(creativeProblems(good), []);
 	assert.equal(creativeProblems({ ...good, desc: "x".repeat(141), url: "javascript:alert(1)" }).length, 2);
 	assert.equal(isWebAddress("https://user:pass@example.com/"), false);
-});
-
-test("the proof's records are added once, around any made by hand", () => {
-	const db = new DatabaseSync(":memory:");
-	const run = (statements: string[]) => statements.forEach((one) => db.exec(one));
-	run(MIGRATIONS[0]);
-	db.exec(`INSERT INTO sites (key, name, domains, time_zone) VALUES ('freewp', 'By hand', '["freewp.com"]', 'America/New_York')`);
-	run(TRIAL);
-	run(TRIAL);
-
-	assert.deepEqual(
-		db.prepare("SELECT s.name AS site, p.key, p.selector, p.position, f.order_id, f.tier FROM flights f JOIN placements p ON p.id = f.placement_id JOIN sites s ON s.id = p.site_id ORDER BY s.id").all().map((row) => ({ ...row })),
-		[
-			{ site: "By hand", key: "sponsors-page", selector: "", position: "", order_id: 1, tier: "house" },
-			{ site: "Flight server", key: "home-page", selector: ".intro", position: "afterend", order_id: 1, tier: "house" },
-		],
-	);
-	for (const table of ["sponsors", "creatives", "orders", "changes"]) {
-		assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n, 1, table);
-	}
-	const ad = db.prepare("SELECT sponsored, desc, ctatext, url FROM creatives").get() as unknown as Ad;
-	assert.deepEqual(creativeProblems(ad), []);
 });

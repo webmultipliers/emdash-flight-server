@@ -1,0 +1,54 @@
+/**
+ * Test a request: what one placement would show on one page, and why each of
+ * its flights is in or out. It runs the rules a real request runs, and counts
+ * nothing.
+ */
+
+import { booked } from "./decide.ts";
+import { explain, type Reason } from "./engine.ts";
+import { DEVICES, keysAt, parts, readKeys } from "./pages.ts";
+import { type Records, standing } from "./store.ts";
+import { dayIn } from "./time.ts";
+
+export interface Tested {
+	placement: number;
+	page: string;
+	targeting: string;
+	device: string;
+	width: number;
+	/** What the script would send. */
+	sent: { keys: string[]; sizes: string[] };
+	flights: { id: number; /** The chance it shows, from 0 to 1. */ chance: number; reason: Reason | null; /** Why it wasn't considered at all. */ state: string }[];
+}
+
+/** Test what a form asked for, or a phone on the first placement's front page. Null when there is no placement. */
+export async function inspect(db: D1Database, all: Records, values: Record<string, unknown>, now: number): Promise<Tested | null> {
+	const placement = all.placements.find((one) => one.id === Number(values.placement)) ?? all.placements[0];
+	const site = all.sites.find((one) => one.id === placement?.site_id);
+	if (!placement || !site) return null;
+	const text = (name: string, or: string) => (typeof values[name] === "string" && values[name] !== "" ? (values[name] as string).trim() : or);
+	const [page, targeting, device] = [text("page", "/"), text("targeting", ""), text("device", "phone")];
+	const width = Math.max(0, Math.trunc(Number(values.width ?? 360)) || 0);
+
+	const keys = [...keysAt(site.pages, page), ...readKeys(targeting.split(/[\s,]+/))];
+	const sizes = parts(placement.formats).includes("banner") ? parts(placement.sizes).filter((size) => Number.parseInt(size, 10) <= width) : [];
+	const today = dayIn(now, site.time_zone);
+	const { reasons, pool } = explain(await booked(db, site.key, placement.key, today), today, { keys, device, sizes });
+	const shares = pool.reduce((sum, one) => sum + one.share, 0);
+	return {
+		placement: placement.id,
+		page,
+		targeting,
+		device: device in DEVICES ? device : "phone",
+		width,
+		sent: { keys, sizes },
+		flights: all.flights
+			.filter((one) => one.placement_id === placement.id)
+			.map((one) => {
+				const reason = reasons.get(one.id) ?? null;
+				const { state, problems } = standing(one, all, now);
+				return { id: one.id, chance: (pool.find((each) => each.id === one.id)?.share ?? 0) / (shares || 1), reason, state: reason === null || reason === "invalid" ? [state, ...problems].join(". ") : "" };
+			})
+			.sort((a, b) => b.chance - a.chance),
+	};
+}

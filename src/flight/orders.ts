@@ -5,7 +5,7 @@ export const STATUSES: Record<string, string> = { draft: "Draft", authorized: "A
 export const PAYMENTS: Record<string, string> = { "": "Not set", unpaid: "Unpaid", paid: "Paid", overdue: "Overdue" };
 export const TIER_NAMES: Record<string, string> = { exclusive: "Exclusive", paid: "Paid", house: "House" };
 
-/** Whether a flight of this tier may run under an order of this kind. The plugin's rule (inc/orders/namespace.php, KINDS_FOR). */
+/** Whether a flight of this tier may run under an order of this kind. */
 export function kindFits(tier: string, kind: string): boolean {
 	return tier === "house" ? kind === "house" : kind === "paid" || kind === "comp";
 }

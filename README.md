@@ -47,7 +47,17 @@ A site can have a page for sponsors at `/<site>/sponsor`. It is off until you tu
 2. It waits under Requests. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.
 3. The sponsor keeps a private link that shows your answer and, once the ad runs, its results.
 
-Flight takes no payment and sends no email: look at the Overview for new requests, and write to sponsors at the address they gave. It doesn't check whether the days are free either. A request holds a person's email address until you delete it, so mention that in your privacy policy.
+Flight takes no payment and never writes to sponsors: write to them at the address they gave. It doesn't check whether the days are free either. A request holds a person's email address until you delete it, so mention that in your privacy policy.
+
+### Emails about new requests
+
+New requests always show on the Overview. To have them emailed to every administrator too:
+
+1. In Cloudflare, open Compute, Email Service, Email Sending, and choose **Onboard Domain**. The domain has to use Cloudflare's DNS. Look at the records before you agree: if the domain has no DMARC record, Cloudflare adds one that tells mail servers to reject any mail from it that isn't authenticated. Other services that send from that domain need to be authenticated first.
+2. In the Worker, open Settings, Build, Variables and secrets, and add `EMAIL_FROM` with an address on that domain, such as `ads@example.com`. It is a build variable, not a runtime one.
+3. Deploy again, then send yourself a test under Settings, Email in the admin.
+
+Sending to people outside your Cloudflare account needs the Workers Paid plan. Any other mail service works too, through EmDash's SMTP settings or an EmDash email plugin. With emails on, EmDash can also send invitations and sign-in links.
 
 ## With Claude
 

@@ -203,6 +203,8 @@ export const MIGRATIONS: string[][] = [
 		// How many requests each scrambled address sent in a day. It names no request, and goes after a day.
 		"CREATE TABLE IF NOT EXISTS request_senders (day TEXT NOT NULL, sender TEXT NOT NULL, sent INTEGER NOT NULL, PRIMARY KEY (day, sender)) WITHOUT ROWID",
 	],
+	// Emails to the administrators that wait to be sent (alerts.ts). A sent one is deleted.
+	["CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, next INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, subject TEXT NOT NULL, text TEXT NOT NULL, error TEXT NOT NULL DEFAULT '')"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

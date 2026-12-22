@@ -3,10 +3,14 @@ import { fileURLToPath } from "node:url";
 import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
 import { d1, r2 } from "@emdash-cms/cloudflare";
+import { cloudflareEmail } from "@emdash-cms/cloudflare/plugins/cloudflare-email";
 import { defineConfig } from "astro/config";
 import emdash from "emdash/astro";
 
 import { PAGES } from "./src/flight/screens.ts";
+
+// The address emails come from, when Cloudflare sends them (README.md). cloudflare.config.ts reads it too.
+const from = process.env.EMAIL_FROM;
 
 export default defineConfig({
 	output: "server",
@@ -27,10 +31,13 @@ export default defineConfig({
 					id: "flight",
 					displayName: "Flight",
 					version: "0.4.0",
+					// To say on the Requests screen whether emails can be sent.
+					capabilities: ["email:send"],
 					entrypoint: fileURLToPath(new URL("./src/flight/plugin.ts", import.meta.url)),
 					adminPages: PAGES.map(({ view, label, icon }) => ({ path: `/${view}`, label, icon })),
 					adminWidgets: [{ id: "overview", title: "Flight", size: "full" }],
 				},
+				...(from ? [cloudflareEmail({ from: { email: from, name: "FreeWP Flight" } })] : []),
 			],
 		}),
 	],

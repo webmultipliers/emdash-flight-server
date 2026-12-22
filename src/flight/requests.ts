@@ -7,6 +7,7 @@
  * all at once, as a draft.
  */
 
+import { alerting } from "./alerts.ts";
 import { isWebAddress, LIMITS } from "./creative.ts";
 import { fromUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
@@ -71,7 +72,7 @@ const KEPT = ["package", "placements", "starts", "ends", "amount", "currency", "
  * sender or this site has too many. Sent twice by the same form, it is kept
  * once.
  */
-export async function ask(db: D1Database, site: Site, chosen: Package, answers: Answers, form: string, sender: string, now: number): Promise<string | null> {
+export async function ask(db: D1Database, site: Site, chosen: Package, answers: Answers, form: string, sender: string, server: string, now: number): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, desc, ctatext, url, note, starts } = answers;
 	const row = { package: chosen.name, placements: chosen.placements, starts, ends: addDays(starts, chosen.days - 1), amount: chosen.amount, currency: chosen.currency, sponsored, website, email, desc, ctatext, url, note };
@@ -93,6 +94,14 @@ export async function ask(db: D1Database, site: Site, chosen: Package, answers: 
 					WHERE changes() > 0 AND (SELECT COUNT(*) FROM sponsor_requests WHERE status = 'new' AND site_id = ?2) < ${WAITING}`,
 				)
 				.bind(key, site.id, now, ...KEPT.map((name) => row[name])),
+			alerting(
+				db,
+				{
+					subject: `${sponsored} wants to sponsor ${site.name}`,
+					text: `${sponsored} asked for “${chosen.name}” on ${site.name}, from ${starts} to ${row.ends}.\n\nNothing runs until you answer it: ${server}/_emdash/admin/plugins/flight/requests`,
+				},
+				now,
+			),
 		]);
 		return kept.meta.changes > 0 ? key : null;
 	} catch (error) {

@@ -91,7 +91,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 	// People never see this field, and programs fill in everything.
 	if (sent.get("fax")) return show(422, answers, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
 	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
-	const made = await ask(db, site, chosen, answers, form, await sender(), now);
+	const made = await ask(db, site, chosen, answers, form, await sender(), url.origin, now);
 	if (!made) return show(429, answers, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }

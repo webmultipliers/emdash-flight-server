@@ -1,0 +1,40 @@
+name: Update
+
+# In a copy of this template: once a day, offers a newer version as a pull
+# request. Everything it does is in scripts/update.mjs, because an update can
+# bring a new script but GitHub doesn't let it change this file.
+
+on:
+  schedule:
+    - cron: "37 10 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write # the branch
+  pull-requests: write
+  issues: write # the link, where workflows may not open pull requests
+  actions: write # starts Checks on the branch
+
+concurrency:
+  group: update
+
+jobs:
+  update:
+    if: github.repository != 'webmultipliers/freewp-flight-emdash'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node scripts/update.mjs --propose
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com

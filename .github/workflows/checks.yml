@@ -4,6 +4,7 @@ on:
   pull_request:
   push:
     branches: [main]
+  workflow_dispatch: # update.yml starts it on the branch it makes
 
 permissions:
   contents: read

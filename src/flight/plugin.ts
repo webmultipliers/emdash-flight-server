@@ -14,6 +14,7 @@ import { onSites } from "./sites.ts";
 import { type Actor, book, days, history, load, ONE, Outdated, Problem, remove, save, setPaused, setPreview, type Table, type Values } from "./store.ts";
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
+import { newerVersion } from "./updates.ts";
 
 const VERSION = "0.3.0";
 
@@ -155,8 +156,9 @@ export function createPlugin() {
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
+					const newer = view === "overview" ? await newerVersion(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
-					return { blocks: screen(place, all, { changes, days: counted, images: pictures, report: shown, tested, preview: token }, new URL(ctx.request.url).origin, now), toast };
+					return { blocks: screen(place, all, { changes, days: counted, images: pictures, report: shown, tested, preview: token, newer }, new URL(ctx.request.url).origin, now), toast };
 				},
 			},
 		},

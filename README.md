@@ -60,7 +60,9 @@ pnpm proof       # against a running dev server: exact counts, a pause, timing
 
 Connected to GitHub, Cloudflare builds and deploys each merge to your default branch, with `npx cf build` and `npx cf deploy --prebuilt`. Other branches get a build without a database: it shows that a branch builds, and can't be opened. More is in [AGENTS.md](AGENTS.md).
 
-A copy doesn't get later versions by itself yet.
+## Getting later versions
+
+Your copy looks for a newer version once a day and offers it as a pull request, merged with your own changes. Nothing changes until you merge, and you can go back. [docs/updating.md](docs/updating.md) has the details, and [CHANGELOG.md](CHANGELOG.md) says what each version changes.
 
 ## Contributing and security
 

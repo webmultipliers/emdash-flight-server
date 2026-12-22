@@ -1,6 +1,6 @@
 {
   "name": "freewp-flight-emdash",
-  "version": "0.0.3",
+  "version": "0.4.0",
   "private": true,
   "description": "A self-hosted ad server for any website, on Cloudflare Workers.",
   "license": "MIT",
@@ -16,7 +16,8 @@
     "deploy": "astro build && cf deploy --prebuilt",
     "typecheck": "astro check",
     "test": "node --test tests/*.test.ts",
-    "proof": "node scripts/proof.mjs"
+    "proof": "node scripts/proof.mjs",
+    "update": "node scripts/update.mjs"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^15.0.0",

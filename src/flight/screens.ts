@@ -21,6 +21,7 @@ import { money as worth, NOTE, percent, type Report, type Row, sum } from "./rep
 import type { Change, Creative, Day, Flight, ONE, Order, Placement, Records, Standing, Table } from "./store.ts";
 import { standing } from "./store.ts";
 import { dayIn } from "./time.ts";
+import { UPSTREAM, VERSION } from "./updates.ts";
 
 export type View = "overview" | "reports" | "test" | "claude" | Table;
 
@@ -57,6 +58,8 @@ export interface Details {
 	tested?: Tested | null;
 	/** The creative's preview token, while its link works. */
 	preview?: string;
+	/** The version there is, on the Overview, when it is newer than this one. */
+	newer?: string;
 }
 
 const ENDS_SOON = 14;
@@ -577,6 +580,15 @@ function start(all: Records): Block[] {
 }
 
 /** What is live, what needs attention and what ends soon. */
+/** There is a newer version, and where to read about it. The pull request itself is in a repository the server doesn't know. */
+function update(version: string): Block[] {
+	const link = (label: string, path: string): ActionElement => ({ type: "link", label, target: { kind: "external", url: `https://github.com/${UPSTREAM}/${path}` }, appearance: "secondary" });
+	return [
+		{ type: "banner", variant: "default", title: `Version ${version} is available`, description: `This server runs ${VERSION}. The update comes to your GitHub repository as a pull request, and nothing changes until you merge it.` },
+		{ type: "actions", elements: [link("What changed", `releases/tag/v${version}`), link("How to update", "blob/main/docs/updating.md")] },
+	];
+}
+
 function overview(all: Records, stood: Stood[], today: string): Block[] {
 	if (all.placements.length === 0) return start(all);
 	const soon = new Date(Date.parse(`${today}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
@@ -736,7 +748,10 @@ function reports(all: Records, shown: Report, server: string): Block[] {
 export function screen({ view, id, given = {} }: Place, all: Records, details: Details, server: string, now: number): Block[] {
 	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
-	if (view === "overview") return overview(all, stood, today);
+	if (view === "overview") {
+		const [heading, ...rest] = overview(all, stood, today);
+		return [heading, ...(details.newer ? update(details.newer) : []), ...rest];
+	}
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "claude") return connecting(server);
 	if (view === "reports") return details.report ? reports(all, details.report, server) : [];

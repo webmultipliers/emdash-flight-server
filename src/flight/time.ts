@@ -1,0 +1,49 @@
+/** Days and clocks in a site's own time zone. Pure. */
+
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+function parts(now: number, timeZone: string): Record<string, string> {
+	let format = formats.get(timeZone);
+	if (!format) {
+		format = new Intl.DateTimeFormat("en-US", {
+			timeZone,
+			hourCycle: "h23",
+			year: "numeric",
+			month: "2-digit",
+			day: "2-digit",
+			hour: "2-digit",
+			minute: "2-digit",
+			second: "2-digit",
+		});
+		formats.set(timeZone, format);
+	}
+	return Object.fromEntries(format.formatToParts(now * 1000).map((part) => [part.type, part.value]));
+}
+
+/** The day it is there, as YYYY-MM-DD. */
+export function dayIn(now: number, timeZone: string): string {
+	const { year, month, day } = parts(now, timeZone);
+	return `${year}-${month}-${day}`;
+}
+
+/** Seconds until that day ends. */
+export function leftToday(now: number, timeZone: string): number {
+	const { hour, minute, second } = parts(now, timeZone);
+	return 86400 - (Number(hour) * 3600 + Number(minute) * 60 + Number(second));
+}
+
+export function isTimeZone(value: string): boolean {
+	try {
+		new Intl.DateTimeFormat("en-US", { timeZone: value });
+		return value !== "";
+	} catch {
+		return false;
+	}
+}
+
+/** Whether a value is a real day written YYYY-MM-DD. */
+export function isDay(value: string): boolean {
+	if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+	const time = Date.parse(`${value}T00:00:00Z`);
+	return !Number.isNaN(time) && new Date(time).toISOString().startsWith(value);
+}

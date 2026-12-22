@@ -1,0 +1,138 @@
+/**
+ * Decide: what each placement on a page shows. Every decision reads the
+ * records themselves in one round trip, with no cached copy, so a paused
+ * booking stops being chosen as soon as the pause is saved. The answer holds
+ * only the winner.
+ */
+
+import { creativeProblems, type TextAd } from "./creative.ts";
+import { type Candidate, draw, explain, outBy, pick } from "./engine.ts";
+import { ready } from "./schema.ts";
+import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
+import { dayIn, leftToday } from "./time.ts";
+import { issue, open, type Showing } from "./tokens.ts";
+
+export const MOST_PLACEMENTS = 20;
+const MOST_SHOWN = 60;
+const ASK_AGAIN = 300;
+
+interface Question {
+	site: string;
+	placements: { id: string; token: string }[];
+	shown: string[];
+}
+
+type Answer = { keep: boolean } | { keep: false; token: string; format: string; fields: TextAd };
+
+export interface Decision {
+	ok: true;
+	count: true;
+	again: number;
+	placements: Answer[];
+}
+
+/** What the script asked, or null when it can't be read. Pure. */
+export function read(body: unknown): Question | null {
+	if (typeof body !== "object" || body === null) return null;
+	const { v, site, placements, shown = [] } = body as Record<string, unknown>;
+	if (v !== 1 || typeof site !== "string" || !KEY.test(site)) return null;
+	if (!Array.isArray(placements) || placements.length === 0 || placements.length > MOST_PLACEMENTS || !Array.isArray(shown)) return null;
+
+	const asked: Question["placements"] = [];
+	for (const one of placements as unknown[]) {
+		if (typeof one !== "object" || one === null) return null;
+		const { id, token = "" } = one as Record<string, unknown>;
+		if (typeof id !== "string" || !KEY.test(id) || typeof token !== "string") return null;
+		asked.push({ id, token });
+	}
+	return { site, placements: asked, shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN) };
+}
+
+interface FlightRow extends TextAd {
+	id: number;
+	placement: number;
+	placement_key: string;
+	creative: number;
+	format: string;
+	tier: string;
+	share: number;
+	starts: string;
+	ends: string;
+}
+
+/**
+ * The flights in some placements whose order lets them run. A flight runs
+ * only on days inside both its own dates and its order's, and only when its
+ * order and its creative belong to the same sponsor.
+ */
+const FLIGHTS = (count: number) => `
+	SELECT f.id, p.id AS placement, p.key AS placement_key, f.tier, f.share,
+		MAX(f.starts, o.starts) AS starts,
+		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
+		c.id AS creative, c.format, c.sponsored, c.desc, c.ctatext, c.url
+	FROM placements p
+	JOIN flights f ON f.placement_id = p.id
+	JOIN orders o ON o.id = f.order_id AND o.status = 'authorized'
+	JOIN creatives c ON c.id = f.creative_id AND c.sponsor_id = o.sponsor_id
+	WHERE p.site_id = (SELECT id FROM sites WHERE key = ?) AND p.enabled = 1
+		AND p.key IN (${Array(count).fill("?").join(", ")})
+	ORDER BY f.id`;
+
+/** Decide every placement asked about, or null when the question or the asker isn't good. */
+export async function decide(db: D1Database, body: unknown, origin: string | null, now: number, random = draw): Promise<Decision | null> {
+	const asked = read(body);
+	if (!asked) return null;
+	const secret = await ready(db);
+
+	const names = [...new Set(asked.placements.map((one) => one.id))];
+	const [sites, flights] = await db.batch([
+		db.prepare("SELECT * FROM sites WHERE key = ?").bind(asked.site),
+		db.prepare(FLIGHTS(names.length)).bind(asked.site, ...names),
+	]);
+	const row = (sites.results as SiteRow[])[0];
+	const site = row && toSite(row);
+	if (!site?.enabled || !allows(site, origin)) return null;
+
+	const today = dayIn(now, site.time_zone);
+	const rows = (flights.results as FlightRow[]).map((flight) => ({ ...flight, problems: creativeProblems(flight) }));
+	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
+	let again = ASK_AGAIN;
+	// A message whose last day is today is asked about again as the day ends.
+	const until = (flight: Candidate) => {
+		if (flight.ends === today) again = Math.min(again, leftToday(now, site.time_zone) + 1);
+	};
+
+	// What the page shows is proven by its tokens: a made-up one is ignored.
+	const shown = (await Promise.all(asked.shown.map((token) => open(token, secret)))).filter((one): one is Showing => one !== null).map((one) => one.creative);
+	const answers: Answer[] = [];
+
+	// What stays comes first, so the rest is chosen around it.
+	for (const [index, one] of asked.placements.entries()) {
+		const showing = one.token === "" ? null : await open(one.token, secret);
+		const flight = showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.creative === showing.creative && each.placement === showing.placement);
+		if (flight && !outBy(flight, today)) {
+			answers[index] = { keep: true };
+			shown.push(flight.creative);
+			until(flight);
+		}
+	}
+
+	for (const [index, one] of asked.placements.entries()) {
+		if (answers[index]) continue;
+		const winner = pick(explain(inPlacement(one.id), today, shown).pool, random) as (typeof rows)[number] | null;
+		if (!winner) {
+			answers[index] = { keep: false };
+			continue;
+		}
+		shown.push(winner.creative);
+		until(winner);
+		answers[index] = {
+			keep: false,
+			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative: winner.creative, issued: now }, secret),
+			format: winner.format,
+			fields: { sponsored: winner.sponsored, desc: winner.desc, ctatext: winner.ctatext, url: winner.url },
+		};
+	}
+
+	return { ok: true, count: true, again, placements: answers };
+}

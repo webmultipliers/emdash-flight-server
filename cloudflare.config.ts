@@ -24,10 +24,24 @@ export default defineConfig(({ isPreview }) => ({
 			// are not for branches, so previews go without: they prove that a branch
 			// builds and uploads, and can't open the site.
 			DB: !isPreview && bindings.d1({
-				name: "my-emdash-site",
+				name: "freewp-flight-emdash",
+			}),
+			// Every sponsorship record, apart from EmDash's own database.
+			FLIGHT_DB: !isPreview && bindings.d1({
+				name: "freewp-flight",
+			}),
+			// The most one sender may ask or count in a minute.
+			FLIGHT_LIMIT: !isPreview && bindings.rateLimit({
+				namespace: "1001",
+				simple: { limit: 300, period: 60 },
 			}),
 			MEDIA: !isPreview && bindings.r2({
-				name: "my-emdash-media",
+				name: "freewp-flight-emdash-media",
+			}),
+			// Sign-in sessions: the "freewp-flight-emdash-session" namespace. A KV
+			// binding takes no name, and without the ID every deploy tries to create it again.
+			SESSION: !isPreview && bindings.kv({
+				id: "084564dd4c70421fafd75e443af454f0",
 			}),
 			// Editing together. A preview goes without: this names the live Worker's rooms.
 			EMDASH_ROOMS: !isPreview && bindings.durableObject({

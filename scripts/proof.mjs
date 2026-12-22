@@ -1,0 +1,128 @@
+/**
+ * Proves the parts of Release 0 that a script can, against `pnpm dev`:
+ *
+ * - 1,000 showings, with repeats and events out of order, count exactly.
+ * - A pause takes effect at once during steady traffic.
+ * - Decisions with 200 live flights, timed.
+ *
+ *   node scripts/proof.mjs [http://localhost:4321]
+ *
+ * It signs in with EmDash's development-only bypass, so it can't run against a
+ * deployed server. It adds its own site each time and touches no other.
+ */
+
+import assert from "node:assert/strict";
+
+const SERVER = process.argv[2] ?? "http://localhost:4321";
+const SHOWINGS = 1000;
+const run = Date.now().toString(36);
+const site = `proof-${run}`;
+const origin = `https://${site}.example`;
+
+const signedIn = await fetch(`${SERVER}/_emdash/api/setup/dev-bypass?content=0`, { method: "POST" });
+const cookie = signedIn.headers.getSetCookie().map((one) => one.split(";")[0]).join("; ");
+
+async function screen(interaction) {
+	const response = await fetch(`${SERVER}/_emdash/api/plugins/flight/admin`, {
+		method: "POST",
+		headers: { Cookie: cookie, "Content-Type": "application/json", "X-EmDash-Request": "1", Origin: SERVER },
+		body: JSON.stringify(interaction),
+	});
+	const { data } = await response.json();
+	assert.equal(response.status, 200);
+	assert.notEqual(data.toast?.type, "error", data.toast?.message);
+	return data.blocks;
+}
+const submit = (action_id, values) => screen({ type: "form_submit", action_id, values });
+const find = (blocks, id) => blocks.flatMap((block) => block.blocks ?? []).find((block) => block.block_id === id);
+const rows = (blocks, sponsor) => blocks.find((block) => block.type === "table").rows.filter((row) => row.booking.endsWith(`. ${sponsor}`));
+
+// Each sender has an address of its own, as readers do, so the rate limiter sees many.
+let sender = 0;
+const post = (path, body) =>
+	fetch(SERVER + path, {
+		method: "POST",
+		headers: { Origin: origin, "Content-Type": "text/plain", "CF-Connecting-IP": `10.${(sender >> 8) & 255}.${sender++ & 255}.1` },
+		body: JSON.stringify(body),
+	}).then((response) => response.json());
+const decide = (id) => post("/v1/decide", { v: 1, site, placements: [{ id }] });
+const count = (token, events) => post("/v1/count", { v: 1, token, events });
+
+async function pool(jobs, workers, work) {
+	let next = 0;
+	await Promise.all(Array.from({ length: workers }, async () => { while (next < jobs) await work(next++); }));
+}
+
+let blocks = await submit("add_site", { key: site, name: site, domains: origin, time_zone: "America/New_York" });
+const siteId = find(blocks, "placement").fields[0].options.find((one) => one.label === site).value;
+for (const key of ["exact", "crowded"]) blocks = await submit("add_placement", { site: siteId, key, name: key, selector: "", position: "" });
+const placement = (key) => find(blocks, "booking").fields.find((field) => field.action_id === "placements").options.find((one) => one.label === `${site}: ${key}`).value;
+const [exact, crowded] = ["exact", "crowded"].map(placement);
+const book = (sponsored, where) =>
+	submit("book", { sponsored, desc: "A message.", ctatext: "Read more", url: "https://example.com/", kind: "paid", starts: "2026-01-01", ends: "", share: 1, placements: [where] });
+
+// 1. Exact counts. What each showing sends, in order; every message lists the events so far.
+const MESSAGES = [
+	{ sends: [["served"]], seen: 0, click: 0 },
+	{ sends: [["served"], ["served", "seen"]], seen: 1, click: 0 },
+	{ sends: [["served", "seen"], ["served"]], seen: 1, click: 0 },
+	{ sends: [["served", "seen", "click"], ["served"], ["served", "seen"]], seen: 1, click: 1 },
+	{ sends: [["served"], ["served"], ["served", "seen"], ["served", "seen"], ["served", "seen", "click"], ["served", "seen", "click"]], seen: 1, click: 1 },
+];
+const counted = `C ${run}`;
+await book(counted, exact);
+const expected = { served: 0, seen: 0, clicks: 0 };
+await pool(SHOWINGS, 20, async (index) => {
+	const { placements: [answer] } = await decide("exact");
+	const { sends, seen, click } = MESSAGES[index % MESSAGES.length];
+	// Half arrive together, half one after another.
+	if (index % 2) await Promise.all(sends.map((events) => count(answer.token, events)));
+	else for (const events of sends) await count(answer.token, events);
+	expected.served++;
+	expected.seen += seen;
+	expected.clicks += click;
+});
+await count("1.1.1.1.1.forged", ["served"]);
+const [row] = rows(await screen({ type: "page_load", page: "/bookings" }), counted);
+const actual = { served: row.served, seen: row.seen, clicks: row.clicks };
+console.log("Counts expected", expected, "and counted", actual);
+assert.deepEqual(actual, expected);
+
+// 2. A pause during traffic: no decision asked for after it is saved shows the booking.
+let saved = Infinity;
+let before = 0;
+let after = 0;
+let late = 0;
+let stop = false;
+const traffic = pool(Infinity, 10, async () => {
+	if (stop) return new Promise(() => {});
+	const asked = performance.now();
+	const { placements: [answer] } = await decide("exact");
+	if (asked < saved) before++;
+	else {
+		after++;
+		if (answer.token) late++;
+	}
+});
+void traffic;
+await new Promise((resolve) => setTimeout(resolve, 1000));
+await screen({ type: "block_action", action_id: "pause", value: row.action.value });
+saved = performance.now();
+await new Promise((resolve) => setTimeout(resolve, 2000));
+stop = true;
+console.log(`Pause: ${before} decisions before, ${after} after, ${late} of those still showed it`);
+assert.ok(before > 0 && after > 0);
+assert.equal(late, 0);
+
+// 3. 200 live flights in one placement.
+for (let index = 0; index < 200; index++) await book(`F${index} ${run}`, crowded);
+const times = [];
+await pool(300, 5, async () => {
+	const asked = performance.now();
+	const { placements: [answer] } = await decide("crowded");
+	assert.ok(answer.token);
+	times.push(performance.now() - asked);
+});
+times.sort((a, b) => a - b);
+console.log(`200 live flights: half answered within ${Math.round(times[150])} ms, 95% within ${Math.round(times[285])} ms (local, so without the network)`);
+process.exit(0);

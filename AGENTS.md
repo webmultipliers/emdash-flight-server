@@ -75,7 +75,7 @@ Rules that break things:
 - A new reason in `engine.ts` needs its words in `WHY` (`screens.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - `tests/fixtures/explain.json` holds cases for the deciding rules. They were first written for FreeWP's WordPress plugin.
-- This repository is a template, and at least one live server deploys from it. No account's ID, address or secret goes in it, and the database and bucket names in `cloudflare.config.ts` never change: a deploy under a new name starts empty.
+- This repository is a template, and at least one live server deploys from it. No account's ID, address or secret goes in it. The databases, bucket and session store have no names in `cloudflare.config.ts`, so that two installations in one account never share data; a deploy keeps what the Worker is already bound to. Never rename those bindings: a deploy would start empty.
 - Until there is an administrator, `src/setup.ts` answers every address but Flight's own, whatever the address is. Don't make it match addresses. It is off in development.
 - `SETUP_CODE` isn't declared in `cloudflare.config.ts`: a declared secret has to exist before a deploy, and a server that is set up doesn't need one.
 - A branch preview has no database, bucket, trigger or rate limit (`cloudflare.config.ts`): it proves that the branch builds and uploads, and can't open the site. `cf previews deploy` creates no resources, so real previews would need theirs made first and named by ID.

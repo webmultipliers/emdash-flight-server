@@ -18,9 +18,9 @@ You need a Cloudflare account and a GitHub account. The Workers Paid plan, from 
 
 Things to know:
 
-- **A second installation in the same account** needs names of its own. Change the Worker's, both databases' and the bucket's in `cloudflare.config.ts` before its first deploy, or it uses the first one's data.
-- **Never rename a database or bucket later.** The next deploy starts with an empty one, and the old data stays behind under the old name.
-- **If the first deploy stops halfway**, the next can fail because the session store "already exists". Delete the KV namespace whose name ends in `-session` in Cloudflare, while nothing uses it yet, and deploy again.
+- **Several installations** can share a Cloudflare account: each makes its own databases and storage, named after its Worker. Give each Worker a different name.
+- **Don't delete the Worker or rename the bindings** in `cloudflare.config.ts` (`DB`, `FLIGHT_DB`, `MEDIA`, `SESSION`). The Worker's bindings are what connect it to its data, so the next deploy would start empty, or stop because the names are taken.
+- **If the first deploy stops halfway**, the next can fail because something "already exists". While nothing uses them yet, delete what the first one made in Cloudflare: the databases, bucket and KV namespace that start with the Worker's name. Then deploy again.
 
 ## Using it
 

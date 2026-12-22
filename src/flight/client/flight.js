@@ -474,8 +474,9 @@
 	};
 
 	const find = ( element ) => ( typeof element === 'string' ? document.querySelector( element ) : element );
-	/** The slots named, or every slot on the page. */
-	const slots = ( some ) => ( some === undefined ? [ ...document.querySelectorAll( '[data-flight]' ) ] : [ some ].flat().map( find ).filter( Boolean ) );
+	/** The slots named, or every slot on the page. Only this site's: a page can use data-flight for something else. */
+	const ours = ( element ) => config.placements.some( ( { id } ) => id === element.dataset.flight );
+	const slots = ( some ) => ( some === undefined ? [ ...document.querySelectorAll( '[data-flight]' ) ].filter( ours ) : [ some ].flat().map( find ).filter( Boolean ) );
 
 	/** What a page can call. Each does what the markup does, so the two can be mixed. */
 	const api = {

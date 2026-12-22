@@ -26,7 +26,7 @@ export default defineConfig({
 				{
 					id: "flight",
 					displayName: "Flight",
-					version: "0.2.0",
+					version: "0.3.0",
 					entrypoint: fileURLToPath(new URL("./src/flight/plugin.ts", import.meta.url)),
 					adminPages: PAGES.map(({ view, label, icon }) => ({ path: `/${view}`, label, icon })),
 					adminWidgets: [{ id: "overview", title: "Flight", size: "full" }],

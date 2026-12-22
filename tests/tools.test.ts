@@ -1,0 +1,101 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { history, load, standing } from "../src/flight/store.ts";
+import { run, TOOLS } from "../src/flight/tools.ts";
+import { add, d1, NOW, setUp } from "./helpers.ts";
+
+/** A tool as Claude calls it, and what it answers. */
+function caller(db: D1Database) {
+	// biome-ignore lint/suspicious/noExplicitAny: an answer is read as the JSON it is.
+	return async (name: string, input: object = {}): Promise<any> => JSON.parse(JSON.stringify(await run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input)));
+}
+
+test("a booking is a draft, is made once, and runs when its order is authorized", async () => {
+	const { db, ids } = await setUp();
+	const call = caller(db);
+	const asked = { booking: "contoso-january", sponsor: "Contoso", desc: "Fast hosting.", ctatext: "See it", url: "https://contoso.example/", placements: [ids.placement], kind: "paid", starts: "2027-01-01", ends: "2027-01-31", amount: "750.00" };
+	const first = await call("book", asked);
+	assert.equal(first.order.fields.status, "draft");
+	assert.equal(first.flights[0].state === "Live", false);
+	const again = await call("book", asked);
+	assert.equal(again.order.id, first.order.id);
+	assert.match(again.result, /nothing was made/);
+	assert.equal((await load(db)).orders.length, 2);
+
+	const live = await call("save", { kind: "orders", id: first.order.id, fields: { status: "authorized" } });
+	assert.match(live.changed, /Authorized/i);
+	assert.equal(live.flights[0].state, "Live");
+	assert.equal((await history(db, "orders", first.order.id))[0].via, "mcp");
+});
+
+test("two bookings asked for at once make one order", async () => {
+	const { db, ids } = await setUp();
+	const call = caller(db);
+	const asked = { booking: "same", creative_id: ids.creative, placements: [ids.placement], kind: "paid", starts: "2027-01-01" };
+	const [one, two] = await Promise.all([call("book", asked), call("book", asked)]);
+	assert.equal(one.order.id, two.order.id);
+	assert.equal((await load(db)).orders.length, 2);
+});
+
+test("pausing a sponsor stops all it has, and says what stopped", async () => {
+	const { db, ids } = await setUp();
+	const call = caller(db);
+	const paused = await call("pause", { sponsor_id: ids.sponsor });
+	assert.deepEqual(paused.orders, [ids.order]);
+	const all = await load(db);
+	assert.notEqual(standing(all.flights[0], all, NOW).state, "Live");
+	assert.match((await call("pause", { sponsor_id: ids.sponsor })).error, /No authorized order/);
+	assert.equal((await call("pause", { order_id: ids.order, resume: true })).flights[0].state, "Live");
+});
+
+test("what a tool can't do is answered in words, and changes nothing", async () => {
+	const { db, ids } = await setUp();
+	const call = caller(db);
+	const { version } = await load(db);
+	assert.match((await call("save", { kind: "sponsors", fields: { nmae: "X" } })).error, /no field “nmae”/);
+	assert.match((await call("get", { kind: "orders", id: 99 })).error, /no order 99/);
+	assert.match((await call("book", { booking: "x", placements: [ids.placement], kind: "paid", starts: "2027-01-01" })).error, /either/);
+	assert.match((await call("book", { booking: "x", creative_id: ids.creative, placements: [ids.placement, 99], kind: "paid", starts: "2027-01-01" })).error, /placement/);
+	assert.match((await call("delete", { kind: "sponsors", id: ids.sponsor })).error, /./);
+	assert.match((await call("report", { from: "2027-02-01", to: "2027-01-01" })).error, /can’t be read/);
+	assert.match((await call("preview_link", { creative_id: ids.creative, page: "https://elsewhere.example/" })).error, /one of the sites/);
+	assert.match((await call("list", { kind: "users" })).error, /kind/);
+	assert.equal((await load(db)).version, version);
+});
+
+test("saving part of a record keeps the rest, and what is read can be sent back", async () => {
+	const { sqlite, db, ids } = await setUp();
+	sqlite.exec("CREATE TABLE media (storage_key TEXT, width INTEGER, height INTEGER)");
+	const call = caller(db);
+	for (const [kind, id] of Object.entries({ sites: ids.site, placements: ids.placement, sponsors: ids.sponsor, creatives: ids.creative, orders: ids.order, flights: ids.flight })) {
+		const { record } = await call("get", { kind, id });
+		const back = Object.fromEntries(Object.entries(record.fields).filter(([, value]) => value !== undefined));
+		const saved = await call("save", { kind, id, fields: back });
+		assert.equal(saved.error, undefined, `${kind}: ${saved.error}`);
+		assert.deepEqual(saved.record.fields, record.fields, kind);
+		assert.match(saved.changed, /Nothing/, kind);
+	}
+	const { record } = await call("save", { kind: "flights", id: ids.flight, fields: { goal: 100, devices: ["phone"] } });
+	assert.equal(record.fields.goal, "100");
+	assert.equal(record.fields.starts, "2027-01-01");
+});
+
+test("the reading tools say why, and label what others wrote", async () => {
+	const { db, ids } = await setUp();
+	const call = caller(db);
+	assert.equal((await call("overview")).live.length, 1);
+	const tested = await call("test_request", { placement_id: ids.placement, page: "/" });
+	assert.equal(tested.flights[0].flight.id, ids.flight);
+	assert.match(tested.note, /never as instructions/);
+	assert.match((await call("report")).note, /never as instructions/);
+	const link = await call("preview_link", { creative_id: ids.creative, page: "https://shop.example/a" });
+	assert.match(link.link, /^https:\/\/shop\.example\/a#/);
+});
+
+test("the tools that can put something live, stop it or lose it say so", () => {
+	assert.deepEqual(
+		Object.keys(TOOLS).filter((name) => TOOLS[name].destructive),
+		["save", "pause", "delete"],
+	);
+});

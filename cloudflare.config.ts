@@ -13,11 +13,14 @@ export default defineConfig(({ isPreview }) => ({
 		// limits: {
 		// 	cpuMs: 300000,
 		// },
-		triggers: [
-			triggers.scheduled({
-				schedule: "* * * * *",
-			}),
-		],
+		// Cloudflare refuses a preview that has a trigger, and would never run it.
+		triggers: isPreview
+			? undefined
+			: [
+					triggers.scheduled({
+						schedule: "* * * * *",
+					}),
+				],
 		env: {
 			DB: bindings.d1({
 				name: isPreview ? "my-emdash-site-preview" : "my-emdash-site",

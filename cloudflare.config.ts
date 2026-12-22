@@ -1,7 +1,5 @@
 import { bindings, defineConfig, exports, triggers } from "cf/config";
 
-// A pull request's preview gets a database and bucket of its own, so it never
-// reads or changes the live ones.
 export default defineConfig(({ isPreview }) => ({
 	worker: {
 		name: "freewp-flight-emdash",
@@ -22,11 +20,14 @@ export default defineConfig(({ isPreview }) => ({
 					}),
 				],
 		env: {
-			DB: bindings.d1({
-				name: isPreview ? "my-emdash-site-preview" : "my-emdash-site",
+			// A preview deploy never creates a database or bucket, and the live ones
+			// are not for branches, so previews go without: they prove that a branch
+			// builds and uploads, and can't open the site.
+			DB: !isPreview && bindings.d1({
+				name: "my-emdash-site",
 			}),
-			MEDIA: bindings.r2({
-				name: isPreview ? "my-emdash-media-preview" : "my-emdash-media",
+			MEDIA: !isPreview && bindings.r2({
+				name: "my-emdash-media",
 			}),
 			// Editing together. A preview goes without: this names the live Worker's rooms.
 			EMDASH_ROOMS: !isPreview && bindings.durableObject({

@@ -5,20 +5,27 @@
  * Flight's own, and lets through only someone who knows the code its operator
  * saved in Cloudflare as the secret SETUP_CODE.
  *
+ * Flight's own addresses are left open because an empty server has nothing
+ * behind them: no site to ask about, no picture, and a count without a token
+ * of ours adds to one tally a day. Guarding them would cost every ad a read.
+ *
  * It looks at no address, so there is none to slip past it. Without a code, a
  * new installation stays closed. Once there is an administrator, it does
  * nothing, and the secret can be deleted.
  */
 
-import { hex } from "./flight/tokens.ts";
+import { shorten } from "./flight/sender.ts";
+import { hex, sign, signed } from "./flight/tokens.ts";
 
 export interface SetupEnv {
 	/** EmDash's database. A branch preview has none. */
 	DB?: D1Database;
 	SETUP_CODE?: string;
+	/** The codes one sender may try in a minute. */
+	SETUP_LIMIT: RateLimit;
 }
 
-/** Long enough that it can't be guessed. */
+/** Long enough that a random one can't be guessed. */
 export const SHORTEST = 16;
 
 const COOKIE = "flight_setup";
@@ -60,8 +67,11 @@ export async function guardSetup(request: Request, env: SetupEnv): Promise<Respo
 
 	const isForm = request.method === "POST" && (request.headers.get("Content-Type") ?? "").startsWith("application/x-www-form-urlencoded");
 	if (ready && isForm) {
+		const sender = shorten(request.headers.get("CF-Connecting-IP") ?? "");
+		if (!(await env.SETUP_LIMIT.limit({ key: sender })).success) return page(url, ready, "Too many tries. Wait a minute, then try again.", 429);
 		const given = new URLSearchParams(await request.text()).get("code")?.trim() ?? "";
-		if ((await proof(given)) !== expected) return page(url, ready, true);
+		// Compared as signatures, which takes as long whatever was wrong.
+		if (!(await signed(await proof(given), await sign(expected, code), code))) return page(url, ready, "That isn’t the setup code.");
 		const secure = url.protocol === "https:" ? "; Secure" : "";
 		return new Response(null, {
 			status: 303,
@@ -69,11 +79,11 @@ export async function guardSetup(request: Request, env: SetupEnv): Promise<Respo
 		});
 	}
 	if (request.method !== "GET" && request.method !== "HEAD" && !isForm) return Response.json({ error: { code: "SETUP_CODE_REQUIRED", message: "Enter the setup code first." } }, { status: 403, headers: { "Cache-Control": "no-store" } });
-	return page(url, ready, false);
+	return page(url, ready);
 }
 
 /** Everything here is written by us: nothing from the request is put in the page. */
-function page(url: URL, ready: boolean, wrong: boolean): Response {
+function page(url: URL, ready: boolean, wrong = "", status = wrong || !ready ? 403 : 200): Response {
 	const temporary = url.hostname.endsWith(".workers.dev")
 		? `<p><strong>Will this server have its own domain?</strong> Add it in Cloudflare first, under the Worker’s Settings, Domains &amp; Routes, and set up there. Your passkey works only at the address where you make it, and this one is the Worker’s temporary address.</p>`
 		: "";
@@ -82,13 +92,13 @@ function page(url: URL, ready: boolean, wrong: boolean): Response {
 			<form method="post" action="${SETUP}">
 				<label for="code">Setup code</label>
 				<input id="code" name="code" type="password" autocomplete="off" required autofocus${wrong ? ` aria-invalid="true" aria-describedby="wrong"` : ""}>
-				${wrong ? `<p id="wrong" role="alert">That isn’t the setup code.</p>` : ""}
+				${wrong ? `<p id="wrong" role="alert">${wrong}</p>` : ""}
 				<button>Continue</button>
 			</form>`
 		: `<p>To make sure that only you can claim it, choose a setup code:</p>
 			<ol>
 				<li>In the Cloudflare dashboard, open this Worker, then Settings, Variables and Secrets.</li>
-				<li>Add a secret named <code>SETUP_CODE</code> with a value of ${SHORTEST} characters or more, and deploy.</li>
+				<li>Add a secret named <code>SETUP_CODE</code> with a random value of ${SHORTEST} characters or more, such as one from a password manager, and deploy.</li>
 				<li>Reload this page and enter it.</li>
 			</ol>`;
 	return new Response(
@@ -120,7 +130,7 @@ function page(url: URL, ready: boolean, wrong: boolean): Response {
 </html>
 `,
 		{
-			status: wrong || !ready ? 403 : 200,
+			status,
 			headers: {
 				"Content-Type": "text/html; charset=utf-8",
 				"Cache-Control": "no-store",

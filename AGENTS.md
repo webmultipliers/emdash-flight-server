@@ -41,6 +41,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
+| `src/flight/availability.ts`  | Which days are sold, which bookings clash and when a package can start. Pure                    |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
 | `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private page of one request       |
@@ -81,6 +82,7 @@ Rules that break things:
 - Strangers write requests. One stays out of the sponsors, creatives and orders until the operator books it, always as a draft, and never under an existing sponsor unless the operator chose them. The sponsor pages escape everything as it is written (`esc()`), and work without JavaScript.
 - A private page's address is its only key. The page shows one request and its own order (`loadOrder()`), never a problem, tier, share or another sponsor. A site's page is off until `selling` is on.
 - Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
+- Availability only warns and advises: it never changes what a request is answered. Drafts and paused orders hold their days; house flights, and flights that are off, hold none. A placement's `room` of 0 is any number of sponsors. The page for sponsors says which days are free, never who has the others.
 - A new reason in `engine.ts` needs its words in `WHY` (`screens.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - Copies of this template update from its releases. A pull request that changes what a server does raises `version` in `package.json` and adds a `## x.y.z` section to `CHANGELOG.md`, in words for someone who runs one, with anything to do by hand. Merged, it is released as a tag (`release.yml`). A tag is never moved or deleted: every copy at that version merges from it. In a copy, leave `version` alone.

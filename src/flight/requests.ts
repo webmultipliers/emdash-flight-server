@@ -8,20 +8,21 @@
  */
 
 import { alerting } from "./alerts.ts";
+import { type Held, openings, type Span, taken } from "./availability.ts";
 import { isWebAddress, LIMITS } from "./creative.ts";
 import { fromUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { type Actor, book, load, ORDER, type Package, type Placement, Problem, type SponsorRequest } from "./store.ts";
-import { isDay } from "./time.ts";
+import { addDays, isDay } from "./time.ts";
 
 /** The most one sender may ask for in a day, and the most that may wait on one site. */
 export const DAILY = 10;
 export const WAITING = 100;
 
 /** How far ahead a sponsor may start, in days. */
-const AHEAD = 365;
+export const AHEAD = 365;
 
 /** The longest each answer may be, in characters. The message's own limits are the ad's. */
 export const LONGEST = { ...LIMITS, website: 300, email: 254, url: 1000, note: 1000 };
@@ -29,7 +30,7 @@ export const LONGEST = { ...LIMITS, website: 300, email: 254, url: 1000, note: 1
 export const REQUEST_KEY = /^[a-f0-9]{32}$/;
 
 /** What a sponsor fills in. */
-export type Answers = Record<"package" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note", string>;
+export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note", string>;
 
 /** What keeps a package off its site's page. A sponsor writes a text ad, so every placement has to take one. */
 export function packageProblems(one: Package, placements: Placement[]): string[] {
@@ -38,8 +39,23 @@ export function packageProblems(one: Package, placements: Placement[]): string[]
 	return [...problems, ...its.filter((placement) => !parts(placement.formats).includes("text")).map((placement) => `${placement.name} doesn’t take text ads, the kind a sponsor can write.`)];
 }
 
-export function addDays(day: string, days: number): string {
-	return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+/** The first days a package can start, on the pages it would be for. */
+export function packageOpenings(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string): Span[] {
+	const busy = placements
+		.filter((placement) => parts(one.placements).includes(String(placement.id)))
+		.flatMap((placement) => taken({ sponsor: 0, placement: placement.id, tier: "paid", pages, except: [], devices: [] }, bookings, placement.room));
+	return openings(busy, one.days, { starts: addDays(today, 1), ends: addDays(today, AHEAD) });
+}
+
+const written = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
+
+/** The first days that can be chosen, in words, or empty when every one can. */
+export function sayOpenings(open: Span[], today: string): string {
+	const last = addDays(today, AHEAD);
+	if (open.length === 0) return "fully booked for the next year";
+	if (open.length === 1 && open[0].starts === addDays(today, 1) && open[0].ends === last) return "";
+	const said = open.slice(0, 3).map(({ starts, ends }) => (ends === last ? `from ${written(starts)} on` : starts === ends ? `on ${written(starts)}` : `from ${written(starts)} to ${written(ends)}`));
+	return `can start ${said.join(", or ")}${open.length > 3 ? ", or later" : ""}`;
 }
 
 /** Typed words without characters that hide or turn others around. Only a note keeps its lines. */
@@ -49,9 +65,12 @@ function clean(value: string, lines = false): string {
 }
 
 /** Read a sent form, and say what is wrong with each answer. */
-export function readAnswers(sent: URLSearchParams, packages: Package[], today: string): { answers: Answers; problems: Partial<Answers> } {
+export function readAnswers(sent: URLSearchParams, packages: Package[], today: string, open: (one: Package, pages: string[]) => Span[]): { answers: Answers; problems: Partial<Answers> } {
 	const names = ["package", "starts", "sponsored", "website", "email", "desc", "ctatext", "url", "note"] as const;
 	const answers = Object.fromEntries(names.map((name) => [name, clean(sent.get(name) ?? "", name === "note")])) as Answers;
+	const chosen = packages.find((one) => String(one.id) === answers.package);
+	// Each package that lets a sponsor pick a page has a list of its own.
+	answers.page = chosen?.choose ? (sent.get(`page-${chosen.id}`) ?? "") : "";
 	const problems: Partial<Answers> = {};
 	const empty = { sponsored: "Enter your business’s name.", email: "Enter your email address.", desc: "Write your message.", ctatext: "Write your link’s text.", url: "Enter the address your ad opens.", website: "Enter your website’s address." };
 	for (const [name, problem] of Object.entries(empty) as [keyof typeof empty, string][]) if (answers[name] === "") problems[name] = problem;
@@ -60,12 +79,20 @@ export function readAnswers(sent: URLSearchParams, packages: Package[], today: s
 	}
 	for (const name of ["website", "url"] as const) if (!problems[name] && !isWebAddress(answers[name])) problems[name] = "Use a full web address, such as https://example.com/.";
 	if (!problems.email && !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:.]+$/.test(answers.email)) problems.email = "Use an email address such as name@example.com.";
-	if (!packages.some((one) => String(one.id) === answers.package)) problems.package = "Choose a package.";
+	if (!chosen) problems.package = "Choose a package.";
 	if (!isDay(answers.starts) || answers.starts <= today || answers.starts > addDays(today, AHEAD)) problems.starts = "Choose a day from tomorrow to a year from now.";
+	if (chosen?.choose && !parts(chosen.pages).includes(answers.page)) problems.page = "Choose a page.";
+	if (chosen && !problems.starts && !problems.page) {
+		const free = open(chosen, pagesOf(chosen, answers.page));
+		if (!free.some((one) => one.starts <= answers.starts && answers.starts <= one.ends)) problems.starts = `Those days are taken. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
+	}
 	return { answers, problems };
 }
 
-const KEPT = ["package", "placements", "starts", "ends", "amount", "currency", "sponsored", "website", "email", "desc", "ctatext", "url", "note"] as const;
+/** The pages a package is for, or the one that was picked. */
+const pagesOf = (one: Package, page: string): string[] => (one.choose ? [page] : parts(one.pages));
+
+const KEPT = ["package", "placements", "pages", "starts", "ends", "amount", "currency", "sponsored", "website", "email", "desc", "ctatext", "url", "note"] as const;
 
 /**
  * Keep a request, and return the key of its private link, or null when this
@@ -75,7 +102,7 @@ const KEPT = ["package", "placements", "starts", "ends", "amount", "currency", "
 export async function ask(db: D1Database, site: Site, chosen: Package, answers: Answers, form: string, sender: string, server: string, now: number): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, desc, ctatext, url, note, starts } = answers;
-	const row = { package: chosen.name, placements: chosen.placements, starts, ends: addDays(starts, chosen.days - 1), amount: chosen.amount, currency: chosen.currency, sponsored, website, email, desc, ctatext, url, note };
+	const row = { package: chosen.name, placements: chosen.placements, pages: pagesOf(chosen, answers.page).join(","), starts, ends: addDays(starts, chosen.days - 1), amount: chosen.amount, currency: chosen.currency, sponsored, website, email, desc, ctatext, url, note };
 	const same = async (key: string) => {
 		const found = await db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(key).first<SponsorRequest>();
 		return found && { is: found.site_id === site.id && KEPT.every((name) => found[name] === row[name]) };
@@ -149,7 +176,7 @@ export async function bookRequest(db: D1Database, id: number, sponsor: number | 
 	const { sponsored, website, desc, ctatext, url, starts, ends, currency } = one;
 	const values = {
 		...{ booking: `request ${id}`, sponsored, website, contact: one.email, desc, ctatext, url, starts, ends, currency },
-		...{ name: one.package, kind: "paid", amount: one.amount === null ? "" : fromUnits(one.amount, currency), share: 1, placements: ids },
+		...{ name: one.package, kind: "paid", amount: one.amount === null ? "" : fromUnits(one.amount, currency), share: 1, placements: ids, pages: parts(one.pages) },
 		...(sponsor !== null && { sponsor_id: sponsor }),
 	};
 	const { id: order } = await book(db, values, actor, now, "draft", [

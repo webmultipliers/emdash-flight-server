@@ -35,6 +35,8 @@ export interface Placement {
 	formats: string;
 	/** The banner sizes it has room for, comma-separated. */
 	sizes: string;
+	/** How many sponsors it takes at once, or 0 for any number. It warns, and never stops a flight. */
+	room: number;
 	enabled: number;
 }
 
@@ -47,6 +49,10 @@ export interface Package {
 	about: string;
 	/** Their IDs, comma-separated. */
 	placements: string;
+	/** The pages its flights are for, comma-separated. Empty is every page. */
+	pages: string;
+	/** Whether the sponsor picks one of those pages. */
+	choose: number;
 	days: number;
 	/** Empty is a price to agree on. */
 	amount: number | null;
@@ -63,6 +69,7 @@ export interface SponsorRequest {
 	/** The package's name, placements, days and price, as they were then. */
 	package: string;
 	placements: string;
+	pages: string;
 	starts: string;
 	ends: string;
 	amount: number | null;
@@ -305,6 +312,13 @@ function goal(values: Values): number {
 	return value;
 }
 
+/** How many sponsors a placement takes at once. A new one takes one, unless it says otherwise. */
+function room(values: Values): number {
+	const value = Number(values.room ?? 1);
+	if (!Number.isInteger(value) || value < 0 || value > 100) throw new Problem("The sponsors at once must be a whole number from 0 to 100. 0 is any number.");
+	return value;
+}
+
 /** Some of a list, from checkboxes or as it is stored. */
 function several(values: Values, name: string, known: (one: string) => boolean): string {
 	const value = values[name];
@@ -320,6 +334,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
 	if (table === "sites") values.selling = (record as Site).selling;
+	if ("choose" in record) values.choose = Boolean(record.choose);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	return values;
 }
@@ -355,9 +370,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const others = text(values, "other_sizes").toLowerCase().split(/[\s,]+/).filter(Boolean);
 		const sizes = several({ sizes: [...parts(several(values, "sizes", (one) => SIZE.test(one))), ...others] }, "sizes", (one) => SIZE.test(one));
 		if (parts(formats).includes("banner") && sizes === "") throw new Problem("Choose at least one size for its banners.");
-		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, formats, sizes, enabled: on(values) };
+		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, formats, sizes, room: room(values), enabled: on(values) };
 	},
-	packages(values, all) {
+	packages(values, all, old) {
 		const name = text(values, "name");
 		if (name === "") throw new Problem("The package needs a name.");
 		const placements = several(values, "placements", (one) => all.placements.some((placement) => String(placement.id) === one));
@@ -366,7 +381,14 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (sites.size > 1) throw new Problem("Choose placements of one site. Another site needs a package of its own.");
 		const days = Number(values.days);
 		if (!Number.isInteger(days) || days < 1 || days > 366) throw new Problem("The days must be a whole number from 1 to 366.");
-		return { site_id: [...sites][0], name, about: text(values, "about"), placements, days, ...price(values), enabled: on(values) };
+		const site = [...sites][0];
+		const its = [...(all.sites.find((one) => one.id === site)?.pages ?? []).map((page) => page.key), ...parts(old?.pages ?? "")];
+		const pages = several(values, "pages", isPageKey);
+		const odd = parts(pages).find((key) => !its.includes(key));
+		if (odd) throw new Problem(`“${odd}” isn’t on the list of pages of the package’s site.`);
+		const choose = values.choose === true;
+		if (choose && pages === "") throw new Problem("Choose the pages a sponsor can pick from.");
+		return { site_id: site, name, about: text(values, "about"), placements, pages, choose: Number(choose), days, ...price(values), enabled: on(values) };
 	},
 	sponsors(values) {
 		const name = text(values, "name");
@@ -444,6 +466,7 @@ const LABELS: Record<string, string> = {
 	alt: "image description",
 	pitch: "words for sponsors",
 	about: "description",
+	room: "sponsors at once",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -458,6 +481,7 @@ function difference(old: Row, row: Row): string {
 			// A site's list of pages is long, and only what can be chosen.
 			if (name === "pages" && "domains" in row) return "the list of pages";
 			if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
+			if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 			if (name === "enabled") return row.enabled ? "turned on" : "turned off";
 			return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
 		})

@@ -253,7 +253,7 @@ test("every list, form and record can be drawn", async () => {
 	const nothing = { ...all, sites: [], placements: [], packages: [], sponsors: [], creatives: [], orders: [], flights: [] };
 	const tested = await inspect(db, all, {}, NOW);
 	for (const { view } of PAGES) {
-		const only = view === "overview" || view === "requests" || view === "reports" || view === "test" || view === "claude";
+		const only = view === "overview" || view === "calendar" || view === "requests" || view === "reports" || view === "test" || view === "claude";
 		const records = only ? [] : all[view].map((one) => one.id);
 		for (const id of [undefined, "new" as const, ...records]) {
 			const blocks = screen({ view, id }, all, { changes: [], days: [], images: [], report: shown, tested }, "https://flight.example", NOW);

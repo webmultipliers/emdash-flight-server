@@ -11,6 +11,7 @@
 
 import { z } from "zod";
 
+import { clashes, FOREVER, held, type Taken, taken, within } from "./availability.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
@@ -55,12 +56,15 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		position: "beforebegin, afterbegin, beforeend or afterend, with a selector",
 		formats: `a list of ${words(FORMATS)}; ${DEFAULT_FORMATS.join(" and ")} unless given`,
 		sizes: `a list of banner sizes, such as ${Object.keys(SIZES)[0]}`,
+		room: "how many sponsors it takes at once before a day counts as full; 0 is any number, 1 unless given",
 		enabled: "true or false",
 	},
 	packages: {
 		name: "as sponsors see it",
 		about: "as sponsors see it",
 		placements: "a list of placement IDs, all of one site and taking text ads",
+		pages: "a list of keys from its site's pages; empty is every page",
+		choose: "true or false: whether the sponsor picks one of those pages",
 		days: "how many it runs, 1 to 366",
 		amount: "such as 750.00; empty is a price to agree on",
 		currency: "",
@@ -139,6 +143,8 @@ function told(table: Table, id: number, all: Records, now: number) {
 	const { state, problems } = standing(flight, all, now);
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
 	const order = all.orders.find((one) => one.id === flight.order_id);
+	const day = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
+	const doubled = clashes(id, all, day);
 	return {
 		kind: table,
 		id,
@@ -147,12 +153,16 @@ function told(table: Table, id: number, all: Records, now: number) {
 		site: all.sites.find((one) => one.id === placement?.site_id)?.name,
 		state,
 		problems,
+		booked_over: doubled.length > 0 ? spans(doubled, all) : undefined,
 		served: flight.served,
 		seen: flight.seen,
 		clicks: flight.clicks,
 		fields,
 	};
 }
+
+/** Days that are taken, and by whom. */
+const spans = (days: Taken[], all: Records) => days.map(({ starts, ends, by }) => ({ starts, ends: ends === FOREVER ? "" : ends, sponsors: by.map((one) => all.sponsors.find((each) => each.id === one)?.name ?? `Sponsor ${one}`) }));
 
 /** The flights an order's or a sponsor's change reaches, so its effect can be seen. */
 function flightsOf(all: Records, now: number, of: (order: number, sponsor: number) => boolean) {
@@ -256,6 +266,23 @@ export const TOOLS: Record<string, Tool> = {
 				sent: tested?.sent,
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
 			};
+		},
+	}),
+	availability: tool({
+		description: "The days a placement has no room for another sponsor, from today on, and who has them. Look before booking. Drafts hold their days, and house ads don't. An empty last day has no end.",
+		input: z.object({
+			placement_id: id,
+			pages: z.array(z.string()).default([]).describe("Keys from the site's pages the ad would be for. Empty is every page"),
+			exclusive: z.boolean().default(false).describe("Whether it would need the placement to itself"),
+		}),
+		destructive: false,
+		async run({ db, now }, { placement_id: which, pages, exclusive }) {
+			const all = await load(db);
+			const placement = all.placements.find((one) => one.id === which);
+			if (!placement) throw new Problem(`There is no placement ${which}.`);
+			const today = dayIn(now, all.sites.find((one) => one.id === placement.site_id)?.time_zone ?? "UTC");
+			const full = taken({ sponsor: 0, placement: which, tier: exclusive ? "exclusive" : "paid", pages, except: [], devices: [] }, held(all), placement.room);
+			return { note: UNTRUSTED, today, sponsors_at_once: placement.room === 0 ? "any number" : placement.room, taken: spans(within(full, { starts: today, ends: FOREVER }), all) };
 		},
 	}),
 	report: tool({

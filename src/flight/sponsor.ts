@@ -8,15 +8,16 @@
  * the operator's records.
  */
 
+import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
 import { LIMITS, served } from "./creative.ts";
 import { priceIn } from "./orders.ts";
-import { parts } from "./pages.ts";
+import { type Page, parts } from "./pages.ts";
 import { percent, NOTE, sum } from "./report.ts";
-import { addDays, type Answers, ask, DAILY, LONGEST, newKey, packageProblems, readAnswers } from "./requests.ts";
+import { AHEAD, type Answers, ask, DAILY, LONGEST, newKey, packageOpenings, packageProblems, readAnswers, sayOpenings } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
 import { type Day, loadOrder, type Package, type Placement, type SponsorRequest, standing } from "./store.ts";
-import { dayIn } from "./time.ts";
+import { addDays, dayIn } from "./time.ts";
 
 /** The longest form it reads, in bytes. */
 const MOST_FORM = 20000;
@@ -67,25 +68,37 @@ async function readForm(request: Request): Promise<URLSearchParams | null> {
 async function offers(request: Request, db: D1Database, key: string, sender: () => Promise<string>, now: number): Promise<Response> {
 	await ready(db);
 	const its = "(SELECT id FROM sites WHERE key = ?)";
-	const [sites, placements, packages] = await db.batch([
+	// The bookings that aren't over yet. A day's slack covers every time zone.
+	const since = addDays(new Date(now * 1000).toISOString().slice(0, 10), -1);
+	const [sites, placements, packages, booked] = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
 		db.prepare(`SELECT * FROM placements WHERE site_id = ${its} ORDER BY name`).bind(key),
 		db.prepare(`SELECT * FROM packages WHERE enabled = 1 AND site_id = ${its} ORDER BY id`).bind(key),
+		db
+			.prepare(
+				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.status, f.tier, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices
+				FROM flights f JOIN orders o ON o.id = f.order_id
+				WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) AND f.enabled = 1 AND f.tier <> 'house' AND o.status IN (${HOLDS.map((one) => `'${one}'`).join(", ")})
+					AND (f.ends = '' OR f.ends >= ?2) AND (o.ends = '' OR o.ends >= ?2)`,
+			)
+			.bind(key, since),
 	]);
 	const site = (sites.results as SiteRow[]).map(toSite)[0];
 	if (!site?.enabled || !site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
 	const spots = placements.results as Placement[];
 	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots).length === 0);
 	const today = dayIn(now, site.time_zone);
+	const bookings: Held[] = holding(booked.results as Sold[]);
+	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today);
 	const url = new URL(request.url);
-	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") => page(code, `Sponsor ${site.name}`, offerForm(site, spots, sold, today, filled, problems, form, wrong));
+	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") => page(code, `Sponsor ${site.name}`, offerForm(site, spots, sold, today, (one, pages) => sayOpenings(open(one, pages), today), filled, problems, form, wrong));
 
 	if (request.method !== "POST") return show(200, { package: url.searchParams.get("package") ?? "" }, {}, newKey());
 
 	// A form on another website can't send its readers' requests here.
 	const sent = request.headers.get("Origin") === url.origin && (request.headers.get("Content-Type") ?? "").startsWith("application/x-www-form-urlencoded") ? await readForm(request) : null;
 	if (!sent) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
-	const { answers, problems } = readAnswers(sent, sold, today);
+	const { answers, problems } = readAnswers(sent, sold, today, open);
 	const form = sent.get("form") ?? "";
 	if (Object.keys(problems).length > 0) return show(422, answers, problems, /^[a-f0-9]{32}$/.test(form) ? form : newKey());
 	// People never see this field, and programs fill in everything.
@@ -96,7 +109,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
 
-function offerForm(site: Site, spots: Placement[], sold: Package[], today: string, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong: string): string {
+function offerForm(site: Site, spots: Placement[], sold: Package[], today: string, when: (one: Package, pages: string[]) => string, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong: string): string {
 	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
 	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
 
@@ -106,7 +119,7 @@ function offerForm(site: Site, spots: Placement[], sold: Package[], today: strin
 		return `${said ? ` aria-describedby="${said}"` : ""}${problems[name] ? ' aria-invalid="true"' : ""}`;
 	};
 	const problem = (name: keyof Answers) => (problems[name] ? `<p class="problem" id="${name}-problem">${esc(problems[name])}</p>` : "");
-	const field = (name: Exclude<keyof Answers, "package">, label: string, hint = "", more = 'type="text"') => `<div class="field">
+	const field = (name: Exclude<keyof Answers, "package" | "page">, label: string, hint = "", more = 'type="text"') => `<div class="field">
 			<label for="${name}">${label}</label>
 			${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ""}${problem(name)}
 			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)} required>`}
@@ -114,20 +127,41 @@ function offerForm(site: Site, spots: Placement[], sold: Package[], today: strin
 	const only = sold.length === 1 ? String(sold[0].id) : "";
 	const choice = (one: Package) => {
 		const where = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
+		const names = pageNames(site, parts(one.pages)).map((each) => each.name);
+		const on = one.choose ? `, on one page you pick` : names.length > 0 ? `, on ${esc(names.join(", "))}` : "";
+		const said = one.choose ? "" : when(one, parts(one.pages));
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(one))}</b></span>
-				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}</span>
+				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}</span>${said ? `
+				<span class="hint">${esc(`${said.charAt(0).toUpperCase()}${said.slice(1)}`)}</span>` : ""}
 				${one.about ? `<span>${esc(one.about).replaceAll("\n", "<br>")}</span>` : ""}</span>
 			</label>`;
+	};
+	/** The pages to pick from, each with when it is free. Its package is chosen above. */
+	const pick = (one: Package) => {
+		const its = pageNames(site, parts(one.pages));
+		const wrong = filled.package === String(one.id) && problems.page;
+		return `<div class="field">
+				<label for="page-${one.id}">Page, for ${esc(one.name)}</label>
+				${wrong ? problem("page") : ""}
+				<select id="page-${one.id}" name="page-${one.id}"${wrong ? ' aria-invalid="true" aria-describedby="page-problem"' : ""}>
+					<option value="">Choose a page</option>
+					${its.map(({ key, name }) => {
+						const said = when(one, [key]);
+						const picked = filled.package === String(one.id) && filled.page === key;
+						return `<option value="${esc(key)}"${picked ? " selected" : ""}>${esc(name)}${said ? ` (${esc(said)})` : ""}</option>`;
+					}).join("")}
+				</select>
+			</div>`;
 	};
 	const count = Object.keys(problems).length;
 	return `${intro}
 		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? "One answer needs a change. Nothing was sent yet." : `${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
 		<form method="post" action="/${site.key}/sponsor">
 			<input type="hidden" name="form" value="${esc(form)}">
-			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map(choice).join("")}</fieldset>
-			${field("starts", "First day", "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, 365)}"`)}
+			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "")).join("")}</fieldset>
+			${field("starts", "First day", "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
 			<fieldset><legend>Your ad</legend>
 				<p class="hint">Readers see it under the word “${esc(site.label)}”.</p>
 				${field("sponsored", "Business name, as readers see it", `Up to ${LIMITS.sponsored} characters`, 'type="text" autocomplete="organization"')}
@@ -146,6 +180,9 @@ function offerForm(site: Site, spots: Placement[], sold: Package[], today: strin
 			<button>Send request</button>
 		</form>`;
 }
+
+/** Some page keys with the names the site gave them. */
+const pageNames = (site: Site, keys: string[]): Page[] => keys.map((key) => site.pages.find((one) => one.key === key) ?? { key, name: key });
 
 /** Where a request stands, as a heading and a sentence. */
 interface Stage {
@@ -214,7 +251,7 @@ async function status(db: D1Database, key: string, link: string, now: number): P
 		${results}
 		<h2>Your ad</h2>${ads.join("")}
 		<h2>Booking</h2>
-		<dl><dt>Package</dt><dd>${esc(one.package)}</dd><dt>Dates</dt><dd>${esc(span(dates.starts, dates.ends))}</dd>${one.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""}</dl>`,
+		<dl><dt>Package</dt><dd>${esc(one.package)}</dd>${one.pages ? `<dt>Pages</dt><dd>${esc(pageNames(site, parts(one.pages)).map((each) => each.name).join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(dates.starts, dates.ends))}</dd>${one.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""}</dl>`,
 	);
 }
 
@@ -267,7 +304,7 @@ form > .field { margin-block-end: 2rem; }
 .field label { display: block; font-weight: 600; }
 .hint { color: var(--quiet); font-size: 0.9375rem; }
 .field .hint, .field .problem { margin: 0; }
-input:not([type=radio]), textarea { display: block; width: 100%; margin-block-start: 0.25rem; padding: 0.625rem; border: 1px solid var(--quiet); border-radius: 0.375rem; background: Field; color: FieldText; font: inherit; }
+input:not([type=radio]), select, textarea { display: block; width: 100%; margin-block-start: 0.25rem; padding: 0.625rem; border: 1px solid var(--quiet); border-radius: 0.375rem; background: Field; color: FieldText; font: inherit; }
 input[type=date] { max-width: 14rem; }
 [aria-invalid=true] { border-color: var(--wrong) !important; }
 .package { display: flex; gap: 0.75rem; padding: 1rem; margin-block-end: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; cursor: pointer; }

@@ -10,8 +10,9 @@
 
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 
-import { creativeProblems, FORMATS, IMAGE_KEY, LIMITS, shapeNote } from "./creative.ts";
-import { TIERS } from "./engine.ts";
+import { DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, LIMITS, shapeNote, SIZES } from "./creative.ts";
+import { type Reason, TIERS } from "./engine.ts";
+import type { Tested } from "./inspect.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "./orders.ts";
 import { DEVICES, type Page, parts, writePages } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "./preview.ts";
@@ -20,7 +21,7 @@ import type { Change, Creative, Day, Flight, ONE, Order, Placement, Records, Sta
 import { standing } from "./store.ts";
 import { dayIn } from "./time.ts";
 
-export type View = "overview" | "reports" | Table;
+export type View = "overview" | "reports" | "test" | Table;
 
 /** The pages in the admin's menu, in order. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
@@ -31,6 +32,7 @@ export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "sponsors", label: "Sponsors", icon: "users" },
 	{ view: "placements", label: "Placements", icon: "grid" },
 	{ view: "sites", label: "Sites", icon: "globe" },
+	{ view: "test", label: "Test a request", icon: "search" },
 	{ view: "reports", label: "Reports", icon: "chart" },
 ];
 
@@ -49,6 +51,8 @@ export interface Details {
 	images: Image[];
 	/** On the Reports screen. */
 	report?: Report;
+	/** On the screen that tests a request. Null when there is no placement to test. */
+	tested?: Tested | null;
 	/** The creative's preview token, while its link works. */
 	preview?: string;
 }
@@ -70,7 +74,7 @@ const when = (starts: string, ends: string) => (ends === "" ? `From ${starts}` :
 function named(all: Records) {
 	const sponsor = (id: number) => all.sponsors.find((one) => one.id === id)?.name ?? `Sponsor ${id}`;
 	const order = (one: Order) => `#${one.id} ${one.name || `${sponsor(one.sponsor_id)}, ${KINDS[one.kind] ?? one.kind}`}`;
-	const creative = (one: Creative) => one.name || one.title || one.desc || `Creative ${one.id}`;
+	const creative = (one: Creative) => one.name || one.title || one.desc || one.alt || `Creative ${one.id}`;
 	const placement = (one: Placement) => `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
 	return { sponsor, order, creative, placement };
 }
@@ -185,10 +189,10 @@ function creativeTable(creatives: Creative[], all: Records): Block {
 function placementTable(placements: Placement[], all: Records): Block {
 	const name = named(all);
 	return table(
-		[OPEN, { key: "placement", label: "Placement" }, { key: "key", label: "Key" }, { key: "how", label: "Where it goes" }, { key: "state", label: "State", format: "badge" }, { key: "flights", label: "Flights", format: "number" }, ...NUMBERS],
+		[OPEN, { key: "placement", label: "Placement" }, { key: "key", label: "Key" }, { key: "how", label: "Where it goes" }, { key: "takes", label: "Takes" }, { key: "state", label: "State", format: "badge" }, { key: "flights", label: "Flights", format: "number" }, ...NUMBERS],
 		placements.map((one) => {
 			const flights = all.flights.filter((flight) => flight.placement_id === one.id);
-			return { open: go("Open", { view: "placements", id: one.id }), placement: name.placement(one), key: one.key, how: one.selector === "" ? "Marked by hand" : `Next to ${one.selector}`, state: one.enabled ? "On" : "Off", flights: flights.length, ...total(flights) };
+			return { open: go("Open", { view: "placements", id: one.id }), placement: name.placement(one), key: one.key, how: one.selector === "" ? "Marked by hand" : `Next to ${one.selector}`, takes: parts(one.formats).map((format) => (format === "banner" ? `Banner ${parts(one.sizes).join(", ")}` : FORMATS[format])).join(", "), state: one.enabled ? "On" : "Off", flights: flights.length, ...total(flights) };
 		}),
 		"No placements yet.",
 	);
@@ -232,7 +236,8 @@ function list(view: Table, all: Records, stood: Stood[], server: string): Block[
 function fields(view: Table, all: Records, id: number | "new", given: Record<string, string>, today: string, images: Image[]): FormField[] {
 	const name = named(all);
 	const record = id === "new" ? undefined : (all[view] as { id: number }[]).find((one) => one.id === id);
-	const old = (record ?? given) as Record<string, unknown>;
+	// What was typed into a form that couldn't be saved comes back over the record.
+	const old = { ...record, ...given } as Record<string, unknown>;
 	const value = (field: string, or = "") => (old[field] === undefined || old[field] === null ? or : String(old[field]));
 	const input = (field: string, label: string, more: { placeholder?: string; multiline?: boolean; or?: string } = {}): FormField => {
 		const { or, ...rest } = more;
@@ -249,24 +254,26 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 			return [input("name", "Name"), input("website", "Website", { placeholder: "https://" }), input("contact", "Contact", { placeholder: "Who to write to" })];
 		case "creatives": {
 			const image = { field: "format", eq: "image" };
-			const picture = (field: string, label: string, none: string): FormField => {
+			const pictured = { field: "format", neq: "text" };
+			const worded = { field: "format", neq: "banner" };
+			const picture = (field: string, label: string, none: string, condition: FormField["condition"]): FormField => {
 				const chosen = value(field);
 				// One that was taken out of the library stays on the list, so saving never drops it.
 				const gone = chosen !== "" && !images.some((one) => one.key === chosen) ? [{ value: chosen, label: "No longer in the media library" }] : [];
-				return { ...select(field, label, [{ value: "", label: none }, ...gone, ...images.map((one) => ({ value: one.key, label: one.name }))]), condition: image };
+				return { ...select(field, label, [{ value: "", label: none }, ...gone, ...images.map((one) => ({ value: one.key, label: one.name }))]), condition };
 			};
 			return [
 				select("format", "Kind", options(FORMATS)),
 				records("sponsor_id", "Sponsor", all.sponsors, (one) => one.name),
-				input("name", "Name, for your own lists", { placeholder: "January text ad" }),
-				input("sponsored", `Sponsor name, as readers see it (${LIMITS.sponsored} characters)`),
+				input("name", "Name, for your own lists", { placeholder: "Spring sale, leaderboard" }),
+				input("sponsored", `Sponsor name, as readers see it (${LIMITS.sponsored} characters). A banner doesn’t show it, but sends it to your analytics`),
 				{ ...input("title", `Headline (${LIMITS.title} characters)`), condition: image },
-				input("desc", `Message (${LIMITS.desc} characters, optional on an image ad)`, { multiline: true }),
-				input("ctatext", `Link text (${LIMITS.ctatext} characters)`),
+				{ ...input("desc", `Message (${LIMITS.desc} characters, optional on an image ad)`, { multiline: true }), condition: worded },
+				{ ...input("ctatext", `Link text (${LIMITS.ctatext} characters)`), condition: worded },
 				input("url", "Link", { placeholder: "https://" }),
-				picture("img", "Image, best at 1200 by 628", "No image yet"),
-				{ ...input("alt", "What the image shows, for people who can’t see it"), condition: image },
-				picture("icon", "Sponsor’s icon, square (optional)", "No icon"),
+				picture("img", "Image: 1200 by 628 for an image ad, or a banner at its own size or twice that", "No image yet", pictured),
+				{ ...input("alt", "What the image shows, for people who can’t see it"), condition: pictured },
+				picture("icon", "Sponsor’s icon, square (optional)", "No icon", image),
 			];
 		}
 		case "orders":
@@ -277,7 +284,7 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 				select("status", "Status: only an Authorized order runs", options(STATUSES), "draft"),
 				date("starts", "First day", today),
 				date("ends", "Last day (leave empty for no end)"),
-				{ type: "text_input", action_id: "amount", label: "Amount", placeholder: "750.00", initial_value: record && (record as Order).amount !== null ? fromUnits((record as Order).amount as number, (record as Order).currency) : "" },
+				{ type: "text_input", action_id: "amount", label: "Amount", placeholder: "750.00", initial_value: given.amount !== undefined ? given.amount : record && (record as Order).amount !== null ? fromUnits((record as Order).amount as number, (record as Order).currency) : "" },
 				input("currency", "Currency", { or: "USD" }),
 				select("payment", "Payment: for your records, it never stops a flight", options(PAYMENTS)),
 				date("due", "Payment due"),
@@ -299,28 +306,32 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 				date("ends", "Last day (leave empty for no end)", order?.ends ?? ""),
 				toggle("On", "Turn it off to stop this one flight. To stop them all, pause the order."),
 				// A flight there already has them in a form of their own, below this one.
-				...(record ? [] : ruleFields(all)),
+				...(record ? [] : ruleFields(all, given)),
 			];
 		}
-		case "placements":
+		case "placements": {
+			const sizes = parts(value("sizes"));
 			return [
 				...(record ? [] : [records("site_id", "Site", all.sites, (one) => one.name)]),
-				input("name", "Name", { placeholder: "Category page header" }),
-				...(record ? [] : [input("key", "Key (can’t be changed)", { placeholder: "category-header" })]),
-				input("selector", "Element, as a CSS selector (leave empty to mark the spot by hand)", { placeholder: ".site-header" }),
+				input("name", "Name", { placeholder: "Article sidebar" }),
+				...(record ? [] : [input("key", "Key, for the page’s code (left empty, it comes from the name; it can’t be changed later)", { placeholder: "article-sidebar" })]),
+				input("selector", "Element it goes next to, as a CSS selector (leave empty to mark the spot by hand)", { placeholder: "article h2" }),
 				select("position", "Where, next to that element", options({ afterend: "After it", beforebegin: "Before it", afterbegin: "Inside it, first", beforeend: "Inside it, last" }), "afterend"),
-				{ type: "checkbox", action_id: "formats", label: "Kinds of ad it takes", options: options(FORMATS), initial_value: record ? parts((record as Placement).formats) : Object.keys(FORMATS) },
+				{ type: "checkbox", action_id: "formats", label: "Kinds of ad it takes", options: options(FORMATS), initial_value: parts(value("formats", DEFAULT_FORMATS.join(","))) },
+				{ type: "checkbox", action_id: "sizes", label: "Banner sizes: each page shows only those it has room for", options: options(SIZES), initial_value: sizes.filter((one) => one in SIZES) },
+				{ type: "text_input", action_id: "other_sizes", label: "Other banner sizes, separated by commas", placeholder: "600x120", initial_value: given.other_sizes ?? sizes.filter((one) => !(one in SIZES)).join(", ") },
 				toggle("On", "Off shows nothing here."),
 			];
+		}
 		case "sites": {
 			const site = record as Records["sites"][number] | undefined;
 			return [
-				input("name", "Name", { placeholder: "FreeWP" }),
-				...(record ? [] : [input("key", "Key (can’t be changed)", { placeholder: "freewp" })]),
-				{ type: "text_input", action_id: "domains", label: "Domains, separated by commas", placeholder: "example.com, www.example.com", initial_value: site?.domains.join(", ") ?? "" },
-				input("time_zone", "Time zone", { or: "America/New_York" }),
+				input("name", "Name", { placeholder: "Example Magazine" }),
+				...(record ? [] : [input("key", "Key, for its script’s address (left empty, it comes from the name; it can’t be changed later)", { placeholder: "example-magazine" })]),
+				{ type: "text_input", action_id: "domains", label: "Domains, separated by commas. Each covers its www address too", placeholder: "example.com", initial_value: given.domains ?? site?.domains.join(", ") ?? "" },
+				input("time_zone", "Time zone, such as Europe/Paris", { or: all.sites[0]?.time_zone ?? "UTC" }),
 				input("label", "Label over every message", { or: "Sponsored" }),
-				{ type: "text_input", action_id: "pages", label: "Pages its flights can be for: a key and a name on each line", placeholder: "category:hosting Hosting", multiline: true, initial_value: writePages((site?.pages ?? []) as Page[]) },
+				{ type: "text_input", action_id: "pages", label: "Pages and targeting its flights can be for, one on a line: an address (/blog/* is the whole blog) or a key and a value (topic:cooking), then a name", placeholder: "/blog/* Blog", multiline: true, initial_value: given.pages ?? writePages((site?.pages ?? []) as Page[]) },
 				toggle("On", "Off shows nothing on the whole site."),
 			];
 		}
@@ -328,13 +339,13 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 }
 
 /** Which pages and devices a flight is for. A page that was chosen stays on the list after its site stops naming it. */
-function ruleFields(all: Records, flight?: Flight): FormField[] {
+function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {
 	const names = pageNames(all);
-	const [pages, except, devices] = [flight?.pages, flight?.except_pages, flight?.devices].map((stored) => parts(stored ?? ""));
+	const [pages, except, devices] = [flight.pages, flight.except_pages, flight.devices].map((stored) => parts(stored ?? ""));
 	for (const key of [...pages, ...except]) if (!names.has(key)) names.set(key, `${key} (no longer on the site’s list)`);
 	const choices = options(Object.fromEntries(names));
 	const lists: FormField[] = [
-		{ type: "checkbox", action_id: "pages", label: "Only on these pages (none ticked is every page)", options: choices, initial_value: pages },
+		{ type: "checkbox", action_id: "pages", label: "Only on these pages: any of the addresses, and one value of each targeting key (none ticked is every page)", options: choices, initial_value: pages },
 		{ type: "checkbox", action_id: "except_pages", label: "Never on these pages", options: choices, initial_value: except },
 	];
 	return [
@@ -373,6 +384,37 @@ function previewing(creative: Creative, all: Records, token: string | undefined,
 	];
 }
 
+const slot = (one: Placement): string => `<div data-flight="${one.key}"></div>`;
+
+/** What goes on the website: the script, a slot for each placement, and what a page can add. */
+function implementation(site: Records["sites"][number], all: Records, server: string): Block[] {
+	const slots = all.placements.filter((one) => one.site_id === site.id && one.selector === "").map(slot);
+	const code = (text: string): Block => ({ type: "code", language: "jsonc", code: text });
+	return [
+		{ type: "section", text: "1. Put this script on every page that shows ads:" },
+		code(`<script async src="${server}/${site.key}/flight.js"></script>`),
+		{ type: "section", text: slots.length > 0 ? "2. Put each slot where its ad goes:" : "2. Add a placement below, and its slot is here to copy." },
+		...(slots.length > 0 ? [code(slots.join("\n"))] : []),
+		{
+			type: "accordion",
+			label: "3. For developers: targeting and the JavaScript API",
+			block_id: `api-${site.id}`,
+			default_open: false,
+			blocks: [
+				{ type: "section", text: "Say what a page is about, for all of its slots:" },
+				code('<meta name="flight-targeting" content="topic:cooking">'),
+				{ type: "section", text: "Or do it all from JavaScript:" },
+				code(`window.flight = window.flight || { cmd: [] };
+flight.cmd.push(() => {
+  flight.setConfig({ targeting: { topic: "cooking" }, load: "lazy" });
+  flight.defineSlot({ placement: "${all.placements.find((one) => one.site_id === site.id)?.key ?? "sidebar"}", element: "#ad", sizes: ["300x250"] });
+  flight.on("render", (ad) => console.log(ad.placement, ad.sponsor));
+});`),
+			],
+		},
+	];
+}
+
 /** What belongs with a record, under its form. */
 function related(view: Table, id: number, all: Records, stood: Stood[], details: Details, server: string, given: Record<string, string>): Block[] {
 	const flights = (of: (one: Stood) => boolean): Block => flightTable(stood.filter(of), all, "No flights yet.");
@@ -400,22 +442,19 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 		}
 		case "creatives": {
 			const one = all.creatives.find((each) => each.id === id) as Creative;
-			const words = one.format === "image" ? [one.sponsored, one.title, one.desc, one.ctatext] : [one.sponsored, one.desc, one.ctatext];
-			const image: Block[] = one.format === "image" && IMAGE_KEY.test(one.img) ? [{ type: "image", url: `${server}/v1/image/${one.img}`, alt: one.alt }] : [];
-			return [...previewing(one, all, details.preview, given), ...image, { type: "fields", fields: [{ label: "How it reads", value: words.filter(Boolean).join(" ") }] }, { type: "section", text: "Flights" }, flights((flight) => flight.creative_id === id)];
+			const words = one.format === "banner" ? [] : one.format === "image" ? [one.sponsored, one.title, one.desc, one.ctatext] : [one.sponsored, one.desc, one.ctatext];
+			const image: Block[] = one.format !== "text" && IMAGE_KEY.test(one.img) ? [{ type: "image", url: `${server}/v1/image/${one.img}`, alt: one.alt }] : [];
+			return [...previewing(one, all, details.preview, given), ...image, ...(words.length > 0 ? [{ type: "fields", fields: [{ label: "How it reads", value: words.filter(Boolean).join(" ") }] } as Block] : []), { type: "section", text: "Flights" }, flights((flight) => flight.creative_id === id)];
 		}
 		case "placements": {
 			const one = all.placements.find((each) => each.id === id) as Placement;
-			const by: Block[] = one.selector === "" ? [{ type: "section", text: "Put this where the message goes:" }, { type: "code", language: "jsonc", code: `<div data-flight="${one.key}"></div>` }] : [];
-			return [...by, { type: "section", text: "Flights" }, flights((flight) => flight.placement_id === id)];
+			const by: Block[] = one.selector === "" ? [{ type: "section", text: "Put this slot where the ad goes:" }, { type: "code", language: "jsonc", code: slot(one) }] : [];
+			return [...by, { type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] }, { type: "section", text: "Flights" }, flights((flight) => flight.placement_id === id)];
 		}
 		case "sites": {
 			const one = all.sites.find((each) => each.id === id);
 			return [
-				{ type: "section", text: "Put this script on every page of the site that shows a message:" },
-				{ type: "code", language: "jsonc", code: `<script async src="${server}/${one?.key}/flight.js"></script>` },
-				{ type: "section", text: "Name each page in its head with the keys above, so flights can be for some pages only:" },
-				{ type: "code", language: "jsonc", code: '<meta name="flight-keys" content="type:category category:hosting">' },
+				...implementation(one as Records["sites"][number], all, server),
 				{ type: "section", text: "Placements", accessory: go("Add a placement", { view: "placements", id: "new", given: { site_id: String(id) } }) },
 				placementTable(all.placements.filter((each) => each.site_id === id), all),
 			];
@@ -427,7 +466,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					label: `Pages and devices: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
 					block_id: `rules-${id}-${all.version}`,
 					default_open: false,
-					blocks: [{ type: "form", block_id: `rules-form-${id}-${all.version}`, fields: ruleFields(all, all.flights.find((one) => one.id === id)), submit: { label: "Save pages and devices", action_id: `save:flights:${id}` } }],
+					blocks: [{ type: "form", block_id: `rules-form-${id}-${all.version}`, fields: ruleFields(all, { ...all.flights.find((one) => one.id === id), ...given }), submit: { label: "Save pages and devices", action_id: `save:flights:${id}` } }],
 				},
 				{ type: "section", text: "Day by day" },
 				table([{ key: "day", label: "Day" }, ...NUMBERS], details.days.map((one) => ({ ...one })), "Nothing counted yet."),
@@ -519,8 +558,17 @@ function booking(all: Records, today: string): Block {
 	};
 }
 
+/** The way from an empty server to a first ad, one step at a time, for any website. */
+function start(all: Records): Block[] {
+	const [site] = all.sites;
+	const step = (text: string, label: string, place: Place): Block[] => [{ type: "header", text: "Overview" }, { type: "section", text }, { type: "actions", elements: [go(label, place, "primary")] }];
+	if (!site) return step("Start with the website that will show ads. It can be made with anything: all it needs is one script.", "Add a site", { view: "sites", id: "new" });
+	return step(`Next, choose a place for ads on ${site.name}, such as a sidebar or the space under a headline.`, "Add a placement", { view: "placements", id: "new", given: { site_id: String(site.id) } });
+}
+
 /** What is live, what needs attention and what ends soon. */
 function overview(all: Records, stood: Stood[], today: string): Block[] {
+	if (all.placements.length === 0) return start(all);
 	const soon = new Date(Date.parse(`${today}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
 	const live = stood.filter((one) => one.state === "Live" || one.state === "Done for today");
 	const attention = stood.filter((one) => one.state === "Not running");
@@ -543,8 +591,75 @@ function overview(all: Records, stood: Stood[], today: string): Block[] {
 		{ type: "section", text: "Live now" },
 		flightTable(live, all, "Nothing is live."),
 		...(ending.length > 0 ? [{ type: "section", text: `Ends within ${ENDS_SOON} days` } as Block, flightTable(ending, all, "")] : []),
-		...(all.placements.length > 0 ? [booking(all, today)] : []),
+		booking(all, today),
 		...(all.refused.length > 0 ? [{ type: "context", text: `Not counted: ${all.refused.map((one) => `${one.reason} ${one.refused}`).join(", ")}.` } as Block] : []),
+	];
+}
+
+/** Why a flight didn't win a request. */
+const WHY: Record<Reason, string> = {
+	in: "Can show",
+	invalid: "Has a problem",
+	"not-started": "Its first day is still to come",
+	ended: "Its last day has passed",
+	goal: "It has served its goal",
+	pace: "It has served today’s part of its goal",
+	except: "It is never shown on this page",
+	page: "It is for other pages or targeting",
+	device: "It is for other devices",
+	size: "There is no room for its banner",
+	"lower-tier": "A higher tier has a flight for this request",
+	"any-page": "A flight aimed at this page goes first",
+	smaller: "A wider banner of the same order fits",
+	shown: "The page already shows its creative",
+};
+
+/** Ask as a page would, and see what each flight answered. */
+function testing(all: Records, stood: Stood[], tested: Tested | null | undefined): Block[] {
+	const heading: Block = { type: "header", text: "Test a request" };
+	if (!tested) return [heading, { type: "section", text: "Add a placement first.", accessory: go("Add a placement", { view: all.sites.length > 0 ? "placements" : "sites", id: "new" }, "primary") }];
+	const name = named(all);
+	const { sent } = tested;
+	const text = (id: string, label: string, value: string, placeholder: string): FormField => ({ type: "text_input", action_id: id, label, initial_value: value, placeholder });
+	return [
+		heading,
+		{ type: "context", text: "Ask for an ad as a page would, and see why each flight wins or loses. Nothing is counted." },
+		{
+			type: "form",
+			block_id: `test-${JSON.stringify([tested.placement, tested.page, tested.targeting, tested.device, tested.width])}`,
+			fields: [
+				{ type: "select", action_id: "placement", label: "Placement", options: all.placements.map((one) => ({ value: String(one.id), label: name.placement(one) })), initial_value: String(tested.placement) },
+				text("page", "Page, by its address", tested.page, "/blog/a-post"),
+				text("targeting", "Targeting the page sets", tested.targeting, "topic:cooking"),
+				{ type: "select", action_id: "device", label: "Device", options: options(DEVICES), initial_value: tested.device },
+				{ type: "number_input", action_id: "width", label: "Width of the slot, in pixels", min: 0, initial_value: tested.width },
+			],
+			submit: { label: "Test", action_id: "test" },
+		},
+		{
+			type: "fields",
+			fields: [
+				{ label: "Targeting sent", value: sent.keys.join(", ") || "None: this page isn’t on the site’s list" },
+				{ label: "Banner sizes sent", value: sent.sizes.join(", ") || "None" },
+			],
+		},
+		table(
+			[OPEN, { key: "result", label: "Result", format: "badge" }, { key: "sponsor", label: "Sponsor" }, { key: "creative", label: "Creative" }, { key: "tier", label: "Tier" }, { key: "why", label: "Why" }],
+			tested.flights.map(({ id, chance, reason, state }) => {
+				const flight = stood.find((one) => one.id === id) as Stood;
+				const order = all.orders.find((one) => one.id === flight.order_id);
+				const creative = all.creatives.find((one) => one.id === flight.creative_id);
+				return {
+					open: go("Open", { view: "flights", id }),
+					result: chance > 0 ? (chance === 1 ? "Shows" : `Shows ${percent(chance, 1)} of the time`) : "Out",
+					sponsor: order ? name.sponsor(order.sponsor_id) : "",
+					creative: creative ? name.creative(creative) : "",
+					tier: TIER_NAMES[flight.tier] ?? flight.tier,
+					why: state || WHY[reason as Reason],
+				};
+			}),
+			"No flight is booked in this placement, so it stays empty.",
+		),
 	];
 }
 
@@ -588,6 +703,12 @@ function reports(all: Records, shown: Report, server: string): Block[] {
 		sponsor === 0
 			? { type: "context", text: "Choose a sponsor to download a file to send them." }
 			: { type: "actions", elements: [{ type: "link", label: "Download the file for this sponsor", appearance: "primary", target: { kind: "external", url: file } }] },
+		{ type: "section", text: "From request to click, for every sponsor" },
+		table(
+			[{ key: "placement", label: "Placement" }, { key: "requests", label: "Requests", format: "number" }, { key: "filled", label: "Filled", format: "number" }, { key: "fill_rate", label: "Fill rate" }, ...RATES],
+			shown.path.map((one) => ({ ...one, placement: `${one.site}: ${one.placement}`, fill_rate: percent(one.filled, one.requests), seen_rate: percent(one.seen, one.served), click_rate: percent(one.clicks, one.served) })),
+			"Nothing was asked for on these days.",
+		),
 		{ type: "section", text: "By message and placement" },
 		table(
 			[{ key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, ...RATES, { key: "message", label: "Message" }],
@@ -603,9 +724,10 @@ function reports(all: Records, shown: Report, server: string): Block[] {
 }
 
 export function screen({ view, id, given = {} }: Place, all: Records, details: Details, server: string, now: number): Block[] {
-	const today = dayIn(now, all.sites[0]?.time_zone ?? "America/New_York");
+	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
 	if (view === "overview") return overview(all, stood, today);
+	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "reports") return details.report ? reports(all, details.report, server) : [];
 	if (id === "new") {
 		return [

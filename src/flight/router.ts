@@ -9,10 +9,13 @@
  * - GET  /v1/image/<key>    a picture an image ad shows
  */
 
+import { waitUntil } from "cloudflare:workers";
+
 import script from "./client/flight.js?raw";
 import { count } from "./count.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
 import { decide } from "./decide.ts";
+import { isAddress, matcher, parts } from "./pages.ts";
 import { preview } from "./preview.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
@@ -65,7 +68,7 @@ const refused = () => Response.json({ ok: false });
 
 async function onDecide(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await tooMany(request, env, "decide")) return refused();
-	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock());
+	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), (work) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error))));
 	return decision ? Response.json(decision) : refused();
 }
 
@@ -124,16 +127,18 @@ interface PlacementRow {
 	key: string;
 	selector: string;
 	position: string;
+	formats: string;
+	sizes: string;
 }
 
-/** The script holds the site's placements and nothing about sponsors, so it may be cached. */
+/** The script holds the site's placements and its list of addresses, and nothing about sponsors, so it may be cached. */
 async function serveScript(db: D1Database, key: string, server: string): Promise<Response> {
 	const headers = { "Content-Type": "text/javascript; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin" };
 	try {
 		await ready(db);
 		const [sites, placements] = await db.batch([
 			db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
-			db.prepare("SELECT key, selector, position FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id").bind(key),
+			db.prepare("SELECT key, selector, position, formats, sizes FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id").bind(key),
 		]);
 		const row = (sites.results as SiteRow[])[0];
 		if (!row) return new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...headers, "Cache-Control": "no-store" } });
@@ -142,7 +147,8 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			server,
 			site: site.key,
 			label: site.label,
-			placements: site.enabled ? (placements.results as PlacementRow[]).map(({ key: id, selector, position }) => ({ id, selector, position })) : [],
+			pages: site.pages.map((page) => page.key).filter(isAddress).map(matcher),
+			placements: site.enabled ? (placements.results as PlacementRow[]).map(({ key: id, selector, position, formats, sizes }) => ({ id, selector, position, sizes: parts(formats).includes("banner") ? parts(sizes) : [], onlyBanners: formats === "banner" })) : [],
 		};
 		return new Response(
 			script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)),

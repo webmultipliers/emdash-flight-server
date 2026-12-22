@@ -5,10 +5,12 @@ import type { BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server"
 import { definePlugin } from "emdash";
 
 import { IMAGE_KEY } from "./creative.ts";
+import { inspect } from "./inspect.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { readAsked, report } from "./report.ts";
 import type { FlightEnv } from "./router.ts";
 import { type Image, PAGES, type Place, screen, type View } from "./screens.ts";
+import { allows } from "./sites.ts";
 import { type Actor, book, days, history, load, ONE, Problem, remove, save, setPaused, setPreview, type Table, type Values } from "./store.ts";
 import { dayIn } from "./time.ts";
 
@@ -46,11 +48,14 @@ async function sized(library: D1Database, values: Values): Promise<Values> {
 /** A form's words, without its numbers and switches. */
 const typedText = (values: Values): Record<string, string> => Object.fromEntries(Object.entries(values).filter((one): one is [string, string] => typeof one[1] === "string"));
 
+/** What was typed, as a form is filled in again with it. */
+const typedBack = (values: Values): Record<string, string> => Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "boolean" ? String(Number(value)) : String(value ?? "")]));
+
 /** A preview is shown on a page of one of the sites, where the script is. */
 async function previewPage(db: D1Database, address: string | undefined): Promise<void> {
 	const { sites } = await load(db);
 	const url = address && URL.canParse(address) ? new URL(address) : null;
-	if (!url || !["https:", "http:"].includes(url.protocol) || !sites.some((site) => site.domains.includes(url.host))) throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
+	if (!url || !["https:", "http:"].includes(url.protocol) || !sites.some((site) => allows(site, url.origin))) throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
 }
 
 interface Outcome {
@@ -67,6 +72,7 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 	if (interaction.type === "form_submit") {
 		if (action === "book") return { place: { view: "orders", id: await book(db, interaction.values, actor, now) }, done: "Booked." };
 		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
+		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
 		const [verb, table, which] = action.split(":");
 		if (verb === "preview") {
 			const { page: address } = typedText(interaction.values);
@@ -105,7 +111,7 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
 		const [verb, view, id] = interaction.action_id.split(":");
-		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id) });
+		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 	}
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
@@ -139,13 +145,14 @@ export function createPlugin() {
 					}
 
 					const { view, id } = place;
-					const one = view !== "overview" && view !== "reports" && typeof id === "number" ? { view, id } : null;
+					const one = isTable(view) && typeof id === "number" ? { view, id } : null;
 					const [all, changes, counted, pictures] = await Promise.all([load(db), one ? history(db, one.view, one.id) : [], one?.view === "flights" ? days(db, one.id) : [], view === "creatives" && id !== undefined ? images(bindings.DB) : []]);
-					const today = dayIn(now, all.sites[0]?.time_zone ?? "America/New_York");
+					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;
+					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
-					return { blocks: screen(place, all, { changes, days: counted, images: pictures, report: shown, preview: token }, new URL(ctx.request.url).origin, now), toast };
+					return { blocks: screen(place, all, { changes, days: counted, images: pictures, report: shown, tested, preview: token }, new URL(ctx.request.url).origin, now), toast };
 				},
 			},
 		},

@@ -34,6 +34,18 @@ export interface Report extends Asked {
 	/** Whether there was more than a report holds. */
 	more: boolean;
 	refused: { reason: string; refused: number }[];
+	/** Each placement from request to click. Requests belong to no sponsor. */
+	path: Path[];
+}
+
+export interface Path {
+	site: string;
+	placement: string;
+	requests: number;
+	filled: number;
+	served: number;
+	seen: number;
+	clicks: number;
 }
 
 const MOST_ROWS = 5000;
@@ -50,10 +62,10 @@ export function readAsked(values: Record<string, unknown>, today: string): Asked
 
 export async function report(db: D1Database, { sponsor, from, to }: Asked): Promise<Report> {
 	await ready(db);
-	const [rows, refused] = await db.batch([
+	const [rows, refused, path] = await db.batch([
 		db
 			.prepare(
-				`SELECT t.day, s.name AS site, p.name AS placement, o.name AS sponsor, CASE WHEN c.format = 'image' THEN c.title ELSE c.desc END AS message,
+				`SELECT t.day, s.name AS site, p.name AS placement, o.name AS sponsor, CASE c.format WHEN 'image' THEN c.title WHEN 'banner' THEN c.alt ELSE c.desc END AS message,
 					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks
 				FROM totals t JOIN sites s ON s.id = t.site_id JOIN placements p ON p.id = t.placement_id
 				JOIN creatives c ON c.id = t.creative_id JOIN sponsors o ON o.id = c.sponsor_id
@@ -68,9 +80,18 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked): Prom
 				GROUP BY reason ORDER BY refused DESC`,
 			)
 			.bind(from, to, sponsor),
+		db
+			.prepare(
+				`SELECT s.name AS site, p.name AS placement, COALESCE(r.requests, 0) AS requests, COALESCE(r.filled, 0) AS filled, COALESCE(t.served, 0) AS served, COALESCE(t.seen, 0) AS seen, COALESCE(t.clicks, 0) AS clicks
+				FROM placements p JOIN sites s ON s.id = p.site_id
+				LEFT JOIN (SELECT placement_id, SUM(requests) AS requests, SUM(filled) AS filled FROM requests WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) r ON r.placement_id = p.id
+				LEFT JOIN (SELECT placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) t ON t.placement_id = p.id
+				WHERE r.requests > 0 OR t.served > 0 ORDER BY s.name, p.name`,
+			)
+			.bind(from, to),
 	]);
 	const all = rows.results as Row[];
-	return { sponsor, from, to, rows: all.slice(0, MOST_ROWS), more: all.length > MOST_ROWS, refused: refused.results as Report["refused"] };
+	return { sponsor, from, to, rows: all.slice(0, MOST_ROWS), more: all.length > MOST_ROWS, refused: refused.results as Report["refused"], path: path.results as Path[] };
 }
 
 /** A share of a whole, such as 12.5%. */

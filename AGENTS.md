@@ -1,4 +1,4 @@
-This is FreeWP Flight, an ad server for FreeWP and other websites. It runs on Cloudflare Workers and uses EmDash, a CMS built on Astro, for its admin. It has no content of its own: the only public page says what it is and links to the admin.
+This is FreeWP Flight, an ad server for any website. It runs on Cloudflare Workers and uses EmDash, a CMS built on Astro, for its admin. It has no content of its own: the only public page says what it is and links to the admin.
 
 ## Commands
 
@@ -32,12 +32,11 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/blog.ts`                 | Removes the blog this server was first installed with, once                                     |
 | `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `GET /v1/image/<key>` |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
-| `src/flight/trial.ts`         | The first sites, placements and booking, added once by a migration                              |
-| `src/flight/freewp.ts`        | What the WordPress plugin held on freewp.com, brought over once by a migration                  |
 | `src/flight/engine.ts`        | The deciding rules, pure, and the only copy                                                     |
-| `src/flight/creative.ts`      | The formats (text ad, image ad), their limits, and what is wrong with a message                 |
-| `src/flight/pages.ts`         | Page keys, and which pages and devices a flight is for                                          |
+| `src/flight/creative.ts`      | The formats (text ad, image ad, banner), their limits, and what is wrong with a message                 |
+| `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
+| `src/flight/inspect.ts`       | Test a request: why each flight wins or loses, by the rules a real one runs                     |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
 | `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
@@ -58,14 +57,17 @@ Rules that break things:
 - A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
 - `standing()` in `store.ts` says in words what `decide.ts` does. Change both; `tests/records.test.ts` holds them together.
 - A save refuses only what can't be stored or would break another record. Anything else is saved and named as a problem.
-- A page says what it is with keys in its head (`<meta name="flight-keys" content="type:category category:hosting">`), and one placement can have its own (`data-flight-keys`). They are stored in flights, so a site never renames one. The script sends the keys, never the address.
+- What a page is has two sources (`pages.ts`): its address, matched in the browser against the site's list (`matcher()`), and targeting it sets (`topic:cooking`). Only the keys that fit are sent, never the address. Flights store keys, so a site never renames one.
 - The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
 - An image ad's pictures are uploads in EmDash's media library, stored in a creative by their key and served to websites by Flight's own address, not EmDash's. EmDash's menu shows the library only when there are content types, so the Creatives screens link to it.
-- A goal counts served impressions, as in the plugin. `spentBy()` (`engine.ts`) stops a flight at its goal, and for the day at today's part of it; a message already drawn stays past today's part.
+- A goal counts served impressions. `spentBy()` (`engine.ts`) stops a flight at its goal, and for the day at today's part of it; a message already drawn stays past today's part.
 - A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.
 - A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `preview`). Sites depend on those names, so they never change.
+- The page's side is public: the `data-flight*` attributes, `window.flight`, the `flight:*` events and the two POST addresses. Websites depend on them, so they only grow. `docs/implementation.md` is their guide: change it with them.
+- It is an ad server for any website. Nothing here may assume a CMS, a theme or one customer's site, and no migration adds a record: FreeWP is one site among others, set up in the admin.
+- A new reason in `engine.ts` needs its words in `WHY` (`screens.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
-- `tests/fixtures/explain.json` is copied from the WordPress plugin (`webmultipliers/freewp-flight`). It keeps the two engines deciding alike: change both or neither.
+- `tests/fixtures/explain.json` holds cases for the deciding rules. They were first written for FreeWP's WordPress plugin.
 - A branch preview has no database, bucket, trigger or rate limit (`cloudflare.config.ts`): it proves that the branch builds and uploads, and can't open the site. `cf previews deploy` creates no resources, so real previews would need theirs made first and named by ID.
 
 Checks: `pnpm test` (the rules, tokens, limits and records), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions.

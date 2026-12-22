@@ -23,13 +23,16 @@ export function toSite(row: SiteRow): Site {
 }
 
 /**
- * Whether a browser's Origin header names one of the site's domains. A script
+ * Whether a browser's Origin header names one of the site's domains, with or
+ * without www. A script
  * outside a browser can fake it, so this is one layer, not proof.
  */
 export function allows(site: Site, origin: string | null): boolean {
 	if (!origin) return false;
 	try {
-		return site.domains.includes(new URL(origin).host);
+		const plain = (host: string) => host.replace(/^www\./, "");
+		const { host } = new URL(origin);
+		return site.domains.some((domain) => plain(domain) === plain(host));
 	} catch {
 		return false;
 	}

@@ -7,7 +7,7 @@
  * at a time: its token works only while the creative still holds the same end.
  */
 
-import { type Ad, served } from "./creative.ts";
+import { type Ad, type Fields, served } from "./creative.ts";
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { sign, signed } from "./tokens.ts";
@@ -21,7 +21,7 @@ export async function previewToken(db: D1Database, creative: number, ends: numbe
 }
 
 /** The creative a link shows on this site, or null when the link or the asker isn't good. */
-export async function preview(db: D1Database, body: unknown, origin: string | null, now: number): Promise<{ ok: true; format: string; fields: Partial<Ad> } | null> {
+export async function preview(db: D1Database, body: unknown, origin: string | null, now: number): Promise<{ ok: true; format: string; fields: Fields } | null> {
 	if (typeof body !== "object" || body === null) return null;
 	const { v, site: key, token } = body as Record<string, unknown>;
 	const found = typeof token === "string" ? /^(\d{1,15})\.(\d{1,12})\.([a-f0-9]{64})$/.exec(token) : null;

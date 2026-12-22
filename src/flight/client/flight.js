@@ -3,10 +3,17 @@
  * it: words as text, and pictures from the server. It decides nothing, and is never told what else could have run.
  * It sets no cookies and stores nothing on the reader's device.
  *
- * Served as /<site>/flight.js with the site's own settings written in.
+ * Served as /<site>/flight.js with the site's own settings written in. A page
+ * marks its slots (data-flight), or defines them with window.flight:
+ * docs/implementation.md.
  */
 ( () => {
 	const config = __FLIGHT_CONFIG__;
+	// The script may be on a page twice. The first one does the work.
+	if ( window.flight?.site ) {
+		return;
+	}
+	window.flight = { cmd: [], ...window.flight, site: config.site };
 
 	/** How long a decision may take before its placements close, in milliseconds. */
 	const TIME_LIMIT = 3000;
@@ -33,6 +40,9 @@
 		.words > * { display: block; }
 		.icon { width: 1.25em; height: 1.25em; margin-right: 0.4em; object-fit: cover; vertical-align: middle; }
 		a { color: var(--flight-link-color, inherit); }
+		.box.banner { padding: 0; border: 0; background: none; }
+		.banner a { display: block; width: fit-content; max-width: 100%; }
+		.banner img { display: block; max-width: 100%; height: auto; }
 	`;
 
 	/** What each placement shows: {token, creative's element, events, due}. */
@@ -42,6 +52,8 @@
 	const known = new WeakMap();
 	/** The elements a placement was already put next to. */
 	const anchors = new WeakSet();
+	/** What the page set with flight.setConfig(). Load is lazy, now or manual. */
+	const settings = { targeting: {}, load: 'lazy' };
 	let looking = 0;
 	let busy = false;
 	let timer = 0;
@@ -49,18 +61,45 @@
 	/** The keys in a list separated by spaces. */
 	const read = ( list ) => list.split( /\s+/ ).filter( Boolean ).slice( 0, MOST_KEYS );
 
-	/** What a page says it is, in its head. */
-	const pageKeys = () => read( document.querySelector( 'meta[name="flight-keys"]' )?.content ?? '' );
+	const addresses = config.pages.map( ( [ key, path, query ] ) => [ key, new RegExp( path ), Object.entries( query ).map( ( [ name, value ] ) => [ name, new RegExp( value ) ] ) ] );
 
-	/** The width of the window, in the plugin's words. */
+	/** Which of the site's listed addresses this page is at. The address itself stays here. */
+	function places() {
+		const { pathname, search } = window.location;
+		const asked = new URLSearchParams( search );
+		return addresses
+			.filter( ( [ , path, query ] ) => path.test( pathname ) && query.every( ( [ name, value ] ) => asked.has( name ) && value.test( asked.get( name ) ) ) )
+			.map( ( [ key ] ) => key );
+	}
+
+	/** Targeting as it is sent: { topic: [ 'Home cooking' ] } is topic:home-cooking. */
+	const pairs = ( targeting ) => Object.entries( targeting ).flatMap( ( [ key, values ] ) =>
+		[ values ].flat().filter( ( value ) => value !== null && value !== undefined ).map( ( value ) => [ key, value ].map( ( one ) => String( one ).toLowerCase().trim().replace( /[^a-z0-9_-]+/g, '-' ) ).join( ':' ) )
+	);
+	const kind = ( pair ) => pair.split( ':' )[ 0 ];
+
+	/** What a request says about its page: the addresses it is at and its targeting. A slot's own value for a key replaces the page's. */
+	function keys( { dataset } ) {
+		const own = read( dataset.flightTargeting ?? '' );
+		const page = [ ...read( document.querySelector( 'meta[name="flight-targeting"]' )?.content ?? '' ), ...pairs( settings.targeting ) ];
+		return [ ...places(), ...page.filter( ( pair ) => ! own.some( ( one ) => kind( one ) === kind( pair ) ) ), ...own ].slice( 0, MOST_KEYS );
+	}
+
+	/** The banner sizes a placement takes that its slot has room for, and allows. */
+	function sizes( element ) {
+		const room = element.clientWidth || element.parentElement?.clientWidth || 0;
+		const all = config.placements.find( ( { id } ) => id === element.dataset.flight )?.sizes ?? [];
+		const own = element.dataset.flightSizes;
+		return all.filter( ( size ) => parseInt( size, 10 ) <= room && ( own === undefined || read( own ).includes( size ) ) );
+	}
+
+	/** By the width of the window. */
 	function device() {
 		return window.innerWidth < 768 ? 'phone' : window.innerWidth <= 1024 ? 'tablet' : 'desktop';
 	}
 
-	/** A placement on a list about something else than its page has keys of its own. */
 	function ask( element ) {
-		const { flight, flightKeys } = element.dataset;
-		return { id: flight, token: showings.get( element )?.token, keys: flightKeys === undefined ? undefined : read( flightKeys ) };
+		return { id: element.dataset.flight, token: showings.get( element )?.token, keys: keys( element ), sizes: sizes( element ) };
 	}
 
 	/** The preview link this page was opened with, taken out of the address so that it isn't shared by accident. */
@@ -102,7 +141,6 @@
 				body: JSON.stringify( {
 					v: 1,
 					site: config.site,
-					keys: pageKeys(),
 					device: device(),
 					placements: elements.map( ask ),
 					shown: others.map( ( [ , showing ] ) => showing.token ),
@@ -137,6 +175,20 @@
 		} ).catch( () => {} );
 	}
 
+	/** Tell the page about a step: request, render, empty, seen or click. */
+	function tell( element, step, detail ) {
+		element.dispatchEvent( new CustomEvent( 'flight:' + step, { bubbles: true, detail: { placement: element.dataset.flight, element, ...detail } } ) );
+	}
+
+	/** Count what happened and tell the page, the first time. A preview does neither. */
+	function happened( showing, event ) {
+		const before = showing.events.has( event );
+		count( showing, event );
+		if ( showing.token && ! before ) {
+			tell( showing.element, event, showing.about );
+		}
+	}
+
 	/** Watch a message until half of it has been in view, in a visible tab, for one second. */
 	function watch( showing ) {
 		let visible = false;
@@ -166,7 +218,7 @@
 		};
 		const done = () => {
 			showing.unwatch();
-			count( showing, 'seen' );
+			happened( showing, 'seen' );
 		};
 		document.addEventListener( 'visibilitychange', check );
 		observer.observe( showing.message );
@@ -223,7 +275,15 @@
 		return ad;
 	}
 
-	const DRAWN = { text: textAd, image: imageAd };
+	/** A picture in its own size, or narrower where there is less room. */
+	function bannerAd( { img, alt, size }, link ) {
+		const image = picture( img, alt, () => link.closest( '.box' ).remove() );
+		[ image.width, image.height ] = size.split( 'x' ).map( Number );
+		link.append( image );
+		return link;
+	}
+
+	const DRAWN = { text: textAd, image: imageAd, banner: bannerAd };
 
 	/** Draw a message: the label first, every word as text, in styles of its own. */
 	function draw( element, { token, format, fields } ) {
@@ -240,28 +300,31 @@
 			root.append( make( 'style', STYLE ) );
 		}
 
-		const link = make( 'a', fields.ctatext );
+		const link = make( 'a', fields.ctatext ?? '' );
 		link.href = fields.url;
 		link.setAttribute( 'part', 'link' );
 		link.rel = 'sponsored nofollow noopener';
 		const box = make( 'div', '', 'box' );
+		box.classList.toggle( 'banner', format === 'banner' );
 		box.append( make( 'span', config.label, 'label' ), DRAWN[ format ]( fields, link ) );
 		root.append( box );
 		if ( ! token ) {
 			box.prepend( make( 'span', 'Preview: only this link shows it, and nothing is counted.', 'preview' ) );
 		}
 
-		const showing = { token, message, events: new Set(), due: 0, unwatch() {} };
+		const about = { format, sponsor: fields.sponsored ?? '', size: fields.size };
+		const showing = { token, message, element, about, events: new Set(), due: 0, unwatch() {} };
 		// A click, the keyboard, or the middle button, on the words or the picture.
 		for ( const one of root.querySelectorAll( 'a' ) ) {
-			one.addEventListener( 'click', () => count( showing, 'click' ) );
-			one.addEventListener( 'auxclick', ( event ) => event.button === 1 && count( showing, 'click' ) );
+			one.addEventListener( 'click', () => happened( showing, 'click' ) );
+			one.addEventListener( 'auxclick', ( event ) => event.button === 1 && happened( showing, 'click' ) );
 		}
 
 		element.append( message );
 		element.hidden = false;
 		showings.set( element, showing );
 		count( showing, 'served' );
+		tell( element, 'render', about );
 		watch( showing );
 		return showing;
 	}
@@ -277,6 +340,7 @@
 	function put( elements, answer ) {
 		const due = Date.now() + ( answer ? answer.again : 300 ) * 1000;
 		elements.forEach( ( element, index ) => {
+			element.style.removeProperty( 'min-height' );
 			const one = answer?.placements[ index ];
 			const showing = showings.get( element );
 			// No answer about something already shown says nothing new: it stays.
@@ -289,6 +353,7 @@
 				draw( element, one ).due = due;
 			} else {
 				element.hidden = true;
+				tell( element, 'empty', {} );
 			}
 		} );
 		clearTimeout( timer );
@@ -328,6 +393,7 @@
 			const elements = [ ...waiting ].slice( 0, MOST );
 			elements.forEach( ( element ) => waiting.delete( element ) );
 			const were = elements.map( signature );
+			elements.filter( ( element ) => ! showings.has( element ) ).forEach( ( element ) => tell( element, 'request', { targeting: keys( element ), sizes: sizes( element ) } ) );
 			const answer = await ( previewing ? preview( elements ) : decide( elements ) );
 			// One that changed while the answer came is asked about again as what it is now.
 			const same = elements.filter( ( element, index ) => signature( element ) === were[ index ] );
@@ -348,10 +414,7 @@
 		{ rootMargin: '100% 0px' }
 	);
 
-	const signature = ( element ) => {
-		const { flight, flightKeys } = element.dataset;
-		return JSON.stringify( [ flight, flightKeys === undefined ? pageKeys() : read( flightKeys ) ] );
-	};
+	const signature = ( element ) => JSON.stringify( [ element.dataset.flight, element.dataset.flightSizes, keys( element ) ] );
 
 	/**
 	 * Find the placements marked by hand, and insert the ones placed by
@@ -360,7 +423,7 @@
 	 */
 	function look() {
 		looking = 0;
-		for ( const { id, selector, position } of config.placements ) {
+		for ( const { id, selector, position, onlyBanners } of config.placements ) {
 			const marked = () => [ ...document.querySelectorAll( `[data-flight="${ id }"]` ) ];
 			if ( selector && ! marked().length ) {
 				try {
@@ -382,22 +445,115 @@
 					continue;
 				}
 				known.set( element, now );
+				if ( settings.load === 'manual' ) {
+					// The page asks for this one itself.
+					continue;
+				}
 				takeDown( element );
 				// A copy of a filled placement holds an empty message.
 				element.querySelectorAll( 'flight-message' ).forEach( ( message ) => message.remove() );
 				element.hidden = false;
+				if ( onlyBanners ) {
+					// Keep the room a banner takes, so the page doesn't move when it comes.
+					element.style.minHeight = Math.max( 0, ...sizes( element ).map( ( size ) => Number( size.split( 'x' )[ 1 ] ) ) ) + 'px';
+				}
 				near.unobserve( element );
-				near.observe( element );
+				if ( settings.load === 'now' ) {
+					waiting.add( element );
+				} else {
+					near.observe( element );
+				}
 			}
 		}
+		work();
+	}
+
+	/** Look again soon, once the page has come to rest. */
+	const later = () => {
+		looking = looking || setTimeout( look, REST );
+	};
+
+	const find = ( element ) => ( typeof element === 'string' ? document.querySelector( element ) : element );
+	/** The slots named, or every slot on the page. */
+	const slots = ( some ) => ( some === undefined ? [ ...document.querySelectorAll( '[data-flight]' ) ] : [ some ].flat().map( find ).filter( Boolean ) );
+
+	/** What a page can call. Each does what the markup does, so the two can be mixed. */
+	const api = {
+		site: config.site,
+		setConfig( { targeting, load } ) {
+			Object.assign( settings.targeting, targeting );
+			if ( [ 'lazy', 'now', 'manual' ].includes( load ) ) {
+				settings.load = load;
+			}
+			later();
+		},
+		/** Make an element a slot of a placement. Returns the element, or null when it isn't on the page. */
+		defineSlot( { placement, element: which, sizes: own, targeting } ) {
+			const element = find( which );
+			if ( ! element || ! config.placements.some( ( { id } ) => id === placement ) ) {
+				console.warn( `Flight: ${ element ? `this site has no placement “${ placement }”` : `no element is “${ which }”` }.` );
+				return null;
+			}
+			element.dataset.flight = placement;
+			if ( own ) {
+				element.dataset.flightSizes = [ own ].flat().join( ' ' );
+			}
+			if ( targeting ) {
+				element.dataset.flightTargeting = pairs( targeting ).join( ' ' );
+			}
+			later();
+			return element;
+		},
+		/** Ask for a new ad, for some slots or all of them. */
+		request( some ) {
+			for ( const element of slots( some ) ) {
+				near.unobserve( element );
+				known.set( element, signature( element ) );
+				takeDown( element );
+				element.hidden = false;
+				waiting.add( element );
+			}
+			work();
+		},
+		/** Take slots out of use, before the page removes them or for good. */
+		destroySlots( some ) {
+			for ( const element of slots( some ) ) {
+				near.unobserve( element );
+				waiting.delete( element );
+				takeDown( element );
+				known.delete( element );
+				delete element.dataset.flight;
+			}
+		},
+		/** Hear about each step: request, render, empty, seen or click. Returns a function that stops it. */
+		on( step, listener ) {
+			const hear = ( { detail } ) => listener( detail );
+			document.addEventListener( 'flight:' + step, hear );
+			return () => document.removeEventListener( 'flight:' + step, hear );
+		},
+	};
+
+	/** Run what the page queued, and from now on anything it adds at once. One that fails doesn't stop the rest. */
+	function open() {
+		const run = ( command ) => {
+			try {
+				command();
+			} catch ( error ) {
+				console.error( error );
+			}
+		};
+		const queued = window.flight.cmd;
+		window.flight = { ...api, cmd: { push: ( ...commands ) => commands.forEach( run ) } };
+		queued.forEach( run );
 	}
 
 	function start() {
+		open();
 		look();
 		// Lists that change without a page load, and sites that move between pages in place.
-		new MutationObserver( () => {
-			looking = looking || setTimeout( look, REST );
-		} ).observe( document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: [ 'data-flight', 'data-flight-keys', 'content' ] } );
+		window.addEventListener( 'popstate', later );
+		window.navigation?.addEventListener( 'currententrychange', later );
+		new MutationObserver( later ).observe( document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: [ 'data-flight', 'data-flight-targeting', 'data-flight-sizes', 'content' ] } );
 	}
 
 	if ( document.readyState === 'loading' ) {

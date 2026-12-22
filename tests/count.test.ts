@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { count } from "../src/flight/count.ts";
+import { decide } from "../src/flight/decide.ts";
 import { NOW, setUp } from "./helpers.ts";
 
 const ORIGIN = "https://shop.example";
@@ -15,7 +16,8 @@ async function counting() {
 		count(db, { v: 1, token: more.token ?? token, events }, more.origin ?? ORIGIN, NOW + after, more.ceiling);
 	const totals = () => ({ ...(sqlite.prepare("SELECT SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals").get() as object) });
 	const refused = () => Object.fromEntries((sqlite.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason").all() as { reason: string; refused: number }[]).map((one) => [one.reason, one.refused]));
-	return { send, totals, refused, shows };
+	const days = () => sqlite.prepare("SELECT day, served, seen, clicks FROM totals ORDER BY day").all().map((one) => ({ ...one }));
+	return { db, send, totals, refused, shows, days };
 }
 
 test("repeats and events out of order count once", async () => {
@@ -58,4 +60,15 @@ test("a flood stops at the day's ceiling", async () => {
 	for (let turn = 0; turn < 3; turn++) await send(["served"], 2, { token: (await shows() as { token: string }).token, ceiling: 2 });
 	assert.deepEqual(totals(), { served: 2, seen: 0, clicks: 0 });
 	assert.deepEqual(refused(), { ceiling: 1 });
+});
+
+test("a click after midnight counts on the day of its showing", async () => {
+	const { db, days } = await counting();
+	// Ten seconds before midnight in New York.
+	const late = Date.parse("2027-01-11T04:59:50Z") / 1000;
+	const answer = await decide(db, { v: 1, site: "shop", placements: [{ id: "top" }] }, ORIGIN, late);
+	const { token } = answer?.placements[0] as { token: string };
+	await count(db, { v: 1, token, events: ["served"] }, ORIGIN, late + 2);
+	await count(db, { v: 1, token, events: ["served", "seen", "click"] }, ORIGIN, late + 60);
+	assert.deepEqual(days(), [{ day: "2027-01-10", served: 1, seen: 1, clicks: 1 }]);
 });

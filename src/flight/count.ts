@@ -3,7 +3,8 @@
  *
  * A message lists every event so far for its token, and only the ones not yet
  * counted are added. The token's row and the totals change in one D1
- * transaction, so copies arriving together, or out of order, count once.
+ * transaction, so copies arriving together, or out of order, count once. They
+ * all count on the day the showing was decided.
  */
 
 import { ready } from "./schema.ts";
@@ -53,7 +54,8 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 	if (!site || !allows(site, origin)) return refuse(db, now, site, showing, "another-site");
 	if (age > LIFE) return refuse(db, now, site, showing, "expired");
 
-	const day = dayIn(now, site.time_zone);
+	// The day it was decided on, so what is seen or clicked after midnight stays with its showing.
+	const day = dayIn(showing.issued, site.time_zone);
 	const token = await hash(message.token);
 	// Sooner than any reader could: only the showing itself counts.
 	const early = message.seen && age < SEEN_AFTER;

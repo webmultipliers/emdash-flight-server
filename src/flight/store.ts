@@ -105,7 +105,7 @@ export interface Records {
 }
 
 /** The most of one kind a screen reads. */
-const MOST = 1000;
+export const MOST = 1000;
 
 /** Everything the screens show. */
 export async function load(db: D1Database): Promise<Records> {
@@ -136,6 +136,9 @@ export async function load(db: D1Database): Promise<Records> {
 		version: (version.results as { version: number }[])[0].version,
 	};
 }
+
+/** The kinds there are too many of to read whole, so the older ones can't be opened, saved or booked. */
+export const cutOff = (all: Records): Table[] => (Object.keys(ONE) as Table[]).filter((table) => all[table].length >= MOST);
 
 export interface Change {
 	at: number;
@@ -445,7 +448,7 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 export async function book(db: D1Database, values: Values, actor: Actor, now: number, status: "authorized" | "draft" = "authorized"): Promise<{ id: number; again: boolean }> {
 	const all = await load(db);
 	const name = text(values, "booking");
-	const find = (booking: string) => db.prepare("SELECT order_id AS id FROM bookings WHERE name = ?").bind(booking).first<{ id: number }>();
+	const find = (booking: string) => db.prepare("SELECT o.id FROM bookings b JOIN orders o ON o.id = b.order_id WHERE b.name = ?").bind(booking).first<{ id: number }>();
 	const made = name === "" ? null : await find(name);
 	if (made) return { id: made.id, again: true };
 
@@ -486,7 +489,9 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 					.bind(creative?.id ?? null, id, tier, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices),
 			),
 			db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`).bind(now, actor.name, actor.via, status === "draft" ? "Booked as a draft" : "Booked"),
-			// Last, so its ID is this order's. A name already there undoes it all.
+			// A name whose order was deleted is free again.
+			db.prepare("DELETE FROM bookings WHERE name = ? AND order_id NOT IN (SELECT id FROM orders)").bind(named),
+			// A name already there undoes it all.
 			db.prepare(`INSERT INTO bookings (name, order_id) VALUES (?, ${ORDER})`).bind(named),
 		]);
 	} catch (error) {

@@ -45,7 +45,7 @@
 		.banner img { display: block; max-width: 100%; height: auto; }
 	`;
 
-	/** What each placement shows: {token, creative's element, events, due}. */
+	/** What each placement shows: {token, creative's element, when it was drawn, events counted, steps told, due}. */
 	const showings = new Map();
 	const waiting = new Set();
 	/** Each placement found, and what it is: its name and the keys it was asked about with. */
@@ -160,18 +160,20 @@
 		if ( ! showing.token ) {
 			return;
 		}
-		const known = showing.events.size;
-		// A click before the second is up was still seen.
-		EVENTS.slice( 0, EVENTS.indexOf( event ) + 1 ).forEach( ( one ) => showing.events.add( one ) );
-		if ( showing.events.size === known ) {
+		// A click before the second in view is up was still seen.
+		const events = EVENTS.slice( 0, EVENTS.indexOf( event ) + 1 );
+		if ( events.every( ( one ) => showing.events.has( one ) ) ) {
 			return;
 		}
+		// The server may refuse a click this soon after its answer, so it isn't kept as counted: what comes later is sent again.
+		const early = event === 'click' && Date.now() - showing.drawn < SEEN_AFTER;
+		( early ? [ 'served' ] : events ).forEach( ( one ) => showing.events.add( one ) );
 		fetch( config.server + '/v1/count', {
 			method: 'POST',
 			keepalive: true,
 			credentials: 'omit',
 			referrerPolicy: 'no-referrer',
-			body: JSON.stringify( { v: 1, token: showing.token, events: [ ...showing.events ] } ),
+			body: JSON.stringify( { v: 1, token: showing.token, events: [ ...new Set( [ ...showing.events, ...events ] ) ] } ),
 		} ).catch( () => {} );
 	}
 
@@ -182,9 +184,9 @@
 
 	/** Count what happened and tell the page, the first time. A preview does neither. */
 	function happened( showing, event ) {
-		const before = showing.events.has( event );
 		count( showing, event );
-		if ( showing.token && ! before ) {
+		if ( showing.token && ! showing.told.has( event ) ) {
+			showing.told.add( event );
 			tell( showing.element, event, showing.about );
 		}
 	}
@@ -204,9 +206,9 @@
 		const observer = new IntersectionObserver(
 			( entries ) => {
 				const { intersectionRect, boundingClientRect } = entries[ entries.length - 1 ];
-				// One taller than the screen needs to fill half of the screen.
-				const whole = Math.min( boundingClientRect.height, window.innerHeight );
-				visible = whole > 0 && intersectionRect.height >= whole / 2;
+				// Half of its area, cut off at the sides or not. One larger than the screen needs to fill half of the screen.
+				const whole = Math.min( boundingClientRect.width, window.innerWidth ) * Math.min( boundingClientRect.height, window.innerHeight );
+				visible = whole > 0 && intersectionRect.width * intersectionRect.height >= whole / 2;
 				check();
 			},
 			{ threshold: Array.from( { length: 21 }, ( _, step ) => step / 20 ) }
@@ -313,7 +315,7 @@
 		}
 
 		const about = { format, sponsor: fields.sponsored ?? '', size: fields.size };
-		const showing = { token, message, element, about, events: new Set(), due: 0, unwatch() {} };
+		const showing = { token, message, element, about, drawn: Date.now(), events: new Set(), told: new Set(), due: 0, unwatch() {} };
 		// A click, the keyboard, or the middle button, on the words or the picture.
 		for ( const one of root.querySelectorAll( 'a' ) ) {
 			one.addEventListener( 'click', () => happened( showing, 'click' ) );

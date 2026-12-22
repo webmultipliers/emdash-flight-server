@@ -1,0 +1,298 @@
+/**
+ * The pages a sponsor opens: what a site offers and the form to ask for it,
+ * and the private page that says where a request stands and, once it runs,
+ * how it is doing. They need no account and no JavaScript.
+ *
+ * Everything is escaped as it is written. A private page shows one request
+ * and its own order, never another sponsor, a tier, a share or a problem in
+ * the operator's records.
+ */
+
+import { LIMITS, served } from "./creative.ts";
+import { priceIn } from "./orders.ts";
+import { parts } from "./pages.ts";
+import { percent, NOTE, sum } from "./report.ts";
+import { addDays, type Answers, ask, DAILY, LONGEST, newKey, packageProblems, readAnswers } from "./requests.ts";
+import { ready } from "./schema.ts";
+import { type Site, type SiteRow, toSite } from "./sites.ts";
+import { type Day, loadOrder, type Package, type Placement, type SponsorRequest, standing } from "./store.ts";
+import { dayIn } from "./time.ts";
+
+/** The longest form it reads, in bytes. */
+const MOST_FORM = 20000;
+
+const esc = (value: string | number): string => String(value).replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`);
+
+/** Typed words as paragraphs. */
+const paragraphs = (words: string): string =>
+	words
+		.split(/\n\s*\n/)
+		.filter((one) => one.trim() !== "")
+		.map((one) => `<p>${esc(one.trim()).replaceAll("\n", "<br>")}</p>`)
+		.join("");
+
+const date = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
+const span = (starts: string, ends: string): string => (ends === "" ? `From ${date(starts)}` : starts === ends ? date(starts) : `${date(starts)} to ${date(ends)}`);
+const price = (one: { amount: number | null; currency: string }): string => (one.amount === null ? "Price on request" : priceIn(one.amount, one.currency));
+
+export async function sponsorPage(request: Request, db: D1Database, key: string, link: string | undefined, sender: () => Promise<string>, tooMany: () => Promise<boolean>, now: number): Promise<Response> {
+	try {
+		if (request.method !== "GET" && request.method !== "HEAD" && (link || request.method !== "POST")) return new Response(null, { status: 405, headers: { Allow: link ? "GET" : "GET, POST" } });
+		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		return link ? await status(db, key, link, now) : await offers(request, db, key, sender, now);
+	} catch (error) {
+		console.error("[flight]", error);
+		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
+	}
+}
+
+/** The form's answers, or null when they are too long. It stops reading there, whatever length was claimed. */
+async function readForm(request: Request): Promise<URLSearchParams | null> {
+	const reader = request.body?.getReader();
+	const decoder = new TextDecoder();
+	let [text, size] = ["", 0];
+	while (reader) {
+		const { done, value } = await reader.read();
+		if (done) break;
+		size += value.byteLength;
+		if (size > MOST_FORM) {
+			await reader.cancel();
+			return null;
+		}
+		text += decoder.decode(value, { stream: true });
+	}
+	return new URLSearchParams(text + decoder.decode());
+}
+
+async function offers(request: Request, db: D1Database, key: string, sender: () => Promise<string>, now: number): Promise<Response> {
+	await ready(db);
+	const its = "(SELECT id FROM sites WHERE key = ?)";
+	const [sites, placements, packages] = await db.batch([
+		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
+		db.prepare(`SELECT * FROM placements WHERE site_id = ${its} ORDER BY name`).bind(key),
+		db.prepare(`SELECT * FROM packages WHERE enabled = 1 AND site_id = ${its} ORDER BY id`).bind(key),
+	]);
+	const site = (sites.results as SiteRow[]).map(toSite)[0];
+	if (!site?.enabled || !site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
+	const spots = placements.results as Placement[];
+	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots).length === 0);
+	const today = dayIn(now, site.time_zone);
+	const url = new URL(request.url);
+	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") => page(code, `Sponsor ${site.name}`, offerForm(site, spots, sold, today, filled, problems, form, wrong));
+
+	if (request.method !== "POST") return show(200, { package: url.searchParams.get("package") ?? "" }, {}, newKey());
+
+	// A form on another website can't send its readers' requests here.
+	const sent = request.headers.get("Origin") === url.origin && (request.headers.get("Content-Type") ?? "").startsWith("application/x-www-form-urlencoded") ? await readForm(request) : null;
+	if (!sent) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+	const { answers, problems } = readAnswers(sent, sold, today);
+	const form = sent.get("form") ?? "";
+	if (Object.keys(problems).length > 0) return show(422, answers, problems, /^[a-f0-9]{32}$/.test(form) ? form : newKey());
+	// People never see this field, and programs fill in everything.
+	if (sent.get("fax")) return show(422, answers, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
+	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
+	const made = await ask(db, site, chosen, answers, form, await sender(), now);
+	if (!made) return show(429, answers, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
+	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
+}
+
+function offerForm(site: Site, spots: Placement[], sold: Package[], today: string, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong: string): string {
+	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
+	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
+
+	const value = (name: keyof Answers) => esc(filled[name] ?? "");
+	const marks = (name: keyof Answers, hint: string) => {
+		const said = [hint && `${name}-hint`, problems[name] && `${name}-problem`].filter(Boolean).join(" ");
+		return `${said ? ` aria-describedby="${said}"` : ""}${problems[name] ? ' aria-invalid="true"' : ""}`;
+	};
+	const problem = (name: keyof Answers) => (problems[name] ? `<p class="problem" id="${name}-problem">${esc(problems[name])}</p>` : "");
+	const field = (name: Exclude<keyof Answers, "package">, label: string, hint = "", more = 'type="text"') => `<div class="field">
+			<label for="${name}">${label}</label>
+			${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ""}${problem(name)}
+			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)} required>`}
+		</div>`;
+	const only = sold.length === 1 ? String(sold[0].id) : "";
+	const choice = (one: Package) => {
+		const where = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
+		return `<label class="package">
+				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
+				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(one))}</b></span>
+				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}</span>
+				${one.about ? `<span>${esc(one.about).replaceAll("\n", "<br>")}</span>` : ""}</span>
+			</label>`;
+	};
+	const count = Object.keys(problems).length;
+	return `${intro}
+		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? "One answer needs a change. Nothing was sent yet." : `${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
+		<form method="post" action="/${site.key}/sponsor">
+			<input type="hidden" name="form" value="${esc(form)}">
+			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map(choice).join("")}</fieldset>
+			${field("starts", "First day", "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, 365)}"`)}
+			<fieldset><legend>Your ad</legend>
+				<p class="hint">Readers see it under the word “${esc(site.label)}”.</p>
+				${field("sponsored", "Business name, as readers see it", `Up to ${LIMITS.sponsored} characters`, 'type="text" autocomplete="organization"')}
+				${field("desc", "Message", `Up to ${LIMITS.desc} characters`)}
+				${field("ctatext", "Link text", `Up to ${LIMITS.ctatext} characters, such as “Start a free trial”`)}
+				${field("url", "Address it opens", "", 'type="url" placeholder="https://" inputmode="url"')}
+			</fieldset>
+			<fieldset><legend>About you</legend>
+				<p class="hint">Only ${esc(site.name)} sees this.</p>
+				${field("website", "Your website", "", 'type="url" placeholder="https://" autocomplete="url"')}
+				${field("email", "Email", "", 'type="email" autocomplete="email"')}
+				${field("note", "Anything else? (optional)")}
+			</fieldset>
+			<div class="unseen" aria-hidden="true"><label>Leave this empty <input name="fax" tabindex="-1" autocomplete="off"></label></div>
+			<p>Sending this isn’t a purchase. ${esc(site.name)} will look at it, and the next page is where you see the answer.</p>
+			<button>Send request</button>
+		</form>`;
+}
+
+/** Where a request stands, as a heading and a sentence. */
+interface Stage {
+	is: string;
+	means: string;
+}
+
+async function status(db: D1Database, key: string, link: string, now: number): Promise<Response> {
+	await ready(db);
+	const [requests, sites] = await db.batch([db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(link), db.prepare("SELECT * FROM sites WHERE key = ?").bind(key)]);
+	const one = (requests.results as SponsorRequest[])[0];
+	const site = (sites.results as SiteRow[]).map(toSite)[0];
+	if (!one || !site || one.site_id !== site.id) return say(404, "There is no request here", "Check that you have the whole link. The request may also have been deleted.");
+
+	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
+	const order = booked?.orders[0];
+	const name = site.name;
+	let stage: Stage;
+	if (one.status === "new") stage = { is: "Waiting for an answer", means: `${name} has your request and hasn’t answered it yet.` };
+	else if (one.status === "declined") stage = { is: "Declined", means: `${name} can’t run this one.` };
+	else if (!booked || !order || order.status === "cancelled") stage = { is: "Cancelled", means: "This booking was cancelled." };
+	else if (order.status === "draft") stage = { is: "Accepted", means: `${name} is getting your ad ready. It doesn’t run yet.` };
+	else if (order.status === "paused") stage = { is: "Paused", means: `${name} has paused your ad.` };
+	else {
+		// In the same words as the operator's screens, without their reasons.
+		const states = booked.flights.map((flight) => standing(flight, booked, now).state);
+		if (states.some((state) => state === "Live" || state === "Done for today")) stage = { is: "Running", means: "Your ad is showing." };
+		else if (states.includes("Scheduled")) stage = { is: "Booked", means: "Your ad starts on its first day." };
+		else if (order.status === "completed" || (states.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached"))) stage = { is: "Finished", means: "Your ad has run." };
+		else stage = { is: "Not showing right now", means: `Your booking stands, but the ad isn’t showing at the moment. Ask ${name} about it.` };
+	}
+
+	const box = (words: (string | undefined)[], url: string, img = "", alt = "") => `<div class="ad">${img ? `<img src="/v1/image/${esc(img)}" alt="${esc(alt)}">` : ""}<p>${words.filter(Boolean).map((word) => esc(word as string)).join("<br>")}</p><p class="hint">Opens ${esc(url)}</p></div>`;
+	const ads = booked?.creatives.length
+		? booked.creatives.map((creative) => {
+				const { sponsored, title, desc, ctatext, url = "", img, alt } = served(creative);
+				return box([sponsored, title, desc, ctatext], url, img, alt);
+			})
+		: [box([one.sponsored, one.desc, one.ctatext], one.url)];
+	const dates = order ?? one;
+
+	let results = "";
+	if (order && order.status !== "draft" && booked) {
+		const { results: rows } = await db
+			.prepare("SELECT day, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE flight_id IN (SELECT id FROM flights WHERE order_id = ?) GROUP BY day ORDER BY day DESC LIMIT 366")
+			.bind(order.id)
+			.all<Day>();
+		const all = sum(rows);
+		const cells = (day: Omit<Day, "day">) => `<td>${day.served.toLocaleString("en-US")}</td><td>${day.seen.toLocaleString("en-US")}</td><td>${day.clicks.toLocaleString("en-US")}</td>`;
+		results = `<h2>Results</h2>${
+			rows.length === 0
+				? "<p>Nothing has been counted yet.</p>"
+				: `<p>Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.</p>
+				<div class="wide" tabindex="0" role="region" aria-label="Results by day"><table><thead><tr><th scope="col">Day</th><th scope="col">Served</th><th scope="col">Seen</th><th scope="col">Clicks</th></tr></thead>
+				<tbody><tr class="total"><th scope="row">All days</th>${cells(all)}</tr>${rows.map((day) => `<tr><th scope="row">${esc(date(day.day))}</th>${cells(day)}</tr>`).join("")}</tbody></table></div>
+				<p class="hint">${esc(NOTE)}</p>`
+		}`;
+	}
+
+	return page(
+		200,
+		`${stage.is}: your ad on ${name}`,
+		`<header><p class="hint">Your ad on ${esc(name)}</p><h1>${esc(stage.is)}</h1><p>${esc(stage.means)}</p></header>
+		${one.reply ? `<div class="box"><h2>From ${esc(name)}</h2>${paragraphs(one.reply)}</div>` : ""}
+		<p class="box"><strong>Keep this page’s address.</strong> It is the only way back here, and anyone who has it can see this page.</p>
+		${results}
+		<h2>Your ad</h2>${ads.join("")}
+		<h2>Booking</h2>
+		<dl><dt>Package</dt><dd>${esc(one.package)}</dd><dt>Dates</dt><dd>${esc(span(dates.starts, dates.ends))}</dd>${one.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""}</dl>`,
+	);
+}
+
+const say = (code: number, title: string, words: string): Response => page(code, title, `<h1>${esc(title)}</h1><p>${esc(words)}</p>`);
+
+/** The body is escaped by whoever wrote it. */
+function page(code: number, title: string, body: string): Response {
+	return new Response(
+		`<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta name="robots" content="noindex">
+		<title>${esc(title)}</title>
+		<style>${STYLE}</style>
+	</head>
+	<body>
+		<main>${body}</main>
+	</body>
+</html>
+`,
+		{
+			status: code,
+			headers: {
+				"Content-Type": "text/html; charset=utf-8",
+				"Cache-Control": "no-store",
+				"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+				// A private page's address goes to no other website.
+				"Referrer-Policy": "same-origin",
+				"X-Content-Type-Options": "nosniff",
+			},
+		},
+	);
+}
+
+const STYLE = `
+:root { color-scheme: light dark; --line: light-dark(#c9c9c9, #555); --quiet: light-dark(#595959, #b3b3b3); --wrong: light-dark(#b3261e, #ffb4ab); }
+* { box-sizing: border-box; }
+body { margin: 0; background: Canvas; color: CanvasText; font: 1rem/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
+main { max-width: 40rem; margin-inline: auto; padding: 3rem 1.25rem 4rem; }
+header { margin-block-end: 2rem; }
+h1 { margin: 0 0 0.75rem; font-size: 2rem; line-height: 1.2; }
+h2 { margin: 2rem 0 0.5rem; font-size: 1.25rem; line-height: 1.3; }
+p { margin: 0 0 0.75rem; }
+fieldset { min-width: 0; margin: 0 0 2rem; padding: 0; border: 0; }
+legend { padding: 0; margin-block-end: 0.5rem; font-size: 1.25rem; font-weight: 600; }
+.field { margin-block-end: 1.25rem; }
+form > .field { margin-block-end: 2rem; }
+.field label { display: block; font-weight: 600; }
+.hint { color: var(--quiet); font-size: 0.9375rem; }
+.field .hint, .field .problem { margin: 0; }
+input:not([type=radio]), textarea { display: block; width: 100%; margin-block-start: 0.25rem; padding: 0.625rem; border: 1px solid var(--quiet); border-radius: 0.375rem; background: Field; color: FieldText; font: inherit; }
+input[type=date] { max-width: 14rem; }
+[aria-invalid=true] { border-color: var(--wrong) !important; }
+.package { display: flex; gap: 0.75rem; padding: 1rem; margin-block-end: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; cursor: pointer; }
+.package:has(:checked) { border-color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }
+.package input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.1875rem 0 0; }
+.package > span { flex: 1; min-width: 0; }
+.package > span > span { display: block; }
+.package .named { display: flex; flex-wrap: wrap; justify-content: space-between; column-gap: 0.75rem; }
+.problem { color: var(--wrong); font-weight: 600; }
+.box, .ad { padding: 1rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+.box { margin-block-end: 1rem; }
+.box h2 { margin-block-start: 0; }
+.box > :last-child, .ad > :last-child { margin-block-end: 0; }
+.ad { margin-block-end: 0.75rem; }
+.ad img { display: block; max-width: 100%; height: auto; margin-block-end: 0.75rem; }
+.unseen { position: absolute; inset-inline-start: -999rem; }
+button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background: CanvasText; color: Canvas; font: inherit; font-weight: 600; cursor: pointer; }
+:focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
+.wide { overflow-x: auto; margin-block-end: 0.75rem; }
+table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+th, td { padding: 0.5rem 0.5rem 0.5rem 0; border-block-end: 1px solid var(--line); text-align: end; }
+th { font-weight: 400; }
+th:first-child { text-align: start; }
+thead th, .total > * { font-weight: 600; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1.5rem; margin: 0; }
+dt { color: var(--quiet); }
+dd { margin: 0; }
+`;

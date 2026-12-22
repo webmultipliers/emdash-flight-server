@@ -250,10 +250,10 @@ test("every list, form and record can be drawn", async () => {
 	const { db } = await setUp();
 	const all = await load(db);
 	const shown = await report(db, readAsked({}, "2027-01-10"));
-	const nothing = { ...all, sites: [], placements: [], sponsors: [], creatives: [], orders: [], flights: [] };
+	const nothing = { ...all, sites: [], placements: [], packages: [], sponsors: [], creatives: [], orders: [], flights: [] };
 	const tested = await inspect(db, all, {}, NOW);
 	for (const { view } of PAGES) {
-		const only = view === "overview" || view === "reports" || view === "test" || view === "claude";
+		const only = view === "overview" || view === "requests" || view === "reports" || view === "test" || view === "claude";
 		const records = only ? [] : all[view].map((one) => one.id);
 		for (const id of [undefined, "new" as const, ...records]) {
 			const blocks = screen({ view, id }, all, { changes: [], days: [], images: [], report: shown, tested }, "https://flight.example", NOW);
@@ -266,7 +266,7 @@ test("every list, form and record can be drawn", async () => {
 
 test("a new database holds no records, and one from an earlier version keeps its own", async () => {
 	const empty = await load(d1(new DatabaseSync(":memory:")));
-	for (const table of ["sites", "placements", "sponsors", "creatives", "orders", "flights"] as Table[]) assert.equal(empty[table].length, 0, table);
+	for (const table of ["sites", "placements", "packages", "sponsors", "creatives", "orders", "flights"] as Table[]) assert.equal(empty[table].length, 0, table);
 
 	const sqlite = new DatabaseSync(":memory:");
 	for (const statement of MIGRATIONS[0]) sqlite.exec(statement);

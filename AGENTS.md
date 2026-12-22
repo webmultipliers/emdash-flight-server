@@ -23,14 +23,14 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 
 Flight decides what shows in the sponsored placements of other websites, and counts it. It is in `src/flight/`. EmDash gives it sign-in, users and the frame its screens sit in; its records are its own, in a database of its own, and none of them are EmDash content types.
 
-The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts one creative of an order in one placement, for some days, in a tier.
+The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts one creative of an order in one placement, for some days, in a tier. A **package** is what a site offers sponsors, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
 
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, and limits what a connecting app can ask for |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `GET /v1/image/<key>` |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `GET /v1/image/<key>`, and the two sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | The deciding rules, pure, and the only copy                                                     |
 | `src/flight/creative.ts`      | The formats (text ad, image ad, banner), their limits, and what is wrong with a message                 |
@@ -43,6 +43,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
 | `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
+| `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private page of one request       |
+| `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
 | `src/flight/screens.ts`       | The lists, forms and overview, as Block Kit. Pure; `PAGES` is the admin's menu                  |
 | `src/flight/plugin.ts`        | What happens when something on a screen is pressed or saved                                     |
 | `src/flight/tools.ts`         | The tools Claude and other MCP clients call, over the same functions as the screens             |
@@ -72,6 +74,8 @@ Rules that break things:
 - The MCP tools are named `flight__<name>` at `/_emdash/api/mcp`, and an administrator turns them on under Plugins. EmDash keeps that consent by each tool's name, words, route, input and danger: a change to any of them, even a word of a description, turns every tool off until it is switched off and on again. Say so in the pull request.
 - A tool that can put something live, stop it or delete it is `destructive`, so clients ask first. `book` makes only drafts, so it isn't, and its `booking` name makes it safe to call twice.
 - A new field needs its line in `FIELDS` (`tools.ts`) too. A tool's answer that holds words someone typed carries `UNTRUSTED`.
+- Strangers write requests. One stays out of the sponsors, creatives and orders until the operator books it, always as a draft, and never under an existing sponsor unless the operator chose them. The sponsor pages escape everything as it is written (`esc()`), and work without JavaScript.
+- A private page's address is its only key. The page shows one request and its own order (`loadOrder()`), never a problem, tier, share or another sponsor. A site's page is off until `selling` is on.
 - A new reason in `engine.ts` needs its words in `WHY` (`screens.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - `tests/fixtures/explain.json` holds cases for the deciding rules. They were first written for FreeWP's WordPress plugin.

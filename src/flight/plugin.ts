@@ -8,6 +8,7 @@ import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { readAsked, report } from "./report.ts";
+import { bookRequest, declineRequest, deleteRequest } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { PAGES, type Place, screen, type View } from "./screens.ts";
 import { onSites } from "./sites.ts";
@@ -15,7 +16,7 @@ import { type Actor, book, days, history, load, ONE, Outdated, Problem, remove, 
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
 
-const VERSION = "0.3.0";
+const VERSION = "0.4.0";
 
 const isView = (value: unknown): value is View => PAGES.some((page) => page.view === value);
 const isTable = (value: unknown): value is Table => typeof value === "string" && value in ONE;
@@ -65,6 +66,16 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now);
 			return { place: { view: "creatives", id: Number(table), given: { page: address } }, done: "The link is ready to copy." };
 		}
+		if (verb === "answer") {
+			const { sponsor, reply = "" } = typedText(interaction.values);
+			const request: Place = { view: "requests", id: Number(which) };
+			if (table !== "book") {
+				await declineRequest(db, Number(which), reply, actor, now);
+				return { place: request, done: "Declined. Their page says so." };
+			}
+			const order = await bookRequest(db, Number(which), sponsor === "new" ? null : Number(sponsor), reply, actor, now);
+			return { place: { view: "orders", id: order }, done: "Booked as a draft. Authorize the order to run it." };
+		}
 		if (verb !== "save" || !isTable(table)) return { place: page };
 		const values = table === "creatives" ? await sized(library, interaction.values) : interaction.values;
 		const id = await save(db, table, which === "new" ? null : Number(which), values, actor, now, drawnAt(interaction.block_id));
@@ -83,6 +94,10 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			return { place: { view: "creatives", id: Number(value) }, done: "The preview link no longer works." };
 		case "delete": {
 			const place = toPlace(value);
+			if (place.view === "requests" && typeof place.id === "number") {
+				await deleteRequest(db, place.id, actor, now);
+				return { place: { view: "requests" }, done: "Deleted." };
+			}
 			if (!isTable(place.view) || typeof place.id !== "number") return { place: page };
 			await remove(db, place.view, place.id, actor, now);
 			return { place: { view: place.view }, done: "Deleted." };
@@ -98,6 +113,7 @@ function same(interaction: BlockInteraction): Place {
 		const [verb, view, id] = interaction.action_id.split(":");
 		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
+		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
@@ -149,7 +165,7 @@ export function createPlugin() {
 					}
 
 					const { view, id } = place;
-					const one = isTable(view) && typeof id === "number" ? { view, id } : null;
+					const one = (isTable(view) || view === "requests") && typeof id === "number" ? { view, id } : null;
 					const [all, changes, counted, pictures] = await Promise.all([load(db), one ? history(db, one.view, one.id) : [], one?.view === "flights" ? days(db, one.id) : [], view === "creatives" && id !== undefined ? images(bindings.DB) : []]);
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;

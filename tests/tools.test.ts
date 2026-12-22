@@ -96,6 +96,6 @@ test("the reading tools say why, and label what others wrote", async () => {
 test("the tools that can put something live, stop it or lose it say so", () => {
 	assert.deepEqual(
 		Object.keys(TOOLS).filter((name) => TOOLS[name].destructive),
-		["save", "pause", "delete"],
+		["answer_request", "save", "pause", "delete"],
 	);
 });

@@ -19,10 +19,10 @@ export interface Actor {
 	via: "screen" | "mcp";
 }
 
-export type Table = "sites" | "placements" | "sponsors" | "creatives" | "orders" | "flights";
+export type Table = "sites" | "placements" | "packages" | "sponsors" | "creatives" | "orders" | "flights";
 
 /** What one of each is called, in the change log and on the screens. */
-export const ONE: Record<Table, string> = { sites: "site", placements: "placement", sponsors: "sponsor", creatives: "creative", orders: "order", flights: "flight" };
+export const ONE: Record<Table, string> = { sites: "site", placements: "placement", packages: "package", sponsors: "sponsor", creatives: "creative", orders: "order", flights: "flight" };
 
 export interface Placement {
 	id: number;
@@ -36,6 +36,48 @@ export interface Placement {
 	/** The banner sizes it has room for, comma-separated. */
 	sizes: string;
 	enabled: number;
+}
+
+/** Something a site sells on its page for sponsors: some placements for some days. */
+export interface Package {
+	id: number;
+	/** The site of all its placements. */
+	site_id: number;
+	name: string;
+	about: string;
+	/** Their IDs, comma-separated. */
+	placements: string;
+	days: number;
+	/** Empty is a price to agree on. */
+	amount: number | null;
+	currency: string;
+	enabled: number;
+}
+
+/** What a sponsor asked for on a site's page (requests.ts). A stranger wrote it. */
+export interface SponsorRequest {
+	id: number;
+	key: string;
+	site_id: number;
+	at: number;
+	/** The package's name, placements, days and price, as they were then. */
+	package: string;
+	placements: string;
+	starts: string;
+	ends: string;
+	amount: number | null;
+	currency: string;
+	sponsored: string;
+	website: string;
+	email: string;
+	desc: string;
+	ctatext: string;
+	url: string;
+	note: string;
+	status: "new" | "booked" | "declined";
+	/** What the operator answered, for the sponsor to read. */
+	reply: string;
+	order_id: number | null;
 }
 
 export interface Sponsor {
@@ -95,10 +137,13 @@ export interface Flight {
 export interface Records {
 	sites: Site[];
 	placements: Placement[];
+	packages: Package[];
 	sponsors: Sponsor[];
 	creatives: Creative[];
 	orders: Order[];
 	flights: Flight[];
+	/** The ones waiting for an answer first. */
+	requests: SponsorRequest[];
 	refused: { reason: string; refused: number }[];
 	/** The newest change's ID. It is different after every save. */
 	version: number;
@@ -106,34 +151,65 @@ export interface Records {
 
 /** The most of one kind a screen reads. */
 const MOST = 1000;
+const MOST_REQUESTS = 200;
+
+/** Flights with all they have counted. */
+const counted = (which = "") => `SELECT f.*, COALESCE(SUM(t.served), 0) AS served, COALESCE(SUM(t.seen), 0) AS seen, COALESCE(SUM(t.clicks), 0) AS clicks, COALESCE(MAX(t.day), '') AS last_day,
+	(SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) AS last_served
+	FROM flights f LEFT JOIN totals t ON t.flight_id = f.id ${which}
+	GROUP BY f.id ORDER BY f.id DESC LIMIT ${MOST}`;
 
 /** Everything the screens show. */
 export async function load(db: D1Database): Promise<Records> {
 	await ready(db);
-	const [sites, placements, sponsors, creatives, orders, flights, refused, version] = await db.batch([
+	const [sites, placements, packages, sponsors, creatives, orders, flights, requests, refused, version] = await db.batch([
 		db.prepare(`SELECT * FROM sites ORDER BY name LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM placements ORDER BY site_id, name LIMIT ${MOST}`),
+		db.prepare(`SELECT * FROM packages ORDER BY site_id, id LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM sponsors ORDER BY name LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM creatives ORDER BY id DESC LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM orders ORDER BY id DESC LIMIT ${MOST}`),
-		db.prepare(
-			`SELECT f.*, COALESCE(SUM(t.served), 0) AS served, COALESCE(SUM(t.seen), 0) AS seen, COALESCE(SUM(t.clicks), 0) AS clicks, COALESCE(MAX(t.day), '') AS last_day,
-			(SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) AS last_served
-			FROM flights f LEFT JOIN totals t ON t.flight_id = f.id
-			GROUP BY f.id ORDER BY f.id DESC LIMIT ${MOST}`,
-		),
+		db.prepare(counted()),
+		db.prepare(`SELECT * FROM sponsor_requests ORDER BY status = 'new' DESC, id DESC LIMIT ${MOST_REQUESTS}`),
 		db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
 		db.prepare("SELECT COALESCE(MAX(id), 0) AS version FROM changes"),
 	]);
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),
 		placements: placements.results as Placement[],
+		packages: packages.results as Package[],
 		sponsors: sponsors.results as Sponsor[],
 		creatives: creatives.results as Creative[],
 		orders: orders.results as Order[],
 		flights: flights.results as Flight[],
+		requests: requests.results as SponsorRequest[],
 		refused: refused.results as Records["refused"],
 		version: (version.results as { version: number }[])[0].version,
+	};
+}
+
+/** One order and what it runs, and nothing of anyone else's. */
+export async function loadOrder(db: D1Database, id: number): Promise<Records> {
+	await ready(db);
+	const its = (column: string) => `(SELECT ${column} FROM flights WHERE order_id = ?1)`;
+	const [orders, flights, creatives, placements, sites] = await db.batch([
+		db.prepare("SELECT * FROM orders WHERE id = ?1").bind(id),
+		db.prepare(counted("WHERE f.order_id = ?1")).bind(id),
+		db.prepare(`SELECT * FROM creatives WHERE id IN ${its("creative_id")}`).bind(id),
+		db.prepare(`SELECT * FROM placements WHERE id IN ${its("placement_id")}`).bind(id),
+		db.prepare(`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")})`).bind(id),
+	]);
+	return {
+		sites: (sites.results as SiteRow[]).map(toSite),
+		placements: placements.results as Placement[],
+		packages: [],
+		sponsors: [],
+		creatives: creatives.results as Creative[],
+		orders: orders.results as Order[],
+		flights: flights.results as Flight[],
+		requests: [],
+		refused: [],
+		version: 0,
 	};
 }
 
@@ -146,8 +222,8 @@ export interface Change {
 }
 
 /** The latest changes to one record. */
-export async function history(db: D1Database, table: Table, id: number): Promise<Change[]> {
-	const { results } = await db.prepare("SELECT at, actor, via, what FROM changes WHERE record = ? AND record_id = ? ORDER BY id DESC LIMIT 20").bind(ONE[table], id).all<Change>();
+export async function history(db: D1Database, table: Table | "requests", id: number): Promise<Change[]> {
+	const { results } = await db.prepare("SELECT at, actor, via, what FROM changes WHERE record = ? AND record_id = ? ORDER BY id DESC LIMIT 20").bind(table === "requests" ? "request" : ONE[table], id).all<Change>();
 	return results;
 }
 
@@ -240,7 +316,8 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	const values: Values = Object.fromEntries(Object.entries(record).map(([name, value]) => [name, value === null ? "" : String(value)]));
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
-	if (table === "orders") values.amount = (record as Order).amount === null ? "" : fromUnits((record as Order).amount as number, (record as Order).currency);
+	if (table === "sites") values.selling = (record as Site).selling;
+	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	return values;
 }
 
@@ -261,7 +338,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!isTimeZone(timeZone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
-		return { key: old?.key ?? key(values, "site"), name, domains: JSON.stringify(domains), pages: JSON.stringify(pages), time_zone: timeZone, label: text(values, "label") || "Sponsored", enabled: on(values) };
+		return { key: old?.key ?? key(values, "site"), name, domains: JSON.stringify(domains), pages: JSON.stringify(pages), time_zone: timeZone, label: text(values, "label") || "Sponsored", enabled: on(values), selling: values.selling === true ? 1 : 0, pitch: text(values, "pitch") };
 	},
 	placements(values, all, old) {
 		const site = old?.site_id ?? chosen(all.sites, values, "site_id", "a site").id;
@@ -276,6 +353,17 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const sizes = several({ sizes: [...parts(several(values, "sizes", (one) => SIZE.test(one))), ...others] }, "sizes", (one) => SIZE.test(one));
 		if (parts(formats).includes("banner") && sizes === "") throw new Problem("Choose at least one size for its banners.");
 		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, formats, sizes, enabled: on(values) };
+	},
+	packages(values, all) {
+		const name = text(values, "name");
+		if (name === "") throw new Problem("The package needs a name.");
+		const placements = several(values, "placements", (one) => all.placements.some((placement) => String(placement.id) === one));
+		const sites = new Set(all.placements.filter((one) => parts(placements).includes(String(one.id))).map((one) => one.site_id));
+		if (sites.size === 0) throw new Problem("Choose at least one placement.");
+		if (sites.size > 1) throw new Problem("Choose placements of one site. Another site needs a package of its own.");
+		const days = Number(values.days);
+		if (!Number.isInteger(days) || days < 1 || days > 366) throw new Problem("The days must be a whole number from 1 to 366.");
+		return { site_id: [...sites][0], name, about: text(values, "about"), placements, days, ...price(values), enabled: on(values) };
 	},
 	sponsors(values) {
 		const name = text(values, "name");
@@ -351,6 +439,8 @@ const LABELS: Record<string, string> = {
 	title: "headline",
 	img: "image",
 	alt: "image description",
+	pitch: "words for sponsors",
+	about: "description",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -364,6 +454,7 @@ function difference(old: Row, row: Row): string {
 		.map((name) => {
 			// A site's list of pages is long, and only what can be chosen.
 			if (name === "pages" && "domains" in row) return "the list of pages";
+			if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 			if (name === "enabled") return row.enabled ? "turned on" : "turned off";
 			return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
 		})
@@ -389,7 +480,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 	const row = (CLEAN[table] as (values: Values, all: Records, old: unknown) => Row)(old ? { ...typed(table, old as Records[Table][number]), ...values } : values, all, old);
 	const columns = Object.keys(row);
 
-	const before = old && ("domains" in old ? { ...old, domains: JSON.stringify(old.domains), pages: JSON.stringify((old as unknown as Site).pages), enabled: Number((old as unknown as Site).enabled) } : old);
+	const before = old && ("domains" in old ? { ...old, domains: JSON.stringify(old.domains), pages: JSON.stringify((old as unknown as Site).pages), enabled: Number((old as unknown as Site).enabled), selling: Number((old as unknown as Site).selling) } : old);
 	const what = before ? sentence(difference(before as unknown as Row, row)) : "Added";
 	if (what === "") return id as number;
 
@@ -413,8 +504,10 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 
 /** What keeps a record from being deleted: anything that uses it, and any count. */
 const USED: Record<Table, string> = {
-	sites: "SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1",
-	placements: "SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1",
+	sites: "SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1",
+	placements: "SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
+	// A request keeps what its package was.
+	packages: "SELECT 1 WHERE 0",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
 	creatives: "SELECT 1 FROM flights WHERE creative_id = ?1 UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1",
 	orders: "SELECT 1 FROM flights WHERE order_id = ?1",
@@ -435,14 +528,19 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 	}
 }
 
+/** The newest order's ID, in the transaction that made it. */
+export const ORDER = "(SELECT MAX(id) FROM orders)";
+
 /**
  * Book one message in one or more placements, on any of the sites: a sponsor,
  * its message, an order and one flight for each placement, all or nothing. A
  * sponsor with that name is used again, and so is a creative named by its ID.
  *
  * A booking can have a name of its own. Asked for twice, it is made once.
+ *
+ * @param also What else to change with it. Its new order is ORDER in SQL.
  */
-export async function book(db: D1Database, values: Values, actor: Actor, now: number, status: "authorized" | "draft" = "authorized"): Promise<{ id: number; again: boolean }> {
+export async function book(db: D1Database, values: Values, actor: Actor, now: number, status: "authorized" | "draft" = "authorized", also: D1PreparedStatement[] = []): Promise<{ id: number; again: boolean }> {
 	const all = await load(db);
 	const name = text(values, "booking");
 	const find = (booking: string) => db.prepare("SELECT order_id AS id FROM bookings WHERE name = ?").bind(booking).first<{ id: number }>();
@@ -450,7 +548,8 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 	if (made) return { id: made.id, again: true };
 
 	const creative = values.creative_id === undefined ? null : chosen(all.creatives, values, "creative_id", "a creative");
-	const sponsor = creative ? (all.sponsors.find((one) => one.id === creative.sponsor_id)?.name ?? "") : text(values, "sponsored");
+	const owner = creative?.sponsor_id ?? (values.sponsor_id === undefined ? undefined : chosen(all.sponsors, values, "sponsor_id", "a sponsor").id);
+	const sponsor = owner === undefined ? text(values, "sponsored") : (all.sponsors.find((one) => one.id === owner)?.name ?? "");
 	if (sponsor === "") throw new Problem("The booking needs a sponsor.");
 	const kind = text(values, "kind");
 	if (!(kind in KINDS)) throw new Problem("Choose the kind of order.");
@@ -462,17 +561,16 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 	if (placements.length === 0 || placements.length < ids.size) throw new Problem("Choose at least one placement.");
 
 	const named = name || crypto.randomUUID();
-	const ORDER = "(SELECT MAX(id) FROM orders)";
 	const SPONSOR = "(SELECT id FROM sponsors WHERE name = ?)";
 	try {
 		await db.batch([
-			db.prepare("INSERT INTO sponsors (name) VALUES (?) ON CONFLICT DO NOTHING").bind(sponsor),
+			db.prepare("INSERT INTO sponsors (name, website, contact) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(sponsor, text(values, "website"), text(values, "contact")),
 			...(creative
 				? []
 				: [
 						db
 							.prepare(`INSERT INTO creatives (sponsor_id, format, sponsored, desc, ctatext, url) VALUES (${SPONSOR}, 'text', ?, ?, ?, ?)`)
-							.bind(sponsor, sponsor, text(values, "desc"), text(values, "ctatext"), text(values, "url")),
+							.bind(sponsor, text(values, "sponsored") || sponsor, text(values, "desc"), text(values, "ctatext"), text(values, "url")),
 					]),
 			db
 				.prepare(`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?)`)
@@ -486,6 +584,7 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 					.bind(creative?.id ?? null, id, tier, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices),
 			),
 			db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`).bind(now, actor.name, actor.via, status === "draft" ? "Booked as a draft" : "Booked"),
+			...also,
 			// Last, so its ID is this order's. A name already there undoes it all.
 			db.prepare(`INSERT INTO bookings (name, order_id) VALUES (?, ${ORDER})`).bind(named),
 		]);

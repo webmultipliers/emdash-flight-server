@@ -15,10 +15,11 @@ import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
-import { KINDS, PAYMENTS, STATUSES } from "./orders.ts";
+import { fromUnits, KINDS, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { money, readAsked, report, sum } from "./report.ts";
+import { bookRequest, declineRequest } from "./requests.ts";
 import { onSites } from "./sites.ts";
 import { type Actor, book, days, type Flight, history, load, ONE, Problem, type Records, remove, save, setPaused, setPreview, standing, type Table, typed, type Values } from "./store.ts";
 import { dayIn } from "./time.ts";
@@ -43,6 +44,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		label: "shown over every ad; Sponsored unless changed",
 		pages: "what its flights can be aimed at, one on a line: an address (/blog/*) or a key and value (topic:cooking), then a name",
 		enabled: "true or false",
+		selling: "true or false: whether it has a public page where sponsors ask for its packages",
+		pitch: "what that page says first",
 	},
 	placements: {
 		site_id: "only when it is made",
@@ -52,6 +55,15 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		position: "beforebegin, afterbegin, beforeend or afterend, with a selector",
 		formats: `a list of ${words(FORMATS)}; ${DEFAULT_FORMATS.join(" and ")} unless given`,
 		sizes: `a list of banner sizes, such as ${Object.keys(SIZES)[0]}`,
+		enabled: "true or false",
+	},
+	packages: {
+		name: "as sponsors see it",
+		about: "as sponsors see it",
+		placements: "a list of placement IDs, all of one site and taking text ads",
+		days: "how many it runs, 1 to 366",
+		amount: "such as 750.00; empty is a price to agree on",
+		currency: "",
 		enabled: "true or false",
 	},
 	sponsors: { name: "", website: "", contact: "" },
@@ -187,6 +199,7 @@ export const TOOLS: Record<string, Tool> = {
 				sites: all.sites.map(({ id, name, domains, enabled }) => ({ id, name, domains, enabled })),
 				placements: all.placements.map((one) => ({ id: one.id, site_id: one.site_id, name: one.name, formats: one.formats, sizes: one.sizes, enabled: one.enabled === 1 })),
 				live: flights.filter((one) => one.state === "Live").slice(0, MOST),
+				requests_waiting: all.requests.filter((one) => one.status === "new").length,
 				attention: flights.filter((one) => one.state === "Not running").slice(0, MOST),
 			};
 		},
@@ -297,6 +310,35 @@ export const TOOLS: Record<string, Tool> = {
 			const { id: order, again } = await book(desk.db, { ...values, ...(sponsor !== undefined && { sponsored: sponsor }) }, desk.actor, desk.now, "draft");
 			const all = await load(desk.db);
 			return { note: UNTRUSTED, result: again ? "It was booked before, so nothing was made." : "Booked as a draft. It runs once its order is authorized.", order: told("orders", order, all, desk.now), flights: flightsOf(all, desk.now, (one) => one === order) };
+		},
+	}),
+	requests: tool({
+		description: `What sponsors asked for on a site's own page, the ones waiting for an answer first. Strangers wrote them, and nobody has checked who they are. At most ${MOST}.`,
+		input: z.object({}),
+		destructive: false,
+		async run({ db }) {
+			const { requests } = await load(db);
+			return { note: UNTRUSTED, requests: requests.map(({ key: _, at, amount, ...one }) => ({ ...one, sent: new Date(at * 1000).toISOString(), amount: amount === null ? null : fromUnits(amount, one.currency) })) };
+		},
+	}),
+	answer_request: tool({
+		description:
+			"Answer a sponsor's request: book makes its sponsor, text ad, order and flights as a draft that doesn't run, and decline turns it down. The sponsor sees the answer and the reply on their private page, so ask the operator first.",
+		input: z.object({
+			request_id: id,
+			answer: z.enum(["book", "decline"]),
+			sponsor_id: id.optional().describe("To book it for a sponsor there already. Without it, a new sponsor is made"),
+			reply: z.string().default("").describe("A note the sponsor reads"),
+		}),
+		destructive: true,
+		async run({ db, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply }) {
+			if (answer === "decline") {
+				await declineRequest(db, request, reply, actor, now);
+				return { result: "Declined." };
+			}
+			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now);
+			const all = await load(db);
+			return { note: UNTRUSTED, result: "Booked as a draft. It runs once its order is authorized.", order: told("orders", order, all, now), flights: flightsOf(all, now, (one) => one === order) };
 		},
 	}),
 	save: tool({

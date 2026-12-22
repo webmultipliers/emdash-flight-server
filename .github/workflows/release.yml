@@ -1,0 +1,42 @@
+name: Release
+
+# Releases main when its version in package.json has no tag yet and Checks
+# passed. Copies of this template update from these tags (update.yml), so a
+# merge without a new version reaches nobody but this repository's own server.
+
+on:
+  workflow_run:
+    workflows: [Checks]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release
+
+jobs:
+  release:
+    if: >-
+      github.repository == 'webmultipliers/freewp-flight-emdash' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      COMMIT: ${{ github.event.workflow_run.head_sha }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ env.COMMIT }}
+      - run: |
+          version=$(jq -r .version package.json)
+          if git ls-remote --exit-code --tags origin "refs/tags/v$version" > /dev/null; then
+            echo "v$version is released already."
+            exit 0
+          fi
+          awk -v version="$version" '/^## / { on = ($2 == version); next } on' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          gh release create "v$version" --target "$COMMIT" --title "v$version" --notes-file "$RUNNER_TEMP/notes.md" --latest

@@ -12,17 +12,16 @@ const BANNER = { sponsored: "Northwind", url: "https://northwind.example/", img:
 
 const rest = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 
-/** A page with one slot, always in view, and a server that gives one answer. */
-async function page(answer: object) {
+/** A page with one slot, always in view (wholly, unless told otherwise), and a server that gives one answer. */
+async function page(answer: object, inView = { width: 300, height: 100 }) {
 	const { window } = new JSDOM('<div data-flight="top"></div>', { url: "https://shop.example/", runScripts: "outside-only" });
 	const counted: string[][] = [];
 	const told: string[] = [];
 	Object.assign(window, {
-		// Everything observed is wholly on the screen.
 		IntersectionObserver: class {
 			tell: (entries: object[]) => void;
 			constructor(tell: (entries: object[]) => void) { this.tell = tell; }
-			observe(target: object) { const box = { height: 100 }; setTimeout(() => this.tell([{ target, isIntersecting: true, intersectionRect: box, boundingClientRect: box }])); }
+			observe(target: object) { setTimeout(() => this.tell([{ target, isIntersecting: true, intersectionRect: inView, boundingClientRect: { width: 300, height: 100 } }])); }
 			unobserve() {}
 			disconnect() {}
 		},
@@ -57,6 +56,30 @@ test("a click before the second is up was still seen", async () => {
 	link.dispatchEvent(new window.MouseEvent("click", { cancelable: true }));
 	assert.deepEqual(counted.at(-1), ["served", "seen", "click"]);
 	close();
+});
+
+test("after a click the server may have refused as too soon, seen and a later click are sent again", async () => {
+	const { window, counted, told, ad, close } = await page({ keep: false, token: "t", format: "text", fields: WORDS });
+	const link = ad()?.querySelector("a") as HTMLAnchorElement;
+	link.addEventListener("click", (event) => event.preventDefault());
+	const click = () => link.dispatchEvent(new window.MouseEvent("click", { cancelable: true }));
+	click();
+	await rest(1100);
+	assert.deepEqual(counted.slice(2), [["served", "seen"]]);
+	click();
+	click();
+	assert.deepEqual(counted.slice(3), [["served", "seen", "click"]]);
+	assert.deepEqual(told, ["render", "click", "seen"]);
+	close();
+});
+
+test("half of the area has to be in view, not half of the height", async () => {
+	for (const [width, seen] of [[140, false], [160, true]] as const) {
+		const { told, close } = await page({ keep: false, token: "t", format: "text", fields: WORDS }, { width, height: 100 });
+		await rest(1100);
+		assert.equal(told.includes("seen"), seen, `${width} of 300`);
+		close();
+	}
 });
 
 test("a banner counts once its picture has loaded", async () => {

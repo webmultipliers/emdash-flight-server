@@ -338,3 +338,13 @@ test("a report follows a placement from request to click", async () => {
 	const { path } = await report(db, readAsked({}, "2027-01-10"));
 	assert.deepEqual(path.map((one) => ({ ...one })), [{ site: "Shop", placement: "Top", requests: 2, filled: 1, served: 0, seen: 0, clicks: 0 }]);
 });
+
+test("the overview says when counts were left out, and when there are more records than it reads", async () => {
+	const { db, sqlite, flight } = await setUp();
+	const overview = async () => JSON.stringify(screen({ view: "overview" }, await load(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW));
+	assert.doesNotMatch(await overview(), /left out|can’t be reached/);
+	sqlite.prepare("INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('2027-01-09', 1, ?, 'ceiling', 1200)").run(flight);
+	assert.match(await overview(), /1,200 came after that/);
+	sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT INTO sponsors (name) SELECT 'Sponsor ' || i FROM n");
+	assert.match(await overview(), /that many sponsors or more/);
+});

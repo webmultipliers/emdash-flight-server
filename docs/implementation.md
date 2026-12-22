@@ -34,6 +34,10 @@ A placement that names an element in the admin (a CSS selector) needs no slot: t
 
 A banner is asked for only where its width fits, so one placement can hold a wide banner for desktops and a narrow one for phones. Of one order's banners, the widest that fits is shown.
 
+The script is public, and so is what it holds: the site's label, its placements' keys, elements and sizes, and the page addresses its flights can be for. It holds nothing about sponsors. Browsers keep it for up to five minutes, so a changed placement takes that long to reach everyone. Pausing an order, or turning a flight, a placement or a site off, works at the next request.
+
+A preview link shows its creative on any of your sites, not only where it is booked.
+
 ## Targeting
 
 A flight can be for some pages only. List them on the site's page in the admin, one on a line, then tick them on the flight.
@@ -82,7 +86,7 @@ Each is also a DOM event on the slot, `flight:render` and so on, that bubbles. E
 | `request` | A slot asks | `targeting`, `sizes` |
 | `render` | An ad is drawn: a banner once its picture has loaded | `format`, `sponsor`, and a banner's `size` |
 | `empty` | Nothing is booked for it, or its banner couldn't be loaded, so the slot is hidden | |
-| `seen` | Half of the ad was in view for one second | as `render` |
+| `seen` | Half of the ad's area was in view for one second | as `render` |
 | `click` | The ad's link was used | as `render` |
 
 In an app that changes pages in place, do nothing: the script sees slots come and go, and asks again when a slot's address or targeting changes.
@@ -121,4 +125,4 @@ POST /v1/count
 { "v": 1, "token": "...", "events": [ "served", "seen", "click" ] }
 ```
 
-Send `served` once the ad is really drawn, within five minutes of the answer. A `seen` or `click` less than a second after it isn't counted.
+Send `served` once the ad is really drawn, within five minutes of the answer. A `seen` or `click` less than a second after it isn't counted; send it again later if it still holds. Everything counts on the day of the answer, in the site's time zone, so an ad served before midnight and clicked after it is one day's.

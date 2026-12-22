@@ -37,6 +37,11 @@ export default defineConfig(({ isPreview }) => ({
 				namespace: "1001",
 				simple: { limit: 300, period: 60 },
 			}),
+			// The setup codes one sender may try in a minute (src/setup.ts).
+			SETUP_LIMIT: !isPreview && bindings.rateLimit({
+				namespace: "1002",
+				simple: { limit: 10, period: 60 },
+			}),
 			MEDIA: !isPreview && bindings.r2(),
 			// Sign-in sessions.
 			SESSION: !isPreview && bindings.kv(),

@@ -1,7 +1,7 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
 import { type Ad, creativeProblems, FORMATS, IMAGE_KEY, isWebAddress } from "./creative.ts";
-import { TIERS } from "./engine.ts";
+import { type Spent, spentBy, TIERS } from "./engine.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, PAGE_KEY, parts, readPages, writePages } from "./pages.ts";
 import { ready } from "./schema.ts";
@@ -46,6 +46,8 @@ export interface Creative extends Ad {
 	name: string;
 	img_width: number;
 	img_height: number;
+	/** When its preview link ends, in seconds, or 0. */
+	preview_ends: number;
 }
 
 export interface Order {
@@ -77,6 +79,10 @@ export interface Flight {
 	pages: string;
 	except_pages: string;
 	devices: string;
+	/** The served impressions it was sold, or 0. */
+	goal: number;
+	last_day: string;
+	last_served: number;
 	served: number;
 	seen: number;
 	clicks: number;
@@ -108,7 +114,8 @@ export async function load(db: D1Database): Promise<Records> {
 		db.prepare(`SELECT * FROM creatives ORDER BY id DESC LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM orders ORDER BY id DESC LIMIT ${MOST}`),
 		db.prepare(
-			`SELECT f.*, COALESCE(SUM(t.served), 0) AS served, COALESCE(SUM(t.seen), 0) AS seen, COALESCE(SUM(t.clicks), 0) AS clicks
+			`SELECT f.*, COALESCE(SUM(t.served), 0) AS served, COALESCE(SUM(t.seen), 0) AS seen, COALESCE(SUM(t.clicks), 0) AS clicks, COALESCE(MAX(t.day), '') AS last_day,
+			(SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) AS last_served
 			FROM flights f LEFT JOIN totals t ON t.flight_id = f.id
 			GROUP BY f.id ORDER BY f.id DESC LIMIT ${MOST}`,
 		),
@@ -196,6 +203,12 @@ function chosen<T extends { id: number }>(list: T[], values: Values, name: strin
 function share(values: Values): number {
 	const value = Number(values.share);
 	if (!Number.isInteger(value) || value < 1 || value > 100) throw new Problem("The share must be a whole number from 1 to 100.");
+	return value;
+}
+
+function goal(values: Values): number {
+	const value = Number(values.goal ?? 0);
+	if (!Number.isInteger(value) || value < 0) throw new Problem("The goal must be a whole number, or empty for none.");
 	return value;
 }
 
@@ -292,7 +305,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (order.sponsor_id !== creative.sponsor_id) throw new Problem("The order and the creative belong to different sponsors.");
 		const tier = text(values, "tier");
 		if (!TIERS.includes(tier)) throw new Problem("Choose a tier.");
-		return { order_id: order.id, creative_id: creative.id, placement_id: placement.id, tier, share: share(values), ...term(values), enabled: on(values), ...rules(values) };
+		return { order_id: order.id, creative_id: creative.id, placement_id: placement.id, tier, share: share(values), goal: goal(values), ...term(values), enabled: on(values), ...rules(values) };
 	},
 };
 
@@ -445,11 +458,25 @@ export async function setPaused(db: D1Database, order: number, paused: boolean, 
 	if (changed.meta.changes === 0) throw new Problem(paused ? "That order isn’t running." : "That order isn’t paused.");
 }
 
+/** Give a creative a preview link until some time, in place of any it had, or take it away with 0. */
+export async function setPreview(db: D1Database, creative: number, ends: number, actor: Actor, now: number): Promise<void> {
+	await ready(db);
+	const [changed] = await db.batch([
+		db.prepare("UPDATE creatives SET preview_ends = ?1 WHERE id = ?2 AND preview_ends <> ?1").bind(ends, creative),
+		db
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'creative', ?, ? WHERE changes() > 0")
+			.bind(now, actor.name, actor.via, creative, ends === 0 ? "Preview link turned off" : "Preview link made"),
+	]);
+	if (changed.meta.changes === 0) throw new Problem("Nothing changed: that creative is gone, or its link is already so.");
+}
+
 export interface Standing {
 	state: string;
 	problems: string[];
 	/** The last day it can run, or empty. */
 	ends: string;
+	/** Whether its goal, or today's part of it, has been served. */
+	spent: Spent;
 }
 
 /**
@@ -462,10 +489,11 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	const creative = all.creatives.find((one) => one.id === flight.creative_id);
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
 	const site = all.sites.find((one) => one.id === placement?.site_id);
-	if (!order || !creative || !placement || !site) return { state: "Not running", problems: ["One of its records is missing."], ends: flight.ends };
+	if (!order || !creative || !placement || !site) return { state: "Not running", problems: ["One of its records is missing."], ends: flight.ends, spent: null };
 
 	const today = dayIn(now, site.time_zone);
 	const days = shared(flight, order);
+	const spent = spentBy(flight, days.ends, today);
 	const problems = creativeProblems(creative);
 	if (order.sponsor_id !== creative.sponsor_id) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
@@ -480,5 +508,6 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	else if (!site.enabled) state = "Site off";
 	else if (!placement.enabled) state = "Placement off";
 	else if (days.starts > today) state = "Scheduled";
-	return { state, problems, ends: days.ends };
+	else if (spent) state = spent === "goal" ? "Goal reached" : "Done for today";
+	return { state, problems, ends: days.ends, spent };
 }

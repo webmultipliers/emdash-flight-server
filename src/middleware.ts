@@ -9,7 +9,11 @@ import { env } from "cloudflare:workers";
 import { UserRepository } from "emdash";
 
 import { removeBlog } from "./blog.ts";
+import { csv, readAsked, report } from "./flight/report.ts";
+import type { FlightEnv } from "./flight/router.ts";
 import { PAGES } from "./flight/screens.ts";
+import { load } from "./flight/store.ts";
+import { dayIn } from "./flight/time.ts";
 
 const ADMIN = "/_emdash/admin";
 const ADMINISTRATOR = 50;
@@ -23,11 +27,26 @@ const MENU = {
 
 let blogRemoved: Promise<void> | undefined;
 
+/** The file a sponsor is sent, for the Reports screen's button. */
+async function sponsorFile(url: URL): Promise<Response> {
+	const db = (env as unknown as FlightEnv).FLIGHT_DB;
+	const { sites, sponsors } = await load(db);
+	const asked = readAsked(Object.fromEntries(url.searchParams), dayIn(Math.floor(Date.now() / 1000), sites[0]?.time_zone ?? "America/New_York"));
+	const sponsor = sponsors.find((one) => one.id === asked.sponsor);
+	if (!sponsor) return new Response("Choose a sponsor.", { status: 404 });
+	const name = sponsor.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+	return new Response(csv(sponsor.name, await report(db, asked)), {
+		headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="flight-${name || asked.sponsor}-${asked.from}-${asked.to}.csv"`, "Cache-Control": "no-store" },
+	});
+}
+
 export const onRequest = defineMiddleware(async ({ request, url, locals, redirect }, next) => {
 	const path = url.pathname.replace(/\/+$/, "");
 	if (request.method !== "GET" || !(path === ADMIN || path.startsWith(`${ADMIN}/`))) return next();
 	const { emdash, user } = locals;
 	if (!emdash || !user) return next();
+
+	if (path === `${ADMIN}/flight-report.csv`) return user.role >= ADMINISTRATOR ? sponsorFile(url) : new Response(null, { status: 403 });
 
 	try {
 		if (user.role >= ADMINISTRATOR) await (blogRemoved ??= removeBlog(emdash.db, (env as unknown as { DB: D1Database }).DB));

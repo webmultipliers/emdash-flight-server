@@ -24,6 +24,7 @@
 	const STYLE = `
 		:host { display: block; font: var(--flight-font, inherit); color: var(--flight-color, inherit); }
 		.box { padding: var(--flight-padding, 0.75em 1em); border: var(--flight-border, 1px solid currentColor); background: var(--flight-background, transparent); line-height: 1.5; }
+		.preview { display: block; margin-bottom: 0.5em; padding: 0.25em 0.5em; background: #ffe08a; color: #000; }
 		.label { display: block; font-size: 0.8em; color: var(--flight-label-color, inherit); }
 		.ad { display: flex; flex-wrap: wrap; gap: 0.75em 1em; margin-top: 0.25em; }
 		.picture { flex: 1 1 10em; max-width: var(--flight-image-width, 20em); }
@@ -62,6 +63,30 @@
 		return { id: flight, token: showings.get( element )?.token, keys: flightKeys === undefined ? undefined : read( flightKeys ) };
 	}
 
+	/** The preview link this page was opened with, taken out of the address so that it isn't shared by accident. */
+	function previewToken() {
+		const found = /^#flight-preview=([0-9a-f.]+)$/.exec( window.location.hash );
+		if ( found ) {
+			window.history.replaceState( window.history.state, '', window.location.pathname + window.location.search );
+		}
+		return found?.[ 1 ];
+	}
+	const previewing = previewToken();
+	let previewed;
+
+	/** What a preview link shows: the same creative in every placement. A link that has ended shows nothing. */
+	async function preview( elements ) {
+		previewed = previewed ?? fetch( config.server + '/v1/preview', {
+			method: 'POST',
+			credentials: 'omit',
+			cache: 'no-store',
+			referrerPolicy: 'no-referrer',
+			body: JSON.stringify( { v: 1, site: config.site, token: previewing } ),
+		} ).then( ( response ) => response.json() ).catch( () => null );
+		const shown = await previewed;
+		return shown?.ok === true ? { again: 86400, placements: elements.map( () => ( { format: shown.format, fields: shown.fields } ) ) } : null;
+	}
+
 	/** Ask what some placements show, within the time limit. A late answer is no answer. */
 	async function decide( elements ) {
 		const stop = new AbortController();
@@ -92,8 +117,11 @@
 		}
 	}
 
-	/** Send everything that has happened to a showing so far. */
+	/** Send everything that has happened to a showing so far. A preview counts nothing. */
 	function count( showing, event ) {
+		if ( ! showing.token ) {
+			return;
+		}
 		const known = showing.events.size;
 		// A click before the second is up was still seen.
 		EVENTS.slice( 0, EVENTS.indexOf( event ) + 1 ).forEach( ( one ) => showing.events.add( one ) );
@@ -148,7 +176,9 @@
 		const element = document.createElement( tag );
 		element.textContent = text;
 		if ( className ) {
+			// A site styles each by its name: flight-message::part(box).
 			element.className = className;
+			element.setAttribute( 'part', className );
 		}
 		return element;
 	}
@@ -167,7 +197,7 @@
 	/** A message's one line: who, what and the link. */
 	function textAd( { sponsored, desc }, link ) {
 		const line = document.createDocumentFragment();
-		line.append( make( 'strong', sponsored ), ' ', make( 'span', desc ), ' ', link );
+		line.append( make( 'strong', sponsored, 'sponsor' ), ' ', make( 'span', desc, 'desc' ), ' ', link );
 		return line;
 	}
 
@@ -177,16 +207,18 @@
 		// The picture goes where the link does. The keyboard stops only at the link.
 		const frame = link.cloneNode();
 		frame.className = 'picture';
+		frame.setAttribute( 'part', 'picture' );
 		frame.tabIndex = -1;
 		frame.append( picture( img, alt, () => frame.remove() ) );
-		const by = make( 'span', sponsored );
+		const by = make( 'span', sponsored, 'sponsor' );
 		if ( icon ) {
 			const mark = picture( icon, '' );
 			mark.className = 'icon';
+			mark.setAttribute( 'part', 'icon' );
 			by.prepend( mark );
 		}
 		const words = make( 'div', '', 'words' );
-		words.append( by, make( 'strong', title ), ...( desc ? [ make( 'span', desc ) ] : [] ), link );
+		words.append( by, make( 'strong', title, 'title' ), ...( desc ? [ make( 'span', desc, 'desc' ) ] : [] ), link );
 		ad.append( frame, words );
 		return ad;
 	}
@@ -210,10 +242,14 @@
 
 		const link = make( 'a', fields.ctatext );
 		link.href = fields.url;
+		link.setAttribute( 'part', 'link' );
 		link.rel = 'sponsored nofollow noopener';
 		const box = make( 'div', '', 'box' );
 		box.append( make( 'span', config.label, 'label' ), DRAWN[ format ]( fields, link ) );
 		root.append( box );
+		if ( ! token ) {
+			box.prepend( make( 'span', 'Preview: only this link shows it, and nothing is counted.', 'preview' ) );
+		}
 
 		const showing = { token, message, events: new Set(), due: 0, unwatch() {} };
 		// A click, the keyboard, or the middle button, on the words or the picture.
@@ -249,7 +285,7 @@
 				return;
 			}
 			takeDown( element );
-			if ( one?.token && Object.hasOwn( DRAWN, one.format ) && /^https?:\/\//i.test( one.fields.url ) ) {
+			if ( one?.fields && Object.hasOwn( DRAWN, one.format ) && /^https?:\/\//i.test( one.fields.url ) ) {
 				draw( element, one ).due = due;
 			} else {
 				element.hidden = true;
@@ -265,6 +301,9 @@
 	function again() {
 		if ( document.visibilityState !== 'visible' ) {
 			document.addEventListener( 'visibilitychange', again, { once: true } );
+			return;
+		}
+		if ( previewing ) {
 			return;
 		}
 		for ( const element of showings.keys() ) {
@@ -289,7 +328,7 @@
 			const elements = [ ...waiting ].slice( 0, MOST );
 			elements.forEach( ( element ) => waiting.delete( element ) );
 			const were = elements.map( signature );
-			const answer = await decide( elements );
+			const answer = await ( previewing ? preview( elements ) : decide( elements ) );
 			// One that changed while the answer came is asked about again as what it is now.
 			const same = elements.filter( ( element, index ) => signature( element ) === were[ index ] );
 			put( same, answer && { ...answer, placements: answer.placements.filter( ( _, index ) => same.includes( elements[ index ] ) ) } );

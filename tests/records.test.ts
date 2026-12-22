@@ -5,9 +5,11 @@ import { test } from "node:test";
 import { decide } from "../src/flight/decide.ts";
 import { shapeNote } from "../src/flight/creative.ts";
 import { fromUnits, toUnits } from "../src/flight/orders.ts";
+import { preview, previewToken } from "../src/flight/preview.ts";
+import { csv, money, readAsked, report } from "../src/flight/report.ts";
 import { MIGRATIONS } from "../src/flight/schema.ts";
 import { PAGES, screen } from "../src/flight/screens.ts";
-import { book, days, history, load, remove, save, setPaused, standing, type Table, type Values } from "../src/flight/store.ts";
+import { book, days, history, load, remove, save, setPaused, setPreview, standing, type Table, type Values } from "../src/flight/store.ts";
 
 const NOW = Date.parse("2027-01-10T17:00:00Z") / 1000;
 const ACTOR = { name: "test@example.com", via: "screen" } as const;
@@ -212,18 +214,85 @@ test("a booking makes every record at once, and pausing its order stops it", asy
 	assert.ok((await shows())?.token);
 });
 
+test("a goal is spread over the days a flight has left, and stops it once served", async () => {
+	const { sqlite, db, order, flight, shows, state } = await setUp();
+	await add(db, "orders", { ends: "2027-01-19" }, order);
+	await add(db, "flights", { goal: 100 }, flight);
+	const served = (day: string, count: number) => sqlite.exec(`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) SELECT '${day}', placement_id, id, 1, creative_id, ${count} FROM flights WHERE id = ${flight} ON CONFLICT DO UPDATE SET served = ${count}`);
+	const token = ((await shows()) as { token: string }).token;
+	const kept = async () => (await decide(db, { v: 1, site: "shop", placements: [{ id: "top", token }] }, "https://shop.example", NOW))?.placements[0].keep;
+	const now = async () => [(await state()).state, Boolean(((await shows()) as { token?: string }).token), await kept()];
+
+	// Ten days are left, today included, and 100 to serve: ten a day.
+	served("2027-01-10", 9);
+	assert.deepEqual(await now(), ["Live", true, true]);
+	served("2027-01-10", 10);
+	assert.deepEqual(await now(), ["Done for today", false, true]);
+	// What was missed before raises today's part: 100 - 50 over ten days is five.
+	served("2027-01-09", 50);
+	served("2027-01-10", 4);
+	assert.deepEqual(await now(), ["Live", true, true]);
+	served("2027-01-10", 5);
+	assert.deepEqual(await now(), ["Done for today", false, true]);
+	served("2027-01-10", 50);
+	assert.deepEqual(await now(), ["Goal reached", false, false]);
+	await assert.rejects(add(db, "flights", { goal: "1.5" }, flight), /whole number/);
+	await add(db, "flights", { goal: 0 }, flight);
+	assert.deepEqual(await now(), ["Live", true, true]);
+});
+
+test("a sponsor's file holds their results and nothing else", async () => {
+	const { sqlite, db, sponsor, placement, creative, order, orderValues, flight, flightValues, site } = await setUp();
+	const other = await add(db, "sponsors", { name: "Contoso" });
+	const theirs = await add(db, "creatives", { sponsor_id: String(other), sponsored: "Contoso", desc: "Not yours", ctatext: "Go", url: "https://contoso.example/" });
+	const theirOrder = await add(db, "orders", { ...orderValues, sponsor_id: String(other), kind: "comp", amount: "50" });
+	const theirFlight = await add(db, "flights", { ...flightValues, order_id: String(theirOrder), creative_id: String(theirs) });
+	await add(db, "creatives", { name: "INTERNAL", desc: '=SUM(A1), "quoted"' }, creative);
+	for (const [day, one, ad] of [["2027-01-09", flight, creative], ["2027-01-10", flight, creative], ["2026-12-31", flight, creative], ["2027-01-10", theirFlight, theirs]]) {
+		sqlite.exec(`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks) VALUES ('${day}', ${placement}, ${one}, ${site}, ${ad}, 8, 4, 1)`);
+	}
+	const asked = readAsked({ sponsor: String(sponsor) }, "2027-01-10");
+	assert.deepEqual(asked, { sponsor, from: "2027-01-01", to: "2027-01-10" });
+	const file = csv("Northwind", await report(db, asked));
+	const lines = file.trim().split("\r\n");
+	assert.equal(lines.at(-1), "Total,,,,16,8,50%,2,12.5%");
+	assert.equal(lines.at(-3), `2027-01-09,Shop,Top,"'=SUM(A1), ""quoted""",8,4,50%,1,12.5%`);
+	for (const secret of ["Contoso", "Not yours", "INTERNAL", "1250", "USD", "paid"]) assert.equal(file.includes(secret), false, secret);
+	assert.equal((await report(db, { ...asked, sponsor: 0 })).rows.length, 3);
+
+	await add(db, "orders", { payment: "paid" }, order);
+	const { orders } = await load(db);
+	assert.deepEqual(money(orders, { ...asked, sponsor: 0 }).map((one) => [one.kind, one.amount, one.paid]).sort(), [["Comp or barter", "50.00 USD", ""], ["House", "100.00 USD", ""], ["Paid", "1250.50 USD", "1250.50 USD"]]);
+	assert.deepEqual(money(orders, { sponsor: 0, from: "2027-03-01", to: "2027-03-31" }), []);
+});
+
+test("a preview link shows its creative on our own sites until it ends or is turned off", async () => {
+	const { db, creative } = await setUp();
+	const ends = NOW + 100;
+	const show = async (token: string, origin = "https://shop.example", now = NOW) => preview(db, { v: 1, site: "shop", token }, origin, now);
+	const token = await previewToken(db, creative, ends);
+	assert.equal(await show(token), null, "not made yet");
+	await setPreview(db, creative, ends, ACTOR, NOW);
+	assert.deepEqual([(await show(token))?.fields.sponsored, (await show(token))?.format], ["Northwind", "text"]);
+	const other = await previewToken(db, creative, ends + 1);
+	for (const refused of [await show(token, "https://evil.example"), await show(token, undefined, ends), await show(other), await show(token.replace(/^\d+/, "1")), await show(token.slice(0, -1) + (token.endsWith("0") ? "1" : "0"))]) assert.equal(refused, null);
+	await setPreview(db, creative, 0, ACTOR, NOW);
+	assert.equal(await show(token), null);
+});
+
 test("every list, form and record can be drawn", async () => {
 	const { db } = await setUp();
 	const all = await load(db);
+	const shown = await report(db, readAsked({}, "2027-01-10"));
 	const nothing = { ...all, sites: [], placements: [], sponsors: [], creatives: [], orders: [], flights: [] };
 	for (const { view } of PAGES) {
-		const records = view === "overview" ? [] : all[view].map((one) => one.id);
+		const records = view === "overview" || view === "reports" ? [] : all[view].map((one) => one.id);
 		for (const id of [undefined, "new" as const, ...records]) {
-			const blocks = screen({ view, id }, all, { changes: [], days: [], images: [] }, "https://flight.example", NOW);
+			const blocks = screen({ view, id }, all, { changes: [], days: [], images: [], report: shown }, "https://flight.example", NOW);
 			assert.equal(blocks[0].type, "header");
-			assert.equal(blocks.some((block) => block.type === "form"), view !== "overview" && id !== undefined, `${view} ${id}`);
+			assert.equal(blocks.some((block) => block.type === "form"), view === "reports" || (view !== "overview" && id !== undefined), `${view} ${id}`);
 		}
-		assert.ok(screen({ view }, nothing, { changes: [], days: [], images: [] }, "https://flight.example", NOW).length > 1);
+		assert.ok(screen({ view }, nothing, { changes: [], days: [], images: [], report: shown }, "https://flight.example", NOW).length > 1);
 	}
 });
 

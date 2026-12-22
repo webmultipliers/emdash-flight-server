@@ -6,7 +6,7 @@
  */
 
 import { type Ad, creativeProblems, served } from "./creative.ts";
-import { type Candidate, draw, explain, outBy, pick } from "./engine.ts";
+import { type Candidate, type Delivery, draw, explain, outBy, pick, spentBy } from "./engine.ts";
 import { kindFits } from "./orders.ts";
 import { DEVICES, parts, readKeys, type Visit } from "./pages.ts";
 import { ready } from "./schema.ts";
@@ -53,7 +53,7 @@ export function read(body: unknown): Question | null {
 	return { site, placements: asked, device: typeof device === "string" && device in DEVICES ? device : "", shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN) };
 }
 
-interface FlightRow extends Ad {
+interface FlightRow extends Ad, Delivery {
 	id: number;
 	placement: number;
 	placement_key: string;
@@ -76,7 +76,10 @@ interface FlightRow extends Ad {
  * says the same in words: change both.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, p.id AS placement, p.key AS placement_key, p.formats, f.tier, o.kind, f.share, f.pages, f.except_pages, f.devices,
+	SELECT f.id, p.id AS placement, p.key AS placement_key, p.formats, f.tier, o.kind, f.share, f.pages, f.except_pages, f.devices, f.goal,
+		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id) ELSE 0 END AS served,
+		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
+		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
 		MAX(f.starts, o.starts) AS starts,
 		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
 		c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.alt, c.icon
@@ -107,6 +110,7 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 	const rows = (flights.results as FlightRow[]).map((flight) => ({
 		...flight,
 		rules: { pages: parts(flight.pages), except: parts(flight.except_pages), devices: parts(flight.devices) },
+		spent: spentBy(flight, flight.ends, today),
 		problems: [
 			...creativeProblems(flight),
 			...(kindFits(flight.tier, flight.kind) ? [] : ["Its order is the wrong kind for its tier."]),
@@ -129,7 +133,9 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 	for (const [index, one] of asked.placements.entries()) {
 		const showing = one.token === "" ? null : await open(one.token, secret);
 		const flight = showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.creative === showing.creative && each.placement === showing.placement);
-		if (flight && !outBy(flight, today, visit(one))) {
+		const out = flight && outBy(flight, today, visit(one));
+		// Past today's part of its goal, one already drawn stays.
+		if (flight && (!out || out === "pace")) {
 			answers[index] = { keep: true };
 			shown.push(flight.creative);
 			until(flight);

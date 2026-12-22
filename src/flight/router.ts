@@ -5,6 +5,7 @@
  * - GET  /<site>/flight.js  the site's script, with its placements
  * - POST /v1/decide         what each placement shows
  * - POST /v1/count          what happened to it
+ * - POST /v1/preview        the creative a preview link shows
  * - GET  /v1/image/<key>    a picture an image ad shows
  */
 
@@ -12,6 +13,7 @@ import script from "./client/flight.js?raw";
 import { count } from "./count.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
 import { decide } from "./decide.ts";
+import { preview } from "./preview.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
@@ -34,6 +36,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (site) return serveScript(env.FLIGHT_DB, site[1], origin);
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
+	if (pathname === "/v1/preview") return answer(request, env, onPreview);
 	if (pathname === "/v1/count") return answer(request, env, onCount);
 	return null;
 }
@@ -64,6 +67,12 @@ async function onDecide(request: Request, env: FlightEnv, body: unknown): Promis
 	if (await tooMany(request, env, "decide")) return refused();
 	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock());
 	return decision ? Response.json(decision) : refused();
+}
+
+async function onPreview(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
+	if (await tooMany(request, env, "preview")) return refused();
+	const shown = await preview(env.FLIGHT_DB, body, request.headers.get("Origin"), clock());
+	return shown ? Response.json(shown) : refused();
 }
 
 /** The same answer whatever happened, so a sender learns nothing by probing. */

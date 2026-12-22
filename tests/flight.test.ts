@@ -17,24 +17,24 @@ import { TRIAL } from "../src/flight/trial.ts";
 
 const ANYWHERE: Rules = { pages: [], except: [], devices: [] };
 const VISIT = { keys: ["category:hosting"], device: "phone" };
-const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({ id, creative: 100 + id, tier: "paid", share: 1, starts: "2027-01-01", ends: "", rules: ANYWHERE, problems: [], ...more });
+const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({ id, creative: 100 + id, tier: "paid", share: 1, starts: "2027-01-01", ends: "", rules: ANYWHERE, spent: null, problems: [], ...more });
 
 /**
  * The plugin's own cases (freewp-flight, tests/fixtures/explain.json). A
  * target is a page rule here, so its reasons have the rules' names. Cases with
- * hours or goals wait until those are here.
+ * hours wait until those are here.
  */
 interface PluginCase {
 	name: string;
 	target?: string;
 	shown: number[];
-	out?: unknown;
+	out?: Record<string, string>;
 	visit?: { pages: string[]; device: string };
 	flights: { id: number; zone: string; target: string; from: number; to: number; tier: string; weight: number; creative: number; rules?: { on: string[]; except: string[]; devices: string[]; days: number[]; opens: string; closes: string } }[];
 	expect: { reasons: Record<string, string>; pool: number[] };
 }
 const plugin = JSON.parse(readFileSync(new URL("./fixtures/explain.json", import.meta.url), "utf8")) as { zone: string; target: string; now: number; cases: PluginCase[] };
-const portable = plugin.cases.filter((one) => !one.out);
+const portable = plugin.cases.filter((one) => Object.values(one.out ?? {}).every((why) => why === "goal"));
 const RENAMED: Record<string, string> = { target: "page", "any-target": "any-page" };
 const rulesOf = (each: PluginCase["flights"][number]): Rules => ({
 	pages: [...(each.rules?.on ?? []), ...(each.target === "any" ? [] : [`term:${each.target}`])],
@@ -53,7 +53,7 @@ for (const one of portable) {
 		const lastDay = (to: number) => (to === 0 ? "" : day(to < plugin.now ? to - 86400 : to));
 		const flights = one.flights
 			.filter((each) => each.zone === plugin.zone && !hourly(each))
-			.map((each) => flight(each.id, { creative: each.creative, tier: each.tier, share: each.weight, starts: firstDay(each.from), ends: lastDay(each.to), rules: rulesOf(each) }));
+			.map((each) => flight(each.id, { creative: each.creative, tier: each.tier, share: each.weight, starts: firstDay(each.from), ends: lastDay(each.to), rules: rulesOf(each), spent: one.out?.[each.id] ? "goal" : null }));
 		const target = one.target ?? plugin.target;
 		const visit = { keys: [...(one.visit?.pages ?? []), `term:${target}`], device: one.visit?.device ?? "" };
 		const { reasons, pool } = explain(flights, day(plugin.now), visit, one.shown);

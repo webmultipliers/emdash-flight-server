@@ -141,6 +141,10 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE creatives ADD COLUMN icon TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE placements ADD COLUMN formats TEXT NOT NULL DEFAULT 'text,image'",
 	],
+	// The served impressions a flight was sold. 0 is no goal.
+	["ALTER TABLE flights ADD COLUMN goal INTEGER NOT NULL DEFAULT 0"],
+	// When a creative's preview link ends, in seconds. 0 is no link.
+	["ALTER TABLE creatives ADD COLUMN preview_ends INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

@@ -28,9 +28,9 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
-| `src/middleware.ts`           | Opens the admin on Flight, and gives each person a menu that starts with it                     |
+| `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, and answers with a sponsor's file |
 | `src/blog.ts`                 | Removes the blog this server was first installed with, once                                     |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `GET /v1/image/<key>` |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `GET /v1/image/<key>` |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/trial.ts`         | The first sites, placements and booking, added once by a migration                              |
 | `src/flight/freewp.ts`        | What the WordPress plugin held on freewp.com, brought over once by a migration                  |
@@ -42,6 +42,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
+| `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
+| `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
 | `src/flight/screens.ts`       | The lists, forms and overview, as Block Kit. Pure; `PAGES` is the admin's menu                  |
 | `src/flight/plugin.ts`        | What happens when something on a screen is pressed or saved                                     |
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, served as it is                           |
@@ -59,6 +61,9 @@ Rules that break things:
 - A page says what it is with keys in its head (`<meta name="flight-keys" content="type:category category:hosting">`), and one placement can have its own (`data-flight-keys`). They are stored in flights, so a site never renames one. The script sends the keys, never the address.
 - The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
 - An image ad's pictures are uploads in EmDash's media library, stored in a creative by their key and served to websites by Flight's own address, not EmDash's. EmDash's menu shows the library only when there are content types, so the Creatives screens link to it.
+- A goal counts served impressions, as in the plugin. `spentBy()` (`engine.ts`) stops a flight at its goal, and for the day at today's part of it; a message already drawn stays past today's part.
+- A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.
+- A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `preview`). Sites depend on those names, so they never change.
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - `tests/fixtures/explain.json` is copied from the WordPress plugin (`webmultipliers/freewp-flight`). It keeps the two engines deciding alike: change both or neither.
 - A branch preview has no database, bucket, trigger or rate limit (`cloudflare.config.ts`): it proves that the branch builds and uploads, and can't open the site. `cf previews deploy` creates no resources, so real previews would need theirs made first and named by ID.

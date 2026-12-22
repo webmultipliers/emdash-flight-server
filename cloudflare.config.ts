@@ -24,26 +24,21 @@ export default defineConfig(({ isPreview }) => ({
 			// A preview deploy never creates a database or bucket, and the live ones
 			// are not for branches, so previews go without: they prove that a branch
 			// builds and uploads, and can't open the site.
-			// A name finds the same database or bucket again on every deploy. Changing
-			// one starts empty: the old data stays behind, under the old name.
-			DB: !isPreview && bindings.d1({
-				name: "freewp-flight-emdash",
-			}),
+			// No database, bucket or namespace has a name or an ID here. The first
+			// deploy makes them, named after the Worker, and later ones keep what the
+			// Worker already has. A name would connect a second installation in the
+			// same account to the first one's data. The binding is what finds them,
+			// so renaming DB, FLIGHT_DB, MEDIA or SESSION would start empty.
+			DB: !isPreview && bindings.d1(),
 			// Every sponsorship record, apart from EmDash's own database.
-			FLIGHT_DB: !isPreview && bindings.d1({
-				name: "freewp-flight",
-			}),
+			FLIGHT_DB: !isPreview && bindings.d1(),
 			// The most one sender may ask or count in a minute.
 			FLIGHT_LIMIT: !isPreview && bindings.rateLimit({
 				namespace: "1001",
 				simple: { limit: 300, period: 60 },
 			}),
-			MEDIA: !isPreview && bindings.r2({
-				name: "freewp-flight-emdash-media",
-			}),
-			// Sign-in sessions. The first deploy creates the namespace, and later
-			// ones keep the one the Worker already has. No ID here: this file is
-			// the same for every installation.
+			MEDIA: !isPreview && bindings.r2(),
+			// Sign-in sessions.
 			SESSION: !isPreview && bindings.kv(),
 			// EMDASH_ROOMS, for editing content together, is left out: there is no
 			// content, and the binding must name the Worker, so a first deploy

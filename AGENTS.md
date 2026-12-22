@@ -30,11 +30,12 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
 | `src/middleware.ts`           | Opens the admin on Flight, and gives each person a menu that starts with it                     |
 | `src/blog.ts`                 | Removes the blog this server was first installed with, once                                     |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`              |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `GET /v1/image/<key>` |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/trial.ts`         | The first sites, placements and booking, added once by a migration                              |
 | `src/flight/freewp.ts`        | What the WordPress plugin held on freewp.com, brought over once by a migration                  |
 | `src/flight/engine.ts`        | The deciding rules, pure, and the only copy                                                     |
+| `src/flight/creative.ts`      | The formats (text ad, image ad), their limits, and what is wrong with a message                 |
 | `src/flight/pages.ts`         | Page keys, and which pages and devices a flight is for                                          |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
@@ -44,6 +45,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/screens.ts`       | The lists, forms and overview, as Block Kit. Pure; `PAGES` is the admin's menu                  |
 | `src/flight/plugin.ts`        | What happens when something on a screen is pressed or saved                                     |
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, served as it is                           |
+
+A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
 
 A new field needs a migration in `schema.ts`, its check in `CLEAN` (`store.ts`) and its input in `fields()` (`screens.ts`).
 
@@ -55,6 +58,7 @@ Rules that break things:
 - A save refuses only what can't be stored or would break another record. Anything else is saved and named as a problem.
 - A page says what it is with keys in its head (`<meta name="flight-keys" content="type:category category:hosting">`), and one placement can have its own (`data-flight-keys`). They are stored in flights, so a site never renames one. The script sends the keys, never the address.
 - The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
+- An image ad's pictures are uploads in EmDash's media library, stored in a creative by their key and served to websites by Flight's own address, not EmDash's. EmDash's menu shows the library only when there are content types, so the Creatives screens link to it.
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - `tests/fixtures/explain.json` is copied from the WordPress plugin (`webmultipliers/freewp-flight`). It keeps the two engines deciding alike: change both or neither.
 - A branch preview has no database, bucket, trigger or rate limit (`cloudflare.config.ts`): it proves that the branch builds and uploads, and can't open the site. `cf previews deploy` creates no resources, so real previews would need theirs made first and named by ID.

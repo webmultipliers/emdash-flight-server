@@ -5,7 +5,7 @@
  * only the winner.
  */
 
-import { creativeProblems, type TextAd } from "./creative.ts";
+import { type Ad, creativeProblems, served } from "./creative.ts";
 import { type Candidate, draw, explain, outBy, pick } from "./engine.ts";
 import { kindFits } from "./orders.ts";
 import { DEVICES, parts, readKeys, type Visit } from "./pages.ts";
@@ -26,7 +26,7 @@ interface Question {
 	shown: string[];
 }
 
-type Answer = { keep: boolean } | { keep: false; token: string; format: string; fields: TextAd };
+type Answer = { keep: boolean } | { keep: false; token: string; format: string; fields: Partial<Ad> };
 
 export interface Decision {
 	ok: true;
@@ -53,12 +53,12 @@ export function read(body: unknown): Question | null {
 	return { site, placements: asked, device: typeof device === "string" && device in DEVICES ? device : "", shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN) };
 }
 
-interface FlightRow extends TextAd {
+interface FlightRow extends Ad {
 	id: number;
 	placement: number;
 	placement_key: string;
 	creative: number;
-	format: string;
+	formats: string;
 	tier: string;
 	kind: string;
 	share: number;
@@ -76,10 +76,10 @@ interface FlightRow extends TextAd {
  * says the same in words: change both.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, p.id AS placement, p.key AS placement_key, f.tier, o.kind, f.share, f.pages, f.except_pages, f.devices,
+	SELECT f.id, p.id AS placement, p.key AS placement_key, p.formats, f.tier, o.kind, f.share, f.pages, f.except_pages, f.devices,
 		MAX(f.starts, o.starts) AS starts,
 		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
-		c.id AS creative, c.format, c.sponsored, c.desc, c.ctatext, c.url
+		c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.alt, c.icon
 	FROM placements p
 	JOIN flights f ON f.placement_id = p.id AND f.enabled = 1
 	JOIN orders o ON o.id = f.order_id AND o.status = 'authorized'
@@ -107,7 +107,11 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 	const rows = (flights.results as FlightRow[]).map((flight) => ({
 		...flight,
 		rules: { pages: parts(flight.pages), except: parts(flight.except_pages), devices: parts(flight.devices) },
-		problems: kindFits(flight.tier, flight.kind) ? creativeProblems(flight) : ["Its order is the wrong kind for its tier."],
+		problems: [
+			...creativeProblems(flight),
+			...(kindFits(flight.tier, flight.kind) ? [] : ["Its order is the wrong kind for its tier."]),
+			...(parts(flight.formats).includes(flight.format) ? [] : ["Its placement doesn’t take its format."]),
+		],
 	}));
 	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
 	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device });
@@ -145,7 +149,7 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 			keep: false,
 			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative: winner.creative, issued: now }, secret),
 			format: winner.format,
-			fields: { sponsored: winner.sponsored, desc: winner.desc, ctatext: winner.ctatext, url: winner.url },
+			fields: served(winner),
 		};
 	}
 

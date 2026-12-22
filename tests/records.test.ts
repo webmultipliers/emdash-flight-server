@@ -3,6 +3,7 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import { test } from "node:test";
 
 import { decide } from "../src/flight/decide.ts";
+import { shapeNote } from "../src/flight/creative.ts";
 import { fromUnits, toUnits } from "../src/flight/orders.ts";
 import { MIGRATIONS } from "../src/flight/schema.ts";
 import { PAGES, screen } from "../src/flight/screens.ts";
@@ -122,6 +123,29 @@ test("a flight shows only on its pages and devices, and beats one for every page
 	for (let turn = 0; turn < 20; turn++) assert.deepEqual([await name(["category:hosting"]), await name(["category:email"])], ["Northwind", "Anywhere"]);
 });
 
+test("an image ad shows its picture, only where a placement takes one", async () => {
+	const { db, placement, creative, shows, state } = await setUp();
+	const key = "01MAFP86KMF87WG1TJZ8BNNQZP.01MAFP86PC3S99SQ517MQDWD4Z.png";
+	await assert.rejects(add(db, "creatives", { format: "image", img: "https://evil.example/a.png" }, creative), /media library/);
+	await add(db, "creatives", { format: "image", desc: "" }, creative);
+	assert.deepEqual([(await state()).problems, await shows()], [["It has no headline.", "It has no image."], { keep: false }]);
+	await add(db, "creatives", { title: "Hosting that stays up", img: key, img_width: 800, img_height: 800, alt: "A server room" }, creative);
+	const answer = (await shows()) as { format: string; fields: Record<string, string> };
+	assert.deepEqual([answer.format, answer.fields.img, answer.fields.alt, Object.keys(answer.fields).some((name) => /width|sponsor_id|name$/.test(name))], ["image", key, "A server room", false]);
+	assert.match(shapeNote((await load(db)).creatives.find((one) => one.id === creative)!) ?? "", /800 by 800/);
+
+	const draw = (images: { key: string; name: string }[]) => JSON.stringify(screen({ view: "creatives", id: creative }, all, { changes: [], days: [], images }, "https://flight.example", NOW));
+	const all = await load(db);
+	assert.match(draw([]), /No longer in the media library/);
+	assert.doesNotMatch(draw([{ key, name: "server.png" }]), /No longer in the media library/);
+
+	await add(db, "placements", { formats: ["text"] }, placement);
+	assert.deepEqual([(await state()).problems, await shows()], [["Its placement doesn’t take image ads."], { keep: false }]);
+	await assert.rejects(add(db, "placements", { formats: [] }, placement), /at least one/);
+	await add(db, "creatives", { format: "text", desc: "Words only." }, creative);
+	assert.deepEqual([(await state()).state, Object.keys(((await shows()) as { fields: object }).fields)], ["Live", ["sponsored", "desc", "ctatext", "url"]]);
+});
+
 test("records that would break each other are refused, and nothing is saved", async () => {
 	const { db, sponsor, creative, order, orderValues, flightValues } = await setUp();
 	const other = await add(db, "sponsors", { name: "Contoso" });
@@ -195,11 +219,11 @@ test("every list, form and record can be drawn", async () => {
 	for (const { view } of PAGES) {
 		const records = view === "overview" ? [] : all[view].map((one) => one.id);
 		for (const id of [undefined, "new" as const, ...records]) {
-			const blocks = screen({ view, id }, all, { changes: [], days: [] }, "https://flight.example", NOW);
+			const blocks = screen({ view, id }, all, { changes: [], days: [], images: [] }, "https://flight.example", NOW);
 			assert.equal(blocks[0].type, "header");
 			assert.equal(blocks.some((block) => block.type === "form"), view !== "overview" && id !== undefined, `${view} ${id}`);
 		}
-		assert.ok(screen({ view }, nothing, { changes: [], days: [] }, "https://flight.example", NOW).length > 1);
+		assert.ok(screen({ view }, nothing, { changes: [], days: [], images: [] }, "https://flight.example", NOW).length > 1);
 	}
 });
 

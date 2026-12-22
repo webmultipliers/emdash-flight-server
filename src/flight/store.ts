@@ -1,6 +1,6 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
-import { creativeProblems, isWebAddress, type TextAd } from "./creative.ts";
+import { type Ad, creativeProblems, FORMATS, IMAGE_KEY, isWebAddress } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, PAGE_KEY, parts, readPages, writePages } from "./pages.ts";
@@ -28,6 +28,8 @@ export interface Placement {
 	name: string;
 	selector: string;
 	position: string;
+	/** The formats it takes, comma-separated. */
+	formats: string;
 	enabled: number;
 }
 
@@ -38,11 +40,12 @@ export interface Sponsor {
 	contact: string;
 }
 
-export interface Creative extends TextAd {
+export interface Creative extends Ad {
 	id: number;
 	sponsor_id: number;
 	name: string;
-	format: string;
+	img_width: number;
+	img_height: number;
 }
 
 export interface Order {
@@ -240,7 +243,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const selector = text(values, "selector");
 		const position = text(values, "position");
 		if (selector !== "" && !POSITIONS.includes(position)) throw new Problem("Choose where the placement goes, next to its element.");
-		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, enabled: on(values) };
+		const formats = values.formats === undefined ? Object.keys(FORMATS).join(",") : several(values, "formats", (one) => one in FORMATS);
+		if (formats === "") throw new Problem("Choose at least one kind of ad the placement takes.");
+		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, formats, enabled: on(values) };
 	},
 	sponsors(values) {
 		const name = text(values, "name");
@@ -254,7 +259,13 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (old && old.sponsor_id !== sponsor && all.flights.some((one) => one.creative_id === old.id)) {
 			throw new Problem("This creative is used by a flight, so its sponsor can’t change. Make a new creative instead.");
 		}
-		return { sponsor_id: sponsor, format: "text", name: text(values, "name"), sponsored: text(values, "sponsored"), desc: text(values, "desc"), ctatext: text(values, "ctatext"), url: text(values, "url") };
+		const format = text(values, "format") || "text";
+		if (!(format in FORMATS)) throw new Problem("Choose a text ad or an image ad.");
+		const [img, icon] = [text(values, "img"), text(values, "icon")];
+		if ([img, icon].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
+		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
+		const size = (name: string) => (img === "" ? 0 : Math.round(Number(values[name])) || 0);
+		return { sponsor_id: sponsor, format, ...words, img, img_width: size("img_width"), img_height: size("img_height"), icon };
 	},
 	orders(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
@@ -308,6 +319,10 @@ const LABELS: Record<string, string> = {
 	selector: "element",
 	due: "payment date",
 	except_pages: "pages left out",
+	formats: "kinds of ad",
+	title: "headline",
+	img: "image",
+	alt: "image description",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -316,7 +331,8 @@ function difference(old: Row, row: Row): string {
 	const amounts = (one: Row): Row => ("amount" in one ? { ...one, amount: one.amount === null ? null : fromUnits(Number(one.amount), String(one.currency)) } : one);
 	const [from, to] = [amounts(old), amounts(row)];
 	return Object.keys(row)
-		.filter((name) => row[name] !== old[name])
+		// An image's size changes with the image.
+		.filter((name) => row[name] !== old[name] && !name.startsWith("img_"))
 		.map((name) => {
 			// A site's list of pages is long, and only what can be chosen.
 			if (name === "pages" && "domains" in row) return "the list of pages";
@@ -453,6 +469,7 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	const problems = creativeProblems(creative);
 	if (order.sponsor_id !== creative.sponsor_id) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
+	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${FORMATS[creative.format]?.toLowerCase()}s.`);
 	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
 
 	let state = "Live";

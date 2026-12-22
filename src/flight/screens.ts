@@ -10,7 +10,7 @@
 
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 
-import { creativeProblems, LIMITS } from "./creative.ts";
+import { creativeProblems, FORMATS, IMAGE_KEY, LIMITS, shapeNote } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "./orders.ts";
 import { DEVICES, type Page, parts, writePages } from "./pages.ts";
@@ -42,6 +42,13 @@ export interface Place {
 export interface Details {
 	changes: Change[];
 	days: Day[];
+	/** The media library's pictures, newest first, on a creative's screen. */
+	images: Image[];
+}
+
+export interface Image {
+	key: string;
+	name: string;
 }
 
 const ENDS_SOON = 14;
@@ -56,7 +63,7 @@ const when = (starts: string, ends: string) => (ends === "" ? `From ${starts}` :
 function named(all: Records) {
 	const sponsor = (id: number) => all.sponsors.find((one) => one.id === id)?.name ?? `Sponsor ${id}`;
 	const order = (one: Order) => `#${one.id} ${one.name || `${sponsor(one.sponsor_id)}, ${KINDS[one.kind] ?? one.kind}`}`;
-	const creative = (one: Creative) => one.name || one.desc || `Creative ${one.id}`;
+	const creative = (one: Creative) => one.name || one.title || one.desc || `Creative ${one.id}`;
 	const placement = (one: Placement) => `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
 	return { sponsor, order, creative, placement };
 }
@@ -158,10 +165,10 @@ function orderTable(orders: Order[], all: Records): Block {
 function creativeTable(creatives: Creative[], all: Records): Block {
 	const name = named(all);
 	return table(
-		[OPEN, { key: "creative", label: "Creative" }, { key: "sponsor", label: "Sponsor" }, { key: "link", label: "Link" }, { key: "flights", label: "Flights", format: "number" }, ...NUMBERS, { key: "problems", label: "Problems" }],
+		[OPEN, { key: "creative", label: "Creative" }, { key: "format", label: "Kind" }, { key: "sponsor", label: "Sponsor" }, { key: "link", label: "Link" }, { key: "flights", label: "Flights", format: "number" }, ...NUMBERS, { key: "problems", label: "Problems" }],
 		creatives.map((one) => {
 			const flights = all.flights.filter((flight) => flight.creative_id === one.id);
-			return { open: go("Open", { view: "creatives", id: one.id }), creative: name.creative(one), sponsor: name.sponsor(one.sponsor_id), link: one.url, flights: flights.length, ...total(flights), problems: creativeProblems(one).join(" ") };
+			return { open: go("Open", { view: "creatives", id: one.id }), creative: name.creative(one), format: FORMATS[one.format] ?? one.format, sponsor: name.sponsor(one.sponsor_id), link: one.url, flights: flights.length, ...total(flights), problems: creativeProblems(one).join(" ") };
 		}),
 		"No creatives yet.",
 	);
@@ -182,12 +189,12 @@ function placementTable(placements: Placement[], all: Records): Block {
 /** What each kind of record needs before one can be made. */
 const NEEDS: Partial<Record<Table, Table[]>> = { placements: ["sites"], creatives: ["sponsors"], orders: ["sponsors"], flights: ["orders", "creatives", "placements"] };
 
-function list(view: Table, all: Records, stood: Stood[]): Block[] {
+function list(view: Table, all: Records, stood: Stood[], server: string): Block[] {
 	const missing = (NEEDS[view] ?? []).find((one) => all[one].length === 0);
 	const heading: Block = { type: "header", text: capital(view) };
 	const add: Block = missing
 		? { type: "section", text: `Add a ${NAMES[missing]} first.`, accessory: go(`Add a ${NAMES[missing]}`, { view: missing, id: "new" }, "primary") }
-		: { type: "actions", elements: [go(`Add ${view === "orders" ? "an" : "a"} ${NAMES[view]}`, { view, id: "new" }, "primary")] };
+		: { type: "actions", elements: [go(`Add ${view === "orders" ? "an" : "a"} ${NAMES[view]}`, { view, id: "new" }, "primary"), ...(view === "creatives" ? [library(server)] : [])] };
 	const rows = {
 		orders: () => orderTable(all.orders, all),
 		flights: () => flightTable(stood, all, "No flights yet."),
@@ -214,7 +221,7 @@ function list(view: Table, all: Records, stood: Stood[]): Block[] {
 }
 
 /** The fields of a record's form, filled in from the record or from what a new one was given. */
-function fields(view: Table, all: Records, id: number | "new", given: Record<string, string>, today: string): FormField[] {
+function fields(view: Table, all: Records, id: number | "new", given: Record<string, string>, today: string, images: Image[]): FormField[] {
 	const name = named(all);
 	const record = id === "new" ? undefined : (all[view] as { id: number }[]).find((one) => one.id === id);
 	const old = (record ?? given) as Record<string, unknown>;
@@ -232,15 +239,28 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 	switch (view) {
 		case "sponsors":
 			return [input("name", "Name"), input("website", "Website", { placeholder: "https://" }), input("contact", "Contact", { placeholder: "Who to write to" })];
-		case "creatives":
+		case "creatives": {
+			const image = { field: "format", eq: "image" };
+			const picture = (field: string, label: string, none: string): FormField => {
+				const chosen = value(field);
+				// One that was taken out of the library stays on the list, so saving never drops it.
+				const gone = chosen !== "" && !images.some((one) => one.key === chosen) ? [{ value: chosen, label: "No longer in the media library" }] : [];
+				return { ...select(field, label, [{ value: "", label: none }, ...gone, ...images.map((one) => ({ value: one.key, label: one.name }))]), condition: image };
+			};
 			return [
+				select("format", "Kind", options(FORMATS)),
 				records("sponsor_id", "Sponsor", all.sponsors, (one) => one.name),
 				input("name", "Name, for your own lists", { placeholder: "January text ad" }),
 				input("sponsored", `Sponsor name, as readers see it (${LIMITS.sponsored} characters)`),
-				input("desc", `Message (${LIMITS.desc} characters)`, { multiline: true }),
+				{ ...input("title", `Headline (${LIMITS.title} characters)`), condition: image },
+				input("desc", `Message (${LIMITS.desc} characters, optional on an image ad)`, { multiline: true }),
 				input("ctatext", `Link text (${LIMITS.ctatext} characters)`),
 				input("url", "Link", { placeholder: "https://" }),
+				picture("img", "Image, best at 1200 by 628", "No image yet"),
+				{ ...input("alt", "What the image shows, for people who can’t see it"), condition: image },
+				picture("icon", "Sponsor’s icon, square (optional)", "No icon"),
 			];
+		}
 		case "orders":
 			return [
 				records("sponsor_id", "Sponsor", all.sponsors, (one) => one.name),
@@ -280,6 +300,7 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 				...(record ? [] : [input("key", "Key (can’t be changed)", { placeholder: "category-header" })]),
 				input("selector", "Element, as a CSS selector (leave empty to mark the spot by hand)", { placeholder: ".site-header" }),
 				select("position", "Where, next to that element", options({ afterend: "After it", beforebegin: "Before it", afterbegin: "Inside it, first", beforeend: "Inside it, last" }), "afterend"),
+				{ type: "checkbox", action_id: "formats", label: "Kinds of ad it takes", options: options(FORMATS), initial_value: record ? parts((record as Placement).formats) : Object.keys(FORMATS) },
 				toggle("On", "Off shows nothing here."),
 			];
 		case "sites": {
@@ -340,7 +361,9 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 		}
 		case "creatives": {
 			const one = all.creatives.find((each) => each.id === id) as Creative;
-			return [{ type: "fields", fields: [{ label: "How it reads", value: `${one.sponsored} ${one.desc} ${one.ctatext}` }] }, { type: "section", text: "Flights" }, flights((flight) => flight.creative_id === id)];
+			const words = one.format === "image" ? [one.sponsored, one.title, one.desc, one.ctatext] : [one.sponsored, one.desc, one.ctatext];
+			const image: Block[] = one.format === "image" && IMAGE_KEY.test(one.img) ? [{ type: "image", url: `${server}/v1/image/${one.img}`, alt: one.alt }] : [];
+			return [...image, { type: "fields", fields: [{ label: "How it reads", value: words.filter(Boolean).join(" ") }] }, { type: "section", text: "Flights" }, flights((flight) => flight.creative_id === id)];
 		}
 		case "placements": {
 			const one = all.placements.find((each) => each.id === id) as Placement;
@@ -373,6 +396,9 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 	}
 }
 
+/** Where pictures are uploaded, before a creative can use them. */
+const library = (server: string): ActionElement => ({ type: "link", label: "Upload an image", appearance: "secondary", target: { kind: "external", url: `${server}/_emdash/admin/media` } });
+
 function record(view: Table, id: number, all: Records, stood: Stood[], details: Details, given: Record<string, string>, server: string, today: string): Block[] {
 	const name = named(all);
 	const flight = view === "flights" ? stood.find((one) => one.id === id) : undefined;
@@ -390,14 +416,18 @@ function record(view: Table, id: number, all: Records, stood: Stood[], details: 
 	if (view === "orders" && order?.status === "authorized") buttons.push({ type: "button", action_id: "pause", label: "Pause everywhere", value: id, style: "danger" });
 	if (view === "orders" && order?.status === "paused") buttons.push({ type: "button", action_id: "resume", label: "Resume", value: id, style: "primary" });
 	if (view === "flights" && order) buttons.push(go("Open its order", { view: "orders", id: order.id }));
+	if (view === "creatives") buttons.push(library(server));
+	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
+	const note = creative && shapeNote(creative);
 
-	const problems = flight?.problems ?? (view === "creatives" ? creativeProblems(all.creatives.find((one) => one.id === id) as Creative) : []);
+	const problems = flight?.problems ?? (creative ? creativeProblems(creative) : []);
 	return [
 		{ type: "header", text: title ?? "" },
 		{ type: "actions", elements: buttons },
 		...(problems.length > 0 ? [{ type: "banner", variant: "alert", title: "It doesn’t run", description: problems.join(" ") } as Block] : []),
+		...(note ? [{ type: "banner", variant: "default", title: "The image is cropped", description: note } as Block] : []),
 		...(flight ? [{ type: "stats", items: [{ label: "Now", value: flight.state }, { label: "Served", value: flight.served }, { label: "Seen", value: flight.seen }, { label: "Clicks", value: flight.clicks }] } as Block] : []),
-		{ type: "form", block_id: `${view}-${id}-${all.version}`, fields: fields(view, all, id, given, today), submit: { label: "Save", action_id: `save:${view}:${id}` } },
+		{ type: "form", block_id: `${view}-${id}-${all.version}`, fields: fields(view, all, id, given, today, details.images), submit: { label: "Save", action_id: `save:${view}:${id}` } },
 		...related(view, id, all, stood, details, server),
 		{ type: "section", text: "Changes" },
 		table(
@@ -438,7 +468,7 @@ function booking(all: Records, today: string): Block {
 					{ type: "text_input", action_id: "desc", label: `Message (${LIMITS.desc} characters)`, multiline: true },
 					{ type: "text_input", action_id: "ctatext", label: `Link text (${LIMITS.ctatext} characters)` },
 					{ type: "text_input", action_id: "url", label: "Link", placeholder: "https://" },
-					{ type: "checkbox", action_id: "placements", label: "Placements", options: all.placements.map((one) => ({ label: name.placement(one), value: String(one.id) })) },
+					{ type: "checkbox", action_id: "placements", label: "Placements", options: all.placements.filter((one) => parts(one.formats).includes("text")).map((one) => ({ label: name.placement(one), value: String(one.id) })) },
 					{ type: "select", action_id: "kind", label: "Kind", options: options(KINDS), initial_value: "paid" },
 					{ type: "date_input", action_id: "starts", label: "First day", initial_value: today },
 					{ type: "date_input", action_id: "ends", label: "Last day (leave empty for no end)" },
@@ -486,10 +516,10 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (id === "new") {
 		return [
 			{ type: "header", text: `New ${NAMES[view]}` },
-			{ type: "actions", elements: [go(`All ${view}`, { view })] },
-			{ type: "form", block_id: `${view}-new-${all.version}`, fields: fields(view, all, id, given, today), submit: { label: `Add ${NAMES[view]}`, action_id: `save:${view}:new` } },
+			{ type: "actions", elements: [go(`All ${view}`, { view }), ...(view === "creatives" ? [library(server)] : [])] },
+			{ type: "form", block_id: `${view}-new-${all.version}`, fields: fields(view, all, id, given, today, details.images), submit: { label: `Add ${NAMES[view]}`, action_id: `save:${view}:new` } },
 		];
 	}
 	if (id !== undefined && all[view].some((one) => one.id === id)) return record(view, id, all, stood, details, given, server, today);
-	return list(view, all, stood);
+	return list(view, all, stood, server);
 }

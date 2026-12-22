@@ -130,6 +130,17 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE flights ADD COLUMN devices TEXT NOT NULL DEFAULT ''",
 	],
 	FREEWP,
+	// Image ads: their headline and pictures, and which formats a placement takes.
+	[
+		"ALTER TABLE creatives ADD COLUMN title TEXT NOT NULL DEFAULT ''",
+		// Keys in the media library, and the main image's size and description.
+		"ALTER TABLE creatives ADD COLUMN img TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN img_width INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE creatives ADD COLUMN img_height INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE creatives ADD COLUMN alt TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN icon TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE placements ADD COLUMN formats TEXT NOT NULL DEFAULT 'text,image'",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

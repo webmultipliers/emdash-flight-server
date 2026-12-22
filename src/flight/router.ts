@@ -5,10 +5,12 @@
  * - GET  /<site>/flight.js  the site's script, with its placements
  * - POST /v1/decide         what each placement shows
  * - POST /v1/count          what happened to it
+ * - GET  /v1/image/<key>    a picture an image ad shows
  */
 
 import script from "./client/flight.js?raw";
 import { count } from "./count.ts";
+import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
 import { decide } from "./decide.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
@@ -18,6 +20,8 @@ import { hex } from "./tokens.ts";
 export interface FlightEnv {
 	FLIGHT_DB: D1Database;
 	FLIGHT_LIMIT: RateLimit;
+	/** The media library's files. */
+	MEDIA: R2Bucket;
 }
 
 /** The longest body either address reads, in characters. */
@@ -28,6 +32,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	const { pathname, origin } = new URL(request.url);
 	const site = /^\/([a-z][a-z0-9-]{0,39})\/flight\.js$/.exec(pathname);
 	if (site) return serveScript(env.FLIGHT_DB, site[1], origin);
+	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/count") return answer(request, env, onCount);
 	return null;
@@ -94,6 +99,16 @@ async function tooMany(request: Request, env: FlightEnv, what: string): Promise<
 	const day = new Date().toISOString().slice(0, 10);
 	const sender = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${secret}.${day}.${shorten(address)}`)));
 	return !(await env.FLIGHT_LIMIT.limit({ key: `${what}:${sender}` })).success;
+}
+
+/** Only pictures, by the ID they were uploaded with. An upload never changes, so browsers keep it. */
+async function serveImage(bucket: R2Bucket, key: string): Promise<Response> {
+	const type = IMAGE_TYPES[IMAGE_KEY.exec(key)?.[1].toLowerCase() ?? ""];
+	const file = type ? await bucket.get(key) : null;
+	if (!file) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+	return new Response(file.body, {
+		headers: { "Content-Type": type, "Content-Length": String(file.size), "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin" },
+	});
 }
 
 interface PlacementRow {

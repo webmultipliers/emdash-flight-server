@@ -1,6 +1,6 @@
 /**
  * Flight's script: finds a site's placements, asks what each shows, and draws
- * it as text. It decides nothing, and is never told what else could have run.
+ * it: words as text, and pictures from the server. It decides nothing, and is never told what else could have run.
  * It sets no cookies and stores nothing on the reader's device.
  *
  * Served as /<site>/flight.js with the site's own settings written in.
@@ -23,8 +23,14 @@
 
 	const STYLE = `
 		:host { display: block; font: var(--flight-font, inherit); color: var(--flight-color, inherit); }
-		p { margin: 0; padding: var(--flight-padding, 0.75em 1em); border: var(--flight-border, 1px solid currentColor); background: var(--flight-background, transparent); line-height: 1.5; }
+		.box { padding: var(--flight-padding, 0.75em 1em); border: var(--flight-border, 1px solid currentColor); background: var(--flight-background, transparent); line-height: 1.5; }
 		.label { display: block; font-size: 0.8em; color: var(--flight-label-color, inherit); }
+		.ad { display: flex; flex-wrap: wrap; gap: 0.75em 1em; margin-top: 0.25em; }
+		.picture { flex: 1 1 10em; max-width: var(--flight-image-width, 20em); }
+		.picture img { display: block; width: 100%; height: auto; aspect-ratio: 1.91; object-fit: cover; }
+		.words { flex: 2 1 12em; min-width: 0; }
+		.words > * { display: block; }
+		.icon { width: 1.25em; height: 1.25em; margin-right: 0.4em; object-fit: cover; vertical-align: middle; }
 		a { color: var(--flight-link-color, inherit); }
 	`;
 
@@ -147,8 +153,48 @@
 		return element;
 	}
 
-	/** Draw a text ad: the label first, every word as text, in styles of its own. */
-	function draw( element, { token, fields } ) {
+	/** A picture from the server. One that can't be loaded leaves the words. */
+	function picture( key, alt, onError ) {
+		const image = document.createElement( 'img' );
+		image.alt = alt;
+		image.decoding = 'async';
+		image.referrerPolicy = 'no-referrer';
+		image.addEventListener( 'error', onError ?? ( () => image.remove() ) );
+		image.src = config.server + '/v1/image/' + encodeURIComponent( key );
+		return image;
+	}
+
+	/** A message's one line: who, what and the link. */
+	function textAd( { sponsored, desc }, link ) {
+		const line = document.createDocumentFragment();
+		line.append( make( 'strong', sponsored ), ' ', make( 'span', desc ), ' ', link );
+		return line;
+	}
+
+	/** The picture beside the words, or above them where there is no room. */
+	function imageAd( { sponsored, title, desc, img, alt, icon }, link ) {
+		const ad = make( 'div', '', 'ad' );
+		// The picture goes where the link does. The keyboard stops only at the link.
+		const frame = link.cloneNode();
+		frame.className = 'picture';
+		frame.tabIndex = -1;
+		frame.append( picture( img, alt, () => frame.remove() ) );
+		const by = make( 'span', sponsored );
+		if ( icon ) {
+			const mark = picture( icon, '' );
+			mark.className = 'icon';
+			by.prepend( mark );
+		}
+		const words = make( 'div', '', 'words' );
+		words.append( by, make( 'strong', title ), ...( desc ? [ make( 'span', desc ) ] : [] ), link );
+		ad.append( frame, words );
+		return ad;
+	}
+
+	const DRAWN = { text: textAd, image: imageAd };
+
+	/** Draw a message: the label first, every word as text, in styles of its own. */
+	function draw( element, { token, format, fields } ) {
 		const message = document.createElement( 'flight-message' );
 		message.setAttribute( 'role', 'group' );
 		message.setAttribute( 'aria-label', config.label );
@@ -165,14 +211,16 @@
 		const link = make( 'a', fields.ctatext );
 		link.href = fields.url;
 		link.rel = 'sponsored nofollow noopener';
-		const line = document.createElement( 'p' );
-		line.append( make( 'span', config.label, 'label' ), make( 'strong', fields.sponsored ), ' ', make( 'span', fields.desc ), ' ', link );
-		root.append( line );
+		const box = make( 'div', '', 'box' );
+		box.append( make( 'span', config.label, 'label' ), DRAWN[ format ]( fields, link ) );
+		root.append( box );
 
 		const showing = { token, message, events: new Set(), due: 0, unwatch() {} };
-		// A click, the keyboard, or the middle button.
-		link.addEventListener( 'click', () => count( showing, 'click' ) );
-		link.addEventListener( 'auxclick', ( event ) => event.button === 1 && count( showing, 'click' ) );
+		// A click, the keyboard, or the middle button, on the words or the picture.
+		for ( const one of root.querySelectorAll( 'a' ) ) {
+			one.addEventListener( 'click', () => count( showing, 'click' ) );
+			one.addEventListener( 'auxclick', ( event ) => event.button === 1 && count( showing, 'click' ) );
+		}
 
 		element.append( message );
 		element.hidden = false;
@@ -201,7 +249,7 @@
 				return;
 			}
 			takeDown( element );
-			if ( one?.format === 'text' && /^https?:\/\//i.test( one.fields.url ) ) {
+			if ( one?.token && Object.hasOwn( DRAWN, one.format ) && /^https?:\/\//i.test( one.fields.url ) ) {
 				draw( element, one ).due = due;
 			} else {
 				element.hidden = true;

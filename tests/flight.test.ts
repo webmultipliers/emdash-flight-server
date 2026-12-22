@@ -4,7 +4,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { read as readCount } from "../src/flight/count.ts";
-import { creativeProblems, isWebAddress, type TextAd } from "../src/flight/creative.ts";
+import { creativeProblems, isWebAddress, type Ad } from "../src/flight/creative.ts";
 import { read as readDecide } from "../src/flight/decide.ts";
 import { type Candidate, draw, explain, pick } from "../src/flight/engine.ts";
 import { MOST_KEYS, readKeys, readPages, ruledOut, type Rules } from "../src/flight/pages.ts";
@@ -153,7 +153,7 @@ test("days follow the site's clock", () => {
 });
 
 test("a message's problems are named", () => {
-	const good = { sponsored: "Northwind", desc: "Managed hosting.", ctatext: "Try it", url: "https://northwind.example/" };
+	const good: Ad = { format: "text", sponsored: "Northwind", title: "", desc: "Managed hosting.", ctatext: "Try it", url: "https://northwind.example/", img: "", alt: "", icon: "" };
 	assert.deepEqual(creativeProblems(good), []);
 	assert.equal(creativeProblems({ ...good, desc: "x".repeat(141), url: "javascript:alert(1)" }).length, 2);
 	assert.equal(isWebAddress("https://user:pass@example.com/"), false);
@@ -177,6 +177,6 @@ test("the proof's records are added once, around any made by hand", () => {
 	for (const table of ["sponsors", "creatives", "orders", "changes"]) {
 		assert.equal(db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n, 1, table);
 	}
-	const ad = db.prepare("SELECT sponsored, desc, ctatext, url FROM creatives").get() as unknown as TextAd;
+	const ad = db.prepare("SELECT sponsored, desc, ctatext, url FROM creatives").get() as unknown as Ad;
 	assert.deepEqual(creativeProblems(ad), []);
 });

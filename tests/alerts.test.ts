@@ -1,0 +1,98 @@
+/** Emails to the administrators: when one is sent, and what happens when it can't be. */
+
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+
+import { alertError, alerting, due, type Mailer, sendAlerts } from "../src/flight/alerts.ts";
+import { ask } from "../src/flight/requests.ts";
+import { load } from "../src/flight/store.ts";
+import { add, d1, NOW, setUp } from "./helpers.ts";
+
+async function office() {
+	const records = await setUp();
+	const { db, sqlite } = records;
+	const people = new DatabaseSync(":memory:");
+	people.exec(`CREATE TABLE users (email TEXT, role INTEGER, disabled INTEGER, created_at TEXT);
+		INSERT INTO users VALUES ('ada@example.com', 50, 0, '1'), ('ben@example.com', 50, 0, '2'), ('gone@example.com', 50, 1, '0'), ('editor@example.com', 40, 0, '0')`);
+	const sent: Parameters<Mailer["send"]>[0][] = [];
+	let [on, broken] = [true, false];
+	const mailer: Mailer = {
+		isAvailable: () => on,
+		send: async (message) => {
+			if (broken) throw new Error("Domain not onboarded");
+			sent.push(message);
+		},
+	};
+	const alert = (subject: string, now = NOW) => db.batch([db.prepare("INSERT INTO meta (key, value) VALUES (?, '')").bind(`${subject}${now}`), alerting(db, { subject, text: `About ${subject}` }, now)]);
+	const waiting = () => sqlite.prepare("SELECT COUNT(*) AS n FROM alerts").get()?.n;
+	return { ...records, sent, alert, waiting, send: (now: number) => sendAlerts(db, d1(people), mailer, now), turn: (is: boolean) => (on = is), fail: (is: boolean) => (broken = is) };
+}
+
+test("a kept request emails every administrator once, with nothing its sender could make a link of", async () => {
+	const { db, placement, sent, send } = await office();
+	await add(db, "packages", { name: "Top for a week", placements: [String(placement)], days: 7 });
+	const { sites, packages } = await load(db);
+	const answers = { package: "1", starts: "2027-01-12", sponsored: "Contoso", website: "https://bad.example/", email: "x@bad.example", desc: "Go to bad.example", ctatext: "Go", url: "https://bad.example/", note: "bad.example" };
+	const form = "a".repeat(32);
+	await ask(db, sites[0], packages[0], answers, form, "one", "https://ads.example", NOW);
+	await ask(db, sites[0], packages[0], answers, form, "one", "https://ads.example", NOW);
+	assert.equal(await due(db, NOW), true);
+	await Promise.all([send(NOW), send(NOW)]);
+	await send(NOW + 9999);
+	assert.equal(sent.length, 1);
+	assert.deepEqual([sent[0].to, sent[0].cc, sent[0].subject], ["ada@example.com", ["ben@example.com"], "Contoso wants to sponsor Shop"]);
+	assert.ok(sent[0].text.includes("https://ads.example/_emdash/admin/plugins/flight/requests"));
+	assert.equal(sent[0].text.includes("bad.example"), false);
+	assert.equal(await due(db, NOW + 9999), false);
+});
+
+test("a request that isn't kept sends nothing", async () => {
+	const { db, placement, waiting } = await office();
+	await add(db, "packages", { name: "Top", placements: [String(placement)], days: 7 });
+	const { sites, packages } = await load(db);
+	const answers = { package: "1", starts: "2027-01-12", sponsored: "Contoso", website: "", email: "", desc: "", ctatext: "", url: "", note: "" };
+	for (let n = 0; n < 12; n++) await ask(db, sites[0], packages[0], answers, n.toString(16).padStart(32, "a"), "one", "https://ads.example", NOW);
+	assert.equal(waiting(), 10);
+});
+
+test("several at once are one email", async () => {
+	const { sent, alert, send } = await office();
+	for (const subject of ["One", "Two", "Three"]) await alert(subject);
+	await send(NOW);
+	assert.equal(sent.length, 1);
+	assert.match(sent[0].subject, /^3 things/);
+	assert.ok(["One", "Two", "Three"].every((one) => sent[0].text.includes(`About ${one}`)));
+});
+
+test("what can't be sent says why, is tried again less and less often, and goes after two days", async () => {
+	const { db, sent, alert, send, fail, waiting } = await office();
+	fail(true);
+	await alert("One");
+	await send(NOW);
+	assert.equal(await alertError(db), "Domain not onboarded");
+	assert.deepEqual([await due(db, NOW + 299), await due(db, NOW + 300)], [false, true]);
+	await send(NOW + 300);
+	assert.deepEqual([await due(db, NOW + 899), await due(db, NOW + 900)], [false, true]);
+	fail(false);
+	await send(NOW + 900);
+	assert.deepEqual([sent.length, waiting(), await alertError(db)], [1, 0, ""]);
+
+	fail(true);
+	await alert("Two");
+	await send(NOW);
+	await send(NOW + 2 * 86400 + 1);
+	assert.equal(waiting(), 0);
+});
+
+test("without a mail service alerts wait, and old ones aren't sent when there is one", async () => {
+	const { sent, alert, send, turn, waiting } = await office();
+	turn(false);
+	await alert("Old");
+	await alert("New", NOW + 86400 * 2);
+	await send(NOW + 60);
+	assert.equal(waiting(), 2);
+	turn(true);
+	await send(NOW + 86400 * 2 + 60);
+	assert.deepEqual(sent.map((one) => one.subject), ["New"]);
+});

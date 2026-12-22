@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import type { BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server";
 import { definePlugin } from "emdash";
 
+import { alertError } from "./alerts.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
@@ -140,6 +141,7 @@ export function createPlugin() {
 	return definePlugin({
 		id: "flight",
 		version: VERSION,
+		capabilities: ["email:send"],
 		admin: { pages: PAGES.map(({ view, label, icon }) => ({ path: `/${view}`, label, icon })), widgets: [{ id: "overview", title: "Flight", size: "full" }] },
 		mcp: { tools: Object.fromEntries(Object.entries(TOOLS).map(([name, { description, input, destructive }]) => [name, { description, input, destructive, route: `tools/${name}` }])) },
 		routes: {
@@ -171,10 +173,11 @@ export function createPlugin() {
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
+					const emails = view === "requests" ? { on: ctx.email !== undefined, error: await alertError(db) } : undefined;
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const newer = view === "overview" ? await newerVersion(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
-					return { blocks: screen(place, all, { changes, days: counted, images: pictures, report: shown, tested, preview: token, newer }, new URL(ctx.request.url).origin, now), toast };
+					return { blocks: screen(place, all, { changes, days: counted, images: pictures, report: shown, tested, preview: token, newer, emails }, new URL(ctx.request.url).origin, now), toast };
 				},
 			},
 		},

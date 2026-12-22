@@ -60,6 +60,8 @@ export interface Details {
 	report?: Report;
 	/** On the screen that tests a request. Null when there is no placement to test. */
 	tested?: Tested | null;
+	/** On the Requests screen: whether emails can be sent, and why the latest wasn't. */
+	emails?: { on: boolean; error: string };
 	/** The creative's preview token, while its link works. */
 	preview?: string;
 	/** The version there is, on the Overview, when it is newer than this one. */
@@ -233,7 +235,7 @@ function requestTable(requests: SponsorRequest[], all: Records): Block {
 const sponsorAddress = (site: Records["sites"][number], server: string): string => `${server}/${site.key}/sponsor`;
 
 /** What sponsors asked for, or one request and the two answers to it. */
-function requests(id: Place["id"], all: Records, changes: Change[], given: Record<string, string>, server: string): Block[] {
+function requests(id: Place["id"], all: Records, { changes, emails }: Details, given: Record<string, string>, server: string): Block[] {
 	const one = all.requests.find((each) => each.id === id);
 	const site = all.sites.find((each) => each.id === one?.site_id);
 	if (!one || !site) {
@@ -241,6 +243,8 @@ function requests(id: Place["id"], all: Records, changes: Change[], given: Recor
 		return [
 			{ type: "header", text: "Requests" },
 			{ type: "context", text: open.length > 0 ? `Sponsors ask here: ${open.map((each) => sponsorAddress(each, server)).join(", ")}` : "No site has a page for sponsors yet. Add a package, then turn the page on in the site’s own screen." },
+			...(emails?.error ? [{ type: "banner", variant: "alert", title: "An email about a request couldn’t be sent", description: `Flight tries again for two days. The mail service said: ${emails.error}` } as Block] : []),
+			{ type: "context", text: emails?.on ? "New requests are emailed to every administrator." : "New requests aren’t emailed yet, so look here. The README says how to turn emails on." },
 			requestTable(all.requests, all),
 		];
 	}
@@ -879,7 +883,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	}
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "claude") return connecting(server);
-	if (view === "requests") return requests(id, all, details.changes, given, server);
+	if (view === "requests") return requests(id, all, details, given, server);
 	if (view === "reports") return details.report ? reports(all, details.report, server) : [];
 	if (id === "new") {
 		return [

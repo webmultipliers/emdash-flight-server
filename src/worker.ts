@@ -1,5 +1,6 @@
 import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
+import { due, sendAlerts } from "./flight/alerts.ts";
 import { purge } from "./flight/count.ts";
 import { handleFlight, type FlightEnv } from "./flight/router.ts";
 import { checkForUpdate } from "./flight/updates.ts";
@@ -33,6 +34,15 @@ export default class extends EmDashWorker {
 		if (time.getUTCHours() === 9 && time.getUTCMinutes() === 30) {
 			this.ctx.waitUntil(checkForUpdate(db).catch((error) => console.warn("Couldn't look for a newer version.", error)));
 		}
+		this.ctx.waitUntil(this.alert(Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Alerts failed:", error)));
 		return super.scheduled(controller);
+	}
+
+	/** Email what waits for the administrators. EmDash is started only when something does. */
+	private async alert(now: number): Promise<void> {
+		const { FLIGHT_DB: db, DB: users } = this.env as FlightEnv & Required<SetupEnv>;
+		if (!(await due(db, now))) return;
+		const { withEmDashRuntime } = await import("emdash/middleware");
+		await withEmDashRuntime(async ({ email }) => email && sendAlerts(db, users, email, now));
 	}
 }

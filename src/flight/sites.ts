@@ -1,5 +1,7 @@
 /** Sites: who is asking, and whether their domain may. */
 
+import type { Page } from "./pages.ts";
+
 export interface Site {
 	id: number;
 	key: string;
@@ -8,14 +10,16 @@ export interface Site {
 	time_zone: string;
 	label: string;
 	enabled: boolean;
+	/** The pages its flights can be for. */
+	pages: Page[];
 }
 
-export type SiteRow = Omit<Site, "domains" | "enabled"> & { domains: string; enabled: number };
+export type SiteRow = Omit<Site, "domains" | "enabled" | "pages"> & { domains: string; enabled: number; pages: string };
 
 export const KEY = /^[a-z][a-z0-9-]{0,39}$/;
 
 export function toSite(row: SiteRow): Site {
-	return { ...row, domains: JSON.parse(row.domains) as string[], enabled: row.enabled === 1 };
+	return { ...row, domains: JSON.parse(row.domains) as string[], enabled: row.enabled === 1, pages: JSON.parse(row.pages) as Page[] };
 }
 
 /**

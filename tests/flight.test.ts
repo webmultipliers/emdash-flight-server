@@ -7,6 +7,7 @@ import { read as readCount } from "../src/flight/count.ts";
 import { creativeProblems, isWebAddress, type TextAd } from "../src/flight/creative.ts";
 import { read as readDecide } from "../src/flight/decide.ts";
 import { type Candidate, draw, explain, pick } from "../src/flight/engine.ts";
+import { MOST_KEYS, readKeys, readPages, ruledOut, type Rules } from "../src/flight/pages.ts";
 import { MIGRATIONS } from "../src/flight/schema.ts";
 import { shorten } from "../src/flight/sender.ts";
 import { allows, type Site } from "../src/flight/sites.ts";
@@ -14,50 +15,85 @@ import { dayIn, isDay, leftToday } from "../src/flight/time.ts";
 import { issue, open } from "../src/flight/tokens.ts";
 import { TRIAL } from "../src/flight/trial.ts";
 
-const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({ id, creative: 100 + id, tier: "paid", share: 1, starts: "2027-01-01", ends: "", problems: [], ...more });
+const ANYWHERE: Rules = { pages: [], except: [], devices: [] };
+const VISIT = { keys: ["category:hosting"], device: "phone" };
+const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({ id, creative: 100 + id, tier: "paid", share: 1, starts: "2027-01-01", ends: "", rules: ANYWHERE, problems: [], ...more });
 
 /**
- * The plugin's own cases (freewp-flight, tests/fixtures/explain.json). Those
- * about targets, page rules, devices or goals wait for Release 1.
+ * The plugin's own cases (freewp-flight, tests/fixtures/explain.json). A
+ * target is a page rule here, so its reasons have the rules' names. Cases with
+ * hours or goals wait until those are here.
  */
 interface PluginCase {
 	name: string;
 	target?: string;
 	shown: number[];
 	out?: unknown;
-	visit?: unknown;
-	flights: { id: number; zone: string; target: string; from: number; to: number; tier: string; weight: number; creative: number; rules?: unknown }[];
+	visit?: { pages: string[]; device: string };
+	flights: { id: number; zone: string; target: string; from: number; to: number; tier: string; weight: number; creative: number; rules?: { on: string[]; except: string[]; devices: string[]; days: number[]; opens: string; closes: string } }[];
 	expect: { reasons: Record<string, string>; pool: number[] };
 }
-const plugin = JSON.parse(readFileSync(new URL("./fixtures/explain.json", import.meta.url), "utf8")) as { zone: string; now: number; cases: PluginCase[] };
-const portable = plugin.cases.filter((one) => !one.out && !one.visit && new Set(one.flights.map((each) => each.target)).size === 1 && one.flights.every((each) => !each.rules));
+const plugin = JSON.parse(readFileSync(new URL("./fixtures/explain.json", import.meta.url), "utf8")) as { zone: string; target: string; now: number; cases: PluginCase[] };
+const portable = plugin.cases.filter((one) => !one.out);
+const RENAMED: Record<string, string> = { target: "page", "any-target": "any-page" };
+const rulesOf = (each: PluginCase["flights"][number]): Rules => ({
+	pages: [...(each.rules?.on ?? []), ...(each.target === "any" ? [] : [`term:${each.target}`])],
+	except: each.rules?.except ?? [],
+	devices: each.rules?.devices ?? [],
+});
+const hourly = (each: PluginCase["flights"][number]) => Boolean(each.rules && (each.rules.days.length > 0 || each.rules.opens || each.rules.closes));
 
 test("some of the plugin's cases apply", () => assert.ok(portable.length > 0));
 
 for (const one of portable) {
 	test(`plugin case: ${one.name}`, () => {
 		const day = (time: number) => new Date(time * 1000).toISOString().slice(0, 10);
-		// The cases end a flight by the second. Here a flight ends with its day, so one over by now ended the day before.
+		// The cases end a flight by the second. Here a flight ends with its day, so one over by now ended the day before, and one yet to start starts the day after.
+		const firstDay = (from: number) => day(from > plugin.now ? from + 86400 : from);
 		const lastDay = (to: number) => (to === 0 ? "" : day(to < plugin.now ? to - 86400 : to));
 		const flights = one.flights
-			.filter((each) => each.zone === plugin.zone)
-			.map((each) => flight(each.id, { creative: each.creative, tier: each.tier, share: each.weight, starts: day(each.from), ends: lastDay(each.to) }));
-		const { reasons, pool } = explain(flights, day(plugin.now), one.shown);
-		assert.deepEqual(pool.map((each) => each.id), one.expect.pool);
-		for (const each of flights) assert.equal(reasons.get(each.id), one.expect.reasons[each.id]);
+			.filter((each) => each.zone === plugin.zone && !hourly(each))
+			.map((each) => flight(each.id, { creative: each.creative, tier: each.tier, share: each.weight, starts: firstDay(each.from), ends: lastDay(each.to), rules: rulesOf(each) }));
+		const target = one.target ?? plugin.target;
+		const visit = { keys: [...(one.visit?.pages ?? []), `term:${target}`], device: one.visit?.device ?? "" };
+		const { reasons, pool } = explain(flights, day(plugin.now), visit, one.shown);
+		assert.deepEqual(pool.map((each) => each.id), one.expect.pool.filter((id) => flights.some((each) => each.id === id)));
+		for (const each of flights) {
+			const reason = one.expect.reasons[each.id];
+			assert.equal(reasons.get(each.id), RENAMED[reason] ?? reason);
+		}
 	});
 }
 
 test("dates include their first and last day", () => {
 	const flights = [flight(1, { starts: "2027-01-05", ends: "2027-01-05" }), flight(2, { starts: "2027-01-06" }), flight(3, { ends: "2027-01-04" })];
-	const { reasons, pool } = explain(flights, "2027-01-05");
+	const { reasons, pool } = explain(flights, "2027-01-05", VISIT);
 	assert.deepEqual(pool.map((one) => one.id), [1]);
 	assert.equal(reasons.get(2), "not-started");
 	assert.equal(reasons.get(3), "ended");
 });
 
 test("a flight with a problem never runs", () => {
-	assert.equal(explain([flight(1, { problems: ["No link."] })], "2027-01-05").pool.length, 0);
+	assert.equal(explain([flight(1, { problems: ["No link."] })], "2027-01-05", VISIT).pool.length, 0);
+});
+
+test("page and device rules, with exceptions first", () => {
+	const out = (rules: Partial<Rules>, visit = VISIT) => ruledOut({ ...ANYWHERE, ...rules }, visit);
+	assert.equal(out({}), null);
+	assert.equal(out({ pages: ["category:hosting"], devices: ["phone"] }), null);
+	assert.equal(out({ pages: ["category:email"] }), "page");
+	assert.equal(out({ pages: ["category:hosting"], except: ["category:hosting"] }), "except");
+	assert.equal(out({ devices: ["desktop"] }), "device");
+	// A page that says nothing, as every page of a site that prints no keys.
+	const silent = { keys: [], device: "" };
+	assert.deepEqual([out({}, silent), out({ pages: ["category:hosting"] }, silent), out({ except: ["category:email"] }, silent), out({ devices: ["phone"] }, silent)], [null, "page", "except", "device"]);
+});
+
+test("page keys are read or left out", () => {
+	assert.deepEqual(readKeys(["category:hosting", 4, "Category:x", "a b:c", "type:category"]), ["category:hosting", "type:category"]);
+	assert.equal(readKeys(Array(60).fill("a:b")).length, MOST_KEYS);
+	assert.deepEqual(readPages("category:hosting  Web Hosting\n\n page:home"), { pages: [{ key: "category:hosting", name: "Web Hosting" }, { key: "page:home", name: "page:home" }], bad: null });
+	assert.equal(readPages("Hosting").bad, "Hosting");
 });
 
 test("a draw follows the shares", () => {
@@ -84,7 +120,13 @@ test("a click was seen, and unreadable messages are refused", () => {
 });
 
 test("a question is read or refused", () => {
-	assert.deepEqual(readDecide({ v: 1, site: "freewp", placements: [{ id: "home-list" }], shown: ["a", 1] }), { site: "freewp", placements: [{ id: "home-list", token: "" }], shown: ["a"] });
+	assert.deepEqual(readDecide({ v: 1, site: "freewp", placements: [{ id: "home-list" }], shown: ["a", 1] }), { site: "freewp", placements: [{ id: "home-list", token: "", keys: [] }], device: "", shown: ["a"] });
+	assert.deepEqual(readDecide({ v: 1, site: "freewp", keys: ["category:hosting", "<b>"], device: "phone", placements: [{ id: "a" }, { id: "b", keys: ["category:email"] }, { id: "c", keys: [] }] }), {
+		site: "freewp",
+		placements: [{ id: "a", token: "", keys: ["category:hosting"] }, { id: "b", token: "", keys: ["category:email"] }, { id: "c", token: "", keys: [] }],
+		device: "phone",
+		shown: [],
+	});
 	for (const bad of [null, { v: 1, site: "freewp", placements: [] }, { v: 1, site: "Free WP", placements: [{ id: "a" }] }, { v: 1, site: "freewp", placements: Array(21).fill({ id: "a" }) }]) assert.equal(readDecide(bad), null);
 });
 

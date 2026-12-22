@@ -8,6 +8,7 @@
 import { creativeProblems, type TextAd } from "./creative.ts";
 import { type Candidate, draw, explain, outBy, pick } from "./engine.ts";
 import { kindFits } from "./orders.ts";
+import { DEVICES, parts, readKeys, type Visit } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, leftToday } from "./time.ts";
@@ -19,7 +20,9 @@ const ASK_AGAIN = 300;
 
 interface Question {
 	site: string;
-	placements: { id: string; token: string }[];
+	/** Each with the keys of the page it is on, or its own when it has some. */
+	placements: { id: string; token: string; keys: string[] }[];
+	device: string;
 	shown: string[];
 }
 
@@ -35,18 +38,19 @@ export interface Decision {
 /** What the script asked, or null when it can't be read. Pure. */
 export function read(body: unknown): Question | null {
 	if (typeof body !== "object" || body === null) return null;
-	const { v, site, placements, shown = [] } = body as Record<string, unknown>;
+	const { v, site, keys, device, placements, shown = [] } = body as Record<string, unknown>;
 	if (v !== 1 || typeof site !== "string" || !KEY.test(site)) return null;
 	if (!Array.isArray(placements) || placements.length === 0 || placements.length > MOST_PLACEMENTS || !Array.isArray(shown)) return null;
 
+	const page = readKeys(keys);
 	const asked: Question["placements"] = [];
 	for (const one of placements as unknown[]) {
 		if (typeof one !== "object" || one === null) return null;
-		const { id, token = "" } = one as Record<string, unknown>;
+		const { id, token = "", keys: own } = one as Record<string, unknown>;
 		if (typeof id !== "string" || !KEY.test(id) || typeof token !== "string") return null;
-		asked.push({ id, token });
+		asked.push({ id, token, keys: own === undefined ? page : readKeys(own) });
 	}
-	return { site, placements: asked, shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN) };
+	return { site, placements: asked, device: typeof device === "string" && device in DEVICES ? device : "", shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN) };
 }
 
 interface FlightRow extends TextAd {
@@ -60,6 +64,9 @@ interface FlightRow extends TextAd {
 	share: number;
 	starts: string;
 	ends: string;
+	pages: string;
+	except_pages: string;
+	devices: string;
 }
 
 /**
@@ -69,7 +76,7 @@ interface FlightRow extends TextAd {
  * says the same in words: change both.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, p.id AS placement, p.key AS placement_key, f.tier, o.kind, f.share,
+	SELECT f.id, p.id AS placement, p.key AS placement_key, f.tier, o.kind, f.share, f.pages, f.except_pages, f.devices,
 		MAX(f.starts, o.starts) AS starts,
 		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
 		c.id AS creative, c.format, c.sponsored, c.desc, c.ctatext, c.url
@@ -99,9 +106,11 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 	const today = dayIn(now, site.time_zone);
 	const rows = (flights.results as FlightRow[]).map((flight) => ({
 		...flight,
+		rules: { pages: parts(flight.pages), except: parts(flight.except_pages), devices: parts(flight.devices) },
 		problems: kindFits(flight.tier, flight.kind) ? creativeProblems(flight) : ["Its order is the wrong kind for its tier."],
 	}));
 	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
+	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device });
 	let again = ASK_AGAIN;
 	// A message whose last day is today is asked about again as the day ends.
 	const until = (flight: Candidate) => {
@@ -116,7 +125,7 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 	for (const [index, one] of asked.placements.entries()) {
 		const showing = one.token === "" ? null : await open(one.token, secret);
 		const flight = showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.creative === showing.creative && each.placement === showing.placement);
-		if (flight && !outBy(flight, today)) {
+		if (flight && !outBy(flight, today, visit(one))) {
 			answers[index] = { keep: true };
 			shown.push(flight.creative);
 			until(flight);
@@ -125,7 +134,7 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 
 	for (const [index, one] of asked.placements.entries()) {
 		if (answers[index]) continue;
-		const winner = pick(explain(inPlacement(one.id), today, shown).pool, random) as (typeof rows)[number] | null;
+		const winner = pick(explain(inPlacement(one.id), today, visit(one), shown).pool, random) as (typeof rows)[number] | null;
 		if (!winner) {
 			answers[index] = { keep: false };
 			continue;

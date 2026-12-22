@@ -13,6 +13,7 @@ import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server"
 import { creativeProblems, LIMITS } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "./orders.ts";
+import { DEVICES, type Page, parts, writePages } from "./pages.ts";
 import type { Change, Creative, Day, Flight, ONE, Order, Placement, Records, Standing, Table } from "./store.ts";
 import { standing } from "./store.ts";
 import { dayIn } from "./time.ts";
@@ -64,6 +65,29 @@ function money(order: Order): string {
 	return order.amount === null ? "" : `${fromUnits(order.amount, order.currency)} ${order.currency}`;
 }
 
+/** Every page a flight can be for. With more than one site that has some, each says whose it is. */
+function pageNames(all: Records): Map<string, string> {
+	const sites = all.sites.filter((site) => site.pages.length > 0);
+	const names = new Map<string, string>();
+	for (const site of sites) {
+		for (const { key, name } of site.pages as Page[]) if (!names.has(key)) names.set(key, sites.length > 1 ? `${site.name}: ${name}` : name);
+	}
+	return names;
+}
+
+/** Where a flight shows within its placement, in a few words. */
+function where(flight: Flight, all: Records): string {
+	const names = pageNames(all);
+	const said = (stored: string) => {
+		const keys = parts(stored);
+		return keys.length > 3 ? `${keys.length} pages` : keys.map((key) => names.get(key) ?? key).join(", ");
+	};
+	const pages = flight.pages === "" ? "Every page" : said(flight.pages);
+	const except = flight.except_pages === "" ? "" : ` except ${said(flight.except_pages)}`;
+	const devices = flight.devices === "" ? "" : `, ${parts(flight.devices).map((one) => DEVICES[one].toLowerCase()).join(" and ")} only`;
+	return pages + except + devices;
+}
+
 const NUMBERS = [
 	{ key: "served", label: "Served", format: "number" as const },
 	{ key: "seen", label: "Seen", format: "number" as const },
@@ -86,7 +110,7 @@ type Stood = Flight & Standing;
 function flightTable(flights: Stood[], all: Records, empty: string): Block {
 	const name = named(all);
 	return table(
-		[OPEN, { key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, { key: "state", label: "Now", format: "badge" }, { key: "tier", label: "Tier" }, { key: "dates", label: "Dates" }, ...NUMBERS, { key: "problems", label: "Problems" }],
+		[OPEN, { key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, { key: "state", label: "Now", format: "badge" }, { key: "tier", label: "Tier" }, { key: "where", label: "Pages" }, { key: "dates", label: "Dates" }, ...NUMBERS, { key: "problems", label: "Problems" }],
 		flights.map((one) => {
 			const order = all.orders.find((each) => each.id === one.order_id);
 			const placement = all.placements.find((each) => each.id === one.placement_id);
@@ -96,6 +120,7 @@ function flightTable(flights: Stood[], all: Records, empty: string): Block {
 				placement: placement ? name.placement(placement) : "",
 				state: one.state,
 				tier: TIER_NAMES[one.tier] ?? one.tier,
+				where: where(one, all),
 				dates: when(one.starts, one.ends),
 				served: one.served,
 				seen: one.seen,
@@ -244,6 +269,8 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 				date("starts", "First day", order?.starts ?? today),
 				date("ends", "Last day (leave empty for no end)", order?.ends ?? ""),
 				toggle("On", "Turn it off to stop this one flight. To stop them all, pause the order."),
+				// A flight there already has them in a form of their own, below this one.
+				...(record ? [] : ruleFields(all)),
 			];
 		}
 		case "placements":
@@ -263,10 +290,27 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 				{ type: "text_input", action_id: "domains", label: "Domains, separated by commas", placeholder: "example.com, www.example.com", initial_value: site?.domains.join(", ") ?? "" },
 				input("time_zone", "Time zone", { or: "America/New_York" }),
 				input("label", "Label over every message", { or: "Sponsored" }),
+				{ type: "text_input", action_id: "pages", label: "Pages its flights can be for: a key and a name on each line", placeholder: "category:hosting Hosting", multiline: true, initial_value: writePages((site?.pages ?? []) as Page[]) },
 				toggle("On", "Off shows nothing on the whole site."),
 			];
 		}
 	}
+}
+
+/** Which pages and devices a flight is for. A page that was chosen stays on the list after its site stops naming it. */
+function ruleFields(all: Records, flight?: Flight): FormField[] {
+	const names = pageNames(all);
+	const [pages, except, devices] = [flight?.pages, flight?.except_pages, flight?.devices].map((stored) => parts(stored ?? ""));
+	for (const key of [...pages, ...except]) if (!names.has(key)) names.set(key, `${key} (no longer on the site’s list)`);
+	const choices = options(Object.fromEntries(names));
+	const lists: FormField[] = [
+		{ type: "checkbox", action_id: "pages", label: "Only on these pages (none ticked is every page)", options: choices, initial_value: pages },
+		{ type: "checkbox", action_id: "except_pages", label: "Never on these pages", options: choices, initial_value: except },
+	];
+	return [
+		{ type: "checkbox", action_id: "devices", label: "Only on these devices (none ticked is every device)", options: options(DEVICES), initial_value: devices },
+		...(choices.length > 0 ? lists : []),
+	];
 }
 
 /** What belongs with a record, under its form. */
@@ -308,12 +352,21 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			return [
 				{ type: "section", text: "Put this script on every page of the site that shows a message:" },
 				{ type: "code", language: "jsonc", code: `<script async src="${server}/${one?.key}/flight.js"></script>` },
+				{ type: "section", text: "Name each page in its head with the keys above, so flights can be for some pages only:" },
+				{ type: "code", language: "jsonc", code: '<meta name="flight-keys" content="type:category category:hosting">' },
 				{ type: "section", text: "Placements", accessory: go("Add a placement", { view: "placements", id: "new", given: { site_id: String(id) } }) },
 				placementTable(all.placements.filter((each) => each.site_id === id), all),
 			];
 		}
 		case "flights":
 			return [
+				{
+					type: "accordion",
+					label: `Pages and devices: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
+					block_id: `rules-${id}-${all.version}`,
+					default_open: false,
+					blocks: [{ type: "form", block_id: `rules-form-${id}-${all.version}`, fields: ruleFields(all, all.flights.find((one) => one.id === id)), submit: { label: "Save pages and devices", action_id: `save:flights:${id}` } }],
+				},
 				{ type: "section", text: "Day by day" },
 				table([{ key: "day", label: "Day" }, ...NUMBERS], details.days.map((one) => ({ ...one })), "Nothing counted yet."),
 			];

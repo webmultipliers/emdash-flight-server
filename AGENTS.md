@@ -33,7 +33,9 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`              |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/trial.ts`         | The first sites, placements and booking, added once by a migration                              |
+| `src/flight/freewp.ts`        | What the WordPress plugin held on freewp.com, brought over once by a migration                  |
 | `src/flight/engine.ts`        | The deciding rules, pure, and the only copy                                                     |
+| `src/flight/pages.ts`         | Page keys, and which pages and devices a flight is for                                          |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
 | `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
@@ -51,6 +53,7 @@ Rules that break things:
 - A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
 - `standing()` in `store.ts` says in words what `decide.ts` does. Change both; `tests/records.test.ts` holds them together.
 - A save refuses only what can't be stored or would break another record. Anything else is saved and named as a problem.
+- A page says what it is with keys in its head (`<meta name="flight-keys" content="type:category category:hosting">`), and one placement can have its own (`data-flight-keys`). They are stored in flights, so a site never renames one. The script sends the keys, never the address.
 - The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - `tests/fixtures/explain.json` is copied from the WordPress plugin (`webmultipliers/freewp-flight`). It keeps the two engines deciding alike: change both or neither.

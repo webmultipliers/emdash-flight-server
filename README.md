@@ -10,9 +10,9 @@ Sign in at `/_emdash/admin`. The menu lists:
 
 - **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
 - **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site.
-- **Flights**: one creative of an order in one placement, for some days.
+- **Flights**: one creative of an order in one placement, for some days, on every page or only some, and on every device or only some.
 - **Creatives** and **Sponsors**: the messages, and who they are for.
-- **Placements** and **Sites**: where messages can go. A site's page has the script to put on it.
+- **Placements** and **Sites**: where messages can go. A site's page has the script to put on it, and the list of pages its flights can be for.
 
 ## Local development
 

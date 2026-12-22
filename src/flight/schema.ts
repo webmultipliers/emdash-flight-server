@@ -8,6 +8,7 @@
  * same moment: start() lets the second one use what the first one did.
  */
 
+import { FREEWP } from "./freewp.ts";
 import { TRIAL } from "./trial.ts";
 
 export const MIGRATIONS: string[][] = [
@@ -120,6 +121,15 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE orders ADD COLUMN reference TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE flights ADD COLUMN enabled INTEGER NOT NULL DEFAULT 1",
 	],
+	// The pages a site's flights can be for, and which pages and devices each
+	// flight is for: comma-separated, and empty is no limit.
+	[
+		"ALTER TABLE sites ADD COLUMN pages TEXT NOT NULL DEFAULT '[]'",
+		"ALTER TABLE flights ADD COLUMN pages TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE flights ADD COLUMN except_pages TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE flights ADD COLUMN devices TEXT NOT NULL DEFAULT ''",
+	],
+	FREEWP,
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

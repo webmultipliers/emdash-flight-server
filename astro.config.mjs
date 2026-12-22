@@ -3,59 +3,36 @@ import { fileURLToPath } from "node:url";
 import cloudflare from "@astrojs/cloudflare";
 import react from "@astrojs/react";
 import { d1, r2 } from "@emdash-cms/cloudflare";
-import { defineConfig, fontProviders } from "astro/config";
+import { defineConfig } from "astro/config";
 import emdash from "emdash/astro";
-import { Features } from "lightningcss";
+
+import { PAGES } from "./src/flight/screens.ts";
 
 export default defineConfig({
 	output: "server",
 	adapter: cloudflare(),
-	image: {
-		layout: "constrained",
-		responsiveStyles: true,
-	},
-	vite: {
-		css: {
-			// Keep light-dark() native so the footer theme switcher works in
-			// production. For older browsers, Lightning CSS otherwise rewrites
-			// it into variables that follow only prefers-color-scheme, which the
-			// :root.light / :root.dark color-scheme rules in Base.astro can't
-			// reach. Browsers without light-dark() get the light fallback in
-			// tokens.css.
-			lightningcss: { exclude: Features.LightDark },
-		},
-	},
 	integrations: [
 		react(),
 		emdash({
 			database: d1({ binding: "DB", session: "auto", coalesce: true }),
 			storage: r2({ binding: "MEDIA" }),
+			toolbar: false,
+			admin: {
+				siteName: "FreeWP Flight",
+				// EmDash's own content features. This server has no content.
+				hiddenNavItems: ["calendar", "media", "comments", "menus", "redirects", "widgets", "sections", "bylines", "import"],
+			},
 			plugins: [
 				{
 					id: "flight",
 					displayName: "Flight",
-					version: "0.1.0",
+					version: "0.2.0",
 					entrypoint: fileURLToPath(new URL("./src/flight/plugin.ts", import.meta.url)),
-					adminPages: [{ path: "/bookings", label: "Bookings" }],
+					adminPages: PAGES.map(({ view, label, icon }) => ({ path: `/${view}`, label, icon })),
+					adminWidgets: [{ id: "overview", title: "Flight", size: "full" }],
 				},
 			],
 		}),
-	],
-	fonts: [
-		{
-			provider: fontProviders.google(),
-			name: "Inter",
-			cssVariable: "--font-body",
-			weights: [400, 500, 600, 700],
-			fallbacks: ["sans-serif"],
-		},
-		{
-			provider: fontProviders.google(),
-			name: "JetBrains Mono",
-			cssVariable: "--font-mono",
-			weights: [400, 500],
-			fallbacks: ["monospace"],
-		},
 	],
 	devToolbar: { enabled: false },
 });

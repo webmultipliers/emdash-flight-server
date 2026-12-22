@@ -7,6 +7,7 @@
 
 import { creativeProblems, type TextAd } from "./creative.ts";
 import { type Candidate, draw, explain, outBy, pick } from "./engine.ts";
+import { kindFits } from "./orders.ts";
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, leftToday } from "./time.ts";
@@ -55,6 +56,7 @@ interface FlightRow extends TextAd {
 	creative: number;
 	format: string;
 	tier: string;
+	kind: string;
 	share: number;
 	starts: string;
 	ends: string;
@@ -63,15 +65,16 @@ interface FlightRow extends TextAd {
 /**
  * The flights in some placements whose order lets them run. A flight runs
  * only on days inside both its own dates and its order's, and only when its
- * order and its creative belong to the same sponsor.
+ * order and its creative belong to the same sponsor. standing() in store.ts
+ * says the same in words: change both.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, p.id AS placement, p.key AS placement_key, f.tier, f.share,
+	SELECT f.id, p.id AS placement, p.key AS placement_key, f.tier, o.kind, f.share,
 		MAX(f.starts, o.starts) AS starts,
 		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
 		c.id AS creative, c.format, c.sponsored, c.desc, c.ctatext, c.url
 	FROM placements p
-	JOIN flights f ON f.placement_id = p.id
+	JOIN flights f ON f.placement_id = p.id AND f.enabled = 1
 	JOIN orders o ON o.id = f.order_id AND o.status = 'authorized'
 	JOIN creatives c ON c.id = f.creative_id AND c.sponsor_id = o.sponsor_id
 	WHERE p.site_id = (SELECT id FROM sites WHERE key = ?) AND p.enabled = 1
@@ -94,7 +97,10 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 	if (!site?.enabled || !allows(site, origin)) return null;
 
 	const today = dayIn(now, site.time_zone);
-	const rows = (flights.results as FlightRow[]).map((flight) => ({ ...flight, problems: creativeProblems(flight) }));
+	const rows = (flights.results as FlightRow[]).map((flight) => ({
+		...flight,
+		problems: kindFits(flight.tier, flight.kind) ? creativeProblems(flight) : ["Its order is the wrong kind for its tier."],
+	}));
 	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
 	let again = ASK_AGAIN;
 	// A message whose last day is today is asked about again as the day ends.

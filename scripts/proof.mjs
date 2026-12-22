@@ -1,5 +1,5 @@
 /**
- * Proves the parts of Release 0 that a script can, against `pnpm dev`:
+ * Proves what a script can, against `pnpm dev`:
  *
  * - 1,000 showings, with repeats and events out of order, count exactly.
  * - A pause takes effect at once during steady traffic.
@@ -33,10 +33,8 @@ async function screen(interaction) {
 	assert.notEqual(data.toast?.type, "error", data.toast?.message);
 	return data.blocks;
 }
+const list = (page) => screen({ type: "page_load", page }).then((blocks) => blocks.find((block) => block.type === "table").rows);
 const submit = (action_id, values) => screen({ type: "form_submit", action_id, values });
-const find = (blocks, id) => blocks.flatMap((block) => block.blocks ?? []).find((block) => block.block_id === id);
-const rows = (blocks, sponsor) => blocks.find((block) => block.type === "table").rows.filter((row) => row.booking.endsWith(`. ${sponsor}`));
-
 // Each sender has an address of its own, as readers do, so the rate limiter sees many.
 let sender = 0;
 const post = (path, body) =>
@@ -53,11 +51,11 @@ async function pool(jobs, workers, work) {
 	await Promise.all(Array.from({ length: workers }, async () => { while (next < jobs) await work(next++); }));
 }
 
-let blocks = await submit("add_site", { key: site, name: site, domains: origin, time_zone: "America/New_York" });
-const siteId = find(blocks, "placement").fields[0].options.find((one) => one.label === site).value;
-for (const key of ["exact", "crowded"]) blocks = await submit("add_placement", { site: siteId, key, name: key, selector: "", position: "" });
-const placement = (key) => find(blocks, "booking").fields.find((field) => field.action_id === "placements").options.find((one) => one.label === `${site}: ${key}`).value;
-const [exact, crowded] = ["exact", "crowded"].map(placement);
+await submit("save:sites:new", { key: site, name: site, domains: origin, time_zone: "America/New_York" });
+const siteId = (await list("/sites")).find((row) => row.name === site).open.value.id;
+for (const key of ["exact", "crowded"]) await submit("save:placements:new", { site_id: siteId, key, name: key, selector: "", position: "" });
+const placements = await list("/placements");
+const [exact, crowded] = ["exact", "crowded"].map((key) => placements.find((row) => row.placement === `${site}: ${key}`).open.value.id);
 const book = (sponsored, where) =>
 	submit("book", { sponsored, desc: "A message.", ctatext: "Read more", url: "https://example.com/", kind: "paid", starts: "2026-01-01", ends: "", share: 1, placements: [where] });
 
@@ -83,7 +81,7 @@ await pool(SHOWINGS, 20, async (index) => {
 	expected.clicks += click;
 });
 await count("1.1.1.1.1.forged", ["served"]);
-const [row] = rows(await screen({ type: "page_load", page: "/bookings" }), counted);
+const row = (await list("/orders")).find((one) => one.sponsor === counted);
 const actual = { served: row.served, seen: row.seen, clicks: row.clicks };
 console.log("Counts expected", expected, "and counted", actual);
 assert.deepEqual(actual, expected);
@@ -106,7 +104,7 @@ const traffic = pool(Infinity, 10, async () => {
 });
 void traffic;
 await new Promise((resolve) => setTimeout(resolve, 1000));
-await screen({ type: "block_action", action_id: "pause", value: row.action.value });
+await screen({ type: "block_action", action_id: "pause", value: row.open.value.id });
 saved = performance.now();
 await new Promise((resolve) => setTimeout(resolve, 2000));
 stop = true;

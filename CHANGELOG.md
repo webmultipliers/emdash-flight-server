@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.5.0
+
+- **Sponsors can ask for a package by themselves.** Add a package under Packages, turn on "Page for sponsors" on the site's screen, and link to `/<site>/sponsor` from your website. What sponsors send waits under Requests, where you book it as a draft or decline it. The sponsor gets a private page with your answer and, later, the results. It is off for every site until you turn it on.
+- After updating: if Claude is connected, switch Agent access for Flight off and on again under Plugins, because its tools changed.
+
 ## 0.4.0
 
 - **Later versions come to your copy.** Once a day a workflow looks for a newer version and offers it as a pull request, merged with your own changes. The Overview says when there is one. [Updating](docs/updating.md) explains it, and how to go back.

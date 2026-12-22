@@ -10,7 +10,7 @@ import { preview, previewToken } from "../src/flight/preview.ts";
 import { csv, money, readAsked, report } from "../src/flight/report.ts";
 import { MIGRATIONS } from "../src/flight/schema.ts";
 import { PAGES, screen } from "../src/flight/screens.ts";
-import { book, days, history, load, remove, save, setPaused, setPreview, standing, type Table, type Values } from "../src/flight/store.ts";
+import { book, days, history, load, Outdated, remove, save, setPaused, setPreview, standing, type Table, type Values } from "../src/flight/store.ts";
 import { ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
 
 test("money is stored in its smallest unit", () => {
@@ -130,6 +130,22 @@ test("every change is logged with what it was, and saving nothing logs nothing",
 	const log = await history(db, "orders", order);
 	assert.deepEqual(log.map((one) => one.what), ["Status from “authorized” to “completed”, amount from “1250.50” to “900.00”, payment from empty to “paid”", "Added"]);
 	assert.equal(log[0].actor, ACTOR.name);
+});
+
+test("a form opened before a change can't undo it", async () => {
+	const { db, order, orderValues, shows } = await setUp();
+	const { version } = await load(db);
+	const form = (seen: number) => save(db, "orders", order, { ...orderValues, name: "Spring" }, ACTOR, NOW, seen);
+	await setPaused(db, order, true, ACTOR, NOW);
+	await assert.rejects(form(version), Outdated);
+	const all = await load(db);
+	assert.deepEqual([all.orders[0].status, all.orders[0].name, (await shows())?.token], ["paused", "", undefined]);
+	assert.equal((await history(db, "orders", order))[0].what, "Paused", "a save that was refused isn’t logged");
+
+	// Another record's change doesn't get in the way, and a form opened since can save.
+	await add(db, "sponsors", { name: "Contoso" });
+	await form(all.version);
+	assert.ok((await shows())?.token);
 });
 
 test("only a record nothing uses and nothing was counted for can be deleted", async () => {

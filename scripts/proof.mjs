@@ -70,8 +70,10 @@ const MESSAGES = [
 const counted = `C ${run}`;
 await book(counted, exact);
 const expected = { served: 0, seen: 0, clicks: 0 };
-await pool(SHOWINGS, 20, async (index) => {
+await pool(SHOWINGS, 50, async (index) => {
 	const { placements: [answer] } = await decide("exact");
+	// Seen sooner than a second after the answer isn't counted.
+	await new Promise((resolve) => setTimeout(resolve, 1000));
 	const { sends, seen, click } = MESSAGES[index % MESSAGES.length];
 	// Half arrive together, half one after another.
 	if (index % 2) await Promise.all(sends.map((events) => count(answer.token, events)));

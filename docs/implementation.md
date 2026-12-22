@@ -80,8 +80,8 @@ Each is also a DOM event on the slot, `flight:render` and so on, that bubbles. E
 | Step | When | Also has |
 | --- | --- | --- |
 | `request` | A slot asks | `targeting`, `sizes` |
-| `render` | An ad is drawn | `format`, `sponsor`, and a banner's `size` |
-| `empty` | Nothing is booked for it, so the slot is hidden | |
+| `render` | An ad is drawn: a banner once its picture has loaded | `format`, `sponsor`, and a banner's `size` |
+| `empty` | Nothing is booked for it, or its banner couldn't be loaded, so the slot is hidden | |
 | `seen` | Half of the ad was in view for one second | as `render` |
 | `click` | The ad's link was used | as `render` |
 
@@ -120,3 +120,5 @@ The answer lists the placements in the order asked. One with `fields` has an ad 
 POST /v1/count
 { "v": 1, "token": "...", "events": [ "served", "seen", "click" ] }
 ```
+
+Send `served` once the ad is really drawn, within five minutes of the answer. A `seen` or `click` less than a second after it isn't counted.

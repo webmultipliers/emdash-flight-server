@@ -1,0 +1,84 @@
+/** The script a website loads, on a page in memory: what it draws, counts and tells the page. */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+import { JSDOM } from "jsdom";
+
+const SCRIPT = readFileSync(new URL("../src/flight/client/flight.js", import.meta.url), "utf8");
+const WORDS = { sponsored: "Northwind", desc: "<b>Managed</b> hosting.", ctatext: "Try it", url: "https://northwind.example/" };
+const BANNER = { sponsored: "Northwind", url: "https://northwind.example/", img: "A.png", alt: "Managed hosting", size: "300x250" };
+
+const rest = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
+
+/** A page with one slot, always in view, and a server that gives one answer. */
+async function page(answer: object) {
+	const { window } = new JSDOM('<div data-flight="top"></div>', { url: "https://shop.example/", runScripts: "outside-only" });
+	const counted: string[][] = [];
+	const told: string[] = [];
+	Object.assign(window, {
+		// Everything observed is wholly on the screen.
+		IntersectionObserver: class {
+			tell: (entries: object[]) => void;
+			constructor(tell: (entries: object[]) => void) { this.tell = tell; }
+			observe(target: object) { const box = { height: 100 }; setTimeout(() => this.tell([{ target, isIntersecting: true, intersectionRect: box, boundingClientRect: box }])); }
+			unobserve() {}
+			disconnect() {}
+		},
+		fetch: async (url: string, { body }: { body: string }) => {
+			if (url.endsWith("/v1/count")) counted.push(JSON.parse(body).events);
+			return { json: async () => ({ ok: true, again: 300, placements: [answer] }) };
+		},
+	});
+	Object.defineProperty(window.document, "visibilityState", { value: "visible" });
+	for (const step of ["render", "empty", "seen", "click"]) window.document.addEventListener(`flight:${step}`, () => told.push(step));
+	const config = { server: "https://ads.example", site: "shop", label: "Sponsored", pages: [], placements: [{ id: "top", selector: "", position: "", sizes: ["300x250"], onlyBanners: false }] };
+	window.eval(SCRIPT.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)));
+	await rest(50);
+	const slot = window.document.querySelector("[data-flight]") as HTMLElement;
+	return { window, counted, told, slot, ad: () => slot.querySelector("flight-message")?.shadowRoot, close: () => window.close() };
+}
+
+test("a text ad is drawn as text, and counts as served, then seen", async () => {
+	const { counted, told, slot, ad, close } = await page({ keep: false, token: "t", format: "text", fields: WORDS });
+	assert.equal(ad()?.querySelector(".desc")?.textContent, WORDS.desc);
+	assert.equal(ad()?.querySelector("b"), null);
+	assert.deepEqual([slot.hidden, counted, told], [false, [["served"]], ["render"]]);
+	await rest(1100);
+	assert.deepEqual([counted, told], [[["served"], ["served", "seen"]], ["render", "seen"]]);
+	close();
+});
+
+test("a click before the second is up was still seen", async () => {
+	const { window, counted, ad, close } = await page({ keep: false, token: "t", format: "text", fields: WORDS });
+	const link = ad()?.querySelector("a") as HTMLAnchorElement;
+	link.addEventListener("click", (event) => event.preventDefault());
+	link.dispatchEvent(new window.MouseEvent("click", { cancelable: true }));
+	assert.deepEqual(counted.at(-1), ["served", "seen", "click"]);
+	close();
+});
+
+test("a banner counts once its picture has loaded", async () => {
+	const { window, counted, told, ad, close } = await page({ keep: false, token: "t", format: "banner", fields: BANNER });
+	assert.deepEqual([counted, told], [[], []]);
+	ad()?.querySelector("img")?.dispatchEvent(new window.Event("load"));
+	assert.deepEqual([counted, told], [[["served"]], ["render"]]);
+	close();
+});
+
+test("a banner whose picture can't be loaded counts nothing, and its slot closes", async () => {
+	const { window, counted, told, slot, ad, close } = await page({ keep: false, token: "t", format: "banner", fields: BANNER });
+	ad()?.querySelector("img")?.dispatchEvent(new window.Event("error"));
+	await rest(1100);
+	assert.deepEqual([counted, told, slot.hidden, slot.childElementCount], [[], ["empty"], true, 0]);
+	close();
+});
+
+test("nothing booked, or a link that isn't a web address, leaves the slot closed", async () => {
+	for (const answer of [{ keep: false }, { keep: false, token: "t", format: "text", fields: { ...WORDS, url: "javascript:alert(1)" } }]) {
+		const { counted, told, slot, close } = await page(answer);
+		assert.deepEqual([counted, told, slot.hidden], [[], ["empty"], true]);
+		close();
+	}
+});

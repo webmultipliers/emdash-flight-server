@@ -11,6 +11,9 @@ import { dayIn, isDay, isTimeZone } from "./time.ts";
 /** Something the operator has to put right before it can be saved. */
 export class Problem extends Error {}
 
+/** The record is no longer what the one saving it saw. */
+export class Outdated extends Problem {}
+
 export interface Actor {
 	name: string;
 	via: "screen" | "mcp";
@@ -369,8 +372,17 @@ function difference(old: Row, row: Row): string {
 
 const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
-/** Save a new record, or changes to one there is: what isn't sent stays. Returns its ID. */
-export async function save(db: D1Database, table: Table, id: number | null, values: Values, actor: Actor, now: number): Promise<number> {
+/**
+ * Save a new record, or changes to one there is: what isn't sent stays.
+ * Returns its ID.
+ *
+ * A form sends every field, as it was when the form was opened. So a save is
+ * refused when the record was changed after that: an order paused since would
+ * otherwise run again.
+ *
+ * @param seen The newest change there was when the form was drawn. Without it, when this save began.
+ */
+export async function save(db: D1Database, table: Table, id: number | null, values: Values, actor: Actor, now: number, seen = Infinity): Promise<number> {
 	const all = await load(db);
 	const old = id === null ? undefined : (all[table] as { id: number }[]).find((one) => one.id === id);
 	if (id !== null && !old) throw new Problem(`That ${ONE[table]} is gone.`);
@@ -383,13 +395,15 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 
 	try {
 		const [result] = await db.batch([
+			// Checked as it is written, so two saves at the same moment can't both count as the latest.
 			id === null
 				? db.prepare(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`).bind(...Object.values(row))
-				: db.prepare(`UPDATE ${table} SET ${columns.map((one) => `${one} = ?`).join(", ")} WHERE id = ?`).bind(...Object.values(row), id),
+				: db.prepare(`UPDATE ${table} SET ${columns.map((one) => `${one} = ?`).join(", ")} WHERE id = ? AND NOT EXISTS (SELECT 1 FROM changes WHERE record = ? AND record_id = ? AND id > ?)`).bind(...Object.values(row), id, ONE[table], id, Math.min(seen, all.version)),
 			db
-				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, ?, ${id === null ? "last_insert_rowid()" : "?"}, ?)`)
+				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ${id === null ? "last_insert_rowid()" : "?"}, ? WHERE changes() > 0`)
 				.bind(...[now, actor.name, actor.via, ONE[table], ...(id === null ? [] : [id]), what]),
 		]);
+		if (result.meta.changes === 0) throw new Outdated(`This ${ONE[table]} was changed since you opened it, so nothing was saved. This is how it is now. Make your change again.`);
 		return id ?? result.meta.last_row_id;
 	} catch (error) {
 		if (String(error).includes("UNIQUE")) throw new Problem(table === "sponsors" ? "Another sponsor already has that name." : `Another ${ONE[table]} already has that key.`);

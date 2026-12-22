@@ -14,6 +14,9 @@ import { hash, LIFE, open, SERVED_WITHIN, type Showing } from "./tokens.ts";
 /** The most of one kind a flight counts in a day: far above a real day, so it only stops a flood. */
 export const CEILING = 20000;
 
+/** The seconds a message is in view before it counts as seen. A click is no sooner. */
+const SEEN_AFTER = 1;
+
 /** The most refusals tallied in a day for one reason and flight. */
 const REFUSED_TALLY = 100000;
 
@@ -52,8 +55,11 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 
 	const day = dayIn(now, site.time_zone);
 	const token = await hash(message.token);
-	const seen = Number(message.seen);
-	const click = Number(message.click);
+	// Sooner than any reader could: only the showing itself counts.
+	const early = message.seen && age < SEEN_AFTER;
+	if (early) await refuse(db, now, site, showing, "too-soon");
+	const seen = Number(message.seen && !early);
+	const click = Number(message.click && !early);
 	const today = [day, showing.placement, showing.flight] as const;
 
 	await db.batch([

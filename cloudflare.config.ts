@@ -1,8 +1,8 @@
 import { bindings, defineConfig, exports, triggers } from "cf/config";
 
-export default defineConfig({
+export default defineConfig(({ isPreview }) => ({
 	worker: {
-		name: "my-emdash-site",
+		name: "freewp-flight-emdash",
 		compatibilityDate: "2026-02-24",
 		compatibilityFlags: ["nodejs_compat"],
 		entrypoint: "./src/worker.ts",
@@ -11,20 +11,27 @@ export default defineConfig({
 		// limits: {
 		// 	cpuMs: 300000,
 		// },
-		triggers: [
-			triggers.scheduled({
-				schedule: "* * * * *",
-			}),
-		],
+		// Cloudflare refuses a preview that has a trigger, and would never run it.
+		triggers: isPreview
+			? undefined
+			: [
+					triggers.scheduled({
+						schedule: "* * * * *",
+					}),
+				],
 		env: {
-			DB: bindings.d1({
+			// A preview deploy never creates a database or bucket, and the live ones
+			// are not for branches, so previews go without: they prove that a branch
+			// builds and uploads, and can't open the site.
+			DB: !isPreview && bindings.d1({
 				name: "my-emdash-site",
 			}),
-			MEDIA: bindings.r2({
+			MEDIA: !isPreview && bindings.r2({
 				name: "my-emdash-media",
 			}),
-			EMDASH_ROOMS: bindings.durableObject({
-				worker: "my-emdash-site",
+			// Editing together. A preview goes without: this names the live Worker's rooms.
+			EMDASH_ROOMS: !isPreview && bindings.durableObject({
+				worker: "freewp-flight-emdash",
 				exportName: "EmDashRoom",
 			}),
 			// Sandboxed plugins require Worker Loader, available on Workers paid plans. Uncomment to enable:
@@ -36,4 +43,4 @@ export default defineConfig({
 			}),
 		},
 	},
-});
+}));

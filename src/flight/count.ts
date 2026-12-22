@@ -128,6 +128,7 @@ async function siteOf(db: D1Database, id: number, now: number): Promise<Site | n
 /** Forget tokens too old to come back, a bounded batch at a time. */
 export async function purge(db: D1Database, now: number): Promise<void> {
 	await ready(db);
+	await db.prepare("DELETE FROM request_senders WHERE day < ?").bind(new Date(now * 1000).toISOString().slice(0, 10)).run();
 	for (let turn = 0; turn < 20; turn++) {
 		const { meta } = await db
 			.prepare("DELETE FROM used_tokens WHERE hash IN (SELECT hash FROM used_tokens WHERE issued < ? LIMIT 5000)")

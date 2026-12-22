@@ -159,6 +159,50 @@ export const MIGRATIONS: string[][] = [
 	],
 	// What a tool named each booking it made, so asking again finds the same one.
 	["CREATE TABLE IF NOT EXISTS bookings (name TEXT PRIMARY KEY, order_id INTEGER NOT NULL) WITHOUT ROWID"],
+	// Selling: whether a site has a page for sponsors and what it says, what it
+	// offers there, and what sponsors asked for.
+	[
+		"ALTER TABLE sites ADD COLUMN selling INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE sites ADD COLUMN pitch TEXT NOT NULL DEFAULT ''",
+		`CREATE TABLE IF NOT EXISTS packages (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL REFERENCES sites(id),
+			name TEXT NOT NULL,
+			about TEXT NOT NULL DEFAULT '',
+			placements TEXT NOT NULL,
+			days INTEGER NOT NULL,
+			amount INTEGER,
+			currency TEXT NOT NULL DEFAULT 'USD',
+			enabled INTEGER NOT NULL DEFAULT 1
+		)`,
+		// What the package was when it was asked for is kept with the request.
+		// Its key is the sponsor's private link.
+		`CREATE TABLE IF NOT EXISTS sponsor_requests (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			key TEXT NOT NULL UNIQUE,
+			site_id INTEGER NOT NULL REFERENCES sites(id),
+			at INTEGER NOT NULL,
+			package TEXT NOT NULL,
+			placements TEXT NOT NULL,
+			starts TEXT NOT NULL,
+			ends TEXT NOT NULL,
+			amount INTEGER,
+			currency TEXT NOT NULL,
+			sponsored TEXT NOT NULL,
+			website TEXT NOT NULL,
+			email TEXT NOT NULL,
+			desc TEXT NOT NULL,
+			ctatext TEXT NOT NULL,
+			url TEXT NOT NULL,
+			note TEXT NOT NULL DEFAULT '',
+			status TEXT NOT NULL DEFAULT 'new',
+			reply TEXT NOT NULL DEFAULT '',
+			order_id INTEGER
+		)`,
+		"CREATE INDEX IF NOT EXISTS sponsor_requests_status ON sponsor_requests (status, site_id)",
+		// How many requests each scrambled address sent in a day. It names no request, and goes after a day.
+		"CREATE TABLE IF NOT EXISTS request_senders (day TEXT NOT NULL, sender TEXT NOT NULL, sent INTEGER NOT NULL, PRIMARY KEY (day, sender)) WITHOUT ROWID",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

@@ -27,19 +27,31 @@ Things to know:
 Sign in at `/_emdash/admin`. The menu lists:
 
 - **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
+- **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
 - **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site.
 - **Flights**: one creative of an order in one placement, for some days, on every page or only some, and on every device or only some.
 - **Creatives** and **Sponsors**: the messages, and who they are for.
 - **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, and the pages and targeting its flights can be for.
+- **Packages**: what a site offers sponsors: some placements for some days, at a price or on request.
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.
 - **Claude**: how to let Claude run the ad server with you.
 
 [docs/implementation.md](docs/implementation.md) is the guide for the website's side: slots, targeting, the JavaScript API and its events.
 
+## Letting sponsors ask by themselves
+
+A site can have a page for sponsors at `/<site>/sponsor`. It is off until you turn it on in the site's screen, after adding a package. Link to it from your website.
+
+1. A sponsor picks a package and a first day, writes a text ad and sends it. They need no account.
+2. It waits under Requests. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.
+3. The sponsor keeps a private link that shows your answer and, once the ad runs, its results.
+
+Flight takes no payment and sends no email: look at the Overview for new requests, and write to sponsors at the address they gave. It doesn't check whether the days are free either. A request holds a person's email address until you delete it, so mention that in your privacy policy.
+
 ## With Claude
 
-Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, book, save, pause, delete, and make a preview link. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, and an ad whose picture is deleted loses it. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
+Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request, book, save, pause, delete, and make a preview link. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, and an ad whose picture is deleted loses it. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
 
 ## Local development
 

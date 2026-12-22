@@ -42,3 +42,8 @@ export function fromUnits(units: number, currency: string): string {
 	const places = decimals(currency) ?? 2;
 	return (units / 10 ** places).toFixed(places);
 }
+
+/** An amount as people read it, such as $750.00. */
+export function priceIn(units: number, currency: string): string {
+	return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(units / 10 ** (decimals(currency) ?? 2));
+}

@@ -1,0 +1,164 @@
+/**
+ * Requests: what a sponsor asks for on a site's own page (sponsor.ts), and
+ * what the operator makes of it.
+ *
+ * A request is not a record that runs. Until the operator books it, nothing a
+ * stranger sent is in the sponsors, creatives or orders. Booking makes them
+ * all at once, as a draft.
+ */
+
+import { isWebAddress, LIMITS } from "./creative.ts";
+import { fromUnits } from "./orders.ts";
+import { parts } from "./pages.ts";
+import { ready } from "./schema.ts";
+import type { Site } from "./sites.ts";
+import { type Actor, book, load, ORDER, type Package, type Placement, Problem, type SponsorRequest } from "./store.ts";
+import { isDay } from "./time.ts";
+
+/** The most one sender may ask for in a day, and the most that may wait on one site. */
+export const DAILY = 10;
+export const WAITING = 100;
+
+/** How far ahead a sponsor may start, in days. */
+const AHEAD = 365;
+
+/** The longest each answer may be, in characters. The message's own limits are the ad's. */
+export const LONGEST = { ...LIMITS, website: 300, email: 254, url: 1000, note: 1000 };
+
+export const REQUEST_KEY = /^[a-f0-9]{32}$/;
+
+/** What a sponsor fills in. */
+export type Answers = Record<"package" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note", string>;
+
+/** What keeps a package off its site's page. A sponsor writes a text ad, so every placement has to take one. */
+export function packageProblems(one: Package, placements: Placement[]): string[] {
+	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
+	const problems = its.filter((placement) => !placement.enabled).map((placement) => `${placement.name} is off.`);
+	return [...problems, ...its.filter((placement) => !parts(placement.formats).includes("text")).map((placement) => `${placement.name} doesn’t take text ads, the kind a sponsor can write.`)];
+}
+
+export function addDays(day: string, days: number): string {
+	return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
+}
+
+/** Typed words without characters that hide or turn others around. Only a note keeps its lines. */
+function clean(value: string, lines = false): string {
+	const plain = value.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
+	return (lines ? plain.replace(/[^\P{Cc}\n]/gu, " ") : plain.replace(/[\p{Cc}\s]+/gu, " ")).trim();
+}
+
+/** Read a sent form, and say what is wrong with each answer. */
+export function readAnswers(sent: URLSearchParams, packages: Package[], today: string): { answers: Answers; problems: Partial<Answers> } {
+	const names = ["package", "starts", "sponsored", "website", "email", "desc", "ctatext", "url", "note"] as const;
+	const answers = Object.fromEntries(names.map((name) => [name, clean(sent.get(name) ?? "", name === "note")])) as Answers;
+	const problems: Partial<Answers> = {};
+	const empty = { sponsored: "Enter your business’s name.", email: "Enter your email address.", desc: "Write your message.", ctatext: "Write your link’s text.", url: "Enter the address your ad opens.", website: "Enter your website’s address." };
+	for (const [name, problem] of Object.entries(empty) as [keyof typeof empty, string][]) if (answers[name] === "") problems[name] = problem;
+	for (const [name, most] of Object.entries(LONGEST) as [keyof typeof LONGEST, number][]) {
+		if (name !== "title" && [...answers[name]].length > most) problems[name] = `Use ${most} characters or fewer.`;
+	}
+	for (const name of ["website", "url"] as const) if (!problems[name] && !isWebAddress(answers[name])) problems[name] = "Use a full web address, such as https://example.com/.";
+	if (!problems.email && !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:.]+$/.test(answers.email)) problems.email = "Use an email address such as name@example.com.";
+	if (!packages.some((one) => String(one.id) === answers.package)) problems.package = "Choose a package.";
+	if (!isDay(answers.starts) || answers.starts <= today || answers.starts > addDays(today, AHEAD)) problems.starts = "Choose a day from tomorrow to a year from now.";
+	return { answers, problems };
+}
+
+const KEPT = ["package", "placements", "starts", "ends", "amount", "currency", "sponsored", "website", "email", "desc", "ctatext", "url", "note"] as const;
+
+/**
+ * Keep a request, and return the key of its private link, or null when this
+ * sender or this site has too many. Sent twice by the same form, it is kept
+ * once.
+ */
+export async function ask(db: D1Database, site: Site, chosen: Package, answers: Answers, form: string, sender: string, now: number): Promise<string | null> {
+	await ready(db);
+	const { sponsored, website, email, desc, ctatext, url, note, starts } = answers;
+	const row = { package: chosen.name, placements: chosen.placements, starts, ends: addDays(starts, chosen.days - 1), amount: chosen.amount, currency: chosen.currency, sponsored, website, email, desc, ctatext, url, note };
+	const same = async (key: string) => {
+		const found = await db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(key).first<SponsorRequest>();
+		return found && { is: found.site_id === site.id && KEPT.every((name) => found[name] === row[name]) };
+	};
+	let key = REQUEST_KEY.test(form) ? form : newKey();
+	const before = await same(key);
+	if (before?.is) return key;
+	// The same form, filled in again with something else.
+	if (before) key = newKey();
+	try {
+		const [, kept] = await db.batch([
+			db.prepare(`INSERT INTO request_senders (day, sender, sent) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET sent = sent + 1 WHERE sent < ${DAILY}`).bind(new Date(now * 1000).toISOString().slice(0, 10), sender),
+			db
+				.prepare(
+					`INSERT INTO sponsor_requests (key, site_id, at, ${KEPT.join(", ")}) SELECT ?1, ?2, ?3, ${KEPT.map((_, place) => `?${place + 4}`).join(", ")}
+					WHERE changes() > 0 AND (SELECT COUNT(*) FROM sponsor_requests WHERE status = 'new' AND site_id = ?2) < ${WAITING}`,
+				)
+				.bind(key, site.id, now, ...KEPT.map((name) => row[name])),
+		]);
+		return kept.meta.changes > 0 ? key : null;
+	} catch (error) {
+		// Pressed twice at the same moment. The other one was kept.
+		if (String(error).includes("UNIQUE") && (await same(key))?.is) return key;
+		throw error;
+	}
+}
+
+export function newKey(): string {
+	return crypto.randomUUID().replaceAll("-", "");
+}
+
+async function find(db: D1Database, id: number): Promise<SponsorRequest> {
+	await ready(db);
+	const found = await db.prepare("SELECT * FROM sponsor_requests WHERE id = ?").bind(id).first<SponsorRequest>();
+	if (!found) throw new Problem("That request is gone.");
+	return found;
+}
+
+const reply = (words: string): string => {
+	const plain = clean(words, true);
+	if (plain.length > LONGEST.note) throw new Problem(`Your note is over ${LONGEST.note} characters.`);
+	return plain;
+};
+
+const logged = (db: D1Database, id: number, what: string, actor: Actor, now: number, only = "") =>
+	db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'request', ?, ? ${only}`).bind(now, actor.name, actor.via, id, what);
+
+/**
+ * Make a request a draft booking: the sponsor, its text ad, its order and a
+ * flight in each placement. Returns the order's ID. One that was declined can
+ * still be booked.
+ *
+ * @param sponsor The sponsor it is from, or null for a new one.
+ */
+export async function bookRequest(db: D1Database, id: number, sponsor: number | null, words: string, actor: Actor, now: number): Promise<number> {
+	const one = await find(db, id);
+	if (one.status === "booked") throw new Problem("That request is already booked.");
+	const all = await load(db);
+	// Anyone can type any name, so whose it is is for the operator to say.
+	if (sponsor === null && all.sponsors.some((other) => other.name.toLowerCase() === one.sponsored.toLowerCase())) throw new Problem(`There already is a sponsor named ${one.sponsored}. If this is from them, choose them. If not, give the other one a different name first.`);
+	const ids = parts(one.placements).map(Number);
+	if (ids.some((placement) => !all.placements.some((other) => other.id === placement))) throw new Problem("One of its placements was deleted, so book it by hand.");
+	const { sponsored, website, desc, ctatext, url, starts, ends, currency } = one;
+	const values = {
+		...{ booking: `request ${id}`, sponsored, website, contact: one.email, desc, ctatext, url, starts, ends, currency },
+		...{ name: one.package, kind: "paid", amount: one.amount === null ? "" : fromUnits(one.amount, currency), share: 1, placements: ids },
+		...(sponsor !== null && { sponsor_id: sponsor }),
+	};
+	const { id: order } = await book(db, values, actor, now, "draft", [
+		db.prepare(`UPDATE sponsor_requests SET status = 'booked', reply = ?, order_id = ${ORDER} WHERE id = ?`).bind(reply(words), id),
+		logged(db, id, "Booked as a draft", actor, now),
+	]);
+	return order;
+}
+
+/** Say no to a request. The sponsor's link says so. */
+export async function declineRequest(db: D1Database, id: number, words: string, actor: Actor, now: number): Promise<void> {
+	await find(db, id);
+	const [declined] = await db.batch([db.prepare("UPDATE sponsor_requests SET status = 'declined', reply = ? WHERE id = ? AND status = 'new'").bind(reply(words), id), logged(db, id, "Declined", actor, now, "WHERE changes() > 0")]);
+	if (declined.meta.changes === 0) throw new Problem("That request was already answered.");
+}
+
+/** Delete a request and what its sender told. Its link stops working. A booking made from it stays. */
+export async function deleteRequest(db: D1Database, id: number, actor: Actor, now: number): Promise<void> {
+	await find(db, id);
+	await db.batch([db.prepare("DELETE FROM sponsor_requests WHERE id = ?").bind(id), logged(db, id, "Deleted", actor, now, "WHERE changes() > 0")]);
+}

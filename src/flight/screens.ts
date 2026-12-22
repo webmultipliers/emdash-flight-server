@@ -15,25 +15,28 @@ import { CEILING } from "./count.ts";
 import { type Reason, TIERS } from "./engine.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
-import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "./orders.ts";
+import { fromUnits, KINDS, PAYMENTS, priceIn, STATUSES, TIER_NAMES } from "./orders.ts";
 import { DEVICES, type Page, parts, writePages } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "./preview.ts";
 import { money as worth, NOTE, percent, type Report, type Row, sum } from "./report.ts";
-import type { Change, Creative, Day, Flight, ONE, Order, Placement, Records, Standing, Table } from "./store.ts";
+import { packageProblems } from "./requests.ts";
+import type { Change, Creative, Day, Flight, ONE, Order, Package, Placement, Records, SponsorRequest, Standing, Table } from "./store.ts";
 import { cutOff, MOST, standing } from "./store.ts";
 import { dayIn } from "./time.ts";
 import { UPSTREAM, VERSION } from "./updates.ts";
 
-export type View = "overview" | "reports" | "test" | "claude" | Table;
+export type View = "overview" | "requests" | "reports" | "test" | "claude" | Table;
 
 /** The pages in the admin's menu, in order. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "overview", label: "Overview", icon: "chart" },
+	{ view: "requests", label: "Requests", icon: "bell" },
 	{ view: "orders", label: "Orders", icon: "file" },
 	{ view: "flights", label: "Flights", icon: "send" },
 	{ view: "creatives", label: "Creatives", icon: "image" },
 	{ view: "sponsors", label: "Sponsors", icon: "users" },
 	{ view: "placements", label: "Placements", icon: "grid" },
+	{ view: "packages", label: "Packages", icon: "tag" },
 	{ view: "sites", label: "Sites", icon: "globe" },
 	{ view: "test", label: "Test a request", icon: "search" },
 	{ view: "reports", label: "Reports", icon: "chart" },
@@ -65,7 +68,7 @@ export interface Details {
 
 const ENDS_SOON = 14;
 
-const NAMES: Record<Table, (typeof ONE)[Table]> = { sites: "site", placements: "placement", sponsors: "sponsor", creatives: "creative", orders: "order", flights: "flight" };
+const NAMES: Record<Table, (typeof ONE)[Table]> = { sites: "site", placements: "placement", packages: "package", sponsors: "sponsor", creatives: "creative", orders: "order", flights: "flight" };
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
 const go = (label: string, place: Place, style: "primary" | "secondary" = "secondary"): ActionElement => ({ type: "button", action_id: `go:${place.view}`, label, value: place, style });
@@ -80,8 +83,8 @@ function named(all: Records) {
 	return { sponsor, order, creative, placement };
 }
 
-function money(order: Order): string {
-	return order.amount === null ? "" : `${fromUnits(order.amount, order.currency)} ${order.currency}`;
+function money({ amount, currency }: Pick<Order, "amount" | "currency">): string {
+	return amount === null ? "" : `${fromUnits(amount, currency)} ${currency}`;
 }
 
 /** Every page a flight can be for. With more than one site that has some, each says whose it is. */
@@ -199,8 +202,98 @@ function placementTable(placements: Placement[], all: Records): Block {
 	);
 }
 
+function packageTable(packages: Package[], all: Records): Block {
+	return table(
+		[OPEN, { key: "name", label: "Package" }, { key: "site", label: "Site" }, { key: "state", label: "State", format: "badge" }, { key: "days", label: "Days", format: "number" }, { key: "amount", label: "Price" }, { key: "placements", label: "Placements" }, { key: "problems", label: "Problems" }],
+		packages.map((one) => ({
+			open: go("Open", { view: "packages", id: one.id }),
+			name: one.name,
+			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
+			state: one.enabled ? "On" : "Off",
+			days: one.days,
+			amount: money(one) || "On request",
+			placements: all.placements.filter((placement) => parts(one.placements).includes(String(placement.id))).map((placement) => placement.name).join(", "),
+			problems: packageProblems(one, all.placements).join(" "),
+		})),
+		"No packages yet.",
+	);
+}
+
+const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
+
+function requestTable(requests: SponsorRequest[], all: Records): Block {
+	return table(
+		[OPEN, { key: "sponsor", label: "From" }, { key: "status", label: "Status", format: "badge" }, { key: "package", label: "Package" }, { key: "site", label: "Site" }, { key: "dates", label: "Dates" }, { key: "at", label: "Sent", format: "relative_time" }],
+		requests.map((one) => ({ open: go("Open", { view: "requests", id: one.id }), sponsor: one.sponsored, status: ANSWERED[one.status], package: one.package, site: all.sites.find((site) => site.id === one.site_id)?.name ?? "", dates: when(one.starts, one.ends), at: new Date(one.at * 1000).toISOString() })),
+		"No requests yet.",
+	);
+}
+
+/** Where sponsors ask, for a site that takes requests. */
+const sponsorAddress = (site: Records["sites"][number], server: string): string => `${server}/${site.key}/sponsor`;
+
+/** What sponsors asked for, or one request and the two answers to it. */
+function requests(id: Place["id"], all: Records, changes: Change[], given: Record<string, string>, server: string): Block[] {
+	const one = all.requests.find((each) => each.id === id);
+	const site = all.sites.find((each) => each.id === one?.site_id);
+	if (!one || !site) {
+		const open = all.sites.filter((each) => each.enabled && each.selling);
+		return [
+			{ type: "header", text: "Requests" },
+			{ type: "context", text: open.length > 0 ? `Sponsors ask here: ${open.map((each) => sponsorAddress(each, server)).join(", ")}` : "No site has a page for sponsors yet. Add a package, then turn the page on in the site’s own screen." },
+			requestTable(all.requests, all),
+		];
+	}
+	const known = all.sponsors.find((each) => each.name.toLowerCase() === one.sponsored.toLowerCase());
+	const note: FormField = { type: "text_input", action_id: "reply", label: "Note to the sponsor (optional). It shows on their private page", multiline: true, initial_value: given.reply ?? "" };
+	const answer: Block[] = [
+		...(known ? [{ type: "banner", variant: "default", title: "You already have a sponsor with this name", description: `Anyone can type any name. Before you book it under ${known.name}, compare the email with the contact you have: ${known.contact || "none"}.` } as Block] : []),
+		{
+			type: "form",
+			block_id: `book-${one.id}-${all.version}`,
+			fields: [
+				{ type: "select", action_id: "sponsor", label: "Book it for", options: [{ value: "new", label: `A new sponsor: ${one.sponsored}` }, ...all.sponsors.map((each) => ({ value: String(each.id), label: each.name }))], initial_value: given.sponsor ?? "new" },
+				note,
+			],
+			submit: { label: "Make it a draft booking", action_id: `answer:book:${one.id}` },
+		},
+		...(one.status === "new" ? [{ type: "accordion", label: "Decline it", block_id: `no-${one.id}-${all.version}`, default_open: false, blocks: [{ type: "form", block_id: `decline-${one.id}-${all.version}`, fields: [note], submit: { label: "Decline", action_id: `answer:decline:${one.id}` } }] } as Block] : []),
+	];
+	return [
+		{ type: "header", text: `Request from ${one.sponsored}` },
+		{ type: "actions", elements: [go("All requests", { view: "requests" }), ...(one.order_id !== null && all.orders.some((each) => each.id === one.order_id) ? [go("Open its order", { view: "orders", id: one.order_id }, "primary")] : [])] },
+		{ type: "context", text: `${ANSWERED[one.status]}. Someone wrote this on ${site.name}’s page for sponsors, and nobody has checked who they are.` },
+		table(
+			[{ key: "what", label: "" }, { key: "said", label: "" }],
+			[
+				["Package", one.package],
+				["Dates", when(one.starts, one.ends)],
+				["Price", one.amount === null ? "On request" : priceIn(one.amount, one.currency)],
+				["Message", one.desc],
+				["Link text", one.ctatext],
+				["Opens", one.url],
+				["Email", one.email],
+				["Website", one.website],
+				["They added", one.note],
+				["You answered", one.reply],
+			]
+				.filter(([, said]) => said !== "")
+				.map(([what, said]) => ({ what, said })),
+			"",
+		),
+		...(one.status === "booked" ? [] : answer),
+		{ type: "section", text: "Their private page. Nothing is emailed to them, so send it again if they lose it:" },
+		{ type: "code", language: "jsonc", code: `${sponsorAddress(site, server)}/${one.key}` },
+		...(changes.length > 0 ? [{ type: "context", text: changes.map((each) => `${each.what} by ${each.actor}${each.via === "mcp" ? ", through MCP" : ""}, ${new Date(each.at * 1000).toISOString().slice(0, 10)}.`).join(" ") } as Block] : []),
+		{
+			type: "actions",
+			elements: [{ type: "button", action_id: "delete", label: "Delete this request", style: "danger", value: { view: "requests", id: one.id }, confirm: { title: "Delete this request?", text: "What they sent is deleted and their private page stops working. A booking made from it stays.", confirm: "Delete", deny: "Cancel", style: "danger" } }],
+		},
+	];
+}
+
 /** What each kind of record needs before one can be made. */
-const NEEDS: Partial<Record<Table, Table[]>> = { placements: ["sites"], creatives: ["sponsors"], orders: ["sponsors"], flights: ["orders", "creatives", "placements"] };
+const NEEDS: Partial<Record<Table, Table[]>> = { placements: ["sites"], packages: ["placements"], creatives: ["sponsors"], orders: ["sponsors"], flights: ["orders", "creatives", "placements"] };
 
 function list(view: Table, all: Records, stood: Stood[], server: string): Block[] {
 	const missing = (NEEDS[view] ?? []).find((one) => all[one].length === 0);
@@ -213,6 +306,7 @@ function list(view: Table, all: Records, stood: Stood[], server: string): Block[
 		flights: () => flightTable(stood, all, "No flights yet."),
 		creatives: () => creativeTable(all.creatives, all),
 		placements: () => placementTable(all.placements, all),
+		packages: () => packageTable(all.packages, all),
 		sponsors: () =>
 			table(
 				[OPEN, { key: "name", label: "Sponsor" }, { key: "website", label: "Website" }, { key: "orders", label: "Orders", format: "number" }, { key: "creatives", label: "Creatives", format: "number" }, ...NUMBERS],
@@ -248,7 +342,11 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 	const records = <T extends { id: number }>(field: string, label: string, list: T[], said: (one: T) => string) =>
 		select(field, label, list.map((one) => ({ value: String(one.id), label: said(one) })));
 	const date = (field: string, label: string, or = ""): FormField => ({ type: "date_input", action_id: field, label, initial_value: value(field, or) });
-	const toggle = (label: string, description: string): FormField => ({ type: "toggle", action_id: "enabled", label, description, initial_value: value("enabled", "1") !== "0" && old.enabled !== false });
+	const toggle = (label: string, description: string, field = "enabled", or = "1"): FormField => ({ type: "toggle", action_id: field, label, description, initial_value: !["0", "false"].includes(value(field, or)) });
+	const amount = (label: string, placeholder: string): FormField => {
+		const kept = record as Order | Package | undefined;
+		return { type: "text_input", action_id: "amount", label, placeholder, initial_value: given.amount ?? (kept && kept.amount !== null ? fromUnits(kept.amount, kept.currency) : "") };
+	};
 
 	switch (view) {
 		case "sponsors":
@@ -285,7 +383,7 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 				select("status", "Status: only an Authorized order runs", options(STATUSES), "draft"),
 				date("starts", "First day", today),
 				date("ends", "Last day (leave empty for no end)"),
-				{ type: "text_input", action_id: "amount", label: "Amount", placeholder: "750.00", initial_value: given.amount !== undefined ? given.amount : record && (record as Order).amount !== null ? fromUnits((record as Order).amount as number, (record as Order).currency) : "" },
+				amount("Amount", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
 				select("payment", "Payment: for your records, it never stops a flight", options(PAYMENTS)),
 				date("due", "Payment due"),
@@ -324,6 +422,16 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 				toggle("On", "Off shows nothing here."),
 			];
 		}
+		case "packages":
+			return [
+				input("name", "Name, as sponsors see it", { placeholder: "Sidebar for a month" }),
+				input("about", "Description, as sponsors see it (optional)", { multiline: true }),
+				{ type: "checkbox", action_id: "placements", label: "Placements, all of one site. Sponsors see their names", options: all.placements.map((one) => ({ value: String(one.id), label: name.placement(one) })), initial_value: parts(value("placements")) },
+				{ type: "number_input", action_id: "days", label: "Days it runs", min: 1, max: 366, initial_value: Number(value("days", "30")) },
+				amount("Price (leave empty to agree on one)", "750.00"),
+				input("currency", "Currency", { or: "USD" }),
+				toggle("On", "Off takes it off the page. Requests already sent stay as they are."),
+			];
 		case "sites": {
 			const site = record as Records["sites"][number] | undefined;
 			return [
@@ -334,6 +442,8 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 				input("label", "Label over every message", { or: "Sponsored" }),
 				{ type: "text_input", action_id: "pages", label: "Pages and targeting its flights can be for, one on a line: an address (/blog/* is the whole blog) or a key and a value (topic:cooking), then a name", placeholder: "/blog/* Blog", multiline: true, initial_value: given.pages ?? writePages((site?.pages ?? []) as Page[]) },
 				toggle("On", "Off shows nothing on the whole site."),
+				toggle("Page for sponsors", "Anyone with its address can see this site’s packages and send you a request. Nothing runs until you book and authorize it.", "selling", "0"),
+				input("pitch", "What that page says first, such as who reads the site and how to pay (optional)", { multiline: true }),
 			];
 		}
 	}
@@ -466,13 +576,18 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			return [...by, { type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] }, { type: "section", text: "Flights" }, flights((flight) => flight.placement_id === id)];
 		}
 		case "sites": {
-			const one = all.sites.find((each) => each.id === id);
+			const one = all.sites.find((each) => each.id === id) as Records["sites"][number];
 			return [
-				...implementation(one as Records["sites"][number], all, server),
+				...implementation(one, all, server),
+				{ type: "section", text: one.enabled && one.selling ? "Its page for sponsors is on. Link to it from the website:" : "Its page for sponsors is off. Turn it on above once it has a package.", accessory: go("Add a package", { view: "packages", id: "new" }) },
+				...(one.enabled && one.selling ? [{ type: "code", language: "jsonc", code: sponsorAddress(one, server) } as Block] : []),
+				packageTable(all.packages.filter((each) => each.site_id === id), all),
 				{ type: "section", text: "Placements", accessory: go("Add a placement", { view: "placements", id: "new", given: { site_id: String(id) } }) },
 				placementTable(all.placements.filter((each) => each.site_id === id), all),
 			];
 		}
+		case "packages":
+			return [];
 		case "flights":
 			return [
 				{
@@ -500,6 +615,7 @@ function record(view: Table, id: number, all: Records, stood: Stood[], details: 
 		sponsors: () => name.sponsor(id),
 		creatives: () => name.creative(all.creatives.find((one) => one.id === id) as Creative),
 		placements: () => name.placement(all.placements.find((one) => one.id === id) as Placement),
+		packages: () => all.packages.find((one) => one.id === id)?.name,
 		orders: () => name.order(order as Order),
 		flights: () => `${name.sponsor((order as Order).sponsor_id)} in ${name.placement(all.placements.find((one) => one.id === flight?.placement_id) as Placement)}`,
 	}[view]();
@@ -511,12 +627,14 @@ function record(view: Table, id: number, all: Records, stood: Stood[], details: 
 	if (view === "creatives") buttons.push(library(server));
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
 	const note = creative && shapeNote(creative);
+	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements) : [];
 
 	const problems = flight?.problems ?? (creative ? creativeProblems(creative) : []);
 	return [
 		{ type: "header", text: title ?? "" },
 		{ type: "actions", elements: buttons },
 		...(problems.length > 0 ? [{ type: "banner", variant: "alert", title: "It doesn’t run", description: problems.join(" ") } as Block] : []),
+		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
 		...(note ? [{ type: "banner", variant: "default", title: "The image is cropped", description: note } as Block] : []),
 		...(flight ? [{ type: "stats", items: [{ label: "Now", value: flight.state }, { label: "Served", value: flight.goal > 0 ? `${flight.served} of ${flight.goal}` : flight.served }, { label: "Seen", value: flight.seen }, { label: "Clicks", value: flight.clicks }] } as Block] : []),
 		{ type: "form", block_id: `${view}-${id}-${all.version}`, fields: fields(view, all, id, given, today, details.images), submit: { label: "Save", action_id: `save:${view}:${id}` } },
@@ -599,8 +717,10 @@ function overview(all: Records, stood: Stood[], today: string): Block[] {
 	const sums = total(stood);
 	const cut = cutOff(all);
 	const over = all.refused.find((one) => one.reason === "ceiling");
+	const waiting = all.requests.filter((one) => one.status === "new").length;
 	return [
 		{ type: "header", text: "Overview" },
+		...(waiting > 0 ? [{ type: "section", text: waiting === 1 ? "A sponsor’s request waits for your answer." : `${waiting} sponsors’ requests wait for your answer.`, accessory: go("Open requests", { view: "requests" }, "primary") } as Block] : []),
 		{
 			type: "stats",
 			items: [
@@ -759,6 +879,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	}
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "claude") return connecting(server);
+	if (view === "requests") return requests(id, all, details.changes, given, server);
 	if (view === "reports") return details.report ? reports(all, details.report, server) : [];
 	if (id === "new") {
 		return [

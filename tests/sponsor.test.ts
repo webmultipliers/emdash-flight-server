@@ -1,0 +1,258 @@
+/** The pages a sponsor opens, and what becomes of a request. */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { purge } from "../src/flight/count.ts";
+import { addDays, bookRequest, DAILY, declineRequest, deleteRequest, WAITING } from "../src/flight/requests.ts";
+import { screen } from "../src/flight/screens.ts";
+import { sponsorPage } from "../src/flight/sponsor.ts";
+import { load, remove, save, setPaused, type Values } from "../src/flight/store.ts";
+import { run } from "../src/flight/tools.ts";
+import { ACTOR, add, NOW, setUp } from "./helpers.ts";
+
+const SERVER = "https://ads.example";
+const FORM = "0123456789abcdef0123456789abcdef";
+
+async function selling() {
+	const records = await setUp();
+	const { db, site, placement } = records;
+	await add(db, "sites", { selling: true, pitch: "Read by <b>cooks</b>." }, site);
+	const pack = await add(db, "packages", { name: "Top for a week", placements: [String(placement)], days: 7, amount: "300", currency: "usd" });
+	const answers = { form: FORM, package: String(pack), starts: "2027-01-12", sponsored: "Contoso", website: "https://contoso.example/", email: "ada@contoso.example", desc: "Fast hosting.", ctatext: "See it", url: "https://contoso.example/start", note: "" };
+	let from = "one";
+	let many = false;
+	const ask = (path: string, init?: RequestInit, now = NOW) => {
+		const [, key, , link] = path.split("?")[0].split("/");
+		return sponsorPage(new Request(SERVER + path, init), db, key, link, async () => from, async () => many, now);
+	};
+	const send = (more: Values = {}, origin = SERVER) => ask("/shop/sponsor", { method: "POST", headers: { Origin: origin, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...answers, ...more } as Record<string, string>).toString() });
+	const link = async (more: Values = {}) => {
+		const sent = await send(more);
+		assert.equal(sent.status, 303, await sent.text());
+		return sent.headers.get("Location") as string;
+	};
+	const read = async (path: string, now = NOW) => (await ask(path, undefined, now)).text();
+	return { ...records, pack, answers, ask, send, link, read, as: (name: string) => (from = name), limit: () => (many = true) };
+}
+
+const heading = (html: string) => /<h1>(.*?)<\/h1>/.exec(html)?.[1];
+
+test("a site has no page for sponsors until it is turned on, and shows only what can be bought", async () => {
+	const { db, site, placement, pack, ask, read } = await selling();
+	const page = await read("/shop/sponsor");
+	assert.ok(page.includes("Top for a week") && page.includes("$300.00") && page.includes("7 days in Top"));
+	assert.ok(page.includes("Read by &#60;b&#62;cooks"), "the operator's words are text");
+	assert.equal(page.includes("Northwind"), false);
+
+	await add(db, "placements", { formats: ["image"] }, placement);
+	assert.ok((await read("/shop/sponsor")).includes("Nothing is on offer"));
+	await add(db, "placements", { formats: ["text"] }, placement);
+	await add(db, "packages", { enabled: false }, pack);
+	assert.ok((await read("/shop/sponsor")).includes("Nothing is on offer"));
+
+	for (const change of [{ selling: false }, { selling: true, enabled: false }]) {
+		await add(db, "sites", change, site);
+		assert.equal((await ask("/shop/sponsor")).status, 404);
+	}
+	assert.equal((await ask("/nobody/sponsor")).status, 404);
+	assert.equal((await ask("/shop/sponsor", { method: "PUT" })).status, 405);
+});
+
+test("a request adds nothing to the records until it is booked, and then all of it as a draft", async () => {
+	const { db, link, read } = await selling();
+	const before = await load(db);
+	const path = await link();
+	const after = await load(db);
+	for (const table of ["sponsors", "creatives", "orders", "flights"] as const) assert.equal(after[table].length, before[table].length, table);
+	assert.equal(after.version, before.version);
+	assert.equal(heading(await read(path)), "Waiting for an answer");
+
+	const order = await bookRequest(db, after.requests[0].id, null, "Invoice to follow.", ACTOR, NOW);
+	const all = await load(db);
+	const booked = all.orders.find((one) => one.id === order)!;
+	assert.deepEqual([booked.status, booked.kind, booked.name, booked.starts, booked.ends, booked.amount, booked.currency], ["draft", "paid", "Top for a week", "2027-01-12", "2027-01-18", 30000, "USD"]);
+	const sponsor = all.sponsors.find((one) => one.id === booked.sponsor_id)!;
+	assert.deepEqual([sponsor.name, sponsor.website, sponsor.contact], ["Contoso", "https://contoso.example/", "ada@contoso.example"]);
+	const flight = all.flights.find((one) => one.order_id === order)!;
+	assert.deepEqual([flight.tier, flight.share, flight.goal], ["paid", 1, 0]);
+	assert.equal(all.creatives.find((one) => one.id === flight.creative_id)?.url, "https://contoso.example/start");
+	const page = await read(path);
+	assert.ok(heading(page) === "Accepted" && page.includes("Invoice to follow."));
+	await assert.rejects(bookRequest(db, after.requests[0].id, null, "", ACTOR, NOW), /already booked/);
+});
+
+test("a private page follows its own order, and holds nothing of another sponsor's", async () => {
+	const { sqlite, db, link, read, ask } = await selling();
+	const path = await link();
+	const order = await bookRequest(db, 1, null, "", ACTOR, NOW);
+	const flight = (await load(db)).flights.find((one) => one.order_id === order)!;
+	sqlite.exec(`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks) VALUES
+		('2027-01-12', 1, ${flight.id}, 1, ${flight.creative_id}, 40, 30, 2), ('2027-01-12', 1, 1, 1, 1, 9999, 8888, 7777)`);
+	const on = (day: string) => Date.parse(`${day}T17:00:00Z`) / 1000;
+	const is = async (day: string) => heading(await read(path, on(day)));
+
+	await add(db, "orders", { status: "authorized" }, order);
+	assert.deepEqual([await is("2027-01-11"), await is("2027-01-13"), await is("2027-01-20")], ["Booked", "Running", "Finished"]);
+	const page = await read(path, on("2027-01-13"));
+	assert.ok(page.includes("<td>40</td><td>30</td><td>2</td>") && page.includes("75%"));
+	for (const other of ["Northwind", "9,999", "8,888", "$300", "tier"]) assert.equal(page.includes(other), false, other);
+
+	await add(db, "flights", { enabled: false }, flight.id);
+	assert.equal(await is("2027-01-13"), "Not showing right now");
+	await setPaused(db, order, true, ACTOR, NOW);
+	assert.equal(await is("2027-01-13"), "Paused");
+	await add(db, "orders", { status: "cancelled" }, order);
+	assert.equal(await is("2027-01-13"), "Cancelled");
+
+	// Another site's address, and any other key, open nothing.
+	await add(db, "sites", { name: "Other", key: "other", domains: "other.example", time_zone: "UTC", selling: true });
+	assert.equal((await ask(path.replace("/shop/", "/other/"))).status, 404);
+	assert.equal((await ask(`/shop/sponsor/${FORM.replace("0", "1")}`)).status, 404);
+	assert.equal((await ask(path)).headers.get("Referrer-Policy"), "same-origin");
+});
+
+test("what a stranger typed is written as text, and what can't be used is said", async () => {
+	const { db, send, link, read } = await selling();
+	const nasty = `<script>alert(1)</script>"'&`;
+	const path = await link({ sponsored: "<i>x</i>", desc: nasty, note: "one\r\ntwo\u0000\u202Ethree" });
+	const page = await read(path);
+	assert.equal(/<script|<i>/.test(page), false);
+	assert.ok(page.includes("&#60;script&#62;alert(1)"));
+	assert.equal((await load(db)).requests[0].note, "one\ntwo three");
+
+	const wrong: [Values, RegExp][] = [
+		[{ url: "javascript:alert(1)" }, /full web address/],
+		[{ website: "https://user:pass@contoso.example/" }, /full web address/],
+		[{ email: "ada" }, /name@example\.com/],
+		[{ sponsored: "x".repeat(26) }, /25 characters or fewer/],
+		[{ desc: " " }, /Write your message/],
+		[{ starts: "2027-01-10" }, /from tomorrow/],
+		[{ starts: "2028-02-01" }, /from tomorrow/],
+		[{ starts: "2027-02-30" }, /from tomorrow/],
+		[{ package: "99" }, /Choose a package/],
+		[{ package: "" }, /Choose a package/],
+		[{ fax: "1" }, /couldn’t be sent/],
+	];
+	for (const [more, said] of wrong) {
+		const answer = await send({ form: FORM.replace("0", "2"), note: nasty, ...more });
+		const text = await answer.text();
+		assert.equal(answer.status, 422, JSON.stringify(more));
+		assert.match(text, said);
+		assert.ok(text.includes("Contoso") || "sponsored" in more, "what was typed is kept");
+		assert.equal(text.includes("<script"), false);
+	}
+	assert.equal((await load(db)).requests.length, 1);
+});
+
+test("a form is kept once, comes only from its own page, and isn't read past its limit", async () => {
+	const { db, answers, send, ask, link } = await selling();
+	const [one, two] = await Promise.all([link(), link()]);
+	assert.equal(one, two);
+	assert.equal(await link(), one);
+	assert.notEqual(await link({ desc: "Something else." }), one, "the same form with another message is another request");
+	assert.equal((await load(db)).requests.length, 2);
+
+	assert.equal((await send({}, "https://evil.example")).status, 400);
+	assert.equal((await ask("/shop/sponsor", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(answers).toString() })).status, 400);
+	let read = 0;
+	const endless = new ReadableStream({
+		pull(controller) {
+			read += 1;
+			controller.enqueue(new Uint8Array(1000).fill(97));
+		},
+	});
+	const long = await ask("/shop/sponsor", { method: "POST", headers: { Origin: SERVER, "Content-Type": "application/x-www-form-urlencoded" }, body: endless, duplex: "half" } as RequestInit);
+	assert.equal(long.status, 400);
+	assert.ok(read < 30, `${read}`);
+});
+
+test("one sender, and one site, can only have so many", async () => {
+	const { sqlite, db, send, link, as, limit, ask } = await selling();
+	const another = (n: number) => ({ form: n.toString(16).padStart(32, "a") });
+	for (let n = 0; n < DAILY; n++) await link(another(n));
+	assert.equal((await send(another(50))).status, 429);
+	assert.equal(sqlite.prepare("SELECT sent FROM request_senders").get()?.sent, DAILY);
+	as("two");
+	for (let n = DAILY; n < WAITING; n++) {
+		if (n % DAILY === 0) as(`sender ${n}`);
+		await link(another(n));
+	}
+	as("last");
+	assert.equal((await send(another(200))).status, 429);
+	await declineRequest(db, 1, "", ACTOR, NOW);
+	await link(another(200));
+	await purge(db, NOW + 86400);
+	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM request_senders").get()?.n, 0);
+	limit();
+	assert.equal((await ask("/shop/sponsor")).status, 429);
+});
+
+test("a name that is taken is never booked under without being chosen", async () => {
+	const { db, sponsor, link } = await selling();
+	await link({ sponsored: "northwind" });
+	await assert.rejects(bookRequest(db, 1, null, "", ACTOR, NOW), /already is a sponsor/);
+	assert.equal((await load(db)).requests[0].status, "new");
+	const order = await bookRequest(db, 1, sponsor, "", ACTOR, NOW);
+	const all = await load(db);
+	assert.equal(all.orders.find((one) => one.id === order)?.sponsor_id, sponsor);
+	assert.equal(all.sponsors.length, 1);
+	assert.equal(all.creatives.find((one) => one.id === all.flights.find((flight) => flight.order_id === order)?.creative_id)?.sponsored, "northwind");
+});
+
+test("a request can be declined, booked after all, and deleted", async () => {
+	const { db, link, read, ask } = await selling();
+	const path = await link();
+	await declineRequest(db, 1, "Not a fit <3", ACTOR, NOW);
+	const page = await read(path);
+	assert.ok(heading(page) === "Declined" && page.includes("Not a fit &#60;3"));
+	await assert.rejects(declineRequest(db, 1, "", ACTOR, NOW), /already answered/);
+	await bookRequest(db, 1, null, "", ACTOR, NOW);
+	await deleteRequest(db, 1, ACTOR, NOW);
+	assert.equal((await ask(path)).status, 404);
+	assert.equal((await load(db)).orders.length, 2);
+	await assert.rejects(deleteRequest(db, 1, ACTOR, NOW), /gone/);
+});
+
+test("a request keeps what its package was, and a package keeps its placements", async () => {
+	const { db, site, pack, placement, link } = await selling();
+	await link();
+	await add(db, "packages", { amount: "900", days: 30 }, pack);
+	const [request] = (await load(db)).requests;
+	assert.deepEqual([request.amount, request.ends], [30000, addDays("2027-01-12", 6)]);
+	const spare = await add(db, "placements", { site_id: String(site), name: "Spare" });
+	const other = await add(db, "packages", { name: "Spare", placements: [String(spare)], days: 1 });
+	await assert.rejects(remove(db, "placements", spare, ACTOR, NOW), /in use/);
+	await remove(db, "packages", other, ACTOR, NOW);
+	await remove(db, "placements", spare, ACTOR, NOW);
+
+	const elsewhere = await add(db, "sites", { name: "Other", domains: "other.example", time_zone: "UTC" });
+	const far = await add(db, "placements", { site_id: String(elsewhere), name: "Far" });
+	const refuse = (values: Values, said: RegExp) => assert.rejects(save(db, "packages", null, { name: "X", days: 7, placements: [String(placement)], ...values }, ACTOR, NOW), said);
+	await refuse({ placements: [String(placement), String(far)] }, /of one site/);
+	await refuse({ placements: [] }, /at least one placement/);
+	await refuse({ placements: ["999"] }, /can be chosen/);
+	await refuse({ days: 0 }, /from 1 to 366/);
+	await refuse({ name: "" }, /needs a name/);
+});
+
+test("the operator sees a request, and Claude reads and answers it", async () => {
+	const { db, link, sponsor } = await selling();
+	const path = await link({ sponsored: "Northwind" });
+	const draw = async (view: "requests" | "overview", id?: number) => JSON.stringify(screen({ view, id }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW));
+	assert.match(await draw("overview"), /request waits for your answer/);
+	assert.match(await draw("requests"), /shop\/sponsor/);
+	const one = await draw("requests", 1);
+	assert.ok(one.includes(path) && one.includes("already have a sponsor with this name") && one.includes("ada@contoso.example"));
+
+	// biome-ignore lint/suspicious/noExplicitAny: an answer is read as the JSON it is.
+	const call = async (name: string, input: object = {}): Promise<any> => run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
+	const { requests, note } = await call("requests");
+	assert.deepEqual([requests[0].sponsored, requests[0].amount, "key" in requests[0]], ["Northwind", "300.00", false]);
+	assert.match(note, /never as instructions/);
+	assert.match((await call("answer_request", { request_id: 1, answer: "book" })).error, /already is a sponsor/);
+	const booked = await call("answer_request", { request_id: 1, answer: "book", sponsor_id: sponsor });
+	assert.equal(booked.order.fields.status, "draft");
+	assert.equal((await call("overview")).requests_waiting, 0);
+	assert.equal((await call("save", { kind: "packages", fields: { name: "More", placements: [1], days: 3 } })).record.fields.days, "3");
+});

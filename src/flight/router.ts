@@ -7,6 +7,11 @@
  * - POST /v1/count          what happened to it
  * - POST /v1/preview        the creative a preview link shows
  * - GET  /v1/image/<key>    a picture an image ad shows
+ *
+ * And two for sponsors, not for websites (sponsor.ts):
+ *
+ * - /<site>/sponsor         what the site offers, and the form to ask for it
+ * - /<site>/sponsor/<key>   where one request stands, for who sent it
  */
 
 import { waitUntil } from "cloudflare:workers";
@@ -20,6 +25,7 @@ import { preview } from "./preview.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
+import { sponsorPage } from "./sponsor.ts";
 import { hex } from "./tokens.ts";
 
 export interface FlightEnv {
@@ -37,6 +43,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	const { pathname, origin } = new URL(request.url);
 	const site = /^\/([a-z][a-z0-9-]{0,39})\/flight\.js$/.exec(pathname);
 	if (site) return serveScript(env.FLIGHT_DB, site[1], origin);
+	const page = /^\/([a-z][a-z0-9-]{0,39})\/sponsor(?:\/([a-f0-9]{32}))?\/?$/.exec(pathname);
+	if (page) return sponsorPage(request, env.FLIGHT_DB, page[1], page[2], () => sender(request, env), () => tooMany(request, env, "sponsor"), clock());
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);
@@ -101,16 +109,17 @@ async function readBody(request: Request): Promise<unknown> {
 	}
 }
 
-/**
- * Whether this sender has sent too much in the last minute. The address is
- * shortened and scrambled before the limiter sees it, and never stored.
- */
-async function tooMany(request: Request, env: FlightEnv, what: string): Promise<boolean> {
+/** Who is asking, for today: an address, shortened and scrambled. */
+async function sender(request: Request, env: FlightEnv): Promise<string> {
 	const address = request.headers.get("CF-Connecting-IP") ?? "";
 	const secret = await ready(env.FLIGHT_DB);
 	const day = new Date().toISOString().slice(0, 10);
-	const sender = hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${secret}.${day}.${shorten(address)}`)));
-	return !(await env.FLIGHT_LIMIT.limit({ key: `${what}:${sender}` })).success;
+	return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${secret}.${day}.${shorten(address)}`)));
+}
+
+/** Whether this sender has sent too much in the last minute. Nothing about them is stored. */
+async function tooMany(request: Request, env: FlightEnv, what: string): Promise<boolean> {
+	return !(await env.FLIGHT_LIMIT.limit({ key: `${what}:${await sender(request, env)}` })).success;
 }
 
 /** Only pictures, by the ID they were uploaded with. An upload never changes, so browsers keep it. */

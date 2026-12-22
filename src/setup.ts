@@ -1,0 +1,133 @@
+/**
+ * The setup code. EmDash makes the first person who finishes its setup the
+ * administrator, and a new installation is on the open internet from its first
+ * deploy. Until there is an administrator, this answers every address except
+ * Flight's own, and lets through only someone who knows the code its operator
+ * saved in Cloudflare as the secret SETUP_CODE.
+ *
+ * It looks at no address, so there is none to slip past it. Without a code, a
+ * new installation stays closed. Once there is an administrator, it does
+ * nothing, and the secret can be deleted.
+ */
+
+import { hex } from "./flight/tokens.ts";
+
+export interface SetupEnv {
+	/** EmDash's database. A branch preview has none. */
+	DB?: D1Database;
+	SETUP_CODE?: string;
+}
+
+/** Long enough that it can't be guessed. */
+export const SHORTEST = 16;
+
+const COOKIE = "flight_setup";
+const SETUP = "/_emdash/admin/setup";
+
+/** The databases that have an administrator. That is never undone, so one read is enough for each Worker. */
+const claimed = new WeakSet<D1Database>();
+
+/** Whether EmDash's setup is finished, by its own two signs: its flag, and a user. */
+async function isClaimed(db: D1Database): Promise<boolean> {
+	if (claimed.has(db)) return true;
+	try {
+		const row = await db.prepare("SELECT (SELECT value FROM options WHERE name = 'emdash:setup_complete') AS done, EXISTS (SELECT 1 FROM users) AS someone").first<{ done: string | null; someone: number }>();
+		if (!row?.someone || !["true", '"true"'].includes(row.done ?? "")) return false;
+	} catch (error) {
+		// Before the first setup there are no tables. Anything else is a fault, not a new installation.
+		if (String(error).includes("no such table")) return false;
+		throw error;
+	}
+	claimed.add(db);
+	return true;
+}
+
+/** What the cookie holds: proof of the code, not the code. */
+async function proof(code: string): Promise<string> {
+	return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`flight-setup:${code}`)));
+}
+
+/** The answer to a request while there is no administrator, or null to let it through. */
+export async function guardSetup(request: Request, env: SetupEnv): Promise<Response | null> {
+	if (!env.DB || (await isClaimed(env.DB))) return null;
+
+	const url = new URL(request.url);
+	const code = env.SETUP_CODE?.trim() ?? "";
+	const ready = code.length >= SHORTEST;
+	const expected = await proof(code);
+	const cookies = (request.headers.get("Cookie") ?? "").split(";").map((one) => one.trim());
+	if (ready && cookies.includes(`${COOKIE}=${expected}`)) return null;
+
+	const isForm = request.method === "POST" && (request.headers.get("Content-Type") ?? "").startsWith("application/x-www-form-urlencoded");
+	if (ready && isForm) {
+		const given = new URLSearchParams(await request.text()).get("code")?.trim() ?? "";
+		if ((await proof(given)) !== expected) return page(url, ready, true);
+		const secure = url.protocol === "https:" ? "; Secure" : "";
+		return new Response(null, {
+			status: 303,
+			headers: { Location: SETUP, "Set-Cookie": `${COOKIE}=${expected}; Path=/; Max-Age=3600; HttpOnly; SameSite=Strict${secure}`, "Cache-Control": "no-store" },
+		});
+	}
+	if (request.method !== "GET" && request.method !== "HEAD" && !isForm) return Response.json({ error: { code: "SETUP_CODE_REQUIRED", message: "Enter the setup code first." } }, { status: 403, headers: { "Cache-Control": "no-store" } });
+	return page(url, ready, false);
+}
+
+/** Everything here is written by us: nothing from the request is put in the page. */
+function page(url: URL, ready: boolean, wrong: boolean): Response {
+	const temporary = url.hostname.endsWith(".workers.dev")
+		? `<p><strong>Will this server have its own domain?</strong> Add it in Cloudflare first, under the Worker’s Settings, Domains &amp; Routes, and set up there. Your passkey works only at the address where you make it, and this one is the Worker’s temporary address.</p>`
+		: "";
+	const body = ready
+		? `<p>Enter the setup code saved in Cloudflare as <code>SETUP_CODE</code>.</p>
+			<form method="post" action="${SETUP}">
+				<label for="code">Setup code</label>
+				<input id="code" name="code" type="password" autocomplete="off" required autofocus${wrong ? ` aria-invalid="true" aria-describedby="wrong"` : ""}>
+				${wrong ? `<p id="wrong" role="alert">That isn’t the setup code.</p>` : ""}
+				<button>Continue</button>
+			</form>`
+		: `<p>To make sure that only you can claim it, choose a setup code:</p>
+			<ol>
+				<li>In the Cloudflare dashboard, open this Worker, then Settings, Variables and Secrets.</li>
+				<li>Add a secret named <code>SETUP_CODE</code> with a value of ${SHORTEST} characters or more, and deploy.</li>
+				<li>Reload this page and enter it.</li>
+			</ol>`;
+	return new Response(
+		`<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8">
+		<meta name="viewport" content="width=device-width, initial-scale=1">
+		<meta name="robots" content="noindex">
+		<title>Set up this ad server</title>
+		<style>
+			:root { color-scheme: light dark; }
+			body { margin: 0; font: 1rem/1.5 system-ui, sans-serif; }
+			main { max-width: 36rem; margin-inline: auto; padding: 15vh 1.5rem 3rem; }
+			h1 { font-size: 2rem; line-height: 1.2; }
+			li { margin-block: 0.5rem; }
+			label { display: block; font-weight: 600; }
+			input { box-sizing: border-box; width: 100%; padding: 0.625rem; margin-block: 0.25rem 1rem; font: inherit; }
+			button { padding: 0.625rem 1.25rem; border: 0; border-radius: 0.375rem; background: CanvasText; color: Canvas; font: inherit; cursor: pointer; }
+		</style>
+	</head>
+	<body>
+		<main>
+			<h1>Set up this ad server</h1>
+			${body}
+			${temporary}
+		</main>
+	</body>
+</html>
+`,
+		{
+			status: wrong || !ready ? 403 : 200,
+			headers: {
+				"Content-Type": "text/html; charset=utf-8",
+				"Cache-Control": "no-store",
+				"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+				"Referrer-Policy": "same-origin",
+				"X-Content-Type-Options": "nosniff",
+			},
+		},
+	);
+}

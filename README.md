@@ -2,7 +2,25 @@
 
 An ad server for any website. It keeps sponsors, creatives, orders and flights, decides what fills each sponsored placement one request at a time, and counts what was served, seen and clicked, without cookies.
 
-It runs on Cloudflare Workers with D1. [EmDash](https://github.com/emdash-cms/emdash) provides sign-in and the admin.
+It runs in your own Cloudflare account, on Workers with D1. [EmDash](https://github.com/emdash-cms/emdash) provides sign-in and the admin. A new installation is empty: no sites, no sponsors and no sample records.
+
+## Setting up your own
+
+You need a Cloudflare account and a GitHub account. The Workers Paid plan, from $5 a month, is recommended; the free plan is enough to try it.
+
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/freewp-flight-emdash)
+
+1. **Deploy.** The button copies this repository to your GitHub account and creates the databases, the image storage and the session store.
+2. **Give it an address.** In Cloudflare, open the Worker, then Settings, Domains & Routes, and add a domain such as `sponsors.example.com`. Do it before the next step: your passkey works only at the address where you make it.
+3. **Choose a setup code.** In the Worker's Settings, Variables and Secrets, add a secret named `SETUP_CODE` with 16 characters or more. Until there is an administrator, the server lets in only someone who knows it, so a stranger can't claim it first.
+4. **Create the administrator.** Open `/_emdash/admin` at your address, enter the code and finish the setup. The secret has done its work and can be deleted.
+5. **Add your first site and placement.** The Overview leads you there. The site's page has the script and slots to paste into your website.
+
+Things to know:
+
+- **A second installation in the same account** needs names of its own. Change the Worker's, both databases' and the bucket's in `cloudflare.config.ts` before its first deploy, or it uses the first one's data.
+- **Never rename a database or bucket later.** The next deploy starts with an empty one, and the old data stays behind under the old name.
+- **If the first deploy stops halfway**, the next can fail because the session store "already exists". Delete the KV namespace whose name ends in `-session` in Cloudflare, while nothing uses it yet, and deploy again.
 
 ## Using it
 
@@ -30,7 +48,7 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:4321/_emdash/admin and finish the setup.
+Open http://localhost:4321/_emdash/admin and finish the setup. A local server asks for no setup code.
 
 ```bash
 pnpm test        # rules, tokens, limits and records
@@ -38,6 +56,16 @@ pnpm typecheck
 pnpm proof       # against a running dev server: exact counts, a pause, timing
 ```
 
-## Deploying
+## Deploying changes
 
-A merge to `development` is built and deployed by Cloudflare. How it is built is in [AGENTS.md](AGENTS.md).
+Connected to GitHub, Cloudflare builds and deploys each merge to your default branch, with `npx cf build` and `npx cf deploy --prebuilt`. Other branches get a build without a database: it shows that a branch builds, and can't be opened. More is in [AGENTS.md](AGENTS.md).
+
+A copy doesn't get later versions by itself yet.
+
+## Contributing and security
+
+Issues and small fixes are welcome; for anything larger, open an issue first. Start with [AGENTS.md](AGENTS.md): it is how the code is organised and the rules it keeps, for people and agents alike. Report security problems privately, as [SECURITY.md](SECURITY.md) says.
+
+## License
+
+[MIT](LICENSE).

@@ -2,6 +2,7 @@ import { bindings, defineConfig, exports, triggers } from "cf/config";
 
 export default defineConfig(({ isPreview }) => ({
 	worker: {
+		// Workers Builds deploys under the name of its own project, whatever this says.
 		name: "freewp-flight-emdash",
 		compatibilityDate: "2026-02-24",
 		compatibilityFlags: ["nodejs_compat"],
@@ -23,6 +24,8 @@ export default defineConfig(({ isPreview }) => ({
 			// A preview deploy never creates a database or bucket, and the live ones
 			// are not for branches, so previews go without: they prove that a branch
 			// builds and uploads, and can't open the site.
+			// A name finds the same database or bucket again on every deploy. Changing
+			// one starts empty: the old data stays behind, under the old name.
 			DB: !isPreview && bindings.d1({
 				name: "freewp-flight-emdash",
 			}),
@@ -38,16 +41,13 @@ export default defineConfig(({ isPreview }) => ({
 			MEDIA: !isPreview && bindings.r2({
 				name: "freewp-flight-emdash-media",
 			}),
-			// Sign-in sessions: the "freewp-flight-emdash-session" namespace. A KV
-			// binding takes no name, and without the ID every deploy tries to create it again.
-			SESSION: !isPreview && bindings.kv({
-				id: "084564dd4c70421fafd75e443af454f0",
-			}),
-			// Editing together. A preview goes without: this names the live Worker's rooms.
-			EMDASH_ROOMS: !isPreview && bindings.durableObject({
-				worker: "freewp-flight-emdash",
-				exportName: "EmDashRoom",
-			}),
+			// Sign-in sessions. The first deploy creates the namespace, and later
+			// ones keep the one the Worker already has. No ID here: this file is
+			// the same for every installation.
+			SESSION: !isPreview && bindings.kv(),
+			// EMDASH_ROOMS, for editing content together, is left out: there is no
+			// content, and the binding must name the Worker, so a first deploy
+			// under any other name would fail.
 			// Sandboxed plugins require Worker Loader, available on Workers paid plans. Uncomment to enable:
 			// LOADER: bindings.workerLoader(),
 		},

@@ -1,0 +1,216 @@
+/** The Requests screen: what sponsors asked for, and the answers to one request. */
+
+import type { Block, FormField } from "@emdash-cms/blocks/server";
+
+import { held, type Spot, taken, within } from "../availability.ts";
+import { voiceOf } from "../engine.ts";
+import { priceIn } from "../orders.ts";
+import { parts } from "../pages.ts";
+import type { Details, Place } from "../screens.ts";
+import type { Records, SponsorRequest } from "../store.ts";
+import { clashing, go, OPEN, pageNames, table, today, when } from "./shared.ts";
+
+const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
+
+function requestTable(requests: SponsorRequest[], all: Records): Block {
+	return table(
+		[
+			OPEN,
+			{ key: "sponsor", label: "From" },
+			{ key: "status", label: "Status", format: "badge" },
+			{ key: "package", label: "Package" },
+			{ key: "site", label: "Site" },
+			{ key: "dates", label: "Dates" },
+			{ key: "at", label: "Sent", format: "relative_time" },
+		],
+		requests.map((one) => ({
+			open: go("Open", { view: "requests", id: one.id }),
+			sponsor: one.sponsored,
+			status: ANSWERED[one.status],
+			package: one.package,
+			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
+			dates: when(one.starts, one.ends),
+			at: new Date(one.at * 1000).toISOString(),
+		})),
+		"No requests yet.",
+	);
+}
+
+/** Where sponsors ask, for a site that takes requests. */
+export const sponsorAddress = (site: Records["sites"][number], server: string): string => `${server}/${site.key}/sponsor`;
+
+/** What sponsors asked for, or one request and the two answers to it. */
+export function requests(id: Place["id"], all: Records, { changes, emails }: Details, given: Record<string, string>, server: string, now: number): Block[] {
+	const one = all.requests.find((each) => each.id === id);
+	const site = all.sites.find((each) => each.id === one?.site_id);
+	if (!one || !site) {
+		const open = all.sites.filter((each) => each.enabled && each.selling);
+		return [
+			{ type: "header", text: "Requests" },
+			{
+				type: "context",
+				text:
+					open.length > 0
+						? `Sponsors ask here: ${open.map((each) => sponsorAddress(each, server)).join(", ")}`
+						: "No site has a page for sponsors yet. Add a package, then turn the page on in the site’s own screen.",
+			},
+			...(emails?.error
+				? [
+						{
+							type: "banner",
+							variant: "alert",
+							title: "An email about a request couldn’t be sent",
+							description: `Flight tries again for two days. The mail service said: ${emails.error}`,
+						} as Block,
+					]
+				: []),
+			{
+				type: "context",
+				text: emails?.on
+					? "New requests are emailed to every administrator."
+					: "New requests aren’t emailed yet, so look here. The README says how to turn emails on.",
+			},
+			requestTable(all.requests, all),
+		];
+	}
+	const known = all.sponsors.find((each) => each.name.toLowerCase() === one.sponsored.toLowerCase());
+	// Someone else may have been booked since it was sent. Its own sponsor's bookings are in nobody's way.
+	const full = all.placements
+		.filter((placement) => one.status !== "booked" && parts(one.placements).includes(String(placement.id)))
+		.flatMap((placement) => {
+			const spot: Spot = { sponsor: known?.id ?? 0, placement: placement.id, tier: "paid", voice: one.voice, pages: parts(one.pages), except: [], devices: [] };
+			const spans = within(taken(spot, held(all)), {
+				starts: one.starts > today(placement, all, now) ? one.starts : today(placement, all, now),
+				ends: one.ends,
+			});
+			return spans.length > 0 ? [clashing(spans, voiceOf(spot), placement, all)] : [];
+		});
+	const pages = pageNames(all);
+	const note: FormField = {
+		type: "text_input",
+		action_id: "reply",
+		label: "Note to the sponsor (optional). It shows on their private page",
+		multiline: true,
+		initial_value: given.reply ?? "",
+	};
+	const answer: Block[] = [
+		...(known
+			? [
+					{
+						type: "banner",
+						variant: "default",
+						title: "You already have a sponsor with this name",
+						description: `Anyone can type any name. Before you book it under ${known.name}, compare the email with the contact you have: ${known.contact || "none"}.`,
+					} as Block,
+				]
+			: []),
+		{
+			type: "form",
+			block_id: `book-${one.id}-${all.version}`,
+			fields: [
+				{
+					type: "select",
+					action_id: "sponsor",
+					label: "Book it for",
+					options: [{ value: "new", label: `A new sponsor: ${one.sponsored}` }, ...all.sponsors.map((each) => ({ value: String(each.id), label: each.name }))],
+					initial_value: given.sponsor ?? "new",
+				},
+				note,
+			],
+			submit: { label: "Make it a draft booking", action_id: `answer:book:${one.id}` },
+		},
+		...(one.status === "new"
+			? [
+					{
+						type: "accordion",
+						label: "Decline it",
+						block_id: `no-${one.id}-${all.version}`,
+						default_open: false,
+						blocks: [
+							{
+								type: "form",
+								block_id: `decline-${one.id}-${all.version}`,
+								fields: [note],
+								submit: { label: "Decline", action_id: `answer:decline:${one.id}` },
+							},
+						],
+					} as Block,
+				]
+			: []),
+	];
+	return [
+		{ type: "header", text: `Request from ${one.sponsored}` },
+		{
+			type: "actions",
+			elements: [
+				go("All requests", { view: "requests" }),
+				...(one.order_id !== null && all.orders.some((each) => each.id === one.order_id)
+					? [go("Open its order", { view: "orders", id: one.order_id }, "primary")]
+					: []),
+			],
+		},
+		{ type: "context", text: `${ANSWERED[one.status]}. Someone wrote this on ${site.name}’s page for sponsors, and nobody has checked who they are.` },
+		...(full.length > 0 ? [{ type: "banner", variant: "alert", title: "Its days are no longer free", description: full.join(" ") } as Block] : []),
+		table(
+			[
+				{ key: "what", label: "" },
+				{ key: "said", label: "" },
+			],
+			[
+				["Package", one.package],
+				[
+					"Pages",
+					parts(one.pages)
+						.map((key) => pages.get(key) ?? key)
+						.join(", "),
+				],
+				["Dates", when(one.starts, one.ends)],
+				["Price", one.amount === null ? "On request" : priceIn(one.amount, one.currency)],
+				["Message", one.desc],
+				["Link text", one.ctatext],
+				["Opens", one.url],
+				["Email", one.email],
+				["Website", one.website],
+				["They added", one.note],
+				["You answered", one.reply],
+			]
+				.filter(([, said]) => said !== "")
+				.map(([what, said]) => ({ what, said })),
+			"",
+		),
+		...(one.status === "booked" ? [] : answer),
+		{ type: "section", text: "Their private page. Nothing is emailed to them, so send it again if they lose it:" },
+		{ type: "code", language: "jsonc", code: `${sponsorAddress(site, server)}/${one.key}` },
+		...(changes.length > 0
+			? [
+					{
+						type: "context",
+						text: changes
+							.map(
+								(each) => `${each.what} by ${each.actor}${each.via === "mcp" ? ", through MCP" : ""}, ${new Date(each.at * 1000).toISOString().slice(0, 10)}.`,
+							)
+							.join(" "),
+					} as Block,
+				]
+			: []),
+		{
+			type: "actions",
+			elements: [
+				{
+					type: "button",
+					action_id: "delete",
+					label: "Delete this request",
+					style: "danger",
+					value: { view: "requests", id: one.id },
+					confirm: {
+						title: "Delete this request?",
+						text: "What they sent is deleted and their private page stops working. A booking made from it stays.",
+						confirm: "Delete",
+						deny: "Cancel",
+						style: "danger",
+					},
+				},
+			],
+		},
+	];
+}

@@ -1,0 +1,118 @@
+/** What Flight's screens share: buttons, names, and how a record is said in a few words. Pure, as every screen is. */
+
+import type { ActionElement, Block } from "@emdash-cms/blocks/server";
+
+import { clashes, FOREVER, type Taken } from "../availability.ts";
+import { voiceOf } from "../engine.ts";
+import { fromUnits, KINDS } from "../orders.ts";
+import { DEVICES, type Page, parts } from "../pages.ts";
+import type { Place } from "../screens.ts";
+import type { Creative, Flight, Order, Placement, Records, Standing } from "../store.ts";
+import { dayIn } from "../time.ts";
+
+export const go = (label: string, place: Place, style: "primary" | "secondary" = "secondary"): ActionElement => ({
+	type: "button",
+	action_id: `go:${place.view}`,
+	label,
+	value: place,
+	style,
+});
+export const options = (names: Record<string, string>) => Object.entries(names).map(([value, label]) => ({ value, label }));
+export const when = (starts: string, ends: string) => (ends === "" ? `From ${starts}` : `${starts} to ${ends}`);
+
+export function named(all: Records) {
+	const sponsor = (id: number) => all.sponsors.find((one) => one.id === id)?.name ?? `Sponsor ${id}`;
+	const order = (one: Order) => `#${one.id} ${one.name || `${sponsor(one.sponsor_id)}, ${KINDS[one.kind] ?? one.kind}`}`;
+	const creative = (one: Creative) => one.name || one.title || one.desc || one.alt || `Creative ${one.id}`;
+	const placement = (one: Placement) => `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
+	return { sponsor, order, creative, placement };
+}
+
+export function money({ amount, currency }: Pick<Order, "amount" | "currency">): string {
+	return amount === null ? "" : `${fromUnits(amount, currency)} ${currency}`;
+}
+
+/** Every page a flight can be for. With more than one site that has some, each says whose it is. */
+export function pageNames(all: Records): Map<string, string> {
+	const sites = all.sites.filter((site) => site.pages.length > 0);
+	const names = new Map<string, string>();
+	for (const site of sites) {
+		for (const { key, name } of site.pages as Page[]) if (!names.has(key)) names.set(key, sites.length > 1 ? `${site.name}: ${name}` : name);
+	}
+	return names;
+}
+
+/** Where a flight shows within its placement, in a few words. */
+export function where(flight: Flight, all: Records): string {
+	const names = pageNames(all);
+	const said = (stored: string) => {
+		const keys = parts(stored);
+		return keys.length > 3 ? `${keys.length} pages` : keys.map((key) => names.get(key) ?? key).join(", ");
+	};
+	const pages = flight.pages === "" ? "Every page" : said(flight.pages);
+	const except = flight.except_pages === "" ? "" : ` except ${said(flight.except_pages)}`;
+	const devices =
+		flight.devices === ""
+			? ""
+			: `, ${parts(flight.devices)
+					.map((one) => DEVICES[one].toLowerCase())
+					.join(" and ")} only`;
+	return pages + except + devices;
+}
+
+export const NUMBERS = [
+	{ key: "served", label: "Served", format: "number" as const },
+	{ key: "seen", label: "Seen", format: "number" as const },
+	{ key: "clicks", label: "Clicks", format: "number" as const },
+];
+
+export function total(flights: Flight[]) {
+	const sum = (name: "served" | "seen" | "clicks") => flights.reduce((so, one) => so + one[name], 0);
+	return { served: sum("served"), seen: sum("seen"), clicks: sum("clicks") };
+}
+
+/** Names in a row: Ada, Bo and Cy. */
+const listed = (names: string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+export const today = (placement: Placement | undefined, all: Records, now: number): string =>
+	dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
+const until = ({ starts, ends }: { starts: string; ends: string }): string => when(starts, ends === FOREVER ? "" : ends);
+
+/** Why some days are taken, and by whom. */
+export function clashing(spans: Taken[], voice: number, placement: Placement, all: Records): string {
+	const name = named(all);
+	const said = `${spans
+		.slice(0, 3)
+		.map((one) => `${listed(one.by.map(name.sponsor))}, ${until(one)}`)
+		.join("; ")}${spans.length > 3 ? "; and later" : ""}`;
+	return voice > 0
+		? `This has ${voice}% of ${name.placement(placement)}, which doesn’t leave what was sold to ${said}.`
+		: `Nothing is left for this in ${name.placement(placement)}. All of it is sold to ${said}.`;
+}
+
+/** What one flight is in the way of, in words, or empty. */
+export function clash(flight: Flight, all: Records, now: number): string {
+	const placement = all.placements.find((one) => one.id === flight.placement_id);
+	const spans = placement ? clashes(flight.id, all, today(placement, all, now)) : [];
+	return placement && spans.length > 0 ? clashing(spans, voiceOf(flight), placement, all) : "";
+}
+
+/** Bookings that are in each other's way, on the screen of any of them. It is a warning: they all run. */
+export function doubled(flights: Flight[], all: Records, now: number): Block[] {
+	const said = [...new Set(flights.map((one) => clash(one, all, now)).filter(Boolean))];
+	return said.length > 0 ? [{ type: "banner", variant: "alert", title: "Sold more than there is", description: said.join(" ") }] : [];
+}
+
+/** A list. Opening a record comes first, so it is in reach on a phone. */
+export function table(
+	columns: { key: string; label: string; format?: "badge" | "number" | "element" | "relative_time" }[],
+	rows: Record<string, unknown>[],
+	empty: string,
+): Block {
+	return { type: "table", page_action_id: "list", empty_text: empty, columns, rows };
+}
+export const OPEN = { key: "open", label: "", format: "element" as const };
+
+/** What a flight was sold, in a word or two. */
+export const sells = (one: Flight): string => (one.tier === "house" ? "House" : voiceOf(one) > 0 ? `${voiceOf(one)}%` : "Splits the rest");
+
+export type Stood = Flight & Standing;

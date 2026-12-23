@@ -20,7 +20,10 @@ const site = `proof-${run}`;
 const origin = `https://${site}.example`;
 
 const signedIn = await fetch(`${SERVER}/_emdash/api/setup/dev-bypass?content=0`, { method: "POST" });
-const cookie = signedIn.headers.getSetCookie().map((one) => one.split(";")[0]).join("; ");
+const cookie = signedIn.headers
+	.getSetCookie()
+	.map((one) => one.split(";")[0])
+	.join("; ");
 
 async function screen(interaction) {
 	const response = await fetch(`${SERVER}/_emdash/api/plugins/flight/admin`, {
@@ -48,7 +51,11 @@ const count = (token, events) => post("/v1/count", { v: 1, token, events });
 
 async function pool(jobs, workers, work) {
 	let next = 0;
-	await Promise.all(Array.from({ length: workers }, async () => { while (next < jobs) await work(next++); }));
+	await Promise.all(
+		Array.from({ length: workers }, async () => {
+			while (next < jobs) await work(next++);
+		}),
+	);
 }
 
 await submit("save:sites:new", { key: site, name: site, domains: origin, time_zone: "America/New_York" });
@@ -57,7 +64,17 @@ for (const key of ["exact", "crowded"]) await submit("save:placements:new", { si
 const placements = await list("/placements");
 const [exact, crowded] = ["exact", "crowded"].map((key) => placements.find((row) => row.placement === `${site}: ${key}`).open.value.id);
 const book = (sponsored, where) =>
-	submit("book", { sponsored, desc: "A message.", ctatext: "Read more", url: "https://example.com/", kind: "paid", starts: "2026-01-01", ends: "", share: 1, placements: [where] });
+	submit("book", {
+		sponsored,
+		desc: "A message.",
+		ctatext: "Read more",
+		url: "https://example.com/",
+		kind: "paid",
+		starts: "2026-01-01",
+		ends: "",
+		share: 1,
+		placements: [where],
+	});
 
 // 1. Exact counts. What each showing sends, in order; every message lists the events so far.
 const MESSAGES = [
@@ -71,7 +88,9 @@ const counted = `C ${run}`;
 await book(counted, exact);
 const expected = { served: 0, seen: 0, clicks: 0 };
 await pool(SHOWINGS, 50, async (index) => {
-	const { placements: [answer] } = await decide("exact");
+	const {
+		placements: [answer],
+	} = await decide("exact");
 	// Seen sooner than a second after the answer isn't counted.
 	await new Promise((resolve) => setTimeout(resolve, 1000));
 	const { sends, seen, click } = MESSAGES[index % MESSAGES.length];
@@ -97,7 +116,9 @@ let stop = false;
 const traffic = pool(Infinity, 10, async () => {
 	if (stop) return new Promise(() => {});
 	const asked = performance.now();
-	const { placements: [answer] } = await decide("exact");
+	const {
+		placements: [answer],
+	} = await decide("exact");
 	if (asked < saved) before++;
 	else {
 		after++;
@@ -119,7 +140,9 @@ for (let index = 0; index < 200; index++) await book(`F${index} ${run}`, crowded
 const times = [];
 await pool(300, 5, async () => {
 	const asked = performance.now();
-	const { placements: [answer] } = await decide("crowded");
+	const {
+		placements: [answer],
+	} = await decide("crowded");
 	assert.ok(answer.token);
 	times.push(performance.now() - asked);
 });

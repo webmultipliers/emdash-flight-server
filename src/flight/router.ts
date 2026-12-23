@@ -44,7 +44,16 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	const site = /^\/([a-z][a-z0-9-]{0,39})\/flight\.js$/.exec(pathname);
 	if (site) return serveScript(env.FLIGHT_DB, site[1], origin);
 	const page = /^\/([a-z][a-z0-9-]{0,39})\/sponsor(?:\/([a-f0-9]{32}))?\/?$/.exec(pathname);
-	if (page) return sponsorPage(request, env.FLIGHT_DB, page[1], page[2], () => sender(request, env), () => tooMany(request, env, "sponsor"), clock());
+	if (page)
+		return sponsorPage(
+			request,
+			env.FLIGHT_DB,
+			page[1],
+			page[2],
+			() => sender(request, env),
+			() => tooMany(request, env, "sponsor"),
+			clock(),
+		);
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);
@@ -76,7 +85,9 @@ const refused = () => Response.json({ ok: false });
 
 async function onDecide(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await tooMany(request, env, "decide")) return refused();
-	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), (work) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error))));
+	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), (work) =>
+		waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error))),
+	);
 	return decision ? Response.json(decision) : refused();
 }
 
@@ -128,7 +139,13 @@ async function serveImage(bucket: R2Bucket, key: string): Promise<Response> {
 	const file = type ? await bucket.get(key) : null;
 	if (!file) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
 	return new Response(file.body, {
-		headers: { "Content-Type": type, "Content-Length": String(file.size), "Cache-Control": "public, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin" },
+		headers: {
+			"Content-Type": type,
+			"Content-Length": String(file.size),
+			"Cache-Control": "public, max-age=31536000, immutable",
+			"X-Content-Type-Options": "nosniff",
+			"Cross-Origin-Resource-Policy": "cross-origin",
+		},
 	});
 }
 
@@ -147,7 +164,11 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 		await ready(db);
 		const [sites, placements] = await db.batch([
 			db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
-			db.prepare("SELECT key, selector, position, formats, sizes FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id").bind(key),
+			db
+				.prepare(
+					"SELECT key, selector, position, formats, sizes FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id",
+				)
+				.bind(key),
 		]);
 		const row = (sites.results as SiteRow[])[0];
 		if (!row) return new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...headers, "Cache-Control": "no-store" } });
@@ -156,8 +177,19 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			server,
 			site: site.key,
 			label: site.label,
-			pages: site.pages.map((page) => page.key).filter(isAddress).map(matcher),
-			placements: site.enabled ? (placements.results as PlacementRow[]).map(({ key: id, selector, position, formats, sizes }) => ({ id, selector, position, sizes: parts(formats).includes("banner") ? parts(sizes) : [], onlyBanners: formats === "banner" })) : [],
+			pages: site.pages
+				.map((page) => page.key)
+				.filter(isAddress)
+				.map(matcher),
+			placements: site.enabled
+				? (placements.results as PlacementRow[]).map(({ key: id, selector, position, formats, sizes }) => ({
+						id,
+						selector,
+						position,
+						sizes: parts(formats).includes("banner") ? parts(sizes) : [],
+						onlyBanners: formats === "banner",
+					}))
+				: [],
 		};
 		return new Response(
 			script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)),

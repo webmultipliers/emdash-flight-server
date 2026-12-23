@@ -8,6 +8,7 @@ import { defineConfig } from "astro/config";
 import emdash from "emdash/astro";
 
 import { PAGES } from "./src/flight/screens.ts";
+import { VERSION } from "./src/flight/updates.ts";
 
 // The address emails come from, when Cloudflare sends them (README.md). cloudflare.config.ts reads it too.
 const from = process.env.EMAIL_FROM;
@@ -30,7 +31,7 @@ export default defineConfig({
 				{
 					id: "flight",
 					displayName: "Flight",
-					version: "0.4.0",
+					version: VERSION,
 					// To say on the Requests screen whether emails can be sent.
 					capabilities: ["email:send"],
 					entrypoint: fileURLToPath(new URL("./src/flight/plugin.ts", import.meta.url)),

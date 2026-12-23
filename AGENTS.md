@@ -50,7 +50,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private page of one request       |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
 | `src/flight/alerts.ts`        | Emails to the administrators: added with what they are about, sent by the trigger                |
-| `src/flight/screens.ts`       | The lists, forms and overview, as Block Kit. Pure; `PAGES` is the admin's menu                  |
+| `src/flight/screens.ts`       | The admin's menu (`PAGES`), and which screen a place is. The screens, as Block Kit, are in `src/flight/screens/`, one file each. All pure |
 | `src/flight/plugin.ts`        | What happens when something on a screen is pressed or saved                                     |
 | `src/flight/tools.ts`         | The tools Claude and other MCP clients call, over the same functions as the screens             |
 | `src/flight/library.ts`       | The media library's pictures that ads can use                                                   |
@@ -60,7 +60,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 
 A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
 
-A new field needs a migration in `schema.ts`, its check in `CLEAN` (`store.ts`) and its input in `fields()` (`screens.ts`).
+A new field needs a migration in `schema.ts`, its check in `CLEAN` (`store.ts`) and its input in `fields()` (`screens/forms.ts`).
 
 Rules that break things:
 
@@ -87,7 +87,7 @@ Rules that break things:
 - Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
 - A sponsorship is sold as a share of voice (`voice`, percent) for some days and pages, and gets that part of whatever traffic there is. `explain()` (`engine.ts`) is the one place the traffic is split: change what an ad gets there, never with a rule of its own somewhere else. Volume isn't what is sold; `rates()` (`report.ts`) says what a flat price came to.
 - Availability has no rules of its own: it asks `explain()`. It only warns and advises, and never changes what a request is answered. Drafts and paused orders hold their days. The page for sponsors says which days are free, never who has the others.
-- A new reason in `engine.ts` needs its words in `WHY` (`screens.ts`).
+- A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. `README.md` (What it costs) promises what that adds up to: change it with them, and say in the pull request what a change adds.
 - `flight.js` sends `served` with `seen`, or alone when the page or the ad goes, or after 30 seconds.
@@ -99,7 +99,7 @@ Rules that break things:
 - `SETUP_CODE` isn't declared in `cloudflare.config.ts`: a declared secret has to exist before a deploy, and a server that is set up doesn't need one.
 - A branch preview has no database, bucket, trigger or rate limit (`cloudflare.config.ts`): it proves that the branch builds and uploads, and can't open the site. `cf previews deploy` creates no resources, so real previews would need theirs made first and named by ID.
 
-Checks: `pnpm test` (the rules, tokens, limits and records), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions. `.github/workflows/checks.yml` runs the first two and the build on every pull request.
+Checks: `pnpm lint` (`pnpm format` lays out the code), `pnpm test` (the rules, tokens, limits, records, screens and the script), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions. `.github/workflows/checks.yml` runs the first three and the build on every pull request.
 
 ## Skills
 

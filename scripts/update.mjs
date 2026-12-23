@@ -48,11 +48,16 @@ export function prepare({ source = `https://github.com/${UPSTREAM}.git`, keepWor
 	const latest = versions.reduce((best, one) => (isNewer(one, best) ? one : best), current);
 	if (latest === current) return null;
 	if (!versions.includes(current)) {
-		throw new Stop(`package.json says this copy is version ${current}, which was never released. Set "version" to the release it was made from, commit that, and run this again.`);
+		throw new Stop(
+			`package.json says this copy is version ${current}, which was never released. Set "version" to the release it was made from, commit that, and run this again.`,
+		);
 	}
 
 	const [base, next] = [`refs/flight/v${current}`, `refs/flight/v${latest}`];
-	const merge = spawnSync("git", ["merge-tree", "--write-tree", "--name-only", "--no-messages", `--merge-base=${base}`, "HEAD", next], { encoding: "utf8", maxBuffer: 1 << 28 });
+	const merge = spawnSync("git", ["merge-tree", "--write-tree", "--name-only", "--no-messages", `--merge-base=${base}`, "HEAD", next], {
+		encoding: "utf8",
+		maxBuffer: 1 << 28,
+	});
 	if (merge.status !== 0 && merge.status !== 1) throw new Error(merge.stderr || "git merge-tree failed.");
 	let [tree, ...conflicts] = lines(merge.stdout);
 
@@ -88,8 +93,10 @@ export function describe({ current, latest, conflicts, workflows, notes }) {
 	const release = `https://github.com/${UPSTREAM}/blob/v${latest}`;
 	return [
 		`This brings FreeWP Flight from ${current} to ${latest}, merged with your own changes. Your server stays as it is until you merge.`,
-		conflicts.length > 0 && `**Needs a decision from you first.** You and the new version changed the same lines, or one of you deleted a file the other changed. Open these files on this branch, keep what you want and remove the \`<<<<<<<\`, \`=======\` and \`>>>>>>>\` lines:\n\n${list(conflicts)}`,
-		workflows.length > 0 && `**Not included:** GitHub doesn't let this workflow change workflows. To have the new ones, copy these from [version ${latest}](${release}/${WORKFLOWS}):\n\n${list(workflows)}`,
+		conflicts.length > 0 &&
+			`**Needs a decision from you first.** You and the new version changed the same lines, or one of you deleted a file the other changed. Open these files on this branch, keep what you want and remove the \`<<<<<<<\`, \`=======\` and \`>>>>>>>\` lines:\n\n${list(conflicts)}`,
+		workflows.length > 0 &&
+			`**Not included:** GitHub doesn't let this workflow change workflows. To have the new ones, copy these from [version ${latest}](${release}/${WORKFLOWS}):\n\n${list(workflows)}`,
 		notes,
 		`Merging deploys it. If something is wrong afterwards, [how to go back](${release}/docs/updating.md#going-back) takes a minute.`,
 	]
@@ -164,11 +171,14 @@ async function main() {
 		});
 		return say(`${isNew ? "Proposed" : "Already proposed"} ${update.latest}: ${url}`);
 	}
-	if (spawnSync("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${update.branch}`]).status === 0) throw new Stop(`The branch ${update.branch} is already here. Delete or rename it to start again.`);
+	if (spawnSync("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${update.branch}`]).status === 0)
+		throw new Stop(`The branch ${update.branch} is already here. Delete or rename it to start again.`);
 	git("branch", update.branch, update.commit);
 	console.log(`${update.notes}\n`);
 	if (update.conflicts.length > 0) console.log(`You and the new version both changed these files. Settle them on the branch:\n${list(update.conflicts)}\n`);
-	console.log(`Version ${update.latest} is on the branch ${update.branch}, with your own changes. To look at it:\n\n  git switch ${update.branch}\n  pnpm install && pnpm test && pnpm typecheck\n\nThen push the branch and merge it.`);
+	console.log(
+		`Version ${update.latest} is on the branch ${update.branch}, with your own changes. To look at it:\n\n  git switch ${update.branch}\n  pnpm install && pnpm test && pnpm typecheck\n\nThen push the branch and merge it.`,
+	);
 }
 
 function say(text) {

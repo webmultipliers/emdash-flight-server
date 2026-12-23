@@ -7,10 +7,10 @@
  * marks its slots (data-flight), or defines them with window.flight:
  * docs/implementation.md.
  */
-( () => {
+(() => {
 	const config = __FLIGHT_CONFIG__;
 	// The script may be on a page twice. The first one does the work.
-	if ( window.flight?.site ) {
+	if (window.flight?.site) {
 		return;
 	}
 	window.flight = { cmd: [], ...window.flight, site: config.site };
@@ -28,7 +28,7 @@
 	const REST = 100;
 	const MOST_KEYS = 40;
 
-	const EVENTS = [ 'served', 'seen', 'click' ];
+	const EVENTS = ["served", "seen", "click"];
 
 	const STYLE = `
 		:host { display: block; font: var(--flight-font, inherit); color: var(--flight-color, inherit); }
@@ -55,364 +55,393 @@
 	/** The elements a placement was already put next to. */
 	const anchors = new WeakSet();
 	/** What the page set with flight.setConfig(). Load is lazy, now or manual. */
-	const settings = { targeting: {}, load: 'lazy' };
+	const settings = { targeting: {}, load: "lazy" };
 	let looking = 0;
 	let busy = false;
 	let timer = 0;
 
 	/** The keys in a list separated by spaces. */
-	const read = ( list ) => list.split( /\s+/ ).filter( Boolean ).slice( 0, MOST_KEYS );
+	const read = (list) => list.split(/\s+/).filter(Boolean).slice(0, MOST_KEYS);
 
-	const addresses = config.pages.map( ( [ key, path, query ] ) => [ key, new RegExp( path ), Object.entries( query ).map( ( [ name, value ] ) => [ name, new RegExp( value ) ] ) ] );
+	const addresses = config.pages.map(([key, path, query]) => [key, new RegExp(path), Object.entries(query).map(([name, value]) => [name, new RegExp(value)])]);
 
 	/** Which of the site's listed addresses this page is at. The address itself stays here. */
 	function places() {
 		const { pathname, search } = window.location;
-		const asked = new URLSearchParams( search );
+		const asked = new URLSearchParams(search);
 		return addresses
-			.filter( ( [ , path, query ] ) => path.test( pathname ) && query.every( ( [ name, value ] ) => asked.has( name ) && value.test( asked.get( name ) ) ) )
-			.map( ( [ key ] ) => key );
+			.filter(([, path, query]) => path.test(pathname) && query.every(([name, value]) => asked.has(name) && value.test(asked.get(name))))
+			.map(([key]) => key);
 	}
 
 	/** Targeting as it is sent: { topic: [ 'Home cooking' ] } is topic:home-cooking. */
-	const pairs = ( targeting ) => Object.entries( targeting ).flatMap( ( [ key, values ] ) =>
-		[ values ].flat().filter( ( value ) => value !== null && value !== undefined ).map( ( value ) => [ key, value ].map( ( one ) => String( one ).toLowerCase().trim().replace( /[^a-z0-9_-]+/g, '-' ) ).join( ':' ) )
-	);
-	const kind = ( pair ) => pair.split( ':' )[ 0 ];
+	const pairs = (targeting) =>
+		Object.entries(targeting).flatMap(([key, values]) =>
+			[values]
+				.flat()
+				.filter((value) => value !== null && value !== undefined)
+				.map((value) =>
+					[key, value]
+						.map((one) =>
+							String(one)
+								.toLowerCase()
+								.trim()
+								.replace(/[^a-z0-9_-]+/g, "-"),
+						)
+						.join(":"),
+				),
+		);
+	const kind = (pair) => pair.split(":")[0];
 
 	/** What a request says about its page: the addresses it is at and its targeting. A slot's own value for a key replaces the page's. */
-	function keys( { dataset } ) {
-		const own = read( dataset.flightTargeting ?? '' );
-		const page = [ ...read( document.querySelector( 'meta[name="flight-targeting"]' )?.content ?? '' ), ...pairs( settings.targeting ) ];
-		return [ ...places(), ...page.filter( ( pair ) => ! own.some( ( one ) => kind( one ) === kind( pair ) ) ), ...own ].slice( 0, MOST_KEYS );
+	function keys({ dataset }) {
+		const own = read(dataset.flightTargeting ?? "");
+		const page = [...read(document.querySelector('meta[name="flight-targeting"]')?.content ?? ""), ...pairs(settings.targeting)];
+		return [...places(), ...page.filter((pair) => !own.some((one) => kind(one) === kind(pair))), ...own].slice(0, MOST_KEYS);
 	}
 
 	/** The banner sizes a placement takes that its slot has room for, and allows. */
-	function sizes( element ) {
+	function sizes(element) {
 		const room = element.clientWidth || element.parentElement?.clientWidth || 0;
-		const all = config.placements.find( ( { id } ) => id === element.dataset.flight )?.sizes ?? [];
+		const all = config.placements.find(({ id }) => id === element.dataset.flight)?.sizes ?? [];
 		const own = element.dataset.flightSizes;
-		return all.filter( ( size ) => parseInt( size, 10 ) <= room && ( own === undefined || read( own ).includes( size ) ) );
+		return all.filter((size) => parseInt(size, 10) <= room && (own === undefined || read(own).includes(size)));
 	}
 
 	/** By the width of the window. */
 	function device() {
-		return window.innerWidth < 768 ? 'phone' : window.innerWidth <= 1024 ? 'tablet' : 'desktop';
+		return window.innerWidth < 768 ? "phone" : window.innerWidth <= 1024 ? "tablet" : "desktop";
 	}
 
-	function ask( element ) {
-		return { id: element.dataset.flight, token: showings.get( element )?.token, keys: keys( element ), sizes: sizes( element ) };
+	function ask(element) {
+		return { id: element.dataset.flight, token: showings.get(element)?.token, keys: keys(element), sizes: sizes(element) };
 	}
 
 	/** The preview link this page was opened with, taken out of the address so that it isn't shared by accident. */
 	function previewToken() {
-		const found = /^#flight-preview=([0-9a-f.]+)$/.exec( window.location.hash );
-		if ( found ) {
-			window.history.replaceState( window.history.state, '', window.location.pathname + window.location.search );
+		const found = /^#flight-preview=([0-9a-f.]+)$/.exec(window.location.hash);
+		if (found) {
+			window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
 		}
-		return found?.[ 1 ];
+		return found?.[1];
 	}
 	const previewing = previewToken();
 	let previewed;
+	/** Whether the console was told that the server refused this page. */
+	let refused = false;
 
 	/** What a preview link shows: the same creative in every placement. A link that has ended shows nothing. */
-	async function preview( elements ) {
-		previewed = previewed ?? fetch( config.server + '/v1/preview', {
-			method: 'POST',
-			credentials: 'omit',
-			cache: 'no-store',
-			referrerPolicy: 'no-referrer',
-			body: JSON.stringify( { v: 1, site: config.site, token: previewing } ),
-		} ).then( ( response ) => response.json() ).catch( () => null );
+	async function preview(elements) {
+		previewed =
+			previewed ??
+			fetch(config.server + "/v1/preview", {
+				method: "POST",
+				credentials: "omit",
+				cache: "no-store",
+				referrerPolicy: "no-referrer",
+				body: JSON.stringify({ v: 1, site: config.site, token: previewing }),
+			})
+				.then((response) => response.json())
+				.catch(() => null);
 		const shown = await previewed;
-		return shown?.ok === true ? { again: 86400, placements: elements.map( () => ( { format: shown.format, fields: shown.fields } ) ) } : null;
+		return shown?.ok === true ? { again: 86400, placements: elements.map(() => ({ format: shown.format, fields: shown.fields })) } : null;
 	}
 
 	/** Ask what some placements show, within the time limit. A late answer is no answer. */
-	async function decide( elements ) {
+	async function decide(elements) {
 		const stop = new AbortController();
-		const limit = setTimeout( () => stop.abort(), TIME_LIMIT );
-		const others = [ ...showings ].filter( ( [ element ] ) => ! elements.includes( element ) );
+		const limit = setTimeout(() => stop.abort(), TIME_LIMIT);
+		const others = [...showings].filter(([element]) => !elements.includes(element));
 		try {
-			const response = await fetch( config.server + '/v1/decide', {
-				method: 'POST',
-				credentials: 'omit',
-				cache: 'no-store',
-				referrerPolicy: 'no-referrer',
+			const response = await fetch(config.server + "/v1/decide", {
+				method: "POST",
+				credentials: "omit",
+				cache: "no-store",
+				referrerPolicy: "no-referrer",
 				signal: stop.signal,
-				body: JSON.stringify( {
+				body: JSON.stringify({
 					v: 1,
 					site: config.site,
 					device: device(),
-					placements: elements.map( ask ),
-					shown: others.map( ( [ , showing ] ) => showing.token ),
-				} ),
-			} );
+					placements: elements.map(ask),
+					shown: others.map(([, showing]) => showing.token),
+				}),
+			});
 			const answer = await response.json();
+			if (answer.ok !== true && !refused) {
+				refused = true;
+				console.warn(
+					`Flight: the ad server refused this page, so it shows no ads. Check that ${window.location.host} is one of the site’s domains there, and that the site is on.`,
+				);
+			}
 			return answer.ok === true && answer.placements.length === elements.length ? answer : null;
 		} catch {
 			return null;
 		} finally {
-			clearTimeout( limit );
+			clearTimeout(limit);
 		}
 	}
 
 	/** Send everything that has happened to a showing so far. A preview counts nothing. */
-	function count( showing, event ) {
-		if ( ! showing.token ) {
+	function count(showing, event) {
+		if (!showing.token) {
 			return;
 		}
-		clearTimeout( showing.owed );
+		clearTimeout(showing.owed);
 		showing.owed = 0;
 		// A click before the second in view is up was still seen.
-		const events = EVENTS.slice( 0, EVENTS.indexOf( event ) + 1 );
-		if ( events.every( ( one ) => showing.events.has( one ) ) ) {
+		const events = EVENTS.slice(0, EVENTS.indexOf(event) + 1);
+		if (events.every((one) => showing.events.has(one))) {
 			return;
 		}
 		// The server may refuse a click this soon after its answer, so it isn't kept as counted: what comes later is sent again.
-		const early = event === 'click' && Date.now() - showing.drawn < SEEN_AFTER;
-		( early ? [ 'served' ] : events ).forEach( ( one ) => showing.events.add( one ) );
-		fetch( config.server + '/v1/count', {
-			method: 'POST',
+		const early = event === "click" && Date.now() - showing.drawn < SEEN_AFTER;
+		(early ? ["served"] : events).forEach((one) => showing.events.add(one));
+		fetch(config.server + "/v1/count", {
+			method: "POST",
 			keepalive: true,
-			credentials: 'omit',
-			referrerPolicy: 'no-referrer',
-			body: JSON.stringify( { v: 1, token: showing.token, events: [ ...new Set( [ ...showing.events, ...events ] ) ] } ),
-		} ).catch( () => {} );
+			credentials: "omit",
+			referrerPolicy: "no-referrer",
+			body: JSON.stringify({ v: 1, token: showing.token, events: [...new Set([...showing.events, ...events])] }),
+		}).catch(() => {});
 	}
 
 	/** Count that a message was served: with what comes next, or alone after a while, or when it or the page goes. */
-	function owe( showing ) {
-		showing.owed = setTimeout( () => count( showing, 'served' ), TOGETHER );
+	function owe(showing) {
+		showing.owed = setTimeout(() => count(showing, "served"), TOGETHER);
 	}
-	const settle = ( showing ) => showing?.owed && count( showing, 'served' );
-	const settleAll = () => showings.forEach( settle );
+	const settle = (showing) => showing?.owed && count(showing, "served");
+	const settleAll = () => showings.forEach(settle);
 
 	/** Tell the page about a step: request, render, empty, seen or click. */
-	function tell( element, step, detail ) {
-		element.dispatchEvent( new CustomEvent( 'flight:' + step, { bubbles: true, detail: { placement: element.dataset.flight, element, ...detail } } ) );
+	function tell(element, step, detail) {
+		element.dispatchEvent(new CustomEvent("flight:" + step, { bubbles: true, detail: { placement: element.dataset.flight, element, ...detail } }));
 	}
 
 	/** Count what happened and tell the page, the first time. A preview does neither. */
-	function happened( showing, event ) {
-		count( showing, event );
-		if ( showing.token && ! showing.told.has( event ) ) {
-			showing.told.add( event );
-			tell( showing.element, event, showing.about );
+	function happened(showing, event) {
+		count(showing, event);
+		if (showing.token && !showing.told.has(event)) {
+			showing.told.add(event);
+			tell(showing.element, event, showing.about);
 		}
 	}
 
 	/** Watch a message until half of it has been in view, in a visible tab, for one second. */
-	function watch( showing ) {
+	function watch(showing) {
 		let visible = false;
 		let second = 0;
 		const check = () => {
-			if ( visible && document.visibilityState === 'visible' ) {
-				second = second || setTimeout( done, SEEN_AFTER );
+			if (visible && document.visibilityState === "visible") {
+				second = second || setTimeout(done, SEEN_AFTER);
 			} else {
-				clearTimeout( second );
+				clearTimeout(second);
 				second = 0;
 			}
 		};
 		const observer = new IntersectionObserver(
-			( entries ) => {
-				const { intersectionRect, boundingClientRect } = entries[ entries.length - 1 ];
+			(entries) => {
+				const { intersectionRect, boundingClientRect } = entries[entries.length - 1];
 				// Half of its area, cut off at the sides or not. One larger than the screen needs to fill half of the screen.
-				const whole = Math.min( boundingClientRect.width, window.innerWidth ) * Math.min( boundingClientRect.height, window.innerHeight );
+				const whole = Math.min(boundingClientRect.width, window.innerWidth) * Math.min(boundingClientRect.height, window.innerHeight);
 				visible = whole > 0 && intersectionRect.width * intersectionRect.height >= whole / 2;
 				check();
 			},
-			{ threshold: Array.from( { length: 21 }, ( _, step ) => step / 20 ) }
+			{ threshold: Array.from({ length: 21 }, (_, step) => step / 20) },
 		);
 		showing.unwatch = () => {
-			clearTimeout( second );
+			clearTimeout(second);
 			observer.disconnect();
-			document.removeEventListener( 'visibilitychange', check );
+			document.removeEventListener("visibilitychange", check);
 		};
 		const done = () => {
 			showing.unwatch();
-			happened( showing, 'seen' );
+			happened(showing, "seen");
 		};
-		document.addEventListener( 'visibilitychange', check );
-		observer.observe( showing.message );
+		document.addEventListener("visibilitychange", check);
+		observer.observe(showing.message);
 	}
 
-	function make( tag, text, className ) {
-		const element = document.createElement( tag );
+	function make(tag, text, className) {
+		const element = document.createElement(tag);
 		element.textContent = text;
-		if ( className ) {
+		if (className) {
 			// A site styles each by its name: flight-message::part(box).
 			element.className = className;
-			element.setAttribute( 'part', className );
+			element.setAttribute("part", className);
 		}
 		return element;
 	}
 
 	/** A picture from the server. One that can't be loaded leaves the words. */
-	function picture( key, alt, onError ) {
-		const image = document.createElement( 'img' );
+	function picture(key, alt, onError) {
+		const image = document.createElement("img");
 		image.alt = alt;
-		image.decoding = 'async';
-		image.referrerPolicy = 'no-referrer';
-		image.addEventListener( 'error', onError ?? ( () => image.remove() ) );
-		image.src = config.server + '/v1/image/' + encodeURIComponent( key );
+		image.decoding = "async";
+		image.referrerPolicy = "no-referrer";
+		image.addEventListener("error", onError ?? (() => image.remove()));
+		image.src = config.server + "/v1/image/" + encodeURIComponent(key);
 		return image;
 	}
 
 	/** A message's one line: who, what and the link. */
-	function textAd( { sponsored, desc }, link ) {
+	function textAd({ sponsored, desc }, link) {
 		const line = document.createDocumentFragment();
-		line.append( make( 'strong', sponsored, 'sponsor' ), ' ', make( 'span', desc, 'desc' ), ' ', link );
+		line.append(make("strong", sponsored, "sponsor"), " ", make("span", desc, "desc"), " ", link);
 		return line;
 	}
 
 	/** The picture beside the words, or above them where there is no room. */
-	function imageAd( { sponsored, title, desc, img, alt, icon }, link ) {
-		const ad = make( 'div', '', 'ad' );
+	function imageAd({ sponsored, title, desc, img, alt, icon }, link) {
+		const ad = make("div", "", "ad");
 		// The picture goes where the link does. The keyboard stops only at the link.
 		const frame = link.cloneNode();
-		frame.className = 'picture';
-		frame.setAttribute( 'part', 'picture' );
+		frame.className = "picture";
+		frame.setAttribute("part", "picture");
 		frame.tabIndex = -1;
-		frame.append( picture( img, alt, () => frame.remove() ) );
-		const by = make( 'span', sponsored, 'sponsor' );
-		if ( icon ) {
-			const mark = picture( icon, '' );
-			mark.className = 'icon';
-			mark.setAttribute( 'part', 'icon' );
-			by.prepend( mark );
+		frame.append(picture(img, alt, () => frame.remove()));
+		const by = make("span", sponsored, "sponsor");
+		if (icon) {
+			const mark = picture(icon, "");
+			mark.className = "icon";
+			mark.setAttribute("part", "icon");
+			by.prepend(mark);
 		}
-		const words = make( 'div', '', 'words' );
-		words.append( by, make( 'strong', title, 'title' ), ...( desc ? [ make( 'span', desc, 'desc' ) ] : [] ), link );
-		ad.append( frame, words );
+		const words = make("div", "", "words");
+		words.append(by, make("strong", title, "title"), ...(desc ? [make("span", desc, "desc")] : []), link);
+		ad.append(frame, words);
 		return ad;
 	}
 
 	/** A picture in its own size, or narrower where there is less room. draw() waits for it. */
-	function bannerAd( { img, alt, size }, link ) {
-		const image = picture( img, alt, () => {} );
-		[ image.width, image.height ] = size.split( 'x' ).map( Number );
-		link.append( image );
+	function bannerAd({ img, alt, size }, link) {
+		const image = picture(img, alt, () => {});
+		[image.width, image.height] = size.split("x").map(Number);
+		link.append(image);
 		return link;
 	}
 
 	const DRAWN = { text: textAd, image: imageAd, banner: bannerAd };
 
 	/** Draw a message: the label first, every word as text, in styles of its own. */
-	function draw( element, { token, format, fields } ) {
-		const message = document.createElement( 'flight-message' );
-		message.setAttribute( 'role', 'group' );
-		message.setAttribute( 'aria-label', config.label );
-		const root = message.attachShadow( { mode: 'open' } );
+	function draw(element, { token, format, fields }) {
+		const message = document.createElement("flight-message");
+		message.setAttribute("role", "group");
+		message.setAttribute("aria-label", config.label);
+		const root = message.attachShadow({ mode: "open" });
 		try {
 			// A shared stylesheet works under a strict content security policy.
 			const sheet = new CSSStyleSheet();
-			sheet.replaceSync( STYLE );
-			root.adoptedStyleSheets = [ sheet ];
+			sheet.replaceSync(STYLE);
+			root.adoptedStyleSheets = [sheet];
 		} catch {
-			root.append( make( 'style', STYLE ) );
+			root.append(make("style", STYLE));
 		}
 
-		const link = make( 'a', fields.ctatext ?? '' );
+		const link = make("a", fields.ctatext ?? "");
 		link.href = fields.url;
-		link.setAttribute( 'part', 'link' );
-		link.rel = 'sponsored nofollow noopener';
-		const box = make( 'div', '', 'box' );
-		box.classList.toggle( 'banner', format === 'banner' );
-		box.append( make( 'span', config.label, 'label' ), DRAWN[ format ]( fields, link ) );
-		root.append( box );
-		if ( ! token ) {
-			box.prepend( make( 'span', 'Preview: only this link shows it, and nothing is counted.', 'preview' ) );
+		link.setAttribute("part", "link");
+		link.rel = "sponsored nofollow noopener";
+		const box = make("div", "", "box");
+		box.classList.toggle("banner", format === "banner");
+		box.append(make("span", config.label, "label"), DRAWN[format](fields, link));
+		root.append(box);
+		if (!token) {
+			box.prepend(make("span", "Preview: only this link shows it, and nothing is counted.", "preview"));
 		}
 
-		const about = { format, sponsor: fields.sponsored ?? '', size: fields.size };
+		const about = { format, sponsor: fields.sponsored ?? "", size: fields.size };
 		const showing = { token, message, element, about, drawn: Date.now(), events: new Set(), told: new Set(), owed: 0, due: 0, unwatch() {} };
 		// A click, the keyboard, or the middle button, on the words or the picture.
-		for ( const one of root.querySelectorAll( 'a' ) ) {
-			one.addEventListener( 'click', () => happened( showing, 'click' ) );
-			one.addEventListener( 'auxclick', ( event ) => event.button === 1 && happened( showing, 'click' ) );
+		for (const one of root.querySelectorAll("a")) {
+			one.addEventListener("click", () => happened(showing, "click"));
+			one.addEventListener("auxclick", (event) => event.button === 1 && happened(showing, "click"));
 		}
 
-		element.append( message );
+		element.append(message);
 		element.hidden = false;
-		showings.set( element, showing );
+		showings.set(element, showing);
 		const drawn = () => {
-			owe( showing );
-			tell( element, 'render', about );
-			watch( showing );
+			owe(showing);
+			tell(element, "render", about);
+			watch(showing);
 		};
-		if ( format !== 'banner' ) {
+		if (format !== "banner") {
 			drawn();
 			return showing;
 		}
 		// A banner is only its picture: until that is here, nothing was shown. It may be gone again by then.
-		const still = () => showings.get( element ) === showing;
-		const image = link.querySelector( 'img' );
-		image.addEventListener( 'load', () => still() && drawn(), { once: true } );
-		image.addEventListener( 'error', () => {
-			if ( still() ) {
-				takeDown( element );
-				close( element );
-			}
-		}, { once: true } );
+		const still = () => showings.get(element) === showing;
+		const image = link.querySelector("img");
+		image.addEventListener("load", () => still() && drawn(), { once: true });
+		image.addEventListener(
+			"error",
+			() => {
+				if (still()) {
+					takeDown(element);
+					close(element);
+				}
+			},
+			{ once: true },
+		);
 		return showing;
 	}
 
-	function takeDown( element ) {
-		const showing = showings.get( element );
-		settle( showing );
+	function takeDown(element) {
+		const showing = showings.get(element);
+		settle(showing);
 		showing?.unwatch();
 		showing?.message.remove();
-		showings.delete( element );
+		showings.delete(element);
 	}
 
 	/** Hide a slot that has nothing to show. */
-	function close( element ) {
+	function close(element) {
 		element.hidden = true;
-		tell( element, 'empty', {} );
+		tell(element, "empty", {});
 	}
 
 	/** Put an answer on the page. */
-	function put( elements, answer ) {
-		const due = Date.now() + ( answer ? answer.again : 300 ) * 1000;
-		elements.forEach( ( element, index ) => {
-			element.style.removeProperty( 'min-height' );
-			const one = answer?.placements[ index ];
-			const showing = showings.get( element );
+	function put(elements, answer) {
+		const due = Date.now() + (answer ? answer.again : 300) * 1000;
+		elements.forEach((element, index) => {
+			element.style.removeProperty("min-height");
+			const one = answer?.placements[index];
+			const showing = showings.get(element);
 			// No answer about something already shown says nothing new: it stays.
-			if ( showing && ( ! one || one.keep ) ) {
+			if (showing && (!one || one.keep)) {
 				showing.due = due;
 				return;
 			}
-			takeDown( element );
-			if ( one?.fields && Object.hasOwn( DRAWN, one.format ) && /^https?:\/\//i.test( one.fields.url ) ) {
-				draw( element, one ).due = due;
+			takeDown(element);
+			if (one?.fields && Object.hasOwn(DRAWN, one.format) && /^https?:\/\//i.test(one.fields.url)) {
+				draw(element, one).due = due;
 			} else {
-				close( element );
+				close(element);
 			}
-		} );
-		clearTimeout( timer );
-		if ( showings.size ) {
-			timer = setTimeout( again, Math.max( 1000, Math.min( ...[ ...showings.values() ].map( ( showing ) => showing.due ) ) - Date.now() ) );
+		});
+		clearTimeout(timer);
+		if (showings.size) {
+			timer = setTimeout(again, Math.max(1000, Math.min(...[...showings.values()].map((showing) => showing.due)) - Date.now()));
 		}
 	}
 
 	/** Ask again about what is shown, now or once the tab is in view. */
 	function again() {
-		if ( document.visibilityState !== 'visible' ) {
-			document.addEventListener( 'visibilitychange', again, { once: true } );
+		if (document.visibilityState !== "visible") {
+			document.addEventListener("visibilitychange", again, { once: true });
 			return;
 		}
-		if ( previewing ) {
+		if (previewing) {
 			return;
 		}
-		for ( const element of showings.keys() ) {
-			if ( element.isConnected ) {
-				waiting.add( element );
+		for (const element of showings.keys()) {
+			if (element.isConnected) {
+				waiting.add(element);
 			} else {
 				// Off the page. If it comes back, it is a new one.
-				takeDown( element );
-				known.delete( element );
+				takeDown(element);
+				known.delete(element);
 			}
 		}
 		work();
@@ -420,36 +449,38 @@
 
 	/** One request at a time, so each knows what the ones before it put up. */
 	async function work() {
-		if ( busy ) {
+		if (busy) {
 			return;
 		}
 		busy = true;
-		while ( waiting.size ) {
-			const elements = [ ...waiting ].slice( 0, MOST );
-			elements.forEach( ( element ) => waiting.delete( element ) );
-			const were = elements.map( signature );
-			elements.filter( ( element ) => ! showings.has( element ) ).forEach( ( element ) => tell( element, 'request', { targeting: keys( element ), sizes: sizes( element ) } ) );
-			const answer = await ( previewing ? preview( elements ) : decide( elements ) );
+		while (waiting.size) {
+			const elements = [...waiting].slice(0, MOST);
+			elements.forEach((element) => waiting.delete(element));
+			const were = elements.map(signature);
+			elements.filter((element) => !showings.has(element)).forEach((element) => tell(element, "request", { targeting: keys(element), sizes: sizes(element) }));
+			const answer = await (previewing ? preview(elements) : decide(elements));
 			// One that changed while the answer came is asked about again as what it is now.
-			const same = elements.filter( ( element, index ) => signature( element ) === were[ index ] );
-			put( same, answer && { ...answer, placements: answer.placements.filter( ( _, index ) => same.includes( elements[ index ] ) ) } );
+			const same = elements.filter((element, index) => signature(element) === were[index]);
+			put(same, answer && { ...answer, placements: answer.placements.filter((_, index) => same.includes(elements[index])) });
 		}
 		busy = false;
 	}
 
 	/** Decide a placement once it is on the screen or within one screen of it. */
 	const near = new IntersectionObserver(
-		( entries ) => {
-			entries.filter( ( entry ) => entry.isIntersecting ).forEach( ( { target } ) => {
-				near.unobserve( target );
-				waiting.add( target );
-			} );
+		(entries) => {
+			entries
+				.filter((entry) => entry.isIntersecting)
+				.forEach(({ target }) => {
+					near.unobserve(target);
+					waiting.add(target);
+				});
 			work();
 		},
-		{ rootMargin: '100% 0px' }
+		{ rootMargin: "100% 0px" },
 	);
 
-	const signature = ( element ) => JSON.stringify( [ element.dataset.flight, element.dataset.flightSizes, keys( element ) ] );
+	const signature = (element) => JSON.stringify([element.dataset.flight, element.dataset.flightSizes, keys(element)]);
 
 	/**
 	 * Find the placements marked by hand, and insert the ones placed by
@@ -458,45 +489,45 @@
 	 */
 	function look() {
 		looking = 0;
-		for ( const { id, selector, position, onlyBanners } of config.placements ) {
-			const marked = () => [ ...document.querySelectorAll( `[data-flight="${ id }"]` ) ];
-			if ( selector && ! marked().length ) {
+		for (const { id, selector, position, onlyBanners } of config.placements) {
+			const marked = () => [...document.querySelectorAll(`[data-flight="${id}"]`)];
+			if (selector && !marked().length) {
 				try {
-					const anchor = document.querySelector( selector );
+					const anchor = document.querySelector(selector);
 					// Once for each: a page that takes it out again means it.
-					if ( anchor && ! anchors.has( anchor ) ) {
-						anchors.add( anchor );
-						const element = document.createElement( 'div' );
+					if (anchor && !anchors.has(anchor)) {
+						anchors.add(anchor);
+						const element = document.createElement("div");
 						element.dataset.flight = id;
-						anchor.insertAdjacentElement( position, element );
+						anchor.insertAdjacentElement(position, element);
 					}
 				} catch {
 					// A selector the browser can't read places nothing.
 				}
 			}
-			for ( const element of marked() ) {
-				const now = signature( element );
-				if ( known.get( element ) === now ) {
+			for (const element of marked()) {
+				const now = signature(element);
+				if (known.get(element) === now) {
 					continue;
 				}
-				known.set( element, now );
-				if ( settings.load === 'manual' ) {
+				known.set(element, now);
+				if (settings.load === "manual") {
 					// The page asks for this one itself.
 					continue;
 				}
-				takeDown( element );
+				takeDown(element);
 				// A copy of a filled placement holds an empty message.
-				element.querySelectorAll( 'flight-message' ).forEach( ( message ) => message.remove() );
+				element.querySelectorAll("flight-message").forEach((message) => message.remove());
 				element.hidden = false;
-				if ( onlyBanners ) {
+				if (onlyBanners) {
 					// Keep the room a banner takes, so the page doesn't move when it comes.
-					element.style.minHeight = Math.max( 0, ...sizes( element ).map( ( size ) => Number( size.split( 'x' )[ 1 ] ) ) ) + 'px';
+					element.style.minHeight = Math.max(0, ...sizes(element).map((size) => Number(size.split("x")[1]))) + "px";
 				}
-				near.unobserve( element );
-				if ( settings.load === 'now' ) {
-					waiting.add( element );
+				near.unobserve(element);
+				if (settings.load === "now") {
+					waiting.add(element);
 				} else {
-					near.observe( element );
+					near.observe(element);
 				}
 			}
 		}
@@ -505,99 +536,104 @@
 
 	/** Look again soon, once the page has come to rest. */
 	const later = () => {
-		looking = looking || setTimeout( look, REST );
+		looking = looking || setTimeout(look, REST);
 	};
 
-	const find = ( element ) => ( typeof element === 'string' ? document.querySelector( element ) : element );
+	const find = (element) => (typeof element === "string" ? document.querySelector(element) : element);
 	/** The slots named, or every slot on the page. Only this site's: a page can use data-flight for something else. */
-	const ours = ( element ) => config.placements.some( ( { id } ) => id === element.dataset.flight );
-	const slots = ( some ) => ( some === undefined ? [ ...document.querySelectorAll( '[data-flight]' ) ].filter( ours ) : [ some ].flat().map( find ).filter( Boolean ) );
+	const ours = (element) => config.placements.some(({ id }) => id === element.dataset.flight);
+	const slots = (some) => (some === undefined ? [...document.querySelectorAll("[data-flight]")].filter(ours) : [some].flat().map(find).filter(Boolean));
 
 	/** What a page can call. Each does what the markup does, so the two can be mixed. */
 	const api = {
 		site: config.site,
-		setConfig( { targeting, load } ) {
-			Object.assign( settings.targeting, targeting );
-			if ( [ 'lazy', 'now', 'manual' ].includes( load ) ) {
+		setConfig({ targeting, load }) {
+			Object.assign(settings.targeting, targeting);
+			if (["lazy", "now", "manual"].includes(load)) {
 				settings.load = load;
 			}
 			later();
 		},
 		/** Make an element a slot of a placement. Returns the element, or null when it isn't on the page. */
-		defineSlot( { placement, element: which, sizes: own, targeting } ) {
-			const element = find( which );
-			if ( ! element || ! config.placements.some( ( { id } ) => id === placement ) ) {
-				console.warn( `Flight: ${ element ? `this site has no placement “${ placement }”` : `no element is “${ which }”` }.` );
+		defineSlot({ placement, element: which, sizes: own, targeting }) {
+			const element = find(which);
+			if (!element || !config.placements.some(({ id }) => id === placement)) {
+				console.warn(`Flight: ${element ? `this site has no placement “${placement}”` : `no element is “${which}”`}.`);
 				return null;
 			}
 			element.dataset.flight = placement;
-			if ( own ) {
-				element.dataset.flightSizes = [ own ].flat().join( ' ' );
+			if (own) {
+				element.dataset.flightSizes = [own].flat().join(" ");
 			}
-			if ( targeting ) {
-				element.dataset.flightTargeting = pairs( targeting ).join( ' ' );
+			if (targeting) {
+				element.dataset.flightTargeting = pairs(targeting).join(" ");
 			}
 			later();
 			return element;
 		},
 		/** Ask for a new ad, for some slots or all of them. */
-		request( some ) {
-			for ( const element of slots( some ) ) {
-				near.unobserve( element );
-				known.set( element, signature( element ) );
-				takeDown( element );
+		request(some) {
+			for (const element of slots(some)) {
+				near.unobserve(element);
+				known.set(element, signature(element));
+				takeDown(element);
 				element.hidden = false;
-				waiting.add( element );
+				waiting.add(element);
 			}
 			work();
 		},
 		/** Take slots out of use, before the page removes them or for good. */
-		destroySlots( some ) {
-			for ( const element of slots( some ) ) {
-				near.unobserve( element );
-				waiting.delete( element );
-				takeDown( element );
-				known.delete( element );
+		destroySlots(some) {
+			for (const element of slots(some)) {
+				near.unobserve(element);
+				waiting.delete(element);
+				takeDown(element);
+				known.delete(element);
 				delete element.dataset.flight;
 			}
 		},
 		/** Hear about each step: request, render, empty, seen or click. Returns a function that stops it. */
-		on( step, listener ) {
-			const hear = ( { detail } ) => listener( detail );
-			document.addEventListener( 'flight:' + step, hear );
-			return () => document.removeEventListener( 'flight:' + step, hear );
+		on(step, listener) {
+			const hear = ({ detail }) => listener(detail);
+			document.addEventListener("flight:" + step, hear);
+			return () => document.removeEventListener("flight:" + step, hear);
 		},
 	};
 
 	/** Run what the page queued, and from now on anything it adds at once. One that fails doesn't stop the rest. */
 	function open() {
-		const run = ( command ) => {
+		const run = (command) => {
 			try {
 				command();
-			} catch ( error ) {
-				console.error( error );
+			} catch (error) {
+				console.error(error);
 			}
 		};
 		const queued = window.flight.cmd;
-		window.flight = { ...api, cmd: { push: ( ...commands ) => commands.forEach( run ) } };
-		queued.forEach( run );
+		window.flight = { ...api, cmd: { push: (...commands) => commands.forEach(run) } };
+		queued.forEach(run);
 	}
 
 	function start() {
 		open();
 		look();
 		// Lists that change without a page load, and sites that move between pages in place.
-		window.addEventListener( 'popstate', later );
+		window.addEventListener("popstate", later);
 		// The last moments a page can be sure to send from.
-		window.addEventListener( 'pagehide', settleAll );
-		document.addEventListener( 'visibilitychange', () => document.visibilityState === 'hidden' && settleAll() );
-		window.navigation?.addEventListener( 'currententrychange', later );
-		new MutationObserver( later ).observe( document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: [ 'data-flight', 'data-flight-targeting', 'data-flight-sizes', 'content' ] } );
+		window.addEventListener("pagehide", settleAll);
+		document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && settleAll());
+		window.navigation?.addEventListener("currententrychange", later);
+		new MutationObserver(later).observe(document.documentElement, {
+			childList: true,
+			subtree: true,
+			attributes: true,
+			attributeFilter: ["data-flight", "data-flight-targeting", "data-flight-sizes", "content"],
+		});
 	}
 
-	if ( document.readyState === 'loading' ) {
-		document.addEventListener( 'DOMContentLoaded', start );
+	if (document.readyState === "loading") {
+		document.addEventListener("DOMContentLoaded", start);
 	} else {
 		start();
 	}
-} )();
+})();

@@ -22,7 +22,15 @@ export interface Actor {
 export type Table = "sites" | "placements" | "packages" | "sponsors" | "creatives" | "orders" | "flights";
 
 /** What one of each is called, in the change log and on the screens. */
-export const ONE: Record<Table, string> = { sites: "site", placements: "placement", packages: "package", sponsors: "sponsor", creatives: "creative", orders: "order", flights: "flight" };
+export const ONE: Record<Table, string> = {
+	sites: "site",
+	placements: "placement",
+	packages: "package",
+	sponsors: "sponsor",
+	creatives: "creative",
+	orders: "order",
+	flights: "flight",
+};
 
 export interface Placement {
 	id: number;
@@ -164,7 +172,9 @@ export const MOST = 1000;
 const MOST_REQUESTS = 200;
 
 /** Flights with all they have counted. */
-const counted = (which = "") => `SELECT f.*, COALESCE(SUM(t.served), 0) AS served, COALESCE(SUM(t.seen), 0) AS seen, COALESCE(SUM(t.clicks), 0) AS clicks, COALESCE(MAX(t.day), '') AS last_day,
+const counted = (
+	which = "",
+) => `SELECT f.*, COALESCE(SUM(t.served), 0) AS served, COALESCE(SUM(t.seen), 0) AS seen, COALESCE(SUM(t.clicks), 0) AS clicks, COALESCE(MAX(t.day), '') AS last_day,
 	(SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) AS last_served
 	FROM flights f LEFT JOIN totals t ON t.flight_id = f.id ${which}
 	GROUP BY f.id ORDER BY f.id DESC LIMIT ${MOST}`;
@@ -236,7 +246,10 @@ export interface Change {
 
 /** The latest changes to one record. */
 export async function history(db: D1Database, table: Table | "requests", id: number): Promise<Change[]> {
-	const { results } = await db.prepare("SELECT at, actor, via, what FROM changes WHERE record = ? AND record_id = ? ORDER BY id DESC LIMIT 20").bind(table === "requests" ? "request" : ONE[table], id).all<Change>();
+	const { results } = await db
+		.prepare("SELECT at, actor, via, what FROM changes WHERE record = ? AND record_id = ? ORDER BY id DESC LIMIT 20")
+		.bind(table === "requests" ? "request" : ONE[table], id)
+		.all<Change>();
 	return results;
 }
 
@@ -250,7 +263,9 @@ export interface Day {
 /** A flight's latest days with anything counted. */
 export async function days(db: D1Database, flight: number): Promise<Day[]> {
 	const { results } = await db
-		.prepare("SELECT day, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE flight_id = ? GROUP BY day ORDER BY day DESC LIMIT 30")
+		.prepare(
+			"SELECT day, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE flight_id = ? GROUP BY day ORDER BY day DESC LIMIT 30",
+		)
 		.bind(flight)
 		.all<Day>();
 	return results;
@@ -284,7 +299,13 @@ function term(values: Values): { starts: string; ends: string } {
 
 function key(values: Values, what: string): string {
 	// Left empty, it comes from the name: Blog sidebar is blog-sidebar.
-	const value = text(values, "key") || text(values, "name").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^[^a-z]+|-+$/g, "").slice(0, 40);
+	const value =
+		text(values, "key") ||
+		text(values, "name")
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, "-")
+			.replace(/^[^a-z]+|-+$/g, "")
+			.slice(0, 40);
 	if (!KEY.test(value)) throw new Problem(`The ${what}’s key must start with a letter and hold only small letters, numbers and dashes.`);
 	return value;
 }
@@ -353,13 +374,30 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 	sites(values, _all, old) {
 		const name = text(values, "name");
 		if (name === "") throw new Problem("The site needs a name.");
-		const domains = [...new Set(text(values, "domains").split(/[\s,]+/).filter(Boolean).map(domain))];
+		const domains = [
+			...new Set(
+				text(values, "domains")
+					.split(/[\s,]+/)
+					.filter(Boolean)
+					.map(domain),
+			),
+		];
 		if (domains.length === 0) throw new Problem("The site needs at least one domain.");
 		const timeZone = text(values, "time_zone");
 		if (!isTimeZone(timeZone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
-		return { key: old?.key ?? key(values, "site"), name, domains: JSON.stringify(domains), pages: JSON.stringify(pages), time_zone: timeZone, label: text(values, "label") || "Sponsored", enabled: on(values), selling: values.selling === true ? 1 : 0, pitch: text(values, "pitch") };
+		return {
+			key: old?.key ?? key(values, "site"),
+			name,
+			domains: JSON.stringify(domains),
+			pages: JSON.stringify(pages),
+			time_zone: timeZone,
+			label: text(values, "label") || "Sponsored",
+			enabled: on(values),
+			selling: values.selling === true ? 1 : 0,
+			pitch: text(values, "pitch"),
+		};
 	},
 	placements(values, all, old) {
 		const site = old?.site_id ?? chosen(all.sites, values, "site_id", "a site").id;
@@ -370,10 +408,22 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (selector !== "" && !POSITIONS.includes(position)) throw new Problem("Choose where the placement goes, next to its element.");
 		const formats = values.formats === undefined ? DEFAULT_FORMATS.join(",") : several(values, "formats", (one) => Object.hasOwn(FORMATS, one));
 		if (formats === "") throw new Problem("Choose at least one kind of ad the placement takes.");
-		const others = text(values, "other_sizes").toLowerCase().split(/[\s,]+/).filter(Boolean);
+		const others = text(values, "other_sizes")
+			.toLowerCase()
+			.split(/[\s,]+/)
+			.filter(Boolean);
 		const sizes = several({ sizes: [...parts(several(values, "sizes", (one) => SIZE.test(one))), ...others] }, "sizes", (one) => SIZE.test(one));
 		if (parts(formats).includes("banner") && sizes === "") throw new Problem("Choose at least one size for its banners.");
-		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, formats, sizes, enabled: on(values) };
+		return {
+			site_id: site,
+			key: old?.key ?? key(values, "placement"),
+			name,
+			selector,
+			position: selector === "" ? "" : position,
+			formats,
+			sizes,
+			enabled: on(values),
+		};
 	},
 	packages(values, all, old) {
 		const name = text(values, "name");
@@ -391,7 +441,18 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (odd) throw new Problem(`“${odd}” isn’t on the list of pages of the package’s site.`);
 		const choose = values.choose === true;
 		if (choose && pages === "") throw new Problem("Choose the pages a sponsor can pick from.");
-		return { site_id: site, name, about: text(values, "about"), placements, pages, choose: Number(choose), voice: voice(values), days, ...price(values), enabled: on(values) };
+		return {
+			site_id: site,
+			name,
+			about: text(values, "about"),
+			placements,
+			pages,
+			choose: Number(choose),
+			voice: voice(values),
+			days,
+			...price(values),
+			enabled: on(values),
+		};
 	},
 	sponsors(values) {
 		const name = text(values, "name");
@@ -435,7 +496,18 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (order.sponsor_id !== creative.sponsor_id) throw new Problem("The order and the creative belong to different sponsors.");
 		const tier = text(values, "tier");
 		if (!TIERS.includes(tier)) throw new Problem("Choose a tier.");
-		return { order_id: order.id, creative_id: creative.id, placement_id: placement.id, tier, voice: voice(values), share: share(values), goal: goal(values), ...term(values), enabled: on(values), ...rules(values) };
+		return {
+			order_id: order.id,
+			creative_id: creative.id,
+			placement_id: placement.id,
+			tier,
+			voice: voice(values),
+			share: share(values),
+			goal: goal(values),
+			...term(values),
+			enabled: on(values),
+			...rules(values),
+		};
 	},
 };
 
@@ -475,20 +547,23 @@ const LABELS: Record<string, string> = {
 /** What changed, in words: each field, from what to what. */
 function difference(old: Row, row: Row): string {
 	const said = (value: string | number | null | undefined) => (value === "" || value === null || value === undefined ? "empty" : `“${value}”`);
-	const amounts = (one: Row): Row => ("amount" in one ? { ...one, amount: one.amount === null ? null : fromUnits(Number(one.amount), String(one.currency)) } : one);
+	const amounts = (one: Row): Row =>
+		"amount" in one ? { ...one, amount: one.amount === null ? null : fromUnits(Number(one.amount), String(one.currency)) } : one;
 	const [from, to] = [amounts(old), amounts(row)];
-	return Object.keys(row)
-		// An image's size changes with the image.
-		.filter((name) => row[name] !== old[name] && !name.startsWith("img_"))
-		.map((name) => {
-			// A site's list of pages is long, and only what can be chosen.
-			if (name === "pages" && "domains" in row) return "the list of pages";
-			if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
-			if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
-			if (name === "enabled") return row.enabled ? "turned on" : "turned off";
-			return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
-		})
-		.join(", ");
+	return (
+		Object.keys(row)
+			// An image's size changes with the image.
+			.filter((name) => row[name] !== old[name] && !name.startsWith("img_"))
+			.map((name) => {
+				// A site's list of pages is long, and only what can be chosen.
+				if (name === "pages" && "domains" in row) return "the list of pages";
+				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
+				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
+				if (name === "enabled") return row.enabled ? "turned on" : "turned off";
+				return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
+			})
+			.join(", ")
+	);
 }
 
 const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
@@ -507,10 +582,24 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 	const all = await load(db);
 	const old = id === null ? undefined : (all[table] as { id: number }[]).find((one) => one.id === id);
 	if (id !== null && !old) throw new Problem(`That ${ONE[table]} is gone.`);
-	const row = (CLEAN[table] as (values: Values, all: Records, old: unknown) => Row)(old ? { ...typed(table, old as Records[Table][number]), ...values } : values, all, old);
+	const row = (CLEAN[table] as (values: Values, all: Records, old: unknown) => Row)(
+		old ? { ...typed(table, old as Records[Table][number]), ...values } : values,
+		all,
+		old,
+	);
 	const columns = Object.keys(row);
 
-	const before = old && ("domains" in old ? { ...old, domains: JSON.stringify(old.domains), pages: JSON.stringify((old as unknown as Site).pages), enabled: Number((old as unknown as Site).enabled), selling: Number((old as unknown as Site).selling) } : old);
+	const before =
+		old &&
+		("domains" in old
+			? {
+					...old,
+					domains: JSON.stringify(old.domains),
+					pages: JSON.stringify((old as unknown as Site).pages),
+					enabled: Number((old as unknown as Site).enabled),
+					selling: Number((old as unknown as Site).selling),
+				}
+			: old);
 	const what = before ? sentence(difference(before as unknown as Row, row)) : "Added";
 	if (what === "") return id as number;
 
@@ -519,23 +608,33 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 			// Checked as it is written, so two saves at the same moment can't both count as the latest.
 			id === null
 				? db.prepare(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`).bind(...Object.values(row))
-				: db.prepare(`UPDATE ${table} SET ${columns.map((one) => `${one} = ?`).join(", ")} WHERE id = ? AND NOT EXISTS (SELECT 1 FROM changes WHERE record = ? AND record_id = ? AND id > ?)`).bind(...Object.values(row), id, ONE[table], id, Math.min(seen, all.version)),
+				: db
+						.prepare(
+							`UPDATE ${table} SET ${columns.map((one) => `${one} = ?`).join(", ")} WHERE id = ? AND NOT EXISTS (SELECT 1 FROM changes WHERE record = ? AND record_id = ? AND id > ?)`,
+						)
+						.bind(...Object.values(row), id, ONE[table], id, Math.min(seen, all.version)),
 			db
-				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ${id === null ? "last_insert_rowid()" : "?"}, ? WHERE changes() > 0`)
+				.prepare(
+					`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ${id === null ? "last_insert_rowid()" : "?"}, ? WHERE changes() > 0`,
+				)
 				.bind(...[now, actor.name, actor.via, ONE[table], ...(id === null ? [] : [id]), what]),
 		]);
-		if (result.meta.changes === 0) throw new Outdated(`This ${ONE[table]} was changed since you opened it, so nothing was saved. This is how it is now. Make your change again.`);
+		if (result.meta.changes === 0)
+			throw new Outdated(`This ${ONE[table]} was changed since you opened it, so nothing was saved. This is how it is now. Make your change again.`);
 		return id ?? result.meta.last_row_id;
 	} catch (error) {
-		if (String(error).includes("UNIQUE")) throw new Problem(table === "sponsors" ? "Another sponsor already has that name." : `Another ${ONE[table]} already has that key.`);
+		if (String(error).includes("UNIQUE"))
+			throw new Problem(table === "sponsors" ? "Another sponsor already has that name." : `Another ${ONE[table]} already has that key.`);
 		throw error;
 	}
 }
 
 /** What keeps a record from being deleted: anything that uses it, and any count. */
 const USED: Record<Table, string> = {
-	sites: "SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1",
-	placements: "SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
+	sites:
+		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1",
+	placements:
+		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
 	// A request keeps what its package was.
 	packages: "SELECT 1 WHERE 0",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
@@ -554,7 +653,9 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 			.bind(now, actor.name, actor.via, ONE[table], id),
 	]);
 	if (deleted.meta.changes === 0) {
-		throw new Problem(table === "flights" ? "This flight has counts, so it can’t be deleted. Turn it off instead." : `This ${ONE[table]} is in use, so it can’t be deleted.`);
+		throw new Problem(
+			table === "flights" ? "This flight has counts, so it can’t be deleted. Turn it off instead." : `This ${ONE[table]} is in use, so it can’t be deleted.`,
+		);
 	}
 }
 
@@ -570,10 +671,18 @@ export const ORDER = "(SELECT MAX(id) FROM orders)";
  *
  * @param also What else to change with it. Its new order is ORDER in SQL.
  */
-export async function book(db: D1Database, values: Values, actor: Actor, now: number, status: "authorized" | "draft" = "authorized", also: D1PreparedStatement[] = []): Promise<{ id: number; again: boolean }> {
+export async function book(
+	db: D1Database,
+	values: Values,
+	actor: Actor,
+	now: number,
+	status: "authorized" | "draft" = "authorized",
+	also: D1PreparedStatement[] = [],
+): Promise<{ id: number; again: boolean }> {
 	const all = await load(db);
 	const name = text(values, "booking");
-	const find = (booking: string) => db.prepare("SELECT o.id FROM bookings b JOIN orders o ON o.id = b.order_id WHERE b.name = ?").bind(booking).first<{ id: number }>();
+	const find = (booking: string) =>
+		db.prepare("SELECT o.id FROM bookings b JOIN orders o ON o.id = b.order_id WHERE b.name = ?").bind(booking).first<{ id: number }>();
 	const made = name === "" ? null : await find(name);
 	if (made) return { id: made.id, again: true };
 
@@ -594,7 +703,9 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 	const SPONSOR = "(SELECT id FROM sponsors WHERE name = ?)";
 	try {
 		await db.batch([
-			db.prepare("INSERT INTO sponsors (name, website, contact) VALUES (?, ?, ?) ON CONFLICT DO NOTHING").bind(sponsor, text(values, "website"), text(values, "contact")),
+			db
+				.prepare("INSERT INTO sponsors (name, website, contact) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
+				.bind(sponsor, text(values, "website"), text(values, "contact")),
 			...(creative
 				? []
 				: [
@@ -613,7 +724,9 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 					)
 					.bind(creative?.id ?? null, id, tier, sold, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices),
 			),
-			db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`).bind(now, actor.name, actor.via, status === "draft" ? "Booked as a draft" : "Booked"),
+			db
+				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`)
+				.bind(now, actor.name, actor.via, status === "draft" ? "Booked as a draft" : "Booked"),
 			// A name whose order was deleted is free again.
 			db.prepare("DELETE FROM bookings WHERE name = ? AND order_id NOT IN (SELECT id FROM orders)").bind(named),
 			...also,
@@ -681,7 +794,8 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	if (order.sponsor_id !== creative.sponsor_id) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
 	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${FORMATS[creative.format]?.toLowerCase()}s.`);
-	else if (creative.format === "banner" && creative.img_width && bannerSize(creative, parts(placement.sizes)) === "") problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);
+	else if (creative.format === "banner" && creative.img_width && bannerSize(creative, parts(placement.sizes)) === "")
+		problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);
 	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
 
 	let state = "Live";

@@ -14,7 +14,20 @@ import { issue, open } from "../src/flight/tokens.ts";
 
 const ANYWHERE: Rules = { pages: [], except: [], devices: [], size: "" };
 const VISIT = { keys: ["category:hosting"], device: "phone", sizes: ["320x50"] };
-const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({ id, order: id, creative: 100 + id, tier: "paid", voice: 0, share: 1, starts: "2027-01-01", ends: "", rules: ANYWHERE, spent: null, problems: [], ...more });
+const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({
+	id,
+	order: id,
+	creative: 100 + id,
+	tier: "paid",
+	voice: 0,
+	share: 1,
+	starts: "2027-01-01",
+	ends: "",
+	rules: ANYWHERE,
+	spent: null,
+	problems: [],
+	...more,
+});
 
 /**
  * The rules' cases (tests/fixtures/explain.json), first written for FreeWP's
@@ -29,10 +42,25 @@ interface RuleCase {
 	shown: number[];
 	out?: Record<string, string>;
 	visit?: { pages: string[]; device: string };
-	flights: { id: number; zone: string; target: string; from: number; to: number; tier: string; weight: number; creative: number; rules?: { on: string[]; except: string[]; devices: string[]; days: number[]; opens: string; closes: string } }[];
+	flights: {
+		id: number;
+		zone: string;
+		target: string;
+		from: number;
+		to: number;
+		tier: string;
+		weight: number;
+		creative: number;
+		rules?: { on: string[]; except: string[]; devices: string[]; days: number[]; opens: string; closes: string };
+	}[];
 	expect: { reasons: Record<string, string>; pool: number[]; shares: Record<string, number> };
 }
-const rules = JSON.parse(readFileSync(new URL("./fixtures/explain.json", import.meta.url), "utf8")) as { zone: string; target: string; now: number; cases: RuleCase[] };
+const rules = JSON.parse(readFileSync(new URL("./fixtures/explain.json", import.meta.url), "utf8")) as {
+	zone: string;
+	target: string;
+	now: number;
+	cases: RuleCase[];
+};
 const portable = rules.cases.filter((one) => Object.values(one.out ?? {}).every((why) => why === "goal"));
 const rulesOf = (each: RuleCase["flights"][number]): Rules => ({
 	pages: [...(each.rules?.on ?? []), ...(each.target === "any" ? [] : [`term:${each.target}`])],
@@ -52,7 +80,17 @@ for (const one of portable) {
 		const lastDay = (to: number) => (to === 0 ? "" : day(to < rules.now ? to - 86400 : to));
 		const flights = one.flights
 			.filter((each) => each.zone === rules.zone && !hourly(each))
-			.map((each) => flight(each.id, { creative: each.creative, tier: each.tier, share: each.weight, starts: firstDay(each.from), ends: lastDay(each.to), rules: rulesOf(each), spent: one.out?.[each.id] ? "goal" : null }));
+			.map((each) =>
+				flight(each.id, {
+					creative: each.creative,
+					tier: each.tier,
+					share: each.weight,
+					starts: firstDay(each.from),
+					ends: lastDay(each.to),
+					rules: rulesOf(each),
+					spent: one.out?.[each.id] ? "goal" : null,
+				}),
+			);
 		const target = one.target ?? rules.target;
 		const visit = { keys: [...(one.visit?.pages ?? []), `term:${target}`], device: one.visit?.device ?? "", sizes: [] };
 		const { reasons, chances } = explain(flights, day(rules.now), visit, one.shown);
@@ -89,18 +127,37 @@ test("page and device rules, with exceptions first", () => {
 	assert.equal(out({ devices: ["desktop"] }), "device");
 	// A page that says nothing, as every page of a site that prints no keys.
 	const silent = { keys: [], device: "", sizes: [] };
-	assert.deepEqual([out({}, silent), out({ pages: ["category:hosting"] }, silent), out({ except: ["category:email"] }, silent), out({ devices: ["phone"] }, silent)], [null, "page", "except", "device"]);
+	assert.deepEqual(
+		[out({}, silent), out({ pages: ["category:hosting"] }, silent), out({ except: ["category:email"] }, silent), out({ devices: ["phone"] }, silent)],
+		[null, "page", "except", "device"],
+	);
 	// Its address is always known, so one that isn't on the list isn't left out.
-	assert.deepEqual([out({ except: ["/blog/*"] }, silent), out({ except: ["/blog/*"] }, { ...silent, keys: ["/blog/*"] }), out({ except: ["/blog/*", "topic:x"] }, { ...silent, keys: ["/shop"] })], [null, "except", "except"]);
+	assert.deepEqual(
+		[
+			out({ except: ["/blog/*"] }, silent),
+			out({ except: ["/blog/*"] }, { ...silent, keys: ["/blog/*"] }),
+			out({ except: ["/blog/*", "topic:x"] }, { ...silent, keys: ["/shop"] }),
+		],
+		[null, "except", "except"],
+	);
 	assert.deepEqual([out({ size: "320x50" }), out({ size: "728x90" })], [null, "size"]);
 });
 
 test("page keys are read or left out", () => {
 	assert.deepEqual(readKeys(["category:hosting", 4, "Category:x", "a b:c", "type:category"]), ["category:hosting", "type:category"]);
 	assert.equal(readKeys(Array(60).fill("a:b")).length, MOST_KEYS);
-	assert.deepEqual(readPages("category:hosting  Web Hosting\n\n page:home"), { pages: [{ key: "category:hosting", name: "Web Hosting" }, { key: "page:home", name: "page:home" }], bad: null });
+	assert.deepEqual(readPages("category:hosting  Web Hosting\n\n page:home"), {
+		pages: [
+			{ key: "category:hosting", name: "Web Hosting" },
+			{ key: "page:home", name: "page:home" },
+		],
+		bad: null,
+	});
 	assert.equal(readPages("Hosting").bad, "Hosting");
-	assert.deepEqual(readPages("/blog/* The blog\n/pricing/").pages, [{ key: "/blog/*", name: "The blog" }, { key: "/pricing", name: "/pricing" }]);
+	assert.deepEqual(readPages("/blog/* The blog\n/pricing/").pages, [
+		{ key: "/blog/*", name: "The blog" },
+		{ key: "/pricing", name: "/pricing" },
+	]);
 });
 
 test("a page is told by its address, on any website", () => {
@@ -137,7 +194,14 @@ test("of one order's banners, the widest there is room for shows", () => {
 	const flights = [banner(1, "728x90", 1), banner(2, "320x50", 1), banner(3, "320x50", 2)];
 	const pool = (sizes: string[]) => [...explain(flights, "2027-01-05", { ...VISIT, sizes }).chances.keys()];
 	assert.deepEqual([pool(["728x90", "320x50"]), pool(["320x50"]), pool([])], [[1, 3], [2, 3], []]);
-	assert.deepEqual([[728, 90], [1456, 180], [700, 90]].map(([img_width, img_height]) => bannerSize({ img_width, img_height }, ["728x90"])), ["728x90", "728x90", ""]);
+	assert.deepEqual(
+		[
+			[728, 90],
+			[1456, 180],
+			[700, 90],
+		].map(([img_width, img_height]) => bannerSize({ img_width, img_height }, ["728x90"])),
+		["728x90", "728x90", ""],
+	);
 });
 
 /** Each flight's chance in percent, and why the others have none. */
@@ -152,7 +216,11 @@ test("a share of voice is that part of the traffic, whoever else is there", () =
 	assert.deepEqual(split([sold(1, 25), flight(2)]), { 1: 25, 2: 75 });
 	assert.deepEqual(split([sold(1, 25), flight(2), flight(3, { share: 2 })]), { 1: 25, 2: 25, 3: 50 });
 	assert.deepEqual(split([sold(1, 25), sold(2, 50), flight(3)]), { 1: 25, 2: 50, 3: 25 });
-	assert.deepEqual(split([sold(1, 25, { rules: { ...ANYWHERE, pages: ["category:hosting"] } }), flight(2)]), { 1: 25, 2: 75 }, "being aimed here takes no more than was sold");
+	assert.deepEqual(
+		split([sold(1, 25, { rules: { ...ANYWHERE, pages: ["category:hosting"] } }), flight(2)]),
+		{ 1: 25, 2: 75 },
+		"being aimed here takes no more than was sold",
+	);
 });
 
 test("house flights have what sponsors leave, and nothing stays empty", () => {
@@ -175,10 +243,29 @@ test("a page's repeats step aside only in what is split", () => {
 });
 
 test("a draw follows the chances", () => {
-	const chances = new Map([[1, 0.25], [2, 0.75]]);
-	assert.deepEqual([0, 0.2499, 0.25, 0.9999].map((mark) => pick(chances, () => mark)), [1, 1, 2, 2]);
-	assert.equal(pick(new Map([[1, 0.1], [2, 0.2]]), () => 0.99), 2, "what rounding leaves goes to the last");
-	assert.equal(pick(new Map(), () => 0), null);
+	const chances = new Map([
+		[1, 0.25],
+		[2, 0.75],
+	]);
+	assert.deepEqual(
+		[0, 0.2499, 0.25, 0.9999].map((mark) => pick(chances, () => mark)),
+		[1, 1, 2, 2],
+	);
+	assert.equal(
+		pick(
+			new Map([
+				[1, 0.1],
+				[2, 0.2],
+			]),
+			() => 0.99,
+		),
+		2,
+		"what rounding leaves goes to the last",
+	);
+	assert.equal(
+		pick(new Map(), () => 0),
+		null,
+	);
 	for (let turn = 0; turn < 1000; turn++) assert.ok(draw() >= 0 && draw() < 1);
 	const got = { 1: 0, 2: 0 } as Record<number, number>;
 	for (let turn = 0; turn < 20000; turn++) got[pick(chances, draw)!]++;
@@ -198,18 +285,47 @@ test("a token opens only as it was made", async () => {
 test("a click was seen, and unreadable messages are refused", () => {
 	assert.deepEqual(readCount({ v: 1, token: "t", events: ["click"] }), { token: "t", seen: true, click: true });
 	assert.deepEqual(readCount({ v: 1, token: "t", events: ["served"] }), { token: "t", seen: false, click: false });
-	for (const bad of [null, {}, { v: 1, token: "t", events: [] }, { v: 1, token: "t", events: ["bought"] }, { v: 2, token: "t", events: ["served"] }]) assert.equal(readCount(bad), null);
+	for (const bad of [null, {}, { v: 1, token: "t", events: [] }, { v: 1, token: "t", events: ["bought"] }, { v: 2, token: "t", events: ["served"] }])
+		assert.equal(readCount(bad), null);
 });
 
 test("a question is read or refused", () => {
-	assert.deepEqual(readDecide({ v: 1, site: "shop", placements: [{ id: "sidebar" }], shown: ["a", 1] }), { site: "shop", placements: [{ id: "sidebar", token: "", keys: [], sizes: [] }], device: "", shown: ["a"] });
-	assert.deepEqual(readDecide({ v: 1, site: "shop", keys: ["/blog/*", "<b>"], device: "phone", placements: [{ id: "a", sizes: ["320x50", 5] }, { id: "b", keys: ["topic:email"] }, { id: "c", keys: [] }] }), {
+	assert.deepEqual(readDecide({ v: 1, site: "shop", placements: [{ id: "sidebar" }], shown: ["a", 1] }), {
 		site: "shop",
-		placements: [{ id: "a", token: "", keys: ["/blog/*"], sizes: ["320x50"] }, { id: "b", token: "", keys: ["topic:email"], sizes: [] }, { id: "c", token: "", keys: [], sizes: [] }],
-		device: "phone",
-		shown: [],
+		placements: [{ id: "sidebar", token: "", keys: [], sizes: [] }],
+		device: "",
+		shown: ["a"],
 	});
-	for (const bad of [null, { v: 1, site: "shop", placements: [] }, { v: 1, site: "The Shop", placements: [{ id: "a" }] }, { v: 1, site: "shop", placements: Array(21).fill({ id: "a" }) }]) assert.equal(readDecide(bad), null);
+	assert.deepEqual(
+		readDecide({
+			v: 1,
+			site: "shop",
+			keys: ["/blog/*", "<b>"],
+			device: "phone",
+			placements: [
+				{ id: "a", sizes: ["320x50", 5] },
+				{ id: "b", keys: ["topic:email"] },
+				{ id: "c", keys: [] },
+			],
+		}),
+		{
+			site: "shop",
+			placements: [
+				{ id: "a", token: "", keys: ["/blog/*"], sizes: ["320x50"] },
+				{ id: "b", token: "", keys: ["topic:email"], sizes: [] },
+				{ id: "c", token: "", keys: [], sizes: [] },
+			],
+			device: "phone",
+			shown: [],
+		},
+	);
+	for (const bad of [
+		null,
+		{ v: 1, site: "shop", placements: [] },
+		{ v: 1, site: "The Shop", placements: [{ id: "a" }] },
+		{ v: 1, site: "shop", placements: Array(21).fill({ id: "a" }) },
+	])
+		assert.equal(readDecide(bad), null);
 });
 
 test("only a site's own domains may ask", () => {
@@ -236,7 +352,19 @@ test("days follow the site's clock", () => {
 });
 
 test("a message's problems are named", () => {
-	const good: Ad = { format: "text", sponsored: "Northwind", title: "", desc: "Managed hosting.", ctatext: "Try it", url: "https://northwind.example/", img: "", img_width: 0, img_height: 0, alt: "", icon: "" };
+	const good: Ad = {
+		format: "text",
+		sponsored: "Northwind",
+		title: "",
+		desc: "Managed hosting.",
+		ctatext: "Try it",
+		url: "https://northwind.example/",
+		img: "",
+		img_width: 0,
+		img_height: 0,
+		alt: "",
+		icon: "",
+	};
 	assert.deepEqual(creativeProblems(good), []);
 	assert.equal(creativeProblems({ ...good, desc: "x".repeat(141), url: "javascript:alert(1)" }).length, 2);
 	assert.equal(isWebAddress("https://user:pass@example.com/"), false);

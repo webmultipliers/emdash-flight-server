@@ -36,7 +36,12 @@ export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "webs
 export function packageProblems(one: Package, placements: Placement[]): string[] {
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
 	const problems = its.filter((placement) => !placement.enabled).map((placement) => `${placement.name} is off.`);
-	return [...problems, ...its.filter((placement) => !parts(placement.formats).includes("text")).map((placement) => `${placement.name} doesn’t take text ads, the kind a sponsor can write.`)];
+	return [
+		...problems,
+		...its
+			.filter((placement) => !parts(placement.formats).includes("text"))
+			.map((placement) => `${placement.name} doesn’t take text ads, the kind a sponsor can write.`),
+	];
 }
 
 /** The first days a package can start, on the pages it would be for. */
@@ -47,44 +52,68 @@ export function packageOpenings(one: Package, pages: string[], placements: Place
 	return openings(busy, one.days, { starts: addDays(today, 1), ends: addDays(today, AHEAD) });
 }
 
-const written = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
+const written = (day: string): string =>
+	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
 
 /** The first days that can be chosen, in words, or empty when every one can. */
 export function sayOpenings(open: Span[], today: string): string {
 	const last = addDays(today, AHEAD);
 	if (open.length === 0) return "fully booked for the next year";
 	if (open.length === 1 && open[0].starts === addDays(today, 1) && open[0].ends === last) return "";
-	const said = open.slice(0, 3).map(({ starts, ends }) => (ends === last ? `from ${written(starts)} on` : starts === ends ? `on ${written(starts)}` : `from ${written(starts)} to ${written(ends)}`));
+	const said = open
+		.slice(0, 3)
+		.map(({ starts, ends }) =>
+			ends === last ? `from ${written(starts)} on` : starts === ends ? `on ${written(starts)}` : `from ${written(starts)} to ${written(ends)}`,
+		);
 	return `can start ${said.join(", or ")}${open.length > 3 ? ", or later" : ""}`;
 }
 
 /** Typed words without characters that hide or turn others around. Only a note keeps its lines. */
 function clean(value: string, lines = false): string {
-	const plain = value.normalize("NFC").replace(/\r\n?/g, "\n").replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
+	const plain = value
+		.normalize("NFC")
+		.replace(/\r\n?/g, "\n")
+		.replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
 	return (lines ? plain.replace(/[^\P{Cc}\n]/gu, " ") : plain.replace(/[\p{Cc}\s]+/gu, " ")).trim();
 }
 
 /** Read a sent form, and say what is wrong with each answer. */
-export function readAnswers(sent: URLSearchParams, packages: Package[], today: string, open: (one: Package, pages: string[]) => Span[]): { answers: Answers; problems: Partial<Answers> } {
+export function readAnswers(
+	sent: URLSearchParams,
+	packages: Package[],
+	today: string,
+	open: (one: Package, pages: string[]) => Span[],
+): { answers: Answers; problems: Partial<Answers> } {
 	const names = ["package", "starts", "sponsored", "website", "email", "desc", "ctatext", "url", "note"] as const;
 	const answers = Object.fromEntries(names.map((name) => [name, clean(sent.get(name) ?? "", name === "note")])) as Answers;
 	const chosen = packages.find((one) => String(one.id) === answers.package);
 	// Each package that lets a sponsor pick a page has a list of its own.
 	answers.page = chosen?.choose ? (sent.get(`page-${chosen.id}`) ?? "") : "";
 	const problems: Partial<Answers> = {};
-	const empty = { sponsored: "Enter your business’s name.", email: "Enter your email address.", desc: "Write your message.", ctatext: "Write your link’s text.", url: "Enter the address your ad opens.", website: "Enter your website’s address." };
+	const empty = {
+		sponsored: "Enter your business’s name.",
+		email: "Enter your email address.",
+		desc: "Write your message.",
+		ctatext: "Write your link’s text.",
+		url: "Enter the address your ad opens.",
+		website: "Enter your website’s address.",
+	};
 	for (const [name, problem] of Object.entries(empty) as [keyof typeof empty, string][]) if (answers[name] === "") problems[name] = problem;
 	for (const [name, most] of Object.entries(LONGEST) as [keyof typeof LONGEST, number][]) {
 		if (name !== "title" && [...answers[name]].length > most) problems[name] = `Use ${most} characters or fewer.`;
 	}
-	for (const name of ["website", "url"] as const) if (!problems[name] && !isWebAddress(answers[name])) problems[name] = "Use a full web address, such as https://example.com/.";
-	if (!problems.email && !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:.]+$/.test(answers.email)) problems.email = "Use an email address such as name@example.com.";
+	for (const name of ["website", "url"] as const)
+		if (!problems[name] && !isWebAddress(answers[name])) problems[name] = "Use a full web address, such as https://example.com/.";
+	if (!problems.email && !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:.]+$/.test(answers.email))
+		problems.email = "Use an email address such as name@example.com.";
 	if (!chosen) problems.package = "Choose a package.";
-	if (!isDay(answers.starts) || answers.starts <= today || answers.starts > addDays(today, AHEAD)) problems.starts = "Choose a day from tomorrow to a year from now.";
+	if (!isDay(answers.starts) || answers.starts <= today || answers.starts > addDays(today, AHEAD))
+		problems.starts = "Choose a day from tomorrow to a year from now.";
 	if (chosen?.choose && !parts(chosen.pages).includes(answers.page)) problems.page = "Choose a page.";
 	if (chosen && !problems.starts && !problems.page) {
 		const free = open(chosen, pagesOf(chosen, answers.page));
-		if (!free.some((one) => one.starts <= answers.starts && answers.starts <= one.ends)) problems.starts = `Those days are taken. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
+		if (!free.some((one) => one.starts <= answers.starts && answers.starts <= one.ends))
+			problems.starts = `Those days are taken. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
 	}
 	return { answers, problems };
 }
@@ -92,17 +121,58 @@ export function readAnswers(sent: URLSearchParams, packages: Package[], today: s
 /** The pages a package is for, or the one that was picked. */
 const pagesOf = (one: Package, page: string): string[] => (one.choose ? [page] : parts(one.pages));
 
-const KEPT = ["package", "placements", "pages", "voice", "starts", "ends", "amount", "currency", "sponsored", "website", "email", "desc", "ctatext", "url", "note"] as const;
+const KEPT = [
+	"package",
+	"placements",
+	"pages",
+	"voice",
+	"starts",
+	"ends",
+	"amount",
+	"currency",
+	"sponsored",
+	"website",
+	"email",
+	"desc",
+	"ctatext",
+	"url",
+	"note",
+] as const;
 
 /**
  * Keep a request, and return the key of its private link, or null when this
  * sender or this site has too many. Sent twice by the same form, it is kept
  * once.
  */
-export async function ask(db: D1Database, site: Site, chosen: Package, answers: Answers, form: string, sender: string, server: string, now: number): Promise<string | null> {
+export async function ask(
+	db: D1Database,
+	site: Site,
+	chosen: Package,
+	answers: Answers,
+	form: string,
+	sender: string,
+	server: string,
+	now: number,
+): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, desc, ctatext, url, note, starts } = answers;
-	const row = { package: chosen.name, placements: chosen.placements, pages: pagesOf(chosen, answers.page).join(","), voice: chosen.voice, starts, ends: addDays(starts, chosen.days - 1), amount: chosen.amount, currency: chosen.currency, sponsored, website, email, desc, ctatext, url, note };
+	const row = {
+		package: chosen.name,
+		placements: chosen.placements,
+		pages: pagesOf(chosen, answers.page).join(","),
+		voice: chosen.voice,
+		starts,
+		ends: addDays(starts, chosen.days - 1),
+		amount: chosen.amount,
+		currency: chosen.currency,
+		sponsored,
+		website,
+		email,
+		desc,
+		ctatext,
+		url,
+		note,
+	};
 	const same = async (key: string) => {
 		const found = await db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(key).first<SponsorRequest>();
 		return found && { is: found.site_id === site.id && KEPT.every((name) => found[name] === row[name]) };
@@ -114,7 +184,9 @@ export async function ask(db: D1Database, site: Site, chosen: Package, answers: 
 	if (before) key = newKey();
 	try {
 		const [, kept] = await db.batch([
-			db.prepare(`INSERT INTO request_senders (day, sender, sent) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET sent = sent + 1 WHERE sent < ${DAILY}`).bind(new Date(now * 1000).toISOString().slice(0, 10), sender),
+			db
+				.prepare(`INSERT INTO request_senders (day, sender, sent) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET sent = sent + 1 WHERE sent < ${DAILY}`)
+				.bind(new Date(now * 1000).toISOString().slice(0, 10), sender),
 			db
 				.prepare(
 					`INSERT INTO sponsor_requests (key, site_id, at, ${KEPT.join(", ")}) SELECT ?1, ?2, ?3, ${KEPT.map((_, place) => `?${place + 4}`).join(", ")}
@@ -156,7 +228,9 @@ const reply = (words: string): string => {
 };
 
 const logged = (db: D1Database, id: number, what: string, actor: Actor, now: number, only = "") =>
-	db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'request', ?, ? ${only}`).bind(now, actor.name, actor.via, id, what);
+	db
+		.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'request', ?, ? ${only}`)
+		.bind(now, actor.name, actor.via, id, what);
 
 /**
  * Make a request a draft booking: the sponsor, its text ad, its order and a
@@ -170,13 +244,25 @@ export async function bookRequest(db: D1Database, id: number, sponsor: number | 
 	if (one.status === "booked") throw new Problem("That request is already booked.");
 	const all = await load(db);
 	// Anyone can type any name, so whose it is is for the operator to say.
-	if (sponsor === null && all.sponsors.some((other) => other.name.toLowerCase() === one.sponsored.toLowerCase())) throw new Problem(`There already is a sponsor named ${one.sponsored}. If this is from them, choose them. If not, give the other one a different name first.`);
+	if (sponsor === null && all.sponsors.some((other) => other.name.toLowerCase() === one.sponsored.toLowerCase()))
+		throw new Problem(
+			`There already is a sponsor named ${one.sponsored}. If this is from them, choose them. If not, give the other one a different name first.`,
+		);
 	const ids = parts(one.placements).map(Number);
-	if (ids.some((placement) => !all.placements.some((other) => other.id === placement))) throw new Problem("One of its placements was deleted, so book it by hand.");
+	if (ids.some((placement) => !all.placements.some((other) => other.id === placement)))
+		throw new Problem("One of its placements was deleted, so book it by hand.");
 	const { sponsored, website, desc, ctatext, url, starts, ends, currency } = one;
 	const values = {
 		...{ booking: `request ${id}`, sponsored, website, contact: one.email, desc, ctatext, url, starts, ends, currency },
-		...{ name: one.package, kind: "paid", amount: one.amount === null ? "" : fromUnits(one.amount, currency), voice: one.voice, share: 1, placements: ids, pages: parts(one.pages) },
+		...{
+			name: one.package,
+			kind: "paid",
+			amount: one.amount === null ? "" : fromUnits(one.amount, currency),
+			voice: one.voice,
+			share: 1,
+			placements: ids,
+			pages: parts(one.pages),
+		},
 		...(sponsor !== null && { sponsor_id: sponsor }),
 	};
 	const { id: order } = await book(db, values, actor, now, "draft", [
@@ -189,7 +275,10 @@ export async function bookRequest(db: D1Database, id: number, sponsor: number | 
 /** Say no to a request. The sponsor's link says so. */
 export async function declineRequest(db: D1Database, id: number, words: string, actor: Actor, now: number): Promise<void> {
 	await find(db, id);
-	const [declined] = await db.batch([db.prepare("UPDATE sponsor_requests SET status = 'declined', reply = ? WHERE id = ? AND status = 'new'").bind(reply(words), id), logged(db, id, "Declined", actor, now, "WHERE changes() > 0")]);
+	const [declined] = await db.batch([
+		db.prepare("UPDATE sponsor_requests SET status = 'declined', reply = ? WHERE id = ? AND status = 'new'").bind(reply(words), id),
+		logged(db, id, "Declined", actor, now, "WHERE changes() > 0"),
+	]);
 	if (declined.meta.changes === 0) throw new Problem("That request was already answered.");
 }
 

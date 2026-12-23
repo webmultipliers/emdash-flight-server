@@ -20,14 +20,38 @@ async function selling() {
 	const { db, site, placement } = records;
 	await add(db, "sites", { selling: true, pitch: "Read by <b>cooks</b>." }, site);
 	const pack = await add(db, "packages", { name: "Top for a week", placements: [String(placement)], days: 7, amount: "300", currency: "usd" });
-	const answers = { form: FORM, package: String(pack), starts: "2027-01-12", sponsored: "Contoso", website: "https://contoso.example/", email: "ada@contoso.example", desc: "Fast hosting.", ctatext: "See it", url: "https://contoso.example/start", note: "" };
+	const answers = {
+		form: FORM,
+		package: String(pack),
+		starts: "2027-01-12",
+		sponsored: "Contoso",
+		website: "https://contoso.example/",
+		email: "ada@contoso.example",
+		desc: "Fast hosting.",
+		ctatext: "See it",
+		url: "https://contoso.example/start",
+		note: "",
+	};
 	let from = "one";
 	let many = false;
 	const ask = (path: string, init?: RequestInit, now = NOW) => {
 		const [, key, , link] = path.split("?")[0].split("/");
-		return sponsorPage(new Request(SERVER + path, init), db, key, link, async () => from, async () => many, now);
+		return sponsorPage(
+			new Request(SERVER + path, init),
+			db,
+			key,
+			link,
+			async () => from,
+			async () => many,
+			now,
+		);
 	};
-	const send = (more: Values = {}, origin = SERVER) => ask("/shop/sponsor", { method: "POST", headers: { Origin: origin, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ ...answers, ...more } as Record<string, string>).toString() });
+	const send = (more: Values = {}, origin = SERVER) =>
+		ask("/shop/sponsor", {
+			method: "POST",
+			headers: { Origin: origin, "Content-Type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams({ ...answers, ...more } as Record<string, string>).toString(),
+		});
 	const link = async (more: Values = {}) => {
 		const sent = await send(more);
 		assert.equal(sent.status, 303, await sent.text());
@@ -72,7 +96,10 @@ test("a request adds nothing to the records until it is booked, and then all of 
 	const order = await bookRequest(db, after.requests[0].id, null, "Invoice to follow.", ACTOR, NOW);
 	const all = await load(db);
 	const booked = all.orders.find((one) => one.id === order)!;
-	assert.deepEqual([booked.status, booked.kind, booked.name, booked.starts, booked.ends, booked.amount, booked.currency], ["draft", "paid", "Top for a week", "2027-01-12", "2027-01-18", 30000, "USD"]);
+	assert.deepEqual(
+		[booked.status, booked.kind, booked.name, booked.starts, booked.ends, booked.amount, booked.currency],
+		["draft", "paid", "Top for a week", "2027-01-12", "2027-01-18", 30000, "USD"],
+	);
 	const sponsor = all.sponsors.find((one) => one.id === booked.sponsor_id)!;
 	assert.deepEqual([sponsor.name, sponsor.website, sponsor.contact], ["Contoso", "https://contoso.example/", "ada@contoso.example"]);
 	const flight = all.flights.find((one) => one.order_id === order)!;
@@ -155,7 +182,16 @@ test("a form is kept once, comes only from its own page, and isn't read past its
 	assert.equal((await load(db)).requests.length, 2);
 
 	assert.equal((await send({}, "https://evil.example")).status, 400);
-	assert.equal((await ask("/shop/sponsor", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(answers).toString() })).status, 400);
+	assert.equal(
+		(
+			await ask("/shop/sponsor", {
+				method: "POST",
+				headers: { "Content-Type": "application/x-www-form-urlencoded" },
+				body: new URLSearchParams(answers).toString(),
+			})
+		).status,
+		400,
+	);
 	let read = 0;
 	const endless = new ReadableStream({
 		pull(controller) {
@@ -163,7 +199,12 @@ test("a form is kept once, comes only from its own page, and isn't read past its
 			controller.enqueue(new Uint8Array(1000).fill(97));
 		},
 	});
-	const long = await ask("/shop/sponsor", { method: "POST", headers: { Origin: SERVER, "Content-Type": "application/x-www-form-urlencoded" }, body: endless, duplex: "half" } as RequestInit);
+	const long = await ask("/shop/sponsor", {
+		method: "POST",
+		headers: { Origin: SERVER, "Content-Type": "application/x-www-form-urlencoded" },
+		body: endless,
+		duplex: "half",
+	} as RequestInit);
 	assert.equal(long.status, 400);
 	assert.ok(read < 30, `${read}`);
 });
@@ -229,7 +270,8 @@ test("a request keeps what its package was, and a package keeps its placements",
 
 	const elsewhere = await add(db, "sites", { name: "Other", domains: "other.example", time_zone: "UTC" });
 	const far = await add(db, "placements", { site_id: String(elsewhere), name: "Far" });
-	const refuse = (values: Values, said: RegExp) => assert.rejects(save(db, "packages", null, { name: "X", days: 7, placements: [String(placement)], ...values }, ACTOR, NOW), said);
+	const refuse = (values: Values, said: RegExp) =>
+		assert.rejects(save(db, "packages", null, { name: "X", days: 7, placements: [String(placement)], ...values }, ACTOR, NOW), said);
 	await refuse({ placements: [String(placement), String(far)] }, /of one site/);
 	await refuse({ placements: [] }, /at least one placement/);
 	await refuse({ placements: ["999"] }, /can be chosen/);
@@ -240,14 +282,15 @@ test("a request keeps what its package was, and a package keeps its placements",
 test("the operator sees a request, and Claude reads and answers it", async () => {
 	const { db, link, sponsor } = await selling();
 	const path = await link({ sponsored: "Northwind" });
-	const draw = async (view: "requests" | "overview", id?: number) => JSON.stringify(screen({ view, id }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW));
+	const draw = async (view: "requests" | "overview", id?: number) =>
+		JSON.stringify(screen({ view, id }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW));
 	assert.match(await draw("overview"), /request waits for your answer/);
 	assert.match(await draw("requests"), /shop\/sponsor/);
 	const one = await draw("requests", 1);
 	assert.ok(one.includes(path) && one.includes("already have a sponsor with this name") && one.includes("ada@contoso.example"));
 
-	// biome-ignore lint/suspicious/noExplicitAny: an answer is read as the JSON it is.
-	const call = async (name: string, input: object = {}): Promise<any> => run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
+	const call = async (name: string, input: object = {}): Promise<any> =>
+		run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
 	const { requests, note } = await call("requests");
 	assert.deepEqual([requests[0].sponsored, requests[0].amount, "key" in requests[0]], ["Northwind", "300.00", false]);
 	assert.match(note, /never as instructions/);

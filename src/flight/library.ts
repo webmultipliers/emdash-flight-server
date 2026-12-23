@@ -12,7 +12,10 @@ const MOST = 300;
 
 /** The ones a website can be sent, newest first. */
 export async function images(library: D1Database): Promise<Image[]> {
-	const { results } = await library.prepare("SELECT storage_key AS key, filename AS name FROM media WHERE status = 'ready' AND mime_type LIKE 'image/%' ORDER BY created_at DESC LIMIT ?").bind(MOST).all<Image>();
+	const { results } = await library
+		.prepare("SELECT storage_key AS key, filename AS name FROM media WHERE status = 'ready' AND mime_type LIKE 'image/%' ORDER BY created_at DESC LIMIT ?")
+		.bind(MOST)
+		.all<Image>();
 	return results.filter((one) => IMAGE_KEY.test(one.key));
 }
 

@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.8.1
+
+- **A page that gets no ads says why.** When the server refuses a page, most often because its domain isn't on the site's list, the browser's console says so once.
+- EmDash's Categories and Tags, which Flight doesn't use, no longer show in a new person's menu. Menus people already have stay as they are: hide the two under Settings, Sidebars.
+- The Plugins screen shows the version this server runs. It said 0.4.0 before.
+- The code is tidier for people who change it: each screen has a file of its own, one formatter lays out all of it, and more of it is tested.
+- After updating: nothing to do. If you changed Flight's code in your copy, the update may ask you to settle more lines than usual, because nearly every file was laid out again. `src/flight/screens.ts` is now several files in `src/flight/screens/`, so move changes you made in it by hand.
+
 ## 0.8.0
 
 - **Sponsors are sold a share of voice.** A flight can have a part of the traffic, such as 25%, and gets that part of whatever views there are. Paid flights without one split what is left by weight, and house ads fill in when no one does. Exclusive is now simply 100%.

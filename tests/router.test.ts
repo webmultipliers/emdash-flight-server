@@ -1,22 +1,12 @@
 /** The public addresses, as a website reaches them. */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { registerHooks } from "node:module";
 import { test } from "node:test";
 
 import type { FlightEnv } from "../src/flight/router.ts";
 import { setUp } from "./helpers.ts";
+import "./platform.ts";
 
-// What the build and Cloudflare provide.
-registerHooks({
-	resolve: (name, context, next) => (name === "cloudflare:workers" ? { url: "stub:workers", shortCircuit: true } : next(name, context)),
-	load(url, context, next) {
-		if (url === "stub:workers") return { format: "module", source: "export const waitUntil = () => {};", shortCircuit: true };
-		if (url.endsWith("?raw")) return { format: "module", source: `export default ${JSON.stringify(readFileSync(new URL(url), "utf8"))};`, shortCircuit: true };
-		return next(url, context);
-	},
-});
 const { handleFlight } = await import("../src/flight/router.ts");
 
 const SERVER = "https://ads.example";
@@ -31,7 +21,8 @@ async function server() {
 		MEDIA: { get: async (key: string) => (key === KEY ? { body: "picture", size: 7 } : null) },
 	} as unknown as FlightEnv;
 	const ask = (path: string, init?: RequestInit) => handleFlight(new Request(SERVER + path, init), env);
-	const post = (path: string, body: unknown, origin = "https://shop.example") => ask(path, { method: "POST", headers: { Origin: origin }, body: typeof body === "string" ? body : JSON.stringify(body) }) as Promise<Response>;
+	const post = (path: string, body: unknown, origin = "https://shop.example") =>
+		ask(path, { method: "POST", headers: { Origin: origin }, body: typeof body === "string" ? body : JSON.stringify(body) }) as Promise<Response>;
 	return { ...records, ask, post, limit: () => (allowed = false) };
 }
 

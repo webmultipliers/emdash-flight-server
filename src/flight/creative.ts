@@ -29,7 +29,14 @@ export const SIZES: Record<string, string> = {
 export const SIZE = /^[1-9]\d{1,3}x[1-9]\d{1,3}$/;
 
 /** The pictures a website may be sent, by what their names end in. EmDash names an upload by one or two IDs. */
-export const IMAGE_TYPES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", avif: "image/avif" };
+export const IMAGE_TYPES: Record<string, string> = {
+	png: "image/png",
+	jpg: "image/jpeg",
+	jpeg: "image/jpeg",
+	gif: "image/gif",
+	webp: "image/webp",
+	avif: "image/avif",
+};
 export const IMAGE_KEY = new RegExp(`^[0-9A-Z]{26}(?:\\.[0-9A-Z]{26})?\\.(${Object.keys(IMAGE_TYPES).join("|")})$`, "i");
 
 /** A message, whatever its format. A text ad has no title and no pictures, and a banner is only a picture. */

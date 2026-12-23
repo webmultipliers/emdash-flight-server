@@ -204,7 +204,9 @@ export const MIGRATIONS: string[][] = [
 		"CREATE TABLE IF NOT EXISTS request_senders (day TEXT NOT NULL, sender TEXT NOT NULL, sent INTEGER NOT NULL, PRIMARY KEY (day, sender)) WITHOUT ROWID",
 	],
 	// Emails to the administrators that wait to be sent (alerts.ts). A sent one is deleted.
-	["CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, next INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, subject TEXT NOT NULL, text TEXT NOT NULL, error TEXT NOT NULL DEFAULT '')"],
+	[
+		"CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, next INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, subject TEXT NOT NULL, text TEXT NOT NULL, error TEXT NOT NULL DEFAULT '')",
+	],
 	// Cloudflare bills the rows a query looks at and writes, indexes included.
 	// A used token's key now starts with its time (count.ts), so it needs no
 	// second index. Ended flights are skipped, and a record's changes found.
@@ -254,11 +256,15 @@ async function start(db: D1Database): Promise<string> {
 
 	const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 	const steps = [
-		...MIGRATIONS.slice(version).flat().map((sql) => db.prepare(sql)),
+		...MIGRATIONS.slice(version)
+			.flat()
+			.map((sql) => db.prepare(sql)),
 		// The first Worker to get here sets the secret; every other one reads it.
 		db.prepare("INSERT INTO meta (key, value) VALUES ('secret', ?) ON CONFLICT DO NOTHING").bind(secret),
 		db
-			.prepare("INSERT INTO meta (key, value) VALUES ('version', ?) ON CONFLICT (key) DO UPDATE SET value = MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER))")
+			.prepare(
+				"INSERT INTO meta (key, value) VALUES ('version', ?) ON CONFLICT (key) DO UPDATE SET value = MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER))",
+			)
 			.bind(String(MIGRATIONS.length)),
 	];
 	try {

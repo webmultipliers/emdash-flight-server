@@ -91,14 +91,26 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked): Prom
 			.bind(from, to),
 	]);
 	const all = rows.results as Row[];
-	return { sponsor, from, to, rows: all.slice(0, MOST_ROWS), more: all.length > MOST_ROWS, refused: refused.results as Report["refused"], path: path.results as Path[] };
+	return {
+		sponsor,
+		from,
+		to,
+		rows: all.slice(0, MOST_ROWS),
+		more: all.length > MOST_ROWS,
+		refused: refused.results as Report["refused"],
+		path: path.results as Path[],
+	};
 }
 
 /** A share of a whole, such as 12.5%. */
 export const percent = (part: number, whole: number): string => (whole === 0 ? "" : `${Math.round((part / whole) * 1000) / 10}%`);
 
 export function sum(rows: Pick<Row, "served" | "seen" | "clicks">[]): { served: number; seen: number; clicks: number } {
-	return rows.reduce((so, one) => ({ served: so.served + one.served, seen: so.seen + one.seen, clicks: so.clicks + one.clicks }), { served: 0, seen: 0, clicks: 0 });
+	return rows.reduce((so, one) => ({ served: so.served + one.served, seen: so.seen + one.seen, clicks: so.clicks + one.clicks }), {
+		served: 0,
+		seen: 0,
+		clicks: 0,
+	});
 }
 
 /** One cell. A spreadsheet reads it as text, never as a formula. */
@@ -110,7 +122,13 @@ function cell(value: string | number): string {
 /** The file for one sponsor. */
 export function csv(name: string, { from, to, rows, more, refused }: Report): string {
 	const all = sum(rows);
-	const numbers = (one: Pick<Row, "served" | "seen" | "clicks">) => [one.served, one.seen, percent(one.seen, one.served), one.clicks, percent(one.clicks, one.served)];
+	const numbers = (one: Pick<Row, "served" | "seen" | "clicks">) => [
+		one.served,
+		one.seen,
+		percent(one.seen, one.served),
+		one.clicks,
+		percent(one.clicks, one.served),
+	];
 	const lines: (string | number)[][] = [
 		["Sponsor", name],
 		["Dates", `${from} to ${to}`],
@@ -131,9 +149,20 @@ export function money(orders: Order[], { sponsor, from, to }: Asked): { kind: st
 	const groups = new Map<string, { kind: string; currency: string; orders: number; amount: number; paid: number }>();
 	for (const one of orders) {
 		const days = shared(one, { starts: from, ends: to });
-		if ((sponsor !== 0 && one.sponsor_id !== sponsor) || !["authorized", "paused", "completed"].includes(one.status) || one.amount === null || days.starts > days.ends) continue;
+		if (
+			(sponsor !== 0 && one.sponsor_id !== sponsor) ||
+			!["authorized", "paused", "completed"].includes(one.status) ||
+			one.amount === null ||
+			days.starts > days.ends
+		)
+			continue;
 		const group = groups.get(`${one.kind} ${one.currency}`) ?? { kind: one.kind, currency: one.currency, orders: 0, amount: 0, paid: 0 };
-		groups.set(`${one.kind} ${one.currency}`, { ...group, orders: group.orders + 1, amount: group.amount + one.amount, paid: group.paid + (one.payment === "paid" ? one.amount : 0) });
+		groups.set(`${one.kind} ${one.currency}`, {
+			...group,
+			orders: group.orders + 1,
+			amount: group.amount + one.amount,
+			paid: group.paid + (one.payment === "paid" ? one.amount : 0),
+		});
 	}
 	return [...groups.values()].map(({ kind, currency, orders: count, amount, paid }) => ({
 		kind: KINDS[kind] ?? kind,
@@ -160,7 +189,14 @@ export interface Rates {
  * price or a last day, or before it starts.
  */
 export function rates(order: Order, counts: { served: number; seen: number; clicks: number }, today: string): Rates | null {
-	if (order.amount === null || order.kind === "house" || !["authorized", "paused", "completed"].includes(order.status) || order.ends === "" || order.starts > today) return null;
+	if (
+		order.amount === null ||
+		order.kind === "house" ||
+		!["authorized", "paused", "completed"].includes(order.status) ||
+		order.ends === "" ||
+		order.starts > today
+	)
+		return null;
 	const days = (to: string) => Math.round((Date.parse(to) - Date.parse(order.starts)) / 86400000) + 1;
 	const day = order.amount / days(order.ends);
 	const earned = day * days(order.ends < today ? order.ends : today);

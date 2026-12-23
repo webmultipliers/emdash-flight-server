@@ -1,0 +1,104 @@
+/** The Reports screen. */
+
+import type { Block } from "@emdash-cms/blocks/server";
+
+import { money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
+import type { Records } from "../store.ts";
+import { NUMBERS, table } from "./shared.ts";
+
+/** Rows added up by what they share, the most served first. */
+function grouped(rows: Row[], by: (row: Row) => Record<string, string>): Record<string, unknown>[] {
+	const groups = new Map<string, Row[]>();
+	for (const row of rows) groups.set(JSON.stringify(by(row)), [...(groups.get(JSON.stringify(by(row))) ?? []), row]);
+	return [...groups.values()]
+		.map((group) => ({ ...by(group[0]), ...sum(group) }))
+		.sort((a, b) => b.served - a.served)
+		.map((one) => ({ ...one, seen_rate: percent(one.seen, one.served), click_rate: percent(one.clicks, one.served) }));
+}
+
+const RATES = [NUMBERS[0], NUMBERS[1], { key: "seen_rate", label: "Seen rate" }, NUMBERS[2], { key: "click_rate", label: "Click rate" }];
+
+/** Results for some days, a file for the sponsor, and what the orders are worth. */
+export function reports(all: Records, shown: Report, server: string): Block[] {
+	const { sponsor, from, to, rows } = shown;
+	const totals = sum(rows);
+	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
+	return [
+		{ type: "header", text: "Reports" },
+		{
+			type: "form",
+			block_id: `report-${sponsor}-${from}-${to}`,
+			fields: [
+				{
+					type: "select",
+					action_id: "sponsor",
+					label: "Sponsor",
+					options: [{ value: "0", label: "Every sponsor" }, ...all.sponsors.map((one) => ({ value: String(one.id), label: one.name }))],
+					initial_value: String(sponsor),
+				},
+				{ type: "date_input", action_id: "from", label: "First day", initial_value: from },
+				{ type: "date_input", action_id: "to", label: "Last day", initial_value: to },
+			],
+			submit: { label: "Show", action_id: "report" },
+		},
+		{
+			type: "stats",
+			items: [
+				{ label: "Served", value: totals.served },
+				{ label: "Seen", value: totals.seen, description: percent(totals.seen, totals.served) },
+				{ label: "Clicks", value: totals.clicks, description: percent(totals.clicks, totals.served) },
+			],
+		},
+		sponsor === 0
+			? { type: "context", text: "Choose a sponsor to download a file to send them." }
+			: {
+					type: "actions",
+					elements: [{ type: "link", label: "Download the file for this sponsor", appearance: "primary", target: { kind: "external", url: file } }],
+				},
+		{ type: "section", text: "From request to click, for every sponsor" },
+		table(
+			[
+				{ key: "placement", label: "Placement" },
+				{ key: "requests", label: "Requests", format: "number" },
+				{ key: "filled", label: "Filled", format: "number" },
+				{ key: "fill_rate", label: "Fill rate" },
+				...RATES,
+			],
+			shown.path.map((one) => ({
+				...one,
+				placement: `${one.site}: ${one.placement}`,
+				fill_rate: percent(one.filled, one.requests),
+				seen_rate: percent(one.seen, one.served),
+				click_rate: percent(one.clicks, one.served),
+			})),
+			"Nothing was asked for on these days.",
+		),
+		{ type: "section", text: "By message and placement" },
+		table(
+			[{ key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, ...RATES, { key: "message", label: "Message" }],
+			grouped(rows, (row) => ({ sponsor: row.sponsor, message: row.message, placement: `${row.site}: ${row.placement}` })),
+			"Nothing was counted on these days.",
+		),
+		{ type: "section", text: "By day" },
+		table(
+			[{ key: "day", label: "Day" }, ...RATES],
+			grouped(rows, (row) => ({ day: row.day })).sort((a, b) => String(b.day).localeCompare(String(a.day))),
+			"Nothing was counted on these days.",
+		),
+		{ type: "section", text: "Money: orders that run on these days, each at its full amount. Only you see this." },
+		table(
+			[
+				{ key: "kind", label: "Kind" },
+				{ key: "orders", label: "Orders", format: "number" },
+				{ key: "amount", label: "Amount" },
+				{ key: "paid", label: "Paid so far" },
+			],
+			worth(all.orders, shown),
+			"No orders with an amount.",
+		),
+		{
+			type: "context",
+			text: `${NOTE}${shown.refused.length > 0 ? ` Left out: ${shown.refused.map((one) => `${one.reason} ${one.refused}`).join(", ")}.` : ""}${shown.more ? " There was more than one report holds: choose fewer days." : ""}`,
+		},
+	];
+}

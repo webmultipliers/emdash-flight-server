@@ -62,10 +62,10 @@ Sign in at `/_emdash/admin`. The menu lists:
 - **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
 - **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site.
-- **Flights**: one creative of an order in one placement, for some days, on every page or only some, and on every device or only some.
+- **Flights**: one creative of an order in one placement, for some days, with a share of voice or splitting what others leave, on every page or only some, and on every device or only some.
 - **Creatives** and **Sponsors**: the messages, and who they are for.
 - **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, and the pages and targeting its flights can be for.
-- **Packages**: what a site offers sponsors: some placements for some days, at a price or on request.
+- **Packages**: what a site offers sponsors: some placements for some days, on every page, some, or one the sponsor picks, at a price or on request.
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.
 - **Claude**: how to let Claude run the ad server with you.
@@ -80,7 +80,7 @@ A site can have a page for sponsors at `/<site>/sponsor`. It is off until you tu
 2. It waits under Requests. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.
 3. The sponsor keeps a private link that shows your answer and, once the ad runs, its results.
 
-Flight takes no payment and never writes to sponsors: write to them at the address they gave. It doesn't check whether the days are free either. A request holds a person's email address until you delete it, so mention that in your privacy policy.
+Flight takes no payment and never writes to sponsors: write to them at the address they gave. A sponsor can't ask for days when the package's share of voice is already sold. A request holds no days until you book it. A request holds a person's email address until you delete it, so mention that in your privacy policy.
 
 ### Emails about new requests
 

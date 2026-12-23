@@ -214,6 +214,17 @@ export const MIGRATIONS: string[][] = [
 		"DROP INDEX IF EXISTS flights_placement",
 		"CREATE INDEX IF NOT EXISTS changes_record ON changes (record, record_id)",
 	],
+	// Share of voice: the part of the traffic a flight was sold, in percent. 0
+	// splits what is left, as every paid flight did. A package can sell one, and a
+	// request keeps what it asked for.
+	["flights", "packages", "sponsor_requests"].map((table) => `ALTER TABLE ${table} ADD COLUMN voice INTEGER NOT NULL DEFAULT 0`),
+	// Which pages a package is for. With choose, a sponsor picks one of them. A
+	// request keeps the pages it asked for.
+	[
+		"ALTER TABLE packages ADD COLUMN pages TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE packages ADD COLUMN choose INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE sponsor_requests ADD COLUMN pages TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

@@ -11,6 +11,7 @@
 
 import { z } from "zod";
 
+import { clashes, FOREVER, held, type Taken, taken, within } from "./availability.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
@@ -18,10 +19,10 @@ import { images, sized } from "./library.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
-import { money, readAsked, report, sum } from "./report.ts";
+import { money, rates, readAsked, report, sum } from "./report.ts";
 import { bookRequest, declineRequest } from "./requests.ts";
 import { onSites } from "./sites.ts";
-import { type Actor, book, days, type Flight, history, load, ONE, Problem, type Records, remove, save, setPaused, setPreview, standing, type Table, typed, type Values } from "./store.ts";
+import { type Actor, book, days, type Flight, history, load, ONE, type Order, Problem, type Records, remove, save, setPaused, setPreview, standing, type Table, typed, type Values } from "./store.ts";
 import { dayIn } from "./time.ts";
 
 export interface Desk {
@@ -61,6 +62,9 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		name: "as sponsors see it",
 		about: "as sponsors see it",
 		placements: "a list of placement IDs, all of one site and taking text ads",
+		pages: "a list of keys from its site's pages; empty is every page",
+		choose: "true or false: whether the sponsor picks one of those pages",
+		voice: "the part of the traffic it sells, in percent; 0 splits what is left",
 		days: "how many it runs, 1 to 366",
 		amount: "such as 750.00; empty is a price to agree on",
 		currency: "",
@@ -97,8 +101,9 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		order_id: "",
 		creative_id: "of the order's own sponsor",
 		placement_id: "",
-		tier: `${TIERS.join(", ")}, from the one that wins first`,
-		share: "1 to 100, against others in its tier",
+		tier: `${TIERS.join(", ")}. Paid is the usual one. House fills what sponsors leave. Exclusive is paid with a voice of 100`,
+		voice: "the part of the available traffic it was sold, in percent, such as 25; 0 splits what is left",
+		share: "1 to 100, its weight against the others that split what is left",
 		goal: "times served; 0 is none",
 		starts: "YYYY-MM-DD",
 		ends: "YYYY-MM-DD, or empty for its order's end",
@@ -134,11 +139,19 @@ function told(table: Table, id: number, all: Records, now: number) {
 	if (!record) throw new Problem(`There is no ${ONE[table]} ${id}.`);
 	const values = typed(table, record as Records[Table][number]);
 	const fields = Object.fromEntries(Object.keys(FIELDS[table]).map((name) => [name, values[name]]));
+	if (table === "orders") {
+		const order = record as Order;
+		const come = rates(order, sum(all.flights.filter((one) => one.order_id === id)), dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
+		const price = (units: number | null) => (units === null ? null : fromUnits(units, order.currency));
+		return { kind: table, id, fields, effective_rates: come ? { per_day: price(come.day), per_1000_served: price(come.served), per_1000_seen: price(come.seen), per_click: price(come.click) } : undefined };
+	}
 	if (table !== "flights") return { kind: table, id, fields };
 	const flight = record as Flight;
 	const { state, problems } = standing(flight, all, now);
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
 	const order = all.orders.find((one) => one.id === flight.order_id);
+	const day = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
+	const doubled = clashes(id, all, day);
 	return {
 		kind: table,
 		id,
@@ -147,12 +160,16 @@ function told(table: Table, id: number, all: Records, now: number) {
 		site: all.sites.find((one) => one.id === placement?.site_id)?.name,
 		state,
 		problems,
+		booked_over: doubled.length > 0 ? spans(doubled, all) : undefined,
 		served: flight.served,
 		seen: flight.seen,
 		clicks: flight.clicks,
 		fields,
 	};
 }
+
+/** Days that are taken, and by whom. */
+const spans = (days: Taken[], all: Records) => days.map(({ starts, ends, by }) => ({ starts, ends: ends === FOREVER ? "" : ends, sponsors: by.map((one) => all.sponsors.find((each) => each.id === one)?.name ?? `Sponsor ${one}`) }));
 
 /** The flights an order's or a sponsor's change reaches, so its effect can be seen. */
 function flightsOf(all: Records, now: number, of: (order: number, sponsor: number) => boolean) {
@@ -252,10 +269,27 @@ export const TOOLS: Record<string, Tool> = {
 			const tested = await inspect(db, all, { ...asked, placement }, now);
 			return {
 				note: UNTRUSTED,
-				reasons: "in: it can show, by its chance. page, except, device, size: its rules. lower-tier, any-page, smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+				reasons: "in: it can show, by its chance. page, except, device, size: its rules. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
 				sent: tested?.sent,
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
 			};
+		},
+	}),
+	availability: tool({
+		description: "The days a placement can't give an ad what it would be sold, from today on, and who has them. Look before booking. With a share of voice, that is when the voices would add up to more than 100. Without one, when others have all of the traffic. Drafts hold their days. An empty last day has no end.",
+		input: z.object({
+			placement_id: id,
+			pages: z.array(z.string()).default([]).describe("Keys from the site's pages the ad would be for. Empty is every page"),
+			voice: z.number().int().min(0).max(100).default(0).describe("The part of the traffic the ad would be sold, in percent. 0 splits what is left"),
+		}),
+		destructive: false,
+		async run({ db, now }, { placement_id: which, pages, voice }) {
+			const all = await load(db);
+			const placement = all.placements.find((one) => one.id === which);
+			if (!placement) throw new Problem(`There is no placement ${which}.`);
+			const today = dayIn(now, all.sites.find((one) => one.id === placement.site_id)?.time_zone ?? "UTC");
+			const full = taken({ sponsor: 0, placement: which, tier: "paid", voice, pages, except: [], devices: [] }, held(all));
+			return { note: UNTRUSTED, today, taken: spans(within(full, { starts: today, ends: FOREVER }), all) };
 		},
 	}),
 	report: tool({
@@ -298,7 +332,8 @@ export const TOOLS: Record<string, Tool> = {
 			ends: day.optional().describe("The last day. Without it, there is no end"),
 			amount: z.string().optional().describe("Such as 750.00"),
 			currency: z.string().optional(),
-			share: z.number().int().min(1).max(100).default(1),
+			voice: z.number().int().min(0).max(100).default(0).describe("The part of the available traffic that was sold, in percent. 0 splits what is left"),
+			share: z.number().int().min(1).max(100).default(1).describe("Its weight against the others that split what is left"),
 			goal: z.number().int().min(0).default(0).describe("Times each flight is to be served"),
 			pages: z.array(z.string()).default([]).describe("Keys from the site's pages, such as /blog/*"),
 			except_pages: z.array(z.string()).default([]),

@@ -142,3 +142,28 @@ export function money(orders: Order[], { sponsor, from, to }: Asked): { kind: st
 		paid: kind === "paid" ? `${fromUnits(paid, currency)} ${currency}` : "",
 	}));
 }
+
+/** What an order's flat price came to so far, in its currency's smallest unit. Null where there is nothing to divide by. */
+export interface Rates {
+	/** The price of the days that are over, today included. */
+	earned: number;
+	day: number;
+	served: number | null;
+	seen: number | null;
+	click: number | null;
+}
+
+/**
+ * The effective rates of a paid or bartered order: for a thousand times served,
+ * for a thousand seen, and for a click. Its price is spread evenly over its days,
+ * so one that is still running isn't judged by days to come. Null without a
+ * price or a last day, or before it starts.
+ */
+export function rates(order: Order, counts: { served: number; seen: number; clicks: number }, today: string): Rates | null {
+	if (order.amount === null || order.kind === "house" || !["authorized", "paused", "completed"].includes(order.status) || order.ends === "" || order.starts > today) return null;
+	const days = (to: string) => Math.round((Date.parse(to) - Date.parse(order.starts)) / 86400000) + 1;
+	const day = order.amount / days(order.ends);
+	const earned = day * days(order.ends < today ? order.ends : today);
+	const each = (count: number, by = 1) => (count > 0 ? Math.round((earned / count) * by) : null);
+	return { earned: Math.round(earned), day: Math.round(day), served: each(counts.served, 1000), seen: each(counts.seen, 1000), click: each(counts.clicks) };
+}

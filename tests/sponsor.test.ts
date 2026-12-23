@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { purge } from "../src/flight/count.ts";
-import { addDays, bookRequest, DAILY, declineRequest, deleteRequest, WAITING } from "../src/flight/requests.ts";
+import { bookRequest, DAILY, declineRequest, deleteRequest, WAITING } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
 import { load, remove, save, setPaused, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
+import { addDays } from "../src/flight/time.ts";
 import { ACTOR, add, NOW, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
@@ -255,4 +256,67 @@ test("the operator sees a request, and Claude reads and answers it", async () =>
 	assert.equal(booked.order.fields.status, "draft");
 	assert.equal((await call("overview")).requests_waiting, 0);
 	assert.equal((await call("save", { kind: "packages", fields: { name: "More", placements: [1], days: 3 } })).record.fields.days, "3");
+});
+
+test("a sponsor is offered only days that are free, without a word on who has the others", async () => {
+	const { db, order, flight, send, link, read } = await selling();
+	assert.equal((await read("/shop/sponsor")).includes("an start"), false, "Northwind has the same days, and they share");
+
+	// Now Northwind has all of it until January 31.
+	await add(db, "flights", { voice: 100 }, flight);
+	const page = await read("/shop/sponsor");
+	assert.ok(page.includes("Can start from February 1, 2027 on"));
+	assert.equal(page.includes("Northwind"), false);
+	const refused = await send();
+	const said = await refused.text();
+	assert.equal(refused.status, 422);
+	assert.ok(said.includes("Those days are taken. This package can start from February 1, 2027 on.") && !said.includes("Northwind"));
+	assert.equal((await load(db)).requests.length, 0);
+	await link({ starts: "2027-02-01" });
+
+	// A draft holds its days, and a cancelled order gives them back.
+	await add(db, "orders", { status: "draft" }, order);
+	assert.equal((await send({ form: FORM.replace("0", "3") })).status, 422);
+	await add(db, "orders", { status: "cancelled" }, order);
+	assert.equal((await send({ form: FORM.replace("0", "3") })).status, 303);
+
+	await add(db, "orders", { status: "authorized", ends: "" }, order);
+	await add(db, "flights", { ends: "" }, flight);
+	assert.ok((await read("/shop/sponsor")).includes("Fully booked for the next year"));
+	assert.match(await (await send({ form: FORM.replace("0", "4") })).text(), /This package is fully booked/);
+});
+
+test("a sponsor picks one page of a package, and the booking is for that page", async () => {
+	const { db, site, flight, pack, send, link, read } = await selling();
+	await add(db, "sites", { pages: "topic:cooking Cooking\ntopic:travel Travel" }, site);
+	await add(db, "flights", { voice: 100 }, flight);
+	await add(db, "flights", { pages: ["topic:cooking"] }, flight);
+	await assert.rejects(add(db, "packages", { pages: ["topic:nothing"] }, pack));
+	await add(db, "packages", { pages: ["topic:cooking", "topic:travel"], choose: true }, pack);
+
+	const page = await read("/shop/sponsor");
+	assert.ok(page.includes("Cooking (can start from February 1, 2027 on)</option>") && page.includes(">Travel</option>"));
+	for (const picked of [undefined, "topic:nothing"]) {
+		const answer = await send(picked ? { [`page-${pack}`]: picked } : {});
+		assert.equal(answer.status, 422);
+		assert.match(await answer.text(), /Choose a page\./);
+	}
+	assert.match(await (await send({ [`page-${pack}`]: "topic:cooking" })).text(), /Those days are taken/);
+
+	const path = await link({ [`page-${pack}`]: "topic:travel" });
+	const [asked] = (await load(db)).requests;
+	assert.equal(asked.pages, "topic:travel");
+	assert.ok((await read(path)).includes("<dt>Pages</dt><dd>Travel</dd>"));
+	const order = await bookRequest(db, asked.id, null, "", ACTOR, NOW);
+	assert.equal((await load(db)).flights.find((one) => one.order_id === order)?.pages, "topic:travel");
+});
+
+test("the operator is told when a request's days were booked since", async () => {
+	const { db, flight, link } = await selling();
+	await link();
+	const shown = async () => JSON.stringify(screen({ view: "requests", id: 1 }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW));
+	assert.equal((await shown()).includes("no longer free"), false);
+	await add(db, "flights", { voice: 100 }, flight);
+	const said = await shown();
+	assert.ok(said.includes("Its days are no longer free") && said.includes("Northwind"));
 });

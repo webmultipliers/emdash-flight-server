@@ -47,6 +47,12 @@ export interface Package {
 	about: string;
 	/** Their IDs, comma-separated. */
 	placements: string;
+	/** The pages its flights are for, comma-separated. Empty is every page. */
+	pages: string;
+	/** Whether the sponsor picks one of those pages. */
+	choose: number;
+	/** The part of the traffic it sells, in percent, or 0 to split what is left. */
+	voice: number;
 	days: number;
 	/** Empty is a price to agree on. */
 	amount: number | null;
@@ -63,6 +69,8 @@ export interface SponsorRequest {
 	/** The package's name, placements, days and price, as they were then. */
 	package: string;
 	placements: string;
+	pages: string;
+	voice: number;
 	starts: string;
 	ends: string;
 	amount: number | null;
@@ -116,6 +124,8 @@ export interface Flight {
 	creative_id: number;
 	placement_id: number;
 	tier: string;
+	/** The part of the traffic it was sold, in percent, or 0 to split what is left. */
+	voice: number;
 	share: number;
 	starts: string;
 	ends: string;
@@ -285,6 +295,13 @@ function chosen<T extends { id: number }>(list: T[], values: Values, name: strin
 	return found;
 }
 
+/** A share of voice, in percent. Without one, a flight splits what is left. */
+function voice(values: Values): number {
+	const value = Number(values.voice ?? 0);
+	if (!Number.isInteger(value) || value < 0 || value > 100) throw new Problem("The share of voice must be a whole number from 0 to 100.");
+	return value;
+}
+
 function share(values: Values): number {
 	const value = Number(values.share);
 	if (!Number.isInteger(value) || value < 1 || value > 100) throw new Problem("The share must be a whole number from 1 to 100.");
@@ -320,6 +337,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
 	if (table === "sites") values.selling = (record as Site).selling;
+	if ("choose" in record) values.choose = Boolean(record.choose);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	return values;
 }
@@ -350,14 +368,14 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const selector = text(values, "selector");
 		const position = text(values, "position");
 		if (selector !== "" && !POSITIONS.includes(position)) throw new Problem("Choose where the placement goes, next to its element.");
-		const formats = values.formats === undefined ? DEFAULT_FORMATS.join(",") : several(values, "formats", (one) => one in FORMATS);
+		const formats = values.formats === undefined ? DEFAULT_FORMATS.join(",") : several(values, "formats", (one) => Object.hasOwn(FORMATS, one));
 		if (formats === "") throw new Problem("Choose at least one kind of ad the placement takes.");
 		const others = text(values, "other_sizes").toLowerCase().split(/[\s,]+/).filter(Boolean);
 		const sizes = several({ sizes: [...parts(several(values, "sizes", (one) => SIZE.test(one))), ...others] }, "sizes", (one) => SIZE.test(one));
 		if (parts(formats).includes("banner") && sizes === "") throw new Problem("Choose at least one size for its banners.");
 		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, formats, sizes, enabled: on(values) };
 	},
-	packages(values, all) {
+	packages(values, all, old) {
 		const name = text(values, "name");
 		if (name === "") throw new Problem("The package needs a name.");
 		const placements = several(values, "placements", (one) => all.placements.some((placement) => String(placement.id) === one));
@@ -366,7 +384,14 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (sites.size > 1) throw new Problem("Choose placements of one site. Another site needs a package of its own.");
 		const days = Number(values.days);
 		if (!Number.isInteger(days) || days < 1 || days > 366) throw new Problem("The days must be a whole number from 1 to 366.");
-		return { site_id: [...sites][0], name, about: text(values, "about"), placements, days, ...price(values), enabled: on(values) };
+		const site = [...sites][0];
+		const its = [...(all.sites.find((one) => one.id === site)?.pages ?? []).map((page) => page.key), ...parts(old?.pages ?? "")];
+		const pages = several(values, "pages", isPageKey);
+		const odd = parts(pages).find((key) => !its.includes(key));
+		if (odd) throw new Problem(`“${odd}” isn’t on the list of pages of the package’s site.`);
+		const choose = values.choose === true;
+		if (choose && pages === "") throw new Problem("Choose the pages a sponsor can pick from.");
+		return { site_id: site, name, about: text(values, "about"), placements, pages, choose: Number(choose), voice: voice(values), days, ...price(values), enabled: on(values) };
 	},
 	sponsors(values) {
 		const name = text(values, "name");
@@ -381,7 +406,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			throw new Problem("This creative is used by a flight, so its sponsor can’t change. Make a new creative instead.");
 		}
 		const format = text(values, "format") || "text";
-		if (!(format in FORMATS)) throw new Problem("Choose a text ad, an image ad or a banner.");
+		if (!Object.hasOwn(FORMATS, format)) throw new Problem("Choose a text ad, an image ad or a banner.");
 		const [img, icon] = [text(values, "img"), text(values, "icon")];
 		if ([img, icon].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
 		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
@@ -394,9 +419,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			throw new Problem("This order has flights, so its sponsor can’t change. Make a new order instead.");
 		}
 		const [kind, status, payment, due] = ["kind", "status", "payment", "due"].map((name) => text(values, name));
-		if (!(kind in KINDS)) throw new Problem("Choose the kind of order.");
-		if (!(status in STATUSES)) throw new Problem("Choose the order’s status.");
-		if (!(payment in PAYMENTS)) throw new Problem("That payment state isn’t known.");
+		if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
+		if (!Object.hasOwn(STATUSES, status)) throw new Problem("Choose the order’s status.");
+		if (!Object.hasOwn(PAYMENTS, payment)) throw new Problem("That payment state isn’t known.");
 		if (due !== "" && !isDay(due)) throw new Problem("The payment date isn’t a date.");
 		const { amount, currency } = price(values);
 		const reference = text(values, "reference");
@@ -410,7 +435,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (order.sponsor_id !== creative.sponsor_id) throw new Problem("The order and the creative belong to different sponsors.");
 		const tier = text(values, "tier");
 		if (!TIERS.includes(tier)) throw new Problem("Choose a tier.");
-		return { order_id: order.id, creative_id: creative.id, placement_id: placement.id, tier, share: share(values), goal: goal(values), ...term(values), enabled: on(values), ...rules(values) };
+		return { order_id: order.id, creative_id: creative.id, placement_id: placement.id, tier, voice: voice(values), share: share(values), goal: goal(values), ...term(values), enabled: on(values), ...rules(values) };
 	},
 };
 
@@ -418,7 +443,7 @@ function rules(values: Values): { pages: string; except_pages: string; devices: 
 	const [pages, except] = ["pages", "except_pages"].map((name) => several(values, name, isPageKey));
 	const both = parts(pages).find((key) => parts(except).includes(key));
 	if (both) throw new Problem(`“${both}” is both chosen and left out.`);
-	return { pages, except_pages: except, devices: several(values, "devices", (one) => one in DEVICES) };
+	return { pages, except_pages: except, devices: several(values, "devices", (one) => Object.hasOwn(DEVICES, one)) };
 }
 
 const LABELS: Record<string, string> = {
@@ -432,6 +457,7 @@ const LABELS: Record<string, string> = {
 	desc: "message",
 	ctatext: "link text",
 	url: "link",
+	voice: "share of voice",
 	starts: "first day",
 	ends: "last day",
 	selector: "element",
@@ -458,6 +484,7 @@ function difference(old: Row, row: Row): string {
 			// A site's list of pages is long, and only what can be chosen.
 			if (name === "pages" && "domains" in row) return "the list of pages";
 			if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
+			if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 			if (name === "enabled") return row.enabled ? "turned on" : "turned off";
 			return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
 		})
@@ -555,10 +582,10 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 	const sponsor = owner === undefined ? text(values, "sponsored") : (all.sponsors.find((one) => one.id === owner)?.name ?? "");
 	if (sponsor === "") throw new Problem("The booking needs a sponsor.");
 	const kind = text(values, "kind");
-	if (!(kind in KINDS)) throw new Problem("Choose the kind of order.");
+	if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
 	const { starts, ends } = term(values);
 	const { amount, currency } = price(values);
-	const [part, count, aimed, tier] = [share(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];
+	const [part, sold, count, aimed, tier] = [share(values), voice(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];
 	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
 	const placements = all.placements.filter((one) => ids.has(one.id));
 	if (placements.length === 0 || placements.length < ids.size) throw new Problem("Choose at least one placement.");
@@ -581,10 +608,10 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 			...placements.map(({ id }) =>
 				db
 					.prepare(
-						`INSERT INTO flights (order_id, creative_id, placement_id, tier, share, goal, starts, ends, pages, except_pages, devices)
-						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO flights (order_id, creative_id, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices)
+						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					)
-					.bind(creative?.id ?? null, id, tier, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices),
+					.bind(creative?.id ?? null, id, tier, sold, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices),
 			),
 			db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`).bind(now, actor.name, actor.via, status === "draft" ? "Booked as a draft" : "Booked"),
 			// A name whose order was deleted is free again.

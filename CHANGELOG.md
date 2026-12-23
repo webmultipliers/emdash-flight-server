@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.8.0
+
+- **Sponsors are sold a share of voice.** A flight can have a part of the traffic, such as 25%, and gets that part of whatever views there are. Paid flights without one split what is left by weight, and house ads fill in when no one does. Exclusive is now simply 100%.
+- **One draw decides.** Before, a higher tier or an ad aimed at a page knocked every other ad out. Now an ad aimed at one page shares it with those that run everywhere, unless it was sold all of it. "Test a request" shows each ad's chance.
+- **Effective rates.** An order with a price and a last day shows what it came to per day, per 1,000 served, per 1,000 seen and per click so far.
+- **A warning when more is sold than there is**, on the Overview and the order's and flight's own screens: voices that add up to more than 100%, or a sponsor left with nothing. It is only a warning. Any number of sponsors can split the same days.
+- **Packages can sell a share of voice**, be for some pages only, or let the sponsor pick one page, such as one category for a month. The page for sponsors says when each package can start and refuses days that are sold, without saying to whom.
+- An order, creative, placement or flight can no longer be saved through the tools with a made-up choice that kept Flight's screens from opening.
+- After updating: if ads aimed at one page should have all of it, as before, give them a share of voice of 100. If Claude is connected, switch Agent access for Flight off and on again under Plugins, because its tools changed.
+
 ## 0.7.0
 
 - **Room for more ads on the same Cloudflare plan.** An ad that is seen now takes two requests after the script instead of three, and writes four database rows instead of eight. By Cloudflare's published limits, that is about 25,000 ads a day on the free plan, twice as many as before, and about 3.3 million a month on the $5 plan. [What it costs](https://github.com/webmultipliers/freewp-flight-emdash/blob/main/README.md#what-it-costs) has the numbers, and how to set a spending limit.

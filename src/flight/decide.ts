@@ -64,6 +64,7 @@ interface FlightRow extends Ad, Delivery {
 	sizes: string;
 	tier: string;
 	kind: string;
+	voice: number;
 	share: number;
 	starts: string;
 	ends: string;
@@ -80,7 +81,7 @@ interface FlightRow extends Ad, Delivery {
  * ended before it aren't read, so old ones cost nothing.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, o.id AS "order", p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.share, f.pages, f.except_pages, f.devices, f.goal,
+	SELECT f.id, o.id AS "order", p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.goal,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id) ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
@@ -167,7 +168,9 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 
 	for (const [index, one] of asked.placements.entries()) {
 		if (answers[index]) continue;
-		const winner = pick(explain(inPlacement(one.id), today, visit(one), shown).pool, random) as (typeof rows)[number] | null;
+		const here = inPlacement(one.id);
+		const drawn = pick(explain(here, today, visit(one), shown).chances, random);
+		const winner = here.find((flight) => flight.id === drawn);
 		if (!winner) {
 			answers[index] = { keep: false };
 			continue;

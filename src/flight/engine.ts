@@ -1,12 +1,17 @@
 /**
- * The deciding rules: which flight a placement shows, and why.
+ * The decision: which flight a placement shows, and why.
+ *
+ * A request goes to the flights that may run for it, in one draw. A sponsor who
+ * was sold a share of voice has that part of the traffic there is. The rest is
+ * split among the other paid flights by their shares, and house flights have it
+ * when there are none. Bookings are checked by the same split (availability.ts).
  *
  * Everything here is pure. tests/fixtures/explain.json has cases for it.
  */
 
 import { ruledOut, type Rules, type Visit } from "./pages.ts";
 
-/** From the one that wins first. */
+/** Exclusive is Paid with all of the voice, as it was sold before voices had a number. */
 export const TIERS = ["exclusive", "paid", "house"];
 
 export type Spent = "goal" | "pace" | null;
@@ -38,6 +43,9 @@ export interface Candidate {
 	order: number;
 	creative: number;
 	tier: string;
+	/** The part of the traffic it was sold, in percent, or 0 to split what is left. */
+	voice: number;
+	/** Its weight against the others that split what is left. */
 	share: number;
 	/** First and last day, YYYY-MM-DD, in the site's time zone. An empty last day never ends. */
 	starts: string;
@@ -50,9 +58,9 @@ export interface Candidate {
 	problems: string[];
 }
 
-export type Reason = "invalid" | "not-started" | "ended" | "goal" | "pace" | "except" | "page" | "device" | "size" | "lower-tier" | "any-page" | "smaller" | "shown" | "in";
+export type Reason = "invalid" | "not-started" | "ended" | "goal" | "pace" | "except" | "page" | "device" | "size" | "full" | "house" | "smaller" | "shown" | "in";
 
-/** Why a flight is out before tiers are weighed, or null when it may run today for this visit. */
+/** Why a flight is out before the split, or null when it may run today for this visit. */
 export function outBy(flight: Candidate, today: string, visit: Visit): Reason | null {
 	if (!TIERS.includes(flight.tier) || flight.share <= 0 || flight.problems.length > 0) return "invalid";
 	if (flight.starts > today) return "not-started";
@@ -60,17 +68,25 @@ export function outBy(flight: Candidate, today: string, visit: Visit): Reason | 
 	return flight.spent ?? ruledOut(flight.rules, visit);
 }
 
+/** The part of the traffic a flight was sold, in percent, or 0. */
+export const voiceOf = ({ tier, voice }: Pick<Candidate, "tier" | "voice">): number => (tier === "exclusive" ? 100 : tier === "paid" ? voice : 0);
+
 export interface Explanation {
 	reasons: Map<number, Reason>;
-	pool: Candidate[];
+	/** Each flight's chance to show, from 0 to 1. One that isn't here has none. */
+	chances: Map<number, number>;
 }
 
 /**
- * Every flight considered and why it is in or out. The pool is the highest
- * tier that has any; within it, those aimed at this page when there are any,
- * otherwise the ones that run anywhere; of one order's banners, the widest there
- * is room for; and creatives the page doesn't show
- * yet while any remain.
+ * Every flight considered, why it is in or out, and its chance.
+ *
+ * Voices that add up to more than 100 are scaled down alike, so each keeps its
+ * proportion. When nothing splits what is left, not even a house flight, the
+ * sponsors who were sold a voice have it too: no request stays empty.
+ *
+ * Of one order's banners, only the widest there is room for counts. What splits
+ * the rest steps aside while the page shows its creative and others remain; a
+ * voice that was sold doesn't, or it would get less than its part.
  */
 export function explain(flights: Candidate[], today: string, visit: Visit, shown: number[] = []): Explanation {
 	const reasons = new Map<number, Reason>();
@@ -79,52 +95,46 @@ export function explain(flights: Candidate[], today: string, visit: Visit, shown
 		if (reason) reasons.set(flight.id, reason);
 		return !reason;
 	});
-
-	const tier = TIERS.find((one) => live.some((flight) => flight.tier === one));
-	let pool = live.filter((flight) => flight.tier === tier || !reasons.set(flight.id, "lower-tier"));
-
-	const aimed = pool.filter((flight) => flight.rules.pages.length > 0);
-	if (aimed.length > 0) {
-		pool.filter((flight) => !aimed.includes(flight)).forEach((flight) => reasons.set(flight.id, "any-page"));
-		pool = aimed;
-	}
-
 	const width = (flight: Candidate) => Number(flight.rules.size.split("x")[0]);
-	const smaller = pool.filter((flight) => flight.rules.size !== "" && pool.some((other) => other.order === flight.order && width(other) > width(flight)));
-	smaller.forEach((flight) => reasons.set(flight.id, "smaller"));
-	pool = pool.filter((flight) => !smaller.includes(flight));
+	const widest = live.filter((flight) => flight.rules.size === "" || !live.some((other) => other.order === flight.order && other.rules.size !== "" && width(other) > width(flight)) || !reasons.set(flight.id, "smaller"));
 
-	const unseen = pool.filter((flight) => !shown.includes(flight.creative));
+	const sold = widest.filter((flight) => voiceOf(flight) > 0);
+	const voices = sold.reduce((sum, flight) => sum + voiceOf(flight), 0);
+	const paid = widest.filter((flight) => flight.tier !== "house" && voiceOf(flight) === 0);
+	const house = widest.filter((flight) => flight.tier === "house");
+	let rest = voices >= 100 ? [] : paid.length > 0 ? paid : house;
+	if (rest !== paid) paid.forEach((flight) => reasons.set(flight.id, "full"));
+	if (rest !== house) house.forEach((flight) => reasons.set(flight.id, "house"));
+	const unseen = rest.filter((flight) => !shown.includes(flight.creative));
 	if (unseen.length > 0) {
-		pool.filter((flight) => !unseen.includes(flight)).forEach((flight) => reasons.set(flight.id, "shown"));
-		pool = unseen;
+		rest.filter((flight) => !unseen.includes(flight)).forEach((flight) => reasons.set(flight.id, "shown"));
+		rest = unseen;
 	}
-	pool.forEach((flight) => reasons.set(flight.id, "in"));
 
-	return { reasons, pool };
+	const chances = new Map<number, number>();
+	const whole = rest.length > 0 ? 100 : voices;
+	const shares = rest.reduce((sum, flight) => sum + flight.share, 0);
+	for (const flight of sold) chances.set(flight.id, voiceOf(flight) / whole);
+	for (const flight of rest) chances.set(flight.id, ((100 - voices) / 100) * (flight.share / shares));
+	for (const id of chances.keys()) reasons.set(id, "in");
+	return { reasons, chances };
 }
 
 /**
- * One weighted draw.
+ * One draw by the chances: the ID of the flight that shows, or null when none can.
  *
- * @param random A whole number from 1 to the total, both included.
+ * @param random A number from 0 up to 1, without 1.
  */
-export function pick(pool: Candidate[], random: (total: number) => number): Candidate | null {
-	const total = pool.reduce((sum, flight) => sum + flight.share, 0);
-	if (total < 1) return null;
-	let mark = random(total);
-	for (const flight of pool) {
-		mark -= flight.share;
-		if (mark <= 0) return flight;
+export function pick(chances: Map<number, number>, random: () => number): number | null {
+	let mark = random();
+	let last: number | null = null;
+	for (const [id, chance] of chances) {
+		last = id;
+		mark -= chance;
+		if (mark < 0) break;
 	}
-	return null;
+	return last;
 }
 
-/** A fair whole number from 1 to the total. */
-export function draw(total: number): number {
-	const limit = Math.floor(0x1_0000_0000 / total) * total;
-	const number = new Uint32Array(1);
-	do crypto.getRandomValues(number);
-	while (number[0] >= limit);
-	return (number[0] % total) + 1;
-}
+/** A fair number from 0 up to 1. */
+export const draw = (): number => crypto.getRandomValues(new Uint32Array(1))[0] / 0x1_0000_0000;

@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.26.1
+
+- Claude can add a flight without giving its weight. It was refused before, although the weight is optional. It is 1, as on the Flights screen.
+- An ad costs what it did.
+
 ## 0.26.0
 
 - **Bring your records from another ad server.** Under **Backup**, choose a file from the FreeWP Flight plugin for WordPress, or a copy of Revive Adserver's database. You see every sponsor, ad, order and flight it would become, and what can't come and why, before anything is imported. [docs/importing.md](docs/importing.md) shows how to get the file.

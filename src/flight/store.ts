@@ -738,6 +738,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!Object.hasOwn(PAYMENTS, payment)) throw new Problem("That payment state isn’t known.");
 		if (due !== "" && !isDay(due)) throw new Problem("The payment date isn’t a date.");
 		const { amount, currency } = price(values);
+		if (old && old.currency !== currency && (old.received > 0 || old.refunded > 0)) {
+			throw new Problem(`Payments in ${old.currency} were recorded for this order, so its currency can’t change. Remove them first.`);
+		}
 		const until = holdEnd(values);
 		const pay = text(values, "pay_url");
 		if (pay !== "" && !isPayLink(pay)) throw new Problem("The payment link must be a full address that starts with https://.");

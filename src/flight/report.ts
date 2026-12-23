@@ -34,6 +34,8 @@ export interface Row {
 
 export interface Report extends Asked {
 	rows: Row[];
+	/** Every row together, also the ones that aren't in it. */
+	total: Pick<Row, "served" | "seen" | "clicks">;
 	/** Whether there was more than a report holds. */
 	more: boolean;
 	refused: { reason: string; refused: number }[];
@@ -123,7 +125,8 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 		db
 			.prepare(
 				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc,
-					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks
+					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks,
+					SUM(SUM(t.served)) OVER () AS all_served, SUM(SUM(t.seen)) OVER () AS all_seen, SUM(SUM(t.clicks)) OVER () AS all_clicks
 				FROM ${BY_AD} t JOIN sites s ON s.id = t.site_id JOIN placements p ON p.id = t.placement_id
 				JOIN creatives c ON c.id = t.creative_id JOIN sponsors o ON o.id = c.sponsor_id
 				WHERE t.day BETWEEN ?1 AND ?2 AND (?3 = 0 OR o.id = ?3) AND ${of("t.site_id")}
@@ -164,10 +167,12 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 		seen,
 		clicks,
 	}));
+	const [whole] = rows.results as { all_served: number; all_seen: number; all_clicks: number }[];
 	return {
 		sponsor,
 		from,
 		to,
+		total: { served: whole?.all_served ?? 0, seen: whole?.all_seen ?? 0, clicks: whole?.all_clicks ?? 0 },
 		rows: all.slice(0, MOST_ROWS),
 		more: all.length > MOST_ROWS,
 		refused: refused.results as Report["refused"],
@@ -194,8 +199,7 @@ export function cell(value: string | number): string {
 }
 
 /** The file for one sponsor. */
-export function csv(name: string, { from, to, rows, more, refused, links }: Report): string {
-	const all = sum(rows);
+export function csv(name: string, { from, to, rows, total, more, refused, links }: Report): string {
 	const numbers = (one: Pick<Row, "served" | "seen" | "clicks">) => [
 		one.served,
 		one.seen,
@@ -208,11 +212,11 @@ export function csv(name: string, { from, to, rows, more, refused, links }: Repo
 		["Dates", `${from} to ${to}`],
 		["How it is counted", NOTE],
 		["Left out", leftOut(refused)],
-		...(more ? [["Note", `This file holds the latest ${MOST_ROWS} rows. Choose fewer days to get the rest.`]] : []),
+		...(more ? [["Note", `This file holds the latest ${MOST_ROWS} rows. Choose fewer days to get the rest. The total counts them all.`]] : []),
 		[],
 		["Day", "Website", "Placement", "Message", "Served", "Seen", "Seen rate", "Clicks", "Click rate"],
 		...[...rows].reverse().map((one) => [one.day, one.site, one.placement, one.message, ...numbers(one)]),
-		["Total", "", "", "", ...numbers(all)],
+		["Total", "", "", "", ...numbers(total)],
 		...(links.length > 0
 			? [
 					[],

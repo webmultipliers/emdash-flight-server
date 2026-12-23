@@ -8,7 +8,7 @@ import { inspect } from "../src/flight/inspect.ts";
 import { keeps } from "../src/flight/library.ts";
 import { fromUnits, toUnits } from "../src/flight/orders.ts";
 import { preview, previewToken } from "../src/flight/preview.ts";
-import { csv, money, readAsked, report } from "../src/flight/report.ts";
+import { csv, money, MOST_ROWS, readAsked, report } from "../src/flight/report.ts";
 import { MIGRATIONS } from "../src/flight/schema.ts";
 import { PAGES, screen } from "../src/flight/screens.ts";
 import { book, days, history, Outdated, remove, save, setPaused, setPreview, standing, type Table, type Values } from "../src/flight/store.ts";
@@ -337,6 +337,18 @@ test("a sponsor's file holds their results and nothing else", async () => {
 		],
 	);
 	assert.deepEqual(money(orders, { sponsor: 0, from: "2027-03-01", to: "2027-03-31" }), []);
+});
+
+test("a report's total counts the rows it has no room for", async () => {
+	const { sqlite, db, site, placement, sponsor, creative, flight } = await setUp();
+	sqlite.exec(
+		`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks)
+		WITH RECURSIVE days(n) AS (SELECT 0 UNION ALL SELECT n + 1 FROM days WHERE n < 5009) SELECT date('2010-01-01', n || ' days'), ${placement}, ${flight}, ${site}, ${creative}, 10, 5, 1 FROM days`,
+	);
+	const shown = await report(db, { sponsor, from: "2010-01-01", to: "2026-12-31" });
+	assert.deepEqual([shown.rows.length, shown.more, shown.total], [MOST_ROWS, true, { served: 50100, seen: 25050, clicks: 5010 }]);
+	assert.match(csv("Northwind", shown), /\r\nTotal,,,,50100,25050,50%,5010,10%\r\n$/);
+	assert.deepEqual((await report(db, { sponsor, from: "2009-01-01", to: "2009-01-02" })).total, { served: 0, seen: 0, clicks: 0 });
 });
 
 test("a preview link shows its creative on our own sites until it ends or is turned off", async () => {

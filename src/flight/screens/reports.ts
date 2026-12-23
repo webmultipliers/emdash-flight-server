@@ -21,8 +21,7 @@ const RATES = [NUMBERS[0], NUMBERS[1], { key: "seen_rate", label: "Seen rate" },
 
 /** Results for some days, a file for the sponsor, and what the orders are worth. */
 export function reports(all: Records, shown: Report, server: string): Block[] {
-	const { sponsor, from, to, rows } = shown;
-	const totals = sum(rows);
+	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
 	return [
 		{ type: "header", text: "Reports" },
@@ -127,7 +126,7 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 		},
 		{
 			type: "context",
-			text: `${NOTE} ${leftOut(shown.refused)}${shown.more ? " There was more than one report holds: choose fewer days." : ""}`,
+			text: `${NOTE} ${leftOut(shown.refused)}${shown.more ? " There was more than one report holds, so the tables by message and by day miss the earliest days: choose fewer days." : ""}`,
 		},
 	];
 }

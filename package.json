@@ -1,10 +1,10 @@
 {
-  "name": "freewp-flight-emdash",
-  "version": "0.8.1",
+  "name": "emdash-flight-server",
+  "version": "0.8.2",
   "private": true,
   "description": "A self-hosted ad server for any website, on Cloudflare Workers.",
   "license": "MIT",
-  "repository": "github:webmultipliers/freewp-flight-emdash",
+  "repository": "github:webmultipliers/emdash-flight-server",
   "type": "module",
   "emdash": {
     "seed": "seed/seed.json"

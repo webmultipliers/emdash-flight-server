@@ -19,7 +19,7 @@ concurrency:
 jobs:
   release:
     if: >-
-      github.repository == 'webmultipliers/freewp-flight-emdash' &&
+      github.repository == 'webmultipliers/emdash-flight-server' &&
       github.event.workflow_run.conclusion == 'success' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_repository.full_name == github.repository

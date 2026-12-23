@@ -2,6 +2,12 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.8.2
+
+- The template's repository on GitHub is now called [emdash-flight-server](https://github.com/webmultipliers/emdash-flight-server). The old address leads to it.
+- **The look for a newer version follows a renamed repository.** Versions before this one stop saying on the Overview that there is a newer version, but the daily pull request still comes.
+- After updating: nothing to do. Your Worker, its address and its databases keep their names.
+
 ## 0.8.1
 
 - **A page that gets no ads says why.** When the server refuses a page, most often because its domain isn't on the site's list, the browser's console says so once.
@@ -22,7 +28,7 @@ What each version changes for someone who runs a server, and anything to do afte
 
 ## 0.7.0
 
-- **Room for more ads on the same Cloudflare plan.** An ad that is seen now takes two requests after the script instead of three, and writes four database rows instead of eight. By Cloudflare's published limits, that is about 25,000 ads a day on the free plan, twice as many as before, and about 3.3 million a month on the $5 plan. [What it costs](https://github.com/webmultipliers/freewp-flight-emdash/blob/main/README.md#what-it-costs) has the numbers, and how to set a spending limit.
+- **Room for more ads on the same Cloudflare plan.** An ad that is seen now takes two requests after the script instead of three, and writes four database rows instead of eight. By Cloudflare's published limits, that is about 25,000 ads a day on the free plan, twice as many as before, and about 3.3 million a month on the $5 plan. [What it costs](https://github.com/webmultipliers/emdash-flight-server/blob/main/README.md#what-it-costs) has the numbers, and how to set a spending limit.
 - An ad counts as served together with being seen, when it leaves the page, or after 30 seconds, whichever comes first. So served can show up in the reports up to half a minute later than before. A browser that crashes in that time isn't counted.
 - Flights that have ended no longer slow down a request for an ad.
 - Cloudflare no longer keeps a log of every request, which it bills by size. Errors are still logged.
@@ -32,7 +38,7 @@ What each version changes for someone who runs a server, and anything to do afte
 ## 0.6.0
 
 - **An email when a sponsor asks.** Every administrator gets one within a minute or so of a new request. It is off until the server can send email. The Requests screen says whether emails are on, and why one failed.
-- After updating, only if you want these emails: follow [Emails about new requests](https://github.com/webmultipliers/freewp-flight-emdash/blob/main/README.md#emails-about-new-requests). It takes a sending domain in Cloudflare, or another mail service, and a build variable, `EMAIL_FROM`, for Cloudflare's. Check your domain's DMARC record first.
+- After updating, only if you want these emails: follow [Emails about new requests](https://github.com/webmultipliers/emdash-flight-server/blob/main/README.md#emails-about-new-requests). It takes a sending domain in Cloudflare, or another mail service, and a build variable, `EMAIL_FROM`, for Cloudflare's. Check your domain's DMARC record first.
 
 ## 0.5.0
 
@@ -41,7 +47,7 @@ What each version changes for someone who runs a server, and anything to do afte
 
 ## 0.4.0
 
-- **Later versions come to your copy.** Once a day a workflow looks for a newer version and offers it as a pull request, merged with your own changes. The Overview says when there is one. [Updating](https://github.com/webmultipliers/freewp-flight-emdash/blob/main/docs/updating.md) explains it, and how to go back.
+- **Later versions come to your copy.** Once a day a workflow looks for a newer version and offers it as a pull request, merged with your own changes. The Overview says when there is one. [Updating](https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/updating.md) explains it, and how to go back.
 - This is the first numbered release. It includes the setup code that keeps a new server closed to strangers, and databases, storage and sessions that each installation makes for itself.
 - **Fairer counts.** Everything about a showing counts on the day it was decided, and an ad counts as seen only with half of its area in view. A click in the first second no longer stops later ones from counting.
 - Guesses at the setup code are limited to 10 a minute for each sender. A booking name can be used again after its order is deleted.

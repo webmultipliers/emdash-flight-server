@@ -2,6 +2,8 @@
 
 An ad server for any website. It keeps sponsors, creatives, orders and flights, decides what fills each sponsored placement one request at a time, and counts what was served, seen and clicked, without cookies.
 
+![The Overview: what is live, what ends soon and what each flight has counted](docs/overview.png)
+
 It runs in your own Cloudflare account, on Workers with D1. [EmDash](https://github.com/emdash-cms/emdash) provides sign-in and the admin. A new installation is empty: no sites, no sponsors and no sample records.
 
 ## Setting up your own
@@ -21,6 +23,14 @@ Things to know:
 - **Several installations** can share a Cloudflare account: each makes its own databases and storage, named after its Worker. Give each Worker a different name.
 - **Don't delete the Worker or rename the bindings** in `cloudflare.config.ts` (`DB`, `FLIGHT_DB`, `MEDIA`, `SESSION`). The Worker's bindings are what connect it to its data, so the next deploy would start empty, or stop because the names are taken.
 - **If the first deploy stops halfway**, the next can fail because something "already exists". While nothing uses them yet, delete what the first one made in Cloudflare: the databases, bucket and KV namespace that start with the Worker's name. Then deploy again.
+
+## What it doesn't do
+
+- It takes no payment and sends no invoices. An order records what was agreed.
+- It connects to no ad network or exchange. You book every ad yourself.
+- It is made for direct sponsors, not large inventories: the admin reads at most 1,000 records of each kind. Past that, ads keep running, but the ones it doesn't read can't be opened or changed. The Overview says when you get there.
+- One flight counts at most 20,000 of each event in one placement in a day, to stop a flood. The Overview says when any were left out.
+- The admin, the sponsor pages and their messages are in English.
 
 ## Using it
 
@@ -89,7 +99,7 @@ Your copy looks for a newer version once a day and offers it as a pull request, 
 
 ## Contributing and security
 
-Issues and small fixes are welcome; for anything larger, open an issue first. Start with [AGENTS.md](AGENTS.md): it is how the code is organised and the rules it keeps, for people and agents alike. Report security problems privately, as [SECURITY.md](SECURITY.md) says.
+Issues and small fixes are welcome; for anything larger, open an issue first. [CONTRIBUTING.md](CONTRIBUTING.md) says how to work on it. Report security problems privately, as [SECURITY.md](SECURITY.md) says.
 
 ## License
 

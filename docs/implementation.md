@@ -15,8 +15,10 @@ It works on any website: plain HTML, a CMS or an app.
 A site's page in the admin has both, ready to copy. The script goes on every page that shows ads:
 
 ```html
-<script async src="https://ads.example.com/example-magazine/flight.js"></script>
+<script async src="https://sponsors.example.com/example-magazine/flight.js"></script>
 ```
+
+Give the server an address that ad blockers don't stop by accident. Common lists stop every address that starts with `ads.`, `adserver.`, `adv.`, `banner.` or `promo.`. Some also stop a site whose key is `ads` or `ad`. `sponsors.` and `flight.` weren't on them when this was checked, on December 23, 2026. Flight doesn't work around ad blockers: a reader who blocks it sees no ads.
 
 A slot goes where its ad does. `data-flight` is the placement's key:
 
@@ -101,7 +103,25 @@ flight-message::part(box) { border-radius: 8px; }
 
 The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link` and `preview`.
 
-A slot that takes only banners keeps its tallest banner's height until the answer comes, so the page doesn't move.
+### Keep the page from moving
+
+An ad that arrives after the page is drawn pushes down what is below it, unless its room was kept:
+
+- **Give the placement a height** in the admin, in pixels. The slot to copy then has it too, as `style="min-height: 120px"`, so the room is there before the script is. If you had already placed the slot, copy it again. Choose the height the ad has on a phone, where the words take the most lines.
+- **Or use your own CSS**, for one height on phones and another on desktops. Leave the placement's height at 0:
+
+```css
+[data-flight="article-sidebar"] { min-height: 10em; }
+@media (min-width: 48em) { [data-flight="article-sidebar"] { min-height: 6em; } }
+```
+
+- **Banners** need nothing: a slot that takes only banners keeps its tallest banner's height until the answer comes.
+
+A slot with nothing to show closes, and what is below it moves up. Book a house ad in it to fill it. A placement that goes next to an element has no slot in the page, so its room is only there once the script is.
+
+## Accessibility
+
+An ad is a group with the site's label as its name. An image ad has one link for the keyboard and screen readers, and its picture keeps its description. An ad isn't replaced while the keyboard is on its link: that waits until it moves on.
 
 ## Why does this ad show, or not?
 

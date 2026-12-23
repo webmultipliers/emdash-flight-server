@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { decide } from "../src/flight/decide.ts";
 import { shapeNote } from "../src/flight/creative.ts";
 import { inspect } from "../src/flight/inspect.ts";
+import { keeps } from "../src/flight/library.ts";
 import { fromUnits, toUnits } from "../src/flight/orders.ts";
 import { preview, previewToken } from "../src/flight/preview.ts";
 import { csv, money, readAsked, report } from "../src/flight/report.ts";
@@ -301,7 +302,9 @@ test("a sponsor's file holds their results and nothing else", async () => {
 	const file = csv("Northwind", await report(db, asked));
 	const lines = file.trim().split("\r\n");
 	assert.equal(lines.at(-1), "Total,,,,16,8,50%,2,12.5%");
-	assert.equal(lines.at(-3), `2027-01-09,Shop,Top,"'=SUM(A1), ""quoted""",8,4,50%,1,12.5%`);
+	// Its words were changed on the 10th, so the day before keeps the ones it had.
+	assert.equal(lines.at(-3), "2027-01-09,Shop,Top,Managed hosting.,8,4,50%,1,12.5%");
+	assert.equal(lines.at(-2), `2027-01-10,Shop,Top,"'=SUM(A1), ""quoted""",8,4,50%,1,12.5%`);
 	for (const secret of ["Contoso", "Not yours", "INTERNAL", "1250", "USD", "paid"]) assert.equal(file.includes(secret), false, secret);
 	assert.equal((await report(db, { ...asked, sponsor: 0 })).rows.length, 3);
 
@@ -488,4 +491,52 @@ test("a value every object has isn't one of the choices", async () => {
 		/kind of order/,
 	);
 	assert.equal((await load(db)).version, version);
+});
+
+test("a report shows what an ad said on each day, where its site is", async () => {
+	const { sqlite, db, creative, flight, placement, site } = await setUp();
+	const at = (time: string) => Date.parse(time) / 1000;
+	const edit = (values: object, time: string) => save(db, "creatives", creative, { ...values }, ACTOR, at(time));
+	for (const day of ["2027-01-10", "2027-01-11", "2027-01-12", "2027-01-20"]) {
+		sqlite.exec(
+			`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) VALUES ('${day}', ${placement}, ${flight}, ${site}, ${creative}, 1)`,
+		);
+	}
+	// Still the 11th in New York.
+	await edit({ desc: "Second words." }, "2027-01-12T03:00:00Z");
+	// Neither its name in our own lists nor the same words again is a new wording.
+	await edit({ name: "Ours", desc: "Second words." }, "2027-01-13T17:00:00Z");
+	await edit({ format: "image", title: "A headline", img: `${"A".repeat(26)}.png`, alt: "A room" }, "2027-01-15T17:00:00Z");
+	const said = async (from = "2027-01-01") =>
+		(await report(db, { sponsor: 0, from, to: "2027-01-31" })).rows.map(({ day, message }) => `${day} ${message}`).reverse();
+	const all = ["2027-01-10 Managed hosting.", "2027-01-11 Second words.", "2027-01-12 Second words.", "2027-01-20 A headline"];
+	assert.deepEqual(await said(), all);
+	assert.deepEqual(await said("2027-01-12"), all.slice(2));
+	assert.equal((sqlite.prepare("SELECT COUNT(*) AS n FROM creative_words").get() as { n: number }).n, 2);
+	// One refused because the ad was changed since keeps nothing either.
+	await assert.rejects(save(db, "creatives", creative, { title: "Late" }, ACTOR, at("2027-01-16T17:00:00Z"), 1), Outdated);
+	assert.equal((sqlite.prepare("SELECT COUNT(*) AS n FROM creative_words").get() as { n: number }).n, 2);
+});
+
+test("a picture an ad uses is kept, and the refusal names the ads", async () => {
+	const { db, sponsor, creative } = await setUp();
+	const [main, icon] = ["A", "B"].map((letter) => `${letter.repeat(26)}.png`);
+	assert.equal(await keeps(db, main), null);
+	await add(db, "creatives", { format: "image", title: "Hosting that stays up", img: main, icon }, creative);
+	assert.match((await keeps(db, main)) ?? "", /an ad uses it: #1 Hosting that stays up \(Northwind\)\./);
+	assert.match((await keeps(db, icon)) ?? "", /#1 /);
+	for (let one = 0; one < 6; one++) await add(db, "creatives", { sponsor_id: String(sponsor), format: "banner", name: `Banner ${one}`, img: main });
+	assert.match((await keeps(db, main)) ?? "", /ads use it: #1 .*#5 Banner 3 \(Northwind\), and 2 more\./);
+	await add(db, "creatives", { img: "", icon: "" }, creative);
+	assert.equal(await keeps(db, icon), null);
+});
+
+test("a placement's height is a whole number of pixels, and none unless it is given", async () => {
+	const { db, placement } = await setUp();
+	const height = async () => (await load(db)).placements[0].height;
+	assert.equal(await height(), 0);
+	await add(db, "placements", { height: 120 }, placement);
+	await add(db, "placements", { name: "Header" }, placement);
+	assert.equal(await height(), 120);
+	for (const wrong of [-1, 1.5, 5000, "tall"]) await assert.rejects(add(db, "placements", { height: wrong }, placement), /whole number of pixels/);
 });

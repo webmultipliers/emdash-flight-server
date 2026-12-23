@@ -110,6 +110,11 @@ export function table(
 ): Block {
 	return { type: "table", page_action_id: "list", empty_text: empty, columns, rows };
 }
+/** A row's button. It names its record, for someone who hears it without the row. */
+export function open(view: Place["view"], id: number, name: string): ActionElement {
+	const letters = [...name.replace(/^#\d+ /, "")];
+	return go(`Open #${id} ${letters.length > 24 ? `${letters.slice(0, 23).join("").trimEnd()}…` : letters.join("")}`.trim(), { view, id });
+}
 export const OPEN = { key: "open", label: "", format: "element" as const };
 
 /** What a flight was sold, in a word or two. */

@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.9.0
+
+- **A picture that an ad uses can't be deleted**, in the media library or by Claude. The refusal names the ads. To delete it, choose another picture in those ads first.
+- **Reports keep what an ad said.** Changing an ad no longer changes the words in reports and sponsors' files for the days before. A day on which it changed shows the later words. Changes made before this version weren't kept, so those days show what the ad says now.
+- **A placement can keep a height for its ad**, so the page doesn't move when it comes. It is a new field on the placement.
+- **Easier with a keyboard or a screen reader.** An ad isn't replaced while the keyboard is on its link, an image ad has one link instead of two, and each row's button in the admin names its record.
+- **A warning when ad blockers stop the server's address**, at setup and beside the script to copy. Common lists stop every address that starts with `ads.`, `promo.` and a few others.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because the tools can now set a placement's height. If you give a placement a height, copy its slot to the website again.
+- If your website styles `flight-message::part(picture)`: it is now a box around the picture, not a link.
+
 ## 0.8.5
 
 - **Deploys work again after a change in Cloudflare's dashboard.** Adding the setup code there made Cloudflare refuse the next deploy, with "Aborting the upload operation because of conflicts". The deploy command now has `--force`, which keeps your databases, storage and secrets.

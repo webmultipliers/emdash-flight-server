@@ -155,6 +155,7 @@ interface PlacementRow {
 	position: string;
 	formats: string;
 	sizes: string;
+	height: number;
 }
 
 /** The script holds the site's placements and its list of addresses, and nothing about sponsors, so it may be cached. */
@@ -166,7 +167,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
 			db
 				.prepare(
-					"SELECT key, selector, position, formats, sizes FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id",
+					"SELECT key, selector, position, formats, sizes, height FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id",
 				)
 				.bind(key),
 		]);
@@ -182,12 +183,13 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 				.filter(isAddress)
 				.map(matcher),
 			placements: site.enabled
-				? (placements.results as PlacementRow[]).map(({ key: id, selector, position, formats, sizes }) => ({
+				? (placements.results as PlacementRow[]).map(({ key: id, selector, position, formats, sizes, height }) => ({
 						id,
 						selector,
 						position,
 						sizes: parts(formats).includes("banner") ? parts(sizes) : [],
 						onlyBanners: formats === "banner",
+						height,
 					}))
 				: [],
 		};

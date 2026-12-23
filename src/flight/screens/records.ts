@@ -4,6 +4,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
 import { priceIn } from "../orders.ts";
+import { stoppedWord } from "../sites.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
@@ -11,7 +12,7 @@ import type { Details } from "../screens.ts";
 import { type Creative, type Flight, ONE, type Order, type Package, type Placement, type Records, type Table } from "../store.ts";
 import { fields, ruleFields } from "./forms.ts";
 import { sponsorAddress } from "./requests.ts";
-import { doubled, go, named, NUMBERS, OPEN, type Stood, table, total, where } from "./shared.ts";
+import { doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
 import { creativeTable, flightTable, orderTable, packageTable, placementTable } from "./tables.ts";
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
@@ -57,7 +58,7 @@ export function list(view: Table, all: Records, stood: Stood[], server: string, 
 					const orders = all.orders.filter((order) => order.sponsor_id === one.id);
 					const flights = all.flights.filter((flight) => orders.some((order) => order.id === flight.order_id));
 					return {
-						open: go("Open", { view: "sponsors", id: one.id }),
+						open: open("sponsors", one.id, one.name),
 						name: one.name,
 						website: one.website,
 						orders: orders.length,
@@ -77,7 +78,7 @@ export function list(view: Table, all: Records, stood: Stood[], server: string, 
 					{ key: "placements", label: "Placements", format: "number" },
 				],
 				all.sites.map((one) => ({
-					open: go("Open", { view: "sites", id: one.id }),
+					open: open("sites", one.id, one.name),
 					name: one.name,
 					domains: one.domains.join(", "),
 					state: one.enabled ? "On" : "Off",
@@ -150,13 +151,30 @@ function previewing(creative: Creative, all: Records, token: string | undefined,
 	];
 }
 
-const slot = (one: Placement): string => `<div data-flight="${one.key}"></div>`;
+/** The height is in the page itself too, so the room is there before the script is. */
+const slot = (one: Placement): string => `<div data-flight="${one.key}"${one.height > 0 ? ` style="min-height: ${one.height}px"` : ""}></div>`;
+
+/** A warning when ad blockers stop this server's address. */
+function stopped(server: string): Block[] {
+	const word = stoppedWord(new URL(server).hostname);
+	return word
+		? [
+				{
+					type: "banner",
+					variant: "alert",
+					title: "Ad blockers stop this address",
+					description: `Common ad blocker lists stop addresses that start with “${word}.”, so many readers get no ads. Give this server another one in Cloudflare, such as sponsors.example.com. A passkey works only at the address where it was made, so make one at the new address before you remove this one.`,
+				},
+			]
+		: [];
+}
 
 /** What goes on the website: the script, a slot for each placement, and what a page can add. */
 function implementation(site: Records["sites"][number], all: Records, server: string): Block[] {
 	const slots = all.placements.filter((one) => one.site_id === site.id && one.selector === "").map(slot);
 	const code = (text: string): Block => ({ type: "code", language: "jsonc", code: text });
 	return [
+		...stopped(server),
 		{ type: "section", text: "1. Put this script on every page that shows ads:" },
 		code(`<script async src="${server}/${site.key}/flight.js"></script>`),
 		{ type: "section", text: slots.length > 0 ? "2. Put each slot where its ad goes:" : "2. Add a placement below, and its slot is here to copy." },

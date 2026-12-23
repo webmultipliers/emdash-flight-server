@@ -8,7 +8,7 @@ import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records, SponsorRequest } from "../store.ts";
-import { clashing, go, OPEN, pageNames, table, today, when } from "./shared.ts";
+import { clashing, go, OPEN, open, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
@@ -24,7 +24,7 @@ function requestTable(requests: SponsorRequest[], all: Records): Block {
 			{ key: "at", label: "Sent", format: "relative_time" },
 		],
 		requests.map((one) => ({
-			open: go("Open", { view: "requests", id: one.id }),
+			open: open("requests", one.id, one.sponsored),
 			sponsor: one.sponsored,
 			status: ANSWERED[one.status],
 			package: one.package,

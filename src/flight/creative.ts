@@ -60,6 +60,10 @@ export function bannerSize({ img_width: width, img_height: height }: Pick<Ad, "i
 	return [`${width}x${height}`, `${width / 2}x${height / 2}`].find((size) => sizes.includes(size)) ?? "";
 }
 
+/** What a report calls a message: the words of it that say the most. */
+export const saying = ({ format, title, alt, desc }: Pick<Ad, "format" | "title" | "alt" | "desc">): string =>
+	format === "image" ? title : format === "banner" ? alt : desc;
+
 export type Fields = Partial<Ad> & { size?: string };
 
 /** What a website is told about a message: only what its format shows. A banner is shown in a size. */

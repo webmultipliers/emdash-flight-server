@@ -8,7 +8,7 @@ import { parts } from "../pages.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import type { Creative, Order, Package, Placement, Records } from "../store.ts";
-import { go, money, named, NUMBERS, OPEN, pageNames, sells, type Stood, table, total, when, where } from "./shared.ts";
+import { money, named, NUMBERS, OPEN, open, pageNames, sells, type Stood, table, total, when, where } from "./shared.ts";
 
 export function flightTable(flights: Stood[], all: Records, empty: string): Block {
 	const name = named(all);
@@ -29,7 +29,7 @@ export function flightTable(flights: Stood[], all: Records, empty: string): Bloc
 			const order = all.orders.find((each) => each.id === one.order_id);
 			const placement = all.placements.find((each) => each.id === one.placement_id);
 			return {
-				open: go("Open", { view: "flights", id: one.id }),
+				open: open("flights", one.id, order ? name.sponsor(order.sponsor_id) : ""),
 				sponsor: order ? name.sponsor(order.sponsor_id) : "",
 				placement: placement ? name.placement(placement) : "",
 				state: one.state,
@@ -67,7 +67,7 @@ export function orderTable(orders: Order[], all: Records, day: string): Block {
 			const flights = all.flights.filter((flight) => flight.order_id === one.id);
 			const come = rates(one, total(flights), day);
 			return {
-				open: go("Open", { view: "orders", id: one.id }),
+				open: open("orders", one.id, name.order(one)),
 				order: name.order(one),
 				sponsor: name.sponsor(one.sponsor_id),
 				status: STATUSES[one.status] ?? one.status,
@@ -100,7 +100,7 @@ export function creativeTable(creatives: Creative[], all: Records): Block {
 		creatives.map((one) => {
 			const flights = all.flights.filter((flight) => flight.creative_id === one.id);
 			return {
-				open: go("Open", { view: "creatives", id: one.id }),
+				open: open("creatives", one.id, name.creative(one)),
 				creative: name.creative(one),
 				format: FORMATS[one.format] ?? one.format,
 				sponsor: name.sponsor(one.sponsor_id),
@@ -130,7 +130,7 @@ export function placementTable(placements: Placement[], all: Records): Block {
 		placements.map((one) => {
 			const flights = all.flights.filter((flight) => flight.placement_id === one.id);
 			return {
-				open: go("Open", { view: "placements", id: one.id }),
+				open: open("placements", one.id, one.name),
 				placement: name.placement(one),
 				key: one.key,
 				how: one.selector === "" ? "Marked by hand" : `Next to ${one.selector}`,
@@ -161,7 +161,7 @@ export function packageTable(packages: Package[], all: Records): Block {
 			{ key: "problems", label: "Problems" },
 		],
 		packages.map((one) => ({
-			open: go("Open", { view: "packages", id: one.id }),
+			open: open("packages", one.id, one.name),
 			name: one.name,
 			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
 			state: one.enabled ? "On" : "Off",

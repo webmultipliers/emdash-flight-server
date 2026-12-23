@@ -181,6 +181,10 @@ test("an image ad has its words beside its picture, and keeps them when the pict
 		[fields.title, fields.sponsored, fields.desc],
 	);
 	assert.equal((ad()?.querySelector(".icon") as HTMLImageElement).src, "https://ads.example/v1/image/B.png");
+	// The picture's own link is for the mouse. Its description stays for screen readers.
+	const over = ad()?.querySelector(".picture a") as HTMLAnchorElement;
+	assert.deepEqual([over.href, over.rel, over.getAttribute("aria-hidden"), over.childElementCount], [WORDS.url, "sponsored nofollow noopener", "true", 0]);
+	assert.equal(picture.closest("[aria-hidden]"), null);
 	// The keyboard stops at the link, not at the picture too.
 	assert.deepEqual(
 		[...(ad()?.querySelectorAll("a") ?? [])].map((one) => one.tabIndex),
@@ -274,4 +278,53 @@ test("a preview shows the creative, counts nothing, and leaves the page's addres
 	window.dispatchEvent(new window.Event("pagehide"));
 	assert.deepEqual([asked, counted, told], [[], [], ["render"]]);
 	close();
+});
+
+test("an ad the keyboard is on isn't replaced until it moves on", async () => {
+	const { window, asked, slot, ad, close } = await page({ ...TEXT, again: 1 }, IN_VIEW, {
+		html: '<div data-flight="top"></div><button>Next</button>',
+		whole: { ok: true, again: 1, placements: [TEXT] },
+	});
+	const first = slot.querySelector("flight-message");
+	(ad()?.querySelector(".words a, a") as HTMLElement).focus();
+	await rest(2300);
+	assert.equal(slot.querySelector("flight-message"), first);
+	assert.equal(window.document.activeElement, first);
+	assert.equal(asked.length, 1, "it doesn't keep asking");
+	(window.document.querySelector("button") as HTMLElement).focus();
+	await rest(50);
+	assert.equal(asked.length, 2);
+	assert.notEqual(slot.querySelector("flight-message"), first);
+	assert.equal(window.document.activeElement?.tagName, "BUTTON");
+	close();
+});
+
+test("when the page itself asks for a new ad, the keyboard keeps its place", async () => {
+	const { window, slot, ad, close } = await page(TEXT, IN_VIEW, { html: '<div data-flight="top"></div><button>Next</button>' });
+	(ad()?.querySelector("a") as HTMLElement).focus();
+	(window as unknown as { flight: { request(): void } }).flight.request();
+	await rest(50);
+	assert.equal(window.document.activeElement, slot);
+	assert.ok(slot.querySelector("flight-message"));
+	(window.document.querySelector("button") as HTMLElement).focus();
+	assert.equal(slot.hasAttribute("tabindex"), false);
+	close();
+});
+
+test("a slot keeps its placement's height, and leaves one the page gave it alone", async () => {
+	const top = { id: "top", selector: "", position: "", sizes: [], onlyBanners: false };
+	const height = async (html: string, more: object, answer: object = TEXT) => {
+		const { slot, close } = await page(answer, IN_VIEW, { html, site: { placements: [{ ...top, ...more }] } });
+		const found = slot.style.minHeight;
+		close();
+		return found;
+	};
+	const [plain, own] = ['<div data-flight="top"></div>', '<div data-flight="top" style="min-height: 90px"></div>'];
+	assert.equal(await height(plain, { height: 0 }), "");
+	assert.equal(await height(plain, { height: 120 }), "120px");
+	assert.equal(await height(own, { height: 120 }), "90px");
+	assert.equal(await height(own, { height: 0 }), "90px");
+	// A banner's own height is kept only until the answer.
+	assert.equal(await height(plain, { height: 0, onlyBanners: true, sizes: ["1x250"] }, { keep: false }), "");
+	assert.equal(await height(plain, { height: 60, onlyBanners: true, sizes: ["1x250"] }, { keep: false }), "60px");
 });

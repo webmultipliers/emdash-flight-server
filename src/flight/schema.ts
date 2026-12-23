@@ -227,6 +227,12 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE packages ADD COLUMN choose INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE sponsor_requests ADD COLUMN pages TEXT NOT NULL DEFAULT ''",
 	],
+	[
+		// The room a placement keeps for its ad, in pixels. 0 keeps none.
+		"ALTER TABLE placements ADD COLUMN height INTEGER NOT NULL DEFAULT 0",
+		// What an ad said before each change to it, as JSON, and when that ended, in seconds. Reports of earlier days read it.
+		"CREATE TABLE IF NOT EXISTS creative_words (creative_id INTEGER NOT NULL, ended INTEGER NOT NULL, ad TEXT NOT NULL, PRIMARY KEY (creative_id, ended)) WITHOUT ROWID",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

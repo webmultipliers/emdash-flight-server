@@ -31,6 +31,19 @@ export function toSite(row: SiteRow): Site {
 	};
 }
 
+/**
+ * How an address starts when common ad blocker lists stop everything like it.
+ * Checked against EasyList, EasyPrivacy and uBlock Origin's own lists on
+ * December 23, 2026. Such as sponsors. and flight. weren't on them.
+ */
+const STOPPED = ["ads", "adserver", "adsrv", "adv", "advert", "adverts", "affiliate", "affiliates", "banner", "banners", "promo"];
+
+/** The word an address starts with that gets it stopped, or empty. */
+export function stoppedWord(hostname: string): string {
+	const [first, ...rest] = hostname.toLowerCase().split(".");
+	return rest.length > 0 && STOPPED.includes(first) ? first : "";
+}
+
 /** Whether an address is a page on one of the sites. */
 export function onSites(sites: Site[], address: string): boolean {
 	return /^https?:/i.test(address) && URL.canParse(address) && sites.some((site) => allows(site, new URL(address).origin));

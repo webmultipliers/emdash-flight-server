@@ -75,6 +75,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		position: "beforebegin, afterbegin, beforeend or afterend, with a selector",
 		formats: `a list of ${words(FORMATS)}; ${DEFAULT_FORMATS.join(" and ")} unless given`,
 		sizes: `a list of banner sizes, such as ${Object.keys(SIZES)[0]}`,
+		height: "the room kept for the ad, in pixels; 0 is none",
 		enabled: "true or false",
 	},
 	packages: {

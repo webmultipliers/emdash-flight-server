@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { ADMINISTRATOR } from "../src/flight/alerts.ts";
-import { setUp } from "./helpers.ts";
+import { add, setUp } from "./helpers.ts";
 import { env } from "./platform.ts";
 
 const { onRequest } = await import("../src/middleware.ts");
@@ -53,4 +53,47 @@ test("a sponsor's file is for administrators, and names a sponsor there is", asy
 	assert.equal(sent.headers.get("Content-Disposition"), 'attachment; filename="flight-northwind-2027-01-01-2027-01-31.csv"');
 	assert.equal(sent.headers.get("Cache-Control"), "no-store");
 	assert.equal((await visit("/_emdash/admin/flight-report.csv?sponsor=99", person(ADMINISTRATOR))).status, 404);
+});
+
+test("deleting a picture an ad uses is refused, whoever asks EmDash to", async () => {
+	const { db, creative } = await setUp();
+	Object.assign(env, { FLIGHT_DB: db });
+	const key = `${"A".repeat(26)}.png`;
+	const deleted: string[] = [];
+	/** EmDash's own part, reached by the admin's address and by the MCP server's. */
+	const remove = async (path: string, method: string) => {
+		const emdash: Record<string, any> = {
+			db: {},
+			handleMediaGet: async (id: string) =>
+				id === "one" ? { success: true, data: { item: { storageKey: key } } } : { success: false, error: { code: "NOT_FOUND", message: "" } },
+			handleMediaDelete: async (id: string) => {
+				deleted.push(id);
+				return { success: true };
+			},
+		};
+		const url = new URL(path, "https://sponsors.example");
+		let answer: unknown;
+		await (onRequest as unknown as Handler)({ request: new Request(url, { method }), url, locals: { emdash, user: person(ADMINISTRATOR) } }, async () => {
+			answer = [await emdash.handleMediaDelete("one"), await emdash.handleMediaDelete("other")];
+			return new Response();
+		});
+		return answer as { success: boolean; error?: { code: string; message: string } }[];
+	};
+	await add(db, "creatives", { format: "image", title: "Stays up", img: key }, creative);
+	for (const [path, method] of [
+		["/_emdash/api/media/one", "DELETE"],
+		["/_emdash/api/mcp", "POST"],
+	] as const) {
+		const [used, unknown] = await remove(path, method);
+		assert.deepEqual([used.success, used.error?.code, unknown.success], [false, "CONFLICT", true]);
+		assert.match(used.error?.message ?? "", /#1 Stays up \(Northwind\)/);
+	}
+	assert.deepEqual(deleted, ["other", "other"]);
+	await add(db, "creatives", { img: "" }, creative);
+	assert.equal((await remove("/_emdash/api/media/one", "DELETE"))[0].success, true);
+
+	// When the ads can't be read, the picture stays.
+	Object.assign(env, { FLIGHT_DB: {} });
+	await assert.rejects(remove("/_emdash/api/media/one", "DELETE"));
+	assert.deepEqual(deleted, ["other", "other", "one", "other"]);
 });

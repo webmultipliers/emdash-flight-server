@@ -55,7 +55,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/screens.ts`       | The admin's menu (`PAGES`), and which screen a place is. The screens, as Block Kit, are in `src/flight/screens/`, one file each. All pure |
 | `src/flight/plugin.ts`        | What happens when something on a screen is pressed or saved                                     |
 | `src/flight/tools.ts`         | The tools Claude and other MCP clients call, over the same functions as the screens             |
-| `src/flight/library.ts`       | The media library's pictures that ads can use                                                   |
+| `src/flight/library.ts`       | The media library's pictures that ads can use, and which ads use one                             |
 | `src/flight/updates.ts`       | Which version this is, and the daily look for a newer one                                       |
 | `scripts/update.mjs`          | Merges a newer version into a copy, as a branch or a pull request (`docs/updating.md`)          |
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, served as it is                           |
@@ -66,7 +66,7 @@ A new field needs a migration in `schema.ts`, its check in `CLEAN` (`store.ts`) 
 
 Rules that break things:
 
-- Stored data only grows. A migration adds; it never renames or removes a table or column, so the previous version still runs after a rollback.
+- Stored data only grows. A migration adds; it never renames or removes a table or column, so the previous version still runs after a rollback. `tests/schema.test.ts` checks it.
 - A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
 - A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
 - Everything about a showing counts on the day it was decided, in its site's time zone, however late it comes.
@@ -76,6 +76,9 @@ Rules that break things:
 - What a page is has two sources (`pages.ts`): its address, matched in the browser against the site's list (`matcher()`), and targeting it sets (`topic:cooking`). Only the keys that fit are sent, never the address. Flights store keys, so a site never renames one.
 - The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
 - An image ad's pictures are uploads in EmDash's media library, stored in a creative by their key and served to websites by Flight's own address, not EmDash's. EmDash's menu shows the library only when there are content types, so the Creatives screens link to it.
+- A picture that a creative uses can't be deleted. EmDash has no hook for it, so `src/middleware.ts` wraps `handleMediaDelete`, which the admin and the MCP tool both call.
+- Reports show what an ad said on each day. `save()` keeps the old words in `creative_words` with every change, and `report()` reads them.
+- An ad isn't replaced while the keyboard is on its link (`hold()` in `client/flight.js`).
 - A goal counts served impressions. `spentBy()` (`engine.ts`) stops a flight at its goal, and for the day at today's part of it; a message already drawn stays past today's part.
 - A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.
 - A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `preview`). Sites depend on those names, so they never change.

@@ -1,6 +1,6 @@
-/** Zip files, stored without compressing: enough to write a backup as a stream and to read it back. Pure. */
+/** Zip files: written without compressing, as a stream, and read as any program makes them. Pure. */
 
-import { crc32 } from "node:zlib";
+import { crc32, inflateRawSync } from "node:zlib";
 
 export interface Entry {
 	name: string;
@@ -93,25 +93,34 @@ export function zip(entries: AsyncIterable<Entry>): ReadableStream<Uint8Array> {
 	});
 }
 
-/** The files in a zip that zip() made, or null when it is anything else, cut short or damaged. */
-export function unzip(file: Uint8Array): Map<string, Uint8Array> | null {
+/** The files in a zip, or null when it is anything else, cut short, damaged, locked with a password or larger inside than it may be. */
+export function unzip(file: Uint8Array, most = 200_000_000): Map<string, Uint8Array> | null {
 	const view = new DataView(file.buffer, file.byteOffset, file.byteLength);
-	const end = file.length - 22;
+	let end = file.length - 22;
 	try {
+		// A comment can follow, of 65,535 bytes at most.
+		while (end > 0 && end > file.length - 22 - 0xffff && view.getUint32(end, true) !== 0x06054b50) end--;
 		if (end < 0 || view.getUint32(end, true) !== 0x06054b50) return null;
+		let room = most;
 		const files = new Map<string, Uint8Array>();
 		let at = view.getUint32(end + 16, true);
 		for (let left = view.getUint16(end + 10, true); left > 0; left--) {
-			if (view.getUint32(at, true) !== 0x02014b50 || view.getUint16(at + 10, true) !== 0) return null;
-			const [check, size, long, start] = [
+			const how = view.getUint16(at + 10, true);
+			if (view.getUint32(at, true) !== 0x02014b50 || ![0, 8].includes(how) || view.getUint16(at + 8, true) & 1) return null;
+			const [check, packed, size, long, start] = [
 				view.getUint32(at + 16, true),
+				view.getUint32(at + 20, true),
 				view.getUint32(at + 24, true),
 				view.getUint16(at + 28, true),
 				view.getUint32(at + 42, true),
 			];
 			const name = new TextDecoder().decode(file.subarray(at + 46, at + 46 + long));
 			const from = start + 30 + view.getUint16(start + 26, true) + view.getUint16(start + 28, true);
-			const data = file.subarray(from, from + size);
+			room -= size;
+			if (room < 0) return null;
+			const kept = file.subarray(from, from + packed);
+			// What it says of its size is the most that is unpacked.
+			const data = how === 0 || size === 0 ? kept.subarray(0, size) : new Uint8Array(inflateRawSync(kept, { maxOutputLength: size }));
 			if (data.length !== size || crc32(data) !== check) return null;
 			files.set(name, data);
 			at += 46 + long + view.getUint16(at + 30, true) + view.getUint16(at + 32, true);

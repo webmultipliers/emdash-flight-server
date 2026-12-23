@@ -22,6 +22,7 @@ import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
 import { sendLetter, skipLetter } from "./letters.ts";
 import { LETTERS, REPORTS, SENDING } from "./sending.ts";
+import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
@@ -103,7 +104,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		selector: "the element it goes next to, as a CSS selector; empty to mark the slot by hand",
 		position: "beforebegin, afterbegin, beforeend or afterend, or paragraph:3 for after the third paragraph in it, with a selector",
 		formats: `a list of ${words(FORMATS)}; ${DEFAULT_FORMATS.join(" and ")} unless given`,
-		sizes: `a list of banner sizes, such as ${Object.keys(SIZES)[0]}`,
+		sizes: `a list of sizes for banners and HTML ads, such as ${Object.keys(SIZES)[0]}`,
 		height: "the room kept for the ad, in pixels; 0 is none",
 		enabled: "true or false",
 	},
@@ -142,8 +143,10 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		ctatext: `the link's text, ${LIMITS.ctatext} characters`,
 		url: "",
 		img: "an image's key, from the images tool",
-		alt: "what the image shows",
+		alt: "what the image or the HTML ad shows",
 		icon: "a square image's key",
+		html: "an HTML ad's own page, with its CSS in <style>. It runs in a sandboxed frame and can load from any https address, so a third-party tag works. {{click}} as a link's href is the url field; clickTag works too",
+		size: "an HTML ad's size, such as 300x250; empty is as wide as its slot and as tall as it needs",
 		tags: "true or false: whether its link gets the site's UTM tags",
 	},
 	orders: {
@@ -460,6 +463,7 @@ export const TOOLS: Record<string, Tool> = {
 					links: shared(server, await linksOf(db, which)),
 				}),
 				...(table === "mentions" && (await linkOfMention(db, server, all, which))),
+				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
 				...(table === "creatives" && { sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which)) }),
 				...(table === "placements" && { last_30_days: sayLately([(await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))).get(which)]) }),
 				...(table === "flights" && { days: await days(db, which), ads: (await adsDid(db, "flight", which).all<AdDid>()).results }),
@@ -718,7 +722,14 @@ export const TOOLS: Record<string, Tool> = {
 		async run(desk, { kind: table, id: which, fields }) {
 			const values = asTyped(table, fields);
 			const { version } = await load(desk.db, { now: desk.now });
-			const done = await save(desk.db, table, which ?? null, table === "creatives" ? await sized(desk.library, values) : values, desk.actor, desk.now);
+			const done = await save(
+				desk.db,
+				table,
+				which ?? null,
+				table === "creatives" ? await sized(desk.library, await coded(desk.db, which ?? null, values, desk.now)) : values,
+				desk.actor,
+				desk.now,
+			);
 			return saved(desk, table, done, version);
 		},
 	}),

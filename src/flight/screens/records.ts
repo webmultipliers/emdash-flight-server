@@ -4,8 +4,9 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, wordsOf } from "../approvals.ts";
+import { type Code, codeNotes } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
-import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
+import { creativeProblems, IMAGE_KEY, isWorded, shapeNote } from "../creative.ts";
 import type { Clicked } from "../clicks.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { issueProblems } from "../newsletters.ts";
@@ -162,6 +163,35 @@ const putAway: Block = {
 		},
 	],
 };
+
+/** The page that takes an HTML ad's files and shows the ad. */
+export const HTML_PAGE = "/_emdash/admin/flight-html";
+
+/** What an HTML ad is made of, and the way to its files. */
+function made(creative: Creative, code: Code | undefined, server: string): Block[] {
+	const files = code ? (JSON.parse(code.files) as [string, number][]) : [];
+	return [
+		{
+			type: "section",
+			text: code
+				? `Its page${
+						files.length > 0
+							? ` and ${files.length === 1 ? "a file" : `${files.length} files`}: ${files
+									.slice(0, 12)
+									.map(([name]) => name)
+									.join(", ")}${files.length > 12 ? " and more" : ""}`
+							: ", without files"
+					}. It runs in a frame of its own, apart from the website’s page.`
+				: "Write its HTML below, or upload the zip file or the HTML page an ad tool made.",
+			accessory: {
+				type: "link",
+				label: code ? "See it, or upload another" : "Upload its files",
+				appearance: code ? "secondary" : "primary",
+				target: { kind: "external", url: `${server}${HTML_PAGE}?creative=${creative.id}` },
+			},
+		},
+	];
+}
 
 /** Where pictures are uploaded, before a creative can use them. */
 export const library = (server: string): ActionElement => ({
@@ -804,8 +834,11 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 		}
 		case "creatives": {
 			const one = all.creatives.find((each) => each.id === id) as Creative;
-			const words =
-				one.format === "banner" ? [] : one.format === "image" ? [one.sponsored, one.title, one.desc, one.ctatext] : [one.sponsored, one.desc, one.ctatext];
+			const words = !isWorded(one.format)
+				? []
+				: one.format === "image"
+					? [one.sponsored, one.title, one.desc, one.ctatext]
+					: [one.sponsored, one.desc, one.ctatext];
 			const image: Block[] = one.format !== "text" && IMAGE_KEY.test(one.img) ? [{ type: "image", url: `${server}/v1/image/${one.img}`, alt: one.alt }] : [];
 			return [
 				...previewing(one, all, details.preview, given),
@@ -944,6 +977,7 @@ export function record(
 	if (view === "creatives" || view === "sites") buttons.push(library(server));
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
 	const note = creative && shapeNote(creative);
+	const missing = creative?.format === "html" && details.code ? codeNotes(details.code.html) : [];
 	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, all.newsletters) : [];
 
 	const put = isArchivable(view)
@@ -988,6 +1022,8 @@ export function record(
 		...(crowded.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at this issue again", description: crowded.join(" ") } as Block] : []),
 		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
 		...(note ? [{ type: "banner", variant: "default", title: "The image is cropped", description: note } as Block] : []),
+		...(missing.length > 0 ? [{ type: "banner", variant: "default", title: "What this ad loads", description: missing.join(" ") } as Block] : []),
+		...(creative?.format === "html" && !put?.on ? made(creative, details.code, server) : []),
 		...(flight
 			? [
 					{
@@ -1009,7 +1045,7 @@ export function record(
 		{
 			type: "form",
 			block_id: `${view}-${id}-${all.version}`,
-			fields: fields(view, all, id, given, day, details.images),
+			fields: fields(view, all, id, { ...(details.code && { html: details.code.html }), ...given }, day, details.images),
 			submit: { label: "Save", action_id: `save:${view}:${id}` },
 		},
 		...related(view, id, all, stood, details, server, given, day),

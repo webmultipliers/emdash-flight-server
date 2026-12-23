@@ -15,6 +15,7 @@ const WORDS: Record<string, (keyof typeof NAMES)[]> = {
 	text: ["sponsored", "desc", "ctatext", "url"],
 	image: ["sponsored", "title", "desc", "ctatext", "url", "alt"],
 	banner: ["sponsored", "url", "alt"],
+	html: ["sponsored", "url", "alt"],
 };
 export const NAMES = {
 	sponsored: "Business name",
@@ -54,6 +55,7 @@ export function shownAd(ad: Ad): string {
 		...Object.fromEntries(wordsOf(ad).map((name) => [name, ad[name]])),
 		img: format === "text" ? "" : img,
 		icon: format === "image" ? icon : "",
+		...(format === "html" && { code: ad.code ?? "", size: ad.size ?? "" }),
 	});
 }
 

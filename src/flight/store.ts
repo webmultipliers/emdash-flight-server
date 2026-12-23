@@ -2,7 +2,7 @@
 
 import { ADS_OF, adsOf, HOLDS, holds, MOST_ADS, MOST_TURNS, readMore, writeMore } from "./ads.ts";
 import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
-import { type Ad, DEFAULT_FORMATS, bannerSize, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isWebAddress, SIZE } from "./creative.ts";
+import { type Ad, CODE, DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isSized, isWebAddress, SIZE, slotSize } from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
 import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
@@ -56,7 +56,7 @@ export interface Placement {
 	position: string;
 	/** The formats it takes, comma-separated. */
 	formats: string;
-	/** The banner sizes it has room for, comma-separated. */
+	/** The sizes it has room for, of banners and HTML ads, comma-separated. */
 	sizes: string;
 	/** The room its slot keeps for the ad, in pixels, or 0. */
 	height: number;
@@ -711,7 +711,11 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			throw new Problem("This creative is used by a flight or a mention, so its sponsor can’t change. Make a new creative instead.");
 		}
 		const format = text(values, "format") || "text";
-		if (!Object.hasOwn(FORMATS, format)) throw new Problem("Choose a text ad, an image ad or a banner.");
+		if (!Object.hasOwn(FORMATS, format)) throw new Problem("Choose a text ad, an image ad, a banner or an HTML ad.");
+		const code = text(values, "code");
+		if (code !== "" && !CODE.test(code)) throw new Problem("That HTML isn’t one that was kept here.");
+		const fits = (text(values, "other_size") || text(values, "size")).toLowerCase().replace(/\s*[x×]\s*/, "x");
+		if (fits !== "" && !SIZE.test(fits)) throw new Problem("Write the size as width and height in pixels, such as 300x250.");
 		const [img, icon] = [text(values, "img"), text(values, "icon")];
 		if ([img, icon].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
 		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
@@ -724,6 +728,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			img_width: size("img_width"),
 			img_height: size("img_height"),
 			icon,
+			code,
+			size: fits,
 			tags: values.tags === false ? 0 : 1,
 		};
 	},
@@ -915,6 +921,7 @@ const LABELS: Record<string, string> = {
 	height: "height kept",
 	title: "headline",
 	img: "image",
+	size: "size",
 	alt: "image description",
 	pitch: "words for sponsors",
 	about: "description",
@@ -954,6 +961,7 @@ function difference(old: Row, row: Row): string {
 				// What is personal isn't repeated in the log.
 				if (name === "contact") return "the contacts";
 				if (name === "notes") return "the notes";
+				if (name === "code") return row.code ? "its HTML" : "its HTML taken away";
 				if (name === "logo") return row.logo ? "the logo" : "the logo taken away";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
@@ -1215,7 +1223,8 @@ export async function book(
 	if (placements.length < ids.size || placements.length + issues.length === 0) throw new Problem("Choose at least one placement.");
 
 	const ad = { format: text(values, "format") || "text", img: text(values, "img") };
-	if (!Object.hasOwn(FORMATS, ad.format)) throw new Problem("Choose a text ad, an image ad or a banner.");
+	if (!Object.hasOwn(FORMATS, ad.format) || (ad.format === "html" && !creative))
+		throw new Problem("Choose a text ad, an image ad or a banner. An HTML ad is added under Creatives first.");
 	if (ad.img !== "" && !IMAGE_KEY.test(ad.img)) throw new Problem("Choose a picture from the media library.");
 	const named = name || crypto.randomUUID();
 	const SPONSOR = "(SELECT id FROM sponsors WHERE name = ?)";
@@ -1394,9 +1403,12 @@ export const RUNNING = ["Live", "Done for today", "Waits for its hours"];
 /** What keeps one ad out of a placement. */
 function adProblems(creative: Creative, placement: Placement): string[] {
 	const problems = creativeProblems(creative);
-	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${FORMATS[creative.format]?.toLowerCase()}s.`);
-	else if (creative.format === "banner" && creative.img_width && bannerSize(creative, parts(placement.sizes)) === "")
+	if (!parts(placement.formats).includes(creative.format))
+		problems.push(`Its placement doesn’t take ${creative.format === "html" ? "HTML ad" : FORMATS[creative.format]?.toLowerCase()}s.`);
+	else if (creative.format === "banner" && creative.img_width && slotSize(creative, parts(placement.sizes)) === "")
 		problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);
+	else if (creative.format === "html" && isSized(creative) && slotSize(creative, parts(placement.sizes)) === "")
+		problems.push(`Its placement doesn’t have its size, ${creative.size}.`);
 	return problems;
 }
 

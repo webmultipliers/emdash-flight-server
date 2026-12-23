@@ -1,6 +1,7 @@
 /**
  * Flight's script: finds a site's placements, asks what each shows, and draws
- * it: words as text, and pictures from the server. It decides nothing, and is never told what else could have run.
+ * it: words as text, pictures from the server, and an ad with HTML of its own
+ * only in a sandboxed frame. It decides nothing, and is never told what else could have run.
  * It sets no cookies and stores nothing on the reader's device.
  *
  * Served as /<site>/flight.js with the site's own settings written in. A page
@@ -27,6 +28,14 @@
 	/** How long the page must rest after a change before it is looked at again. */
 	const REST = 100;
 	const MOST_KEYS = 40;
+	/** How long an HTML ad may take to show, in milliseconds. */
+	const FRAME_LIMIT = 10000;
+	/** How long after a page loads in its frame it has to say that it is still the ad. */
+	const FRAME_ANSWER = 1500;
+	/** The tallest an HTML ad without a size may make itself, in pixels. */
+	const TALLEST = 1200;
+	/** How often an HTML ad that the keyboard was in is looked at again: a frame doesn't say when it left. */
+	const LOOK_BACK = 60000;
 
 	const EVENTS = ["served", "seen", "click"];
 
@@ -46,6 +55,7 @@
 		.box.banner { padding: 0; border: 0; background: none; }
 		.banner a { display: block; width: fit-content; max-width: 100%; }
 		.banner img { display: block; max-width: 100%; height: auto; }
+		.frame { display: block; max-width: 100%; border: 0; color-scheme: light; }
 	`;
 
 	/** What each placement shows: {token, creative's element, when it was drawn, events counted, steps told, whether served is still to be sent, due}. */
@@ -101,7 +111,7 @@
 		return [...places(), ...page.filter((pair) => !own.some((one) => kind(one) === kind(pair))), ...own].slice(0, MOST_KEYS);
 	}
 
-	/** The banner sizes a placement takes that its slot has room for, and allows. */
+	/** The sizes a placement takes that its slot has room for, and allows. */
 	function sizes(element) {
 		const room = element.clientWidth || element.parentElement?.clientWidth || 0;
 		const all = config.placements.find(({ id }) => id === element.dataset.flight)?.sizes ?? [];
@@ -331,12 +341,65 @@
 	/** A picture in its own size, or narrower where there is less room. draw() waits for it. */
 	function bannerAd({ img, alt, size }, link) {
 		const image = picture(img, alt, () => {});
-		[image.width, image.height] = size.split("x").map(Number);
+		if (size) {
+			[image.width, image.height] = size.split("x").map(Number);
+		}
 		link.append(image);
 		return link;
 	}
 
-	const DRAWN = { text: textAd, image: imageAd, banner: bannerAd };
+	/**
+	 * An ad with its own HTML, in a frame it can't leave: it has no cookies, can't
+	 * reach the page, and moves it only when a reader clicks. The link is after the #, so
+	 * it is sent to no server. run() waits for it.
+	 */
+	function htmlAd({ code, alt, url, size }) {
+		const frame = document.createElement("iframe");
+		frame.className = "frame";
+		frame.setAttribute("part", "frame");
+		frame.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation");
+		frame.setAttribute("scrolling", "no");
+		frame.referrerPolicy = "no-referrer";
+		frame.title = alt || config.label;
+		const [width, height] = size ? size.split("x") : ["100%", "150"];
+		Object.assign(frame, { width, height });
+		frame.src = config.server + "/v1/html/" + code + "#?clickTag=" + encodeURIComponent(url);
+		return frame;
+	}
+
+	/** Listen to an HTML ad: that it is there, its height, and clicks. gone() is called when it doesn't come, or leaves for another page. */
+	function run(showing, frame, size, drawn, gone) {
+		let loaded = 0;
+		let ready = 0;
+		const limit = setTimeout(() => ready === 0 && gone(), FRAME_LIMIT);
+		const hear = ({ source, data }) => {
+			if (!source || source !== frame.contentWindow || data?.flight !== 1) {
+				return;
+			}
+			if (data.step === "ready" && ++ready === 1) {
+				drawn();
+			}
+			if (data.step === "height" && !size && data.height > 0) {
+				frame.height = Math.min(TALLEST, Math.ceil(data.height));
+			}
+			if (data.step === "click" && ready > 0) {
+				happened(showing, "click");
+			}
+		};
+		frame.addEventListener("load", () => {
+			const now = ++loaded;
+			setTimeout(() => showing.frame === frame && ready < now && gone(), FRAME_ANSWER);
+		});
+		window.addEventListener("message", hear);
+		showing.frame = frame;
+		showing.stop = () => {
+			clearTimeout(limit);
+			window.removeEventListener("message", hear);
+			showing.frame = null;
+		};
+	}
+
+	const DRAWN = { text: textAd, image: imageAd, banner: bannerAd, html: htmlAd };
 
 	/** Draw a message: the label first, every word as text, in styles of its own. */
 	function draw(element, { token, format, fields }) {
@@ -358,7 +421,7 @@
 		link.setAttribute("part", "link");
 		link.rel = "sponsored nofollow noopener";
 		const box = make("div", "", "box");
-		box.classList.toggle("banner", format === "banner");
+		box.classList.toggle("banner", format === "banner" || format === "html");
 		box.append(make("span", config.label, "label"), DRAWN[format](fields, link));
 		root.append(box);
 		if (!token) {
@@ -366,12 +429,13 @@
 		}
 
 		const about = { format, sponsor: fields.sponsored ?? "", size: fields.size };
-		const showing = { token, message, element, about, drawn: Date.now(), events: new Set(), told: new Set(), owed: 0, due: 0, unwatch() {} };
+		const showing = { token, message, element, about, drawn: Date.now(), events: new Set(), told: new Set(), owed: 0, due: 0, unwatch() {}, stop() {} };
 		// A click, the keyboard, or the middle button, on the words or the picture.
-		for (const one of root.querySelectorAll("a")) {
+		const listen = (one) => {
 			one.addEventListener("click", () => happened(showing, "click"));
 			one.addEventListener("auxclick", (event) => event.button === 1 && happened(showing, "click"));
-		}
+		};
+		root.querySelectorAll("a").forEach(listen);
 
 		element.append(message);
 		element.hidden = false;
@@ -381,24 +445,49 @@
 			tell(element, "render", about);
 			watch(showing);
 		};
-		if (format !== "banner") {
-			drawn();
-			return showing;
-		}
-		// A banner is only its picture: until that is here, nothing was shown. It may be gone again by then.
+		// It may be gone again by the time it has loaded.
 		const still = () => showings.get(element) === showing;
-		const image = link.querySelector("img");
-		image.addEventListener("load", () => still() && drawn(), { once: true });
-		image.addEventListener(
-			"error",
-			() => {
-				if (still()) {
-					takeDown(element);
-					close(element);
-				}
-			},
-			{ once: true },
-		);
+		const fail = () => {
+			if (still()) {
+				takeDown(element);
+				close(element);
+			}
+		};
+		/** A banner is only its picture: until that is here, nothing was shown. */
+		const pictured = () => {
+			const image = link.querySelector("img");
+			image.addEventListener("load", () => still() && drawn(), { once: true });
+			image.addEventListener("error", fail, { once: true });
+		};
+		if (format === "html") {
+			const frame = box.querySelector("iframe");
+			let shown = false;
+			run(
+				showing,
+				frame,
+				fields.size,
+				() => {
+					shown = true;
+					drawn();
+				},
+				() => {
+					// One that showed and then left is no longer the ad that was sold.
+					if (shown || !fields.img) {
+						fail();
+						return;
+					}
+					showing.stop();
+					bannerAd(fields, link);
+					frame.replaceWith(link);
+					listen(link);
+					pictured();
+				},
+			);
+		} else if (format === "banner") {
+			pictured();
+		} else {
+			drawn();
+		}
 		return showing;
 	}
 
@@ -407,6 +496,12 @@
 
 	/** Leave an ad that is in use where it is, and ask about it once the keyboard has moved on. */
 	function hold(showing) {
+		if (showing.frame) {
+			showing.due = Date.now() + LOOK_BACK;
+			clearTimeout(timer);
+			timer = setTimeout(again, LOOK_BACK);
+			return;
+		}
 		showing.due = Infinity;
 		if (showing.held) {
 			return;
@@ -453,6 +548,7 @@
 		}
 		settle(showing);
 		showing?.unwatch();
+		showing?.stop();
 		showing?.message.remove();
 		showings.delete(element);
 	}

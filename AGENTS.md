@@ -31,13 +31,13 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
-| `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one, and takes a file to import |
+| `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one, takes a file to import, and takes and shows an HTML ad |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, and the five sponsor pages |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, `GET /v1/html/<code>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, and the five sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
-| `src/flight/creative.ts`      | The formats (text ad, image ad, banner), their limits, and what is wrong with a message                 |
+| `src/flight/creative.ts`      | The formats (text ad, image ad, banner, HTML ad), their limits, and what is wrong with a message                 |
 | `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
 | `src/flight/countries.ts`     | Countries, as they are typed and as Cloudflare says them. Pure                                  |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
@@ -81,6 +81,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private pages of one request or order |
 | `src/flight/check.ts`         | Looks at one page of a website for its script and slots, for the guide to a first ad (`screens/guide.ts`) |
+| `src/flight/html.ts`           | HTML ads: reading a zip, keeping the code (`ad_code`) and its files, and the page their frame gets |
+| `src/flight/client/frame.js`  | What runs first in that frame: the link, and telling the page that the ad is there, its height and its clicks |
 | `src/flight/bare.ts`          | Takes out what a camera wrote in a picture, such as where it was taken. Pure                     |
 | `src/flight/pictures.ts`      | The pictures sponsors send: reading one, keeping it private, and its way to the media library   |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
@@ -120,12 +122,15 @@ Rules that break things:
 - What a page is has two sources (`pages.ts`): its address, matched in the browser against the site's list (`matcher()`), and targeting it sets (`topic:cooking`). Only the keys that fit are sent, never the address. Flights store keys, so a site never renames one.
 - The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
 - An image ad's pictures are uploads in EmDash's media library, stored in a creative by their key and served to websites by Flight's own address, not EmDash's. EmDash's menu shows the library only when there are content types, so the Creatives screens link to it.
+- An HTML ad is someone else's program on this server's address, which is the admin's too. So `serveHtml()` answers with `sandbox` in its content security policy, never `allow-same-origin`. It may load from any HTTPS address, as on other ad servers, so third-party tags work. Its frame has the same sandbox everywhere: websites, sponsors' pages, the admin. Its files are stored so that EmDash's own address gives them out as nothing that opens.
+- A creative names its code (`code`) by what is in it, so code never changes and browsers can keep it. Only `coded()` and `upload()` (`html.ts`) make that name: one from a form or a tool is dropped. `tidyCode()` deletes what no creative names.
+- The page believes a frame's message only from that frame's window, and counts it as served at `ready`. What the ad's page and `flight.js` say to each other is public too (`docs/implementation.md`).
 - A picture that a creative uses can't be deleted. EmDash has no hook for it, so `src/middleware.ts` wraps `handleMediaDelete`, which the admin and the MCP tool both call.
 - Reports show what an ad said on each day. `save()` keeps the old words in `creative_words` with every change, and `report()` reads them.
 - An ad isn't replaced while the keyboard is on its link (`hold()` in `client/flight.js`).
 - A goal counts served impressions. `spentBy()` (`engine.ts`) stops a flight at its goal, and for the day at today's part of it; a message already drawn stays past today's part.
 - A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.
-- A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `preview`). Sites depend on those names, so they never change.
+- A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview`). Sites depend on those names, so they never change.
 - The page's side is public: the `data-flight*` attributes, `window.flight`, the `flight:*` events and the two POST addresses. Websites depend on them, so they only grow. `docs/implementation.md` is their guide: change it with them.
 - It is an ad server for any website. Nothing here may assume a CMS, a theme or one customer's site, and no migration adds a record: FreeWP is one site among others, set up in the admin.
 - The MCP tools are named `flight__<name>` at `/_emdash/api/mcp`, and an administrator turns them on under Plugins. EmDash keeps that consent by each tool's name, words, route, input and danger: a change to any of them, even a word of a description, turns every tool off until it is switched off and on again. Say so in the pull request.

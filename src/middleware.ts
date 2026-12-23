@@ -7,7 +7,7 @@
  * A picture that an ad uses can't be deleted, in the admin or by a tool.
  *
  * The backup is downloaded here, a new server made from one, and a file from
- * another ad server taken.
+ * another ad server taken. An HTML ad's files are taken here too, and the ad shown.
  */
 
 import { defineMiddleware } from "astro:middleware";
@@ -16,16 +16,18 @@ import { UserRepository } from "emdash";
 
 import { ADMINISTRATOR } from "./flight/alerts.ts";
 import { backup, isEmpty, MOST_FILE, restore } from "./flight/backup.ts";
+import { frameAddress, hasCode, MOST_ZIP, SANDBOX, upload } from "./flight/html.ts";
 import { MOST_IMPORT, readImport } from "./flight/import.ts";
 import { keeps } from "./flight/library.ts";
 import { csv, readAsked, report } from "./flight/report.ts";
 import type { FlightEnv } from "./flight/router.ts";
 import { EXPORT, RESTORE } from "./flight/screens/backup.ts";
 import { IMPORT } from "./flight/screens/import.ts";
+import { HTML_PAGE } from "./flight/screens/records.ts";
 import { PAGES } from "./flight/screens.ts";
 import { load } from "./flight/load.ts";
-import { type Person, whoIs } from "./flight/staff.ts";
-import { Problem } from "./flight/store.ts";
+import { permit, type Person, whoIs } from "./flight/staff.ts";
+import { type Creative, Problem, save } from "./flight/store.ts";
 import { dayIn } from "./flight/time.ts";
 import { VERSION } from "./flight/updates.ts";
 
@@ -191,6 +193,70 @@ async function reading(request: Request, url: URL, user: { email: string }): Pro
 	}
 }
 
+const esc = (value: string): string => value.replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`);
+
+/** An HTML ad as it is, in the frame a website shows it in, and the form for its files. */
+const htmlPage = (ad: Creative): string => {
+	const [width, height] = ad.size ? ad.size.split("x") : ["100%", "150"];
+	const shown = hasCode(ad)
+		? `<p>${ad.size ? `${width} × ${height}` : "As wide as its slot"}. Nothing here is counted.</p>
+<iframe title="${esc(ad.alt || "The ad")}" sandbox="${SANDBOX}" referrerpolicy="no-referrer" scrolling="no" width="${width}" height="${height}" style="border:0;color-scheme:light" src="${esc(frameAddress("", ad.code ?? "", ad.url))}"></iframe>${
+				ad.size
+					? ""
+					: `<script>addEventListener("message", ({ source, data }) => { const frame = document.querySelector("iframe"); if (source === frame.contentWindow && data?.step === "height") frame.height = Math.min(1200, data.height); });</script>`
+			}`
+		: "";
+	return filePage({
+		title: esc(ad.name || ad.alt || `Creative ${ad.id}`),
+		before: `${shown}<h2>${shown ? "Upload another" : "Upload its files"}</h2><p>A zip file with one HTML page and its scripts, styles and pictures, as Google Web Designer, Adobe Animate and agencies make them, or only the page. Up to ${MOST_ZIP / 1_000_000} MB.</p>`,
+		after: `<p>${shown ? "It takes the place of the ad as it is now, everywhere it runs." : "You see it here before it runs."}</p>`,
+		label: "The file",
+		accept: ".zip,.html,.htm,application/zip,text/html",
+		button: "Upload it",
+		busy: "Uploading. Keep this page open.",
+		failed: "Something went wrong, and the ad is as it was. Try again.",
+		most: MOST_ZIP,
+		back: `${ADMIN}/plugins/flight/creatives`,
+	});
+};
+
+/** Show an HTML ad, and take its files, from whoever can change it. */
+async function htmlAd(request: Request, url: URL, user: { id: string; role: number; email: string }): Promise<Response> {
+	const { FLIGHT_DB: db, MEDIA: bucket } = env as unknown as Bindings;
+	const now = Math.floor(Date.now() / 1000);
+	const id = Number(url.searchParams.get("creative"));
+	const person = await whoIs(db, user);
+	if (!person) return new Response(null, { status: 403 });
+	const posted = request.method === "POST";
+	if (posted) {
+		const refused = refusal(request, url, MOST_ZIP);
+		if (refused) return refused;
+	}
+	try {
+		const find = async () =>
+			Number.isInteger(id) && id > 0
+				? (await load(db, { now, sites: person.sites, ids: { creatives: [id] } })).creatives.find((one) => one.id === id && one.format === "html")
+				: undefined;
+		const ad = await find();
+		if (!ad) return posted ? say(404, "That HTML ad is gone.") : new Response("There is no such HTML ad.", { status: 404 });
+		await permit(db, person, { type: "form_submit", action_id: `save:creatives:${id}`, values: {} }, now);
+		if (!posted) return page(htmlPage(ad));
+		if (ad.archived) throw new Problem("This creative is archived. Bring it back first.");
+		const { values, left } = await upload(db, bucket, new Uint8Array(await request.arrayBuffer()), now);
+		await save(db, "creatives", id, values, { name: user.email, via: "screen", sites: person.sites }, now);
+		return left.length === 0
+			? say(200, "Uploaded. Showing it.", `${HTML_PAGE}?creative=${id}`)
+			: say(
+					200,
+					`Uploaded. Left out, because an ad can’t use them: ${left.slice(0, 10).join(", ")}${left.length > 10 ? " and more" : ""}. Reload this page to see the ad.`,
+				);
+	} catch (error) {
+		if (error instanceof Problem) return posted ? say(422, error.message) : new Response(error.message, { status: 403 });
+		console.error("[flight] An HTML ad couldn't be taken:", error);
+		return posted ? say(500, "Something went wrong, and the ad is as it was. Try again.") : new Response("Something went wrong. Try again.", { status: 500 });
+	}
+}
+
 async function restoring(request: Request, url: URL): Promise<Response> {
 	const { FLIGHT_DB: db, DB: library, MEDIA: bucket } = env as unknown as Bindings;
 	if (request.method === "GET") return page(restorePage(await isEmpty(db)));
@@ -235,6 +301,7 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 	const { emdash, user } = locals;
 	if (path === IMPORT && ["GET", "POST"].includes(request.method) && emdash && user)
 		return user.role >= ADMINISTRATOR ? reading(request, url, user) : new Response(null, { status: 403 });
+	if (path === HTML_PAGE && ["GET", "POST"].includes(request.method) && emdash && user) return htmlAd(request, url, user);
 	if (path === RESTORE && ["GET", "POST"].includes(request.method) && emdash && user)
 		return user.role >= ADMINISTRATOR ? restoring(request, url) : new Response(null, { status: 403 });
 	if (request.method !== "GET" || !(path === ADMIN || path.startsWith(`${ADMIN}/`))) return next();

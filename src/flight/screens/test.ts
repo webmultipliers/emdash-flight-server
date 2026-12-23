@@ -22,12 +22,12 @@ const WHY: Record<Reason, string> = {
 	device: "It is for other devices",
 	country: "It is for other countries",
 	hours: "It is for other days or hours",
-	size: "There is no room for its banner",
+	size: "There is no room for its size",
 	alone: "Another sponsor is on the page, and one of the two has the whole page",
 	rival: "A competitor’s ad is on the page: they have a category in common",
 	full: "Sponsors with a share of voice have all of this traffic",
 	house: "House ads show when no sponsor splits the traffic",
-	smaller: "A wider banner of the same order fits",
+	smaller: "A wider ad of the same order fits",
 	shown: "The page already shows its creative",
 };
 
@@ -98,7 +98,7 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 			type: "fields",
 			fields: [
 				{ label: "Targeting sent", value: sent.keys.join(", ") || "None: this page isn’t on the site’s list" },
-				{ label: "Banner sizes sent", value: sent.sizes.join(", ") || "None" },
+				{ label: "Sizes sent", value: sent.sizes.join(", ") || "None" },
 			],
 		},
 		table(

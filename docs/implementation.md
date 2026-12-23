@@ -2,7 +2,7 @@
 
 Flight works in five steps. You configure the first in the admin and implement the second on the website. Flight does the rest.
 
-1. **Configuration.** In the admin: a site, its placements (which kinds of ad and banner sizes each takes), and the orders and flights booked in them.
+1. **Configuration.** In the admin: a site, its placements (which kinds of ad and which sizes each takes), and the orders and flights booked in them.
 2. **Implementation.** On the website: one script, and a slot for each placement.
 3. **Request.** The page asks what its slots show. It sends each slot's placement, the banner sizes it has room for, and the page's targeting.
 4. **Reconciliation.** The server matches the request against what is booked and picks one flight for each slot, or none.
@@ -33,10 +33,10 @@ A placement can also go **after a paragraph** of the element, for ads inside art
 | Attribute | What it does |
 | --- | --- |
 | `data-flight` | The placement's key |
-| `data-flight-sizes` | Allows only these banner sizes here, such as `300x250 320x50` |
+| `data-flight-sizes` | Allows only these sizes of banners and HTML ads here, such as `300x250 320x50` |
 | `data-flight-targeting` | This slot's own targeting, such as `topic:travel` |
 
-A banner is asked for only where its width fits, so one placement can hold a wide banner for desktops and a narrow one for phones. Of one order's banners, the widest that fits is shown.
+A banner is asked for only where its width fits, so one placement can hold a wide banner for desktops and a narrow one for phones. Of one order's banners, the widest that fits is shown. An HTML ad with a size follows the same rule, and one without a size fits everywhere.
 
 The script is public, and so is what it holds: the site's label, its placements' keys, elements and sizes, and the page addresses its flights can be for. It holds nothing about sponsors. Browsers keep it for up to five minutes, so a changed placement takes that long to reach everyone. Pausing an order, or turning a flight, a placement or a site off, works at the next request.
 
@@ -88,8 +88,8 @@ Each is also a DOM event on the slot, `flight:render` and so on, that bubbles. E
 | Step | When | Also has |
 | --- | --- | --- |
 | `request` | A slot asks | `targeting`, `sizes` |
-| `render` | An ad is drawn: a banner once its picture has loaded | `format`, `sponsor`, and a banner's `size` |
-| `empty` | Nothing is booked for it, or its banner couldn't be loaded, so the slot is hidden | |
+| `render` | An ad is drawn: a banner once its picture has loaded, and an HTML ad once its page has | `format`, `sponsor`, and the `size` of a banner or an HTML ad |
+| `empty` | Nothing is booked for it, or its ad couldn't be loaded, so the slot is hidden | |
 | `seen` | Half of the ad's area was in view for one second | as `render` |
 | `click` | The ad's link was used | as `render` |
 
@@ -103,7 +103,7 @@ An ad has styles of its own that the page can't break. Change them with CSS vari
 flight-message::part(box) { border-radius: 8px; }
 ```
 
-The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link` and `preview`.
+The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame` and `preview`. An HTML ad looks as its own code says: from outside you can only style its `frame`.
 
 ### Keep the page from moving
 
@@ -121,9 +121,33 @@ An ad that arrives after the page is drawn pushes down what is below it, unless 
 
 A slot with nothing to show closes, and what is below it moves up. Book a house ad in it to fill it. A placement that goes next to an element has no slot in the page, so its room is only there once the script is.
 
+- **HTML ads** with a size have their height as soon as they are drawn. One without a size is as tall as what is in it, which is known once it has loaded, so give its placement a height.
+
+## HTML ads
+
+An ad can be HTML, CSS and scripts of its own, as Google Ad Manager and Revive take them. Tick **HTML ad** in the placement, then add a creative of that kind and paste its HTML, or save it and upload its files: a .zip with one HTML page (or an `index.html`) and its scripts, styles, pictures, fonts and videos. Files are found by the same relative addresses as in the zip.
+
+**The link.** An ad opens the creative's link in any of the ways ad tools write it, so it can be changed in the admin without touching the ad:
+
+- `clickTag` in a script, as Google Web Designer and Adobe Animate do: `window.open(window.clickTag)`. Whatever address the ad gives `clickTag` itself is ignored.
+- A macro as an address: `<a href="{{url}}">`. Ad Manager's `%%CLICK_URL_UNESC%%` and `%%DEST_URL%%` and Revive's `{clickurl}` work too.
+- Nothing at all: an ad without any link becomes one as a whole.
+
+A link with an address of its own opens that address, so an ad can have several. Every one of them counts as a click, and all open in a new tab. UTM tags are added to the creative's link only.
+
+**The size.** Choose one, or let the ad say it: `<meta name="ad.size" content="width=300,height=250">` sets it when the ad is saved. Without a size, the ad is as wide as its slot and as tall as what is in it, up to 1,200 pixels. Use CSS media queries for phones: they see the frame's width.
+
+**Tags of other companies.** Paste a third-party tag as it is. Scripts, pictures, frames and trackers load from any `https://` address. Where the tag wants a click macro, such as `click=%%CLICK_URL_ESC%%`, it is left empty, so the tag's link goes straight to where it leads, and the click is still counted here. `%%CACHEBUSTER%%`, `={random}` and `=[timestamp]` become a new number each time. Whoever's tag it is learns your readers' IP addresses: [privacy.md](privacy.md#your-readers) says what that means for you.
+
+**What it can't do.** An ad runs in a sandboxed frame. It can't read or change your page, or send readers anywhere without a click. It has no cookies or browser storage of its own, and a script that needs them stops with an error. So a tag that only works with cookies doesn't here. An ad that opens another page in its own frame by itself is taken down.
+
+**A picture for when it can't load.** Choose an image for the creative, and it shows, with the link, where the ad doesn't arrive within ten seconds. Newsletters show it too, because mail programs run no HTML ads. Without one, the slot closes.
+
+**If your page has a content security policy**, allow the server's address in `frame-src`, beside `script-src`, `connect-src` and `img-src`.
+
 ## Accessibility
 
-An ad is a group with the site's label as its name. An image ad has one link for the keyboard and screen readers, and its picture keeps its description. An ad isn't replaced while the keyboard is on its link: that waits until it moves on.
+An ad is a group with the site's label as its name. An image ad has one link for the keyboard and screen readers, and its picture keeps its description. An ad isn't replaced while the keyboard is on its link: that waits until it moves on. An HTML ad's frame has its description as its title. What is in it is up to whoever made it, so try it with a keyboard.
 
 ## Why does this ad show, or not?
 
@@ -142,7 +166,7 @@ If Test a request shows an ad and the page doesn't, check these:
 - **The domain.** The page's address has to be one of the site's domains. `example.com` covers `www.example.com` too, but no other subdomain. A port counts, so a local page needs `localhost:3000` on the list. A page on another domain gets no ads, and the browser's console says that the server refused it.
 - **The script's age.** Browsers keep it for up to five minutes, so a new placement can take that long to appear.
 - **Who else is on the page.** Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. In Test a request, choose whose ad the page shows already.
-- **The size.** A banner needs a slot at least as wide as it is.
+- **The size.** A banner, or an HTML ad with a size, needs a slot at least as wide as it is, and a placement that takes that size.
 - **An ad blocker.** Try a window without one.
 
 ## Without the script
@@ -170,7 +194,7 @@ POST /v1/decide
 | `placements` | 1 to 20 slots |
 | `placements[].id` | The placement's key |
 | `placements[].keys` | What the page is: which of the site's listed addresses it is at, and its targeting. At most 40 |
-| `placements[].sizes` | The banner sizes there is room for. Without them, no banner is chosen |
+| `placements[].sizes` | The sizes there is room for. Without them, no banner is chosen, and no HTML ad with a size |
 | `placements[].token` | When asking again about a slot that shows an ad: that ad's token |
 | `shown` | The tokens of ads in the page's other slots, so the same creative isn't chosen twice while there is another |
 
@@ -194,16 +218,19 @@ The answer lists the placements in the order asked:
 
 What `fields` holds depends on `format`:
 
-| Field | `text` | `image` | `banner` | What it is |
-| --- | --- | --- | --- | --- |
-| `sponsored` | yes | yes | yes | The sponsor's name. A banner doesn't show it |
-| `title` | | yes | | The headline |
-| `desc` | yes | yes | | The message. It can be empty in an image ad |
-| `ctatext` | yes | yes | | The link's text |
-| `url` | yes | yes | yes | Where the ad goes |
-| `img`, `alt` | | yes | yes | The picture, at `/v1/image/<img>`, and its description |
-| `icon` | | yes | | The sponsor's square icon, at `/v1/image/<icon>`, or empty |
-| `size` | | | yes | The size to show it in, such as `300x250`. The picture may be twice as large |
+| Field | `text` | `image` | `banner` | `html` | What it is |
+| --- | --- | --- | --- | --- | --- |
+| `sponsored` | yes | yes | yes | yes | The sponsor's name. A banner and an HTML ad don't show it |
+| `title` | | yes | | | The headline |
+| `desc` | yes | yes | | | The message. It can be empty in an image ad |
+| `ctatext` | yes | yes | | | The link's text |
+| `url` | yes | yes | yes | yes | Where the ad goes |
+| `img`, `alt` | | yes | yes | yes | The picture, at `/v1/image/<img>`, and its description. An HTML ad's `img` can be empty: it is for where the ad can't load |
+| `icon` | | yes | | | The sponsor's square icon, at `/v1/image/<icon>`, or empty |
+| `size` | | | yes | yes | The size to show it in, such as `300x250`. A banner's picture may be twice as large. Empty for an HTML ad that is as wide as its slot |
+| `code` | | | | yes | The ad's page, at `/v1/html/<code>#?clickTag=<url, encoded>` |
+
+Show an HTML ad only in a frame with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"`. It sends your page messages, each `{ "flight": 1, "step": "..." }`: `ready` once it has loaded, which is when it counts as served, `height` with its `height` in pixels, and `click`. Take them only from that frame's own window.
 
 Put a label such as "Sponsored" over every ad. The answer doesn't hold the site's label. Write the words as text, never as HTML, and give the link `rel="sponsored"`.
 

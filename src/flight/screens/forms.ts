@@ -94,18 +94,56 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 		case "creatives": {
 			const image = { field: "format", eq: "image" };
 			const pictured = { field: "format", neq: "text" };
-			const worded = { field: "format", neq: "banner" };
+			const coded = { field: "format", eq: "html" };
+			const size = value("size");
+			const sizes = {
+				"": "As wide as its slot, and as tall as it needs",
+				...SIZES,
+				...(size !== "" && !(size in SIZES) && { [size]: size.replace("x", " × ") }),
+			};
 			return [
 				select("format", "Kind", options(FORMATS)),
 				records("sponsor_id", "Sponsor", all.sponsors, (one) => one.name),
 				input("name", "Name, for your own lists", { placeholder: "Spring sale, leaderboard" }),
-				input("sponsored", `Sponsor name, as readers see it (${LIMITS.sponsored} characters). A banner doesn’t show it, but sends it to your analytics`),
+				input(
+					"sponsored",
+					`Sponsor name, as readers see it (${LIMITS.sponsored} characters). A banner and an HTML ad don’t show it, but send it to your analytics`,
+				),
+				{
+					...input("html", "The ad’s HTML, with its CSS in <style>. For an ad with files, save first, then upload its zip", {
+						multiline: true,
+						placeholder: '<style>…</style>\n<a href="{{click}}">…</a>',
+					}),
+					condition: coded,
+				},
+				{
+					...select(
+						"size",
+						"Size. An ad that says its own size, as most from ad tools do, sets it",
+						Object.entries(sizes).map(([one, label]) => ({ value: one, label })),
+					),
+					condition: coded,
+				},
+				{ ...input("other_size", "Another size (optional)", { placeholder: "600x120" }), condition: coded },
 				{ ...input("title", `Headline (${LIMITS.title} characters)`), condition: image },
-				{ ...input("desc", `Message (${LIMITS.desc} characters, optional on an image ad)`, { multiline: true }), condition: worded },
-				{ ...input("ctatext", `Link text (${LIMITS.ctatext} characters)`), condition: worded },
+				// A condition names one kind, so what two kinds have is there for each. Only one of them shows.
+				...["text", "image"].flatMap((kind): FormField[] => {
+					const condition = { field: "format", eq: kind };
+					return [
+						{ ...input("desc", `Message (${LIMITS.desc} characters${kind === "image" ? ", optional" : ""})`, { multiline: true }), condition },
+						{ ...input("ctatext", `Link text (${LIMITS.ctatext} characters)`), condition },
+					];
+				}),
 				input("url", "Link", { placeholder: "https://" }),
-				{ ...picture("img", "Image: 1200 by 628 for an image ad, or a banner at its own size or twice that", "No image yet"), condition: pictured },
-				{ ...input("alt", "What the image shows, for people who can’t see it"), condition: pictured },
+				{
+					...picture(
+						"img",
+						"Image: 1200 by 628 for an image ad, or a banner at its own size or twice that. For an HTML ad it is optional: what shows where the ad can’t load, and in newsletters",
+						"No image yet",
+					),
+					condition: pictured,
+				},
+				{ ...input("alt", "What the image or the HTML ad shows, for people who can’t see it"), condition: pictured },
 				{ ...picture("icon", "Sponsor’s icon, square (optional)", "No icon"), condition: image },
 				toggle(
 					"UTM tags on its link",
@@ -209,14 +247,14 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				{
 					type: "checkbox",
 					action_id: "sizes",
-					label: "Banner sizes: each page shows only those it has room for",
+					label: "Sizes of banners and HTML ads: each page shows only those it has room for",
 					options: options(SIZES),
 					initial_value: sizes.filter((one) => one in SIZES),
 				},
 				{
 					type: "text_input",
 					action_id: "other_sizes",
-					label: "Other banner sizes, separated by commas",
+					label: "Other sizes, separated by commas",
 					placeholder: "600x120",
 					initial_value: given.other_sizes ?? sizes.filter((one) => !(one in SIZES)).join(", "),
 				},

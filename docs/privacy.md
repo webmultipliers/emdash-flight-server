@@ -6,6 +6,8 @@ For whoever runs a server, to write their privacy policy and to answer when some
 
 The script sets no cookie and stores nothing on a reader's device. The server keeps totals: how often an ad was asked for, served, seen and clicked, for each day, placement and flight. Nothing in them is about one person.
 
+An HTML ad is someone else's code. It runs in a frame that can't read your page or set cookies for your website or this server, and this server gives it nothing about the reader. But it can load files, tags and trackers from other companies, as on any ad server, and those then learn the reader's IP address and browser. The creative's screen names the ones its HTML mentions, though a script can add more. If you run such ads, say so in your privacy policy, and ask readers for consent where the law wants it. Text ads, image ads and banners load nothing from anyone else.
+
 To count each ad once, it keeps a random code for it, with the time and what was counted, and deletes it within about two days. The code isn't linked to the reader.
 
 A reader's IP address and browser name come with every request, as on any website. The server uses them for a moment, to limit floods and leave out known bots, and doesn't store them. Cloudflare also says which country the request comes from. The server uses that to choose an ad when one is for some countries only, and doesn't store it either. Cloudflare, which runs the server for you, handles them as [its own policy](https://www.cloudflare.com/privacypolicy/) says.

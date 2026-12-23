@@ -13,6 +13,7 @@ import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as a
 import { holds } from "./ads.ts";
 import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
+import { frameAddress, hasCode, SANDBOX } from "./html.ts";
 import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
@@ -552,8 +553,14 @@ function stageOf(booked: Records | null, name: string, now: number): Stage {
 	return { is: "Not showing right now", means: `Your booking stands, but the ad isn’t showing at the moment. Ask ${name} about it.` };
 }
 
-function box(words: (string | undefined)[], url: string, img = "", alt = ""): string {
-	return `<div class="ad">${img ? `<img src="${esc(img)}" alt="${esc(alt)}">` : ""}<p>${words
+/** An HTML ad in its frame. It learns nothing about the private page it is on. */
+function framedAd(ad: Creative, url: string): string {
+	const [width, height] = (ad.size || "600x300").split("x");
+	return `<iframe title="${esc(ad.alt)}" sandbox="${SANDBOX}" referrerpolicy="no-referrer" loading="lazy" width="${width}" height="${height}" src="${esc(frameAddress("", ad.code ?? "", url))}"></iframe>`;
+}
+
+function box(words: (string | undefined)[], url: string, img = "", alt = "", frame = ""): string {
+	return `<div class="ad">${frame || !img ? frame : `<img src="${esc(img)}" alt="${esc(alt)}">`}<p>${words
 		.filter(Boolean)
 		.map((word) => esc(word as string))
 		.join("<br>")}</p><p class="hint">Opens ${esc(url)}</p></div>`;
@@ -573,7 +580,8 @@ const adsOf = (booked: Records): string[] =>
 	booked.creatives.map((creative) => {
 		const { sponsored, title, desc, ctatext, img, alt } = served(creative);
 		const flight = booked.flights.find((one) => holds(one, creative.id));
-		return box([sponsored, title, desc, ctatext], flight ? linkOf(flight, booked, creative.id) : creative.url, libraryPicture(img), alt);
+		const url = flight ? linkOf(flight, booked, creative.id) : creative.url;
+		return box([sponsored, title, desc, ctatext], url, libraryPicture(img), alt, hasCode(creative) ? framedAd(creative, url) : "");
 	});
 
 /** The most days, and the most weeks, a printed page lists. */
@@ -941,7 +949,8 @@ function page(code: number, title: string, body: string, site?: Site): Response 
 			headers: {
 				"Content-Type": "text/html; charset=utf-8",
 				"Cache-Control": "no-store",
-				"Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+				"Content-Security-Policy":
+					"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
 				// A private page's address goes to no other website.
 				"Referrer-Policy": "same-origin",
 				"X-Content-Type-Options": "nosniff",
@@ -982,6 +991,7 @@ input[type=date] { max-width: 14rem; }
 .box > :last-child, .ad > :last-child { margin-block-end: 0; }
 .ad { margin-block-end: 0.75rem; }
 .ad img { display: block; max-width: 100%; height: auto; margin-block-end: 0.75rem; }
+.ad iframe { display: block; max-width: 100%; border: 0; margin-block-end: 0.75rem; color-scheme: light; }
 .terms { max-height: 16rem; overflow-y: auto; }
 .agree { display: flex; gap: 0.75rem; cursor: pointer; }
 .agree input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.1875rem 0 0; }

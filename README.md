@@ -54,7 +54,7 @@ What uses more:
 
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
 - A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
-- Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day.
+- Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
 - A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.
 
 **Set a spending limit on the $5 plan**, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter an amount such as $5. It counts what comes on top of the subscription. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, and Cloudflare says it isn't an exact maximum.
@@ -65,6 +65,7 @@ Sign in at `/_emdash/admin`. The menu lists:
 
 - **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
+- **Emails**: what is written to your sponsors, to send, change or leave, once a site has emails on.
 - **Availability**: how much of each placement is sold, on hold and left, this month and next, and what ends soon.
 - **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site. A draft can hold its days until a date. An order takes a payment link, keeps the payments you record and says what is owed, and is renewed in one step. Each has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
 - **Flights**: one creative of an order in one placement, for some days, with a share of voice or splitting what others leave, on every page or only some, and on every device or only some.
@@ -85,16 +86,17 @@ A site can have a page for sponsors at `/<site>/sponsor`. It is off until you tu
 1. A sponsor picks a package and a first day, writes a text ad and sends it. They need no account.
 2. It waits under Requests. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.
 3. The sponsor keeps a private link that shows your answer and, once the ad runs, its results. It becomes the order's own link, which you can replace or turn off on the order's screen.
+4. On that page they approve their ad or ask for a change. A change waits for you on the ad's screen, and never goes live by itself.
 
 A site can have terms that a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
 
-Flight takes no payment. An order can have a link to where you do, such as Stripe or PayPal, and its sponsor sees it until the order is paid. Flight never writes to sponsors: write to them at the address they gave. A sponsor can't ask for days when the package's share of voice is already sold. A request holds no days until you book it, and then for 14 days unless you choose otherwise.
+Flight takes no payment. An order can have a link to where you do, such as Stripe or PayPal, and its sponsor sees it until the order is paid. A sponsor can't ask for days when the package's share of voice is already sold. A request holds no days until you book it, and then for 14 days unless you choose otherwise.
 
 [docs/privacy.md](docs/privacy.md) says what the server keeps about sponsors and readers and for how long, with words for your privacy policy.
 
-### Emails to you
+### Emails
 
-The Overview always shows what needs you. To have the administrators emailed too, about a new request, an ad that should run and doesn't, a website that stopped asking for ads, an order that ends soon, and on Mondays a summary of what waits for you:
+The Overview always shows what needs you. To have the administrators emailed too, about a new request, an ad that should run and doesn't, a website or placement that stopped asking for ads, a sponsor's answer about their ad, an order that ends soon, and on Mondays a summary of what waits for you:
 
 1. In Cloudflare, open Compute, Email Service, Email Sending, and choose **Onboard Domain**. The domain has to use Cloudflare's DNS. Look at the records before you agree: if the domain has no DMARC record, Cloudflare adds one that tells mail servers to reject any mail from it that isn't authenticated. Other services that send from that domain need to be authenticated first.
 2. In the Worker, open Settings, Build, Variables and secrets, and add `EMAIL_FROM` with an address on that domain, such as `ads@example.com`. It is a build variable, not a runtime one.
@@ -102,9 +104,18 @@ The Overview always shows what needs you. To have the administrators emailed too
 
 Sending to people outside your Cloudflare account needs the Workers Paid plan. Any other mail service works too, through EmDash's SMTP settings or an EmDash email plugin. With emails on, EmDash can also send invitations and sign-in links.
 
+Once that works, a site can email its sponsors too. It is off until you turn it on in the site's screen, where you also give the address their answers go to:
+
+- **What they get**: their request was accepted or declined, their ad waits for a yes, a payment is due within a week or late, and their ad is live.
+- **Who sends it**: you, after reading each one under Emails, or the server by itself, half an hour after writing it.
+- **Results** are chosen on each order: every week, every month or once at the end. They go by themselves, also when the rest is off, and the weekly and monthly ones have a link that stops them. The site still needs an address for answers.
+- **Who they are from**: "EmDash Flight Server", unless you add a build variable `EMAIL_NAME` with a name of your own.
+
+An email that can't be sent is tried again, and then the administrators are told. One that comes back later isn't noticed: the next one to that address is refused, and the Emails screen says why.
+
 ## With Claude
 
-Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request, see what is free, book, renew, record a payment, save, pause, delete, make a preview link, and read, replace or turn off an order's private links. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, except a picture that an ad uses. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
+Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request or a change they want to their ad, read and send emails to sponsors, see what is free, book, renew, record a payment, save, pause, delete, make a preview link, and read, replace or turn off an order's private links. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, except a picture that an ad uses. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
 
 ## Local development
 

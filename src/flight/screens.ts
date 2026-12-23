@@ -11,6 +11,7 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
+import type { Answer } from "./approvals.ts";
 import type { Payment } from "./billing.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
@@ -84,6 +85,8 @@ export interface Details {
 	payments?: Payment[];
 	/** Where placements are listed or priced: what each did in the last 30 days. */
 	lately?: Map<number, Lately>;
+	/** On a creative's screen: what its sponsor said about it. */
+	said?: Answer[];
 	/** On a sponsor's screen: what they asked for. */
 	asked?: SponsorRequest[];
 	/** On the Overview, until the first ad was served. */

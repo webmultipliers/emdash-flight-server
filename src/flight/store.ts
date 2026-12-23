@@ -17,7 +17,7 @@ export class Outdated extends Problem {}
 
 export interface Actor {
 	name: string;
-	via: "screen" | "mcp";
+	via: "screen" | "mcp" | "link";
 }
 
 export type Table = "sites" | "placements" | "packages" | "sponsors" | "creatives" | "orders" | "flights";
@@ -145,6 +145,8 @@ export interface Creative extends Ad {
 	name: string;
 	/** When its preview link ends, in seconds, or 0. */
 	preview_ends: number;
+	/** The page that link opens. */
+	preview_page: string;
 	/** Whether its link gets the site's UTM tags. */
 	tags: number;
 }
@@ -212,6 +214,8 @@ export interface Records {
 	/** The ones waiting for an answer first. */
 	requests: SponsorRequest[];
 	refused: { reason: string; refused: number }[];
+	/** The changes sponsors asked for that wait for an answer (approvals.ts). */
+	proposed: { order_id: number; creative_id: number }[];
 	/** The newest change's ID. It is different after every save. */
 	version: number;
 }
@@ -235,7 +239,7 @@ const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) 
 /** Everything the screens show. */
 export async function load(db: D1Database): Promise<Records> {
 	await ready(db);
-	const [sites, placements, packages, sponsors, creatives, orders, flights, requests, refused, version] = await db.batch([
+	const [sites, placements, packages, sponsors, creatives, orders, flights, requests, refused, version, proposed] = await db.batch([
 		db.prepare(`SELECT * FROM sites ORDER BY name LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM placements ORDER BY site_id, name LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM packages ORDER BY site_id, id LIMIT ${MOST}`),
@@ -246,6 +250,7 @@ export async function load(db: D1Database): Promise<Records> {
 		db.prepare(`SELECT * FROM sponsor_requests ORDER BY status = 'new' DESC, id DESC LIMIT ${MOST_REQUESTS}`),
 		db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
 		db.prepare("SELECT COALESCE(MAX(id), 0) AS version FROM changes"),
+		db.prepare("SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' ORDER BY id"),
 	]);
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),
@@ -257,6 +262,7 @@ export async function load(db: D1Database): Promise<Records> {
 		flights: flights.results as Flight[],
 		requests: requests.results as SponsorRequest[],
 		refused: refused.results as Records["refused"],
+		proposed: proposed.results as Records["proposed"],
 		version: (version.results as { version: number }[])[0].version,
 	};
 }
@@ -285,6 +291,7 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 		flights: flights.results as Flight[],
 		requests: [],
 		refused: [],
+		proposed: [],
 		version: 0,
 	};
 }
@@ -842,6 +849,9 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, 'Deleted' WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, ONE[table], id),
+		...(table === "orders" || table === "creatives"
+			? [db.prepare(`DELETE FROM ad_answers WHERE ${ONE[table]}_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id)]
+			: []),
 	]);
 	if (deleted.meta.changes === 0) {
 		throw new Problem(
@@ -883,6 +893,7 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 				WHERE id IN (SELECT value FROM json_each(?))`,
 			)
 			.bind(ids),
+		db.prepare("UPDATE ad_answers SET note = '', reply = '' WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?)").bind(id),
 		// The log says what each field was before.
 		db.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%contact from%'").bind(id),
 		db.prepare("UPDATE sponsors SET contact = '', notes = '' WHERE id = ?").bind(id),
@@ -989,10 +1000,10 @@ export async function setPaused(db: D1Database, order: number, paused: boolean, 
 }
 
 /** Give a creative a preview link until some time, in place of any it had, or take it away with 0. */
-export async function setPreview(db: D1Database, creative: number, ends: number, actor: Actor, now: number): Promise<void> {
+export async function setPreview(db: D1Database, creative: number, ends: number, actor: Actor, now: number, page = ""): Promise<void> {
 	await ready(db);
 	const [changed] = await db.batch([
-		db.prepare("UPDATE creatives SET preview_ends = ?1 WHERE id = ?2 AND preview_ends <> ?1").bind(ends, creative),
+		db.prepare("UPDATE creatives SET preview_ends = ?1, preview_page = ?3 WHERE id = ?2 AND preview_ends <> ?1").bind(ends, creative, page.split("#")[0]),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'creative', ?, ? WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, creative, ends === 0 ? "Preview link turned off" : "Preview link made"),

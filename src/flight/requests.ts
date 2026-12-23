@@ -88,7 +88,7 @@ export function sayOpenings(open: Span[], today: string, until = ""): string {
 }
 
 /** Typed words without characters that hide or turn others around. Only a note keeps its lines. */
-function clean(value: string, lines = false): string {
+export function clean(value: string, lines = false): string {
 	const plain = value
 		.normalize("NFC")
 		.replace(/\r\n?/g, "\n")

@@ -2,6 +2,7 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
+import { type Answer, NAMES, saidOf, wordsOf } from "../approvals.ts";
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { fromUnits, lapsed, owing, priceIn } from "../orders.ts";
@@ -292,6 +293,73 @@ function sharing(order: Order, links: Links, server: string, version: number): B
 	];
 }
 
+/** What a sponsor said about an ad: a change that waits, or whether they approved it as it is now. */
+function answered(creative: Creative, answers: Answer[], version: number): Block[] {
+	const { good, changed } = saidOf(creative, answers);
+	const waiting = answers.filter((one) => one.status === "new");
+	const day = (one: Answer) => new Date(one.at * 1000).toISOString().slice(0, 10);
+	return [
+		...waiting.flatMap((one): Block[] => {
+			const wanted = JSON.parse(one.ad) as Creative;
+			const rows = wordsOf(creative)
+				.filter((name) => wanted[name] !== creative[name])
+				.map((name) => ({ what: NAMES[name], now: creative[name], wanted: wanted[name] }));
+			return [
+				{
+					type: "banner",
+					variant: "alert",
+					title: "The sponsor asked for a change",
+					description: `Sent on ${day(one)} from the page of order #${one.order_id}. Until you answer, the ad stays as it is.${one.note ? ` They wrote: ${one.note}` : ""}`,
+				},
+				...(rows.length > 0
+					? [
+							table(
+								[
+									{ key: "what", label: "" },
+									{ key: "now", label: "Now" },
+									{ key: "wanted", label: "What they want" },
+								],
+								rows,
+								"",
+							),
+						]
+					: []),
+				{
+					type: "actions",
+					elements: [
+						{
+							type: "button",
+							action_id: "change-use",
+							label: rows.length > 0 ? "Use these words" : "Mark it as done",
+							value: { id: creative.id, change: one.id },
+							style: "primary",
+						},
+					],
+				},
+				{
+					type: "accordion",
+					label: "Leave the ad as it is",
+					block_id: `change-no-${one.id}-${version}`,
+					default_open: false,
+					blocks: [
+						{
+							type: "form",
+							block_id: `change-no-form-${one.id}-${version}`,
+							fields: [{ type: "text_input", action_id: "reply", label: "Why, for the sponsor to read (optional)", multiline: true, initial_value: "" }],
+							submit: { label: "Don’t use the change", action_id: `change:leave:${one.id}` },
+						},
+					],
+				},
+			];
+		}),
+		...(good
+			? [{ type: "context", text: `The sponsor ${good.status === "used" ? "wrote it as it is now" : "approved it as it is now"}, on ${day(good)}.` } as Block]
+			: changed
+				? [{ type: "context", text: "It was changed after the sponsor approved it, so their page asks them again." } as Block]
+				: []),
+	];
+}
+
 /** A link that shows a creative in place, for a sponsor to approve. */
 function previewing(creative: Creative, all: Records, token: string | undefined, given: Record<string, string>): Block[] {
 	const domain = all.sites.find((site) => site.enabled)?.domains[0];
@@ -300,7 +368,7 @@ function previewing(creative: Creative, all: Records, token: string | undefined,
 		? [
 				{
 					type: "section",
-					text: `This link shows it in place until ${new Date(creative.preview_ends * 1000).toISOString().slice(0, 10)}. Nothing on it is counted:`,
+					text: `This link shows it in place until ${new Date(creative.preview_ends * 1000).toISOString().slice(0, 10)}. Nothing on it is counted. The sponsor’s private page links to it too:`,
 				},
 				{ type: "code", language: "jsonc", code: `${page.split("#")[0]}#${FRAGMENT}=${token}` },
 				{ type: "actions", elements: [{ type: "button", action_id: "preview-off", label: "Turn the link off", value: creative.id, style: "danger" }] },
@@ -697,6 +765,7 @@ export function record(
 				]
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
+		...(creative ? answered(creative, details.said ?? [], all.version) : []),
 		...(view === "packages" ? history(all, details.lately) : []),
 		// Above the long form, where someone who doesn't write selectors finds it.
 		...(view === "placements" ? picking(all.placements.find((one) => one.id === id) as Placement, all, details.pick, given) : []),

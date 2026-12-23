@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import { clashes, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
+import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
 import { deals } from "./deals.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
@@ -29,6 +30,7 @@ import {
 	type Actor,
 	book,
 	days,
+	type Creative,
 	type Flight,
 	history,
 	lately,
@@ -238,6 +240,17 @@ const shared = (server: string, { results, order }: Links) => ({
 	order: order ? linkAddress(server, "order", order) : "off",
 });
 
+/** What a sponsor said about their ad. */
+function said(ad: Creative, answers: Answer[]) {
+	const { good, changed } = saidOf(ad, answers);
+	return {
+		approved: good ? new Date(good.at * 1000).toISOString() : changed ? "It was changed after they approved it." : "Not yet",
+		changes_waiting: answers
+			.filter((one) => one.status === "new")
+			.map((one) => ({ id: one.id, order_id: one.order_id, wants: JSON.parse(one.ad), note: one.note })),
+	};
+}
+
 /** The flights an order's or a sponsor's change reaches, so its effect can be seen. */
 function flightsOf(all: Records, now: number, of: (order: number, sponsor: number) => boolean) {
 	return all.flights
@@ -316,7 +329,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and its two private links for the sponsor, a flight's results by day, or what a placement did in the last 30 days.",
+			"One record: its fields, its latest changes and who made them, an order's flights and its two private links for the sponsor, a flight's results by day, what a sponsor said about a creative, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
@@ -326,6 +339,7 @@ export const TOOLS: Record<string, Tool> = {
 				record: told(table, which, all, now),
 				changes: (await history(db, table, which)).map((one) => ({ ...one, at: new Date(one.at * 1000).toISOString() })),
 				...(table === "orders" && { flights: flightsOf(all, now, (order) => order === which), links: shared(server, await linksOf(db, which)) }),
+				...(table === "creatives" && { sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which)) }),
 				...(table === "placements" && { last_30_days: sayLately([(await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))).get(which)]) }),
 				...(table === "flights" && { days: await days(db, which) }),
 			};
@@ -587,8 +601,18 @@ export const TOOLS: Record<string, Tool> = {
 			told("creatives", creative, all, now);
 			if (!onSites(all.sites, page)) throw new Problem("Use the full address of a page on one of the sites, such as https://example.com/page/.");
 			const ends = now + PREVIEW_DAYS * 86400;
-			await setPreview(db, creative, ends, actor, now);
+			await setPreview(db, creative, ends, actor, now, page);
 			return { link: `${page.split("#")[0]}#${FRAGMENT}=${await previewToken(db, creative, ends)}`, ends: new Date(ends * 1000).toISOString() };
+		},
+	}),
+	answer_change: tool({
+		description:
+			"Answer a change a sponsor asked for on their private page. use puts their words in the creative, also where it runs now, and leave keeps it as it is. The sponsor reads the reply, so ask the operator first. Get the creative to read what waits.",
+		input: z.object({ change_id: id, answer: z.enum(["use", "leave"]), reply: z.string().default("").describe("A note the sponsor reads") }),
+		destructive: true,
+		async run({ db, actor, now }, { change_id: change, answer, reply }) {
+			const creative = await answerChange(db, change, answer === "use", reply, actor, now);
+			return { note: UNTRUSTED, result: answer === "use" ? "Used." : "The ad stays as it is.", record: told("creatives", creative, await load(db), now) };
 		},
 	}),
 	order_link: tool({

@@ -35,6 +35,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		flights: its.results as Flight[],
 		requests: [],
 		refused: [],
+		proposed: [],
 		version: 0,
 	};
 }

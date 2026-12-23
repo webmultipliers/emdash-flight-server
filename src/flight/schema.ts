@@ -275,6 +275,14 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sites ADD COLUMN logo TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE sites ADD COLUMN color TEXT NOT NULL DEFAULT ''",
 	],
+	[
+		// What a sponsor said about an ad on their private page (approvals.ts), with the ad's words as JSON.
+		"CREATE TABLE IF NOT EXISTS ad_answers (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, creative_id INTEGER NOT NULL, at INTEGER NOT NULL, ad TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, reply TEXT NOT NULL DEFAULT '')",
+		"CREATE INDEX IF NOT EXISTS ad_answers_order ON ad_answers (order_id)",
+		"CREATE INDEX IF NOT EXISTS ad_answers_creative ON ad_answers (creative_id)",
+		// The page a creative's preview link opens, so that its sponsor's page can link to it.
+		"ALTER TABLE creatives ADD COLUMN preview_page TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

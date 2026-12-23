@@ -5,6 +5,7 @@ import type { BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server"
 import { definePlugin } from "emdash";
 
 import { alertError } from "./alerts.ts";
+import { answerChange, answersOn } from "./approvals.ts";
 import { check } from "./check.ts";
 import { LIMITS } from "./creative.ts";
 import { inspect } from "./inspect.ts";
@@ -92,7 +93,7 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			const { page: address } = typedText(interaction.values);
 			if (!onSites((await load(db)).sites, address ?? ""))
 				throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
-			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now);
+			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now, address);
 			return { place: { view: "creatives", id: Number(table), given: { page: address } }, done: "The link is ready to copy." };
 		}
 		if (verb === "pick") {
@@ -115,6 +116,11 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			const { amount = "", day = "", reference = "" } = typedText(interaction.values);
 			await recordPayment(db, Number(which), { amount, day, reference, back: interaction.values.back === true }, actor, now);
 			return { place: { view: "orders", id: Number(which) }, done: "Recorded." };
+		}
+		if (verb === "change") {
+			const { reply = "" } = typedText(interaction.values);
+			const creative = await answerChange(db, Number(which), false, reply, actor, now);
+			return { place: { view: "creatives", id: creative }, done: "The ad stays as it is. Their page says so." };
 		}
 		if (verb === "answer") {
 			if (table === "several") {
@@ -156,6 +162,10 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 		case "pick-drop":
 			await dropPick(db, Number(value));
 			return { place: { view: "placements", id: Number(value) }, done: "Nothing was changed." };
+		case "change-use": {
+			const { change } = value as { change: number };
+			return { place: { view: "creatives", id: await answerChange(db, Number(change), true, "", actor, now) }, done: "Done. The ad reads as they asked." };
+		}
 		case "link-new":
 		case "link-off": {
 			const { id, kind } = value as { id: number; kind: unknown };
@@ -240,6 +250,8 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
 	if (interaction.type === "block_action" && interaction.action_id === "pick-use")
 		return { view: "placements", id: Number((interaction.value as { id: number }).id) };
+	if (interaction.type === "block_action" && interaction.action_id === "change-use")
+		return { view: "creatives", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("link-"))
 		return { view: "orders", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
@@ -318,6 +330,7 @@ export function createPlugin() {
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
 					const emails = view === "requests" ? { on: ctx.email !== undefined, error: await alertError(db) } : undefined;
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
+					const said = one?.view === "creatives" ? await answersOn(db, one.id) : undefined;
 					const newer = view === "overview" ? await newerVersion(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
 					const server = new URL(ctx.request.url).origin;
@@ -343,6 +356,7 @@ export function createPlugin() {
 								emails,
 								guide,
 								asked,
+								said,
 								pick: spot,
 								links,
 								payments: paid,

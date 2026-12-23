@@ -257,6 +257,14 @@ export const MIGRATIONS: string[][] = [
 		"CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, day TEXT NOT NULL, amount INTEGER NOT NULL, reference TEXT NOT NULL DEFAULT '')",
 		"CREATE INDEX IF NOT EXISTS payments_order ON payments (order_id)",
 	],
+	// What the administrators were emailed about and is still so (watch.ts).
+	["CREATE TABLE IF NOT EXISTS watched (key TEXT PRIMARY KEY, subject TEXT NOT NULL) WITHOUT ROWID"],
+	[
+		// The terms a site's sponsors accept. A request keeps what was agreed, as JSON in the words it was read in, and when it was answered.
+		"ALTER TABLE sites ADD COLUMN terms TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN agreed TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN answered INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

@@ -4,6 +4,7 @@ import { due, sendAlerts } from "./flight/alerts.ts";
 import { purge } from "./flight/count.ts";
 import { handleFlight, type FlightEnv } from "./flight/router.ts";
 import { checkForUpdate } from "./flight/updates.ts";
+import { watch } from "./flight/watch.ts";
 import { guardSetup, type SetupEnv } from "./setup.ts";
 
 export { EmDashRoom, EmDashRoomSite, PluginBridge } from "@emdash-cms/cloudflare/worker";
@@ -27,10 +28,13 @@ export default class extends EmDashWorker {
 	}
 
 	scheduled(controller: ScheduledController): void | Promise<void> {
-		// The trigger runs every minute, for EmDash. Used tokens are cleared once an hour, and a newer version is looked for once a day.
+		// The trigger runs every minute, for EmDash. Used tokens are cleared and the ads checked once an hour, and a newer version is looked for once a day.
 		const { FLIGHT_DB: db } = this.env as FlightEnv;
 		const time = new Date(controller.scheduledTime);
-		if (time.getUTCMinutes() === 0) this.ctx.waitUntil(purge(db, Math.floor(controller.scheduledTime / 1000)));
+		if (time.getUTCMinutes() === 0) {
+			this.ctx.waitUntil(purge(db, Math.floor(controller.scheduledTime / 1000)));
+			this.ctx.waitUntil(watch(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The hourly check failed:", error)));
+		}
 		if (time.getUTCHours() === 9 && time.getUTCMinutes() === 30) {
 			this.ctx.waitUntil(checkForUpdate(db).catch((error) => console.warn("Couldn't look for a newer version.", error)));
 		}

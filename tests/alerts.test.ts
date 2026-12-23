@@ -7,6 +7,8 @@ import { test } from "node:test";
 import { alertError, alerting, due, type Mailer, sendAlerts } from "../src/flight/alerts.ts";
 import { ask } from "../src/flight/requests.ts";
 import { load } from "../src/flight/store.ts";
+import { renew } from "../src/flight/billing.ts";
+import { watch } from "../src/flight/watch.ts";
 import { add, d1, NOW, setUp } from "./helpers.ts";
 
 async function office() {
@@ -118,4 +120,71 @@ test("without a mail service alerts wait, and old ones aren't sent when there is
 		sent.map((one) => one.subject),
 		["New"],
 	);
+});
+
+test("an ad that stops is one email, and one more when it runs again", async () => {
+	const { db, sqlite, creative, site, order, placement, flight, sent, send } = await office();
+	const asked = (day: string) => sqlite.prepare("INSERT INTO requests (placement_id, day, requests, filled) VALUES (?, ?, 5, 5)").run(placement, day);
+	asked("2027-01-10");
+	const check = async (now = NOW) => {
+		await watch(db, now);
+		await watch(db, now);
+		await send(now);
+		return sent.splice(0).map((one) => [one.subject, one.text]);
+	};
+	assert.deepEqual(await check(), []);
+	const causes: [() => Promise<unknown>, () => Promise<unknown>, RegExp][] = [
+		[
+			() => add(db, "creatives", { url: "nowhere" }, creative),
+			() => add(db, "creatives", { url: "https://northwind.example/" }, creative),
+			/link isn’t a full/,
+		],
+		[() => add(db, "sites", { enabled: false }, site), () => add(db, "sites", { enabled: true }, site), /site is turned off/],
+		[() => add(db, "placements", { enabled: false }, placement), () => add(db, "placements", { enabled: true }, placement), /placement is turned off/],
+	];
+	for (const [stop, fix, why] of causes) {
+		await stop();
+		const [told, ...more] = await check();
+		assert.equal(told[0], "Northwind’s ad isn’t running");
+		assert.match(told[1], why);
+		assert.equal(more.length, 0);
+		await fix();
+		assert.deepEqual(
+			(await check()).map(([subject]) => subject),
+			["Fixed: Northwind’s ad isn’t running"],
+		);
+	}
+	// Turned off on purpose, or paused, it isn't one that should run.
+	await add(db, "sites", { enabled: false }, site);
+	await check();
+	await add(db, "orders", { status: "paused" }, order);
+	assert.deepEqual(await check(), []);
+	await add(db, "orders", { status: "authorized" }, order);
+	await add(db, "sites", { enabled: true }, site);
+	await add(db, "flights", { enabled: false }, flight);
+	assert.deepEqual(await check(), []);
+});
+
+test("a website that stops asking is told, and so is an order that ends soon, once", async () => {
+	const { db, sqlite, order, placement, sent, send } = await office();
+	const asked = (day: string) => sqlite.prepare("INSERT INTO requests (placement_id, day, requests, filled) VALUES (?, ?, 5, 5)").run(placement, day);
+	const check = async (days: number) => {
+		await watch(db, NOW + days * 86400);
+		await send(NOW + days * 86400);
+		return sent.splice(0).map((one) => one.subject);
+	};
+	asked("2027-01-10");
+	assert.deepEqual(await check(1), [], "yesterday counts");
+	assert.deepEqual(await check(2), ["No page asks for ads in Top on Shop"]);
+	assert.deepEqual(await check(3), []);
+	asked("2027-01-14");
+	assert.deepEqual(await check(4), ["Fixed: No page asks for ads in Top on Shop"]);
+	for (const day of ["2027-01-17", "2027-01-18"]) asked(day);
+	assert.deepEqual(await check(7), ["Northwind’s order ends on 2027-01-31"]);
+	assert.deepEqual(await check(8), []);
+	await add(db, "orders", { ends: "2027-02-01" }, order);
+	assert.deepEqual(await check(8), ["Northwind’s order ends on 2027-02-01"], "a new last day is news");
+	await renew(db, order, { starts: "2027-02-02" }, { name: "x", via: "screen" }, NOW);
+	await add(db, "orders", { ends: "2027-01-31" }, order);
+	assert.deepEqual(await check(8), [], "it is renewed already");
 });

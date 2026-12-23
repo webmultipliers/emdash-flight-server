@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.8.5
+
+- **Deploys work again after a change in Cloudflare's dashboard.** Adding the setup code there made Cloudflare refuse the next deploy, with "Aborting the upload operation because of conflicts". The deploy command now has `--force`, which keeps your databases, storage and secrets.
+- After updating: in Cloudflare, open the Worker's Settings, Build, and set the deploy command to `npx cf deploy --prebuilt --force`. An update can't change it for you.
+
 ## 0.8.4
 
 - **The setup page says when the setup code is too short**, instead of asking for one as if there were none. The page and the README also say to add it as a runtime secret, not a build secret, and to press Deploy.

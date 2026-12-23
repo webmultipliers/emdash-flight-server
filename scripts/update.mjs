@@ -70,7 +70,7 @@ export function prepare({ source = `https://github.com/${UPSTREAM}.git`, keepWor
 	}
 
 	const branch = `flight-update-v${latest}`;
-	const commit = git("commit-tree", tree, "-p", "HEAD", "-m", `Update FreeWP Flight from ${current} to ${latest}`);
+	const commit = git("commit-tree", tree, "-p", "HEAD", "-m", `Update EmDash Flight Server from ${current} to ${latest}`);
 	return { current, latest, branch, commit, conflicts, workflows, notes: notesBetween(git("show", `${next}:CHANGELOG.md`), current, latest) };
 }
 
@@ -92,7 +92,7 @@ const list = (files) => files.map((file) => `- \`${file}\``).join("\n");
 export function describe({ current, latest, conflicts, workflows, notes }) {
 	const release = `https://github.com/${UPSTREAM}/blob/v${latest}`;
 	return [
-		`This brings FreeWP Flight from ${current} to ${latest}, merged with your own changes. Your server stays as it is until you merge.`,
+		`This brings EmDash Flight Server from ${current} to ${latest}, merged with your own changes. Your server stays as it is until you merge.`,
 		conflicts.length > 0 &&
 			`**Needs a decision from you first.** You and the new version changed the same lines, or one of you deleted a file the other changed. Open these files on this branch, keep what you want and remove the \`<<<<<<<\`, \`=======\` and \`>>>>>>>\` lines:\n\n${list(conflicts)}`,
 		workflows.length > 0 &&
@@ -109,7 +109,7 @@ export async function propose(update, { repository, token, onto, api = "https://
 	const call = async (method, path, body) => {
 		const response = await fetch(`${api}/repos/${repository}${path}`, {
 			method,
-			headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "freewp-flight-update" },
+			headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "emdash-flight-server-update" },
 			body: body && JSON.stringify(body),
 		});
 		const text = await response.text();
@@ -122,7 +122,7 @@ export async function propose(update, { repository, token, onto, api = "https://
 	};
 
 	const { branch, latest, conflicts } = update;
-	const title = `Update FreeWP Flight to ${latest}`;
+	const title = `Update EmDash Flight Server to ${latest}`;
 	// Closed counts too: an owner who said no isn't asked again about the same version.
 	const [before] = await must("GET", `/pulls?state=all&head=${repository.split("/")[0]}:${branch}`);
 	if (before) return { url: before.html_url, isNew: false };

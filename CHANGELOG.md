@@ -2,6 +2,12 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.8.3
+
+- **FreeWP Flight is now EmDash Flight Server**: at the top of the admin, on the public page, as the sender of emails and in the documents. In the admin's menu and in the text, "Flight" is still its short name.
+- The daily update opens its pull request as "Update EmDash Flight Server to" the new version.
+- After updating: nothing to do. Your script tag, the tools' names, your Worker, its address and its databases stay as they are. When you merge, keep the `name` your own `cloudflare.config.ts` has: another name deploys to a new, empty Worker. If the site title under Settings still says FreeWP Flight, change it there.
+
 ## 0.8.2
 
 - The template's repository on GitHub is now called [emdash-flight-server](https://github.com/webmultipliers/emdash-flight-server). The old address leads to it.

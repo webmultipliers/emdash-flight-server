@@ -1,4 +1,4 @@
-# FreeWP Flight
+# EmDash Flight Server
 
 An ad server for any website. It keeps sponsors, creatives, orders and flights, decides what fills each sponsored placement one request at a time, and counts what was served, seen and clicked, without cookies.
 

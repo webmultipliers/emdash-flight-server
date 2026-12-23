@@ -1,6 +1,6 @@
 # Updating
 
-Your copy of FreeWP Flight is yours: nothing changes on it until you merge. When there is a newer version, the Overview says so, with a link to what changed.
+Your copy of EmDash Flight Server is yours: nothing changes on it until you merge. When there is a newer version, the Overview says so, with a link to what changed.
 
 ## Getting an update
 

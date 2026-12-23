@@ -1,0 +1,292 @@
+/**
+ * The people who aren't administrators: the job each has, and on which sites.
+ * EmDash signs them in and Flight decides what they see and change. Someone
+ * without a job sees nothing. What isn't named here takes an administrator.
+ */
+
+import type { ActionElement, Block, BlockInteraction } from "@emdash-cms/blocks/server";
+
+import { ADMINISTRATOR } from "./alerts.ts";
+import { type Listed, load, naming } from "./load.ts";
+import { ready } from "./schema.ts";
+import { beyond, isShared, listOf } from "./scope.ts";
+import type { View } from "./screens.ts";
+import { type Actor, Problem, type Values } from "./store.ts";
+
+/** Each job includes the ones before it. */
+export const JOBS = { read: "Read only", sell: "Sell and book", manage: "Sell, book and manage placements" } as const;
+export type Job = keyof typeof JOBS;
+const isJob = (value: unknown): value is Job => typeof value === "string" && Object.hasOwn(JOBS, value);
+
+/** Who is asking. Without a job, an administrator. Without sites, all of them. */
+export interface Person {
+	job?: Job;
+	sites?: number[];
+}
+
+/** Someone who can sign in, on the People screen. */
+export interface Someone extends Person {
+	id: string;
+	name: string;
+	email: string;
+	administrator: boolean;
+}
+
+const RANK: Job[] = ["read", "sell", "manage"];
+/** The least that each press or form takes. */
+const TAKES: Record<string, Job> = {
+	...{ go: "read", find: "read", report: "read", test: "read" },
+	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", pause: "sell", resume: "sell", "link-new": "sell", "link-off": "sell" },
+	...{ answer: "sell", letter: "sell", "letter-skip": "sell", ads: "sell", preview: "sell", "preview-off": "sell", change: "sell", "change-use": "sell" },
+	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell" },
+	...{ plan: "manage", pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
+};
+/** The least that a change to each kind of record takes. A site is an administrator's. */
+const CHANGES: Partial<Record<Listed, Job>> = {
+	...{ sponsors: "sell", creatives: "sell", orders: "sell", flights: "sell", mentions: "sell", requests: "sell", letters: "sell" },
+	...{ placements: "manage", packages: "manage", newsletters: "manage", issues: "manage" },
+};
+/** The screens about the server itself. */
+const SERVER: View[] = ["backup", "claude", "staff"];
+
+const enough = (job: Job, least: Job | undefined): boolean => least !== undefined && RANK.indexOf(job) >= RANK.indexOf(least);
+export const canSee = ({ job }: Person, view: View): boolean => job === undefined || !SERVER.includes(view);
+
+/** A press or a form: what it does, and the record it is about, if there is one. */
+interface Asked {
+	verb: string;
+	table?: Listed;
+	id?: number;
+	/** Whether it needs no record: a new one, or the several that a form ticks. */
+	added?: boolean;
+}
+
+/** What a button or a form does. A form names its record in its action, and a button in its value. */
+function read(action: string, value?: unknown): Asked {
+	const [verb, table, which] = action.split(":");
+	const about = (value ?? {}) as { view?: Listed; id?: unknown };
+	const id = (some: unknown) => (Number.isInteger(Number(some)) && Number(some) > 0 ? Number(some) : undefined);
+	switch (verb) {
+		case "save":
+			return { verb, table: table as Listed, id: id(which), added: which === "new" };
+		// What each of these changes doesn't depend on what the action says it does.
+		case "ads":
+			return { verb, table: "flights", id: id(which) };
+		case "plan":
+			return { verb, table: "newsletters", id: id(which) };
+		case "payment":
+		case "renew":
+			return { verb, table: "orders", id: id(which) };
+		case "answer":
+			return { verb, table: "requests", id: id(which), added: table === "several" };
+		case "letter":
+			return { verb, table: "letters", id: id(which) };
+		case "preview":
+			return { verb, table: "creatives", id: id(table) };
+		case "pick":
+			return { verb, table: "placements", id: id(table) };
+		case "archive":
+		case "bring-back":
+		case "delete":
+			return { verb, table: about.view, id: id(about.id) };
+		case "pause":
+		case "resume":
+			return { verb, table: "orders", id: id(value) };
+		case "link-new":
+		case "link-off":
+		case "payment-off":
+			return { verb, table: "orders", id: id(about.id) };
+		case "letter-skip":
+			return { verb, table: "letters", id: id(value) };
+		case "preview-off":
+			return { verb, table: "creatives", id: id(value) };
+		case "pick-use":
+			return { verb, table: "placements", id: id(about.id) };
+		case "pick-drop":
+			return { verb, table: "placements", id: id(value) };
+		default:
+			return { verb };
+	}
+}
+
+/** Whether a job takes this, whatever the record. */
+function may({ job }: Person, action: string, value?: unknown): boolean {
+	if (job === undefined) return true;
+	const { verb, table } = read(action, value);
+	if (!enough(job, TAKES[verb])) return false;
+	if (verb === "go") {
+		const { view, id } = (value ?? {}) as { view?: View; id?: unknown };
+		return !SERVER.includes(view as View) && (id !== "new" || enough(job, CHANGES[view as Listed]));
+	}
+	return table === undefined || enough(job, CHANGES[table]);
+}
+
+/** Who is asking, or a refusal when nobody gave them a job. */
+export async function whoIs(db: D1Database, user: { id: string; role: number } | undefined): Promise<Person | null> {
+	if (!user) return null;
+	if (user.role >= ADMINISTRATOR) return {};
+	await ready(db);
+	const found = await db.prepare("SELECT job, sites FROM staff WHERE person = ?").bind(user.id).first<{ job: string; sites: string }>();
+	if (!found || !isJob(found.job)) return null;
+	if (found.sites === "") return { job: found.job };
+	const sites = found.sites.split(",").map(Number);
+	// Where there is no other site, everything is theirs, also what isn't used yet.
+	const other = await db.prepare(`SELECT 1 FROM sites WHERE id NOT IN ${listOf(sites)}`).first();
+	return { job: found.job, ...(other && { sites }) };
+}
+
+const NOT_YOURS = "Your job here doesn’t include that. Ask an administrator.";
+
+/** Whether a record is also used on a site this person doesn't work on. */
+export async function reaches(db: D1Database, { sites }: Person, table: string | undefined, id: number): Promise<boolean> {
+	if (!sites || !table || !isShared(table)) return false;
+	return (
+		(await db
+			.prepare(`SELECT 1 FROM ${table} WHERE id = ? AND id IN (${beyond(table, sites)})`)
+			.bind(id)
+			.first()) !== null
+	);
+}
+
+/** Refuse what someone's job or sites don't include, before anything is done. What a form names is checked where it is saved. */
+export async function permit(db: D1Database, person: Person, interaction: BlockInteraction, now: number): Promise<void> {
+	if (person.job === undefined || interaction.type === "page_load") return;
+	const { action_id: action } = interaction;
+	const value = interaction.type === "block_action" ? interaction.value : undefined;
+	if (!may(person, action, value)) throw new Problem(NOT_YOURS);
+	if (!person.sites || ["go", "find", "report", "test"].includes(action.split(":")[0])) return;
+
+	const asked = read(action, value);
+	const about: [Listed, number][] = asked.table && asked.id ? [[asked.table, asked.id]] : [];
+	if (asked.table && !asked.id && !asked.added) throw new Problem("That is gone.");
+	if (asked.verb === "answer" && asked.added && interaction.type === "form_submit")
+		for (const id of Array.isArray(interaction.values.requests) ? interaction.values.requests : []) about.push(["requests", Number(id)]);
+	if (asked.verb === "change" || asked.verb === "change-use") {
+		const id = asked.verb === "change" ? Number(action.split(":")[2]) : Number((value as { change?: unknown } | undefined)?.change);
+		const change = await db.prepare("SELECT creative_id FROM ad_answers WHERE id = ?").bind(id).first<{ creative_id: number }>();
+		if (!change) throw new Problem("That change is gone.");
+		about.push(["creatives", change.creative_id]);
+	}
+	const named = interaction.type === "form_submit" ? naming(interaction.values) : {};
+	const all = await load(db, {
+		now,
+		sites: person.sites,
+		ids: Object.fromEntries(about.map(([table]) => [table, about.filter((one) => one[0] === table).map((one) => one[1])])),
+	});
+	for (const [table, id] of about) {
+		if (!(all[table] as { id: number }[]).some((one) => one.id === id)) throw new Problem("That is gone, or belongs to a site you don’t work on.");
+		if (await reaches(db, person, table, id)) throw new Problem("It is also used on a site you don’t work on. Ask an administrator to change it.");
+	}
+	// Turns and later ads are read from the flight's own form, which names its new ad elsewhere.
+	if (asked.verb === "ads" && interaction.type === "form_submit" && Number(interaction.values.add) > 0) named.creatives = [Number(interaction.values.add)];
+	const seen = await load(db, { now, sites: person.sites, ids: named });
+	for (const [table, ids] of Object.entries(named) as [Listed, number[]][])
+		if (ids.some((id) => !(seen[table] as { id: number }[]).some((one) => one.id === id)))
+			throw new Problem("Something in this form is gone, or belongs to a site you don’t work on.");
+}
+
+/** A form as words, for someone who can't change what it holds. */
+function said(form: Extract<Block, { type: "form" }>): Block {
+	const words = (field: (typeof form.fields)[number]): string => {
+		const { initial_value: value } = field as { initial_value?: unknown };
+		const names = new Map("options" in field ? (field.options as { value: string; label: string }[]).map((one) => [one.value, one.label]) : []);
+		if (typeof value === "boolean") return value ? "Yes" : "No";
+		return (Array.isArray(value) ? value : [value ?? ""]).map((one) => names.get(String(one)) ?? String(one)).join(", ");
+	};
+	return { type: "fields", fields: form.fields.map((field) => ({ label: field.label, value: words(field) })).filter((one) => one.value !== "") };
+}
+
+/**
+ * A screen without what this person can't do. A record's own form becomes its
+ * words. What is left out here is refused by permit() as well.
+ *
+ * @param closed Whether the record is also used where they don't work.
+ */
+export function fitting(blocks: Block[], person: Person, closed: boolean): Block[] {
+	const fits = (one: ActionElement): boolean =>
+		!("action_id" in one) ||
+		(may(person, one.action_id as string, "value" in one ? one.value : undefined) && !(closed && !(one.action_id as string).startsWith("go:")));
+	const some = (list: Block[]): Block[] =>
+		list.flatMap((block): Block[] => {
+			switch (block.type) {
+				case "form": {
+					const { action_id: action } = block.submit;
+					const looks = ["find", "report", "test"].includes(action.split(":")[0]);
+					if (looks || (may(person, action) && !closed)) return [block];
+					return /^save:\w+:\d+$/.test(action) ? [said(block)] : [];
+				}
+				case "actions": {
+					const elements = block.elements.filter(fits);
+					return elements.length > 0 ? [{ ...block, elements }] : [];
+				}
+				case "section":
+					return [block.accessory && !fits(block.accessory) ? { ...block, accessory: undefined } : block];
+				case "empty":
+					return [{ ...block, ...(block.actions && { actions: block.actions.filter(fits) }) }];
+				case "accordion": {
+					const inside = some(block.blocks);
+					return inside.some((one) => one.type !== "context") ? [{ ...block, blocks: inside }] : [];
+				}
+				case "columns":
+					return [{ ...block, columns: block.columns.map(some) }];
+				case "tab":
+					return [{ ...block, panels: block.panels.map((panel) => ({ ...panel, blocks: some(panel.blocks) })) }];
+				default:
+					return [block];
+			}
+		});
+	return some(blocks);
+}
+
+/** Everyone who can sign in, administrators first. */
+export async function people(db: D1Database, users: D1Database): Promise<Someone[]> {
+	await ready(db);
+	const [{ results: all }, { results: staff }] = await Promise.all([
+		users
+			.prepare("SELECT id, name, email, role FROM users WHERE disabled = 0 ORDER BY role DESC, email LIMIT 200")
+			.all<{ id: string; name: string | null; email: string; role: number }>(),
+		db.prepare("SELECT person, job, sites FROM staff").all<{ person: string; job: string; sites: string }>(),
+	]);
+	return all.map(({ id, name, email, role }) => {
+		const has = staff.find((one) => one.person === id);
+		return {
+			...{ id, name: name ?? "", email, administrator: role >= ADMINISTRATOR },
+			...(has && isJob(has.job) && { job: has.job, ...(has.sites !== "" && { sites: has.sites.split(",").map(Number) }) }),
+		};
+	});
+}
+
+/** Give someone a job, or take it away. The log keeps who did. */
+export async function setJob(db: D1Database, users: D1Database, id: string, values: Values, actor: Actor, now: number): Promise<string> {
+	const someone = (await people(db, users)).find((one) => one.id === id);
+	if (!someone) throw new Problem("That person is gone.");
+	if (someone.administrator) throw new Problem("An administrator can do everything. Change their role under Users first.");
+	const { sites } = await load(db, { now });
+	const asked = (Array.isArray(values.sites) ? values.sites : []).map(Number);
+	// With a single site the form doesn't ask.
+	const chosen = sites.length === 1 ? sites : sites.filter((one) => asked.includes(one.id));
+	const { job } = values;
+	if (job !== "" && !isJob(job)) throw new Problem("Choose what they can do.");
+	// With none ticked they would see every site, so that has to be said.
+	const every = values.all === true;
+	if (job !== "" && !every && chosen.length === 0) throw new Problem(sites.length === 0 ? "Add a site first." : "Choose their sites, or turn on every site.");
+	const where = every ? "every site" : chosen.map((one) => one.name).join(", ");
+	await db.batch([
+		job === ""
+			? db.prepare("DELETE FROM staff WHERE person = ?").bind(id)
+			: db
+					.prepare("INSERT INTO staff (person, job, sites) VALUES (?1, ?2, ?3) ON CONFLICT (person) DO UPDATE SET job = excluded.job, sites = excluded.sites")
+					.bind(id, job, every ? "" : chosen.map((one) => one.id).join(",")),
+		db
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'staff', 0, ?)")
+			.bind(now, actor.name, actor.via, job === "" ? `${someone.email} has no access any more` : `${someone.email}: ${JOBS[job as Job]}, ${where}`),
+	]);
+	return job === "" ? "They no longer see anything here." : "Saved. It works from their next click.";
+}
+
+/** The latest changes to who can do what. */
+export async function jobLog(db: D1Database): Promise<{ at: number; actor: string; what: string }[]> {
+	return (
+		await db.prepare("SELECT at, actor, what FROM changes WHERE record = 'staff' ORDER BY id DESC LIMIT 10").all<{ at: number; actor: string; what: string }>()
+	).results;
+}

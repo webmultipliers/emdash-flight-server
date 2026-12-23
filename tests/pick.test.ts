@@ -65,7 +65,8 @@ test("the admin makes the link for the placement's own site, shows the spot, and
 	const route = createPlugin().routes?.admin as unknown as {
 		handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string; message: string } }>;
 	};
-	const send = (input: object) => route.handler({ input, user: { email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+	const send = (input: object) =>
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
 	const make = (page: string) => send({ type: "form_submit", action_id: `pick:${placement}`, values: { page } });
 
 	assert.equal((await make("https://elsewhere.example/")).toast?.type, "error");

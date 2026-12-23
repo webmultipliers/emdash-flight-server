@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.24.0
+
+- **Let someone sell without giving them the server.** The new **People** screen gives each person who signs in one of three jobs: read only, sell and book, or sell, book and manage placements. Each is for every site or for the ones you choose. Sites, the script, backups, Claude's access and People stay with administrators.
+- Someone who works on some sites sees nothing of the others: no sponsor, order, price or number. What is used on two sites they see only their part of, and an administrator changes it.
+- To add someone, invite them under Users as a Contributor, then choose their job under People. Until then they see nothing.
+- The People screen keeps who changed a job, and when. Jobs aren't in a backup, because a new server has new people.
+- Claude and other MCP clients still take an administrator. An ad costs what it did.
+- Nothing changes for administrators. Anyone you had already invited in another role can now open Flight, and is told to ask you for a job.
+
 ## 0.23.0
 
 - **No more limit of 1,000 records.** Lists come in pages of 50, with a search by name or number, and a screen reads only what it shows. Tested with 10,000 of each kind of record.

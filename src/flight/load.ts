@@ -7,6 +7,7 @@
 import { ADS_OF, adsOf, HOLDS, readMore } from "./ads.ts";
 import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
+import { listOf, within } from "./scope.ts";
 import type { Letter } from "./sending.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import type { Creative, Flight, Issue, Mention, Newsletter, Order, Package, Placement, Records, Sponsor, SponsorRequest, Table } from "./store.ts";
@@ -46,6 +47,8 @@ export interface Asking {
 export interface Want {
 	/** When, in seconds. */
 	now: number;
+	/** Only what has to do with these sites, whatever else is asked for. Without them, everything. */
+	sites?: number[];
 	/** What runs, is planned or was over a short while ago, and what waits for the operator. */
 	current?: boolean;
 	/** Orders that were billed and aren't paid. */
@@ -109,6 +112,9 @@ const READ: Record<Many, (which: string) => string> = {
 	letters: (which) => `SELECT id, kind, order_id, request_id, site_id, at, address, subject, text, status, next, error, sent FROM letters ${which}`,
 };
 const TABLE = (table: Listed): string => (table === "requests" ? "sponsor_requests" : table);
+/** How a kind is read, given which ones: of these sites only, if there are any. */
+const only = (table: Many, which: string, sites?: number[]): string =>
+	sites ? `SELECT * FROM (${READ[table](which)}) WHERE id IN (${within(table, sites)})` : READ[table](which);
 /** What can be put away. */
 export const ARCHIVED: Listed[] = ["sponsors", "creatives", "orders"];
 
@@ -155,7 +161,12 @@ const OWNED: Partial<Record<Listed, string>> = {
 };
 
 /** One page of a list: its IDs, and how many there are. */
-async function listed(db: D1Database, { table, page = 1, search = "", archived = false, sponsor = 0, size = PAGE }: Asking, day: string): Promise<Part> {
+async function listed(
+	db: D1Database,
+	{ table, page = 1, search = "", archived = false, sponsor = 0, size = PAGE }: Asking,
+	day: string,
+	sites?: number[],
+): Promise<Part> {
 	const { search: columns, by } = LISTS[table];
 	const words = search.trim();
 	const like = `%${words.replace(/[\\%_]/g, "\\$&")}%`;
@@ -168,6 +179,7 @@ async function listed(db: D1Database, { table, page = 1, search = "", archived =
 		`(?4 = 0 OR ${OWNED[table] ?? "0"} = ?4)`,
 		...(puts ? ["archived = ?5"] : ["?5 = ?5"]),
 		...(table === "letters" ? ["status <> 'skipped'"] : []),
+		...(sites ? [`id IN (${within(table, sites)})`] : []),
 	].join(" AND ");
 	const from = `FROM ${TABLE(table)} x WHERE ${which}`;
 	const at = Math.max(1, Math.trunc(page) || 1);
@@ -175,7 +187,11 @@ async function listed(db: D1Database, { table, page = 1, search = "", archived =
 	const [ids, many, some] = await db.batch([
 		db.prepare(`SELECT id ${from} ORDER BY ${by} LIMIT ?6 OFFSET ?7`).bind(...values, size, (at - 1) * size),
 		db.prepare(`SELECT COUNT(*) AS many ${from}`).bind(...values),
-		db.prepare(puts ? `SELECT EXISTS (SELECT 1 FROM ${TABLE(table)} WHERE archived = 1) AS put` : "SELECT 0 AS put"),
+		db.prepare(
+			puts
+				? `SELECT EXISTS (SELECT 1 FROM ${TABLE(table)} WHERE archived = 1${sites ? ` AND id IN (${within(table, sites)})` : ""}) AS put`
+				: "SELECT 0 AS put",
+		),
 	]);
 	return {
 		...{ table, page: at, search: words, archived },
@@ -249,7 +265,7 @@ const ROWS: Partial<Record<Listed, [Many, string][]>> = {
 function first(db: D1Database, want: Want, part: Part | undefined, today: string): Reads {
 	const reads: Reads = [];
 	const add = (table: Many, which: string, ...values: unknown[]) => {
-		reads.push([table, db.prepare(READ[table](which)).bind(...values)]);
+		reads.push([table, db.prepare(only(table, which, want.sites)).bind(...values)]);
 	};
 	const some = (table: Listed, ids: number[] | undefined, others: [Many, string][] = []) => {
 		if (!ids?.length) return;
@@ -282,7 +298,10 @@ function first(db: D1Database, want: Want, part: Part | undefined, today: string
 	if (placed.length > 0) add("flights", `WHERE f.placement_id ${IN("?2")} AND ${BOOKED}`, addDays(today, -1), json(placed));
 	if (want.whole?.sites)
 		add("flights", `WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id ${IN("?2")}) AND ${BOOKED}`, addDays(today, -1), json(want.whole.sites));
-	for (const table of want.choices ?? []) add(table, `${ARCHIVED.includes(table) ? "WHERE archived = 0 " : ""}ORDER BY id DESC LIMIT ${CHOICES}`);
+	for (const table of want.choices ?? []) {
+		const which = [...(ARCHIVED.includes(table) ? ["archived = 0"] : []), ...(want.sites ? [`id IN (${within(table, want.sites)})`] : [])];
+		add(table, `${which.length > 0 ? `WHERE ${which.join(" AND ")} ` : ""}ORDER BY id DESC LIMIT ${CHOICES}`);
+	}
 	if (want.during) {
 		const { from, to, sponsor } = want.during;
 		add("orders", "WHERE starts <= ?1 AND (ends = '' OR ends >= ?2) AND (?3 = 0 OR sponsor_id = ?3)", to, from, sponsor);
@@ -325,24 +344,26 @@ const byName = (a: { name: string }, b: { name: string }) => (a.name < b.name ? 
 export async function load(db: D1Database, want: Want): Promise<Records> {
 	await ready(db);
 	const today = new Date(want.now * 1000).toISOString().slice(0, 10);
-	const part = want.list ? await listed(db, want.list, today) : undefined;
+	const part = want.list ? await listed(db, want.list, today, want.sites) : undefined;
 	const found = Object.fromEntries(MANY.map((table) => [table, new Map()])) as unknown as Found;
 	const keep = (reads: Reads, results: D1Result[]) =>
 		reads.forEach(([table], at) => {
 			for (const one of results[at].results as { id: number }[]) (found[table] as Map<number, { id: number }>).set(one.id, one);
 		});
 
+	const of = (column: string) => (want.sites ? `${column} IN ${listOf(want.sites)}` : "1 = 1");
+	const having = (table: Many, column = "id") => (want.sites ? `${column} IN (${within(table, want.sites)})` : "1 = 1");
 	const reads = first(db, want, part, today);
 	const [sites, placements, packages, newsletters, refused, proposed, facts, ...seeds] = await db.batch([
-		db.prepare("SELECT * FROM sites ORDER BY name"),
-		db.prepare("SELECT * FROM placements ORDER BY site_id, name"),
-		db.prepare("SELECT * FROM packages ORDER BY site_id, id"),
-		db.prepare("SELECT * FROM newsletters ORDER BY name"),
-		db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
-		db.prepare("SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' ORDER BY id"),
-		db.prepare(`SELECT (SELECT COALESCE(MAX(id), 0) FROM changes) AS version, EXISTS (SELECT 1 FROM sponsors) AS sponsors, EXISTS (SELECT 1 FROM creatives) AS creatives,
-			(SELECT COUNT(*) FROM (SELECT 1 FROM orders LIMIT 2)) AS orders, EXISTS (SELECT 1 FROM flights) AS flights, EXISTS (SELECT 1 FROM sponsor_requests) AS requests,
-			EXISTS (SELECT 1 FROM totals WHERE served > 0) AS served`),
+		db.prepare(`SELECT * FROM sites WHERE ${of("id")} ORDER BY name`),
+		db.prepare(`SELECT * FROM placements WHERE ${of("site_id")} ORDER BY site_id, name`),
+		db.prepare(`SELECT * FROM packages WHERE ${of("site_id")} ORDER BY site_id, id`),
+		db.prepare(`SELECT * FROM newsletters WHERE ${of("site_id")} ORDER BY name`),
+		db.prepare(`SELECT reason, SUM(refused) AS refused FROM refused WHERE ${of("site_id")} GROUP BY reason ORDER BY refused DESC`),
+		db.prepare(`SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' AND ${having("creatives", "creative_id")} ORDER BY id`),
+		db.prepare(`SELECT (SELECT COALESCE(MAX(id), 0) FROM changes) AS version, EXISTS (SELECT 1 FROM sponsors WHERE ${having("sponsors")}) AS sponsors, EXISTS (SELECT 1 FROM creatives WHERE ${having("creatives")}) AS creatives,
+			(SELECT COUNT(*) FROM (SELECT 1 FROM orders WHERE ${having("orders")} LIMIT 2)) AS orders, EXISTS (SELECT 1 FROM flights WHERE ${having("flights")}) AS flights, EXISTS (SELECT 1 FROM sponsor_requests WHERE ${of("site_id")}) AS requests,
+			EXISTS (SELECT 1 FROM totals WHERE served > 0 AND ${of("site_id")}) AS served`),
 		...reads.map(([, statement]) => statement),
 	]);
 	keep(reads, seeds);
@@ -350,7 +371,10 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 	if (want.beside && found.flights.size > 0) {
 		const which = `WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id IN (SELECT site_id FROM placements WHERE id ${IN("?2")})) AND ${BOOKED}`;
 		const beside: Reads = [
-			["flights", db.prepare(counted(which)).bind(addDays(today, -1), json(new Set([...found.flights.values()].map((one) => one.placement_id))))],
+			[
+				"flights",
+				db.prepare(only("flights", which, want.sites)).bind(addDays(today, -1), json(new Set([...found.flights.values()].map((one) => one.placement_id)))),
+			],
 		];
 		keep(beside, await db.batch(beside.map(([, statement]) => statement)));
 	}
@@ -362,7 +386,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 		for (const [table, ids] of Object.entries(namedBy(found)) as [Many, Set<number>][]) {
 			const left = [...ids].filter((id) => !found[table].has(id) && !asked.get(table)?.has(id));
 			for (const id of left) asked.get(table)?.add(id);
-			if (left.length > 0) missing.push([table, db.prepare(READ[table](BY_ID(table))).bind(json(left))]);
+			if (left.length > 0) missing.push([table, db.prepare(only(table, BY_ID(table), want.sites)).bind(json(left))]);
 		}
 		if (missing.length === 0) break;
 		keep(missing, await db.batch(missing.map(([, statement]) => statement)));

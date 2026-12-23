@@ -55,7 +55,8 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 	const route = createPlugin().routes?.admin as unknown as {
 		handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string; message: string } }>;
 	};
-	const send = (input: object) => route.handler({ input, user: { email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+	const send = (input: object) =>
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
 	const visit = async (view: string, id?: number, given?: object) =>
 		JSON.stringify((await send({ type: "block_action", action_id: `go:${view}`, value: { view, id, given } })).blocks);
 
@@ -84,6 +85,12 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 	}
 	const now = await load(db, { now: REAL, current: true });
 	assert.equal(now.orders.length, LIVE);
+	for (const view of RECORDS) {
+		const began = performance.now();
+		const theirs = await load(db, { ...wantOf({ view }, REAL), sites: [1] });
+		assert.equal(theirs.part?.total, MANY, `${view}, for someone of one site`);
+		assert.ok(performance.now() - began < 1500, `${view} took ${performance.now() - began} ms for someone of one site`);
+	}
 
 	await save(db, "sponsors", old, { website: "https://changed.example/" }, ACTOR, REAL);
 	const { id } = await book(db, { creative_id: String(old), kind: "paid", share: 1, starts: TODAY, placements: ["3"] }, ACTOR, REAL);

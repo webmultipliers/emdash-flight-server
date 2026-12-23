@@ -14,7 +14,8 @@ This repository's own code, in particular what answers people who aren't signed 
 
 - the setup code (`src/setup.ts`), which must keep a new installation closed to anyone without it;
 - the public addresses (`src/flight/router.ts`): the script, `/v1/decide`, `/v1/count`, `/v1/preview`, `/v1/pick` and `/v1/image/`;
-- the link to choose an ad's spot (`src/flight/pick.ts`), which may only propose one: nothing moves until an administrator approves it;
+- the link to choose an ad's spot (`src/flight/pick.ts`), which may only propose one: nothing moves until an administrator, or someone who manages placements, approves it;
+- what someone who isn't an administrator can see and change (`src/flight/staff.ts`), above all of a site they don't work on;
 - the sponsor pages (`src/flight/sponsor.ts`, `src/flight/requests.ts`): a private page must show one request and its own order to someone with its link, and nothing a stranger types may run as code or go live by itself;
 - a decision, which must hold the winning creative and nothing about other candidates, tiers, weights, dates or money;
 - the tokens a count carries (`src/flight/tokens.ts`), which must be impossible to make up, change or count twice;

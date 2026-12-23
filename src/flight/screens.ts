@@ -31,12 +31,13 @@ import { history, library, list, record } from "./screens/records.ts";
 import { reports } from "./screens/reports.ts";
 import { requests } from "./screens/requests.ts";
 import { go } from "./screens/shared.ts";
+import { type Staff, staff } from "./screens/staff.ts";
 import { testing } from "./screens/test.ts";
 import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing, type Table } from "./store.ts";
 import type { Ran } from "./updates.ts";
 import { dayIn } from "./time.ts";
 
-export type View = "backup" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | Table;
+export type View = "backup" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | "staff" | Table;
 
 /** The pages in the admin's menu, in order. Issues and mentions aren't in it: a newsletter's and an order's screens lead to them. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
@@ -55,6 +56,7 @@ export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "sites", label: "Sites", icon: "globe" },
 	{ view: "test", label: "Test a request", icon: "search" },
 	{ view: "reports", label: "Reports", icon: "chart" },
+	{ view: "staff", label: "People", icon: "users" },
 	{ view: "backup", label: "Backup", icon: "database" },
 	{ view: "claude", label: "Claude", icon: "link" },
 ];
@@ -103,6 +105,8 @@ export interface Details {
 	asked?: SponsorRequest[];
 	/** On the Overview, until the first ad was served. */
 	guide?: Guide;
+	/** On the People screen. */
+	staff?: Staff;
 }
 
 export function screen({ view, id, given = {} }: Place, all: Records, details: Details, server: string, now: number): Block[] {
@@ -117,6 +121,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "backup") return backups(all, server, details.ran);
 	if (view === "claude") return connecting(server);
+	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);
 	if (view === "letters") return letters(id, all, details, given);
 	if (view === "requests") return requests(id, all, details, given, server, now);
 	if (view === "reports") return details.report ? reports(all, details.report, server) : [];

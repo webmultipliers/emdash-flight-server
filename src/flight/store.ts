@@ -8,6 +8,7 @@ import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
+import { isShared, within } from "./scope.ts";
 import { NEW_KEY, ready } from "./schema.ts";
 import { CEILING, COLOR, KEY, type Site } from "./sites.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
@@ -23,9 +24,14 @@ export class Outdated extends Problem {}
 export interface Actor {
 	name: string;
 	via: "screen" | "mcp" | "link";
+	/** The sites they work on. Without them, every one. */
+	sites?: number[];
 }
 
 export type Table = "sites" | "placements" | "packages" | "sponsors" | "creatives" | "orders" | "flights" | "newsletters" | "issues" | "mentions";
+
+/** Why a sponsor can't be booked by someone who can't see them. */
+export const ELSEWHERE = "A sponsor with that name belongs to a site you don’t work on. Ask an administrator to book this.";
 
 /** What one of each is called, in the change log and on the screens. */
 export const ONE: Record<Table, string> = {
@@ -972,7 +978,7 @@ const sentence = (words: string): string => words.charAt(0).toUpperCase() + word
  * @param seen The newest change there was when the form was drawn. Without it, when this save began.
  */
 export async function save(db: D1Database, table: Table, id: number | null, values: Values, actor: Actor, now: number, seen = Infinity): Promise<number> {
-	const all = await load(db, { now, ids: naming(values), ...(id !== null && { whole: { [table]: [id] } }) });
+	const all = await load(db, { now, sites: actor.sites, ids: naming(values), ...(id !== null && { whole: { [table]: [id] } }) });
 	const old = id === null ? undefined : (all[table] as { id: number; archived?: number }[]).find((one) => one.id === id);
 	if (id !== null && !old) throw new Problem(`That ${ONE[table]} is gone.`);
 	if (old?.archived) throw new Problem(`This ${ONE[table]} is archived. Bring it back first.`);
@@ -981,6 +987,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 		all,
 		old,
 	);
+	if (id === null && actor.sites && isShared(table)) row.made_for = actor.sites[0];
 	const columns = Object.keys(row);
 
 	const before =
@@ -1150,7 +1157,7 @@ export async function book(
 	also: D1PreparedStatement[] = [],
 ): Promise<{ id: number; again: boolean }> {
 	const wanted = Array.isArray(values.issues) ? values.issues.map(Number) : [];
-	const all = await load(db, { now, ids: { ...naming(values), issues: wanted } });
+	const all = await load(db, { now, sites: actor.sites, ids: { ...naming(values), issues: wanted } });
 	const name = text(values, "booking");
 	const find = (booking: string) =>
 		db.prepare("SELECT o.id FROM bookings b JOIN orders o ON o.id = b.order_id WHERE b.name = ?").bind(booking).first<{ id: number }>();
@@ -1162,6 +1169,13 @@ export async function book(
 	const owner = creative?.sponsor_id ?? (values.sponsor_id === undefined ? undefined : chosen(all.sponsors, values, "sponsor_id", "a sponsor").id);
 	const sponsor = owner === undefined ? text(values, "sponsored") : (all.sponsors.find((one) => one.id === owner)?.name ?? "");
 	if (sponsor === "") throw new Problem("The booking needs a sponsor.");
+	if (owner === undefined && actor.sites) {
+		const theirs = await db
+			.prepare(`SELECT 1 FROM sponsors WHERE name = ? AND id NOT IN (${within("sponsors", actor.sites)})`)
+			.bind(sponsor)
+			.first();
+		if (theirs) throw new Problem(ELSEWHERE);
+	}
 	const kind = text(values, "kind");
 	if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
 	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);

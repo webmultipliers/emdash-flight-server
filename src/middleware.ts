@@ -21,11 +21,14 @@ import type { FlightEnv } from "./flight/router.ts";
 import { EXPORT, RESTORE } from "./flight/screens/backup.ts";
 import { PAGES } from "./flight/screens.ts";
 import { load } from "./flight/load.ts";
+import { type Person, whoIs } from "./flight/staff.ts";
 import { Problem } from "./flight/store.ts";
 import { dayIn } from "./flight/time.ts";
 import { VERSION } from "./flight/updates.ts";
 
 const ADMIN = "/_emdash/admin";
+/** What only an administrator can open. */
+const THEIRS = ["/plugins/flight/staff", "/plugins/flight/backup", "/plugins/flight/claude"];
 
 /** The menu each person starts with. They can change their own under Settings, Sidebars. */
 const MENU = {
@@ -44,10 +47,9 @@ const OFFERS = ["/.well-known/oauth-protected-resource", "/.well-known/oauth-aut
 const SCOPES = ["mcp:tools:flight", "media:read", "media:write"];
 
 /** The file a sponsor is sent, for the Reports screen's button. */
-async function sponsorFile(url: URL): Promise<Response> {
-	const db = (env as unknown as FlightEnv).FLIGHT_DB;
+async function sponsorFile(url: URL, db: D1Database, { sites: only }: Person): Promise<Response> {
 	const now = Math.floor(Date.now() / 1000);
-	const { sites, sponsors } = await load(db, { now, ids: { sponsors: [Number(url.searchParams.get("sponsor")) || 0] } });
+	const { sites, sponsors } = await load(db, { now, sites: only, ids: { sponsors: [Number(url.searchParams.get("sponsor")) || 0] } });
 	const asked = readAsked(Object.fromEntries(url.searchParams), dayIn(now, sites[0]?.time_zone ?? "UTC"));
 	const sponsor = sponsors.find((one) => one.id === asked.sponsor);
 	if (!sponsor) return new Response("Choose a sponsor.", { status: 404 });
@@ -55,7 +57,7 @@ async function sponsorFile(url: URL): Promise<Response> {
 		.toLowerCase()
 		.replace(/[^a-z0-9]+/g, "-")
 		.replace(/^-|-$/g, "");
-	return new Response(csv(sponsor.name, await report(db, asked)), {
+	return new Response(csv(sponsor.name, await report(db, asked, only)), {
 		headers: {
 			"Content-Type": "text/csv; charset=utf-8",
 			"Content-Disposition": `attachment; filename="flight-${name || asked.sponsor}-${asked.from}-${asked.to}.csv"`,
@@ -162,10 +164,19 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 	if (!emdash || !user) return next();
 	if (path === EXPORT) return user.role >= ADMINISTRATOR ? backupFile() : new Response(null, { status: 403 });
 
-	if (path === `${ADMIN}/flight-report.csv`) return user.role >= ADMINISTRATOR ? sponsorFile(url) : new Response(null, { status: 403 });
+	if (path === `${ADMIN}/flight-report.csv`) {
+		const db = (env as unknown as FlightEnv).FLIGHT_DB;
+		const person = await whoIs(db, user);
+		return person ? sponsorFile(url, db, person) : new Response(null, { status: 403 });
+	}
 
 	try {
-		if (user.data?.adminLayout === undefined) await new UserRepository(emdash.db).setDataKey(user.id, "adminLayout", MENU);
+		if (user.data?.adminLayout === undefined)
+			await new UserRepository(emdash.db).setDataKey(
+				user.id,
+				"adminLayout",
+				user.role >= ADMINISTRATOR ? MENU : { ...MENU, nav: { ...MENU.nav, hidden: [...MENU.nav.hidden, ...THEIRS] } },
+			);
 	} catch (error) {
 		// The admin still works. The next visit tries again.
 		console.error("Setting up the menu failed", error);

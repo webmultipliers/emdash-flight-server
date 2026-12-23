@@ -43,7 +43,7 @@ export async function renew(
 ): Promise<{ id: number; again: boolean }> {
 	if (!isDay(starts)) throw new Problem("Choose the first day.");
 	if (until !== "" && !isDay(until)) throw new Problem("The last day of the hold isn’t a date.");
-	const all = await load(db, { now, whole: { orders: [id] }, ahead: true });
+	const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] }, ahead: true });
 	const order = all.orders.find((one) => one.id === id);
 	if (!order) throw new Problem("That order is gone.");
 	if (all.sponsors.some((one) => one.id === order.sponsor_id && one.archived))
@@ -127,7 +127,7 @@ export async function recordPayment(
 	actor: Actor,
 	now: number,
 ): Promise<void> {
-	const order = (await load(db, { now, ids: { orders: [id] } })).orders.find((one) => one.id === id);
+	const order = (await load(db, { now, sites: actor.sites, ids: { orders: [id] } })).orders.find((one) => one.id === id);
 	if (!order) throw new Problem("That order is gone.");
 	if (order.kind !== "paid") throw new Problem("Only a paid order has payments.");
 	const amount = toUnits(typed.trim(), order.currency);

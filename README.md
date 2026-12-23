@@ -26,6 +26,10 @@ Things to know:
 - **Don't delete the Worker or rename the bindings** in `cloudflare.config.ts` (`DB`, `FLIGHT_DB`, `MEDIA`, `SESSION`). The Worker's bindings are what connect it to its data, so the next deploy would start empty, or stop because the names are taken.
 - **If the first deploy stops halfway**, the next can fail because something "already exists". While nothing uses them yet, delete what the first one made in Cloudflare: the databases, bucket and KV namespace that start with the Worker's name. Then deploy again.
 
+## Who can do what
+
+An administrator does everything. Under **People**, give anyone else who signs in one of three jobs, for every site or for some: read only; sell and book; or sell, book and manage placements. They see nothing of the sites they don't work on.
+
 ## What it doesn't do
 
 - It takes no payment and sends no invoices. An order records what was agreed.

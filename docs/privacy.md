@@ -30,7 +30,7 @@ The server never sees a card or bank detail. A payment link opens the service yo
 
 ## The people who run it
 
-The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under Users.
+The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under Users. What someone can do in Flight is kept under People, until you set it to Nothing or the server is gone.
 
 ## Copies
 

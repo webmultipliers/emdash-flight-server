@@ -65,7 +65,7 @@ test("the Overview leads from nothing to an ad that a page asked for", async (t)
 	Object.assign(env, { FLIGHT_DB: db, DB: db });
 	const route = createPlugin().routes?.admin as unknown as { handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string } }> };
 	const send = async (input: object) =>
-		JSON.stringify((await route.handler({ input, user: { email: "ada@example.com" }, request: { url: `${SERVER}/_emdash/api` } })).blocks);
+		JSON.stringify((await route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: `${SERVER}/_emdash/api` } })).blocks);
 	const overview = () => send({ type: "page_load", page: "/overview" });
 
 	assert.match(await overview(), /Add a site/);

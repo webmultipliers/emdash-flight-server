@@ -1,7 +1,7 @@
 /** Flight in EmDash: its pages in the admin, and what happens when something on them is pressed or saved. */
 
 import { env } from "cloudflare:workers";
-import type { BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server";
+import type { Block, BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server";
 import { definePlugin } from "emdash";
 
 import { alertError } from "./alerts.ts";
@@ -25,6 +25,7 @@ import type { FlightEnv } from "./router.ts";
 import { PAGES, type Place, screen, type View } from "./screens.ts";
 import { type Guide, guided, guiding, testable } from "./screens/guide.ts";
 import { onSites } from "./sites.ts";
+import { canSee, fitting, jobLog, people, permit, reaches, setJob, whoIs } from "./staff.ts";
 import { load, isListed, type Want, wantOf } from "./load.ts";
 import {
 	type Actor,
@@ -112,18 +113,19 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		}
 		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
 		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
+		if (action.startsWith("staff:")) return { place: { view: "staff" }, done: await setJob(db, library, action.slice(6), interaction.values, actor, now) };
 		if (action === "check") return { place: { view: "overview", given: typedText(interaction.values) } };
 		const [verb, table, which] = action.split(":");
 		if (verb === "preview") {
 			const { page: address } = typedText(interaction.values);
-			if (!onSites((await load(db, { now })).sites, address ?? ""))
+			if (!onSites((await load(db, { now, sites: actor.sites })).sites, address ?? ""))
 				throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
 			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now, address);
 			return { place: { view: "creatives", id: Number(table), given: { page: address } }, done: "The link is ready to copy." };
 		}
 		if (verb === "pick") {
 			const { page: address = "" } = typedText(interaction.values);
-			const all = await load(db, { now });
+			const all = await load(db, { now, sites: actor.sites });
 			const spot = all.placements.find((one) => one.id === Number(table));
 			const site = all.sites.filter((one) => one.id === spot?.site_id);
 			if (!spot) throw new Problem("That placement is gone.");
@@ -143,7 +145,7 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			return { place: { view: "newsletters", id: Number(which) }, done: many === 0 ? "Each of those days has an issue already." : `Planned: ${many}.` };
 		}
 		if (verb === "ads") {
-			const flight = (await load(db, { now, ids: { flights: [Number(which)] } })).flights.find((one) => one.id === Number(which));
+			const flight = (await load(db, { now, sites: actor.sites, ids: { flights: [Number(which)] } })).flights.find((one) => one.id === Number(which));
 			if (!flight) throw new Problem("That flight is gone.");
 			await save(db, "flights", flight.id, readTurns(flight, interaction.values), actor, now, drawnAt(interaction.block_id));
 			return { place: { view: "flights", id: flight.id }, done: "Saved." };
@@ -281,7 +283,7 @@ async function bookTest(db: D1Database, actor: Actor, now: number): Promise<{ ag
 }
 
 /** What a screen reads. */
-async function wanting(db: D1Database, { view, id, given = {} }: Place, now: number): Promise<Want> {
+async function wanting(db: D1Database, { view, id, given = {} }: Place, now: number, sites?: number[]): Promise<Want> {
 	if (view === "requests" && typeof id === "number") {
 		const want = wantOf({ view, id, given }, now);
 		const asked = await db.prepare("SELECT sponsored FROM sponsor_requests WHERE id = ?").bind(id).first<{ sponsored: string }>();
@@ -294,8 +296,8 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	if (view === "availability") return { now, current: true, ahead: true };
 	if (view === "test") return { now, current: true, choices: ["sponsors"], ids: { sponsors: sponsor("beside") } };
 	if (view === "reports") {
-		const { sites } = await load(db, { now });
-		const { from, to, sponsor: which } = readAsked(given, dayIn(now, sites[0]?.time_zone ?? "UTC"));
+		const its = await load(db, { now, sites });
+		const { from, to, sponsor: which } = readAsked(given, dayIn(now, its.sites[0]?.time_zone ?? "UTC"));
 		return { now, choices: ["sponsors"], ids: { sponsors: [which] }, during: { from, to, sponsor: which } };
 	}
 	return { now };
@@ -324,6 +326,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
+		if (verb === "staff") return { view: "staff" };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
 		if (verb === "ads") return { view: "flights", id: Number(id) };
 		if (verb === "plan") return { view: "newsletters", id: Number(id) };
@@ -380,16 +383,28 @@ export function createPlugin() {
 		routes: {
 			...toolRoutes,
 			admin: {
-				permission: "plugins:manage",
+				// Whoever can sign in gets here, and staff.ts says what they see and change.
+				permission: "content:read",
 				handler: async (ctx): Promise<BlockResponse> => {
 					const bindings = env as unknown as Bindings;
 					const db = bindings.FLIGHT_DB;
 					const interaction = ctx.input as BlockInteraction;
 					const now = Math.floor(Date.now() / 1000);
+					const person = await whoIs(db, ctx.user);
+					if (!person)
+						return {
+							blocks: [
+								{ type: "header", text: "Flight" },
+								{ type: "empty", title: "You don’t have a job here yet.", description: "Ask an administrator to choose what you can do, under People." },
+							],
+						};
+					const { sites } = person;
+					const read = async (where: Place) => load(db, { ...(await wanting(db, where, now, sites)), sites });
 					let place: Place;
 					let toast: BlockResponse["toast"];
 					try {
-						const outcome = await act(bindings, interaction, { name: ctx.user?.email ?? "unknown", via: "screen" }, now);
+						await permit(db, person, interaction, now);
+						const outcome = await act(bindings, interaction, { name: ctx.user?.email ?? "unknown", via: "screen", sites }, now);
 						place = outcome.place;
 						if (outcome.done) toast = { type: "success", message: outcome.done };
 						await rememberServer(db, new URL(ctx.request.url).origin);
@@ -403,13 +418,16 @@ export function createPlugin() {
 						toast = { type: "error", message: error.message };
 					}
 
-					let all = await load(db, await wanting(db, place, now));
+					if (!canSee(person, place.view)) place = { view: "overview" };
+					let all = await read(place);
 					const lost = isListed(place.view) && typeof place.id === "number" && !all[place.view].some((one) => one.id === place.id);
 					// A record that is gone leaves the list it was in.
 					if (lost) {
 						place = { view: place.view };
-						all = await load(db, await wanting(db, place, now));
+						all = await read(place);
 					}
+					// Getting the first ad to show is an administrator's work.
+					if (person.job) all.has.served = 1;
 					const { view, id } = place;
 					const one = (isTable(view) || view === "requests") && typeof id === "number" ? { view, id } : null;
 					const [changes, counted, pictures, ads] = await Promise.all([
@@ -419,22 +437,26 @@ export function createPlugin() {
 						one?.view === "flights" ? adsDid(db, "flight", one.id).all<AdDid>() : undefined,
 					]);
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
-					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;
+					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today), sites) : undefined;
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
 					const emails = view === "requests" || view === "letters" ? { on: ctx.email !== undefined, error: await alertError(db) } : undefined;
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const said = one?.view === "creatives" ? await answersOn(db, one.id) : undefined;
-					const newer = view === "overview" ? await newerVersion(db) : undefined;
-					const ran = view === "overview" || view === "backup" ? await versionsRun(db) : undefined;
+					const newer = view === "overview" && !person.job ? await newerVersion(db) : undefined;
+					const ran = (view === "overview" && !person.job) || view === "backup" ? await versionsRun(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
 					const server = new URL(ctx.request.url).origin;
 					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
 					const spot = one?.view === "placements" ? await pickOf(db, one.id, now) : undefined;
-					const links = one?.view === "orders" && all.orders.some((each) => each.id === one.id) ? await linksOf(db, one.id) : undefined;
+					// What is also used elsewhere is only read here, and its results are for both. Its sponsor's own page can answer for them.
+					const closed = one ? await reaches(db, person, one.view, one.id) : false;
+					const links =
+						!closed && person.job !== "read" && one?.view === "orders" && all.orders.some((each) => each.id === one.id) ? await linksOf(db, one.id) : undefined;
 					const sponsor = one?.view === "sponsors" ? all.sponsors.find((each) => each.id === one.id) : undefined;
-					const asked = sponsor ? await requestsOf(db, sponsor) : undefined;
+					const asked = sponsor ? (await requestsOf(db, sponsor)).filter((each) => !sites || sites.includes(each.site_id)) : undefined;
 					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
 					const did = ["placements", "packages", "sites", "overview"].includes(view) ? await lately(db, today) : undefined;
+					for (const id of did?.keys() ?? []) if (!all.placements.some((each) => each.id === id)) did?.delete(id);
 					const clicked = ["orders", "creatives", "issues", "mentions"].includes(view)
 						? await clicksSoFar(
 								db,
@@ -442,36 +464,46 @@ export function createPlugin() {
 							)
 						: undefined;
 					const clicks = one?.view === "mentions" ? await clickDays(db, one.id) : undefined;
-					return {
-						blocks: screen(
-							place,
-							all,
-							{
-								changes,
-								days: counted,
-								ads: ads?.results,
-								images: pictures,
-								report: shown,
-								tested,
-								preview: token,
-								newer,
-								ran,
-								emails,
-								guide,
-								asked,
-								said,
-								pick: spot,
-								links,
-								payments: paid,
-								lately: did,
-								clicked,
-								clicks,
-							},
-							server,
-							now,
-						),
-						toast,
-					};
+					const staff = view === "staff" ? { people: await people(db, bindings.DB), log: await jobLog(db) } : undefined;
+					const blocks = screen(
+						place,
+						all,
+						{
+							changes,
+							days: counted,
+							ads: ads?.results,
+							images: pictures,
+							report: shown,
+							tested,
+							preview: token,
+							newer,
+							ran,
+							emails,
+							guide,
+							asked,
+							said,
+							pick: spot,
+							links,
+							payments: paid,
+							lately: did,
+							clicked,
+							clicks,
+							staff,
+						},
+						server,
+						now,
+					);
+					const note: Block[] = closed
+						? [
+								{
+									type: "banner",
+									title: "It is also used on a site you don’t work on",
+									description: "You see your part of it. An administrator can change it.",
+								},
+							]
+						: [];
+					const [heading, ...rest] = person.job ? fitting(blocks, person, closed) : blocks;
+					return { blocks: person.job ? [heading, ...note, ...rest] : blocks, toast };
 				},
 			},
 		},

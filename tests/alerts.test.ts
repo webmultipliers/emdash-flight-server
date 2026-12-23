@@ -216,3 +216,37 @@ test("a website that stops asking is told, and so is an order that ends soon, on
 	await add(db, "orders", { ends: "2027-01-31" }, order);
 	assert.deepEqual(await check(8), [], "it is renewed already");
 });
+
+test("a script that is removed is told the same day, and a quiet night or a small site is not", async () => {
+	const { db, sqlite, site, placement, sent, send } = await office();
+	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side", selector: "" });
+	const asks = sqlite.prepare(
+		"INSERT INTO requests (placement_id, day, requests, filled) VALUES (?, ?, ?, 0) ON CONFLICT DO UPDATE SET requests = requests + excluded.requests",
+	);
+	const start = Math.floor(NOW / 86400) * 86400;
+	asks.run(placement, "2027-01-09", 5);
+	/** Go through some hours, and say what was emailed and at which one. */
+	const pass = async (from: number, to: number, many: (hour: number) => [number, number]) => {
+		const told: [number, string][] = [];
+		for (let hour = from; hour < to; hour++) {
+			const now = start + hour * 3600;
+			const day = new Date(now * 1000 - 1000).toISOString().slice(0, 10);
+			many(hour % 24).forEach((count, at) => count > 0 && asks.run([placement, side][at], day, count));
+			await watch(db, now);
+			await send(now);
+			told.push(...sent.splice(0).map((one): [number, string] => [hour, one.subject]));
+		}
+		return told.filter(([, subject]) => !subject.includes("order ends"));
+	};
+	// Readers come by day. Hardly any come at night, and one placement has few.
+	const usual = (hour: number): [number, number] => [hour >= 8 && hour < 22 ? 30 : 0, hour === 12 ? 3 : 0];
+	assert.deepEqual(await pass(1, 24 * 8 + 9, usual), [], "a week with quiet nights");
+	const gone = await pass(24 * 8 + 9, 24 * 9 + 9, () => [0, 0]);
+	assert.deepEqual(gone, [[24 * 8 + 10, "Shop stopped asking for ads"]], "two hours later, once");
+	assert.deepEqual(await pass(24 * 9 + 9, 24 * 18, () => [0, 0]), [], "it stays so, also when last week was quiet too");
+	assert.deepEqual(await pass(24 * 18 + 10, 24 * 18 + 12, usual), [[24 * 18 + 10, "Fixed: Shop stopped asking for ads"]]);
+	await pass(24 * 18 + 12, 24 * 27 + 9, (hour) => [30, usual(hour)[0]]);
+	assert.deepEqual(await pass(24 * 27 + 9, 24 * 28 + 9, () => [30, 0]), [[24 * 27 + 10, "No page asks for ads in Side on Shop"]], "one placement of two");
+	await add(db, "placements", { enabled: false }, side);
+	assert.deepEqual(await pass(24 * 28 + 9, 24 * 28 + 12, () => [30, 0]), [], "turned off, it isn’t put right");
+});

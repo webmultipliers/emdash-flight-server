@@ -1,11 +1,12 @@
 /**
- * Two checks, once an hour: an ad that should run but doesn't, and an order that
- * ends soon. Each is one email when it starts, and a stopped ad is one more when
- * it runs again.
+ * Three checks, once an hour: an ad that should run but doesn't, a website that
+ * stopped asking for ads, and an order that ends soon. Each is one email when it
+ * starts, and the first two are one more when they are put right.
  */
 
 import { alerting, type Alert } from "./alerts.ts";
 import { endsSoon, renewed } from "./orders.ts";
+import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import { type Creative, type Flight, type Order, type Placement, type Records, type Sponsor, standing } from "./store.ts";
@@ -20,7 +21,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		db.prepare(`SELECT *, 0 AS served, 0 AS seen, 0 AS clicks, '' AS last_day, 0 AS last_served ${flights}`).bind(day),
 		db.prepare(`SELECT * FROM orders WHERE id IN (${orders})`).bind(day),
 		db.prepare(`SELECT * FROM creatives WHERE id IN (SELECT creative_id ${flights})`).bind(day),
-		db.prepare(`SELECT * FROM placements WHERE id IN (SELECT placement_id ${flights})`).bind(day),
+		db.prepare("SELECT * FROM placements"),
 		db.prepare("SELECT * FROM sites"),
 		db.prepare(`SELECT * FROM sponsors WHERE id IN (SELECT sponsor_id FROM orders WHERE id IN (${orders}))`).bind(day),
 		db.prepare(`SELECT * FROM orders WHERE status <> 'cancelled' AND follows IN (${orders})`).bind(day),
@@ -40,8 +41,18 @@ async function running(db: D1Database, today: string): Promise<Records> {
 	};
 }
 
-/** What is wrong now, by a key that stays the same while it is. */
-async function problems(db: D1Database, all: Records, now: number): Promise<{ found: Map<string, Alert>; live: Set<string> }> {
+/**
+ * What is wrong now, by a key that stays the same while it is.
+ *
+ * @param before What was wrong at the last look. A silence lasts until a page asks again, however long that takes.
+ */
+async function problems(
+	db: D1Database,
+	all: Records,
+	pulse: Pulse,
+	before: Set<string>,
+	now: number,
+): Promise<{ found: Map<string, Alert>; live: Set<string> }> {
 	const found = new Map<string, Alert>();
 	const live = new Set<string>();
 	const latest = new Date(now * 1000).toISOString().slice(0, 10);
@@ -52,6 +63,34 @@ async function problems(db: D1Database, all: Records, now: number): Promise<{ fo
 		.all<{ placement_id: number; day: string }>();
 	const asked = new Map(results.map((one) => [one.placement_id, one.day]));
 	const sponsor = (order: Order | undefined) => all.sponsors.find((one) => one.id === order?.sponsor_id)?.name ?? "A sponsor";
+
+	// A placement or a site that is off isn't asked for, on purpose.
+	const silent = new Set<number>();
+	for (const site of all.sites.filter((one) => one.enabled)) {
+		const its = all.placements.filter((one) => one.site_id === site.id && one.enabled);
+		const ids = its.map((one) => one.id);
+		const whole = `site:${site.id}`;
+		const still = (key: string, some: number[]) => !pulse.asked(some) && (before.has(key) || pulse.quiet(some) > 0);
+		if (still(whole, ids)) {
+			for (const id of ids) silent.add(id);
+			found.set(whole, {
+				subject: `${site.name} stopped asking for ads`,
+				text: `None of its pages has asked for an ad in ${pulse.quiet(ids)} hours, and at this time of day they always do. The script may be gone from the website, or the website may be down. The Overview checks a page for you.\n\nYou get one more email when pages ask again.`,
+			});
+			continue;
+		}
+		live.add(whole);
+		for (const one of its) {
+			const key = `placement:${one.id}`;
+			if (pulse.asked([one.id])) live.add(key);
+			if (!still(key, [one.id])) continue;
+			silent.add(one.id);
+			found.set(key, {
+				subject: `No page asks for ads in ${one.name} on ${site.name}`,
+				text: `No page has asked for one there in ${pulse.quiet([one.id])} hours, and at this time of day they always do. Other parts of the website still ask, so its slot, or the element it goes next to, may be gone. The Overview checks a page for you.\n\nYou get one more email when pages ask again.`,
+			});
+		}
+	}
 
 	for (const flight of all.flights) {
 		const { state, problems: why } = standing(flight, all, now);
@@ -70,6 +109,7 @@ async function problems(db: D1Database, all: Records, now: number): Promise<{ fo
 				text: `It should be showing in ${where}. ${reason}\n\nIt is flight #${flight.id}, of order #${order.id}. You get one more email when it runs again.`,
 			});
 		}
+		if (silent.has(placement.id)) continue;
 		const quiet = `placement:${placement.id}`;
 		const last = asked.get(placement.id) ?? "";
 		if (last >= addDays(today, -1)) live.add(quiet);
@@ -98,9 +138,9 @@ export async function watch(db: D1Database, now: number): Promise<void> {
 	await ready(db);
 	// The first day that isn't over somewhere.
 	const all = await running(db, addDays(new Date(now * 1000).toISOString().slice(0, 10), -1));
+	const pulse = await takePulse(db, now);
 	const { results: before } = await db.prepare("SELECT key, subject FROM watched").all<{ key: string; subject: string }>();
-	if (all.flights.length === 0 && before.length === 0) return;
-	const { found, live } = await problems(db, all, now);
+	const { found, live } = await problems(db, all, pulse, new Set(before.map((one) => one.key)), now);
 	const steps = [
 		// One that is there already changes nothing, so it adds no email.
 		...[...found]
@@ -114,7 +154,18 @@ export async function watch(db: D1Database, now: number): Promise<void> {
 			.flatMap(({ key, subject }) => [
 				db.prepare("DELETE FROM watched WHERE key = ?").bind(key),
 				// One that was paused, ended or cancelled since wasn't put right.
-				...(live.has(key) ? [alerting(db, { subject: `Fixed: ${subject}`, text: "This is over. The ad can show again." }, now)] : []),
+				...(live.has(key)
+					? [
+							alerting(
+								db,
+								{
+									subject: `Fixed: ${subject}`,
+									text: key.startsWith("flight:") ? "This is over. The ad can show again." : "This is over. Pages ask for ads again.",
+								},
+								now,
+							),
+						]
+					: []),
 			]),
 	];
 	if (steps.length > 0) await db.batch(steps);

@@ -283,6 +283,10 @@ export const MIGRATIONS: string[][] = [
 		// The page a creative's preview link opens, so that its sponsor's page can link to it.
 		"ALTER TABLE creatives ADD COLUMN preview_page TEXT NOT NULL DEFAULT ''",
 	],
+	// How often each placement was asked for in each hour, for eight days (pulse.ts). An hour is counted from 1970.
+	[
+		"CREATE TABLE IF NOT EXISTS pulse (hour INTEGER NOT NULL, placement_id INTEGER NOT NULL, asked INTEGER NOT NULL, PRIMARY KEY (hour, placement_id)) WITHOUT ROWID",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

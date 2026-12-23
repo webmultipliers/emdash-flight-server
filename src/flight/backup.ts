@@ -36,7 +36,7 @@ export const KEPT: Record<string, string[]> = {
 };
 
 /** What a backup doesn't need: secrets, what goes within days, and what is worked out again. */
-export const LEFT_OUT = ["meta", "used_tokens", "request_senders", "alerts", "watched", "picks"];
+export const LEFT_OUT = ["meta", "used_tokens", "request_senders", "alerts", "watched", "picks", "pulse"];
 
 /** The rows in one file of a backup. */
 const ROWS = 5000;

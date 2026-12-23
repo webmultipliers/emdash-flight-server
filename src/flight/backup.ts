@@ -10,7 +10,7 @@
 
 import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
 import { ASKED_KEY } from "./pictures.ts";
-import { MIGRATIONS, ready } from "./schema.ts";
+import { MIGRATIONS, NEW_KEY, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { type Entry, unzip, zip } from "./zip.ts";
 
@@ -29,6 +29,7 @@ export const KEPT: Record<string, string[]> = {
 	order_links: ["order_id", "kind"],
 	bookings: ["name"],
 	flights: ["id"],
+	link_totals: ["mention_id", "day"],
 	mentions: ["id"],
 	orders: ["id"],
 	creatives: ["id"],
@@ -42,7 +43,7 @@ export const KEPT: Record<string, string[]> = {
 };
 
 /** What a backup doesn't need: secrets, what goes within days, and what is worked out again. */
-export const LEFT_OUT = ["meta", "used_tokens", "request_senders", "alerts", "watched", "picks", "pulse"];
+export const LEFT_OUT = ["meta", "used_tokens", "link_visits", "request_senders", "alerts", "watched", "picks", "pulse"];
 
 /** The rows in one file of a backup. */
 const ROWS = 5000;
@@ -237,6 +238,8 @@ export async function restore(
 			]),
 		...["order_links", "bookings", "ad_answers"].map((table) => db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`)),
 		db.prepare("UPDATE sponsor_requests SET order_id = NULL WHERE order_id NOT IN (SELECT id FROM orders)"),
+		// One from before 0.21.0 has no tracked links yet.
+		db.prepare(`UPDATE mentions SET key = ${NEW_KEY} WHERE key = ''`),
 		// What waited may have been sent since by the server the backup is from.
 		db.prepare("UPDATE letters SET status = 'draft' WHERE status = 'waiting'"),
 		// So that a server restored from an empty backup isn't restored again over something.

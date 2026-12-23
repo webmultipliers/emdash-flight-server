@@ -3,8 +3,11 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { EVERY, filled, issueProblems, MOST_ISSUES, takers } from "../newsletters.ts";
+import { mailHtml, mailProblems, mailText } from "../block.ts";
+import { type Clicked, type ClickDay, CLICKS_NOTE, goAddress } from "../clicks.ts";
 import { lapsed, STATUSES } from "../orders.ts";
-import type { Issue, Mention, Newsletter, Records } from "../store.ts";
+import { creativeProblems } from "../creative.ts";
+import { type Issue, type Mention, mentionLink, type Newsletter, placeOf, type Records } from "../store.ts";
 import { addDays } from "../time.ts";
 import { go, named, OPEN, open, options, table } from "./shared.ts";
 
@@ -83,7 +86,7 @@ export function issueTables(issues: Issue[], all: Records, day: string): Block[]
 	];
 }
 
-export function mentionTable(mentions: Mention[], all: Records, day: string): Block {
+export function mentionTable(mentions: Mention[], all: Records, day: string, clicked: Map<number, Clicked> = new Map()): Block {
 	const name = named(all);
 	return table(
 		[
@@ -93,6 +96,8 @@ export function mentionTable(mentions: Mention[], all: Records, day: string): Bl
 			{ key: "order", label: "Order" },
 			{ key: "status", label: "Order’s status", format: "badge" },
 			{ key: "ad", label: "Ad" },
+			{ key: "clicks", label: "Clicks (estimate)", format: "number" },
+			{ key: "automatic", label: "Look automatic", format: "number" },
 		],
 		mentions.map((one) => {
 			const order = all.orders.find((each) => each.id === one.order_id);
@@ -104,6 +109,7 @@ export function mentionTable(mentions: Mention[], all: Records, day: string): Bl
 				order: order ? name.order(order) : "",
 				status: order ? (lapsed(order, day) ? "Hold ended" : (STATUSES[order.status] ?? order.status)) : "",
 				ad: creative ? name.creative(creative) : "None yet",
+				...(clicked.get(one.id) ?? { clicks: 0, automatic: 0 }),
 			};
 		}),
 		"No mentions yet.",
@@ -148,13 +154,72 @@ export function planning(newsletter: Newsletter, all: Records, day: string): Blo
 }
 
 /** The sponsors in an issue. */
-export function inside(issue: Issue, all: Records, day: string): Block[] {
+export function inside(issue: Issue, all: Records, day: string, clicked?: Map<number, Clicked>): Block[] {
 	return [
 		{
 			type: "section",
 			text: "Sponsors in it",
 			...(all.orders.length > 0 && { accessory: go("Add a sponsor to it", { view: "mentions", id: "new", given: { issue_id: String(issue.id) } }) }),
 		},
-		mentionTable(inIssue(issue.id, all), all, day),
+		mentionTable(inIssue(issue.id, all), all, day, clicked),
+		{ type: "context", text: "Open one to copy its ad into your newsletter." },
+	];
+}
+
+/** A mention's tracked link, what to paste where it goes, and what came of it. */
+export function linking(mention: Mention, all: Records, server: string, days: ClickDay[]): Block[] {
+	const ad = all.creatives.find((one) => one.id === mention.creative_id);
+	const label = all.sites.find((one) => one.id === placeOf(mention, all).site_id)?.label ?? "Sponsored";
+	const to = mentionLink(mention, all);
+	const code = (text: string, language: "jsonc" = "jsonc"): Block => ({ type: "code", language, code: text });
+	const wrong = ad ? [...creativeProblems(ad), ...(mention.kind === "issue" ? mailProblems(ad) : [])] : [];
+	const sum = (what: "clicks" | "automatic") => days.reduce((so, one) => so + one[what], 0);
+	const paste: Block[] =
+		mention.kind !== "issue" || !ad || to === ""
+			? []
+			: [
+					{
+						type: "accordion",
+						label: "The ad to paste into your newsletter",
+						block_id: `mail-${mention.id}-${all.version}`,
+						default_open: true,
+						blocks: [
+							{ type: "section", text: "Where your tool takes HTML, such as an HTML or code block:" },
+							code(mailHtml(ad, mention.key, label, server)),
+							{ type: "section", text: "Where it takes only words:" },
+							code(mailText(ad, mention.key, label, server)),
+							{
+								type: "context",
+								text: "Copy it again after you change the ad. Its link always goes to the ad’s newest address. The HTML ends with a link that no reader sees: only programs follow it, and that tells them apart.",
+							},
+						],
+					},
+				];
+	return [
+		...(wrong.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at its ad again", description: wrong.join(" ") } as Block] : []),
+		{
+			type: "section",
+			text: to ? `Its tracked link opens ${to}` : "Its tracked link has nowhere to go yet. Choose an ad above, or write the address it leads to.",
+		},
+		code(goAddress(server, mention.key)),
+		...paste,
+		{
+			type: "stats",
+			items: [
+				{ label: "Clicks (estimate)", value: sum("clicks") },
+				{ label: "Look automatic", value: sum("automatic") },
+				{ label: "Repeats, counted once", value: days.reduce((so, one) => so + one.repeats, 0) },
+			],
+		},
+		table(
+			[
+				{ key: "day", label: "Day" },
+				{ key: "clicks", label: "Clicks (estimate)", format: "number" },
+				{ key: "automatic", label: "Look automatic", format: "number" },
+			],
+			days.map(({ day, clicks, automatic }) => ({ day, clicks, automatic })),
+			"No clicks yet. They show here about twenty minutes after they happen, from the day before it is out.",
+		),
+		{ type: "context", text: CLICKS_NOTE },
 	];
 }

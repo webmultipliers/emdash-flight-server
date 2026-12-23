@@ -7,6 +7,7 @@ import { definePlugin } from "emdash";
 import { alertError } from "./alerts.ts";
 import { answerChange, answersOn } from "./approvals.ts";
 import { check } from "./check.ts";
+import { clickDays, clicksSoFar } from "./clicks.ts";
 import { adsOf, writeMore } from "./ads.ts";
 import { LIMITS } from "./creative.ts";
 import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
@@ -385,6 +386,8 @@ export function createPlugin() {
 					const asked = sponsor ? await requestsOf(db, sponsor) : undefined;
 					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
 					const did = ["placements", "packages", "sites"].includes(view) ? await lately(db, today) : undefined;
+					const clicked = ["orders", "creatives", "issues", "mentions"].includes(view) ? await clicksSoFar(db) : undefined;
+					const clicks = one?.view === "mentions" ? await clickDays(db, one.id) : undefined;
 					return {
 						blocks: screen(
 							place,
@@ -407,6 +410,8 @@ export function createPlugin() {
 								links,
 								payments: paid,
 								lately: did,
+								clicked,
+								clicks,
 							},
 							server,
 							now,

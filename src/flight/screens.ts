@@ -13,6 +13,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import type { Answer } from "./approvals.ts";
 import type { Payment } from "./billing.ts";
+import type { ClickDay, Clicked } from "./clicks.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
 import type { Links } from "./links.ts";
@@ -69,6 +70,9 @@ export interface Place {
 export interface Details {
 	changes: Change[];
 	days: Day[];
+	/** On the screens with mentions: what each one's tracked link did, and on one of them by day. */
+	clicked?: Map<number, Clicked>;
+	clicks?: ClickDay[];
 	/** On a flight's screen: what each of its ads did. */
 	ads?: AdDid[];
 	/** The media library's pictures, newest first, on a creative's screen. */
@@ -130,5 +134,5 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 		];
 	}
 	if (id !== undefined && all[view].some((one) => one.id === id)) return record(view, id, all, stood, details, given, server, today, now);
-	return list(view, all, stood, server, today, details.lately ?? new Map());
+	return list(view, all, stood, server, today, details.lately ?? new Map(), details.clicked);
 }

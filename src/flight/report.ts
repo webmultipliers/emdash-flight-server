@@ -5,6 +5,7 @@
  * added together.
  */
 
+import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
 import { CEILING } from "./count.ts";
 import { type Ad, saying } from "./creative.ts";
 import { fromUnits, KINDS, owing, partOf, shared } from "./orders.ts";
@@ -38,6 +39,8 @@ export interface Report extends Asked {
 	refused: { reason: string; refused: number }[];
 	/** Each placement from request to click. Requests belong to no sponsor. */
 	path: Path[];
+	/** Newsletters, posts and episodes. They are counted in a way of their own, and never added to the rest. */
+	links: Tracked[];
 }
 
 export interface Path {
@@ -171,6 +174,7 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked): Prom
 		more: all.length > MOST_ROWS,
 		refused: refused.results as Report["refused"],
 		path: path.results as Path[],
+		links: await tracked(db, { sponsor }, from, to),
 	};
 }
 
@@ -192,7 +196,7 @@ function cell(value: string | number): string {
 }
 
 /** The file for one sponsor. */
-export function csv(name: string, { from, to, rows, more, refused }: Report): string {
+export function csv(name: string, { from, to, rows, more, refused, links }: Report): string {
 	const all = sum(rows);
 	const numbers = (one: Pick<Row, "served" | "seen" | "clicks">) => [
 		one.served,
@@ -211,6 +215,19 @@ export function csv(name: string, { from, to, rows, more, refused }: Report): st
 		["Day", "Website", "Placement", "Message", "Served", "Seen", "Seen rate", "Clicks", "Click rate"],
 		...[...rows].reverse().map((one) => [one.day, one.site, one.placement, one.message, ...numbers(one)]),
 		["Total", "", "", "", ...numbers(all)],
+		...(links.length > 0
+			? [
+					[],
+					["Newsletters, posts and episodes", CLICKS_NOTE],
+					["Day", "Kind", "Name", "Address", "Sent to or reached", "Opened", "Clicks (estimate)", "Clicks that look automatic"],
+					...[...links]
+						.reverse()
+						.map((one) => [
+							...[one.day, PLACES[one.kind] ?? one.kind, one.name, one.url, (one.kind === "issue" ? one.sends : one.reach) || "", one.opens || ""],
+							...[one.clicks, one.automatic],
+						]),
+				]
+			: []),
 	];
 	// The mark at the start tells Excel that the file is UTF-8.
 	return `\uFEFF${lines.map((line) => line.map(cell).join(",")).join("\r\n")}\r\n`;

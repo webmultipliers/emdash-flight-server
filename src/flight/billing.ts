@@ -2,19 +2,20 @@
 
 import { fromUnits, toUnits } from "./orders.ts";
 import { openIssues, takers } from "./newsletters.ts";
+import { NEW_KEY } from "./schema.ts";
 import { type Actor, type Issue, load, type Mention, type Order, ORDER, Problem, type Records, siteOf } from "./store.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
 
 /** The first day a renewal would have: right after the order it follows, or today when that is over. */
 export const renewsOn = (order: Order, today: string): string => (order.ends !== "" && order.ends >= today ? addDays(order.ends, 1) : today);
 
-/** An order's mentions again, each in the next issue of its newsletter with a free spot. */
+/** An order's spots in issues again, each in the next issue of its newsletter with a free one. */
 function again(order: Order, all: Records, starts: string, now: number): { mention: Mention; issue: Issue }[] {
 	const today = dayIn(now, siteOf(order, all)?.time_zone ?? "UTC");
 	const left = openIssues(all.newsletters, all.issues, takers(all), today).filter((one) => one.day >= starts);
 	const issueOf = (mention: Mention) => all.issues.find((one) => one.id === mention.issue_id);
 	return all.mentions
-		.filter((one) => one.order_id === order.id)
+		.filter((one) => one.order_id === order.id && one.kind === "issue")
 		.sort((a, b) => (issueOf(a)?.day ?? "").localeCompare(issueOf(b)?.day ?? ""))
 		.map((mention) => {
 			const newsletter = issueOf(mention)?.newsletter_id;
@@ -29,7 +30,7 @@ function again(order: Order, all: Records, starts: string, now: number): { menti
 
 /**
  * Copy an order to new dates, as a draft: its terms, every flight that is on,
- * each as many days after the first as it was, and a spot in as many issues. A free one makes up for a problem.
+ * each as many days after the first as it was, a spot in as many issues, and its posts and episodes. A free one makes up for a problem.
  * Asked for twice with the same first day, it is made once.
  */
 export async function renew(
@@ -55,7 +56,7 @@ export async function renew(
 			.map(({ issue }) => issue.day)
 			.sort()
 			.at(-1) ?? "";
-	const alone = !all.flights.some((one) => one.order_id === id);
+	const alone = !all.flights.some((one) => one.order_id === id) && all.mentions.every((one) => one.order_id !== id || one.kind === "issue");
 	const later = `${Math.round((Date.parse(starts) - Date.parse(order.starts)) / 86400000)} days`;
 	const moved = (column: string) => `CASE ${column} WHEN '' THEN '' ELSE date(${column}, ?2) END`;
 	try {
@@ -74,8 +75,15 @@ export async function renew(
 				)
 				.bind(id, later),
 			...mentions.map(({ mention, issue }) =>
-				db.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id) VALUES (${ORDER}, ?, ?)`).bind(mention.creative_id, issue.id),
+				db.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, key) VALUES (${ORDER}, ?, ?, ${NEW_KEY})`).bind(mention.creative_id, issue.id),
 			),
+			// A post or an episode is a new one, as much later.
+			db
+				.prepare(
+					`INSERT INTO mentions (order_id, creative_id, kind, site_id, name, day, link, key)
+					SELECT ${ORDER}, creative_id, kind, site_id, name, ${moved("day")}, link, ${NEW_KEY} FROM mentions WHERE order_id = ?1 AND kind <> 'issue' ORDER BY id`,
+				)
+				.bind(id, later),
 			db
 				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`)
 				.bind(now, actor.name, actor.via, free ? `Made as a draft, to make up for order #${id}` : `Made as a draft, to renew order #${id}`),

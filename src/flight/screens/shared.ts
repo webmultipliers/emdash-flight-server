@@ -28,6 +28,7 @@ export function named(all: Records) {
 	const issue = (one: Issue) =>
 		`${all.newsletters.find((each) => each.id === one.newsletter_id)?.name ?? "Newsletter"}, ${one.day}${one.name ? `: ${one.name}` : ""}`;
 	const mention = (one: Mention) => {
+		if (one.kind !== "issue") return `${one.kind === "post" ? "Post" : "Episode"} ${one.day}: ${one.name}`;
 		const its = all.issues.find((each) => each.id === one.issue_id);
 		return its ? issue(its) : `Issue ${one.issue_id}`;
 	};

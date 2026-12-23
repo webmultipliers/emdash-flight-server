@@ -11,6 +11,9 @@
  * the first installation: a database counts its steps, so the place stays.
  */
 
+/** In SQL: a new last part for a tracked link (clicks.ts). */
+export const NEW_KEY = "lower(hex(randomblob(6)))";
+
 export const MIGRATIONS: string[][] = [
 	[
 		`CREATE TABLE IF NOT EXISTS sites (
@@ -376,6 +379,39 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE packages ADD COLUMN issues INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE sponsor_requests ADD COLUMN issues TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE sponsor_requests ADD COLUMN placed_until TEXT NOT NULL DEFAULT ''",
+	],
+	// 0.21.0: tracked links (clicks.ts). A mention can also be a sponsored post or a podcast episode, which has a site, a name and a day of its own. A visit is kept for minutes, until it is added to the totals.
+	[
+		"ALTER TABLE mentions ADD COLUMN kind TEXT NOT NULL DEFAULT 'issue'",
+		"ALTER TABLE mentions ADD COLUMN site_id INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE mentions ADD COLUMN name TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE mentions ADD COLUMN day TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE mentions ADD COLUMN url TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE mentions ADD COLUMN link TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE mentions ADD COLUMN reach INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE mentions ADD COLUMN key TEXT NOT NULL DEFAULT ''",
+		"CREATE UNIQUE INDEX IF NOT EXISTS mentions_key ON mentions (key) WHERE key <> ''",
+		"ALTER TABLE issues ADD COLUMN time TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE issues ADD COLUMN sends INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE issues ADD COLUMN opens INTEGER NOT NULL DEFAULT 0",
+		`CREATE TABLE IF NOT EXISTS link_visits (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			mention_id INTEGER NOT NULL,
+			issue_id INTEGER NOT NULL,
+			day TEXT NOT NULL,
+			at INTEGER NOT NULL,
+			sender TEXT NOT NULL,
+			browser TEXT NOT NULL,
+			sign TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE TABLE IF NOT EXISTS link_totals (
+			mention_id INTEGER NOT NULL,
+			day TEXT NOT NULL,
+			clicks INTEGER NOT NULL DEFAULT 0,
+			automatic INTEGER NOT NULL DEFAULT 0,
+			repeats INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (mention_id, day)
+		) WITHOUT ROWID`,
 	],
 ];
 

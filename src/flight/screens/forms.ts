@@ -2,6 +2,7 @@
 
 import type { Block, FormField } from "@emdash-cms/blocks/server";
 
+import { PLACES } from "../clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
 import { TIERS } from "../engine.ts";
 import { REPORTS, SENDING } from "../sending.ts";
@@ -9,7 +10,7 @@ import type { Image } from "../library.ts";
 import { filled, takers } from "../newsletters.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
-import { type Flight, type Issue, MOST_SPOTS, type Order, type Package, type Records, type Table } from "../store.ts";
+import { type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Records, type Table } from "../store.ts";
 import { TAGS } from "../utm.ts";
 import { named, options, pageNames } from "./shared.ts";
 
@@ -38,6 +39,13 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 			list.map((one) => ({ value: String(one.id), label: said(one) })),
 		);
 	const date = (field: string, label: string, or = ""): FormField => ({ type: "date_input", action_id: field, label, initial_value: value(field, or) });
+	const many = (field: string, label: string): FormField => ({
+		type: "number_input",
+		action_id: field,
+		label,
+		min: 0,
+		initial_value: Number(value(field, "0")),
+	});
 	const toggle = (label: string, description: string, field = "enabled", or = "1"): FormField => ({
 		type: "toggle",
 		action_id: field,
@@ -248,6 +256,15 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					max: MOST_SPOTS,
 					initial_value: Number(value("spots", String(all.newsletters.find((one) => String(one.id) === given.newsletter_id)?.spots ?? 1))),
 				},
+				input("time", "Time it goes out, where its site is (optional). Clicks in the first two minutes are then taken for a program’s", {
+					placeholder: "08:00",
+				}),
+				...(record
+					? [
+							many("sends", "Sent to, as your own tool says (0 is not known yet). Its sponsors see it"),
+							many("opens", "Opened by, as your own tool says (0 is not known). Its sponsors see it"),
+						]
+					: []),
 			];
 		case "mentions": {
 			const some = takers(all);
@@ -258,13 +275,40 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				const { open } = filled(one, some, today);
 				return `${name.issue(one)} (${open === 0 ? "no spot open" : `${open} open`})`;
 			};
+			const kept = record as Mention | undefined;
+			const kinds = Object.fromEntries(Object.entries(PLACES).filter(([kind]) => kind !== "issue" || issues.length > 0));
+			// One there already stays what it is, so its form has only what fits it.
+			const only = (kind: "issue" | "own", some: FormField[]): FormField[] => {
+				if (kept) return (kept.kind === "issue") === (kind === "issue") ? some : [];
+				return some.map((one) => ({ ...one, condition: kind === "issue" ? { field: "kind", eq: "issue" } : { field: "kind", neq: "issue" } }));
+			};
 			return [
-				...(record ? [] : [records("order_id", "Order", all.orders, (one) => `${name.sponsor(one.sponsor_id)}: ${name.order(one)}`)]),
-				records("issue_id", "Issue", issues, room),
-				select("creative_id", "Ad, from the same sponsor", [
+				...(kept
+					? []
+					: [
+							records("order_id", "Order", all.orders, (one) => `${name.sponsor(one.sponsor_id)}: ${name.order(one)}`),
+							select("kind", "What it is", options(kinds)),
+						]),
+				...only("issue", issues.length > 0 ? [records("issue_id", "Issue", issues, room)] : []),
+				...only("own", [
+					records("site_id", "Site it is for", all.sites, (one) => one.name),
+					input("name", "Its title or number, as the sponsor sees it", { placeholder: "Episode 12" }),
+					date("day", "Day it is out", today),
+					input("url", "Its own address, once it is out (optional). The sponsor gets a link to it", { placeholder: "https://" }),
+				]),
+				select("creative_id", "Ad, from the same sponsor. Its link is where the tracked link goes", [
 					{ value: "", label: "None yet" },
 					...creatives.map((one) => ({ value: String(one.id), label: `${name.sponsor(one.sponsor_id)}: ${name.creative(one)}` })),
 				]),
+				...only("own", [
+					input("link", "Without an ad: the sponsor’s address that the tracked link goes to", { placeholder: "https://" }),
+					...(kept ? [many("reach", "How many read or heard it, as your own tool says (0 is not known). The sponsor sees it")] : []),
+				]),
+				input(
+					"key",
+					`The last part of its tracked link, such as a word to say in a podcast${kept ? ". Change it only before you use the link: the old one stops working" : " (left empty, it is made for you)"}`,
+					{ placeholder: "acme" },
+				),
 			];
 		}
 		case "packages": {

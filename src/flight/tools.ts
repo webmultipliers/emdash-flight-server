@@ -13,6 +13,8 @@ import { z } from "zod";
 
 import { clashes, rivals, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { MOST_TURNS } from "./ads.ts";
+import { mailHtml, mailText } from "./block.ts";
+import { clickDays, CLICKS_NOTE, goAddress, PLACES } from "./clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
 import { deals } from "./deals.ts";
@@ -40,7 +42,9 @@ import {
 	lately,
 	load,
 	type Mention,
+	mentionLink,
 	ONE,
+	placeOf,
 	type Order,
 	Problem,
 	type Records,
@@ -188,11 +192,22 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		day: "when it goes out, YYYY-MM-DD",
 		name: "its subject or number, for the operator",
 		spots: "how many sponsors it has room for, 1 to 50; left out when it is made, as many as its newsletter says",
+		time: "when on that day it goes out, such as 08:00, in the site's time zone",
+		sends: "how many it was sent to, as the operator's own tool says; 0 is not known",
+		opens: "how many opened it, the same way",
 	},
 	mentions: {
-		order_id: "only when it is made; a mention is that order's spot in one issue",
-		issue_id: "",
+		order_id: "only when it is made; a mention is that order's spot in one issue, its sponsored post or its podcast episode",
+		kind: `only when it is made; ${Object.keys(PLACES).join(", ")}`,
+		issue_id: "for an issue",
 		creative_id: "what it says, of the order's own sponsor; 0 is none yet",
+		site_id: "for a post or an episode, with the name, day, url, link and reach",
+		name: "its title or number, which the sponsor sees",
+		day: "when it is out, YYYY-MM-DD",
+		url: "its own address, once it is out",
+		link: "where its tracked link goes when it has no creative",
+		reach: "how many read or heard it, as the operator's own tool says; 0 is not known",
+		key: "the last part of its tracked link; left out, it is made; changing it breaks a link already used",
 	},
 };
 
@@ -255,16 +270,17 @@ function told(table: Table, id: number, all: Records, now: number) {
 		};
 	}
 	if (table === "mentions") {
-		const { order_id: which, issue_id: where } = record as Mention;
+		const { order_id: which } = record as Mention;
+		const place = placeOf(record as Mention, all);
 		const order = all.orders.find((one) => one.id === which);
-		const issue = all.issues.find((one) => one.id === where);
 		return {
 			kind: table,
 			id,
 			sponsor: all.sponsors.find((one) => one.id === order?.sponsor_id)?.name,
 			order_status: order?.status,
-			newsletter: all.newsletters.find((one) => one.id === issue?.newsletter_id)?.name,
-			day: issue?.day,
+			newsletter: (record as Mention).kind === "issue" ? place.name : undefined,
+			day: place.day,
+			opens: mentionLink(record as Mention, all) || "nothing yet: it needs a creative or a link",
 			fields,
 		};
 	}
@@ -329,6 +345,19 @@ function flightsOf(all: Records, now: number, of: (order: number, sponsor: numbe
 	return all.flights
 		.filter((one) => of(one.order_id, all.orders.find((order) => order.id === one.order_id)?.sponsor_id ?? 0))
 		.map((one) => told("flights", one.id, all, now));
+}
+
+/** A mention's tracked link, what to paste into a newsletter, and what came of it. */
+async function linkOfMention(db: D1Database, server: string, all: Records, id: number) {
+	const mention = all.mentions.find((one) => one.id === id) as Mention;
+	const ad = all.creatives.find((one) => one.id === mention.creative_id);
+	const label = all.sites.find((one) => one.id === placeOf(mention, all).site_id)?.label ?? "Sponsored";
+	return {
+		tracked_link: goAddress(server, mention.key),
+		...(ad && mention.kind === "issue" && { html: mailHtml(ad, mention.key, label, server), words: mailText(ad, mention.key, label, server) }),
+		clicks: await clickDays(db, id),
+		clicks_note: CLICKS_NOTE,
+	};
 }
 
 /** The mentions of some order. */
@@ -406,7 +435,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and mentions and its two private links for the sponsor, a flight's results by day and by ad, what a sponsor said about a creative, or what a placement did in the last 30 days.",
+			"One record: its fields, its latest changes and who made them, an order's flights and mentions and its two private links for the sponsor, a flight's results by day and by ad, a mention's tracked link with its clicks and the ad to paste into a newsletter, what a sponsor said about a creative, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
@@ -420,6 +449,7 @@ export const TOOLS: Record<string, Tool> = {
 					mentions: mentionsOf(all, now, which),
 					links: shared(server, await linksOf(db, which)),
 				}),
+				...(table === "mentions" && (await linkOfMention(db, server, all, which))),
 				...(table === "creatives" && { sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which)) }),
 				...(table === "placements" && { last_30_days: sayLately([(await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))).get(which)]) }),
 				...(table === "flights" && { days: await days(db, which), ads: (await adsDid(db, "flight", which).all<AdDid>()).results }),
@@ -506,7 +536,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	report: tool({
 		description:
-			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, and what orders are worth. Without days, this month so far.",
+			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, clicks on tracked links in newsletters, posts and episodes, and what orders are worth. Without days, this month so far.",
 		input: z.object({ sponsor_id: id.optional(), from: day.optional(), to: day.optional() }),
 		destructive: false,
 		async run({ db, now }, { sponsor_id: sponsor, from, to }) {
@@ -515,7 +545,7 @@ export const TOOLS: Record<string, Tool> = {
 			const asked = readAsked({ sponsor, from, to }, dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
-			const { rows, more, refused, path } = await report(db, asked);
+			const { rows, more, refused, path, links } = await report(db, asked);
 			return {
 				note: UNTRUSTED,
 				...asked,
@@ -523,6 +553,7 @@ export const TOOLS: Record<string, Tool> = {
 				rows: rows.slice(0, 500),
 				more: more || rows.length > 500,
 				...(asked.sponsor === 0 && { placements: path }),
+				newsletters_posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
 				not_counted: leftOut(refused),
 				money: money(all.orders, asked),
 				money_note:

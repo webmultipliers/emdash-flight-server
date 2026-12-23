@@ -1,6 +1,7 @@
 import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
 import { due, sendAlerts } from "./flight/alerts.ts";
+import { settle } from "./flight/clicks.ts";
 import { purge } from "./flight/count.ts";
 import { tidyPictures } from "./flight/pictures.ts";
 import { correspond, letterDue, sendLetters } from "./flight/letters.ts";
@@ -34,6 +35,9 @@ export default class extends EmDashWorker {
 		// The trigger runs every minute, for EmDash. Used tokens and pictures nobody needs are cleared, the ads checked and emails to sponsors written once an hour, and a newer version is looked for once a day.
 		const { FLIGHT_DB: db, MEDIA: bucket } = this.env as FlightEnv;
 		const time = new Date(controller.scheduledTime);
+		// Clicks on tracked links are added up every ten minutes.
+		if (time.getUTCMinutes() % 10 === 0)
+			this.ctx.waitUntil(settle(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Clicks weren't added up:", error)));
 		if (time.getUTCMinutes() === 0) {
 			this.ctx.waitUntil(purge(db, Math.floor(controller.scheduledTime / 1000)));
 			this.ctx.waitUntil(

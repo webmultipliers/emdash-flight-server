@@ -9,6 +9,7 @@
  * - GET  /v1/image/<key>    a picture an image ad shows
  * - GET  /v1/pick.js        what a page opened to choose a spot runs
  * - POST /v1/pick           the spot that was clicked there
+ * - GET  /go/<key>          a tracked link, such as one in a newsletter
  *
  * And five for sponsors, not for websites (sponsor.ts):
  *
@@ -25,6 +26,7 @@ import script from "./client/flight.js?raw";
 import picker from "./client/pick.js?raw";
 import { isBot } from "./bots.ts";
 import { count } from "./count.ts";
+import { follow, TRAP } from "./clicks.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
 import { decide } from "./decide.ts";
 import { isLinkKind } from "./links.ts";
@@ -34,7 +36,7 @@ import { preview } from "./preview.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
-import { orderPage, sponsorPage, stopPage } from "./sponsor.ts";
+import { orderPage, say, sponsorPage, stopPage } from "./sponsor.ts";
 import { hex } from "./tokens.ts";
 
 export interface FlightEnv {
@@ -68,6 +70,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (isLinkKind(kind)) return orderPage(request, env.FLIGHT_DB, kind, key, () => tooMany(request, env, "sponsor"), clock());
 	const stop = /^\/stop\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
 	if (stop) return stopPage(request, env.FLIGHT_DB, stop, () => tooMany(request, env, "sponsor"), clock());
+	const link = /^\/go\/([a-z0-9-]{3,40})(\/[a-z]+)?\/?$/i.exec(pathname);
+	if (link && (link[2] === undefined || link[2] === `/${TRAP}`)) return go(request, env, link[1].toLowerCase(), link[2] !== undefined);
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);
@@ -122,6 +126,28 @@ async function onCount(request: Request, env: FlightEnv, body: unknown): Promise
 		console.error("[flight] A message wasn't counted:", error);
 	}
 	return Response.json({ ok: true });
+}
+
+/** Send a reader on. Counting never keeps them waiting, or from getting there. */
+async function go(request: Request, env: FlightEnv, key: string, trap: boolean): Promise<Response> {
+	if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+	try {
+		const found = await follow(env.FLIGHT_DB, key, trap, request, clock());
+		if (!found) return say(404, "There is nothing here", "Check that you have the whole link.");
+		const { to, keep } = found;
+		if (keep) later(visited(request, env, keep));
+		return new Response(null, { status: 302, headers: { Location: to, "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+	} catch (error) {
+		console.error("[flight]", error);
+		return say(503, "Something went wrong", "Try again in a few minutes.");
+	}
+}
+
+async function visited(request: Request, env: FlightEnv, keep: (sender: string, browser: string) => Promise<unknown>): Promise<void> {
+	if (await tooMany(request, env, "go")) return;
+	const who = await sender(request, env);
+	const browser = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${who}.${request.headers.get("User-Agent") ?? ""}`));
+	await keep(who.slice(0, 32), hex(browser).slice(0, 16));
 }
 
 async function onPick(request: Request, env: FlightEnv, body: unknown): Promise<Response> {

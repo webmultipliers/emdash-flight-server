@@ -3,7 +3,7 @@
 import pkg from "../../package.json" with { type: "json" };
 import settings from "../../updates.json" with { type: "json" };
 import { alerting } from "./alerts.ts";
-import { ready } from "./schema.ts";
+import { NEW_KEY, ready } from "./schema.ts";
 
 /** The repository that copies get later versions from. */
 export const UPSTREAM = "webmultipliers/emdash-flight-server";
@@ -66,7 +66,11 @@ export async function noteVersion(db: D1Database, now: number, version = VERSION
 	noted.add(db);
 	if (before[0]?.version === version) return;
 	const list = JSON.stringify([{ version, at: now }, ...before].slice(0, REMEMBERED));
-	const steps = [db.prepare("INSERT INTO meta (key, value) VALUES ('ran', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(list)];
+	const steps = [
+		// One made before 0.21.0, or by such a version after going back to it, has no tracked link.
+		db.prepare(`UPDATE mentions SET key = ${NEW_KEY} WHERE key = ''`),
+		db.prepare("INSERT INTO meta (key, value) VALUES ('ran', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(list),
+	];
 	if (automatic && before[0] && isNewer(version, before[0].version))
 		steps.push(
 			alerting(

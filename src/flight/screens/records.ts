@@ -5,6 +5,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import { type Answer, NAMES, saidOf, wordsOf } from "../approvals.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
+import type { Clicked } from "../clicks.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { issueProblems } from "../newsletters.ts";
 import { fromUnits, lapsed, owing, priceIn } from "../orders.ts";
@@ -36,7 +37,7 @@ import {
 } from "../store.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
-import { inside, issueTable, issueTables, mentionTable, newsletterTable, planning } from "./newsletters.ts";
+import { inside, issueTable, issueTables, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
 import { besideWhole, doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
 import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
@@ -51,12 +52,20 @@ const NEEDS: Partial<Record<Table, Table[]>> = {
 	flights: ["orders", "creatives", "placements"],
 	newsletters: ["sites"],
 	issues: ["newsletters"],
-	mentions: ["orders", "issues"],
+	mentions: ["orders"],
 };
 
 const an = (table: Table): string => `${/^[aeiou]/.test(ONE[table]) ? "an" : "a"} ${ONE[table]}`;
 
-export function list(view: Table, all: Records, stood: Stood[], server: string, day: string, did: Map<number, Lately>): Block[] {
+export function list(
+	view: Table,
+	all: Records,
+	stood: Stood[],
+	server: string,
+	day: string,
+	did: Map<number, Lately>,
+	clicked?: Map<number, Clicked>,
+): Block[] {
 	// A package sells either of two things.
 	const needs = view === "packages" && all.newsletters.length === 0 ? (["placements"] as Table[]) : (NEEDS[view] ?? []);
 	const missing = needs.find((one) => all[one].length === 0);
@@ -75,7 +84,7 @@ export function list(view: Table, all: Records, stood: Stood[], server: string, 
 		packages: () => packageTable(all.packages, all),
 		newsletters: () => newsletterTable(all.newsletters, all, day),
 		issues: () => issueTable(all.issues.filter((one) => one.day >= day).reverse(), all, day, "No issues are planned."),
-		mentions: () => mentionTable(all.mentions, all, day),
+		mentions: () => mentionTable(all.mentions, all, day, clicked),
 		sponsors: () =>
 			table(
 				[
@@ -698,19 +707,18 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 							}),
 				},
 				flights((one) => one.order_id === id),
-				...(all.issues.length > 0 || all.mentions.some((one) => one.order_id === id)
+				{
+					type: "section",
+					text: "In newsletters, posts and episodes",
+					accessory: go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } }),
+				},
+				...(all.mentions.some((one) => one.order_id === id)
 					? [
-							{
-								type: "section",
-								text: "In newsletters",
-								...(all.issues.some((one) => one.day >= day) && {
-									accessory: go("Add it to an issue", { view: "mentions", id: "new", given: { order_id: String(id) } }),
-								}),
-							} as Block,
 							mentionTable(
 								all.mentions.filter((one) => one.order_id === id),
 								all,
 								day,
+								details.clicked,
 							),
 						]
 					: []),
@@ -736,11 +744,12 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				flights((flight) => holds(flight, id)),
 				...(all.mentions.some((each) => each.creative_id === id)
 					? [
-							{ type: "section", text: "In newsletters" } as Block,
+							{ type: "section", text: "In newsletters, posts and episodes" } as Block,
 							mentionTable(
 								all.mentions.filter((each) => each.creative_id === id),
 								all,
 								day,
+								details.clicked,
 							),
 						]
 					: []),
@@ -789,12 +798,13 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			];
 		}
 		case "packages":
-		case "mentions":
 			return [];
+		case "mentions":
+			return linking(all.mentions.find((one) => one.id === id) as Mention, all, server, details.clicks ?? []);
 		case "newsletters":
 			return planning(all.newsletters.find((one) => one.id === id) as Newsletter, all, day);
 		case "issues":
-			return inside(all.issues.find((one) => one.id === id) as Issue, all, day);
+			return inside(all.issues.find((one) => one.id === id) as Issue, all, day, details.clicked);
 		case "flights":
 			return [
 				...turning(all.flights.find((one) => one.id === id) as Flight, all, details.ads ?? []),
@@ -850,7 +860,7 @@ export function record(
 			`${name.sponsor((order as Order).sponsor_id)} in ${name.placement(all.placements.find((one) => one.id === flight?.placement_id) as Placement)}`,
 		newsletters: () => all.newsletters.find((one) => one.id === id)?.name,
 		issues: () => name.issue(issue as Issue),
-		mentions: () => `${order ? name.sponsor(order.sponsor_id) : "A sponsor"} in ${name.mention(mention as Mention)}`,
+		mentions: () => `${order ? name.sponsor(order.sponsor_id) : "A sponsor"}: ${name.mention(mention as Mention)}`,
 	}[view]();
 
 	const buttons: ActionElement[] = [go(`All ${view}`, { view })];

@@ -11,6 +11,7 @@
 import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
 import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
 import { holds } from "./ads.ts";
+import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
@@ -52,6 +53,7 @@ import {
 	type Order,
 	type Package,
 	type Placement,
+	placeOf,
 	type Records,
 	RUNNING,
 	sayLately,
@@ -484,7 +486,7 @@ export async function orderPage(
 			return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await bookingPage(request, db, booked, one, undefined, now);
 		const { sponsor, where } = names(booked);
 		const stage = stageOf(booked, where, now);
-		const results = await resultsOf(db, booked);
+		const results = await resultsOf(db, booked, now);
 		return page(
 			200,
 			`Results: ${sponsor} on ${where}`,
@@ -557,9 +559,18 @@ function stageOf(booked: Records | null, name: string, now: number): Stage {
 	if (states.some((state) => RUNNING.includes(state))) return { is: "Running", means: "Your ad is showing." };
 	if (states.includes("Scheduled")) return { is: "Booked", means: "Your ad starts on its first day." };
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
-	const next = order.status === "completed" ? undefined : booked.issues.find((one) => one.day >= today);
-	if (next) return { is: "Booked", means: `Your ad is in the issue of ${date(next.day)}${booked.issues.at(-1) === next ? "" : ", and in later ones"}.` };
-	if (order.status === "completed" || (states.length + booked.issues.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached")))
+	const [next, later] =
+		order.status === "completed"
+			? []
+			: booked.mentions
+					.map((one) => ({ ...one, day: placeOf(one, booked).day }))
+					.filter((one) => one.day >= today)
+					.sort((a, b) => a.day.localeCompare(b.day));
+	if (next) {
+		const what = { issue: "Your ad is in the issue of", post: "Your sponsored post is for", episode: "Your podcast episode is for" }[next.kind];
+		return { is: "Booked", means: `${what} ${date(next.day)}${later ? (next.kind === "issue" ? ", and in later ones" : ", with more after it") : ""}.` };
+	}
+	if (order.status === "completed" || (states.length + booked.mentions.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached")))
 		return { is: "Finished", means: "Your ad has run." };
 	return { is: "Not showing right now", means: `Your booking stands, but the ad isn’t showing at the moment. Ask ${name} about it.` };
 }
@@ -603,10 +614,51 @@ function grouped(days: [string, Omit<Day, "day">][]): [string, [string, Omit<Day
 	return ["Month", group((day) => `${day.slice(0, 8)}01`, month)];
 }
 
-/** What an order's ads did, by day, and by placement when there are more. Empty while it is a draft. */
-async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise<string> {
+/** What an order did. Empty while it is a draft. */
+async function resultsOf(db: D1Database, booked: Records, now: number, heading = ""): Promise<string> {
 	const order = booked.orders[0];
 	if (order.status === "draft") return "";
+	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
+	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today), booked) : "";
+	// One that isn't on the website has nothing served, and that isn't bad news.
+	if (booked.flights.length === 0 && links) return heading + links;
+	const placed = await onSite(db, booked);
+	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed);
+}
+
+/** What newsletters, posts and episodes did. They are counted their own way, so nothing here is added to what the website did. */
+function linked(some: Tracked[], booked: Records): string {
+	const said = (many: number) => (many > 0 ? many.toLocaleString("en-US") : "Not given");
+	const grid = (title: string, heads: string[], lines: string[][]) =>
+		lines.length === 0
+			? ""
+			: `<h3>${title}</h3><div class="wide" tabindex="0" role="region" aria-label="${title}"><table><thead><tr>${heads.map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead>
+				<tbody>${lines.map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((one) => `<td>${one}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+	const counts = (one: Tracked) => [one.clicks.toLocaleString("en-US"), one.automatic.toLocaleString("en-US")];
+	const its = (kind: string) => some.filter((one) => one.kind === kind);
+	const titled = (one: Tracked) => (isWebAddress(one.url) ? `<a href="${esc(one.url)}" rel="noreferrer">${esc(one.name)}</a>` : esc(one.name));
+	const own = (kind: string) => its(kind).map((one) => [`${titled(one)}, ${esc(date(one.day))}`, said(one.reach), ...counts(one)]);
+	const CLICKS = ["Clicks (estimate)", "Look automatic"];
+	const all = [
+		grid(
+			"In the newsletter",
+			["Issue", "Sent to", "Opened", ...CLICKS],
+			its("issue").map((one) => [
+				`${booked.newsletters.length > 1 ? `${esc(one.name)}, ` : ""}${esc(date(one.day))}`,
+				said(one.sends),
+				said(one.opens),
+				...counts(one),
+			]),
+		),
+		grid("Sponsored posts", ["Post", "Read by", ...CLICKS], own("post")),
+		grid("Podcast episodes", ["Episode", "Heard by", ...CLICKS], own("episode")),
+	].join("");
+	return all && `${all}<p class="hint">${esc(CLICKS_NOTE)}</p>`;
+}
+
+/** What an order's ads did on the website, by day, and by placement when there are more. */
+async function onSite(db: D1Database, booked: Records): Promise<string> {
+	const order = booked.orders[0];
 	const its = "flight_id IN (SELECT id FROM flights WHERE order_id = ?1)";
 	const [counted, left, each] = await db.batch([
 		db
@@ -646,7 +698,7 @@ async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise
 	);
 	// Many days would fill pages of paper, so those hold weeks or months.
 	const short = daily.length > FEW_DAYS ? table(...grouped(daily)) : "";
-	return `${heading}${
+	return `${
 		rows.length === 0
 			? "<p>Nothing has been counted yet.</p>"
 			: `<p>Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.</p>
@@ -803,12 +855,15 @@ async function standingPage(
 			shared ? ` To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a> instead.` : ""
 		}</p>
 		${order && booked ? payingBox(order, name, today) : ""}
-		${booked && order ? await resultsOf(db, booked, "<h2>Results</h2>") : ""}
+		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		<h2>Booking</h2>
-		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${issues ? `<dt>Newsletter</dt><dd>${esc(issues)}</dd>` : ""}${
-			one?.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""
-		}</dl>
+		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${issues ? `<dt>Newsletter</dt><dd>${esc(issues)}</dd>` : ""}${(
+			booked?.mentions ?? []
+		)
+			.filter((each) => each.kind !== "issue")
+			.map((each) => `<dt>${each.kind === "post" ? "Post" : "Podcast"}</dt><dd>${esc(each.name)}, ${esc(date(each.day))}</dd>`)
+			.join("")}${one?.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""}</dl>
 		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
 		sites[0],
 	);
@@ -883,7 +938,7 @@ function look(site: Site | undefined): { style: string; icon: string; logo: stri
 	};
 }
 
-const say = (code: number, title: string, words: string): Response => page(code, title, `<h1>${esc(title)}</h1><p>${esc(words)}</p>`);
+export const say = (code: number, title: string, words: string): Response => page(code, title, `<h1>${esc(title)}</h1><p>${esc(words)}</p>`);
 
 /** The body is escaped by whoever wrote it. */
 function page(code: number, title: string, body: string, site?: Site): Response {

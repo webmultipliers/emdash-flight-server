@@ -1,12 +1,13 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
 import { ADS_OF, adsOf, HOLDS, holds, MOST_ADS, MOST_TURNS, readMore, writeMore } from "./ads.ts";
+import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
 import { type Ad, DEFAULT_FORMATS, bannerSize, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isWebAddress, SIZE } from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
 import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
-import { ready } from "./schema.ts";
+import { NEW_KEY, ready } from "./schema.ts";
 import { COLOR, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
@@ -103,15 +104,34 @@ export interface Issue {
 	/** Its subject or number, or empty. */
 	name: string;
 	spots: number;
+	/** The time it goes out where its site is, such as 08:00, or empty. */
+	time: string;
+	/** How many it was sent to and who opened it, as the operator's own tool says, or 0. */
+	sends: number;
+	opens: number;
 }
 
-/** A sponsor's spot in an issue. */
+/** A sponsor's spot in an issue, their sponsored post or their part of a podcast episode. */
 export interface Mention {
 	id: number;
 	order_id: number;
 	/** What it says, or 0 until there is an ad. */
 	creative_id: number;
+	/** Its issue, or 0 for a post or an episode. */
 	issue_id: number;
+	/** What it is: an issue, a post or an episode (clicks.ts). */
+	kind: string;
+	/** A post's or an episode's site, its title as the sponsor reads it, its day, and its address once it is out. */
+	site_id: number;
+	name: string;
+	day: string;
+	url: string;
+	/** Where its tracked link goes when it has no ad. */
+	link: string;
+	/** How many read or heard it, as the operator's own tool says, or 0. */
+	reach: number;
+	/** The last part of its tracked link. */
+	key: string;
 }
 
 /** What a sponsor asked for on a site's page (requests.ts). A stranger wrote it. */
@@ -366,7 +386,7 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 		db.prepare(`SELECT * FROM placements WHERE id IN ${its("placement_id")}`).bind(id),
 		db
 			.prepare(
-				`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")}) OR id IN (SELECT site_id FROM newsletters WHERE id IN (${newslettersOf}))`,
+				`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")}) OR id IN (SELECT site_id FROM newsletters WHERE id IN (${newslettersOf})) OR id IN (SELECT site_id FROM mentions WHERE order_id = ?1)`,
 			)
 			.bind(id),
 		db.prepare(`SELECT * FROM newsletters WHERE id IN (${newslettersOf})`).bind(id),
@@ -396,11 +416,29 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 export function siteOf(order: Order, all: Records): Site | undefined {
 	const first = <T extends { id: number; order_id: number }>(some: T[]) => some.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id)[0];
 	const flight = first(all.flights);
-	const issue = all.issues.find((one) => one.id === first(all.mentions)?.issue_id);
-	const site = flight
-		? all.placements.find((one) => one.id === flight.placement_id)?.site_id
-		: all.newsletters.find((one) => one.id === issue?.newsletter_id)?.site_id;
+	const mention = first(all.mentions);
+	const site = flight ? all.placements.find((one) => one.id === flight.placement_id)?.site_id : mention && placeOf(mention, all).site_id;
 	return all.sites.find((one) => one.id === site);
+}
+
+/** Where and when a mention is: its site, the name of its newsletter or its own, and the day it goes out. */
+export function placeOf(mention: Mention, all: Pick<Records, "issues" | "newsletters">): { site_id: number; name: string; day: string } {
+	if (mention.kind !== "issue") return { site_id: mention.site_id, name: mention.name, day: mention.day };
+	const issue = all.issues.find((one) => one.id === mention.issue_id);
+	const newsletter = all.newsletters.find((one) => one.id === issue?.newsletter_id);
+	return { site_id: newsletter?.site_id ?? 0, name: newsletter?.name ?? "A newsletter", day: issue?.day ?? "" };
+}
+
+/** What a mention's tracked link opens, or empty until it has somewhere to go. */
+export function mentionLink(mention: Mention, all: Records): string {
+	const { site_id, name, day } = placeOf(mention, all);
+	const site = all.sites.find((one) => one.id === site_id);
+	const creative = all.creatives.find((one) => one.id === mention.creative_id);
+	const order = all.orders.find((one) => one.id === mention.order_id);
+	return leadsTo({
+		...{ kind: mention.kind, name, day, link: mention.link, url: creative?.url ?? null, tags: creative?.tags ?? null },
+		...{ site: site?.key ?? "", utm: site?.utm ?? "", order: mention.order_id, campaign: order?.campaign ?? "" },
+	});
 }
 
 export interface Change {
@@ -573,6 +611,7 @@ function whole(values: Values, name: string, least: number, most: number, what: 
 
 /** The most sponsors one issue can have. */
 export const MOST_SPOTS = 50;
+const MOST_PEOPLE = 1_000_000_000;
 
 function goal(values: Values): number {
 	const value = Number(values.goal ?? 0);
@@ -838,14 +877,42 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!isDay(day)) throw new Problem("Choose the day the issue goes out.");
 		// Left out, an issue has as much room as its newsletter says.
 		const spots = values.spots ?? all.newsletters.find((one) => one.id === newsletter)?.spots;
-		return { newsletter_id: newsletter, day, name: text(values, "name"), spots: whole({ spots }, "spots", 1, MOST_SPOTS, "The spots") };
+		const time = text(values, "time").replace(/^(\d):/, "0$1:");
+		if (time !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Problem("Write the time it goes out as hours and minutes, such as 08:00.");
+		return {
+			newsletter_id: newsletter,
+			day,
+			name: text(values, "name"),
+			spots: whole({ spots }, "spots", 1, MOST_SPOTS, "The spots"),
+			time,
+			sends: whole({ sends: 0, ...values }, "sends", 0, MOST_PEOPLE, "How many it was sent to"),
+			opens: whole({ opens: 0, ...values }, "opens", 0, MOST_PEOPLE, "How many opened it"),
+		};
 	},
 	mentions(values, all, old) {
 		const order = old ? all.orders.find((one) => one.id === old.order_id) : chosen(all.orders, values, "order_id", "an order");
-		const issue = chosen(all.issues, values, "issue_id", "an issue");
+		const kind = old?.kind ?? (text(values, "kind") || "issue");
+		if (!Object.hasOwn(PLACES, kind)) throw new Problem("Choose an issue, a post or an episode.");
 		const creative = Number(values.creative_id ?? 0) === 0 ? undefined : chosen(all.creatives, values, "creative_id", "a creative");
 		if (creative && order && creative.sponsor_id !== order.sponsor_id) throw new Problem("The order and the creative belong to different sponsors.");
-		return { order_id: (order as Order).id, creative_id: creative?.id ?? 0, issue_id: issue.id };
+		const key = text(values, "key").toLowerCase() || old?.key || crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+		if (!LINK_KEY.test(key)) throw new Problem("The last part of its link has 3 to 40 small letters, numbers and dashes.");
+		const its = { order_id: (order as Order).id, creative_id: creative?.id ?? 0, kind, key };
+		if (kind === "issue") return { ...its, issue_id: chosen(all.issues, values, "issue_id", "an issue").id };
+		const [day, name] = [text(values, "day"), text(values, "name")];
+		if (name === "") throw new Problem("It needs a title or a number, so the sponsor knows which one it is.");
+		if (!isDay(day)) throw new Problem("Choose the day it is out.");
+		const [url, link] = [text(values, "url"), text(values, "link")];
+		if ([url, link].some((one) => one !== "" && !isWebAddress(one))) throw new Problem("Write its addresses in full, such as https://example.com/page.");
+		return {
+			...its,
+			site_id: chosen(all.sites, values, "site_id", "a site").id,
+			name,
+			day,
+			url,
+			link,
+			reach: whole({ reach: 0, ...values }, "reach", 0, MOST_PEOPLE, "How many it reached"),
+		};
 	},
 };
 
@@ -931,6 +998,12 @@ const LABELS: Record<string, string> = {
 	newsletter_id: "newsletter",
 	issues: "issues it has a spot in",
 	issue_id: "issue",
+	key: "last part of its link",
+	link: "address it leads to",
+	time: "time it goes out",
+	sends: "how many it was sent to",
+	opens: "how many opened it",
+	reach: "how many it reached",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -1023,7 +1096,13 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 		return id ?? result.meta.last_row_id;
 	} catch (error) {
 		if (String(error).includes("UNIQUE"))
-			throw new Problem(table === "sponsors" ? "Another sponsor already has that name." : `Another ${ONE[table]} already has that key.`);
+			throw new Problem(
+				table === "sponsors"
+					? "Another sponsor already has that name."
+					: table === "mentions"
+						? "Another link already ends like that. Choose another word."
+						: `Another ${ONE[table]} already has that key.`,
+			);
 		throw error;
 	}
 }
@@ -1052,7 +1131,7 @@ const USED: Record<Table, string> = {
 	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
 	newsletters: "SELECT 1 FROM issues WHERE newsletter_id = ?1 UNION ALL SELECT 1 FROM packages WHERE newsletter_id = ?1",
 	issues: "SELECT 1 FROM mentions WHERE issue_id = ?1",
-	mentions: "SELECT 1 WHERE 0",
+	mentions: "SELECT 1 FROM link_totals WHERE mention_id = ?1 UNION ALL SELECT 1 FROM link_visits WHERE mention_id = ?1",
 };
 
 /** Delete a record nothing uses and nothing was counted for. Its change log stays. */
@@ -1223,7 +1302,7 @@ export async function book(
 			),
 			...issues.map(({ id }) =>
 				db
-					.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id) VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?)`)
+					.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, key) VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ${NEW_KEY})`)
 					.bind(creative?.id ?? null, id),
 			),
 			db

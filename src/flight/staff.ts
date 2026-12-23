@@ -119,7 +119,7 @@ function may({ job }: Person, action: string, value?: unknown): boolean {
 	if (!enough(job, TAKES[verb])) return false;
 	if (verb === "go") {
 		const { view, id } = (value ?? {}) as { view?: View; id?: unknown };
-		return !SERVER.includes(view as View) && (id !== "new" || enough(job, CHANGES[view as Listed]));
+		return OPEN.includes(view as View) && (id !== "new" || enough(job, CHANGES[view as Listed]));
 	}
 	return table === undefined || enough(job, CHANGES[table]);
 }

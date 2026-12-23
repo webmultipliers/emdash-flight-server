@@ -94,7 +94,7 @@ Sending to people outside your Cloudflare account needs the Workers Paid plan. A
 
 ## With Claude
 
-Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request, book, save, pause, delete, and make a preview link. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, and an ad whose picture is deleted loses it. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
+Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request, book, save, pause, delete, and make a preview link. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, except a picture that an ad uses. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
 
 ## Local development
 

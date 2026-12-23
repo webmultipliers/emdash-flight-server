@@ -1,15 +1,18 @@
 /**
- * Availability: which days of a placement are sold, which bookings are in each
- * other's way, and when a package can start. Pure.
+ * Availability: which days are sold, which bookings are in each other's way, and
+ * when a package can start. Pure.
  *
- * It only warns and advises. Nothing here changes what a request is answered.
+ * It has no rules of its own. It puts the bookings of each day through the split
+ * every request goes through (engine.ts), and looks at what each would get. It
+ * only warns and advises: nothing here changes what a request is answered.
  *
  * A booking holds its days from the moment it is a draft, so one that waits to
- * be paid isn't sold again. House flights hold nothing: they fill what is free.
+ * be paid isn't sold again.
  */
 
+import { type Candidate, explain, voiceOf } from "./engine.ts";
 import { shared } from "./orders.ts";
-import { isAddress, parts } from "./pages.ts";
+import { DEVICES, isAddress, keysAt, parts, type Visit } from "./pages.ts";
 import type { Records } from "./store.ts";
 import { addDays } from "./time.ts";
 
@@ -25,12 +28,13 @@ export interface Span {
 	ends: string;
 }
 
-/** What someone has, or wants: a placement on some pages. */
+/** What someone has, or wants: a part of a placement's traffic on some pages. */
 export interface Spot {
 	/** 0 is a sponsor who isn't known yet. */
 	sponsor: number;
 	placement: number;
 	tier: string;
+	voice: number;
 	pages: string[];
 	except: string[];
 	devices: string[];
@@ -38,18 +42,16 @@ export interface Spot {
 
 export interface Held extends Spot, Span {
 	flight: number;
-	order: number;
-	draft: boolean;
 }
 
 /** A flight and its order, as they are stored. */
 export interface Sold {
 	id: number;
-	order_id: number;
 	placement_id: number;
 	sponsor_id: number;
 	status: string;
 	tier: string;
+	voice: number;
 	enabled: number;
 	starts: string;
 	ends: string;
@@ -60,13 +62,13 @@ export interface Sold {
 	devices: string;
 }
 
-/** The days some flights hold. */
+/** The days some flights hold. House flights hold none: they fill what is free. */
 export function holding(sold: Sold[]): Held[] {
 	return sold
 		.filter((one) => one.enabled === 1 && one.tier !== "house" && HOLDS.includes(one.status))
 		.map((one) => {
 			const { starts, ends } = shared(one, { starts: one.order_starts, ends: one.order_ends });
-			return { flight: one.id, order: one.order_id, sponsor: one.sponsor_id, placement: one.placement_id, tier: one.tier, draft: one.status === "draft", starts, ends: ends || FOREVER, pages: parts(one.pages), except: parts(one.except_pages), devices: parts(one.devices) };
+			return { flight: one.id, sponsor: one.sponsor_id, placement: one.placement_id, tier: one.tier, voice: one.voice, starts, ends: ends || FOREVER, pages: parts(one.pages), except: parts(one.except_pages), devices: parts(one.devices) };
 		})
 		.filter((one) => one.starts <= one.ends);
 }
@@ -88,39 +90,28 @@ export function held(all: Records): Held[] {
 	return found;
 }
 
-const kind = (key: string): string => (isAddress(key) ? "/" : key.split(":")[0]);
-
-/** Whether one page can be at both addresses. When that can't be told, it can. */
-function together(one: string, other: string): boolean {
-	const [[path, query = ""], [path2, query2 = ""]] = [one.split("?"), other.split("?")];
-	const [asked, asked2] = [new URLSearchParams(query), new URLSearchParams(query2)];
-	if ([...asked].some(([name, value]) => asked2.has(name) && !`${value}${asked2.get(name)}`.includes("*") && asked2.get(name) !== value)) return false;
-	// What comes before the first star. /blog/* is /blog too.
-	const start = (address: string) => address.split("*")[0].replace(/\/$/, "");
-	const [plain, plain2] = [!path.includes("*"), !path2.includes("*")];
-	if (plain && plain2) return path === path2;
-	if (plain) return start(path).startsWith(start(path2));
-	if (plain2) return start(path2).startsWith(start(path));
-	return start(path).startsWith(start(path2)) || start(path2).startsWith(start(path));
-}
+/** Targeting that no flight names: a page like any other. */
+const ELSEWHERE = "?";
 
 /**
- * Whether two flights can be for the same request. Two values of one targeting
- * key count as different pages: topic:cooking and topic:travel are sold apart,
- * though a page may set both.
+ * The requests a spot is for, one of each kind: every page it names, or the
+ * pages the others name and one that nobody does. Two pages of different kinds,
+ * such as an address and a topic, are only taken together when the spot names
+ * both, because nothing says which pages set which topic.
  */
-export function meets(one: Spot, other: Spot): boolean {
-	if (one.placement !== other.placement) return false;
-	if (one.devices.length > 0 && other.devices.length > 0 && !one.devices.some((device) => other.devices.includes(device))) return false;
-	const kinds = new Set(one.pages.map(kind));
-	for (const each of kinds) {
-		const [mine, theirs] = [one, other].map((spot) => spot.pages.filter((key) => kind(key) === each));
-		if (theirs.length > 0 && !mine.some((key) => theirs.some((their) => (each === "/" ? together(key, their) : key === their)))) return false;
-	}
-	// All the pages of one are left out by the other.
-	const out = (spot: Spot, by: Spot) => [...new Set(spot.pages.map(kind))].some((each) => spot.pages.filter((key) => kind(key) === each).every((key) => by.except.includes(key)));
-	return !out(one, other) && !out(other, one);
+function visits(spot: Spot, others: Held[]): Visit[] {
+	const named = [...new Set([spot, ...others].flatMap((one) => [...one.pages, ...one.except]))];
+	const pages = named.map((key) => ({ key, name: key }));
+	// A page at an address is at every other address that fits it too.
+	const page = (key: string) => (isAddress(key) ? keysAt(pages, key.replaceAll("*", "x")) : [key]);
+	const kind = (key: string) => (isAddress(key) ? "/" : key.split(":")[0]);
+	const kinds = [...new Set(spot.pages.map(kind))].map((each) => spot.pages.filter((key) => kind(key) === each));
+	const places = kinds.length > 0 ? kinds.reduce<string[][]>((so, keys) => so.flatMap((before) => keys.map((key) => [...before, ...page(key)])), [[ELSEWHERE]]) : [[ELSEWHERE], ...named.map((key) => [ELSEWHERE, ...page(key)])];
+	const devices = spot.devices.length > 0 ? spot.devices : others.some((one) => one.devices.length > 0) ? Object.keys(DEVICES) : [""];
+	return places.flatMap((keys) => devices.map((device) => ({ keys, device, sizes: [] })));
 }
+
+const candidate = (spot: Spot, id: number): Candidate => ({ id, order: id, creative: id, tier: spot.tier, voice: spot.voice, share: 1, starts: "", ends: "", rules: { pages: spot.pages, except: spot.except, devices: spot.devices, size: "" }, spent: null, problems: [] });
 
 export interface Taken extends Span {
 	/** The sponsors who have it then. */
@@ -128,29 +119,48 @@ export interface Taken extends Span {
 }
 
 /**
- * The days a placement has no room for one more spot, given the bookings
- * there are and how many sponsors it takes at once (0 is any number). An
- * Exclusive flight takes the whole placement on its pages.
+ * The days a spot is in the way, given the bookings there are. One without a
+ * share of voice splits what is left, so its days are taken only when nothing is
+ * left on any of its pages. One with a voice needs that much on all of its pages,
+ * and has to leave something for those who split.
  */
-export function taken(spot: Spot, bookings: Held[], room: number): Taken[] {
-	const near = bookings.filter((one) => one.sponsor !== spot.sponsor && meets(spot, one));
-	const alone = (one: Spot) => one.tier === "exclusive";
-	if (near.length === 0 || (room === 0 && !alone(spot) && !near.some(alone))) return [];
-	const beside = new Map(near.map((one) => [one, new Set(near.filter((other) => meets(one, other)))]));
+export function taken(spot: Spot, bookings: Held[]): Taken[] {
+	const wants = voiceOf(spot);
+	// Those who split what is left never take anything from anyone.
+	const near = bookings.filter((one) => one.placement === spot.placement && one.sponsor !== spot.sponsor && (wants > 0 || voiceOf(one) > 0));
+	if (near.length === 0) return [];
+	const voiced = near.filter((one) => voiceOf(one) > 0);
+	const asked = visits(spot, voiced);
+
+	/** Whether one that splits what is left has something, before and after the spot is sold. */
+	const shutOut = (one: Held, there: Held[]): boolean => {
+		const places = visits(one, [...voiced, { ...spot, flight: 0, starts: "", ends: "" }]);
+		const left = (flights: Spot[]) => places.some((visit) => explain([candidate(one, 0), ...flights.map((each, index) => candidate(each, index + 1))], "", visit).reasons.get(0) === "in");
+		return left(there) && !left([...there, spot]);
+	};
+
+	/** Who is in the way when these are booked together. */
+	const inTheWay = (all: Held[]): number[] => {
+		const there = all.filter((one) => voiceOf(one) > 0);
+		const split = wants + there.reduce((sum, one) => sum + voiceOf(one), 0) >= 100 ? all.filter((one) => voiceOf(one) === 0 && shutOut(one, there)).map((one) => one.sponsor) : [];
+		const flights = [candidate(spot, 0), ...there.map((one, index) => candidate(one, index + 1))];
+		const answers = asked.map((visit) => explain(flights, "", visit)).filter(({ reasons }) => ["in", "full"].includes(reasons.get(0) as string));
+		const sold = ({ reasons }: (typeof answers)[number]) => flights.reduce((sum, one) => sum + (reasons.get(one.id) === "in" ? voiceOf(one) : 0), 0);
+		const short = answers.filter((one) => (wants > 0 ? sold(one) > 100 : one.reasons.get(0) === "full"));
+		if (wants === 0 && short.length < answers.length) return [];
+		return [...new Set([...there.filter((_, index) => short.some(({ reasons }) => reasons.get(index + 1) === "in")).map((one) => one.sponsor), ...split])];
+	};
 
 	// Nothing changes between one booking's first or last day and the next.
 	const marks = [...new Set(near.flatMap((one) => [one.starts, ...(one.ends === FOREVER ? [] : [addDays(one.ends, 1)])]))].sort();
 	const spans: Taken[] = [];
 	for (const [index, starts] of marks.entries()) {
-		const there = near.filter((one) => one.starts <= starts && starts <= one.ends);
-		// The most sponsors that can meet on one page: two on different pages leave room on each.
-		const crowd = () => Math.max(0, ...there.map((one) => new Set(there.filter((other) => beside.get(one)?.has(other)).map((other) => other.sponsor)).size));
-		if (there.length === 0 || !(alone(spot) || there.some(alone) || (room > 0 && crowd() >= room))) continue;
+		const by = inTheWay(near.filter((one) => one.starts <= starts && starts <= one.ends));
+		if (by.length === 0) continue;
 		const ends = index + 1 < marks.length ? addDays(marks[index + 1], -1) : FOREVER;
-		const by = there.map((one) => one.sponsor);
 		const last = spans.at(-1);
 		if (last && addDays(last.ends, 1) === starts) Object.assign(last, { ends, by: [...new Set([...last.by, ...by])] });
-		else spans.push({ starts, ends, by: [...new Set(by)] });
+		else spans.push({ starts, ends, by });
 	}
 	return spans;
 }
@@ -177,7 +187,6 @@ export function openings(spans: Span[], days: number, { starts, ends }: Span): S
 /** Where a flight is in another booking's way, from today on. */
 export function clashes(flight: number, all: Records, today: string): Taken[] {
 	const one = held(all).find((each) => each.flight === flight);
-	const placement = all.placements.find((each) => each.id === one?.placement);
-	if (!one || !placement) return [];
-	return within(taken(one, held(all), placement.room), { starts: one.starts > today ? one.starts : today, ends: one.ends });
+	if (!one) return [];
+	return within(taken(one, held(all)), { starts: one.starts > today ? one.starts : today, ends: one.ends });
 }

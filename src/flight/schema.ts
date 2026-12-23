@@ -205,11 +205,13 @@ export const MIGRATIONS: string[][] = [
 	],
 	// Emails to the administrators that wait to be sent (alerts.ts). A sent one is deleted.
 	["CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, next INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, subject TEXT NOT NULL, text TEXT NOT NULL, error TEXT NOT NULL DEFAULT '')"],
-	// Availability: how many sponsors a placement takes at once (0 is any number,
-	// as it was), and which pages a package is for. With choose, a sponsor picks
-	// one of them. A request keeps the pages it asked for.
+	// Share of voice: the part of the traffic a flight was sold, in percent. 0
+	// splits what is left, as every paid flight did. A package can sell one, and a
+	// request keeps what it asked for.
+	["flights", "packages", "sponsor_requests"].map((table) => `ALTER TABLE ${table} ADD COLUMN voice INTEGER NOT NULL DEFAULT 0`),
+	// Which pages a package is for. With choose, a sponsor picks one of them. A
+	// request keeps the pages it asked for.
 	[
-		"ALTER TABLE placements ADD COLUMN room INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE packages ADD COLUMN pages TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE packages ADD COLUMN choose INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE sponsor_requests ADD COLUMN pages TEXT NOT NULL DEFAULT ''",

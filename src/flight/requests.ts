@@ -43,7 +43,7 @@ export function packageProblems(one: Package, placements: Placement[]): string[]
 export function packageOpenings(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string): Span[] {
 	const busy = placements
 		.filter((placement) => parts(one.placements).includes(String(placement.id)))
-		.flatMap((placement) => taken({ sponsor: 0, placement: placement.id, tier: "paid", pages, except: [], devices: [] }, bookings, placement.room));
+		.flatMap((placement) => taken({ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice, pages, except: [], devices: [] }, bookings));
 	return openings(busy, one.days, { starts: addDays(today, 1), ends: addDays(today, AHEAD) });
 }
 
@@ -92,7 +92,7 @@ export function readAnswers(sent: URLSearchParams, packages: Package[], today: s
 /** The pages a package is for, or the one that was picked. */
 const pagesOf = (one: Package, page: string): string[] => (one.choose ? [page] : parts(one.pages));
 
-const KEPT = ["package", "placements", "pages", "starts", "ends", "amount", "currency", "sponsored", "website", "email", "desc", "ctatext", "url", "note"] as const;
+const KEPT = ["package", "placements", "pages", "voice", "starts", "ends", "amount", "currency", "sponsored", "website", "email", "desc", "ctatext", "url", "note"] as const;
 
 /**
  * Keep a request, and return the key of its private link, or null when this
@@ -102,7 +102,7 @@ const KEPT = ["package", "placements", "pages", "starts", "ends", "amount", "cur
 export async function ask(db: D1Database, site: Site, chosen: Package, answers: Answers, form: string, sender: string, server: string, now: number): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, desc, ctatext, url, note, starts } = answers;
-	const row = { package: chosen.name, placements: chosen.placements, pages: pagesOf(chosen, answers.page).join(","), starts, ends: addDays(starts, chosen.days - 1), amount: chosen.amount, currency: chosen.currency, sponsored, website, email, desc, ctatext, url, note };
+	const row = { package: chosen.name, placements: chosen.placements, pages: pagesOf(chosen, answers.page).join(","), voice: chosen.voice, starts, ends: addDays(starts, chosen.days - 1), amount: chosen.amount, currency: chosen.currency, sponsored, website, email, desc, ctatext, url, note };
 	const same = async (key: string) => {
 		const found = await db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(key).first<SponsorRequest>();
 		return found && { is: found.site_id === site.id && KEPT.every((name) => found[name] === row[name]) };
@@ -176,7 +176,7 @@ export async function bookRequest(db: D1Database, id: number, sponsor: number | 
 	const { sponsored, website, desc, ctatext, url, starts, ends, currency } = one;
 	const values = {
 		...{ booking: `request ${id}`, sponsored, website, contact: one.email, desc, ctatext, url, starts, ends, currency },
-		...{ name: one.package, kind: "paid", amount: one.amount === null ? "" : fromUnits(one.amount, currency), share: 1, placements: ids, pages: parts(one.pages) },
+		...{ name: one.package, kind: "paid", amount: one.amount === null ? "" : fromUnits(one.amount, currency), voice: one.voice, share: 1, placements: ids, pages: parts(one.pages) },
 		...(sponsor !== null && { sponsor_id: sponsor }),
 	};
 	const { id: order } = await book(db, values, actor, now, "draft", [

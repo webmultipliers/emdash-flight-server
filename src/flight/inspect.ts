@@ -33,8 +33,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const keys = [...keysAt(site.pages, page), ...readKeys(targeting.split(/[\s,]+/))];
 	const sizes = parts(placement.formats).includes("banner") ? parts(placement.sizes).filter((size) => Number.parseInt(size, 10) <= width) : [];
 	const today = dayIn(now, site.time_zone);
-	const { reasons, pool } = explain(await booked(db, site.key, placement.key, today), today, { keys, device, sizes });
-	const shares = pool.reduce((sum, one) => sum + one.share, 0);
+	const { reasons, chances } = explain(await booked(db, site.key, placement.key, today), today, { keys, device, sizes });
 	return {
 		placement: placement.id,
 		page,
@@ -47,7 +46,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 			.map((one) => {
 				const reason = reasons.get(one.id) ?? null;
 				const { state, problems } = standing(one, all, now);
-				return { id: one.id, chance: (pool.find((each) => each.id === one.id)?.share ?? 0) / (shares || 1), reason, state: reason === null || reason === "invalid" ? [state, ...problems].join(". ") : "" };
+				return { id: one.id, chance: chances.get(one.id) ?? 0, reason, state: reason === null || reason === "invalid" ? [state, ...problems].join(". ") : "" };
 			})
 			.sort((a, b) => b.chance - a.chance),
 	};

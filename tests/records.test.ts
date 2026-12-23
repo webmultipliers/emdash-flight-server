@@ -49,7 +49,7 @@ test("a flight's state on screen agrees with what a site is told", async () => {
 	for (const secret of ["1250", "USD", "paid", "2027"]) assert.equal(answer.includes(secret), false, secret);
 });
 
-test("a flight shows only on its pages and devices, and beats one for every page", async () => {
+test("a flight shows only on its pages and devices, and splits them with one for every page", async () => {
 	const { db, flight, order, sponsor, flightValues, site } = await setUp();
 	await add(db, "sites", { pages: "category:hosting Hosting\ncategory:email Email" }, site);
 	assert.equal((await load(db)).sites.find((one) => one.id === site)?.domains.length, 2, "what isn’t sent stays");
@@ -72,7 +72,12 @@ test("a flight shows only on its pages and devices, and beats one for every page
 	const second = await add(db, "creatives", { sponsor_id: String(sponsor), sponsored: "Anywhere", desc: "Every page.", ctatext: "Go", url: "https://northwind.example/" });
 	await add(db, "flights", { ...flightValues, order_id: String(order), creative_id: String(second) });
 	const name = async (keys: string[]) => ((await ask(keys))?.placements[0] as { fields: { sponsored: string } }).fields.sponsored;
+	const seen = { hosting: new Set<string>(), email: new Set<string>() };
+	for (let turn = 0; turn < 40; turn++) for (const at of ["hosting", "email"] as const) seen[at].add(await name([`category:${at}`]));
+	assert.deepEqual([[...seen.hosting].sort(), [...seen.email]], [["Anywhere", "Northwind"], ["Anywhere"]]);
+	await add(db, "flights", { voice: 100 }, flight);
 	for (let turn = 0; turn < 20; turn++) assert.deepEqual([await name(["category:hosting"]), await name(["category:email"])], ["Northwind", "Anywhere"]);
+	for (const voice of ["-1", "101", "2.5"]) await assert.rejects(add(db, "flights", { voice }, flight), /share of voice/);
 });
 
 test("an image ad shows its picture, only where a placement takes one", async () => {
@@ -318,7 +323,7 @@ test("a test of a request says why each flight wins or loses, as a real request 
 	const all = await load(db);
 	const run = async (values: Values) => Object.fromEntries((await inspect(db, all, { placement: String(placement), ...values }, NOW))!.flights.map((one) => [one.id, [one.chance, one.reason ?? one.state]]));
 	// An address and a targeting key both have to fit; either topic will do.
-	assert.deepEqual(await run({ page: "/blog/bread", targeting: "topic:travel" }), { [flight]: [1, "in"], [anywhere]: [0, "any-page"], [paused]: [0, "Off"] });
+	assert.deepEqual(await run({ page: "/blog/bread", targeting: "topic:travel" }), { [flight]: [0.25, "in"], [anywhere]: [0.75, "in"], [paused]: [0, "Off"] });
 	assert.deepEqual(await run({ page: "/blog/bread" }), { [flight]: [0, "page"], [anywhere]: [1, "in"], [paused]: [0, "Off"] });
 	assert.deepEqual(await run({ page: "/about", targeting: "topic:cooking" }), { [flight]: [0, "page"], [anywhere]: [1, "in"], [paused]: [0, "Off"] });
 	await setPaused(db, order, true, ACTOR, NOW);

@@ -4,12 +4,13 @@ What each version changes for someone who runs a server, and anything to do afte
 
 ## 0.7.0
 
-- **A warning when two sponsors are booked over each other**, on the Overview and the order's and flight's own screens. It is only a warning: both still run, as before. An Exclusive flight counts as needing the whole placement on its pages. Drafts hold their days. House ads don't.
-- **Placements say how many sponsors they take at once.** A new one takes one. Those you already have take any number, as before, so nothing is called full until you set it, unless an Exclusive flight has the days.
-- **Sponsors are offered only free days.** The page for sponsors says when each package can start and refuses days that are taken, without saying who has them. If someone else is booked while a request waits, its screen says so.
-- **Packages can be for some pages only**, or let the sponsor pick one page, such as one category for a month. Booking the request aims the ad at those pages.
+- **Sponsors are sold a share of voice.** A flight can have a part of the traffic, such as 25%, and gets that part of whatever views there are. Paid flights without one split what is left by weight, and house ads fill in when no one does. Exclusive is now simply 100%.
+- **One draw decides.** Before, a higher tier or an ad aimed at a page knocked every other ad out. Now an ad aimed at one page shares it with those that run everywhere, unless it was sold all of it. "Test a request" shows each ad's chance.
+- **Effective rates.** An order with a price and a last day shows what it came to per day, per 1,000 served, per 1,000 seen and per click so far.
+- **A warning when more is sold than there is**, on the Overview and the order's and flight's own screens: voices that add up to more than 100%, or a sponsor left with nothing. It is only a warning. Any number of sponsors can split the same days.
+- **Packages can sell a share of voice**, be for some pages only, or let the sponsor pick one page, such as one category for a month. The page for sponsors says when each package can start and refuses days that are sold, without saying to whom.
 - An order, creative, placement or flight can no longer be saved through the tools with a made-up choice that kept Flight's screens from opening.
-- After updating: set "Sponsors at once" on each placement you sell. If Claude is connected, switch Agent access for Flight off and on again under Plugins, because its tools changed. There is a new one, `availability`.
+- After updating: if ads aimed at one page should have all of it, as before, give them a share of voice of 100. If Claude is connected, switch Agent access for Flight off and on again under Plugins, because its tools changed.
 
 ## 0.6.0
 

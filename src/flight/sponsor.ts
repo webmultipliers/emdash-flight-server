@@ -76,7 +76,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 		db.prepare(`SELECT * FROM packages WHERE enabled = 1 AND site_id = ${its} ORDER BY id`).bind(key),
 		db
 			.prepare(
-				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.status, f.tier, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices
+				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.status, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices
 				FROM flights f JOIN orders o ON o.id = f.order_id
 				WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) AND f.enabled = 1 AND f.tier <> 'house' AND o.status IN (${HOLDS.map((one) => `'${one}'`).join(", ")})
 					AND (f.ends = '' OR f.ends >= ?2) AND (o.ends = '' OR o.ends >= ?2)`,
@@ -133,7 +133,7 @@ function offerForm(site: Site, spots: Placement[], sold: Package[], today: strin
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(one))}</b></span>
-				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}</span>${said ? `
+				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}, ${one.voice === 100 ? "with no other sponsor beside you" : one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}</span>${said ? `
 				<span class="hint">${esc(`${said.charAt(0).toUpperCase()}${said.slice(1)}`)}</span>` : ""}
 				${one.about ? `<span>${esc(one.about).replaceAll("\n", "<br>")}</span>` : ""}</span>
 			</label>`;

@@ -35,8 +35,6 @@ export interface Placement {
 	formats: string;
 	/** The banner sizes it has room for, comma-separated. */
 	sizes: string;
-	/** How many sponsors it takes at once, or 0 for any number. It warns, and never stops a flight. */
-	room: number;
 	enabled: number;
 }
 
@@ -53,6 +51,8 @@ export interface Package {
 	pages: string;
 	/** Whether the sponsor picks one of those pages. */
 	choose: number;
+	/** The part of the traffic it sells, in percent, or 0 to split what is left. */
+	voice: number;
 	days: number;
 	/** Empty is a price to agree on. */
 	amount: number | null;
@@ -70,6 +70,7 @@ export interface SponsorRequest {
 	package: string;
 	placements: string;
 	pages: string;
+	voice: number;
 	starts: string;
 	ends: string;
 	amount: number | null;
@@ -123,6 +124,8 @@ export interface Flight {
 	creative_id: number;
 	placement_id: number;
 	tier: string;
+	/** The part of the traffic it was sold, in percent, or 0 to split what is left. */
+	voice: number;
 	share: number;
 	starts: string;
 	ends: string;
@@ -292,6 +295,13 @@ function chosen<T extends { id: number }>(list: T[], values: Values, name: strin
 	return found;
 }
 
+/** A share of voice, in percent. Without one, a flight splits what is left. */
+function voice(values: Values): number {
+	const value = Number(values.voice ?? 0);
+	if (!Number.isInteger(value) || value < 0 || value > 100) throw new Problem("The share of voice must be a whole number from 0 to 100.");
+	return value;
+}
+
 function share(values: Values): number {
 	const value = Number(values.share);
 	if (!Number.isInteger(value) || value < 1 || value > 100) throw new Problem("The share must be a whole number from 1 to 100.");
@@ -309,13 +319,6 @@ function price(values: Values): { amount: number | null; currency: string } {
 function goal(values: Values): number {
 	const value = Number(values.goal ?? 0);
 	if (!Number.isInteger(value) || value < 0) throw new Problem("The goal must be a whole number, or empty for none.");
-	return value;
-}
-
-/** How many sponsors a placement takes at once. A new one takes one, unless it says otherwise. */
-function room(values: Values): number {
-	const value = Number(values.room ?? 1);
-	if (!Number.isInteger(value) || value < 0 || value > 100) throw new Problem("The sponsors at once must be a whole number from 0 to 100. 0 is any number.");
 	return value;
 }
 
@@ -370,7 +373,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const others = text(values, "other_sizes").toLowerCase().split(/[\s,]+/).filter(Boolean);
 		const sizes = several({ sizes: [...parts(several(values, "sizes", (one) => SIZE.test(one))), ...others] }, "sizes", (one) => SIZE.test(one));
 		if (parts(formats).includes("banner") && sizes === "") throw new Problem("Choose at least one size for its banners.");
-		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, formats, sizes, room: room(values), enabled: on(values) };
+		return { site_id: site, key: old?.key ?? key(values, "placement"), name, selector, position: selector === "" ? "" : position, formats, sizes, enabled: on(values) };
 	},
 	packages(values, all, old) {
 		const name = text(values, "name");
@@ -388,7 +391,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (odd) throw new Problem(`“${odd}” isn’t on the list of pages of the package’s site.`);
 		const choose = values.choose === true;
 		if (choose && pages === "") throw new Problem("Choose the pages a sponsor can pick from.");
-		return { site_id: site, name, about: text(values, "about"), placements, pages, choose: Number(choose), days, ...price(values), enabled: on(values) };
+		return { site_id: site, name, about: text(values, "about"), placements, pages, choose: Number(choose), voice: voice(values), days, ...price(values), enabled: on(values) };
 	},
 	sponsors(values) {
 		const name = text(values, "name");
@@ -432,7 +435,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (order.sponsor_id !== creative.sponsor_id) throw new Problem("The order and the creative belong to different sponsors.");
 		const tier = text(values, "tier");
 		if (!TIERS.includes(tier)) throw new Problem("Choose a tier.");
-		return { order_id: order.id, creative_id: creative.id, placement_id: placement.id, tier, share: share(values), goal: goal(values), ...term(values), enabled: on(values), ...rules(values) };
+		return { order_id: order.id, creative_id: creative.id, placement_id: placement.id, tier, voice: voice(values), share: share(values), goal: goal(values), ...term(values), enabled: on(values), ...rules(values) };
 	},
 };
 
@@ -454,6 +457,7 @@ const LABELS: Record<string, string> = {
 	desc: "message",
 	ctatext: "link text",
 	url: "link",
+	voice: "share of voice",
 	starts: "first day",
 	ends: "last day",
 	selector: "element",
@@ -466,7 +470,6 @@ const LABELS: Record<string, string> = {
 	alt: "image description",
 	pitch: "words for sponsors",
 	about: "description",
-	room: "sponsors at once",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -582,7 +585,7 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 	if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
 	const { starts, ends } = term(values);
 	const { amount, currency } = price(values);
-	const [part, count, aimed, tier] = [share(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];
+	const [part, sold, count, aimed, tier] = [share(values), voice(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];
 	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
 	const placements = all.placements.filter((one) => ids.has(one.id));
 	if (placements.length === 0 || placements.length < ids.size) throw new Problem("Choose at least one placement.");
@@ -605,10 +608,10 @@ export async function book(db: D1Database, values: Values, actor: Actor, now: nu
 			...placements.map(({ id }) =>
 				db
 					.prepare(
-						`INSERT INTO flights (order_id, creative_id, placement_id, tier, share, goal, starts, ends, pages, except_pages, devices)
-						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO flights (order_id, creative_id, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices)
+						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					)
-					.bind(creative?.id ?? null, id, tier, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices),
+					.bind(creative?.id ?? null, id, tier, sold, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices),
 			),
 			db.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`).bind(now, actor.name, actor.via, status === "draft" ? "Booked as a draft" : "Booked"),
 			// A name whose order was deleted is free again.

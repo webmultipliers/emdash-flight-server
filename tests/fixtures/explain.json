@@ -78,7 +78,7 @@
 			}
 		},
 		{
-			"name": "flights naming the target beat Any ones in the same tier",
+			"name": "flights naming the target and Any ones split its traffic",
 			"shown": [],
 			"flights": [
 				{
@@ -123,16 +123,18 @@
 			],
 			"expect": {
 				"reasons": {
-					"1": "any-target",
+					"1": "in",
 					"2": "in",
 					"3": "lower-tier"
 				},
 				"tier": "paid",
 				"pool": [
+					1,
 					2
 				],
 				"shares": {
-					"2": 100
+					"1": 50.0,
+					"2": 50.0
 				}
 			}
 		},
@@ -603,15 +605,17 @@
 					"3": "except",
 					"4": "device",
 					"5": "hours",
-					"6": "any-target",
+					"6": "in",
 					"7": "hours"
 				},
 				"tier": "paid",
 				"pool": [
-					1
+					1,
+					6
 				],
 				"shares": {
-					"1": 100
+					"1": 50.0,
+					"6": 50.0
 				}
 			}
 		}

@@ -14,12 +14,14 @@ import { issue, open } from "../src/flight/tokens.ts";
 
 const ANYWHERE: Rules = { pages: [], except: [], devices: [], size: "" };
 const VISIT = { keys: ["category:hosting"], device: "phone", sizes: ["320x50"] };
-const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({ id, order: id, creative: 100 + id, tier: "paid", share: 1, starts: "2027-01-01", ends: "", rules: ANYWHERE, spent: null, problems: [], ...more });
+const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({ id, order: id, creative: 100 + id, tier: "paid", voice: 0, share: 1, starts: "2027-01-01", ends: "", rules: ANYWHERE, spent: null, problems: [], ...more });
 
 /**
  * The rules' cases (tests/fixtures/explain.json), first written for FreeWP's
  * WordPress rules. A target is a page rule here, so its reasons have the
- * rules' names. Cases with hours wait until those are here.
+ * rules' names, and a lower tier says who has the traffic: sponsors with a share
+ * of voice, or any sponsor before a house flight. Cases with hours wait until
+ * those are here.
  */
 interface RuleCase {
 	name: string;
@@ -28,11 +30,10 @@ interface RuleCase {
 	out?: Record<string, string>;
 	visit?: { pages: string[]; device: string };
 	flights: { id: number; zone: string; target: string; from: number; to: number; tier: string; weight: number; creative: number; rules?: { on: string[]; except: string[]; devices: string[]; days: number[]; opens: string; closes: string } }[];
-	expect: { reasons: Record<string, string>; pool: number[] };
+	expect: { reasons: Record<string, string>; pool: number[]; shares: Record<string, number> };
 }
 const rules = JSON.parse(readFileSync(new URL("./fixtures/explain.json", import.meta.url), "utf8")) as { zone: string; target: string; now: number; cases: RuleCase[] };
 const portable = rules.cases.filter((one) => Object.values(one.out ?? {}).every((why) => why === "goal"));
-const RENAMED: Record<string, string> = { target: "page", "any-target": "any-page" };
 const rulesOf = (each: RuleCase["flights"][number]): Rules => ({
 	pages: [...(each.rules?.on ?? []), ...(each.target === "any" ? [] : [`term:${each.target}`])],
 	except: each.rules?.except ?? [],
@@ -54,25 +55,29 @@ for (const one of portable) {
 			.map((each) => flight(each.id, { creative: each.creative, tier: each.tier, share: each.weight, starts: firstDay(each.from), ends: lastDay(each.to), rules: rulesOf(each), spent: one.out?.[each.id] ? "goal" : null }));
 		const target = one.target ?? rules.target;
 		const visit = { keys: [...(one.visit?.pages ?? []), `term:${target}`], device: one.visit?.device ?? "", sizes: [] };
-		const { reasons, pool } = explain(flights, day(rules.now), visit, one.shown);
-		assert.deepEqual(pool.map((each) => each.id), one.expect.pool.filter((id) => flights.some((each) => each.id === id)));
+		const { reasons, chances } = explain(flights, day(rules.now), visit, one.shown);
+		// Without the ones that have hours, the others split theirs.
+		const there = Object.entries(one.expect.shares).filter(([id]) => flights.some((each) => each.id === Number(id)));
+		const whole = there.reduce((sum, [, share]) => sum + share, 0);
+		const split = Object.fromEntries(there.map(([id, share]) => [id, Math.round((share / whole) * 1000) / 10]));
+		assert.deepEqual(Object.fromEntries([...chances].map(([id, chance]) => [id, Math.round(chance * 1000) / 10])), split);
 		for (const each of flights) {
 			const reason = one.expect.reasons[each.id];
-			assert.equal(reasons.get(each.id), RENAMED[reason] ?? reason);
+			assert.equal(reasons.get(each.id), reason === "target" ? "page" : reason === "lower-tier" ? (each.tier === "house" ? "house" : "full") : reason);
 		}
 	});
 }
 
 test("dates include their first and last day", () => {
 	const flights = [flight(1, { starts: "2027-01-05", ends: "2027-01-05" }), flight(2, { starts: "2027-01-06" }), flight(3, { ends: "2027-01-04" })];
-	const { reasons, pool } = explain(flights, "2027-01-05", VISIT);
-	assert.deepEqual(pool.map((one) => one.id), [1]);
+	const { reasons, chances } = explain(flights, "2027-01-05", VISIT);
+	assert.deepEqual([...chances.keys()], [1]);
 	assert.equal(reasons.get(2), "not-started");
 	assert.equal(reasons.get(3), "ended");
 });
 
 test("a flight with a problem never runs", () => {
-	assert.equal(explain([flight(1, { problems: ["No link."] })], "2027-01-05", VISIT).pool.length, 0);
+	assert.equal(explain([flight(1, { problems: ["No link."] })], "2027-01-05", VISIT).chances.size, 0);
 });
 
 test("page and device rules, with exceptions first", () => {
@@ -130,16 +135,54 @@ test("a page is told by its address, on any website", () => {
 test("of one order's banners, the widest there is room for shows", () => {
 	const banner = (id: number, size: string, order: number) => flight(id, { order, rules: { ...ANYWHERE, size } });
 	const flights = [banner(1, "728x90", 1), banner(2, "320x50", 1), banner(3, "320x50", 2)];
-	const pool = (sizes: string[]) => explain(flights, "2027-01-05", { ...VISIT, sizes }).pool.map((one) => one.id);
+	const pool = (sizes: string[]) => [...explain(flights, "2027-01-05", { ...VISIT, sizes }).chances.keys()];
 	assert.deepEqual([pool(["728x90", "320x50"]), pool(["320x50"]), pool([])], [[1, 3], [2, 3], []]);
 	assert.deepEqual([[728, 90], [1456, 180], [700, 90]].map(([img_width, img_height]) => bannerSize({ img_width, img_height }, ["728x90"])), ["728x90", "728x90", ""]);
 });
 
-test("a draw follows the shares", () => {
-	const pool = [flight(1, { share: 3 }), flight(2, { share: 1 })];
-	assert.deepEqual([1, 2, 3, 4].map((mark) => pick(pool, () => mark)?.id), [1, 1, 1, 2]);
-	assert.equal(pick([], () => 1), null);
-	for (let turn = 0; turn < 1000; turn++) assert.ok([1, 2, 3].includes(draw(3)));
+/** Each flight's chance in percent, and why the others have none. */
+const split = (flights: Candidate[], shown: number[] = []) => {
+	const { reasons, chances } = explain(flights, "2027-01-05", VISIT, shown);
+	return Object.fromEntries(flights.map(({ id }) => [id, chances.has(id) ? Math.round(chances.get(id)! * 1000) / 10 : reasons.get(id)]));
+};
+const sold = (id: number, voice: number, more: Partial<Candidate> = {}) => flight(id, { voice, ...more });
+const house = (id: number) => flight(id, { tier: "house" });
+
+test("a share of voice is that part of the traffic, whoever else is there", () => {
+	assert.deepEqual(split([sold(1, 25), flight(2)]), { 1: 25, 2: 75 });
+	assert.deepEqual(split([sold(1, 25), flight(2), flight(3, { share: 2 })]), { 1: 25, 2: 25, 3: 50 });
+	assert.deepEqual(split([sold(1, 25), sold(2, 50), flight(3)]), { 1: 25, 2: 50, 3: 25 });
+	assert.deepEqual(split([sold(1, 25, { rules: { ...ANYWHERE, pages: ["category:hosting"] } }), flight(2)]), { 1: 25, 2: 75 }, "being aimed here takes no more than was sold");
+});
+
+test("house flights have what sponsors leave, and nothing stays empty", () => {
+	assert.deepEqual(split([sold(1, 25), house(2)]), { 1: 25, 2: 75 });
+	assert.deepEqual(split([flight(1), house(2)]), { 1: 100, 2: "house" });
+	assert.deepEqual(split([sold(1, 25)]), { 1: 100 });
+	assert.deepEqual(split([sold(1, 20), sold(2, 60)]), { 1: 25, 2: 75 });
+	assert.deepEqual(split([house(1), flight(2, { tier: "house", voice: 90 })]), { 1: 50, 2: 50 }, "a house flight is never sold a voice");
+});
+
+test("all of the voice leaves nothing to split, and too much is scaled down", () => {
+	assert.deepEqual(split([sold(1, 100), flight(2), house(3)]), { 1: 100, 2: "full", 3: "house" });
+	assert.deepEqual(split([flight(1, { tier: "exclusive" }), flight(2)]), { 1: 100, 2: "full" });
+	assert.deepEqual(split([sold(1, 100), sold(2, 25)]), { 1: 80, 2: 20 });
+});
+
+test("a page's repeats step aside only in what is split", () => {
+	assert.deepEqual(split([sold(1, 40), flight(2), flight(3)], [101, 102]), { 1: 40, 2: "shown", 3: 60 });
+	assert.deepEqual(split([sold(1, 100), flight(2)], [101]), { 1: 100, 2: "full" });
+});
+
+test("a draw follows the chances", () => {
+	const chances = new Map([[1, 0.25], [2, 0.75]]);
+	assert.deepEqual([0, 0.2499, 0.25, 0.9999].map((mark) => pick(chances, () => mark)), [1, 1, 2, 2]);
+	assert.equal(pick(new Map([[1, 0.1], [2, 0.2]]), () => 0.99), 2, "what rounding leaves goes to the last");
+	assert.equal(pick(new Map(), () => 0), null);
+	for (let turn = 0; turn < 1000; turn++) assert.ok(draw() >= 0 && draw() < 1);
+	const got = { 1: 0, 2: 0 } as Record<number, number>;
+	for (let turn = 0; turn < 20000; turn++) got[pick(chances, draw)!]++;
+	assert.ok(Math.abs(got[1] / 20000 - 0.25) < 0.02, `${got[1]}`);
 });
 
 test("a token opens only as it was made", async () => {

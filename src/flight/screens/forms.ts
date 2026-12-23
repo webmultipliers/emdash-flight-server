@@ -172,7 +172,12 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					? []
 					: [input("key", "Key, for the page’s code (left empty, it comes from the name; it can’t be changed later)", { placeholder: "article-sidebar" })]),
 				input("selector", "Element it goes next to, as a CSS selector (leave empty to mark the spot by hand)", { placeholder: "article h2" }),
-				select("position", "Where, next to that element", options(WHERE), "afterend"),
+				select(
+					"position",
+					"Where, next to that element or in it. After a paragraph is for articles: one that is too short gets no ad",
+					options(places(value("position"))),
+					"afterend",
+				),
 				{
 					type: "checkbox",
 					action_id: "formats",
@@ -303,7 +308,14 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 }
 
 /** Where a placement goes, next to its element. */
-export const WHERE = { afterend: "After it", beforebegin: "Before it", afterbegin: "Inside it, first", beforeend: "Inside it, last" };
+const WHERE: Record<string, string> = { afterend: "After it", beforebegin: "Before it", afterbegin: "Inside it, first", beforeend: "Inside it, last" };
+const PARAGRAPHS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20];
+export const whereTo = (position: string): string => WHERE[position] ?? `Inside it, after paragraph ${position.split(":")[1]}`;
+/** The places to choose from, with the one it has. */
+const places = (now: string): Record<string, string> =>
+	Object.fromEntries(
+		[...new Set([...Object.keys(WHERE), ...PARAGRAPHS.map((one) => `paragraph:${one}`), ...(now ? [now] : [])])].map((one) => [one, whereTo(one)]),
+	);
 
 /** Which pages, devices and hours a flight is for. A page that was chosen stays on the list after its site stops naming it. */
 export function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {

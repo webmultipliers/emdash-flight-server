@@ -132,6 +132,7 @@
 	function choose() {
 		const picker = document.createElement("script");
 		Object.assign(picker.dataset, { server: config.server, site: config.site, token: picking });
+		Object.assign(picker, { paragraphsOf, spotAfter });
 		picker.src = config.server + "/v1/pick.js";
 		document.head.append(picker);
 	}
@@ -579,6 +580,41 @@
 
 	const signature = (element) => JSON.stringify([element.dataset.flight, element.dataset.flightSizes, keys(element)]);
 
+	/** What an ad never goes into, however many paragraphs it holds. */
+	const APART = "li, dl, table, blockquote, form, fieldset, figure, aside, details, nav, header, footer, pre, a, button, [data-flight], [hidden]";
+
+	/** An article's own paragraphs, in order: with words, and not part of something else in it. */
+	function paragraphsOf(article) {
+		return [...article.querySelectorAll("p")].filter((one) => {
+			const box = one.closest(APART);
+			return (!box || box.contains(article)) && one.textContent.trim() && one.checkVisibility?.() !== false;
+		});
+	}
+
+	/**
+	 * The element an ad goes after, to come after a paragraph of an article. When
+	 * the text goes on into a list or a picture there, the next paragraph that
+	 * doesn't is taken. Null when no paragraph would be left below the ad.
+	 */
+	function spotAfter(article, number) {
+		const all = paragraphsOf(article);
+		for (let at = number - 1; at < all.length - 1; at++) {
+			let beside = all[at];
+			while (!beside.nextElementSibling && beside.parentElement !== article) {
+				beside = beside.parentElement;
+			}
+			const next = beside.nextElementSibling;
+			const follows = next && !next.matches(APART) && (next.matches("p, h2, h3, h4, h5, h6") || next.contains(all[at + 1]));
+			// Beside other columns it would become one.
+			const { display, flexDirection, gridTemplateColumns = "" } = getComputedStyle(beside.parentElement);
+			const columns = (/flex/.test(display) && !/^column/.test(flexDirection)) || (/grid/.test(display) && !/^\S+$/.test(gridTemplateColumns));
+			if (follows && !columns && !/:\s*$/.test(all[at].textContent)) {
+				return beside;
+			}
+		}
+		return null;
+	}
+
 	/**
 	 * Find the placements marked by hand, and insert the ones placed by
 	 * element. Runs again as the page changes: a placement that is new, or
@@ -591,12 +627,15 @@
 			if (selector && !marked().length) {
 				try {
 					const anchor = document.querySelector(selector);
+					const [, paragraph] = position.split(":");
+					// A short page has no spot. It is looked for again as the page grows.
+					const beside = !anchor || anchors.has(anchor) ? null : paragraph ? spotAfter(anchor, Number(paragraph)) : anchor;
 					// Once for each: a page that takes it out again means it.
-					if (anchor && !anchors.has(anchor)) {
+					if (beside) {
 						anchors.add(anchor);
 						const element = document.createElement("div");
 						element.dataset.flight = id;
-						anchor.insertAdjacentElement(position, element);
+						beside.insertAdjacentElement(paragraph ? "afterend" : position, element);
 					}
 				} catch {
 					// A selector the browser can't read places nothing.

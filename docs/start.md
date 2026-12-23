@@ -39,7 +39,7 @@ Leave WPCode on: without it the script is gone. **On another website**, look for
 
 1. On the Overview, press **Choose the spot**.
 2. Enter a page of the kind the ad goes on, such as one article, and press **Choose on this page**. Then press **Open my page**.
-3. Your page opens. Click the part that the ad goes next to. A box shows where the ad will be. When it is right, press **Use this spot**.
+3. Your page opens. Click the part that the ad goes next to. A box shows where the ad will be. When it is right, press **Use this spot**. In an article, click a paragraph to put the ad after it in every article like this one.
 
 ![A website with a box that says "Your ad goes here" under a heading, and a bar with the choices](start/choose-spot.png)
 

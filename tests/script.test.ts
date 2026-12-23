@@ -235,6 +235,44 @@ test("a placement can go next to an element, once, unless the page has marked it
 	marked.close();
 });
 
+test("a placement can go after a paragraph of an article, never into something else in it", async () => {
+	const site = (number: number) => ({ placements: [{ id: "top", selector: "article", position: `paragraph:${number}`, sizes: [], onlyBanners: false }] });
+	/** What is right before and after the ad, or nothing when there is none. */
+	const around = async (inner: string, number: number) => {
+		const { window, close } = await page(TEXT, IN_VIEW, { html: `<h1>Shop</h1><p>Lead</p><article>${inner}</article><p>Foot</p>`, site: site(number) });
+		const slot = window.document.querySelector("[data-flight]");
+		const said = slot && [slot.previousElementSibling?.textContent, slot.nextElementSibling?.textContent, slot.parentElement?.localName];
+		close();
+		return said;
+	};
+	const plain = "<p>1</p><p>2</p><p>3</p><p>4</p>";
+	assert.deepEqual(await around(plain, 3), ["3", "4", "article"]);
+	assert.equal(await around(plain, 4), null, "nothing would be left below it");
+	assert.equal(await around("<p>1</p>", 1), null);
+	// Empty ones, and those in a list, a quote, a table, a form or an aside, aren't the article's own.
+	const mixed =
+		"<p>1</p><p> </p><ul><li><p>x</p></li></ul><blockquote><p>x</p></blockquote><table><tr><td><p>x</p></td></tr></table><form><p>x</p></form><aside><p>x</p></aside><p>2</p><h2>Next</h2><p>3</p>";
+	assert.deepEqual(await around(mixed, 2), ["2", "Next", "article"]);
+	// It doesn't come between words and the list or picture they lead to.
+	assert.deepEqual(await around("<p>1</p><ul><li>x</li></ul><p>2</p><figure>x</figure><p>3:</p><p>4</p><p>5</p>", 1), ["4", "5", "article"]);
+	// Paragraphs in boxes of their own: after the box.
+	assert.deepEqual(await around("<div><p>1</p></div><div><p>2</p></div><div><p>3</p></div>", 2), ["2", "3", "article"]);
+	assert.equal(await around('<div style="display:flex"><p>1</p><p>2</p><p>3</p></div>', 1), null, "it would become a column");
+});
+
+test("an article that grows gets its ad once it is long enough", async () => {
+	const { window, close } = await page(TEXT, IN_VIEW, {
+		html: "<article><p>1</p></article>",
+		site: { placements: [{ id: "top", selector: "article", position: "paragraph:2", sizes: [], onlyBanners: false }] },
+	});
+	const { document } = window;
+	assert.equal(document.querySelector("[data-flight]"), null);
+	document.querySelector("article")?.insertAdjacentHTML("beforeend", "<p>2</p><p>3</p>");
+	await rest(200);
+	assert.equal(document.querySelector("[data-flight]")?.previousElementSibling?.textContent, "2");
+	close();
+});
+
 test("a page can define a slot, ask again, listen, and take the slot out of use", async () => {
 	const { window, asked, warned, close } = await page(TEXT, IN_VIEW, {
 		html: '<div id="ad"></div>',

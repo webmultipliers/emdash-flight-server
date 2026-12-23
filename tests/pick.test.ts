@@ -83,8 +83,8 @@ const PAGE = `<header id="top"><a href="/">Shop</a></header>
 <aside class="sidebar"><div class="widget"><p>x</p></div><div class="widget"><p id="w2">y</p></div></aside></main>`;
 
 /** A page opened with a link, and what it sends. */
-async function open(ok = true) {
-	const { window } = new JSDOM(PAGE, { url: `${HOME}/blog/one`, runScripts: "outside-only" });
+async function open(ok = true, html = PAGE, more: object = {}) {
+	const { window } = new JSDOM(html, { url: `${HOME}/blog/one`, runScripts: "outside-only" });
 	const sent: { selector?: string; position?: string; page?: string }[] = [];
 	Object.assign(window, {
 		CSS: { escape: (text: string) => text },
@@ -94,7 +94,10 @@ async function open(ok = true) {
 		},
 	});
 	const { document } = window;
-	Object.defineProperty(document, "currentScript", { value: { dataset: { server: "https://ads.example", site: "shop", token: "1.2.a" } }, configurable: true });
+	Object.defineProperty(document, "currentScript", {
+		value: { dataset: { server: "https://ads.example", site: "shop", token: "1.2.a" }, ...more },
+		configurable: true,
+	});
 	window.eval(PICKER);
 	await new Promise((resolve) => setTimeout(resolve, 10));
 	const bar = [...document.documentElement.children].at(-1)?.shadowRoot as ShadowRoot;
@@ -144,4 +147,28 @@ test("a larger part, another side and a link that has ended", async () => {
 	const ended = await open(false);
 	assert.match(ended.bar.textContent ?? "", /This link has ended/);
 	assert.equal(ended.click(ended.document.querySelector("h1")), true);
+});
+
+test("a paragraph of an article can stand for the same one in every article", async () => {
+	const article = '<main><div class="entry"><p>1</p><p>2 <em>x</em></p><p>3</p><p>4</p></div><p id="foot">Foot</p></main>';
+	// What flight.js gives it.
+	const paragraphsOf = (one: Element) => [...one.querySelectorAll("p")];
+	const { document, bar, sent, click, press } = await open(true, article, {
+		paragraphsOf,
+		spotAfter: (one: Element, number: number) => paragraphsOf(one)[number - 1],
+	});
+	const choice = bar.querySelector<HTMLInputElement>('input[value="paragraph"]');
+	click(document.querySelector("em"));
+	assert.match(choice?.parentElement?.textContent ?? "", /After paragraph 2, in every article/);
+	choice?.click();
+	assert.equal(document.querySelectorAll("p")[1].nextElementSibling?.textContent, "Your ad goes here");
+	await press("Use this spot");
+	assert.deepEqual([sent[1].selector, sent[1].position], ["div.entry", "paragraph:2"]);
+
+	const { db, placement } = await setUp();
+	const token = await openPick(db, placement, NOW);
+	assert.ok(await pick(db, { ...sent[1], token }, HOME, NOW));
+	await approvePick(db, placement, "paragraph:2 div.entry", ACTOR, NOW);
+	assert.equal((await load(db)).placements[0].position, "paragraph:2");
+	await assert.rejects(add(db, "placements", { position: "paragraph:0" }, placement), /Choose where/);
 });

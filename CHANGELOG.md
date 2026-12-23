@@ -5,6 +5,7 @@ What each version changes for someone who runs a server, and anything to do afte
 ## 0.16.0
 
 - **Choose days and hours for a flight**, such as weekdays from 9 to 5, in the site’s time zone. It is on the flight’s screen, with its pages and devices. A share of voice is a part of the traffic in those hours only, a goal is spread over those days only, and two sponsors can each have all of a placement at different hours. An ad leaves an open page when its hours end.
+- **Ads inside articles.** A placement can go after a paragraph, such as the third, of every article. Click a paragraph when you choose the spot on your page, then “After paragraph 3, in every article like this”. An article that is too short gets no ad, and an ad never goes into a list, table, quote or form, or between words and the picture or list they lead to.
 - After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
 
 ## 0.15.0

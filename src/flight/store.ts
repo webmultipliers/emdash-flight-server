@@ -393,7 +393,9 @@ export function linkOf(flight: Pick<Flight, "order_id" | "creative_id" | "placem
 }
 
 /** Where a placement can go, next to its element, as insertAdjacentElement() names them. */
-export const POSITIONS = ["beforebegin", "afterbegin", "beforeend", "afterend"];
+const POSITIONS = ["beforebegin", "afterbegin", "beforeend", "afterend"];
+/** Whether a placement can go there: next to its element, or after one of the paragraphs in it, such as "paragraph:3". */
+export const isPosition = (value: string): boolean => POSITIONS.includes(value) || /^paragraph:[1-9]\d?$/.test(value);
 
 function domain(value: string): string {
 	try {
@@ -567,7 +569,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (name === "") throw new Problem("The placement needs a name.");
 		const selector = text(values, "selector");
 		const position = text(values, "position");
-		if (selector !== "" && !POSITIONS.includes(position)) throw new Problem("Choose where the placement goes, next to its element.");
+		if (selector !== "" && !isPosition(position)) throw new Problem("Choose where the placement goes, next to its element.");
 		const formats = values.formats === undefined ? DEFAULT_FORMATS.join(",") : several(values, "formats", (one) => Object.hasOwn(FORMATS, one));
 		if (formats === "") throw new Problem("Choose at least one kind of ad the placement takes.");
 		const others = text(values, "other_sizes")

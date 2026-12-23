@@ -29,7 +29,7 @@ import {
 	type Sponsor,
 	type Table,
 } from "../store.ts";
-import { fields, ruleFields, WHERE } from "./forms.ts";
+import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
 import { doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
@@ -407,7 +407,7 @@ function picking(one: Placement, all: Records, pick: Details["pick"], given: Rec
 					type: "banner",
 					variant: "default",
 					title: "A spot was chosen",
-					description: `${WHERE[pick.position as keyof typeof WHERE]}: ${pick.selector}. It was clicked on the page ${pick.page}. The ad also goes there on every other page that has the same part.`,
+					description: `${whereTo(pick.position)}: ${pick.selector}. It was clicked on the page ${pick.page}. The ad also goes there on every other page that has the same part.`,
 				},
 				{
 					type: "actions",

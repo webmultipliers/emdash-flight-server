@@ -63,6 +63,8 @@ export async function guardSetup(request: Request, env: SetupEnv): Promise<Respo
 	const url = new URL(request.url);
 	const code = env.SETUP_CODE?.trim() ?? "";
 	const ready = code.length >= SHORTEST;
+	// A code this short lets no one in, so a stranger can be told about it.
+	const short = !ready && code ? `The <code>SETUP_CODE</code> saved in Cloudflare is too short. Give it ${SHORTEST} characters or more.` : "";
 	const expected = await proof(code);
 	const cookies = (request.headers.get("Cookie") ?? "").split(";").map((one) => one.trim());
 	if (ready && cookies.includes(`${COOKIE}=${expected}`)) return null;
@@ -89,7 +91,7 @@ export async function guardSetup(request: Request, env: SetupEnv): Promise<Respo
 			{ error: { code: "SETUP_CODE_REQUIRED", message: "Enter the setup code first." } },
 			{ status: 403, headers: { "Cache-Control": "no-store" } },
 		);
-	return page(url, ready);
+	return page(url, ready, short);
 }
 
 /** Everything here is written by us: nothing from the request is put in the page. */
@@ -105,10 +107,11 @@ function page(url: URL, ready: boolean, wrong = "", status = wrong || !ready ? 4
 				${wrong ? `<p id="wrong" role="alert">${wrong}</p>` : ""}
 				<button>Continue</button>
 			</form>`
-		: `<p>To make sure that only you can claim it, choose a setup code:</p>
+		: `${wrong ? `<p role="alert"><strong>${wrong}</strong></p>` : ""}
+			<p>To make sure that only you can claim it, choose a setup code:</p>
 			<ol>
-				<li>In the Cloudflare dashboard, open this Worker, then Settings, Variables and Secrets.</li>
-				<li>Add a secret named <code>SETUP_CODE</code> with a random value of ${SHORTEST} characters or more, such as one from a password manager, and deploy.</li>
+				<li>In the Cloudflare dashboard, open this Worker, then Settings, Variables and Secrets. The ones under Build don’t reach the server.</li>
+				<li>Add a secret named <code>SETUP_CODE</code> with a random value of ${SHORTEST} characters or more, such as one from a password manager. Choose the type Secret, because a deploy can remove plain text, and press Deploy.</li>
 				<li>Reload this page and enter it.</li>
 			</ol>`;
 	return new Response(

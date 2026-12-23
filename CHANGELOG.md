@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.8.4
+
+- **The setup page says when the setup code is too short**, instead of asking for one as if there were none. It also says which of Cloudflare's two places for secrets the server reads, and to press Deploy.
+- After updating: nothing to do. A server that has its administrator never shows this page.
+
 ## 0.8.3
 
 - **FreeWP Flight is now EmDash Flight Server**: at the top of the admin, on the public page, as the sender of emails and in the documents. In the admin's menu and in the text, "Flight" is still its short name.

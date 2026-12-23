@@ -14,7 +14,7 @@ You need a Cloudflare account and a GitHub account. The Workers Paid plan, from 
 
 1. **Deploy.** The button copies this repository to your GitHub account and creates the databases, the image storage and the session store.
 2. **Give it an address.** In Cloudflare, open the Worker, then Settings, Domains & Routes, and add a domain such as `sponsors.example.com`. Do it before the next step: your passkey works only at the address where you make it.
-3. **Choose a setup code.** In the Worker's Settings, Variables and Secrets, add a secret named `SETUP_CODE` with 16 random characters or more, such as a password manager makes. Until there is an administrator, the server lets in only someone who knows it, so a stranger can't claim it first.
+3. **Choose a setup code.** In the Worker's Settings, Variables and Secrets (not the ones under Build, which don't reach the server), add a secret named `SETUP_CODE` with 16 random characters or more, such as a password manager makes, and press Deploy. Until there is an administrator, the server lets in only someone who knows it, so a stranger can't claim it first.
 4. **Create the administrator.** Open `/_emdash/admin` at your address, enter the code and finish the setup. The secret has done its work and can be deleted.
 5. **Add your first site and placement.** The Overview leads you there. The site's page has the script and slots to paste into your website.
 

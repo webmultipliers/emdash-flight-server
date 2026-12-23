@@ -352,6 +352,7 @@ async function linkOfMention(db: D1Database, server: string, all: Records, id: n
 	const mention = all.mentions.find((one) => one.id === id) as Mention;
 	const ad = all.creatives.find((one) => one.id === mention.creative_id);
 	const label = all.sites.find((one) => one.id === placeOf(mention, all).site_id)?.label ?? "Sponsored";
+	if (mention.key === "") return { tracked_link: "Not made yet, because the server was just updated. Ask again in a minute." };
 	return {
 		tracked_link: goAddress(server, mention.key),
 		...(ad && mention.kind === "issue" && { html: mailHtml(ad, mention.key, label, server), words: mailText(ad, mention.key, label, server) }),

@@ -2,6 +2,17 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.21.0
+
+- **Get the ad for your newsletter, ready to paste.** Open a sponsor in an issue and copy their ad as HTML that mail programs can show, or as plain words.
+- **See how many readers clicked.** The ad’s link goes through your server, which counts the click and opens the sponsor’s page. The links work without any setup. Mail filters open links too, so clicks that look automatic are shown beside the others. Both are estimates, and they show about twenty minutes later.
+- Write down how many an issue was sent to and how many opened it, as your own tool says, and its sponsors see it. The time it goes out helps to tell mail filters from readers. Flight doesn’t track who opens your newsletter.
+- **Sponsored posts and podcast episodes.** Add one to an order, with a tracked link for it. The last part of the link can be a word that is easy to say, such as `/go/acme`.
+- **One results page for all of it.** A sponsor’s results page, the emails with results, Reports and the sponsor’s file show the website, the newsletter, the posts and the episodes, each on its own. An order with only a newsletter now gets results emails too, if you turned them on for it, the last one a week after its last issue.
+- To tell readers from filters, the server keeps a scrambled form of the address and browser of someone who clicked, for about two hours at most. [docs/privacy.md](docs/privacy.md) has words for your privacy policy.
+- A click is one request and writes about 3 rows. An ad on a website costs what it did.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because the tools changed.
+
 ## 0.20.0
 
 - **Sell spots in your newsletter.** Under the new **Newsletters**, add a newsletter, plan its issues in one step and say how many sponsors each takes. An issue shows what is sold, on hold and open, and says when it has more sponsors than spots or two that compete. You keep sending the newsletter with your own tool.

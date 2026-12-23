@@ -10,6 +10,8 @@ To count each ad once, it keeps a random code for it, with the time and what was
 
 A reader's IP address and browser name come with every request, as on any website. The server uses them for a moment, to limit floods and leave out known bots, and doesn't store them. Cloudflare, which runs the server for you, handles them as [its own policy](https://www.cloudflare.com/privacypolicy/) says.
 
+A link in a newsletter, a sponsored post or a podcast passes through the server, which counts the click and opens the sponsor's page. To tell people from programs, it keeps the time, and a scrambled form of the reader's shortened IP address and of their browser's name. It deletes them once the click is counted, mostly within half an hour and at the latest after a little over two hours. The totals say nothing about who clicked. The server puts nothing in your newsletter that tells who opened it.
+
 ## Your sponsors
 
 | What | Where from | Kept until |
@@ -47,6 +49,6 @@ The change log says who changed what, by name, for as long as the server exists.
 
 Change what doesn't fit, and have someone who knows your law read it.
 
-> **Sponsored messages.** Our site shows messages from sponsors. We count how often each is shown, seen and clicked. The counts are totals and say nothing about you. We set no cookies for this and store nothing on your device. Your IP address and browser name are used for a moment to stop abuse, and aren't kept. The messages come from a server we run at Cloudflare.
+> **Sponsored messages.** Our site shows messages from sponsors. We count how often each is shown, seen and clicked. The counts are totals and say nothing about you. We set no cookies for this and store nothing on your device. Your IP address and browser name are used for a moment to stop abuse, and aren't kept. The messages come from a server we run at Cloudflare. Sponsors' links in our newsletter and podcast pass through it too: it keeps a scrambled form of your address and browser name for about two hours at most, to tell people from programs, and then only the total.
 >
 > **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship, email you about it and keep our books. You can stop regular emails with your results from any of them. If we turn a request down, it is deleted within 90 days. Write to us to see, correct or remove your details.

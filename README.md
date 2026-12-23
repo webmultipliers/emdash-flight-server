@@ -57,6 +57,7 @@ What uses more:
 - Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
 - A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
 - With several ads on a page, each request also reads one row for each sponsor who has a category.
+- A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
 - A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.
 
 **Set a spending limit on the $5 plan**, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter an amount such as $5. It counts what comes on top of the subscription. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, and Cloudflare says it isn't an exact maximum.
@@ -73,7 +74,7 @@ Sign in at `/_emdash/admin`. The menu lists:
 - **Flights**: a creative of an order in one placement, or a few that take turns, for some days, with a share of voice or splitting what others leave, on every page or only some, on every device or only some, and at all hours or only on some weekdays and hours.
 - **Creatives** and **Sponsors**: the messages, and who they are for. Two sponsors who sell the same kind of thing are never on one page together, once you say what they sell.
 - **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, the pages and targeting its flights can be for, and the UTM tags its ads' links get. A placement says how often it was asked for an ad in the last 30 days, and how many were served and seen.
-- **Newsletters**: their issues, how many sponsors each takes, and who is in it. You send the newsletter with your own tool; this keeps what is sold.
+- **Newsletters**: their issues, how many sponsors each takes, and who is in it. You send the newsletter with your own tool; this keeps what is sold, makes the ad to paste in, and counts clicks on its link. An order can have sponsored posts and podcast episodes too, each with a tracked link of its own.
 - **Packages**: what a site offers sponsors: some placements for some days, a spot in some issues of a newsletter, or both, on every page, some, or one the sponsor picks, at a price or on request. One can be the whole page, in every placement at once.
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.

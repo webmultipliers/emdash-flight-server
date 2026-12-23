@@ -171,6 +171,8 @@ export function linking(mention: Mention, all: Records, server: string, days: Cl
 	const ad = all.creatives.find((one) => one.id === mention.creative_id);
 	const label = all.sites.find((one) => one.id === placeOf(mention, all).site_id)?.label ?? "Sponsored";
 	const to = mentionLink(mention, all);
+	if (mention.key === "")
+		return [{ type: "section", text: "Its tracked link isn’t made yet, because the server was just updated. Open this again in a minute." }];
 	const code = (text: string, language: "jsonc" = "jsonc"): Block => ({ type: "code", language, code: text });
 	const wrong = ad ? [...creativeProblems(ad), ...(mention.kind === "issue" ? mailProblems(ad) : [])] : [];
 	const sum = (what: "clicks" | "automatic") => days.reduce((so, one) => so + one[what], 0);

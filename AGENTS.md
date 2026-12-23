@@ -26,14 +26,14 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 
 Flight decides what shows in the sponsored placements of other websites, and counts it. It is in `src/flight/`. EmDash gives it sign-in, users and the frame its screens sit in; its records are its own, in a database of its own, and none of them are EmDash content types.
 
-The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts a creative of an order, or a few that take turns, in one placement, for some days, in a tier. A **newsletter** has **issues**, and a **mention** is an order's spot in one. A **package** is what a site offers sponsors, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
+The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts a creative of an order, or a few that take turns, in one placement, for some days, in a tier. A **newsletter** has **issues**, and a **mention** is an order's spot in one, or its sponsored post or podcast episode, with a tracked link. A **package** is what a site offers sponsors, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
 
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, and the five sponsor pages |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, the tracked links `GET /go/<key>`, and the five sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
@@ -53,6 +53,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/availability.ts`  | Which days are sold and which bookings clash, by putting them through `engine.ts`. Pure          |
 | `src/flight/newsletters.ts`   | Which issues of a newsletter have a spot left, which ones a booking gets, and planning them     |
+| `src/flight/clicks.ts`        | Tracked links: where one goes, which clicks look like a person's, and adding them up            |
+| `src/flight/block.ts`         | The ad of one mention as HTML and as words, to paste into a newsletter. Pure                    |
 | `src/flight/billing.ts`       | Renews an order, and records its payments                                                       |
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
@@ -122,6 +124,11 @@ Rules that break things:
 - A `whole` order is drawn once for a page, in its first placement. What it wins there it has everywhere, so its share of voice is a share of pages.
 - Availability has no rules of its own: it asks `explain()`. It only warns and advises, and never changes what a request is answered. Drafts and paused orders hold their days. The page for sponsors says which days are free, never who has the others.
 - A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.
+- Clicks on tracked links are an estimate, and are never added to what is counted on a website. What looks automatic is shown beside them, never hidden (`judge()` in `clicks.ts`), and what the operator types, such as opens, is named as theirs. There is no picture that tracks opens.
+- A tracked link works for as long as its mention exists, whatever became of the order, because the email is in people's mailboxes. So `/go/` redirects also when the sender is over the limit, and only leaves out the count.
+- `link_visits` holds a scrambled address, for two hours or so at most. It is never in a backup, a report or a tool's answer.
+- `mailHtml()` (`block.ts`) uses a table and inline styles, because mail programs drop the rest. It sets no colors, so that a dark mailbox stays readable.
+- A migration can't fill in a value (`tests/schema.test.ts`). What old records need is filled in by `noteVersion()` (`updates.ts`), and again when a backup is restored.
 - A draft holds its days until `held_until`, and `lapsed()` (`orders.ts`) is the one place that says when it no longer does. It never changes what is served.
 - Flight never touches money. An order has a link to where its sponsor pays, and what the operator recorded. `owing()` (`orders.ts`) says what is owed. None of it stops or starts a flight.
 - A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.

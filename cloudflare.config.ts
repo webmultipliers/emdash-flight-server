@@ -3,8 +3,9 @@ import { bindings, defineConfig, exports, triggers } from "cf/config";
 export default defineConfig(({ isPreview }) => ({
 	worker: {
 		// The Worker a deploy goes to, so a server that is running keeps the name it
-		// has: another name here makes a new Worker, with empty databases.
-		name: "emdash-flight-server",
+		// has: another name here makes a new Worker, with empty databases. In
+		// Cloudflare's builds, that is the Worker the repository is connected to.
+		name: process.env.WRANGLER_CI_OVERRIDE_NAME || "emdash-flight-server",
 		compatibilityDate: "2026-02-24",
 		compatibilityFlags: ["nodejs_compat"],
 		entrypoint: "./src/worker.ts",

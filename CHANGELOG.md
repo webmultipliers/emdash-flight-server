@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.10.0
+
+- **A new server is set up without Cloudflare's settings.** The Deploy button now asks for the setup code itself.
+- After updating: nothing to do. A server that is running deploys as before.
+
 ## 0.9.0
 
 - **A picture that an ad uses can't be deleted**, in the media library or by Claude. The refusal names the ads. To delete it, choose another picture in those ads first.

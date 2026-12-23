@@ -12,14 +12,14 @@ You need a Cloudflare account and a GitHub account. The Workers Paid plan, from 
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server)
 
-1. **Deploy.** The button copies this repository to your GitHub account and creates the databases, the image storage and the session store.
-2. **Give it an address.** In Cloudflare, open the Worker, then Settings, Domains & Routes, and add a domain such as `sponsors.example.com`. Do it before the next step: your passkey works only at the address where you make it.
-3. **Choose a setup code.** In the Worker's Settings, Variables and Secrets, add a **runtime secret** (not a build secret, which doesn't reach the server) named `SETUP_CODE` with 16 random characters or more, such as a password manager makes, and press Deploy. Until there is an administrator, the server lets in only someone who knows it, so a stranger can't claim it first.
-4. **Create the administrator.** Open `/_emdash/admin` at your address, enter the code and finish the setup. The secret has done its work and can be deleted.
-5. **Add your first site and placement.** The Overview leads you there. The site's page has the script and slots to paste into your website.
+1. **Deploy.** The button copies this repository to your GitHub account and creates the databases, the image storage and the session store. It asks for a setup code: make up a password of 16 characters or more and keep it. Until there is an administrator, the server lets in only someone who knows it, so a stranger can't claim it first.
+2. **Give it an address.** In Cloudflare, open the Worker, then Settings, Domains & Routes, and add a domain such as `sponsors.example.com`. You can also stay on the address Cloudflare gave it. Decide before the next step: your passkey works only at the address where you make it.
+3. **Create the administrator.** Open `/_emdash/admin` at your address, enter the code and finish the setup.
+4. **Add your first site and placement.** The Overview leads you there. The site's page has the script and slots to paste into your website.
 
 Things to know:
 
+- **If the server says it has no setup code**, add one yourself: in the Worker's Settings, Variables and Secrets, add a **runtime secret** (not a build secret, which doesn't reach the server) named `SETUP_CODE`, and press Deploy.
 - **Several installations** can share a Cloudflare account: each makes its own databases and storage, named after its Worker. Give each Worker a different name.
 - **Don't delete the Worker or rename the bindings** in `cloudflare.config.ts` (`DB`, `FLIGHT_DB`, `MEDIA`, `SESSION`). The Worker's bindings are what connect it to its data, so the next deploy would start empty, or stop because the names are taken.
 - **If the first deploy stops halfway**, the next can fail because something "already exists". While nothing uses them yet, delete what the first one made in Cloudflare: the databases, bucket and KV namespace that start with the Worker's name. Then deploy again.
@@ -113,7 +113,7 @@ pnpm proof       # against a running dev server: exact counts, a pause, timing
 
 ## Deploying changes
 
-Connected to GitHub, Cloudflare builds and deploys each merge to your default branch, with `npx cf build` and `npx cf deploy --prebuilt --force`. Check that the deploy command in the Worker's Settings, Build has `--force`: without it, Cloudflare refuses the next deploy after any change in its dashboard, such as adding `SETUP_CODE`. Your databases, storage and secrets stay as they are. Other settings changed in the dashboard go back to what `cloudflare.config.ts` says. Other branches get a build without a database: it shows that a branch builds, and can't be opened. More is in [AGENTS.md](AGENTS.md).
+Connected to GitHub, Cloudflare builds and deploys each merge to your default branch, with `npm run build` and `npm run deploy`. A server set up before version 0.10.0 has `npx cf build` and `npx cf deploy --prebuilt --force` instead, which works as well. If yours has a deploy command of its own under Settings, Build, check that it has `--force`: without it, Cloudflare refuses the next deploy after any change in its dashboard, such as adding `SETUP_CODE`. Your databases, storage and secrets stay as they are. Other settings changed in the dashboard go back to what `cloudflare.config.ts` says. Other branches get a build without a database: it shows that a branch builds, and can't be opened. More is in [AGENTS.md](AGENTS.md).
 
 ## Getting later versions
 

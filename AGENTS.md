@@ -17,6 +17,7 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 | ----------------------- | ----------------------------------------------------------------------------- |
 | `astro.config.mjs`      | EmDash's setup: database, storage, the Flight screens and what the menu hides |
 | `cloudflare.config.ts`  | The Worker's databases, bucket, trigger and rate limit                        |
+| `wrangler.jsonc`        | What the Deploy button reads, to ask for the setup code. Not what a server deploys from |
 | `seed/seed.json`        | What a new installation starts with: a title, and no content types            |
 | `src/live.config.ts`    | EmDash loader registration (boilerplate, needed even without content)         |
 | `src/pages/index.astro` | The one public page                                                           |
@@ -103,6 +104,7 @@ Rules that break things:
 - Until there is an administrator, `src/setup.ts` answers every address but Flight's own, whatever the address is, and limits how often a code can be tried. Don't make it match addresses. It is off in development.
 - A deploy needs `--force`. The databases have no IDs in the config, so after any change in Cloudflare's dashboard `cf deploy` takes them for a conflict and stops. With it, the bindings are still inherited and secrets kept.
 - `SETUP_CODE` isn't declared in `cloudflare.config.ts`: a declared secret has to exist before a deploy, and a server that is set up doesn't need one.
+- `wrangler.jsonc` is there only so that Cloudflare's Deploy button asks for the setup code, and for branch previews of copies made with it. It names no database or storage, or the button would make a second set. Servers deploy from `cloudflare.config.ts` with `cf`. `tests/deploy.test.ts` holds the two together.
 - A branch preview has no database, bucket, trigger or rate limit (`cloudflare.config.ts`): it proves that the branch builds and uploads, and can't open the site. `cf previews deploy` creates no resources, so real previews would need theirs made first and named by ID.
 
 Checks: `pnpm lint` (`pnpm format` lays out the code), `pnpm test` (the rules, tokens, limits, records, screens and the script), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions. `.github/workflows/checks.yml` runs the first three and the build on every pull request.

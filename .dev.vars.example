@@ -1,0 +1,3 @@
+# Cloudflare's Deploy button asks for this, with the words in package.json.
+# Leave it empty here: a code in a public repository protects no one.
+SETUP_CODE=

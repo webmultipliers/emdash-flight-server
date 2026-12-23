@@ -74,7 +74,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/tools.ts`         | The tools Claude and other MCP clients call, over the same functions as the screens             |
 | `src/flight/library.ts`       | The media library's pictures that ads can use, and which ads use one                             |
 | `src/flight/updates.ts`       | Which version this is, and the daily look for a newer one                                       |
-| `scripts/update.mjs`          | Merges a newer version into a copy, as a branch or a pull request (`docs/updating.md`)          |
+| `scripts/update.mjs`          | Merges a newer version into a copy, as a branch or a pull request, or by itself (`docs/updating.md`) |
+| `updates.json`                | Whether a copy installs updates by itself. Off here, and always                                 |
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, served as it is                           |
 
 A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
@@ -132,6 +133,8 @@ Rules that break things:
 - `docs/start.md` is for people who don't write code. Its pictures and button names follow the screens: change them together.
 - `flight.js` sends `served` with `seen`, or alone when the page or the ad goes, or after 30 seconds.
 - Copies of this template update from its releases. A pull request that changes what a server does raises `version` in `package.json` and adds a `## x.y.z` section to `CHANGELOG.md`, in words for someone who runs one, with anything to do by hand. Merged, it is released as a tag (`release.yml`). A tag is never moved or deleted: every copy at that version merges from it. In a copy, leave `version` alone.
+- Some servers install releases by themselves, three days after they come out (`install()` in `scripts/update.mjs`). A step that every operator has to do by hand starts its line in `CHANGELOG.md` with `- **By hand:**`, and such a release waits for them. To withdraw a bad release, mark it as a pre-release on GitHub, and release a fix.
+- The Update workflow runs `scripts/update.mjs` without installing anything, so what it imports from `src/` can't import a package.
 - An update can't change a copy's workflows, so `update.yml` only starts the script. A copy's own changes merge line by line: don't move or reformat files without a reason.
 - `tests/fixtures/explain.json` holds cases for the deciding rules. They were first written for FreeWP's WordPress plugin.
 - This repository is a template, and at least one live server deploys from it. No account's ID, address or secret goes in it. The databases, bucket and session store have no names in `cloudflare.config.ts`, so that two installations in one account never share data; a deploy keeps what the Worker is already bound to. Never rename those bindings: a deploy would start empty.

@@ -74,7 +74,7 @@ Sign in at `/_emdash/admin`. The menu lists:
 - **Packages**: what a site offers sponsors: some placements for some days, on every page, some, or one the sponsor picks, at a price or on request.
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.
-- **Backup**: everything in one file, and how to make a new server from it. See [docs/backup.md](docs/backup.md).
+- **Backup**: everything in one file, how to make a new server from it, and how this one gets updates and goes back. See [docs/backup.md](docs/backup.md).
 - **Claude**: how to let Claude run the ad server with you.
 
 [docs/implementation.md](docs/implementation.md) is the guide for the website's side: slots, targeting, the JavaScript API and its events.
@@ -138,7 +138,7 @@ Connected to GitHub, Cloudflare builds and deploys each merge to your default br
 
 ## Getting later versions
 
-Your copy looks for a newer version once a day and offers it as a pull request, merged with your own changes. Nothing changes until you merge, and you can go back. [docs/updating.md](docs/updating.md) has the details, and [CHANGELOG.md](CHANGELOG.md) says what each version changes.
+Your copy looks for a newer version once a day and offers it as a pull request, merged with your own changes. Nothing changes until you merge, and you can go back. You can also let new versions install by themselves, a few days after they come out. [docs/updating.md](docs/updating.md) has the details, and [CHANGELOG.md](CHANGELOG.md) says what each version changes.
 
 ## Contributing and security
 

@@ -1,14 +1,68 @@
-/** The Backup screen: everything in one file, and a new server made from one. */
+/** The Backup screen: everything in one file, a new server made from one, and how this one gets updates and goes back. */
 
-import type { Block } from "@emdash-cms/blocks/server";
+import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import type { Records } from "../store.ts";
+import { AUTOMATIC, momentBefore, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
 
 /** Where the middleware answers. */
 export const EXPORT = "/_emdash/admin/flight-backup.zip";
 export const RESTORE = "/_emdash/admin/flight-restore";
 
-export function backups(all: Records, server: string): Block[] {
+/** How updates come, and the moments before the last ones. */
+function updates(ran: Ran[]): Block[] {
+	const guide = `https://github.com/${UPSTREAM}/blob/main/docs/updating.md`;
+	const button = (label: string, url: string): ActionElement => ({ type: "link", label, appearance: "secondary", target: { kind: "external", url } });
+	return [
+		{ type: "header", text: "Updates" },
+		{
+			type: "section",
+			text: AUTOMATIC
+				? `This server runs ${VERSION}. A new version installs by itself, between three and five days after it comes out. One with something to do by hand, or that touches what you changed yourself, waits for you.`
+				: `This server runs ${VERSION}. A new version waits in your GitHub repository until you merge it. It can also install by itself, a few days after it comes out.`,
+		},
+		{
+			type: "actions",
+			elements: [
+				...(REPOSITORY
+					? [button(AUTOMATIC ? "Stop installing by itself" : "Install by itself", `https://github.com/${REPOSITORY}/edit/main/updates.json`)]
+					: []),
+				button("How updates work", `${guide}#by-itself`),
+				button("How to go back", `${guide}#going-back`),
+			],
+		},
+		...(REPOSITORY
+			? [
+					{
+						type: "context",
+						text: `The first button opens a file on GitHub. Change ${AUTOMATIC ? "true to false" : "false to true"}, then press Commit changes.`,
+					} as Block,
+				]
+			: []),
+		...(ran.length > 1
+			? [
+					{
+						type: "table",
+						block_id: "versions",
+						page_action_id: "none",
+						columns: [
+							{ key: "version", label: "Version", format: "text" },
+							{ key: "since", label: "First ran", format: "text" },
+							{ key: "back", label: "To undo it, put the data back to", format: "text" },
+						],
+						// The oldest one known has nothing before it.
+						rows: ran.slice(0, -1).map((one) => ({
+							version: one.version,
+							since: new Date(one.at * 1000).toISOString().slice(0, 16).replace("T", " ") + " UTC",
+							back: momentBefore(one),
+						})),
+					} as Block,
+				]
+			: []),
+	];
+}
+
+export function backups(all: Records, server: string, ran: Ran[] = []): Block[] {
 	return [
 		{ type: "header", text: "Backup" },
 		{
@@ -40,5 +94,6 @@ export function backups(all: Records, server: string): Block[] {
 						text: "Only a server with nothing in it can be made from a backup, so it never writes over anything. Set up a new one, open this page there and choose the file.",
 					} as Block,
 				]),
+		...updates(ran),
 	];
 }

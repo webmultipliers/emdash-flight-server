@@ -2,6 +2,12 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.15.0
+
+- **Updates can install by themselves.** It is off until you turn it on, once, with the button under **Backup**. Then a new version is merged for you when it has been out for three days, its checks passed and it doesn't touch what you changed. A big step such as 2.0, or a version with something to do by hand, still waits for you.
+- **The server says when it was updated.** For a week the Overview has what changed and how to go back, and you get an email when an update installed by itself. **Backup** has the moment before each of the last updates, to put the databases back to.
+- The Overview links to the updates in your own repository.
+
 ## 0.14.0
 
 - **Sponsors approve their ad, or ask for a change, on their private page.** A change never goes live by itself: the ad’s screen shows it beside the words of now, and you use it or say why not. Orders say when an ad has no yes yet. That is a note, and stops nothing.

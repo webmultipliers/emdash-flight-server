@@ -5,7 +5,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import { CEILING } from "../count.ts";
 import { leftOut } from "../report.ts";
 import { cutOff, MOST, type Records } from "../store.ts";
-import { UPSTREAM, VERSION } from "../updates.ts";
+import { AUTOMATIC, isNewer, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
 import { arrived, type Guide, guide, guiding } from "./guide.ts";
 import { unread } from "./letters.ts";
@@ -13,23 +13,47 @@ import { clash, go, named, OPEN, open, type Stood, table, total } from "./shared
 import { flightTable } from "./tables.ts";
 
 const ENDS_SOON = 14;
+/** How long the Overview says that the server was updated, in seconds. */
+const UPDATED = 7 * 86400;
 
-/** There is a newer version, and where to read about it. The pull request itself is in a repository the server doesn't know. */
+const link = (label: string, url: string): ActionElement => ({ type: "link", label, target: { kind: "external", url }, appearance: "secondary" });
+const whatChanged = (version: string) => link("What changed", `https://github.com/${UPSTREAM}/releases/tag/v${version}`);
+
+/** There is a newer version, where to read about it and how it comes. */
 export function update(version: string): Block[] {
-	const link = (label: string, path: string): ActionElement => ({
-		type: "link",
-		label,
-		target: { kind: "external", url: `https://github.com/${UPSTREAM}/${path}` },
-		appearance: "secondary",
-	});
 	return [
 		{
 			type: "banner",
 			variant: "default",
 			title: `Version ${version} is available`,
-			description: `This server runs ${VERSION}. The update comes to your GitHub repository as a pull request, and nothing changes until you merge it.`,
+			description: `This server runs ${VERSION}. ${
+				AUTOMATIC
+					? "It installs by itself within a few days, unless it needs something from you. Then it waits in your GitHub repository, and says what."
+					: "The update comes to your GitHub repository as a pull request, and nothing changes until you merge it."
+			}`,
 		},
-		{ type: "actions", elements: [link("What changed", `releases/tag/v${version}`), link("How to update", "blob/main/docs/updating.md")] },
+		{
+			type: "actions",
+			elements: [
+				whatChanged(version),
+				...(REPOSITORY ? [link("Open the updates", `https://github.com/${REPOSITORY}/pulls`)] : []),
+				link("How to update", `https://github.com/${UPSTREAM}/blob/main/docs/updating.md`),
+			],
+		},
+	];
+}
+
+/** The server was updated a short while ago. */
+export function updated([is, was]: Ran[], now: number): Block[] {
+	if (!is || !was || !isNewer(is.version, was.version) || is.at < now - UPDATED) return [];
+	return [
+		{
+			type: "banner",
+			variant: "default",
+			title: `This server was updated to ${is.version}`,
+			description: `It ran ${was.version} before. If something is wrong since, you can go back.`,
+		},
+		{ type: "actions", elements: [whatChanged(is.version), go("How to go back", { view: "backup" })] },
 	];
 }
 

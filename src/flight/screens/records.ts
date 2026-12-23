@@ -5,12 +5,13 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
 import { priceIn } from "../orders.ts";
 import { stoppedWord } from "../sites.ts";
+import { PICK_FRAGMENT, PICK_MINUTES } from "../pick.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
 import { type Creative, type Flight, ONE, type Order, type Package, type Placement, type Records, type Table } from "../store.ts";
-import { fields, ruleFields } from "./forms.ts";
+import { fields, ruleFields, WHERE } from "./forms.ts";
 import { sponsorAddress } from "./requests.ts";
 import { doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
 import { creativeTable, flightTable, orderTable, packageTable, placementTable } from "./tables.ts";
@@ -154,6 +155,73 @@ function previewing(creative: Creative, all: Records, token: string | undefined,
 /** The height is in the page itself too, so the room is there before the script is. */
 const slot = (one: Placement): string => `<div data-flight="${one.key}"${one.height > 0 ? ` style="min-height: ${one.height}px"` : ""}></div>`;
 
+/** Choosing a placement's spot by clicking on its website: a link that opens it, and what was clicked. */
+function picking(one: Placement, all: Records, pick: Details["pick"], given: Record<string, string>): Block[] {
+	const site = all.sites.find((each) => each.id === one.site_id);
+	const page = (given.page ?? `https://${site?.domains[0]}/`).split("#")[0];
+	const chosen: Block[] = pick?.selector
+		? [
+				{
+					type: "banner",
+					variant: "default",
+					title: "A spot was chosen",
+					description: `${WHERE[pick.position as keyof typeof WHERE]}: ${pick.selector}. It was clicked on the page ${pick.page}. The ad also goes there on every other page that has the same part.`,
+				},
+				{
+					type: "actions",
+					elements: [
+						{
+							type: "button",
+							action_id: "pick-use",
+							label: "Use this spot",
+							value: { id: one.id, seen: `${pick.position} ${pick.selector}` },
+							style: "primary",
+						},
+						{ type: "button", action_id: "pick-drop", label: "Don’t use it", value: one.id, style: "secondary" },
+					],
+				},
+			]
+		: [];
+	const link: Block[] = pick?.token
+		? [
+				{ type: "section", text: `Open your page with this link, click where the ad goes, then come back here. It works for ${PICK_MINUTES} minutes.` },
+				{
+					type: "actions",
+					elements: [
+						{ type: "link", label: "Open my page", appearance: "primary", target: { kind: "external", url: `${page}#${PICK_FRAGMENT}=${pick.token}` } },
+						go("I have chosen", { view: "placements", id: one.id, given: { page } }),
+					],
+				},
+			]
+		: [];
+	return [
+		...chosen,
+		{
+			type: "accordion",
+			label: "Choose the spot by clicking on your page",
+			block_id: `pick-${one.id}-${all.version}-${pick?.ends ?? 0}`,
+			default_open: Boolean(pick) || one.selector === "",
+			blocks: [
+				...link,
+				{
+					type: "form",
+					block_id: `pick-form-${one.id}-${all.version}`,
+					fields: [
+						{
+							type: "text_input",
+							action_id: "page",
+							label: "A page of the kind this ad goes on. It needs the script",
+							placeholder: "https://",
+							initial_value: page,
+						},
+					],
+					submit: { label: pick?.token ? "Make a new link" : "Choose on this page", action_id: `pick:${one.id}` },
+				},
+			],
+		},
+	];
+}
+
 /** A warning when ad blockers stop this server's address. */
 function stopped(server: string): Block[] {
 	const word = stoppedWord(new URL(server).hostname);
@@ -170,33 +238,43 @@ function stopped(server: string): Block[] {
 }
 
 /** What goes on the website: the script, a slot for each placement, and what a page can add. */
-function implementation(site: Records["sites"][number], all: Records, server: string): Block[] {
+export function implementation(site: Records["sites"][number], all: Records, server: string, developers = true): Block[] {
 	const slots = all.placements.filter((one) => one.site_id === site.id && one.selector === "").map(slot);
 	const code = (text: string): Block => ({ type: "code", language: "jsonc", code: text });
+	// The first-run guide has numbers of its own.
+	const number = (step: number) => (developers ? `${step}. ` : "");
+	const added = all.placements.some((one) => one.site_id === site.id);
 	return [
 		...stopped(server),
-		{ type: "section", text: "1. Put this script on every page that shows ads:" },
+		{ type: "section", text: `${number(1)}Put this script on every page that shows ads:` },
 		code(`<script async src="${server}/${site.key}/flight.js"></script>`),
-		{ type: "section", text: slots.length > 0 ? "2. Put each slot where its ad goes:" : "2. Add a placement below, and its slot is here to copy." },
-		...(slots.length > 0 ? [code(slots.join("\n"))] : []),
-		{
-			type: "accordion",
-			label: "3. For developers: targeting and the JavaScript API",
-			block_id: `api-${site.id}`,
-			default_open: false,
-			blocks: [
-				{ type: "section", text: "Say what a page is about, for all of its slots:" },
-				code('<meta name="flight-targeting" content="topic:cooking">'),
-				{ type: "section", text: "Or do it all from JavaScript:" },
-				code(`window.flight = window.flight || { cmd: [] };
+		...(slots.length > 0
+			? [{ type: "section", text: `${number(2)}Put each slot where its ad goes:` } as Block, code(slots.join("\n"))]
+			: added
+				? [{ type: "section", text: `${number(2)}Its placements find their own spots, so there are no slots to paste.` } as Block]
+				: [{ type: "section", text: `${number(2)}Add a placement below, and its slot is here to copy.` } as Block]),
+		...(developers ? [targeting(site, all, code)] : []),
+	];
+}
+
+function targeting(site: Records["sites"][number], all: Records, code: (text: string) => Block): Block {
+	return {
+		type: "accordion",
+		label: "3. For developers: targeting and the JavaScript API",
+		block_id: `api-${site.id}`,
+		default_open: false,
+		blocks: [
+			{ type: "section", text: "Say what a page is about, for all of its slots:" },
+			code('<meta name="flight-targeting" content="topic:cooking">'),
+			{ type: "section", text: "Or do it all from JavaScript:" },
+			code(`window.flight = window.flight || { cmd: [] };
 flight.cmd.push(() => {
   flight.setConfig({ targeting: { topic: "cooking" }, load: "lazy" });
   flight.defineSlot({ placement: "${all.placements.find((one) => one.site_id === site.id)?.key ?? "sidebar"}", element: "#ad", sizes: ["300x250"] });
   flight.on("render", (ad) => console.log(ad.placement, ad.sponsor));
 });`),
-			],
-		},
-	];
+		],
+	};
 }
 
 /** What belongs with a record, under its form. */
@@ -258,7 +336,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			const by: Block[] =
 				one.selector === ""
 					? [
-							{ type: "section", text: "Put this slot where the ad goes:" },
+							{ type: "section", text: "Unless you choose the spot by clicking, put this slot where the ad goes:" },
 							{ type: "code", language: "jsonc", code: slot(one) },
 						]
 					: [];
@@ -383,6 +461,8 @@ export function record(
 					} as Block,
 				]
 			: []),
+		// Above the long form, where someone who doesn't write selectors finds it.
+		...(view === "placements" ? picking(all.placements.find((one) => one.id === id) as Placement, all, details.pick, given) : []),
 		{
 			type: "form",
 			block_id: `${view}-${id}-${all.version}`,

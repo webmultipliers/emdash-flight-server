@@ -118,15 +118,23 @@
 		return { id: element.dataset.flight, token: showings.get(element)?.token, keys: keys(element), sizes: sizes(element) };
 	}
 
-	/** The preview link this page was opened with, taken out of the address so that it isn't shared by accident. */
-	function previewToken() {
-		const found = /^#flight-preview=([0-9a-f.]+)$/.exec(window.location.hash);
-		if (found) {
+	/** The link from the admin this page was opened with, to preview an ad or to pick a spot, taken out of the address so that it isn't shared by accident. */
+	function opened() {
+		const [, what, token] = /^#flight-(preview|pick)=([0-9a-f.]+)$/.exec(window.location.hash) ?? [];
+		if (token) {
 			window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
 		}
-		return found?.[1];
+		return { [what]: token };
 	}
-	const previewing = previewToken();
+	const { preview: previewing, pick: picking } = opened();
+
+	/** Let someone click where a placement goes. The page shows no ads meanwhile, so nothing is counted. */
+	function choose() {
+		const picker = document.createElement("script");
+		Object.assign(picker.dataset, { server: config.server, site: config.site, token: picking });
+		picker.src = config.server + "/v1/pick.js";
+		document.head.append(picker);
+	}
 	let previewed;
 	/** Whether the console was told that the server refused this page. */
 	let refused = false;
@@ -702,6 +710,10 @@
 	}
 
 	function start() {
+		if (picking) {
+			choose();
+			return;
+		}
 		open();
 		look();
 		// Lists that change without a page load, and sites that move between pages in place.

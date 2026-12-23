@@ -1,0 +1,21 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	// Only for Cloudflare's Deploy button, which asks for the setup code
+	// (.dev.vars.example) when a project has this file, and for its branch
+	// previews. The server itself is described in cloudflare.config.ts, and
+	// deployed from it by `pnpm run deploy`.
+	//
+	// It names no database, bucket or namespace on purpose. The button would make
+	// them, and then the deploy would make its own.
+	"name": "emdash-flight-server",
+	"compatibility_date": "2026-02-24",
+	"compatibility_flags": ["nodejs_compat"],
+	"previews": {},
+	// What `pnpm run build` leaves here in Cloudflare's builds (scripts/preview-output.mjs).
+	"main": "dist/preview/bundle/entry.mjs",
+	"base_dir": "dist/preview/bundle",
+	"assets": { "directory": "dist/preview/assets" },
+	"no_bundle": true,
+	"find_additional_modules": true,
+	"rules": [{ "type": "ESModule", "globs": ["**/*.mjs", "**/*.js"] }]
+}

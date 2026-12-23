@@ -148,12 +148,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					? []
 					: [input("key", "Key, for the page’s code (left empty, it comes from the name; it can’t be changed later)", { placeholder: "article-sidebar" })]),
 				input("selector", "Element it goes next to, as a CSS selector (leave empty to mark the spot by hand)", { placeholder: "article h2" }),
-				select(
-					"position",
-					"Where, next to that element",
-					options({ afterend: "After it", beforebegin: "Before it", afterbegin: "Inside it, first", beforeend: "Inside it, last" }),
-					"afterend",
-				),
+				select("position", "Where, next to that element", options(WHERE), "afterend"),
 				{
 					type: "checkbox",
 					action_id: "formats",
@@ -266,6 +261,9 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 		}
 	}
 }
+
+/** Where a placement goes, next to its element. */
+export const WHERE = { afterend: "After it", beforebegin: "Before it", afterbegin: "Inside it, first", beforeend: "Inside it, last" };
 
 /** Which pages and devices a flight is for. A page that was chosen stays on the list after its site stops naming it. */
 export function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {

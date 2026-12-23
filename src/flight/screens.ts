@@ -13,9 +13,11 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
+import type { Pick } from "./pick.ts";
 import type { Report } from "./report.ts";
 import { connecting } from "./screens/claude.ts";
 import { fields } from "./screens/forms.ts";
+import type { Guide } from "./screens/guide.ts";
 import { overview, update } from "./screens/overview.ts";
 import { library, list, record } from "./screens/records.ts";
 import { reports } from "./screens/reports.ts";
@@ -64,15 +66,19 @@ export interface Details {
 	emails?: { on: boolean; error: string };
 	/** The creative's preview token, while its link works. */
 	preview?: string;
+	/** On a placement's screen: the link to choose its spot, and what was chosen. */
+	pick?: (Pick & { token: string }) | null;
 	/** The version there is, on the Overview, when it is newer than this one. */
 	newer?: string;
+	/** On the Overview, until the first ad was served. */
+	guide?: Guide;
 }
 
 export function screen({ view, id, given = {} }: Place, all: Records, details: Details, server: string, now: number): Block[] {
 	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
 	if (view === "overview") {
-		const [heading, ...rest] = overview(all, stood, today, now);
+		const [heading, ...rest] = overview(all, stood, today, now, server, details.guide ?? { asked: 0, filled: 0 }, given);
 		return [heading, ...(details.newer ? update(details.newer) : []), ...rest];
 	}
 	if (view === "test") return testing(all, stood, details.tested);

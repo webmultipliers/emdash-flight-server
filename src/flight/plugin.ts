@@ -5,15 +5,35 @@ import type { BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server"
 import { definePlugin } from "emdash";
 
 import { alertError } from "./alerts.ts";
+import { check } from "./check.ts";
+import { LIMITS } from "./creative.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
+import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { readAsked, report } from "./report.ts";
 import { bookRequest, declineRequest, deleteRequest } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { PAGES, type Place, screen, type View } from "./screens.ts";
+import { type Guide, guided, guiding, testable } from "./screens/guide.ts";
 import { onSites } from "./sites.ts";
-import { type Actor, book, days, history, load, ONE, Outdated, Problem, remove, save, setPaused, setPreview, type Table, type Values } from "./store.ts";
+import {
+	type Actor,
+	book,
+	days,
+	history,
+	load,
+	ONE,
+	Outdated,
+	Problem,
+	type Records,
+	remove,
+	save,
+	setPaused,
+	setPreview,
+	type Table,
+	type Values,
+} from "./store.ts";
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
 import { newerVersion, VERSION } from "./updates.ts";
@@ -61,6 +81,7 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 		if (action === "book") return { place: { view: "orders", id: (await book(db, interaction.values, actor, now)).id }, done: "Booked." };
 		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
 		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
+		if (action === "check") return { place: { view: "overview", given: typedText(interaction.values) } };
 		const [verb, table, which] = action.split(":");
 		if (verb === "preview") {
 			const { page: address } = typedText(interaction.values);
@@ -68,6 +89,17 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 				throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
 			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now);
 			return { place: { view: "creatives", id: Number(table), given: { page: address } }, done: "The link is ready to copy." };
+		}
+		if (verb === "pick") {
+			const { page: address = "" } = typedText(interaction.values);
+			const all = await load(db);
+			const spot = all.placements.find((one) => one.id === Number(table));
+			const site = all.sites.filter((one) => one.id === spot?.site_id);
+			if (!spot) throw new Problem("That placement is gone.");
+			if (!onSites(site, address.trim())) throw new Problem(`Use the full address of a page on ${site[0]?.name}, such as https://${site[0]?.domains[0]}/.`);
+			if (!spot.enabled || !site[0].enabled) throw new Problem("Turn the placement and its site on first.");
+			await openPick(db, spot.id, now);
+			return { place: { view: "placements", id: spot.id, given: { page: address.trim() } }, done: "The link is ready to open." };
 		}
 		if (verb === "answer") {
 			const { sponsor, reply = "" } = typedText(interaction.values);
@@ -92,6 +124,18 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 		case "resume":
 			await setPaused(db, Number(value), action === "pause", actor, now);
 			return { place: { view: "orders", id: Number(value) }, done: action === "pause" ? "Paused everywhere it runs." : "Running again." };
+		case "test-ad": {
+			const { again } = await bookTest(db, actor, now);
+			return { place: { view: "overview" }, done: again ? "Today’s test ad is already there, under Flights." : "The test ad is there until midnight." };
+		}
+		case "pick-use": {
+			const { id, seen } = value as { id: number; seen: string };
+			await approvePick(db, Number(id), String(seen), actor, now);
+			return { place: { view: "placements", id: Number(id) }, done: "The ad goes there now. Pages show it within five minutes." };
+		}
+		case "pick-drop":
+			await dropPick(db, Number(value));
+			return { place: { view: "placements", id: Number(value) }, done: "Nothing was changed." };
 		case "preview-off":
 			await setPreview(db, Number(value), 0, actor, now);
 			return { place: { view: "creatives", id: Number(value) }, done: "The preview link no longer works." };
@@ -110,15 +154,57 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 	}
 }
 
+/** An ad for the site itself, for today only and behind every sponsor. Pressed twice, it is made once. */
+async function bookTest(db: D1Database, actor: Actor, now: number): Promise<{ again: boolean }> {
+	const all = await load(db);
+	const [site, spot] = [guided(all), testable(all)];
+	if (!site || !spot) throw new Problem("Add a placement that takes text ads first.");
+	const today = dayIn(now, site.time_zone);
+	const values = {
+		booking: `test-ad-${spot.id}-${today}`,
+		sponsored: [...site.name].slice(0, LIMITS.sponsored).join("").trim(),
+		name: "Test ad",
+		desc: "This is a test ad. It stops tonight.",
+		ctatext: "Back to the home page",
+		// A site on the operator's own computer has no address to link to.
+		url: `https://${site.domains.find((one) => one.includes(".")) ?? "example.com"}/`,
+		kind: "house",
+		starts: today,
+		ends: today,
+		share: 1,
+		placements: [spot.id],
+	};
+	return book(db, values, actor, now);
+}
+
+/** What the guide on the Overview says about a website: what its pages asked for, and what one of them holds. */
+async function look(db: D1Database, all: Records, page: string | undefined, server: string): Promise<Guide | undefined> {
+	const site = guided(all);
+	if (!site || !guiding(all)) return undefined;
+	const [sums, checked] = await Promise.all([
+		db
+			.prepare(
+				"SELECT COALESCE(SUM(requests), 0) AS asked, COALESCE(SUM(filled), 0) AS filled FROM requests WHERE placement_id IN (SELECT id FROM placements WHERE site_id = ?)",
+			)
+			.bind(site.id)
+			.first<{ asked: number; filled: number }>(),
+		page === undefined ? undefined : check(page.trim(), site, all.placements, server),
+	]);
+	return { asked: sums?.asked ?? 0, filled: sums?.filled ?? 0, checked };
+}
+
 /** Where to stay when something couldn't be done: the form or the record it was about. */
 function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
 		const [verb, view, id] = interaction.action_id.split(":");
 		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
+		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
+	if (interaction.type === "block_action" && interaction.action_id === "pick-use")
+		return { view: "placements", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
 	return { view: "overview" };
 }
@@ -187,12 +273,15 @@ export function createPlugin() {
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const newer = view === "overview" ? await newerVersion(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
+					const server = new URL(ctx.request.url).origin;
+					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
+					const spot = one?.view === "placements" ? await pickOf(db, one.id, now) : undefined;
 					return {
 						blocks: screen(
 							place,
 							all,
-							{ changes, days: counted, images: pictures, report: shown, tested, preview: token, newer, emails },
-							new URL(ctx.request.url).origin,
+							{ changes, days: counted, images: pictures, report: shown, tested, preview: token, newer, emails, guide, pick: spot },
+							server,
 							now,
 						),
 						toast,

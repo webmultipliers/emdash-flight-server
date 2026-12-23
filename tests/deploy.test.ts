@@ -1,0 +1,47 @@
+/** The Deploy button reads wrangler.jsonc, and the server is deployed from cloudflare.config.ts. The two have to agree. */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+const wrangler = JSON.parse(read("wrangler.jsonc").replace(/^\s*\/\/.*$/gm, ""));
+const config = read("cloudflare.config.ts");
+const pack = JSON.parse(read("package.json"));
+
+test("the Deploy button asks for a setup code, and never suggests one", () => {
+	assert.match(read(".dev.vars.example"), /^SETUP_CODE=$/m);
+	assert.ok(pack.cloudflare.bindings.SETUP_CODE.description);
+});
+
+test("the Deploy button's file makes no databases or storage of its own", () => {
+	const known = [
+		"$schema",
+		"name",
+		"compatibility_date",
+		"compatibility_flags",
+		"previews",
+		"main",
+		"base_dir",
+		"assets",
+		"no_bundle",
+		"find_additional_modules",
+		"rules",
+	];
+	assert.deepEqual(
+		Object.keys(wrangler).filter((key) => !known.includes(key)),
+		[],
+	);
+	assert.deepEqual(wrangler.previews, {});
+});
+
+test("both name the same Worker and the same runtime", () => {
+	assert.ok(config.includes(`|| "${wrangler.name}"`));
+	assert.ok(config.includes(`compatibilityDate: "${wrangler.compatibility_date}"`));
+	assert.ok(config.includes(`compatibilityFlags: ${JSON.stringify(wrangler.compatibility_flags)}`));
+});
+
+test("a deploy goes through cf, with --force", () => {
+	assert.match(pack.scripts.deploy, /cf deploy --prebuilt --force$/);
+	assert.doesNotMatch(pack.scripts.deploy, /wrangler/);
+});

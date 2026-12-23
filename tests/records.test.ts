@@ -357,7 +357,8 @@ test("every list, form and record can be drawn", async () => {
 			assert.equal(blocks[0].type, "header");
 			assert.equal(
 				blocks.some((block) => block.type === "form"),
-				view === "reports" || view === "test" || (!only && id !== undefined),
+				// The Overview has the guide's own form until an ad was served.
+				view === "overview" || view === "reports" || view === "test" || (!only && id !== undefined),
 				`${view} ${id}`,
 			);
 		}

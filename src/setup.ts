@@ -100,7 +100,7 @@ function page(url: URL, ready: boolean, wrong = "", status = wrong || !ready ? 4
 		? `<p><strong>Will this server have its own domain?</strong> Add it in Cloudflare first, under the Worker’s Settings, Domains &amp; Routes, and set up there. Your passkey works only at the address where you make it, and this one is the Worker’s temporary address.</p>`
 		: "";
 	const body = ready
-		? `<p>Enter the setup code saved in Cloudflare as <code>SETUP_CODE</code>.</p>
+		? `<p>Enter the setup code saved in Cloudflare as the runtime secret <code>SETUP_CODE</code>.</p>
 			<form method="post" action="${SETUP}">
 				<label for="code">Setup code</label>
 				<input id="code" name="code" type="password" autocomplete="off" required autofocus${wrong ? ` aria-invalid="true" aria-describedby="wrong"` : ""}>
@@ -110,8 +110,8 @@ function page(url: URL, ready: boolean, wrong = "", status = wrong || !ready ? 4
 		: `${wrong ? `<p role="alert"><strong>${wrong}</strong></p>` : ""}
 			<p>To make sure that only you can claim it, choose a setup code:</p>
 			<ol>
-				<li>In the Cloudflare dashboard, open this Worker, then Settings, Variables and Secrets. The ones under Build don’t reach the server.</li>
-				<li>Add a secret named <code>SETUP_CODE</code> with a random value of ${SHORTEST} characters or more, such as one from a password manager. Choose the type Secret, because a deploy can remove plain text, and press Deploy.</li>
+				<li>In the Cloudflare dashboard, open this Worker, then Settings, Variables and Secrets. Don’t use the build secrets: they don’t reach the server.</li>
+				<li>Add a <strong>runtime secret</strong> named <code>SETUP_CODE</code> with a random value of ${SHORTEST} characters or more, such as one from a password manager. Choose the type Secret, because a deploy can remove plain text, and press Deploy.</li>
 				<li>Reload this page and enter it.</li>
 			</ol>`;
 	return new Response(

@@ -4,7 +4,7 @@ What each version changes for someone who runs a server, and anything to do afte
 
 ## 0.8.4
 
-- **The setup page says when the setup code is too short**, instead of asking for one as if there were none. It also says which of Cloudflare's two places for secrets the server reads, and to press Deploy.
+- **The setup page says when the setup code is too short**, instead of asking for one as if there were none. The page and the README also say to add it as a runtime secret, not a build secret, and to press Deploy.
 - After updating: nothing to do. A server that has its administrator never shows this page.
 
 ## 0.8.3

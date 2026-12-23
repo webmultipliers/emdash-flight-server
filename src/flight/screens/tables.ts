@@ -3,7 +3,7 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, FORMATS } from "../creative.ts";
-import { KINDS, lapsed, PAYMENTS, priceIn, STATUSES } from "../orders.ts";
+import { KINDS, fromUnits, lapsed, owing, PAYMENTS, priceIn, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
@@ -77,7 +77,7 @@ export function orderTable(orders: Order[], all: Records, day: string): Block {
 						: (STATUSES[one.status] ?? one.status),
 				kind: KINDS[one.kind] ?? one.kind,
 				amount: money(one),
-				payment: one.payment === "" ? "" : (PAYMENTS[one.payment] ?? one.payment),
+				payment: owing(one, day).state === PAYMENTS[""] ? "" : owing(one, day).state,
 				dates: when(one.starts, one.ends),
 				flights: flights.length,
 				...total(flights),
@@ -86,6 +86,40 @@ export function orderTable(orders: Order[], all: Records, day: string): Block {
 		}),
 		"No orders yet.",
 	);
+}
+
+/** The orders that aren't paid yet, the late ones first, and what each currency adds up to. */
+export function owedTable(all: Records, day: string): Block[] {
+	const name = named(all);
+	const owed = all.orders
+		.map((one) => ({ one, ...owing(one, day) }))
+		.filter((each) => each.owed > 0 && each.state !== PAYMENTS[""])
+		.sort((a, b) => Number(b.late) - Number(a.late) || (a.one.due || "9").localeCompare(b.one.due || "9"));
+	if (owed.length === 0) return [];
+	const sums = new Map<string, number>();
+	for (const { one, owed: units } of owed) sums.set(one.currency, (sums.get(one.currency) ?? 0) + units);
+	return [
+		{ type: "section", text: `Owed to you: ${[...sums].map(([currency, units]) => `${fromUnits(units, currency)} ${currency}`).join(", ")}` },
+		table(
+			[
+				OPEN,
+				{ key: "sponsor", label: "Sponsor" },
+				{ key: "state", label: "Payment", format: "badge" },
+				{ key: "owed", label: "Still owed" },
+				{ key: "amount", label: "Of" },
+				{ key: "due", label: "Due" },
+			],
+			owed.map(({ one, owed: units, state }) => ({
+				open: open("orders", one.id, name.order(one)),
+				sponsor: name.sponsor(one.sponsor_id),
+				state,
+				owed: `${fromUnits(units, one.currency)} ${one.currency}`,
+				amount: money(one),
+				due: one.due || "No date",
+			})),
+			"",
+		),
+	];
 }
 
 export function creativeTable(creatives: Creative[], all: Records): Block {

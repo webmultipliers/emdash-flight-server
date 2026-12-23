@@ -249,6 +249,14 @@ export const MIGRATIONS: string[][] = [
 	],
 	// The last day a draft order holds its days. Empty holds them until it is decided, as every draft did.
 	["ALTER TABLE orders ADD COLUMN held_until TEXT NOT NULL DEFAULT ''"],
+	[
+		// The order this one renews or makes up for, or 0, and where its sponsor pays.
+		"ALTER TABLE orders ADD COLUMN follows INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN pay_url TEXT NOT NULL DEFAULT ''",
+		// Money that came in for an order, or went back when the amount is below 0, in its currency's smallest unit.
+		"CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, day TEXT NOT NULL, amount INTEGER NOT NULL, reference TEXT NOT NULL DEFAULT '')",
+		"CREATE INDEX IF NOT EXISTS payments_order ON payments (order_id)",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

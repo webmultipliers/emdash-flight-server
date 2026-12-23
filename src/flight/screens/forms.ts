@@ -97,8 +97,11 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				date("held_until", "While it is a draft, hold its days until (leave empty for no end)"),
 				amount("Amount", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
-				select("payment", "Payment: for your records, it never stops a flight", options(PAYMENTS)),
+				select("payment", "Payment: it never stops a flight. A due date makes it overdue by itself", options(PAYMENTS)),
 				date("due", "Payment due"),
+				input("pay_url", "Payment link, such as one from Stripe or PayPal. The sponsor sees it on their private page until it is paid", {
+					placeholder: "https://",
+				}),
 				input("reference", "Reference, such as an invoice number"),
 				input("campaign", "Campaign, as the UTM tags in its links name it. Readers can see it (left empty, it is the order’s number)", {
 					placeholder: "spring-sale",

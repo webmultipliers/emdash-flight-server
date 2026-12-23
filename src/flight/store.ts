@@ -135,6 +135,13 @@ export interface Order {
 	campaign: string;
 	/** The last day it holds its days as a draft, or empty for no end. */
 	held_until: string;
+	/** The order it renews or makes up for, or 0. */
+	follows: number;
+	/** Where its sponsor pays, or empty. */
+	pay_url: string;
+	/** What was recorded as paid and given back (billing.ts), in the currency's smallest unit. */
+	received: number;
+	refunded: number;
 }
 
 export interface Flight {
@@ -190,6 +197,10 @@ const counted = (
 	FROM flights f LEFT JOIN totals t ON t.flight_id = f.id ${which}
 	GROUP BY f.id ORDER BY f.id DESC LIMIT ${MOST}`;
 
+/** Orders with what was recorded for them. */
+const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) AS received,
+	(SELECT COALESCE(-SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount < 0) AS refunded FROM orders o ${which}`;
+
 /** Everything the screens show. */
 export async function load(db: D1Database): Promise<Records> {
 	await ready(db);
@@ -199,7 +210,7 @@ export async function load(db: D1Database): Promise<Records> {
 		db.prepare(`SELECT * FROM packages ORDER BY site_id, id LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM sponsors ORDER BY name LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM creatives ORDER BY id DESC LIMIT ${MOST}`),
-		db.prepare(`SELECT * FROM orders ORDER BY id DESC LIMIT ${MOST}`),
+		db.prepare(billed(`ORDER BY id DESC LIMIT ${MOST}`)),
 		db.prepare(counted()),
 		db.prepare(`SELECT * FROM sponsor_requests ORDER BY status = 'new' DESC, id DESC LIMIT ${MOST_REQUESTS}`),
 		db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
@@ -227,7 +238,7 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 	await ready(db);
 	const its = (column: string) => `(SELECT ${column} FROM flights WHERE order_id = ?1)`;
 	const [orders, flights, creatives, placements, sites] = await db.batch([
-		db.prepare("SELECT * FROM orders WHERE id = ?1").bind(id),
+		db.prepare(billed("WHERE id = ?1")).bind(id),
 		db.prepare(counted("WHERE f.order_id = ?1")).bind(id),
 		db.prepare(`SELECT * FROM creatives WHERE id IN ${its("creative_id")}`).bind(id),
 		db.prepare(`SELECT * FROM placements WHERE id IN ${its("placement_id")}`).bind(id),
@@ -579,6 +590,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (due !== "" && !isDay(due)) throw new Problem("The payment date isn’t a date.");
 		const { amount, currency } = price(values);
 		const until = holdEnd(values);
+		const pay = text(values, "pay_url");
+		if (pay !== "" && !(isWebAddress(pay) && pay.startsWith("https://")))
+			throw new Problem("The payment link must be a full address that starts with https://.");
 		const reference = text(values, "reference");
 		if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as an invoice number, not a link.");
 		return {
@@ -594,6 +608,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			reference,
 			campaign: text(values, "campaign"),
 			held_until: until,
+			pay_url: pay,
 		};
 	},
 	flights(values, all) {
@@ -653,6 +668,7 @@ const LABELS: Record<string, string> = {
 	utm: "UTM tags",
 	campaign: "campaign in its links",
 	held_until: "last day of its hold",
+	pay_url: "payment link",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -763,7 +779,7 @@ const USED: Record<Table, string> = {
 	packages: "SELECT 1 WHERE 0",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
 	creatives: "SELECT 1 FROM flights WHERE creative_id = ?1 UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1",
-	orders: "SELECT 1 FROM flights WHERE order_id = ?1",
+	orders: "SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1",
 	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
 };
 

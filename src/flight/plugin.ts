@@ -10,6 +10,7 @@ import { LIMITS } from "./creative.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
+import { dropPayment, payments, recordPayment, renew } from "./billing.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { readAsked, report } from "./report.ts";
@@ -103,6 +104,16 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			await openPick(db, spot.id, now);
 			return { place: { view: "placements", id: spot.id, given: { page: address.trim() } }, done: "The link is ready to open." };
 		}
+		if (verb === "renew") {
+			const { starts = "", held_until: until = "" } = typedText(interaction.values);
+			const { id, again } = await renew(db, Number(which), { starts, until, free: interaction.values.free === true }, actor, now);
+			return { place: { view: "orders", id }, done: again ? "It was made before. This is it." : "A draft. Authorize the order to run it." };
+		}
+		if (verb === "payment") {
+			const { amount = "", day = "", reference = "" } = typedText(interaction.values);
+			await recordPayment(db, Number(which), { amount, day, reference, back: interaction.values.back === true }, actor, now);
+			return { place: { view: "orders", id: Number(which) }, done: "Recorded." };
+		}
 		if (verb === "answer") {
 			const { sponsor, reply = "", held_until: until = "" } = typedText(interaction.values);
 			const request: Place = { view: "requests", id: Number(which) };
@@ -144,6 +155,11 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			if (!isLinkKind(kind)) return { place: page };
 			await setLink(db, Number(id), kind, action === "link-new", actor, now);
 			return { place: { view: "orders", id: Number(id) }, done: action === "link-new" ? "The new link is ready to copy." : "That link no longer works." };
+		}
+		case "payment-off": {
+			const { id, payment } = value as { id: number; payment: number };
+			await dropPayment(db, Number(id), Number(payment), actor, now);
+			return { place: { view: "orders", id: Number(id) }, done: "Removed." };
 		}
 		case "preview-off":
 			await setPreview(db, Number(value), 0, actor, now);
@@ -298,12 +314,27 @@ export function createPlugin() {
 					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
 					const spot = one?.view === "placements" ? await pickOf(db, one.id, now) : undefined;
 					const links = one?.view === "orders" && all.orders.some((each) => each.id === one.id) ? await linksOf(db, one.id) : undefined;
+					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
 					const did = ["placements", "packages", "sites"].includes(view) ? await lately(db, today) : undefined;
 					return {
 						blocks: screen(
 							place,
 							all,
-							{ changes, days: counted, images: pictures, report: shown, tested, preview: token, newer, emails, guide, pick: spot, links, lately: did },
+							{
+								changes,
+								days: counted,
+								images: pictures,
+								report: shown,
+								tested,
+								preview: token,
+								newer,
+								emails,
+								guide,
+								pick: spot,
+								links,
+								payments: paid,
+								lately: did,
+							},
 							server,
 							now,
 						),

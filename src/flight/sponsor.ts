@@ -11,7 +11,7 @@
 import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
 import { LIMITS, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
-import { lapsed, priceIn } from "./orders.ts";
+import { lapsed, owing, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
 import { leftOut, NOTE, percent, sum } from "./report.ts";
 import { AHEAD, type Answers, ask, DAILY, heldUntil, LONGEST, packageOpenings, packageProblems, readAnswers, sayOpenings } from "./requests.ts";
@@ -23,6 +23,7 @@ import {
 	lately,
 	linkOf,
 	loadOrder,
+	type Order,
 	type Package,
 	type Placement,
 	type Records,
@@ -409,6 +410,17 @@ async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise
 	<p class="hint">${esc(NOTE)} ${esc(leftOut(left.results as { reason: string; refused: number }[]))}</p>`;
 }
 
+/** What is left to pay, and where. Flight only shows the operator's own link. */
+function payingBox(order: Order, name: string, today: string): string {
+	const { owed, state } = owing(order, today);
+	if (order.kind !== "paid" || lapsed(order, today)) return "";
+	if (state === "Paid") return `<div class="box"><h2>Payment</h2><p>Paid. Thank you.</p></div>`;
+	if (order.pay_url === "" || owed === 0) return "";
+	return `<div class="box"><h2>Payment</h2><p>${esc(priceIn(owed, order.currency))}${order.due ? `, due ${esc(date(order.due))}` : ""}.</p>
+			<p><a class="button" href="${esc(order.pay_url)}" rel="noreferrer">Pay ${esc(priceIn(owed, order.currency))}</a></p>
+			<p class="hint">Opens ${esc(new URL(order.pay_url).hostname)}, where you pay ${esc(name)} directly. This page says it is paid once ${esc(name)} has marked it.</p></div>`;
+}
+
 /** Where a request or a booking stands, for its sponsor. A booking the operator made has no request. */
 async function standingPage(
 	db: D1Database,
@@ -440,6 +452,7 @@ async function standingPage(
 		<p class="box"><strong>Keep this page’s address to yourself.</strong> It is the only way back here, and anyone who has it can see this page.${
 			shared ? ` To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a> instead.` : ""
 		}</p>
+		${order && booked ? payingBox(order, name, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")) : ""}
 		${booked && order ? await resultsOf(db, booked, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		<h2>Booking</h2>
@@ -516,6 +529,7 @@ input[type=date] { max-width: 14rem; }
 .ad img { display: block; max-width: 100%; height: auto; margin-block-end: 0.75rem; }
 .unseen { position: absolute; inset-inline-start: -999rem; }
 button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background: CanvasText; color: Canvas; font: inherit; font-weight: 600; cursor: pointer; }
+.button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.375rem; background: CanvasText; color: Canvas; font-weight: 600; text-decoration: none; }
 :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
 .wide { overflow-x: auto; margin-block-end: 0.75rem; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }

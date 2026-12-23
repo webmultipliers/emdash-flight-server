@@ -16,8 +16,9 @@ import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
+import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
-import { fromUnits, KINDS, PAYMENTS, STATUSES } from "./orders.ts";
+import { fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { leftOut, money, rates, readAsked, report, sum } from "./report.ts";
@@ -124,6 +125,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		payment: `${words(PAYMENTS)}, or empty`,
 		due: "YYYY-MM-DD",
 		reference: "a plain ID, never a link",
+		pay_url: "where the sponsor pays, https only; they see it on their private page until it is paid",
 		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
 		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
 	},
@@ -177,11 +179,14 @@ function told(table: Table, id: number, all: Records, now: number) {
 	if (table === "orders") {
 		const order = record as Order;
 		const come = rates(order, sum(all.flights.filter((one) => one.order_id === id)), dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
+		const owed = owing(order, dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
 		const price = (units: number | null) => (units === null ? null : fromUnits(units, order.currency));
 		return {
 			kind: table,
 			id,
 			fields,
+			follows: order.follows || undefined,
+			payment: { state: owed.state, paid: price(owed.paid), owed: price(owed.owed) },
 			effective_rates: come
 				? { per_day: price(come.day), per_1000_served: price(come.served), per_1000_seen: price(come.seen), per_click: price(come.click) }
 				: undefined,
@@ -400,7 +405,7 @@ export const TOOLS: Record<string, Tool> = {
 				not_counted: leftOut(refused),
 				money: money(all.orders, asked),
 				money_note:
-					"Each order that runs on any of these days is here at its full amount, not the part for these days, so months can't be added up. Money is for the operator only. Never put it in anything a sponsor is sent.",
+					"part is what falls in these days when each price is spread evenly over its order's days, so months add up. amount is the same orders in full. Money is for the operator only. Never put it in anything a sponsor is sent.",
 			};
 		},
 	}),
@@ -441,6 +446,47 @@ export const TOOLS: Record<string, Tool> = {
 				order: told("orders", order, all, desk.now),
 				flights: flightsOf(all, desk.now, (one) => one === order),
 			};
+		},
+	}),
+	renew: tool({
+		description:
+			"Copy an order to new dates, with its ads and placements, as a draft that doesn't run. It runs for as many days as the old one, and the two are linked. free makes one without a price, to make up for a problem. The same order and first day always give the same draft, so it is safe to try again.",
+		input: z.object({
+			order_id: id,
+			starts: day.optional().describe("The first day. Without it, the day after the old one ends, or today"),
+			free: z.boolean().default(false),
+			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
+		}),
+		destructive: false,
+		async run({ db, actor, now }, { order_id: which, starts, free, held_until: until }) {
+			const before = await load(db);
+			const order = before.orders.find((one) => one.id === which);
+			if (!order) throw new Problem(`There is no order ${which}.`);
+			const first = starts ?? renewsOn(order, dayIn(now, before.sites[0]?.time_zone ?? "UTC"));
+			const { id: made, again } = await renew(db, which, { starts: first, free, until }, actor, now);
+			const all = await load(db);
+			return {
+				note: UNTRUSTED,
+				result: again ? "It was made before, so nothing was made." : "Made as a draft. It runs once its order is authorized.",
+				order: told("orders", made, all, now),
+				flights: flightsOf(all, now, (one) => one === made),
+			};
+		},
+	}),
+	record_payment: tool({
+		description:
+			"Record that money came in for a paid order, or was given back. It only keeps the record: no money moves. The answer says what is still owed. Each call records one more, so never try again without looking at the order first.",
+		input: z.object({
+			order_id: id,
+			amount: z.string().describe("Such as 250.00, in the order's currency"),
+			day,
+			refund: z.boolean().default(false),
+			reference: z.string().default("").describe("Such as a receipt number, never a link"),
+		}),
+		destructive: true,
+		async run({ db, actor, now }, { order_id: which, refund, ...rest }) {
+			await recordPayment(db, which, { ...rest, back: refund }, actor, now);
+			return { note: UNTRUSTED, order: told("orders", which, await load(db), now) };
 		},
 	}),
 	requests: tool({

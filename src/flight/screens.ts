@@ -11,6 +11,7 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
+import type { Payment } from "./billing.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
 import type { Links } from "./links.ts";
@@ -75,6 +76,8 @@ export interface Details {
 	newer?: string;
 	/** On an order's screen: its private links. */
 	links?: Links;
+	/** On an order's screen: what was recorded as paid. */
+	payments?: Payment[];
 	/** Where placements are listed or priced: what each did in the last 30 days. */
 	lately?: Map<number, Lately>;
 	/** On the Overview, until the first ad was served. */

@@ -1,0 +1,122 @@
+/** What the operator does with an order there already: renew it, and record its payments. Flight itself never touches money. */
+
+import { fromUnits, toUnits } from "./orders.ts";
+import { type Actor, load, type Order, ORDER, Problem } from "./store.ts";
+import { addDays, isDay } from "./time.ts";
+
+/** The first day a renewal would have: right after the order it follows, or today when that is over. */
+export const renewsOn = (order: Order, today: string): string => (order.ends !== "" && order.ends >= today ? addDays(order.ends, 1) : today);
+
+/**
+ * Copy an order to new dates, as a draft: its terms, and every flight that is on,
+ * each as many days after the first as it was. A free one makes up for a problem.
+ * Asked for twice with the same first day, it is made once.
+ */
+export async function renew(
+	db: D1Database,
+	id: number,
+	{ starts, free = false, until = "" }: { starts: string; free?: boolean; until?: string },
+	actor: Actor,
+	now: number,
+): Promise<{ id: number; again: boolean }> {
+	if (!isDay(starts)) throw new Problem("Choose the first day.");
+	if (until !== "" && !isDay(until)) throw new Problem("The last day of the hold isn’t a date.");
+	const { orders } = await load(db);
+	const order = orders.find((one) => one.id === id);
+	if (!order) throw new Problem("That order is gone.");
+	const name = `${free ? "make-good" : "renewal"} ${id} ${starts}`;
+	const find = () => db.prepare("SELECT o.id FROM bookings b JOIN orders o ON o.id = b.order_id WHERE b.name = ?").bind(name).first<{ id: number }>();
+	const made = await find();
+	if (made) return { id: made.id, again: true };
+
+	const later = `${Math.round((Date.parse(starts) - Date.parse(order.starts)) / 86400000)} days`;
+	const moved = (column: string) => `CASE ${column} WHEN '' THEN '' ELSE date(${column}, ?2) END`;
+	try {
+		await db.batch([
+			db
+				.prepare(
+					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, campaign, held_until, follows)
+					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, ${moved("ends")}, ${free ? "NULL" : "amount"}, currency, campaign, ?3, id FROM orders WHERE id = ?1`,
+				)
+				.bind(id, later, until),
+			db
+				.prepare(
+					`INSERT INTO flights (order_id, creative_id, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices)
+					SELECT ${ORDER}, creative_id, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, pages, except_pages, devices
+					FROM flights WHERE order_id = ?1 AND enabled = 1 ORDER BY id`,
+				)
+				.bind(id, later),
+			db
+				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`)
+				.bind(now, actor.name, actor.via, free ? `Made as a draft, to make up for order #${id}` : `Made as a draft, to renew order #${id}`),
+			db.prepare("DELETE FROM bookings WHERE name = ? AND order_id NOT IN (SELECT id FROM orders)").bind(name),
+			db.prepare(`INSERT INTO bookings (name, order_id) VALUES (?, ${ORDER})`).bind(name),
+		]);
+	} catch (error) {
+		// Pressed twice at the same moment. The other one made it.
+		const theirs = String(error).includes("UNIQUE") ? await find() : null;
+		if (theirs) return { id: theirs.id, again: true };
+		throw error;
+	}
+	return { id: (await find())?.id as number, again: false };
+}
+
+export interface Payment {
+	id: number;
+	day: string;
+	/** Below 0 when it went back. */
+	amount: number;
+	reference: string;
+}
+
+/** What was recorded for an order, the latest day first. */
+export async function payments(db: D1Database, order: number): Promise<Payment[]> {
+	const { results } = await db
+		.prepare("SELECT id, day, amount, reference FROM payments WHERE order_id = ? ORDER BY day DESC, id DESC LIMIT 100")
+		.bind(order)
+		.all<Payment>();
+	return results;
+}
+
+/** Record that money came in for an order, or was given back. */
+export async function recordPayment(
+	db: D1Database,
+	id: number,
+	{ amount: typed, day, back = false, reference = "" }: { amount: string; day: string; back?: boolean; reference?: string },
+	actor: Actor,
+	now: number,
+): Promise<void> {
+	const order = (await load(db)).orders.find((one) => one.id === id);
+	if (!order) throw new Problem("That order is gone.");
+	if (order.kind !== "paid") throw new Problem("Only a paid order has payments.");
+	const amount = toUnits(typed.trim(), order.currency);
+	if (!amount) throw new Problem("Write the amount as a number, such as 250.00.");
+	if (!isDay(day)) throw new Problem("Choose the day.");
+	if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as a receipt number, not a link.");
+	const said = `${fromUnits(amount, order.currency)} ${order.currency}`;
+	const [kept] = await db.batch([
+		// Checked as it is written, so two at once can't give back more than came in.
+		db
+			.prepare(
+				`INSERT INTO payments (order_id, day, amount, reference) SELECT ?1, ?2, ?3, ?4 WHERE ?3 > 0 OR
+				(SELECT COALESCE(SUM(p.amount), 0) + CASE WHEN o.payment = 'paid' THEN MAX(0, COALESCE(o.amount, 0) - COALESCE(SUM(CASE WHEN p.amount > 0 THEN p.amount END), 0)) ELSE 0 END
+					FROM orders o LEFT JOIN payments p ON p.order_id = o.id WHERE o.id = ?1) + ?3 >= 0`,
+			)
+			.bind(id, day, back ? -amount : amount, reference.trim()),
+		db
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE changes() > 0")
+			.bind(now, actor.name, actor.via, id, back ? `Refund recorded: ${said}` : `Payment recorded: ${said}`),
+	]);
+	if (kept.meta.changes === 0) throw new Problem("That is more than was paid.");
+}
+
+/** Take back a payment that was recorded by mistake. */
+export async function dropPayment(db: D1Database, order: number, id: number, actor: Actor, now: number): Promise<void> {
+	const [gone] = await db.batch([
+		db.prepare("DELETE FROM payments WHERE id = ? AND order_id = ?").bind(id, order),
+		db
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, 'A recorded payment was removed' WHERE changes() > 0")
+			.bind(now, actor.name, actor.via, order),
+	]);
+	if (gone.meta.changes === 0) throw new Problem("That payment is gone.");
+}

@@ -460,7 +460,7 @@ function domain(value: string): string {
 
 /** What a form or a tool sends: its fields, as typed. */
 export type Values = Record<string, unknown>;
-type Row = Record<string, string | number | null>;
+export type Row = Record<string, string | number | null>;
 
 /** The longest terms a site can have, in characters. Every request keeps a copy. */
 const MOST_TERMS = 20000;
@@ -967,6 +967,9 @@ function difference(old: Row, row: Row): string {
 
 const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
+/** A new record as it would be stored, by the same rules as one that is saved. Nothing is written. */
+export const clean = (table: Table, values: Values, all: Records): Row => CLEAN[table](values, all, undefined);
+
 /**
  * Save a new record, or changes to one there is: what isn't sent stays.
  * Returns its ID.
@@ -1063,6 +1066,9 @@ const USED: Record<Table, string> = {
 	issues: "SELECT 1 FROM mentions WHERE issue_id = ?1",
 	mentions: "SELECT 1 FROM link_totals WHERE mention_id = ?1 UNION ALL SELECT 1 FROM link_visits WHERE mention_id = ?1",
 };
+
+/** In SQL: whether a record of a table, in a statement about that table, is used or was counted. */
+export const inUse = (table: Table): string => `EXISTS (${USED[table].replaceAll("?1", `${table}.id`)})`;
 
 /** Delete a record nothing uses and nothing was counted for. Its change log stays. */
 export async function remove(db: D1Database, table: Table, id: number, actor: Actor, now: number): Promise<void> {

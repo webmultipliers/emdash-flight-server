@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.26.0
+
+- **Bring your records from another ad server.** Under **Backup**, choose a file from the FreeWP Flight plugin for WordPress, or a copy of Revive Adserver's database. You see every sponsor, ad, order and flight it would become, and what can't come and why, before anything is imported. [docs/importing.md](docs/importing.md) shows how to get the file.
+- Nothing goes live by an import. Orders that were running come as drafts, and a flight that had a limit this server doesn't have comes turned off. No sponsor is emailed about an ad that came that way.
+- **Undo this import** takes all of it back, until an ad of it was counted or something else uses one of its records.
+- What the old server counted stays there, so keep its last reports.
+- An ad costs what it did.
+
 ## 0.25.0
 
 - **Connect a spreadsheet, a CRM or your bookkeeping.** The new **Connections** screen, for administrators, has two ways. A tool can get a message when a request arrives or an order changes, or read your results, orders, payments and requests at an address of its own. Neither can change anything. [docs/connections.md](docs/connections.md) shows how, with Google Sheets and Zapier.

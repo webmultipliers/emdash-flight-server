@@ -213,6 +213,8 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["a site", () => sam.submit("save:sites:new", { name: "x", key: "x", domains: "x.example", time_zone: "UTC" })],
 		["a connection", () => sam.submit("connect:read:new", { name: "Mine", covers: ["orders"] })],
 		...["test", "on", "off", "key", "delete"].map((verb): [string, () => Promise<Answer>] => [`connect-${verb}`, () => sam.press(`connect-${verb}`, 1)]),
+		["what a file from another ad server becomes", () => sam.submit("import:1", { time_zone: "UTC" })],
+		...["now", "pictures", "drop", "undo"].map((verb): [string, () => Promise<Answer>] => [`import-${verb}`, () => sam.press(`import-${verb}`, 1)]),
 		["a job", () => sam.submit("staff:sam", { job: "manage", all: true })],
 		["check", () => sam.submit("check", { page: "https://shop.example/" })],
 	];

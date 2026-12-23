@@ -101,7 +101,7 @@ Sign in at `/_emdash/admin`. The menu lists:
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.
 - **Connections**: tell a CRM or your bookkeeping when a request arrives or an order changes, or let a spreadsheet read your results, orders and payments. See [docs/connections.md](docs/connections.md).
-- **Backup**: everything in one file, how to make a new server from it, and how this one gets updates and goes back. See [docs/backup.md](docs/backup.md).
+- **Backup**: everything in one file, how to make a new server from it, and how this one gets updates and goes back. See [docs/backup.md](docs/backup.md). It also brings your records from the FreeWP Flight plugin or Revive Adserver. See [docs/importing.md](docs/importing.md).
 - **Claude**: how to let Claude run the ad server with you.
 
 [docs/implementation.md](docs/implementation.md) is the guide for the website's side: slots, targeting, the JavaScript API and its events.

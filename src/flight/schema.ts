@@ -455,6 +455,20 @@ export const MIGRATIONS: string[][] = [
 			used INTEGER NOT NULL DEFAULT 0
 		)`,
 	],
+	[
+		// What was read from another ad server's file, until it is imported, and then what the import made.
+		`CREATE TABLE imports (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			at INTEGER NOT NULL,
+			actor TEXT NOT NULL,
+			origin TEXT NOT NULL,
+			source TEXT NOT NULL,
+			choices TEXT NOT NULL,
+			made TEXT NOT NULL DEFAULT '',
+			done INTEGER NOT NULL DEFAULT 0,
+			undone INTEGER NOT NULL DEFAULT 0
+		)`,
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

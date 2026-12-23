@@ -28,6 +28,8 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 
 A tool you connect under **Connections** can get orders, payments and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
 
+A file you choose to import from another ad server is read, and what it says about sponsors is kept until you import it, put it away or a week has passed. The file itself isn’t kept.
+
 The server never sees a card or bank detail. A payment link opens the service you chose, under its own policy.
 
 ## The people who run it

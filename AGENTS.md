@@ -31,7 +31,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
-| `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one |
+| `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one, and takes a file to import |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
 | `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, and the five sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
@@ -71,6 +71,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/connections.ts`   | Other tools: messages to them about requests and orders, signed, and who can read what          |
 | `src/flight/feeds.ts`         | Orders, requests, payments and results as flat rows, for those messages and for the read-only addresses |
 | `src/flight/backup.ts`        | Everything in one file, and an empty server made from one                                       |
+| `src/flight/import.ts`        | Bringing another ad server's records here: keeping what a file says, importing it, its pictures, and undoing it |
+| `src/flight/imports/`         | Reading those files (`wordpress.ts`, `revive.ts`) as one shape (`source.ts`), and what it becomes here (`plan.ts`). Pure |
 | `src/flight/zip.ts`           | Writes and reads that file. Pure                                                                |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
 | `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
@@ -148,6 +150,7 @@ Rules that break things:
 - Messages to other tools are read from the change log and the requests, by how far each connection was told. So a change to a request or an order that writes no line in `changes` is one no tool hears of.
 - Flight never touches money. An order has a link to where its sponsor pays, and what the operator recorded. `owing()` (`orders.ts`) says what is owed. None of it stops or starts a flight.
 - A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.
+- An import puts nothing live and emails nobody: what ran comes as a draft, and a flight that loses a limit comes turned off with the reason. What doesn't come is always said. Its records are checked by `clean()` (`store.ts`), so a new rule or field in `CLEAN` holds there too, and another program is read by a new file in `imports/` that returns a `Source`.
 - What a sponsor agreed to (`agreed`) is written once, in the words they read. Only removing personal details changes it.
 - Something new that is kept about a person needs its line in `docs/privacy.md` and its place in `forget()` (`store.ts`), and an end.
 - `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.

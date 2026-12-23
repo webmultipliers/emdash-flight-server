@@ -15,6 +15,7 @@ import type { Answer } from "./approvals.ts";
 import type { Payment } from "./billing.ts";
 import type { ClickDay, Clicked } from "./clicks.ts";
 import type { Connection } from "./connections.ts";
+import type { Importing } from "./import.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
 import type { Links } from "./links.ts";
@@ -112,6 +113,8 @@ export interface Details {
 	staff?: Staff;
 	/** On the Connections screen. */
 	connections?: Connection[];
+	/** On the Backup screen: a file from another ad server, and what came from earlier ones. */
+	imports?: Importing;
 }
 
 export function screen({ view, id, given = {} }: Place, all: Records, details: Details, server: string, now: number): Block[] {
@@ -124,7 +127,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (view === "availability") return availability(all, now);
 	if (view === "deals") return dealing(all, today);
 	if (view === "test") return testing(all, stood, details.tested);
-	if (view === "backup") return backups(all, server, details.ran);
+	if (view === "backup") return backups(all, server, details.ran, details.imports);
 	if (view === "claude") return connecting(server);
 	if (view === "connections") return connections(all, details.connections ?? [], server);
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);

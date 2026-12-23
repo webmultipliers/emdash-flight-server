@@ -51,6 +51,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
 | `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private page of one request       |
+| `src/flight/check.ts`         | Looks at one page of a website for its script and slots, for the guide to a first ad (`screens/guide.ts`) |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
 | `src/flight/alerts.ts`        | Emails to the administrators: added with what they are about, sent by the trigger                |
 | `src/flight/screens.ts`       | The admin's menu (`PAGES`), and which screen a place is. The screens, as Block Kit, are in `src/flight/screens/`, one file each. All pure |

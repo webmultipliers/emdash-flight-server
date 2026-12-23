@@ -170,33 +170,41 @@ function stopped(server: string): Block[] {
 }
 
 /** What goes on the website: the script, a slot for each placement, and what a page can add. */
-function implementation(site: Records["sites"][number], all: Records, server: string): Block[] {
+export function implementation(site: Records["sites"][number], all: Records, server: string, developers = true): Block[] {
 	const slots = all.placements.filter((one) => one.site_id === site.id && one.selector === "").map(slot);
 	const code = (text: string): Block => ({ type: "code", language: "jsonc", code: text });
+	const added = all.placements.some((one) => one.site_id === site.id);
 	return [
 		...stopped(server),
 		{ type: "section", text: "1. Put this script on every page that shows ads:" },
 		code(`<script async src="${server}/${site.key}/flight.js"></script>`),
-		{ type: "section", text: slots.length > 0 ? "2. Put each slot where its ad goes:" : "2. Add a placement below, and its slot is here to copy." },
-		...(slots.length > 0 ? [code(slots.join("\n"))] : []),
-		{
-			type: "accordion",
-			label: "3. For developers: targeting and the JavaScript API",
-			block_id: `api-${site.id}`,
-			default_open: false,
-			blocks: [
-				{ type: "section", text: "Say what a page is about, for all of its slots:" },
-				code('<meta name="flight-targeting" content="topic:cooking">'),
-				{ type: "section", text: "Or do it all from JavaScript:" },
-				code(`window.flight = window.flight || { cmd: [] };
+		...(slots.length > 0
+			? [{ type: "section", text: "2. Put each slot where its ad goes:" } as Block, code(slots.join("\n"))]
+			: added
+				? [{ type: "section", text: "2. Its placements find their own spots, so there are no slots to paste." } as Block]
+				: [{ type: "section", text: "2. Add a placement below, and its slot is here to copy." } as Block]),
+		...(developers ? [targeting(site, all, code)] : []),
+	];
+}
+
+function targeting(site: Records["sites"][number], all: Records, code: (text: string) => Block): Block {
+	return {
+		type: "accordion",
+		label: "3. For developers: targeting and the JavaScript API",
+		block_id: `api-${site.id}`,
+		default_open: false,
+		blocks: [
+			{ type: "section", text: "Say what a page is about, for all of its slots:" },
+			code('<meta name="flight-targeting" content="topic:cooking">'),
+			{ type: "section", text: "Or do it all from JavaScript:" },
+			code(`window.flight = window.flight || { cmd: [] };
 flight.cmd.push(() => {
   flight.setConfig({ targeting: { topic: "cooking" }, load: "lazy" });
   flight.defineSlot({ placement: "${all.placements.find((one) => one.site_id === site.id)?.key ?? "sidebar"}", element: "#ad", sizes: ["300x250"] });
   flight.on("render", (ad) => console.log(ad.placement, ad.sponsor));
 });`),
-			],
-		},
-	];
+		],
+	};
 }
 
 /** What belongs with a record, under its form. */

@@ -3,34 +3,14 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { CEILING } from "../count.ts";
-import type { Place } from "../screens.ts";
 import { cutOff, MOST, type Records } from "../store.ts";
 import { UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
+import { arrived, type Guide, guide, guiding } from "./guide.ts";
 import { clash, go, named, OPEN, open, type Stood, table, total } from "./shared.ts";
 import { flightTable } from "./tables.ts";
 
 const ENDS_SOON = 14;
-
-/** The way from an empty server to a first ad, one step at a time, for any website. */
-function start(all: Records): Block[] {
-	const [site] = all.sites;
-	const step = (text: string, label: string, place: Place): Block[] => [
-		{ type: "header", text: "Overview" },
-		{ type: "section", text },
-		{ type: "actions", elements: [go(label, place, "primary")] },
-	];
-	if (!site)
-		return step("Start with the website that will show ads. It can be made with anything: all it needs is one script.", "Add a site", {
-			view: "sites",
-			id: "new",
-		});
-	return step(`Next, choose a place for ads on ${site.name}, such as a sidebar or the space under a headline.`, "Add a placement", {
-		view: "placements",
-		id: "new",
-		given: { site_id: String(site.id) },
-	});
-}
 
 /** There is a newer version, and where to read about it. The pull request itself is in a repository the server doesn't know. */
 export function update(version: string): Block[] {
@@ -52,8 +32,11 @@ export function update(version: string): Block[] {
 }
 
 /** What is live, what needs attention and what ends soon. */
-export function overview(all: Records, stood: Stood[], today: string, now: number): Block[] {
-	if (all.placements.length === 0) return start(all);
+export function overview(all: Records, stood: Stood[], today: string, now: number, server: string, seen: Guide, given: Record<string, string>): Block[] {
+	const heading: Block = { type: "header", text: "Overview" };
+	const first = guiding(all) ? guide(all, stood, server, seen, given) : arrived(all);
+	// Until something is booked, the rest would only be empty lists.
+	if (all.flights.length === 0 && all.requests.length === 0) return [heading, ...first, ...(all.placements.length > 0 ? [booking(all, today)] : [])];
 	const soon = new Date(Date.parse(`${today}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
 	const live = stood.filter((one) => one.state === "Live" || one.state === "Done for today");
 	const attention = stood.filter((one) => one.state === "Not running");
@@ -76,7 +59,8 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 	const over = all.refused.find((one) => one.reason === "ceiling");
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	return [
-		{ type: "header", text: "Overview" },
+		heading,
+		...first,
 		...(waiting > 0
 			? [
 					{

@@ -1,0 +1,81 @@
+/**
+ * Look at one page of a website for its script and slots, as the first-run
+ * guide asks (screens/guide.ts). It reads what the web server sends, so what a
+ * page adds later with JavaScript isn't seen: a request for an ad is the proof.
+ */
+
+import type { Placement } from "./store.ts";
+import { allows, type Site } from "./sites.ts";
+
+/** How long a page may take, in milliseconds, and how much of it is read, in characters. */
+const TIME_LIMIT = 10000;
+const MOST = 2_000_000;
+
+export interface Checked {
+	/** The address the page ended up at. */
+	page: string;
+	/** What to put right, or nothing. */
+	problems: string[];
+}
+
+/** What is wrong with a page as it was sent. Pure. */
+export function faults(html: string, site: Site, placements: Placement[], server: string): string[] {
+	// What is commented out isn't on the page, and scripts write a slash as \/.
+	const text = html.replace(/<!--[\s\S]*?-->/g, "").replaceAll("\\/", "/");
+	const problems: string[] = [];
+
+	// Its address wherever it stands: plugins that delay scripts move it to an attribute of their own.
+	const scripts = [...text.matchAll(/((?:https?:)?\/\/[^\s"'<>/]+)\/([a-z][a-z0-9-]*)\/flight\.js/g)].map(([, origin, key]) => ({
+		host: origin.replace(/^(https?:)?\/\//, ""),
+		key,
+	}));
+	const { host } = new URL(server);
+	const own = `${server}/${site.key}/flight.js`;
+	if (scripts.length === 0)
+		problems.push("The script isn’t on this page. Paste it in the page’s code, or in your theme’s header or footer so that every page has it.");
+	else if (!scripts.some((one) => one.host === host && one.key === site.key)) {
+		const [found] = scripts;
+		problems.push(
+			found.host === host
+				? `The page has another site’s script, “${found.key}”. This site’s is ${own}.`
+				: `The page’s script comes from another address, ${found.host}. This site’s is ${own}.`,
+		);
+	}
+
+	const marked = [...text.matchAll(/\sdata-flight\s*=\s*["']?([^\s"'>]+)/g)].map(([, key]) => key);
+	const its = placements.filter((one) => one.site_id === site.id);
+	const unknown = [...new Set(marked)].filter((key) => !its.some((one) => one.key === key));
+	if (unknown.length > 0) problems.push(`The page has a slot for “${unknown[0].slice(0, 40)}”, which isn’t the key of a placement on ${site.name}.`);
+	// One that goes next to an element needs no slot.
+	const waiting = its.filter((one) => one.enabled && one.selector === "");
+	if (
+		unknown.length === 0 &&
+		waiting.length > 0 &&
+		waiting.length === its.filter((one) => one.enabled).length &&
+		!waiting.some((one) => marked.includes(one.key))
+	)
+		problems.push(`The slot isn’t on this page. Put the one for “${waiting[0].name}” where the ad goes.`);
+	return problems;
+}
+
+/** Open a page and say what is wrong with it. */
+export async function check(address: string, site: Site, placements: Placement[], server: string, get: typeof fetch = fetch): Promise<Checked> {
+	const said = (problem: string, page = address): Checked => ({ page, problems: [problem] });
+	if (!/^https?:\/\//i.test(address) || !URL.canParse(address)) return said("Write the page’s full address, such as https://example.com/.");
+	const outside = (url: string) =>
+		`The page is on ${new URL(url).host}, which isn’t one of ${site.name}’s domains, so the server refuses its requests. Add it on the site’s page.`;
+	if (!allows(site, new URL(address).origin)) return said(outside(address));
+	try {
+		const response = await get(address, { headers: { Accept: "text/html" }, signal: AbortSignal.timeout(TIME_LIMIT) });
+		const page = response.url || address;
+		if (!allows(site, new URL(page).origin)) return said(outside(page), page);
+		if (!response.ok)
+			return said(
+				`The website answered with an error (${response.status}). Its protection against robots may have stopped this check, so open the page yourself.`,
+				page,
+			);
+		return { page, problems: faults((await response.text()).slice(0, MOST), site, placements, server) };
+	} catch {
+		return said("The page didn’t open in time. Check its address, or open it yourself.");
+	}
+}

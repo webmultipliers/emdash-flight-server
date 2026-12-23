@@ -7,6 +7,7 @@ import { definePlugin } from "emdash";
 import { alertError } from "./alerts.ts";
 import { answerChange, answersOn } from "./approvals.ts";
 import { check } from "./check.ts";
+import { adsOf, writeMore } from "./ads.ts";
 import { LIMITS } from "./creative.ts";
 import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
 import { inspect } from "./inspect.ts";
@@ -15,7 +16,7 @@ import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { dropPayment, payments, recordPayment, renew } from "./billing.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
-import { readAsked, report } from "./report.ts";
+import { type AdDid, adsDid, readAsked, report } from "./report.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { PAGES, type Place, screen, type View } from "./screens.ts";
@@ -40,6 +41,7 @@ import {
 	setPreview,
 	type Table,
 	type Values,
+	type Flight,
 } from "./store.ts";
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
@@ -72,6 +74,18 @@ const typedText = (values: Values): Record<string, string> =>
 /** What was typed, as a form is filled in again with it. */
 const typedBack = (values: Values): Record<string, string> =>
 	Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "boolean" ? String(Number(value)) : String(value ?? "")]));
+
+/** A flight's ads as its form says: the turns of each, and one more. */
+function readTurns(flight: Flight, values: Values): Values {
+	const added = Number(values.add) || 0;
+	const ads = [
+		...adsOf(flight).map((one) => ({ ...one, turns: Number(values[`ad_${one.creative}`] ?? one.turns) })),
+		...(added > 0 ? [{ creative: added, turns: Number(values.add_turns ?? 1) }] : []),
+	].filter((one) => one.turns !== 0);
+	const [first, ...more] = ads;
+	if (!first) throw new Problem("A flight needs an ad. To stop it, turn it off.");
+	return { creative_id: first.creative, turns: first.turns, more: writeMore(more) };
+}
 
 interface Outcome {
 	place: Place;
@@ -112,6 +126,12 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			const { starts = "", held_until: until = "" } = typedText(interaction.values);
 			const { id, again } = await renew(db, Number(which), { starts, until, free: interaction.values.free === true }, actor, now);
 			return { place: { view: "orders", id }, done: again ? "It was made before. This is it." : "A draft. Authorize the order to run it." };
+		}
+		if (verb === "ads") {
+			const flight = (await load(db)).flights.find((one) => one.id === Number(which));
+			if (!flight) throw new Problem("That flight is gone.");
+			await save(db, "flights", flight.id, readTurns(flight, interaction.values), actor, now, drawnAt(interaction.block_id));
+			return { place: { view: "flights", id: flight.id }, done: "Saved." };
 		}
 		if (verb === "payment") {
 			const { amount = "", day = "", reference = "" } = typedText(interaction.values);
@@ -255,6 +275,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
+		if (verb === "ads") return { view: "flights", id: Number(id) };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
@@ -332,11 +353,12 @@ export function createPlugin() {
 
 					const { view, id } = place;
 					const one = (isTable(view) || view === "requests") && typeof id === "number" ? { view, id } : null;
-					const [all, changes, counted, pictures] = await Promise.all([
+					const [all, changes, counted, pictures, ads] = await Promise.all([
 						load(db),
 						one ? history(db, one.view, one.id) : [],
 						one?.view === "flights" ? days(db, one.id) : [],
 						(view === "creatives" || view === "sites") && id !== undefined ? images(bindings.DB) : [],
+						one?.view === "flights" ? adsDid(db, "flight", one.id).all<AdDid>() : undefined,
 					]);
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;
@@ -362,6 +384,7 @@ export function createPlugin() {
 							{
 								changes,
 								days: counted,
+								ads: ads?.results,
 								images: pictures,
 								report: shown,
 								tested,

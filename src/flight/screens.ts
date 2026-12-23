@@ -17,7 +17,7 @@ import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
 import type { Links } from "./links.ts";
 import type { Pick } from "./pick.ts";
-import type { Report } from "./report.ts";
+import type { AdDid, Report } from "./report.ts";
 import { availability } from "./screens/availability.ts";
 import { backups } from "./screens/backup.ts";
 import { connecting } from "./screens/claude.ts";
@@ -68,6 +68,8 @@ export interface Place {
 export interface Details {
 	changes: Change[];
 	days: Day[];
+	/** On a flight's screen: what each of its ads did. */
+	ads?: AdDid[];
 	/** The media library's pictures, newest first, on a creative's screen. */
 	images: Image[];
 	/** On the Reports screen. */

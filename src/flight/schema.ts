@@ -316,6 +316,23 @@ export const MIGRATIONS: string[][] = [
 	],
 	// The weekdays and hours a flight is for: "mon,tue" and "9-17". Empty is no limit.
 	["ALTER TABLE flights ADD COLUMN weekdays TEXT NOT NULL DEFAULT ''", "ALTER TABLE flights ADD COLUMN hours TEXT NOT NULL DEFAULT ''"],
+	[
+		// The other ads of a flight, and how often its first one shows against them (ads.ts).
+		"ALTER TABLE flights ADD COLUMN turns INTEGER NOT NULL DEFAULT 1",
+		"ALTER TABLE flights ADD COLUMN more TEXT NOT NULL DEFAULT ''",
+		// A flight's day in totals names the first ad it counted that day. This is the part of that row that belongs to its other ads.
+		`CREATE TABLE IF NOT EXISTS ad_totals (
+			day TEXT NOT NULL,
+			placement_id INTEGER NOT NULL,
+			flight_id INTEGER NOT NULL,
+			creative_id INTEGER NOT NULL,
+			served INTEGER NOT NULL DEFAULT 0,
+			seen INTEGER NOT NULL DEFAULT 0,
+			clicks INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (day, placement_id, flight_id, creative_id)
+		) WITHOUT ROWID`,
+		"CREATE INDEX IF NOT EXISTS ad_totals_flight ON ad_totals (flight_id)",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

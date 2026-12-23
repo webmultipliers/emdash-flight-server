@@ -10,13 +10,14 @@
 
 import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
 import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
-import { type Ad, IMAGE_KEY, isWebAddress, LIMITS, served } from "./creative.ts";
+import { holds } from "./ads.ts";
+import { type Ad, IMAGE_KEY, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
 import { FRAGMENT, previewToken } from "./preview.ts";
-import { leftOut, NOTE, percent, sum } from "./report.ts";
+import { type AdDid, adsDid, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
 	type Agreed,
@@ -426,8 +427,8 @@ function box(words: (string | undefined)[], url: string, img = "", alt = ""): st
 const adsOf = (booked: Records): string[] =>
 	booked.creatives.map((creative) => {
 		const { sponsored, title, desc, ctatext, img, alt } = served(creative);
-		const flight = booked.flights.find((one) => one.creative_id === creative.id);
-		return box([sponsored, title, desc, ctatext], flight ? linkOf(flight, booked) : creative.url, img, alt);
+		const flight = booked.flights.find((one) => holds(one, creative.id));
+		return box([sponsored, title, desc, ctatext], flight ? linkOf(flight, booked, creative.id) : creative.url, img, alt);
 	});
 
 /** The most days, and the most weeks, a printed page lists. */
@@ -450,7 +451,7 @@ async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise
 	const order = booked.orders[0];
 	if (order.status === "draft") return "";
 	const its = "flight_id IN (SELECT id FROM flights WHERE order_id = ?1)";
-	const [counted, left] = await db.batch([
+	const [counted, left, each] = await db.batch([
 		db
 			.prepare(
 				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
@@ -460,7 +461,9 @@ async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise
 		db
 			.prepare(`SELECT reason, SUM(refused) AS refused FROM refused WHERE day >= ?2 AND ${its} GROUP BY reason ORDER BY refused DESC`)
 			.bind(order.id, addDays(order.starts, -1)),
+		adsDid(db, "order", order.id),
 	]);
+	const ads = each.results as AdDid[];
 	const rows = counted.results as (Day & { placement_id: number })[];
 	const all = sum(rows);
 	const cells = (one: Omit<Day, "day">) => [one.served, one.seen, one.clicks].map((many) => `<td>${many.toLocaleString("en-US")}</td>`).join("");
@@ -495,6 +498,17 @@ async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise
 					? grid(
 							"Placement",
 							spots.map(([id, one]) => [spot(id as number), one]),
+						)
+					: ""
+			}
+			${
+				ads.length > 1
+					? grid(
+							"Ad",
+							ads.map((one) => {
+								const ad = booked.creatives.find((creative) => creative.id === one.creative_id);
+								return [(ad && saying(ad)) || "An ad used before", one];
+							}),
 						)
 					: ""
 			}

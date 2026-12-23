@@ -17,6 +17,7 @@ import { type Entry, unzip, zip } from "./zip.ts";
 export const KEPT: Record<string, string[]> = {
 	// The counts come first, so every record they name is in the file.
 	totals: ["day", "placement_id", "flight_id"],
+	ad_totals: ["day", "placement_id", "flight_id", "creative_id"],
 	refused: ["day", "site_id", "flight_id", "reason"],
 	requests: ["day", "placement_id"],
 	changes: ["id"],

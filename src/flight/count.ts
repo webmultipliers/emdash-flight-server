@@ -102,6 +102,19 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 				ON CONFLICT DO UPDATE SET refused = refused + 1 WHERE refused < ${REFUSED_TALLY}`,
 			)
 			.bind(...values),
+		// The day's row names the first ad the flight counted. Another one is also counted apart, so results can be told for each.
+		db
+			.prepare(
+				`INSERT INTO ad_totals (day, placement_id, flight_id, creative_id, served, seen, clicks)
+				SELECT ?1, ?7, ?3, ?9,
+					u.hash IS NULL AND t.served < ?8,
+					COALESCE(u.seen, 0) < ?5 AND t.seen < ?8,
+					COALESCE(u.clicks, 0) < ?6 AND t.clicks < ?8
+				FROM ${before}
+				WHERE t.creative_id <> ?9 AND CASE WHEN u.hash IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
+				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks`,
+			)
+			.bind(...values),
 		db
 			.prepare(
 				`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks)

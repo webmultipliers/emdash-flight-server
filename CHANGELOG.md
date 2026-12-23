@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.17.0
+
+- **Run several ads in one flight.** Open a flight and add up to five more ads of the same sponsor. They take turns, evenly or as often as you say, such as three times one for each time of the other. The flight gets the same part of the traffic as with one ad, and a page doesn’t show the same ad twice while another remains.
+- **Results for each ad**: on the flight’s screen, in Reports and the sponsor’s file, and on the results page you give a sponsor. An ad you replace during a day keeps what it did that day, which used to go to whichever ran first.
+- An ad that can’t show, because something in it is missing or it doesn’t fit, leaves its turns to the others, and the flight says which one it is. Renewing an order copies all of its ads.
+- One ad costs what it did. In a flight with several, each showing of an ad that wasn’t the first one that day writes one row more: 5 instead of 4.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
 ## 0.16.0
 
 - **Choose days and hours for a flight**, such as weekdays from 9 to 5, in the site’s time zone. It is on the flight’s screen, with its pages and devices. A share of voice is a part of the traffic in those hours only, a goal is spread over those days only, and two sponsors can each have all of a placement at different hours. An ad leaves an open page when its hours end.

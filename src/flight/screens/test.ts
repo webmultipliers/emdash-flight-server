@@ -86,15 +86,19 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 				{ key: "tier", label: "Share of voice" },
 				{ key: "why", label: "Why" },
 			],
-			tested.flights.map(({ id, chance, reason, state }) => {
+			tested.flights.map(({ id, chance, reason, state, ads }) => {
 				const flight = stood.find((one) => one.id === id) as Stood;
 				const order = all.orders.find((one) => one.id === flight.order_id);
-				const creative = all.creatives.find((one) => one.id === flight.creative_id);
+				const said = (one: number) => {
+					const creative = all.creatives.find((each) => each.id === one);
+					return creative ? name.creative(creative) : "";
+				};
 				return {
 					open: open("flights", id, order ? name.sponsor(order.sponsor_id) : ""),
 					result: chance > 0 ? (chance === 1 ? "Shows" : `Shows ${percent(chance, 1)} of the time`) : "Out",
 					sponsor: order ? name.sponsor(order.sponsor_id) : "",
-					creative: creative ? name.creative(creative) : "",
+					creative:
+						ads.length > 1 ? ads.map((one) => `${said(one.creative)} (${percent(one.part, 1)})`).join(", ") : said(ads[0]?.creative ?? flight.creative_id),
 					tier: sells(flight),
 					why: state || WHY[reason as Reason],
 				};

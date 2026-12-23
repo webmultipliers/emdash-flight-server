@@ -12,6 +12,7 @@
 import { z } from "zod";
 
 import { clashes, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
+import { MOST_TURNS } from "./ads.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
 import { deals } from "./deals.ts";
@@ -25,7 +26,7 @@ import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
 import { fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
-import { leftOut, money, rates, readAsked, report, sum } from "./report.ts";
+import { type AdDid, adsDid, leftOut, money, rates, readAsked, report, sum } from "./report.ts";
 import { bookRequest, declineRequest } from "./requests.ts";
 import { onSites } from "./sites.ts";
 import {
@@ -148,6 +149,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 	flights: {
 		order_id: "",
 		creative_id: "of the order's own sponsor",
+		turns: `1 to ${MOST_TURNS}: how often that creative shows against the ones in more`,
+		more: "other creatives of the same sponsor that take turns with it, each with its turns, such as 15:2,18:1; empty is none. Its share of the traffic stays the same",
 		placement_id: "",
 		tier: `${TIERS.join(", ")}. Paid is the usual one. House fills what sponsors leave. Exclusive is paid with a voice of 100`,
 		voice: "the part of the available traffic it was sold, in percent, such as 25; 0 splits what is left",
@@ -336,7 +339,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and its two private links for the sponsor, a flight's results by day, what a sponsor said about a creative, or what a placement did in the last 30 days.",
+			"One record: its fields, its latest changes and who made them, an order's flights and its two private links for the sponsor, a flight's results by day and by ad, what a sponsor said about a creative, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
@@ -348,7 +351,7 @@ export const TOOLS: Record<string, Tool> = {
 				...(table === "orders" && { flights: flightsOf(all, now, (order) => order === which), links: shared(server, await linksOf(db, which)) }),
 				...(table === "creatives" && { sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which)) }),
 				...(table === "placements" && { last_30_days: sayLately([(await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))).get(which)]) }),
-				...(table === "flights" && { days: await days(db, which) }),
+				...(table === "flights" && { days: await days(db, which), ads: (await adsDid(db, "flight", which).all<AdDid>()).results }),
 			};
 		},
 	}),
@@ -449,6 +452,8 @@ export const TOOLS: Record<string, Tool> = {
 		input: z.object({
 			booking: z.string().min(1).max(100).describe("A name for this booking, such as northwind-march-2027"),
 			creative_id: id.optional(),
+			turns: z.number().int().min(1).max(MOST_TURNS).default(1).describe("How often that creative shows against the ones in more"),
+			more: z.string().default("").describe("Other creatives of the same sponsor that take turns with it, each with its turns, such as 15:2,18:1"),
 			sponsor: z.string().optional().describe("For a new text ad: the sponsor's name. One there already is used again"),
 			desc: z.string().optional().describe(`For a new text ad: its message, ${LIMITS.desc} characters`),
 			ctatext: z.string().optional().describe(`For a new text ad: its link's text, ${LIMITS.ctatext} characters`),

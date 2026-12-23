@@ -26,7 +26,7 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 
 Flight decides what shows in the sponsored placements of other websites, and counts it. It is in `src/flight/`. EmDash gives it sign-in, users and the frame its screens sit in; its records are its own, in a database of its own, and none of them are EmDash content types.
 
-The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts one creative of an order in one placement, for some days, in a tier. A **package** is what a site offers sponsors, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
+The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts a creative of an order, or a few that take turns, in one placement, for some days, in a tier. A **package** is what a site offers sponsors, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
 
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -36,6 +36,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, and the five sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
+| `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
 | `src/flight/creative.ts`      | The formats (text ad, image ad, banner), their limits, and what is wrong with a message                 |
 | `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
@@ -86,6 +87,8 @@ Rules that break things:
 
 - Stored data only grows. A migration adds; it never renames or removes a table or column, so the previous version still runs after a rollback. `tests/schema.test.ts` checks it.
 - A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
+- A flight's first ad is its `creative_id` and the others are in `more` (`ads.ts`): ask `adsOf()` or `holds()`, never `creative_id` alone. The traffic is split between flights first, then `adOf()` draws one of the winner's ads, so more ads never get a sponsor more.
+- `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
 - A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
 - Everything about a showing counts on the day it was decided, in its site's time zone, however late it comes.
 - A banner counts once its picture has loaded. A `seen` or `click` within a second of the answer isn't counted (`count.ts`).
@@ -128,7 +131,7 @@ Rules that break things:
 - `watch.ts` emails once when something starts and once when it is put right, never each hour.
 - A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
-- Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. `README.md` (What it costs) promises what that adds up to: change it with them, and say in the pull request what a change adds.
+- Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. One of a flight's later ads costs a fifth. `README.md` (What it costs) promises what that adds up to: change it with them, and say in the pull request what a change adds.
 - A link to choose a spot only proposes one, and the page shows no ads while it is open, so nothing is counted. Approving goes through `save()`, for exactly the spot the administrator saw.
 - `spotAfter()` in `client/flight.js` is the one place that finds a spot in an article. `client/pick.js` gets it from there, so that the box is where the ad will be.
 - A flight's hours are whole hours of the week in its site's time zone (`opens()` in `pages.ts`). Decisions, tests of a request and availability all ask it. Availability takes every week as a whole, so it can warn about a short booking that falls between two others' hours.

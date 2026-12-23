@@ -125,7 +125,9 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 			const creatives = order ? all.creatives.filter((one) => one.sponsor_id === order.sponsor_id) : all.creatives;
 			return [
 				records("order_id", "Order", all.orders, (one) => sponsored(one, name.order(one))),
-				records("creative_id", "Creative, from the same sponsor", creatives, (one) => sponsored(one, name.creative(one))),
+				records("creative_id", "Creative, from the same sponsor. Once the flight is saved, others can take turns with it", creatives, (one) =>
+					sponsored(one, name.creative(one)),
+				),
 				records("placement_id", "Placement", all.placements, name.placement),
 				select(
 					"tier",

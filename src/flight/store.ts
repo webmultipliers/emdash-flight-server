@@ -1,5 +1,6 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
+import { ADS_OF, adsOf, HOLDS, holds, MOST_ADS, MOST_TURNS, readMore, writeMore } from "./ads.ts";
 import { type Ad, DEFAULT_FORMATS, bannerSize, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isWebAddress, SIZE } from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
 import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
@@ -183,7 +184,10 @@ export interface Order {
 export interface Flight {
 	id: number;
 	order_id: number;
+	/** Its first ad, how often that shows against its others, and those (ads.ts). */
 	creative_id: number;
+	turns: number;
+	more: string;
 	placement_id: number;
 	tier: string;
 	/** The part of the traffic it was sold, in percent, or 0 to split what is left. */
@@ -290,7 +294,7 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 	const [orders, flights, creatives, placements, sites] = await db.batch([
 		db.prepare(billed("WHERE id = ?1")).bind(id),
 		db.prepare(counted("WHERE f.order_id = ?1")).bind(id),
-		db.prepare(`SELECT * FROM creatives WHERE id IN ${its("creative_id")}`).bind(id),
+		db.prepare(`SELECT * FROM creatives WHERE id IN (${ADS_OF("f.order_id = ?1")})`).bind(id),
 		db.prepare(`SELECT * FROM placements WHERE id IN ${its("placement_id")}`).bind(id),
 		db.prepare(`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")})`).bind(id),
 	]);
@@ -382,9 +386,9 @@ export function sayLately(did: (Lately | undefined)[], somePages = false): strin
 	} It is what happened, not a promise.`;
 }
 
-/** The link a flight's readers open, with its site's UTM tags. */
-export function linkOf(flight: Pick<Flight, "order_id" | "creative_id" | "placement_id">, all: Records): string {
-	const creative = all.creatives.find((one) => one.id === flight.creative_id);
+/** The link a flight's readers open on its first ad or another, with its site's UTM tags. */
+export function linkOf(flight: Pick<Flight, "order_id" | "creative_id" | "placement_id">, all: Records, ad = flight.creative_id): string {
+	const creative = all.creatives.find((one) => one.id === ad);
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
 	const site = all.sites.find((one) => one.id === placement?.site_id);
 	const order = all.orders.find((one) => one.id === flight.order_id);
@@ -630,7 +634,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 	},
 	creatives(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
-		if (old && old.sponsor_id !== sponsor && all.flights.some((one) => one.creative_id === old.id)) {
+		if (old && old.sponsor_id !== sponsor && all.flights.some((one) => holds(one, old.id))) {
 			throw new Problem("This creative is used by a flight, so its sponsor can’t change. Make a new creative instead.");
 		}
 		const format = text(values, "format") || "text";
@@ -695,6 +699,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		return {
 			order_id: order.id,
 			creative_id: creative.id,
+			...others(values, creative, all),
 			placement_id: placement.id,
 			tier,
 			voice: voice(values),
@@ -706,6 +711,23 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		};
 	},
 };
+
+/** A flight's other ads, and how often its first one shows against them. */
+function others(values: Values, first: Creative, all: Records): Pick<Flight, "turns" | "more"> {
+	const more = readMore(text(values, "more"));
+	const turns = Number(values.turns ?? 1);
+	if (more === null || !Number.isInteger(turns) || turns < 1 || turns > MOST_TURNS)
+		throw new Problem(`Each ad’s turns must be a whole number from 1 to ${MOST_TURNS}, and the others are written as their numbers, such as 15:2,18:1.`);
+	const ids = [first.id, ...more.map((one) => one.creative)];
+	if (new Set(ids).size < ids.length) throw new Problem("Each ad can be in a flight once. Give it more turns instead.");
+	if (ids.length > MOST_ADS) throw new Problem(`A flight can have ${MOST_ADS} ads.`);
+	for (const { creative } of more) {
+		const ad = all.creatives.find((one) => one.id === creative);
+		if (!ad) throw new Problem(`There is no creative ${creative}.`);
+		if (ad.sponsor_id !== first.sponsor_id) throw new Problem("The ads of a flight must all be of one sponsor.");
+	}
+	return { turns: more.length === 0 ? 1 : turns, more: writeMore(more) };
+}
 
 function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices" | "weekdays" | "hours"> {
 	const [pages, except] = ["pages", "except_pages"].map((name) => several(values, name, isPageKey));
@@ -730,6 +752,8 @@ const LABELS: Record<string, string> = {
 	sponsor_id: "sponsor",
 	order_id: "order",
 	creative_id: "creative",
+	turns: "turns of its first ad",
+	more: "other ads and their turns",
 	placement_id: "placement",
 	sponsored: "sponsor name",
 	desc: "message",
@@ -872,7 +896,7 @@ const USED: Record<Table, string> = {
 	// A request keeps what its package was.
 	packages: "SELECT 1 WHERE 0",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
-	creatives: "SELECT 1 FROM flights WHERE creative_id = ?1 UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1",
+	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1`,
 	orders: "SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1",
 	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
 };
@@ -976,6 +1000,7 @@ export async function book(
 	if (made) return { id: made.id, again: true };
 
 	const creative = values.creative_id === undefined ? null : chosen(all.creatives, values, "creative_id", "a creative");
+	const { turns, more } = creative ? others(values, creative, all) : { turns: 1, more: "" };
 	const owner = creative?.sponsor_id ?? (values.sponsor_id === undefined ? undefined : chosen(all.sponsors, values, "sponsor_id", "a sponsor").id);
 	const sponsor = owner === undefined ? text(values, "sponsored") : (all.sponsors.find((one) => one.id === owner)?.name ?? "");
 	if (sponsor === "") throw new Problem("The booking needs a sponsor.");
@@ -1009,10 +1034,13 @@ export async function book(
 			...placements.map(({ id }) =>
 				db
 					.prepare(
-						`INSERT INTO flights (order_id, creative_id, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, weekdays, hours)
-						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, weekdays, hours)
+						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					)
-					.bind(creative?.id ?? null, id, tier, sold, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices, aimed.weekdays, aimed.hours),
+					.bind(
+						...[creative?.id ?? null, turns, more, id, tier, sold, part, count, starts, ends],
+						...[aimed.pages, aimed.except_pages, aimed.devices, aimed.weekdays, aimed.hours],
+					),
 			),
 			db
 				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`)
@@ -1059,10 +1087,24 @@ export async function setPreview(db: D1Database, creative: number, ends: number,
 export interface Standing {
 	state: string;
 	problems: string[];
+	/** Whether those problems keep out only some of its ads, while the others show. */
+	some: boolean;
 	/** The last day it can run, or empty. */
 	ends: string;
 	/** Whether its goal, or today's part of it, has been served. */
 	spent: Spent;
+}
+
+/** The states of a flight that is on, also when it doesn't show at this moment. */
+export const RUNNING = ["Live", "Done for today", "Waits for its hours"];
+
+/** What keeps one ad out of a placement. */
+function adProblems(creative: Creative, placement: Placement): string[] {
+	const problems = creativeProblems(creative);
+	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${FORMATS[creative.format]?.toLowerCase()}s.`);
+	else if (creative.format === "banner" && creative.img_width && bannerSize(creative, parts(placement.sizes)) === "")
+		problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);
+	return problems;
 }
 
 /**
@@ -1070,37 +1112,36 @@ export interface Standing {
  * wrong with it. It follows the same rules as a decision (decide.ts): change
  * both.
  */
-/** The states of a flight that is on, also when it doesn't show at this moment. */
-export const RUNNING = ["Live", "Done for today", "Waits for its hours"];
-
 export function standing(flight: Flight, all: Records, now: number): Standing {
 	const order = all.orders.find((one) => one.id === flight.order_id);
-	const creative = all.creatives.find((one) => one.id === flight.creative_id);
+	const ads = adsOf(flight).map((ad) => all.creatives.find((one) => one.id === ad.creative));
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
 	const site = all.sites.find((one) => one.id === placement?.site_id);
-	if (!order || !creative || !placement || !site) return { state: "Not running", problems: ["One of its records is missing."], ends: flight.ends, spent: null };
+	if (!order || !placement || !site || ads.includes(undefined))
+		return { state: "Not running", problems: ["One of its records is missing."], some: false, ends: flight.ends, spent: null };
 
 	const today = dayIn(now, site.time_zone);
 	const days = shared(flight, order);
 	const spent = spentBy(flight, days.ends, today, flight.weekdays);
-	const problems = creativeProblems(creative);
-	if (order.sponsor_id !== creative.sponsor_id) problems.push("Its order and its creative belong to different sponsors.");
+	const problems: string[] = [];
+	if ((ads as Creative[]).some((one) => one.sponsor_id !== order.sponsor_id)) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
-	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${FORMATS[creative.format]?.toLowerCase()}s.`);
-	else if (creative.format === "banner" && creative.img_width && bannerSize(creative, parts(placement.sizes)) === "")
-		problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);
 	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
 	else if (days.ends !== "" && daysOn(flight.weekdays, days.starts, days.ends) === 0) problems.push("None of its days is one of its weekdays.");
+	// One ad that can't show leaves its turns to the others. When none can, the flight doesn't run.
+	const each = (ads as Creative[]).map((one) => ({ id: one.id, problems: adProblems(one, placement) }));
+	const some = problems.length === 0 && each.some((one) => one.problems.length > 0) && each.some((one) => one.problems.length === 0);
+	problems.push(...each.flatMap((one) => (one.problems.length > 0 && each.length > 1 ? [`Ad #${one.id}: ${one.problems.join(" ")}`] : one.problems)));
 
 	let state = "Live";
 	if (order.status !== "authorized") state = order.status === "paused" ? "Paused" : `Order ${STATUSES[order.status]?.toLowerCase()}`;
 	else if (!flight.enabled) state = "Off";
 	else if (days.ends !== "" && days.ends < today && days.ends >= days.starts) state = "Ended";
-	else if (problems.length > 0) state = "Not running";
+	else if (problems.length > 0 && !some) state = "Not running";
 	else if (!site.enabled) state = "Site off";
 	else if (!placement.enabled) state = "Placement off";
 	else if (days.starts > today) state = "Scheduled";
 	else if (spent) state = spent === "goal" ? "Goal reached" : "Done for today";
 	else if (!opens(flight, weekHourIn(now, site.time_zone))) state = "Waits for its hours";
-	return { state, problems, ends: days.ends, spent };
+	return { state, problems, some, ends: days.ends, spent };
 }

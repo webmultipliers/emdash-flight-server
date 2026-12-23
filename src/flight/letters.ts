@@ -13,6 +13,7 @@
 
 import { alerting, type Mailer } from "./alerts.ts";
 import { type Answer, saidOf } from "./approvals.ts";
+import { holds } from "./ads.ts";
 import { creativeProblems } from "./creative.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
 import { lapsed, owing, priceIn, shared } from "./orders.ts";
@@ -105,7 +106,7 @@ export function wanted(all: Records, answers: Answer[], now: number): Wanted[] {
 		const flights = all.flights.filter((one) => one.order_id === order.id && one.enabled);
 		// Once it shows, it is late to ask.
 		if ((order.status === "draft" && !lapsed(order, today)) || (order.status === "authorized" && order.starts > today)) {
-			for (const ad of all.creatives.filter((one) => flights.some((flight) => flight.creative_id === one.id))) {
+			for (const ad of all.creatives.filter((one) => flights.some((flight) => holds(flight, one.id)))) {
 				// A renewal of an ad they approved needs no second yes.
 				const { good, change } = saidOf(ad, answers);
 				// What they wrote in their own request needs no yes.

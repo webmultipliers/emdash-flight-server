@@ -3,6 +3,7 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { type Answer, NAMES, saidOf, wordsOf } from "../approvals.ts";
+import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { fromUnits, lapsed, owing, priceIn } from "../orders.ts";
@@ -10,7 +11,7 @@ import { type Payment, renewsOn } from "../billing.ts";
 import { stoppedWord } from "../sites.ts";
 import { PICK_FRAGMENT, PICK_MINUTES } from "../pick.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
-import { rates } from "../report.ts";
+import { type AdDid, percent, rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
 import {
@@ -564,6 +565,88 @@ function together(sponsor: Sponsor, all: Records, day: string): Block[] {
 }
 
 /** What belongs with a record, under its form. */
+/** A flight's ads: how often each shows, what each did, and the form that changes them. */
+function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
+	const name = named(all);
+	const ad = (id: number) => all.creatives.find((one) => one.id === id);
+	const say = (id: number) => `#${id} ${ad(id) ? name.creative(ad(id) as Creative) : "(gone)"}`;
+	const ads = split(adsOf(flight));
+	const before = did.filter((one) => !ads.some((each) => each.creative === one.creative_id));
+	const sponsor = ad(flight.creative_id)?.sponsor_id;
+	const others = all.creatives.filter((one) => one.sponsor_id === sponsor && !holds(flight, one.id));
+	const line = (id: number, part: string) => ({
+		open: open("creatives", id, ad(id) ? name.creative(ad(id) as Creative) : ""),
+		part,
+		...(did.find((one) => one.creative_id === id) ?? { served: 0, seen: 0, clicks: 0 }),
+		link: ad(id) ? linkOf(flight, all, id) : "",
+	});
+	return [
+		{ type: "section", text: ads.length > 1 ? "Its ads take turns" : "Its ad" },
+		table(
+			[OPEN, { key: "part", label: "Part of this flight" }, ...NUMBERS, { key: "link", label: "Its readers open" }],
+			[...ads.map((one) => line(one.creative, percent(one.part, 1))), ...before.map((one) => line(one.creative_id, "Not in it now"))],
+			"",
+		),
+		...(others.length === 0 && ads.length < MOST_ADS && sponsor
+			? [
+					{ type: "context", text: "To run another ad in turn with it, make that one first. Then come back here." } as Block,
+					{
+						type: "actions",
+						elements: [go("Make another ad", { view: "creatives", id: "new", given: { sponsor_id: String(sponsor), sponsored: name.sponsor(sponsor) } })],
+					} as Block,
+				]
+			: []),
+		...(ads.length > 1 || others.length > 0
+			? [
+					{
+						type: "accordion",
+						label: ads.length > 1 ? "Change its ads" : "Add another ad, to take turns with this one",
+						block_id: `ads-${flight.id}-${all.version}`,
+						default_open: false,
+						blocks: [
+							{
+								type: "form",
+								block_id: `ads-form-${flight.id}-${all.version}`,
+								fields: [
+									...(ads.length > 1
+										? ads.map((one) => ({
+												type: "number_input" as const,
+												action_id: `ad_${one.creative}`,
+												label: `Turns of ${say(one.creative)} (0 takes it out)`,
+												min: 0,
+												max: MOST_TURNS,
+												initial_value: one.turns,
+											}))
+										: []),
+									...(others.length > 0 && ads.length < MOST_ADS
+										? [
+												{
+													type: "select" as const,
+													action_id: "add",
+													label: "Add an ad of the same sponsor",
+													options: [{ value: "", label: "None" }, ...others.map((one) => ({ value: String(one.id), label: say(one.id) }))],
+													initial_value: "",
+												},
+												{
+													type: "number_input" as const,
+													action_id: "add_turns",
+													label: "Its turns: 1 and 1 is half each, 3 and 1 is three quarters and a quarter",
+													min: 1,
+													max: MOST_TURNS,
+													initial_value: 1,
+												},
+											]
+										: []),
+								],
+								submit: { label: "Save its ads", action_id: `ads:flights:${flight.id}` },
+							},
+						],
+					} as Block,
+				]
+			: []),
+	];
+}
+
 function related(view: Table, id: number, all: Records, stood: Stood[], details: Details, server: string, given: Record<string, string>, day: string): Block[] {
 	const flights = (of: (one: Stood) => boolean): Block => flightTable(stood.filter(of), all, "No flights yet.");
 	switch (view) {
@@ -622,7 +705,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				...image,
 				...(words.length > 0 ? [{ type: "fields", fields: [{ label: "How it reads", value: words.filter(Boolean).join(" ") }] } as Block] : []),
 				{ type: "section", text: "Flights" },
-				flights((flight) => flight.creative_id === id),
+				flights((flight) => holds(flight, id)),
 			];
 		}
 		case "placements": {
@@ -671,7 +754,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			return [];
 		case "flights":
 			return [
-				{ type: "context", text: `Its readers open ${linkOf(all.flights.find((one) => one.id === id) as Flight, all)}` },
+				...turning(all.flights.find((one) => one.id === id) as Flight, all, details.ads ?? []),
 				{
 					type: "accordion",
 					label: `Pages, devices and hours: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
@@ -735,7 +818,9 @@ export function record(
 	return [
 		{ type: "header", text: title ?? "" },
 		{ type: "actions", elements: buttons },
-		...(problems.length > 0 ? [{ type: "banner", variant: "alert", title: "It doesn’t run", description: problems.join(" ") } as Block] : []),
+		...(problems.length > 0
+			? [{ type: "banner", variant: "alert", title: flight?.some ? "Not every ad shows" : "It doesn’t run", description: problems.join(" ") } as Block]
+			: []),
 		...(view === "orders" || view === "flights"
 			? doubled(
 					all.flights.filter((one) => (view === "orders" ? one.order_id : one.id) === id),

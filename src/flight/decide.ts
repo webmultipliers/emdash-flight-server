@@ -5,8 +5,9 @@
  * only the winner.
  */
 
+import { adsOf, EACH_AD } from "./ads.ts";
 import { type Ad, bannerSize, creativeProblems, type Fields, served } from "./creative.ts";
-import { type Candidate, type Delivery, draw, explain, outBy, pick, spentBy } from "./engine.ts";
+import { adOf, type Candidate, type Delivery, draw, explain, outBy, pick, spentBy, withAd } from "./engine.ts";
 import { kindFits } from "./orders.ts";
 import { DEVICES, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
 import { ready } from "./schema.ts";
@@ -72,7 +73,12 @@ interface FlightRow extends Ad, Delivery {
 	tags: number;
 	placement: number;
 	placement_key: string;
+	/** Its first ad, which is the one in this row. */
 	creative: number;
+	turns: number;
+	more: string;
+	/** Its other ads, as JSON, when it has some. */
+	others: string | null;
 	formats: string;
 	sizes: string;
 	tier: string;
@@ -88,12 +94,16 @@ interface FlightRow extends Ad, Delivery {
 	hours: string;
 }
 
+/** What an ad is, by its columns. */
+const AD = ["format", "sponsored", "title", "desc", "ctatext", "url", "img", "img_width", "img_height", "alt", "icon", "tags"];
+
 /**
  * The flights in some placements whose order lets them run. A flight runs
  * only on days inside both its own dates and its order's, and only when its
- * order and its creative belong to the same sponsor. standing() in store.ts
+ * order and its ads belong to the same sponsor. standing() in store.ts
  * says the same in words: change both. The first value is a day: flights that
- * ended before it aren't read, so old ones cost nothing.
+ * ended before it aren't read, so old ones cost nothing. Neither are other ads
+ * looked for where a flight has none.
  */
 const FLIGHTS = (count: number) => `
 	SELECT f.id, o.id AS "order", o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.weekdays, f.hours, f.goal,
@@ -102,7 +112,9 @@ const FLIGHTS = (count: number) => `
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
 		MAX(f.starts, o.starts) AS starts,
 		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
-		c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.img_width, c.img_height, c.alt, c.icon
+		f.turns, f.more, c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.img_width, c.img_height, c.alt, c.icon,
+		CASE WHEN f.more <> '' THEN (SELECT json_group_array(json_object(${AD.map((name) => `'${name}', n.${name}`).join(", ")}, 'creative', n.id)) FROM creatives n
+			WHERE n.sponsor_id = o.sponsor_id AND n.id IN (SELECT CAST(value AS INTEGER) FROM ${EACH_AD("f")} WHERE key > 0)) END AS others
 	FROM placements p
 	JOIN flights f ON f.enabled = 1 AND f.id IN (
 		SELECT id FROM flights WHERE placement_id = p.id AND ends = ''
@@ -113,25 +125,45 @@ const FLIGHTS = (count: number) => `
 		AND p.key IN (${Array(count).fill("?").join(", ")})
 	ORDER BY f.id`;
 
+/** One ad of a flight, as the rules see it. */
+function contender(row: FlightRow, turns: number) {
+	const size = row.format === "banner" ? bannerSize(row, parts(row.sizes)) : "";
+	return {
+		row,
+		creative: row.creative,
+		turns,
+		size,
+		problems: [
+			...creativeProblems(row),
+			...(parts(row.formats).includes(row.format) ? [] : ["Its placement doesn’t take its format."]),
+			...(row.format !== "banner" || size !== "" ? [] : ["Its placement doesn’t take its size."]),
+		],
+	};
+}
+
 /** The flights as the rules see them on a day. */
 function candidates(rows: FlightRow[], today: string) {
-	return rows.map((flight) => ({
-		...flight,
-		rules: {
-			pages: parts(flight.pages),
-			except: parts(flight.except_pages),
-			devices: parts(flight.devices),
-			size: flight.format === "banner" ? bannerSize(flight, parts(flight.sizes)) : "",
-			times: flight,
-		},
-		spent: spentBy(flight, flight.ends, today, flight.weekdays),
-		problems: [
-			...creativeProblems(flight),
-			...(kindFits(flight.tier, flight.kind) ? [] : ["Its order is the wrong kind for its tier."]),
-			...(parts(flight.formats).includes(flight.format) ? [] : ["Its placement doesn’t take its format."]),
-			...(flight.format !== "banner" || bannerSize(flight, parts(flight.sizes)) !== "" ? [] : ["Its placement doesn’t take its size."]),
-		],
-	}));
+	return rows.map((flight) => {
+		const others = flight.others === null ? [] : (JSON.parse(flight.others) as Partial<FlightRow>[]);
+		const its = [flight, ...others.map((ad) => ({ ...flight, ...ad }))];
+		return {
+			...flight,
+			ads: adsOf({ ...flight, creative_id: flight.creative }).flatMap(({ creative, turns }) => {
+				const row = its.find((ad) => ad.creative === creative);
+				return row ? [contender(row, turns)] : [];
+			}),
+			rules: {
+				pages: parts(flight.pages),
+				except: parts(flight.except_pages),
+				devices: parts(flight.devices),
+				// Each ad has its own.
+				size: "",
+				times: flight,
+			},
+			spent: spentBy(flight, flight.ends, today, flight.weekdays),
+			problems: kindFits(flight.tier, flight.kind) ? [] : ["Its order is the wrong kind for its tier."],
+		};
+	});
 }
 
 /** The flights that one placement's request is matched against, with the ended ones, to say so. */
@@ -192,13 +224,13 @@ export async function decide(
 	// What stays comes first, so the rest is chosen around it.
 	for (const [index, one] of asked.placements.entries()) {
 		const showing = one.token === "" ? null : await open(one.token, secret);
-		const flight =
-			showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.creative === showing.creative && each.placement === showing.placement);
-		const out = flight && outBy(flight, today, visit(one));
+		const flight = showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.placement === showing.placement);
+		const ad = flight?.ads.find((each) => each.creative === showing?.creative);
+		const out = flight && ad && outBy(withAd(flight, ad), today, visit(one));
 		// Past today's part of its goal, one already drawn stays.
-		if (flight && (!out || out === "pace")) {
+		if (flight && ad && (!out || out === "pace")) {
 			answers[index] = { keep: true };
-			shown.push(flight.creative);
+			shown.push(ad.creative);
 			until(flight);
 		}
 	}
@@ -212,15 +244,17 @@ export async function decide(
 			answers[index] = { keep: false };
 			continue;
 		}
-		shown.push(winner.creative);
+		const creative = adOf(winner, visit(one), shown, random);
+		const { row, size } = winner.ads.find((ad) => ad.creative === creative) ?? winner.ads[0];
+		shown.push(creative);
 		until(winner);
 		answers[index] = {
 			keep: false,
-			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative: winner.creative, issued: now }, secret),
-			format: winner.format,
+			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative, issued: now }, secret),
+			format: row.format,
 			fields: {
-				...served(winner, winner.rules.size),
-				url: tagged(winner.url, winner.tags ? site.utm : "", {
+				...served(row, size),
+				url: tagged(row.url, row.tags ? site.utm : "", {
 					site: site.key,
 					placement: one.id,
 					order: campaignOf({ id: winner.order, campaign: winner.campaign }),

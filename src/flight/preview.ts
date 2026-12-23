@@ -7,6 +7,7 @@
  * at a time: its token works only while the creative still holds the same end.
  */
 
+import { HOLDS } from "./ads.ts";
 import { type Ad, type Fields, served } from "./creative.ts";
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
@@ -37,7 +38,7 @@ export async function preview(db: D1Database, body: unknown, origin: string | nu
 		db
 			.prepare(
 				`SELECT p.key AS placement, o.id, o.campaign FROM flights f JOIN placements p ON p.id = f.placement_id JOIN orders o ON o.id = f.order_id
-				WHERE f.order_id IN (SELECT id FROM orders WHERE sponsor_id = (SELECT sponsor_id FROM creatives WHERE id = ?1)) AND f.creative_id = ?1 AND p.site_id = (SELECT id FROM sites WHERE key = ?2)
+				WHERE f.order_id IN (SELECT id FROM orders WHERE sponsor_id = (SELECT sponsor_id FROM creatives WHERE id = ?1)) AND ${HOLDS("?1")} AND p.site_id = (SELECT id FROM sites WHERE key = ?2)
 				ORDER BY f.id DESC LIMIT 1`,
 			)
 			.bind(creative, key),

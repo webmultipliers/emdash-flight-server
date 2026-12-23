@@ -55,6 +55,7 @@ What uses more:
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
 - A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
 - Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
+- A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
 - A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.
 
 **Set a spending limit on the $5 plan**, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter an amount such as $5. It counts what comes on top of the subscription. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, and Cloudflare says it isn't an exact maximum.
@@ -68,7 +69,7 @@ Sign in at `/_emdash/admin`. The menu lists:
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has emails on.
 - **Availability**: how much of each placement is sold, on hold and left, this month and next, and what ends soon.
 - **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site. A draft can hold its days until a date. An order takes a payment link, keeps the payments you record and says what is owed, and is renewed in one step. Each has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
-- **Flights**: one creative of an order in one placement, for some days, with a share of voice or splitting what others leave, on every page or only some, on every device or only some, and at all hours or only on some weekdays and hours.
+- **Flights**: a creative of an order in one placement, or a few that take turns, for some days, with a share of voice or splitting what others leave, on every page or only some, on every device or only some, and at all hours or only on some weekdays and hours.
 - **Creatives** and **Sponsors**: the messages, and who they are for.
 - **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, the pages and targeting its flights can be for, and the UTM tags its ads' links get. A placement says how often it was asked for an ad in the last 30 days, and how many were served and seen.
 - **Packages**: what a site offers sponsors: some placements for some days, on every page, some, or one the sponsor picks, at a price or on request.

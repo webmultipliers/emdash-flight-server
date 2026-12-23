@@ -213,6 +213,23 @@ test("only a record nothing uses and nothing was counted for can be deleted", as
 	assert.equal((await history(db, "orders", order))[0].what, "Deleted");
 });
 
+test("a site with a sponsored post can't be deleted, and one whose post is gone can", async () => {
+	const { db, order } = await setUp();
+	const blog = await add(db, "sites", { name: "Blog", key: "blog", domains: "blog.example", time_zone: "UTC" });
+	const post = await add(db, "mentions", {
+		order_id: String(order),
+		kind: "post",
+		site_id: String(blog),
+		name: "How we moved",
+		day: "2027-01-20",
+		link: "https://northwind.example/",
+	});
+	await assert.rejects(remove(db, "sites", blog, ACTOR, NOW), /in use/);
+	await remove(db, "mentions", post, ACTOR, NOW);
+	await remove(db, "sites", blog, ACTOR, NOW);
+	assert.equal((await everything(db)).sites.length, 1);
+});
+
 test("a booking makes every record at once, and pausing its order stops it", async () => {
 	const { db, placement, flight, shows } = await setUp();
 	await remove(db, "flights", flight, ACTOR, NOW);

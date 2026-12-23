@@ -8,7 +8,7 @@ import { booked } from "./decide.ts";
 import { explain, type Reason } from "./engine.ts";
 import { DEVICES, keysAt, parts, readKeys } from "./pages.ts";
 import { type Records, standing } from "./store.ts";
-import { dayIn } from "./time.ts";
+import { dayIn, weekHourIn } from "./time.ts";
 
 export interface Tested {
 	placement: number;
@@ -38,7 +38,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const keys = [...keysAt(site.pages, page), ...readKeys(targeting.split(/[\s,]+/))];
 	const sizes = parts(placement.formats).includes("banner") ? parts(placement.sizes).filter((size) => Number.parseInt(size, 10) <= width) : [];
 	const today = dayIn(now, site.time_zone);
-	const { reasons, chances } = explain(await booked(db, site.key, placement.key, today), today, { keys, device, sizes });
+	const { reasons, chances } = explain(await booked(db, site.key, placement.key, today), today, { keys, device, sizes, hour: weekHourIn(now, site.time_zone) });
 	return {
 		placement: placement.id,
 		page,

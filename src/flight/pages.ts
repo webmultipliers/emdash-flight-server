@@ -1,5 +1,5 @@
 /**
- * Pages: which pages and devices a flight is for. Pure.
+ * Pages: which pages, devices and hours a flight is for. Pure.
  *
  * A site lists the pages its flights can be for. Each is one of two kinds:
  *
@@ -76,6 +76,52 @@ export function keysAt(pages: Page[], address: string): string[] {
 /** By the width of the reader's window: a phone is below 768 pixels, a tablet up to 1024. */
 export const DEVICES: Record<string, string> = { phone: "Phone", tablet: "Tablet", desktop: "Desktop" };
 
+/** From Monday, the first day of a week here. */
+export const WEEKDAYS: Record<string, string> = {
+	mon: "Monday",
+	tue: "Tuesday",
+	wed: "Wednesday",
+	thu: "Thursday",
+	fri: "Friday",
+	sat: "Saturday",
+	sun: "Sunday",
+};
+/** The hours in a week. */
+export const WEEK = 168;
+
+/** The weekdays and hours a flight is for, as they are stored: "mon,tue" and "9-17". Empty is no limit. */
+export interface Times {
+	weekdays: string;
+	hours: string;
+}
+
+/** Hours as they are typed, such as "9 - 17", as they are stored. Null when they can't be read. The whole day is no limit. */
+export function readHours(typed: string): string | null {
+	if (typed.trim() === "") return "";
+	const [, from, to] = /^\s*(\d{1,2})\s*[-–]\s*(\d{1,2})\s*$/.exec(typed) ?? [];
+	if (from === undefined || Number(from) > 23 || Number(to) > 24 || Number(from) === Number(to)) return null;
+	return Number(from) === 0 && Number(to) === 24 ? "" : `${Number(from)}-${Number(to)}`;
+}
+
+/** Whether a flight is for an hour of the week, from 0, midnight on Monday. Hours past midnight belong to the day they began. */
+export function opens({ weekdays, hours }: Times, hour: number): boolean {
+	const names = Object.keys(WEEKDAYS);
+	const on = (day: number) => weekdays === "" || parts(weekdays).includes(names[(day + 7) % 7]);
+	const [day, clock] = [Math.floor(hour / 24), hour % 24];
+	if (hours === "") return on(day);
+	const [from, to] = hours.split("-").map(Number);
+	if (from < to) return on(day) && clock >= from && clock < to;
+	return (on(day) && clock >= from) || (on(day - 1) && clock < to);
+}
+
+/** The hours a flight is for, in a few words, or empty for all. */
+export function timesOf({ weekdays, hours }: Times): string {
+	const days = parts(weekdays);
+	const names = days.join() === "mon,tue,wed,thu,fri" ? "weekdays" : days.join() === "sat,sun" ? "weekends" : days.map((one) => WEEKDAYS[one]).join(", ");
+	const [from, to] = hours.split("-");
+	return [names, hours && `${from}:00 to ${to}:00`].filter(Boolean).join(", ");
+}
+
 /** Which pages and devices a flight is for. An empty list is no limit. */
 export interface Rules {
 	pages: string[];
@@ -83,6 +129,8 @@ export interface Rules {
 	devices: string[];
 	/** The size of its banner, such as 728x90, or empty for an ad that fits anywhere. */
 	size: string;
+	/** Its weekdays and hours, when it has some. */
+	times?: Times;
 }
 
 export interface Visit {
@@ -90,6 +138,8 @@ export interface Visit {
 	device: string;
 	/** The banner sizes there is room for on this page. */
 	sizes: string[];
+	/** The hour of the week at the site, from 0, midnight on Monday. */
+	hour?: number;
 }
 
 /** A stored list. */
@@ -106,13 +156,14 @@ export function readKeys(sent: unknown): string[] {
  * each targeting key any of its values. The script knows every page's address,
  * but a page that sets no targeting can't be told from one that is left out.
  */
-export function ruledOut(rules: Rules, visit: Visit): "except" | "page" | "device" | "size" | null {
+export function ruledOut(rules: Rules, visit: Visit): "except" | "page" | "device" | "hours" | "size" | null {
 	const here = (key: string) => visit.keys.includes(key);
 	const unknown = visit.keys.every(isAddress) && !rules.except.every(isAddress);
 	if (unknown || rules.except.some(here)) return "except";
 	const kind = (key: string) => (isAddress(key) ? "/" : key.split(":")[0]);
 	if (rules.pages.some((key) => !rules.pages.some((other) => kind(other) === kind(key) && here(other)))) return "page";
 	if (rules.devices.length > 0 && !rules.devices.includes(visit.device)) return "device";
+	if (rules.times && visit.hour !== undefined && !opens(rules.times, visit.hour)) return "hours";
 	if (rules.size !== "" && !visit.sizes.includes(rules.size)) return "size";
 	return null;
 }

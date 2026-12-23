@@ -1,13 +1,13 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
 import { type Ad, DEFAULT_FORMATS, bannerSize, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isWebAddress, SIZE } from "./creative.ts";
-import { type Spent, spentBy, TIERS } from "./engine.ts";
+import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
 import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
-import { DEVICES, isPageKey, parts, readPages, writePages } from "./pages.ts";
+import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { COLOR, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
-import { addDays, dayIn, isDay, isTimeZone, written } from "./time.ts";
+import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
 
 /** Something the operator has to put right before it can be saved. */
@@ -196,6 +196,9 @@ export interface Flight {
 	pages: string;
 	except_pages: string;
 	devices: string;
+	/** The weekdays and hours it is for, in its site's time zone, such as "mon,tue" and "9-17". Empty is no limit. */
+	weekdays: string;
+	hours: string;
 	/** The served impressions it was sold, or 0. */
 	goal: number;
 	last_day: string;
@@ -390,7 +393,9 @@ export function linkOf(flight: Pick<Flight, "order_id" | "creative_id" | "placem
 }
 
 /** Where a placement can go, next to its element, as insertAdjacentElement() names them. */
-export const POSITIONS = ["beforebegin", "afterbegin", "beforeend", "afterend"];
+const POSITIONS = ["beforebegin", "afterbegin", "beforeend", "afterend"];
+/** Whether a placement can go there: next to its element, or after one of the paragraphs in it, such as "paragraph:3". */
+export const isPosition = (value: string): boolean => POSITIONS.includes(value) || /^paragraph:[1-9]\d?$/.test(value);
 
 function domain(value: string): string {
 	try {
@@ -564,7 +569,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (name === "") throw new Problem("The placement needs a name.");
 		const selector = text(values, "selector");
 		const position = text(values, "position");
-		if (selector !== "" && !POSITIONS.includes(position)) throw new Problem("Choose where the placement goes, next to its element.");
+		if (selector !== "" && !isPosition(position)) throw new Problem("Choose where the placement goes, next to its element.");
 		const formats = values.formats === undefined ? DEFAULT_FORMATS.join(",") : several(values, "formats", (one) => Object.hasOwn(FORMATS, one));
 		if (formats === "") throw new Problem("Choose at least one kind of ad the placement takes.");
 		const others = text(values, "other_sizes")
@@ -702,11 +707,21 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 	},
 };
 
-function rules(values: Values): { pages: string; except_pages: string; devices: string } {
+function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices" | "weekdays" | "hours"> {
 	const [pages, except] = ["pages", "except_pages"].map((name) => several(values, name, isPageKey));
 	const both = parts(pages).find((key) => parts(except).includes(key));
 	if (both) throw new Problem(`“${both}” is both chosen and left out.`);
-	return { pages, except_pages: except, devices: several(values, "devices", (one) => Object.hasOwn(DEVICES, one)) };
+	const hours = readHours(text(values, "hours"));
+	if (hours === null) throw new Problem("Write the hours as the first and the one it stops at, from 0 to 24, such as 9-17.");
+	const days = parts(several(values, "weekdays", (one) => Object.hasOwn(WEEKDAYS, one)));
+	const weekdays = Object.keys(WEEKDAYS).filter((one) => days.includes(one));
+	return {
+		pages,
+		except_pages: except,
+		devices: several(values, "devices", (one) => Object.hasOwn(DEVICES, one)),
+		weekdays: weekdays.length === 7 ? "" : weekdays.join(","),
+		hours,
+	};
 }
 
 const LABELS: Record<string, string> = {
@@ -726,6 +741,8 @@ const LABELS: Record<string, string> = {
 	selector: "element",
 	due: "payment date",
 	except_pages: "pages left out",
+	weekdays: "weekdays",
+	hours: "hours",
 	formats: "kinds of ad",
 	sizes: "banner sizes",
 	height: "height kept",
@@ -992,10 +1009,10 @@ export async function book(
 			...placements.map(({ id }) =>
 				db
 					.prepare(
-						`INSERT INTO flights (order_id, creative_id, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices)
-						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO flights (order_id, creative_id, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, weekdays, hours)
+						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					)
-					.bind(creative?.id ?? null, id, tier, sold, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices),
+					.bind(creative?.id ?? null, id, tier, sold, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices, aimed.weekdays, aimed.hours),
 			),
 			db
 				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`)
@@ -1053,6 +1070,9 @@ export interface Standing {
  * wrong with it. It follows the same rules as a decision (decide.ts): change
  * both.
  */
+/** The states of a flight that is on, also when it doesn't show at this moment. */
+export const RUNNING = ["Live", "Done for today", "Waits for its hours"];
+
 export function standing(flight: Flight, all: Records, now: number): Standing {
 	const order = all.orders.find((one) => one.id === flight.order_id);
 	const creative = all.creatives.find((one) => one.id === flight.creative_id);
@@ -1062,7 +1082,7 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 
 	const today = dayIn(now, site.time_zone);
 	const days = shared(flight, order);
-	const spent = spentBy(flight, days.ends, today);
+	const spent = spentBy(flight, days.ends, today, flight.weekdays);
 	const problems = creativeProblems(creative);
 	if (order.sponsor_id !== creative.sponsor_id) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
@@ -1070,6 +1090,7 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	else if (creative.format === "banner" && creative.img_width && bannerSize(creative, parts(placement.sizes)) === "")
 		problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);
 	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
+	else if (days.ends !== "" && daysOn(flight.weekdays, days.starts, days.ends) === 0) problems.push("None of its days is one of its weekdays.");
 
 	let state = "Live";
 	if (order.status !== "authorized") state = order.status === "paused" ? "Paused" : `Order ${STATUSES[order.status]?.toLowerCase()}`;
@@ -1080,5 +1101,6 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	else if (!placement.enabled) state = "Placement off";
 	else if (days.starts > today) state = "Scheduled";
 	else if (spent) state = spent === "goal" ? "Goal reached" : "Done for today";
+	else if (!opens(flight, weekHourIn(now, site.time_zone))) state = "Waits for its hours";
 	return { state, problems, ends: days.ends, spent };
 }

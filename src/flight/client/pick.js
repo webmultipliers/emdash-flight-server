@@ -8,6 +8,8 @@
  */
 (() => {
 	const { server, site, token } = document.currentScript.dataset;
+	// flight.js gives these, so that the box is where the ad will be. One kept from before has none.
+	const { paragraphsOf = () => [], spotAfter } = document.currentScript;
 
 	const STYLE = `
 		:host { all: initial; display: block; height: 16rem; }
@@ -18,6 +20,7 @@
 		.bar > .row[hidden] { display: none; }
 		legend { padding: 0; margin-bottom: 0.25rem; }
 		label { display: flex; gap: 0.4rem; align-items: center; min-height: 2.75rem; margin-right: 0.75rem; }
+		label[hidden] { display: none; }
 		button { min-height: 2.75rem; padding: 0.5rem 1rem; border: 1px solid #fff; border-radius: 0.375rem; background: transparent; color: #fff; font: inherit; cursor: pointer; }
 		button.main { background: #fff; color: #14213d; font-weight: 600; }
 		button:disabled { opacity: 0.6; cursor: default; }
@@ -26,7 +29,7 @@
 		.frame[hidden] { display: none; }
 	`;
 
-	const POSITIONS = { beforebegin: "Before it", afterend: "After it", afterbegin: "Inside it, first", beforeend: "Inside it, last" };
+	const POSITIONS = { beforebegin: "Before it", afterend: "After it", afterbegin: "Inside it, first", beforeend: "Inside it, last", paragraph: "" };
 	/** A name someone chose, not one a build tool made: words, without numbers or capitals. */
 	const CHOSEN = /^[a-z]{2,}(?:[-_]+[a-z]+)*$/;
 	/** Names that say how an element is now, not what it is. */
@@ -39,6 +42,8 @@
 	const sample = document.createElement("div");
 	let chosen = null;
 	let position = "afterend";
+	/** The article the chosen part is a paragraph of, and which one it is, or null. */
+	let article = null;
 	/** The elements inside the chosen one that "Smaller" goes back to. */
 	let smaller = [];
 
@@ -113,6 +118,7 @@
 		choice.append(input, label);
 		where.append(choice);
 	}
+	const inArticle = where.querySelector('[value="paragraph"]').parentElement;
 	const wider = button("Larger part", () => {
 		smaller.push(chosen);
 		choose(chosen.parentElement, smaller);
@@ -128,7 +134,21 @@
 	/** An element that something can be put next to. */
 	const usable = (element) => element instanceof Element && element !== document.documentElement && document.body.contains(element) && element !== sample;
 
+	/** The article a paragraph is in: the nearest part of the page that holds it and at least two more. */
+	function articleOf(element) {
+		const paragraph = element.closest("p");
+		for (let parent = paragraph?.parentElement; parent && parent !== document.documentElement; parent = parent.parentElement) {
+			const number = paragraphsOf(parent).indexOf(paragraph) + 1;
+			if (number > 0 && number < 100 && paragraphsOf(parent).length > 2) {
+				return spotAfter(parent, number) && { parent, number };
+			}
+		}
+		return null;
+	}
+
 	function choose(element, inside = []) {
+		// The box is a paragraph's neighbour while it is there.
+		sample.remove();
 		chosen = element;
 		smaller = inside;
 		where.hidden = actions.hidden = false;
@@ -136,7 +156,10 @@
 		// Nothing can go beside the body, or into an image.
 		const outside = element !== document.body;
 		const holds = !/^(?:img|picture|video|iframe|input|textarea|select|br|hr|svg|canvas|table|ul|ol|tr|tbody)$/.test(element.localName);
-		const allowed = { beforebegin: outside, afterend: outside, afterbegin: holds, beforeend: holds };
+		article = articleOf(element);
+		inArticle.hidden = !article;
+		inArticle.lastChild.textContent = article ? `After paragraph ${article.number}, in every article like this` : "";
+		const allowed = { beforebegin: outside, afterend: outside, afterbegin: holds, beforeend: holds, paragraph: Boolean(article) };
 		if (!allowed[position]) {
 			position = outside ? "afterend" : "afterbegin";
 		}
@@ -154,7 +177,11 @@
 	function show() {
 		sample.remove();
 		if (chosen?.isConnected) {
-			chosen.insertAdjacentElement(position, sample);
+			if (position === "paragraph") {
+				spotAfter(article.parent, article.number)?.insertAdjacentElement("afterend", sample);
+			} else {
+				chosen.insertAdjacentElement(position, sample);
+			}
 		}
 		outline(chosen);
 	}
@@ -191,11 +218,12 @@
 		}
 		// Named without the sample, which isn't there on a real page.
 		sample.remove();
-		const selector = selectorFor(chosen);
+		const selector = selectorFor(position === "paragraph" ? article.parent : chosen);
+		const spot = position === "paragraph" ? `paragraph:${article.number}` : position;
 		show();
 		use.disabled = true;
 		said.textContent = "Sending…";
-		const { ok } = await ask({ selector, position, page: window.location.pathname });
+		const { ok } = await ask({ selector, position: spot, page: window.location.pathname });
 		if (!ok) {
 			use.disabled = false;
 			said.textContent = "It couldn’t be sent. The link may have ended: make a new one in the ad server.";

@@ -130,6 +130,8 @@ Rules that break things:
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. `README.md` (What it costs) promises what that adds up to: change it with them, and say in the pull request what a change adds.
 - A link to choose a spot only proposes one, and the page shows no ads while it is open, so nothing is counted. Approving goes through `save()`, for exactly the spot the administrator saw.
+- `spotAfter()` in `client/flight.js` is the one place that finds a spot in an article. `client/pick.js` gets it from there, so that the box is where the ad will be.
+- A flight's hours are whole hours of the week in its site's time zone (`opens()` in `pages.ts`). Decisions, tests of a request and availability all ask it. Availability takes every week as a whole, so it can warn about a short booking that falls between two others' hours.
 - `docs/start.md` is for people who don't write code. Its pictures and button names follow the screens: change them together.
 - `flight.js` sends `served` with `seen`, or alone when the page or the ad goes, or after 30 seconds.
 - Copies of this template update from its releases. A pull request that changes what a server does raises `version` in `package.json` and adds a `## x.y.z` section to `CHANGELOG.md`, in words for someone who runs one, with anything to do by hand. Merged, it is released as a tag (`release.yml`). A tag is never moved or deleted: every copy at that version merges from it. In a copy, leave `version` alone.

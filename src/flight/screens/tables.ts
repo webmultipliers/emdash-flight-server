@@ -176,7 +176,12 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 				open: open("placements", one.id, one.name),
 				placement: name.placement(one),
 				key: one.key,
-				how: one.selector === "" ? "Marked by hand" : `Next to ${one.selector}`,
+				how:
+					one.selector === ""
+						? "Marked by hand"
+						: one.position.startsWith("paragraph:")
+							? `After paragraph ${one.position.split(":")[1]} of ${one.selector}`
+							: `Next to ${one.selector}`,
 				takes: parts(one.formats)
 					.map((format) => (format === "banner" ? `Banner ${parts(one.sizes).join(", ")}` : FORMATS[format]))
 					.join(", "),

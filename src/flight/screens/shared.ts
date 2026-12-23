@@ -5,7 +5,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import { clashes, FOREVER, type Taken } from "../availability.ts";
 import { voiceOf } from "../engine.ts";
 import { fromUnits, KINDS } from "../orders.ts";
-import { DEVICES, type Page, parts } from "../pages.ts";
+import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
 import type { Place } from "../screens.ts";
 import type { Creative, Flight, Order, Placement, Records, Standing } from "../store.ts";
 import { dayIn } from "../time.ts";
@@ -57,7 +57,8 @@ export function where(flight: Flight, all: Records): string {
 			: `, ${parts(flight.devices)
 					.map((one) => DEVICES[one].toLowerCase())
 					.join(" and ")} only`;
-	return pages + except + devices;
+	const times = timesOf(flight);
+	return pages + except + devices + (times && `, ${times}`);
 }
 
 export const NUMBERS = [

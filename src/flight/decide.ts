@@ -8,10 +8,10 @@
 import { type Ad, bannerSize, creativeProblems, type Fields, served } from "./creative.ts";
 import { type Candidate, type Delivery, draw, explain, outBy, pick, spentBy } from "./engine.ts";
 import { kindFits } from "./orders.ts";
-import { DEVICES, parts, readKeys, type Visit } from "./pages.ts";
+import { DEVICES, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
-import { dayIn, leftToday } from "./time.ts";
+import { dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, open, type Showing } from "./tokens.ts";
 import { campaignOf, tagged } from "./utm.ts";
 
@@ -84,6 +84,8 @@ interface FlightRow extends Ad, Delivery {
 	pages: string;
 	except_pages: string;
 	devices: string;
+	weekdays: string;
+	hours: string;
 }
 
 /**
@@ -94,7 +96,7 @@ interface FlightRow extends Ad, Delivery {
  * ended before it aren't read, so old ones cost nothing.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, o.id AS "order", o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.goal,
+	SELECT f.id, o.id AS "order", o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.weekdays, f.hours, f.goal,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id) ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
@@ -120,8 +122,9 @@ function candidates(rows: FlightRow[], today: string) {
 			except: parts(flight.except_pages),
 			devices: parts(flight.devices),
 			size: flight.format === "banner" ? bannerSize(flight, parts(flight.sizes)) : "",
+			times: flight,
 		},
-		spent: spentBy(flight, flight.ends, today),
+		spent: spentBy(flight, flight.ends, today, flight.weekdays),
 		problems: [
 			...creativeProblems(flight),
 			...(kindFits(flight.tier, flight.kind) ? [] : ["Its order is the wrong kind for its tier."]),
@@ -171,12 +174,14 @@ export async function decide(
 	if (!site?.enabled || !allows(site, origin)) return null;
 
 	const today = dayIn(now, site.time_zone);
+	const hour = weekHourIn(now, site.time_zone);
 	const rows = candidates(flights.results as FlightRow[], today);
 	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
-	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, sizes: one.sizes });
+	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, sizes: one.sizes, hour });
 	let again = ASK_AGAIN;
-	// A message whose last day is today is asked about again as the day ends.
+	// A message whose last day is today, or whose hours end, is asked about again as they do.
 	const until = (flight: Candidate) => {
+		if (flight.rules.times && !opens(flight.rules.times, (hour + 1) % WEEK)) again = Math.min(again, leftThisHour(now, site.time_zone) + 1);
 		if (flight.ends === today) again = Math.min(again, leftToday(now, site.time_zone) + 1);
 	};
 

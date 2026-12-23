@@ -20,6 +20,7 @@ const WHY: Record<Reason, string> = {
 	except: "It is never shown on this page",
 	page: "It is for other pages or targeting",
 	device: "It is for other devices",
+	hours: "It is for other days or hours",
 	size: "There is no room for its banner",
 	full: "Sponsors with a share of voice have all of this traffic",
 	house: "House ads show when no sponsor splits the traffic",

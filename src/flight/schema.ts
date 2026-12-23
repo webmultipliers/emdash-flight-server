@@ -314,6 +314,8 @@ export const MIGRATIONS: string[][] = [
 		"CREATE INDEX IF NOT EXISTS letters_next ON letters (next) WHERE status = 'waiting'",
 		"CREATE INDEX IF NOT EXISTS letters_stop ON letters (stop) WHERE stop <> ''",
 	],
+	// The weekdays and hours a flight is for: "mon,tue" and "9-17". Empty is no limit.
+	["ALTER TABLE flights ADD COLUMN weekdays TEXT NOT NULL DEFAULT ''", "ALTER TABLE flights ADD COLUMN hours TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

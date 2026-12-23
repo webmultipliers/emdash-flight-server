@@ -29,7 +29,7 @@ import {
 	type Sponsor,
 	type Table,
 } from "../store.ts";
-import { fields, ruleFields, WHERE } from "./forms.ts";
+import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
 import { doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
@@ -407,7 +407,7 @@ function picking(one: Placement, all: Records, pick: Details["pick"], given: Rec
 					type: "banner",
 					variant: "default",
 					title: "A spot was chosen",
-					description: `${WHERE[pick.position as keyof typeof WHERE]}: ${pick.selector}. It was clicked on the page ${pick.page}. The ad also goes there on every other page that has the same part.`,
+					description: `${whereTo(pick.position)}: ${pick.selector}. It was clicked on the page ${pick.page}. The ad also goes there on every other page that has the same part.`,
 				},
 				{
 					type: "actions",
@@ -674,7 +674,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				{ type: "context", text: `Its readers open ${linkOf(all.flights.find((one) => one.id === id) as Flight, all)}` },
 				{
 					type: "accordion",
-					label: `Pages and devices: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
+					label: `Pages, devices and hours: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
 					block_id: `rules-${id}-${all.version}`,
 					default_open: false,
 					blocks: [
@@ -682,7 +682,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 							type: "form",
 							block_id: `rules-form-${id}-${all.version}`,
 							fields: ruleFields(all, { ...all.flights.find((one) => one.id === id), ...given }),
-							submit: { label: "Save pages and devices", action_id: `save:flights:${id}` },
+							submit: { label: "Save pages, devices and hours", action_id: `save:flights:${id}` },
 						},
 					],
 				},

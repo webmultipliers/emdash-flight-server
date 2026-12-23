@@ -68,7 +68,7 @@ Sign in at `/_emdash/admin`. The menu lists:
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has emails on.
 - **Availability**: how much of each placement is sold, on hold and left, this month and next, and what ends soon.
 - **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site. A draft can hold its days until a date. An order takes a payment link, keeps the payments you record and says what is owed, and is renewed in one step. Each has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
-- **Flights**: one creative of an order in one placement, for some days, with a share of voice or splitting what others leave, on every page or only some, and on every device or only some.
+- **Flights**: one creative of an order in one placement, for some days, with a share of voice or splitting what others leave, on every page or only some, on every device or only some, and at all hours or only on some weekdays and hours.
 - **Creatives** and **Sponsors**: the messages, and who they are for.
 - **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, the pages and targeting its flights can be for, and the UTM tags its ads' links get. A placement says how often it was asked for an ad in the last 30 days, and how many were served and seen.
 - **Packages**: what a site offers sponsors: some placements for some days, on every page, some, or one the sponsor picks, at a price or on request.

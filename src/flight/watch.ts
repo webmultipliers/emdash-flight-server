@@ -9,7 +9,7 @@ import { endsSoon, renewed } from "./orders.ts";
 import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
 import { type SiteRow, toSite } from "./sites.ts";
-import { type Creative, type Flight, type Order, type Placement, type Records, type Sponsor, standing } from "./store.ts";
+import { type Creative, type Flight, type Order, type Placement, type Records, RUNNING, type Sponsor, standing } from "./store.ts";
 import { addDays, dayIn } from "./time.ts";
 
 /** The orders that run, and what they show. The counts aren't read: a goal that was reached is no problem. */
@@ -102,7 +102,7 @@ async function problems(
 		const today = dayIn(now, site.time_zone);
 		const starts = flight.starts > order.starts ? flight.starts : order.starts;
 		const where = `${placement.name} on ${site.name}`;
-		if (state === "Live") live.add(`flight:${flight.id}`);
+		if (RUNNING.includes(state)) live.add(`flight:${flight.id}`);
 		if (starts <= today && ["Not running", "Site off", "Placement off"].includes(state)) {
 			const reason = state === "Site off" ? "The site is turned off." : state === "Placement off" ? "The placement is turned off." : why.join(" ");
 			found.set(`flight:${flight.id}`, {

@@ -275,6 +275,45 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sites ADD COLUMN logo TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE sites ADD COLUMN color TEXT NOT NULL DEFAULT ''",
 	],
+	[
+		// What a sponsor said about an ad on their private page (approvals.ts), with the ad's words as JSON.
+		"CREATE TABLE IF NOT EXISTS ad_answers (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, creative_id INTEGER NOT NULL, at INTEGER NOT NULL, ad TEXT NOT NULL, note TEXT NOT NULL DEFAULT '', status TEXT NOT NULL, reply TEXT NOT NULL DEFAULT '')",
+		"CREATE INDEX IF NOT EXISTS ad_answers_order ON ad_answers (order_id)",
+		"CREATE INDEX IF NOT EXISTS ad_answers_creative ON ad_answers (creative_id)",
+		// The page a creative's preview link opens, so that its sponsor's page can link to it.
+		"ALTER TABLE creatives ADD COLUMN preview_page TEXT NOT NULL DEFAULT ''",
+	],
+	// How often each placement was asked for in each hour, for eight days (pulse.ts). An hour is counted from 1970.
+	[
+		"CREATE TABLE IF NOT EXISTS pulse (hour INTEGER NOT NULL, placement_id INTEGER NOT NULL, asked INTEGER NOT NULL, PRIMARY KEY (hour, placement_id)) WITHOUT ROWID",
+	],
+	[
+		// Whether a site's sponsors are emailed, and where their replies go. How often an order's sponsor gets its results.
+		"ALTER TABLE sites ADD COLUMN letters TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sites ADD COLUMN reply_to TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE orders ADD COLUMN reports TEXT NOT NULL DEFAULT ''",
+		// Emails to sponsors (letters.ts). A key says what one is about, so it is written once, also after its words are gone.
+		`CREATE TABLE IF NOT EXISTS letters (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			key TEXT NOT NULL UNIQUE,
+			kind TEXT NOT NULL,
+			order_id INTEGER NOT NULL DEFAULT 0,
+			request_id INTEGER NOT NULL DEFAULT 0,
+			site_id INTEGER NOT NULL,
+			at INTEGER NOT NULL,
+			address TEXT NOT NULL,
+			subject TEXT NOT NULL,
+			text TEXT NOT NULL,
+			status TEXT NOT NULL,
+			next INTEGER NOT NULL,
+			tries INTEGER NOT NULL DEFAULT 0,
+			error TEXT NOT NULL DEFAULT '',
+			sent INTEGER NOT NULL DEFAULT 0,
+			stop TEXT NOT NULL DEFAULT ''
+		)`,
+		"CREATE INDEX IF NOT EXISTS letters_next ON letters (next) WHERE status = 'waiting'",
+		"CREATE INDEX IF NOT EXISTS letters_stop ON letters (stop) WHERE stop <> ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

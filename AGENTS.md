@@ -33,7 +33,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, and the four sponsor pages |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, and the five sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
 | `src/flight/creative.ts`      | The formats (text ad, image ad, banner), their limits, and what is wrong with a message                 |
@@ -55,6 +55,10 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
 | `src/flight/summary.ts`       | The weekly email with what waits for the operator                                               |
+| `src/flight/pulse.ts`         | Whether a website or placement went quiet, against the same hours of the last week              |
+| `src/flight/approvals.ts`     | What a sponsor says about their ad: a yes, or a change that waits for the operator              |
+| `src/flight/letters.ts`       | Emails to sponsors: which there should be, their words, and sending them                        |
+| `src/flight/sending.ts`       | The kinds of those emails and the choices for them, for `store.ts` and the screens              |
 | `src/flight/backup.ts`        | Everything in one file, and an empty server made from one                                       |
 | `src/flight/zip.ts`           | Writes and reads that file. Pure                                                                |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
@@ -113,6 +117,10 @@ Rules that break things:
 - A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.
 - What a sponsor agreed to (`agreed`) is written once, in the words they read. Only removing personal details changes it.
 - Something new that is kept about a person needs its line in `docs/privacy.md` and its place in `forget()` (`store.ts`), and an end.
+- `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.
+- `wanted()` (`letters.ts`) works out every email to a sponsor from the records, and its key keeps it from being written twice. When a site turns emails on, what already happened is skipped. Only results, chosen on an order, go out from a site that hasn't turned them on, and nothing does without an address for replies.
+- A sponsor's change to an ad never goes live by itself, and a missing yes never stops an ad.
+- The page behind the link that stops results stops them only when its button is pressed: mail services open links by themselves.
 - A deal's stage is never stored or set by hand: `deals()` works it out. The weekly email holds only what waits for the operator, and isn't sent when nothing does.
 - The pages sponsors see carry the site's name, logo and color, and never this product's. Both are checked again where they are written (`look()` in `sponsor.ts`), because a backup can bring any value.
 - A sponsor's contacts are lines of text (`contactsOf()`). The change log says that they or the notes changed, never what they say.

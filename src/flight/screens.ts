@@ -11,6 +11,7 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
+import type { Answer } from "./approvals.ts";
 import type { Payment } from "./billing.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
@@ -23,6 +24,7 @@ import { connecting } from "./screens/claude.ts";
 import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
+import { letters } from "./screens/letters.ts";
 import { overview, update } from "./screens/overview.ts";
 import { history, library, list, record } from "./screens/records.ts";
 import { reports } from "./screens/reports.ts";
@@ -32,13 +34,14 @@ import { testing } from "./screens/test.ts";
 import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing, type Table } from "./store.ts";
 import { dayIn } from "./time.ts";
 
-export type View = "backup" | "deals" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | Table;
+export type View = "backup" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | Table;
 
 /** The pages in the admin's menu, in order. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "overview", label: "Overview", icon: "chart" },
 	{ view: "requests", label: "Requests", icon: "bell" },
 	{ view: "deals", label: "Deals", icon: "list" },
+	{ view: "letters", label: "Emails", icon: "envelope" },
 	{ view: "availability", label: "Availability", icon: "calendar" },
 	{ view: "orders", label: "Orders", icon: "file" },
 	{ view: "flights", label: "Flights", icon: "send" },
@@ -70,7 +73,7 @@ export interface Details {
 	report?: Report;
 	/** On the screen that tests a request. Null when there is no placement to test. */
 	tested?: Tested | null;
-	/** On the Requests screen: whether emails can be sent, and why the latest wasn't. */
+	/** On the Requests and Emails screens: whether emails can be sent, and why the latest to the administrators wasn't. */
 	emails?: { on: boolean; error: string };
 	/** The creative's preview token, while its link works. */
 	preview?: string;
@@ -84,6 +87,8 @@ export interface Details {
 	payments?: Payment[];
 	/** Where placements are listed or priced: what each did in the last 30 days. */
 	lately?: Map<number, Lately>;
+	/** On a creative's screen: what its sponsor said about it. */
+	said?: Answer[];
 	/** On a sponsor's screen: what they asked for. */
 	asked?: SponsorRequest[];
 	/** On the Overview, until the first ad was served. */
@@ -102,6 +107,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "backup") return backups(all, server);
 	if (view === "claude") return connecting(server);
+	if (view === "letters") return letters(id, all, details, given);
 	if (view === "requests") return requests(id, all, details, given, server, now);
 	if (view === "reports") return details.report ? reports(all, details.report, server) : [];
 	if (id === "new") {

@@ -1,0 +1,283 @@
+/** Emails to sponsors: when each is written, who sends it, and what happens when it can't be sent. */
+
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+
+import { type Mailer, sendAlerts } from "../src/flight/alerts.ts";
+import { say } from "../src/flight/approvals.ts";
+import { recordPayment } from "../src/flight/billing.ts";
+import { correspond, letterDue, rememberServer, reportDays, sendLetter, sendLetters, skipLetter } from "../src/flight/letters.ts";
+import { ask, bookRequest, declineRequest, deleteRequest } from "../src/flight/requests.ts";
+import type { Letter } from "../src/flight/sending.ts";
+import { stopPage } from "../src/flight/sponsor.ts";
+import { forget, load, type Order, type Values } from "../src/flight/store.ts";
+import { ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
+
+const SERVER = "https://ads.example";
+const DAY = 86400;
+
+/** @param how What the site chose, or null to leave it as it was made. */
+async function office(how: string | null = "check") {
+	const records = await setUp();
+	const { db, sqlite, site, sponsor, order } = records;
+	await rememberServer(db, SERVER);
+	await add(db, "sponsors", { contact: "Front desk\nmai@northwind.example Mai" }, sponsor);
+	const sent: Parameters<Mailer["send"]>[0][] = [];
+	let error: unknown;
+	const mailer: Mailer = {
+		isAvailable: () => true,
+		send: async (message) => {
+			if (error) throw error;
+			sent.push(message);
+		},
+	};
+	const change = async (values: Values, now = NOW) => {
+		await add(db, "orders", values, order);
+		await correspond(db, now);
+	};
+	const list = () => sqlite.prepare("SELECT * FROM letters WHERE status <> 'skipped' ORDER BY id").all() as unknown as Letter[];
+	if (how !== null) {
+		// Nothing shows yet, and what there is when it is turned on stays without an email.
+		await add(db, "orders", { status: "draft" }, order);
+		await add(db, "sites", { letters: how, reply_to: "desk@shop.example" }, site);
+		await correspond(db, NOW);
+		assert.deepEqual(list(), []);
+	}
+	const request = async (sponsored = "Contoso") => {
+		if ((await load(db)).packages.length === 0) await add(db, "packages", { name: "Top for a week", placements: [String(records.placement)], days: 7 });
+		const { sites, packages } = await load(db);
+		const ad = { desc: "Hello there", ctatext: "Go", url: "https://contoso.example/" };
+		const answers = { package: "1", page: "", agree: "", starts: "2027-01-12", sponsored, website: "", email: "kim@contoso.example", note: "", ...ad };
+		await ask(db, sites[0], packages[0], answers, "", "one", SERVER, NOW);
+		return (sqlite.prepare("SELECT MAX(id) AS id FROM sponsor_requests").get() as { id: number }).id;
+	};
+	return {
+		...records,
+		sent,
+		change,
+		list,
+		request,
+		send: (now = NOW) => sendLetters(db, mailer, now),
+		fail: (why: unknown) => (error = why),
+	};
+}
+
+test("nothing is written until a site asks for it, and then only about what is new", async () => {
+	const { db, list, change, site } = await office(null);
+	await change({ due: "2027-01-12" });
+	assert.deepEqual(list(), []);
+	await add(db, "sites", { letters: "auto", reply_to: "desk@shop.example" }, site);
+	await correspond(db, NOW);
+	await correspond(db, NOW + DAY);
+	assert.deepEqual(list(), [], "it was live and due before that");
+	await add(db, "orders", { due: "2027-01-14" }, 1);
+	await correspond(db, NOW + DAY);
+	assert.deepEqual(
+		list().map((one) => one.kind),
+		["pay"],
+	);
+});
+
+test("an answered request is one email, for the operator to read, change and send", async () => {
+	const { db, list, request, send, sent } = await office();
+	const [yes, no] = [await request(), await request("Fabrikam")];
+	await bookRequest(db, yes, null, "See you soon.", ACTOR, NOW, "2027-01-20");
+	await declineRequest(db, no, "Not a fit.", ACTOR, NOW);
+	await correspond(db, NOW);
+	await correspond(db, NOW + 3600);
+	const [first, second, ...more] = list().sort((a, b) => a.kind.localeCompare(b.kind));
+	assert.equal(more.length, 0, "their own words need no approval");
+	assert.deepEqual([first.kind, first.address, first.status, first.subject], ["booked", "kim@contoso.example", "draft", "Shop accepted your request"]);
+	assert.match(first.text, /“Top for a week”, January 12, 2027 to January 18, 2027\. Your ad doesn’t run yet\. Your days are held until January 20, 2027\./);
+	assert.match(first.text, /They wrote:\nSee you soon\.\n[\s\S]*https:\/\/ads\.example\/shop\/sponsor\/[a-f0-9]{32}\n/);
+	assert.deepEqual([second.kind, second.text.includes("Not a fit.")], ["declined", true]);
+	await send();
+	assert.deepEqual(sent, [], "it waits for the operator");
+	await assert.rejects(sendLetter(db, first.id, { address: "two@a.example, b@b.example", subject: "x", text: "x" }, NOW), /one email address/);
+	await sendLetter(db, first.id, { address: first.address, subject: "Hi\r\nBcc: x", text: "Mine" }, NOW);
+	assert.equal(await letterDue(db, NOW), true);
+	await Promise.all([send(), send()]);
+	assert.deepEqual(sent, [{ to: "kim@contoso.example", replyTo: "desk@shop.example", subject: "Hi Bcc: x", text: "Mine" }]);
+	await assert.rejects(sendLetter(db, first.id, { address: first.address, subject: "x", text: "x" }, NOW), /was sent/);
+	await skipLetter(db, second.id);
+	await correspond(db, NOW + 7200);
+	assert.deepEqual([list().length, await letterDue(db, NOW + DAY)], [1, false], "left out, it isn’t written again");
+	await deleteRequest(db, yes, ACTOR, NOW);
+	assert.deepEqual(list(), []);
+});
+
+test("an ad is asked about once for each wording, until they answer", async () => {
+	const { db, list, creative, order, flight, change } = await office();
+	await add(db, "creatives", { url: "" }, creative);
+	await change({ status: "draft", starts: "2027-01-12" });
+	assert.deepEqual(list(), [], "one with a problem isn’t ready");
+	await add(db, "creatives", { url: "https://northwind.example/" }, creative);
+	await add(db, "flights", { starts: "2027-01-12" }, flight);
+	// The wording there was when emails were turned on stays without one.
+	await correspond(db, NOW);
+	assert.deepEqual(list(), []);
+	await add(db, "creatives", { desc: "Better hosting." }, creative);
+	await correspond(db, NOW);
+	const [first] = list();
+	assert.deepEqual([first.kind, first.address], ["approve", "mai@northwind.example"]);
+	assert.match(first.text, /Better hosting\.[\s\S]*https:\/\/ads\.example\/order\/[a-f0-9]{32}#ad-1/);
+	await add(db, "creatives", { desc: "Best hosting." }, creative);
+	await correspond(db, NOW);
+	assert.deepEqual(
+		list().map((one) => one.text.includes("Best hosting.")),
+		[true],
+		"the older wording isn’t sent",
+	);
+	const all = await load(db);
+	await say(db, all.orders.find((one) => one.id === order) as Order, all.creatives[0], null, SERVER, NOW);
+	await correspond(db, NOW);
+	assert.deepEqual(list(), [], "they approved it");
+});
+
+test("payments are asked for a week before and once after, and not when they are paid", async () => {
+	const { db, list, change, order } = await office();
+	const runs = { status: "authorized", starts: "2027-01-12", due: "2027-01-20", reference: "INV-7", pay_url: "https://pay.example/7" };
+	await add(db, "creatives", { url: "" }, 1);
+	await change(runs);
+	assert.deepEqual(list(), []);
+	await change({}, NOW + 3 * DAY);
+	assert.deepEqual([list()[0].kind, list()[0].subject], ["pay", "Payment for your ad on Shop, due January 20, 2027"]);
+	assert.match(
+		list()[0].text,
+		/^Hello,\n\n\$1,250\.50 for your ad on Shop \(January 12, 2027 to January 31, 2027\) is due on January 20, 2027\. The reference is INV-7\./,
+	);
+	await change({}, NOW + 11 * DAY);
+	assert.deepEqual(
+		list().map((one) => one.kind),
+		["late"],
+		"one that was never sent makes way",
+	);
+	await recordPayment(db, order, { amount: "1250.50", day: "2027-01-21", reference: "", back: false }, ACTOR, NOW + 11 * DAY);
+	await correspond(db, NOW + 11 * DAY);
+	assert.deepEqual(list(), []);
+});
+
+test("one that goes by itself waits half an hour, and can still be stopped", async () => {
+	const { db, list, change, send, sent } = await office("auto");
+	await change({ status: "authorized" });
+	assert.deepEqual([list()[0].kind, list()[0].status], ["live", "waiting"]);
+	await send(NOW + 1799);
+	assert.equal(sent.length, 0);
+	await change({ status: "paused" });
+	assert.deepEqual(list(), [], "paused before it was told");
+	await change({ status: "authorized" });
+	await send(NOW + 1800);
+	await change({ status: "paused" }, NOW + 1800);
+	await change({ status: "authorized" }, NOW + 1800);
+	await send(NOW + 9999);
+	assert.deepEqual(
+		sent.map((one) => [one.to, one.subject]),
+		[["mai@northwind.example", "Your ad on Shop is live"]],
+	);
+	assert.match(sent[0].text, /\/results\/[a-f0-9]{32}\n/);
+	await correspond(db, NOW + 91 * DAY);
+	assert.deepEqual([list()[0].address, list()[0].text, list()[0].status], ["", "", "sent"], "its words go after 90 days");
+});
+
+test("what can't be sent says why, and the administrators are told", async () => {
+	const { db, sqlite, list, change, send, fail, site, sponsor } = await office("auto");
+	await change({ status: "authorized" });
+	fail(new Error("Mail is down"));
+	let now = NOW + 1800;
+	for (let tries = 1; tries <= 5; tries++) {
+		await send(now);
+		assert.equal(list()[0].error, "Mail is down");
+		assert.equal(list()[0].status, tries < 5 ? "waiting" : "failed");
+		now = list()[0].next;
+	}
+	const told = () => sqlite.prepare("SELECT subject FROM alerts ORDER BY id DESC LIMIT 1").get()?.subject;
+	assert.equal(told(), "An email to a sponsor couldn’t be sent");
+	const again = async (why: unknown) => {
+		fail(why);
+		await sendLetter(db, list()[0].id, { address: "mai@northwind.example", subject: "Hi", text: "Hi" }, now);
+		await send(now);
+		return [list()[0].status, list()[0].error];
+	};
+	const wrapped = new Error("Hook failed", { cause: Object.assign(new Error("no"), { code: "E_RECIPIENT_SUPPRESSED" }) });
+	assert.match(String(await again(wrapped)), /^failed,An earlier email to this address came back/);
+	assert.match(String(await again(Object.assign(new Error("no"), { code: "E_RECIPIENT_PLAN_RESTRICTED" }))), /^failed,Cloudflare only sends/);
+	await add(db, "sites", { reply_to: "" }, site);
+	assert.match(String(await again(null)), /^failed,The site has no address for replies/);
+	await add(db, "sites", { reply_to: "desk@shop.example" }, site);
+	assert.deepEqual(await again(null), ["sent", ""]);
+
+	await add(db, "sponsors", { contact: "" }, sponsor);
+	await change({ due: "2027-01-12" });
+	assert.match(String([list()[1].status, list()[1].error]), /^failed,There is no email address/);
+});
+
+test("a report's days are the week, the month or the whole of it, within the order", () => {
+	const order = (reports: string, starts = "2027-01-06", ends = "2027-03-03") => ({ reports, starts, ends }) as Order;
+	const days = (one: Order, today: string) => {
+		const its = reportDays(one, today);
+		return its && `${its.starts} ${its.ends}`;
+	};
+	assert.equal(days(order("weekly"), "2027-01-11"), "2027-01-06 2027-01-10");
+	assert.equal(days(order("weekly"), "2027-01-12"), null, "a Tuesday");
+	assert.equal(days(order("weekly"), "2027-03-08"), "2027-03-01 2027-03-03");
+	assert.equal(days(order("weekly"), "2027-03-15"), null, "over");
+	assert.equal(days(order("monthly"), "2027-02-01"), "2027-01-06 2027-01-31");
+	assert.equal(days(order("monthly"), "2027-04-01"), "2027-03-01 2027-03-03");
+	assert.equal(days(order("end"), "2027-03-04"), "2027-01-06 2027-03-03");
+	assert.equal(days(order("end"), "2027-03-05"), null);
+	assert.equal(days(order(""), "2027-01-11"), null);
+});
+
+test("results go out by themselves on a Monday morning, and the sponsor can stop them from the email", async () => {
+	const { db, sqlite, list, send, sent, order, sponsor } = await office(null);
+	await add(db, "sites", { reply_to: "desk@shop.example" }, 1);
+	const count = sqlite.prepare("INSERT INTO totals (day, site_id, placement_id, creative_id, flight_id, served, seen, clicks) VALUES (?, 1, 1, 1, 1, ?, ?, ?)");
+	count.run("2027-01-03", 50, 30, 1);
+	count.run("2027-01-05", 1000, 600, 12);
+	await add(db, "orders", { reports: "weekly" }, order);
+	// NOW is a Sunday noon in New York.
+	const monday = NOW + DAY - 4 * 3600;
+	await correspond(db, NOW);
+	await correspond(db, monday - 3600);
+	assert.deepEqual(list(), []);
+	await correspond(db, monday);
+	await correspond(db, monday + 3600);
+	await send(monday);
+	assert.deepEqual([sent.length, sent[0].subject], [1, "Your ad on Shop: January 4, 2027 to January 10, 2027"]);
+	assert.match(sent[0].text, /Served: 1,000\nSeen: 600 \(60%\)\nClicks: 12 \(1\.2%\)\n\nSince it started on January 1, 2027:\nServed: 1,050\n/);
+	assert.equal(/1250|1,250|paid/i.test(sent[0].text), false, "no money");
+	const key = /https:\/\/ads\.example\/stop\/([a-f0-9]{32})/.exec(sent[0].text)?.[1] ?? "";
+	const open = (method: string, headers = {}) =>
+		stopPage(new Request(`${SERVER}/stop/${key}`, { method, headers, ...(method === "POST" && { body: "" }) }), db, key, async () => false, monday);
+	const reports = async () => (await load(db)).orders[0].reports;
+	assert.match(await (await open("GET")).text(), /<button>Stop the emails/);
+	const form = { "Content-Type": "application/x-www-form-urlencoded" };
+	assert.equal((await open("POST", { ...form, Origin: "https://evil.example" })).status, 400);
+	assert.equal(await reports(), "weekly", "only the button stops them");
+	assert.match(await (await open("POST", { ...form, Origin: SERVER })).text(), /<h1>Stopped/);
+	assert.equal(await reports(), "");
+	await correspond(db, monday + 7 * DAY);
+	assert.equal(list().length, 1);
+	assert.match(String(sqlite.prepare("SELECT subject FROM alerts").get()?.subject), /stopped their results/);
+
+	await add(db, "orders", { reports: "monthly" }, order);
+	await forget(db, sponsor, ACTOR, monday);
+	assert.deepEqual([await reports(), list()[0].address, list()[0].text], ["", "", ""]);
+});
+
+test("the administrators are told that one waits, once, unless they are looking", async () => {
+	const { db, list, change } = await office();
+	const people = new DatabaseSync(":memory:");
+	people.exec("CREATE TABLE users (email TEXT, role INTEGER, disabled INTEGER, created_at TEXT); INSERT INTO users VALUES ('ada@example.com', 50, 0, '1')");
+	const told: string[] = [];
+	const mail = () => sendAlerts(db, d1(people), { isAvailable: () => true, send: async ({ subject }) => void told.push(subject) }, NOW);
+	await change({ status: "authorized" });
+	await correspond(db, NOW + 60);
+	await mail();
+	assert.deepEqual([told, list().length], [["An email to a sponsor waits for you"], 1]);
+	await add(db, "orders", { due: "2027-01-12" }, 1);
+	await correspond(db, NOW, true);
+	await mail();
+	assert.deepEqual([told.length, list().length], [1, 2]);
+});

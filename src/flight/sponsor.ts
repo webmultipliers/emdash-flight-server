@@ -1,7 +1,7 @@
 /**
  * The pages a sponsor opens: what a site offers and the form to ask for it,
- * the private page that says where a request or a booking stands, and the one
- * with results only, to pass on. They need no account and no JavaScript.
+ * the private page that says where a request or a booking stands, the one
+ * with results only, to pass on, and the one that stops emails. They need no account and no JavaScript.
  *
  * Everything is escaped as it is written. A private page shows one request
  * and its own order, never another sponsor, a tier, a share or a problem in
@@ -9,10 +9,13 @@
  */
 
 import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
-import { IMAGE_KEY, LIMITS, served } from "./creative.ts";
+import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
+import { type Ad, IMAGE_KEY, isWebAddress, LIMITS, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
+import { stoppable, stopReports } from "./letters.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
+import { FRAGMENT, previewToken } from "./preview.ts";
 import { leftOut, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
@@ -31,6 +34,7 @@ import {
 import { ready } from "./schema.ts";
 import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
 import {
+	type Creative,
 	type Day,
 	type Lately,
 	lately,
@@ -44,7 +48,7 @@ import {
 	type SponsorRequest,
 	standing,
 } from "./store.ts";
-import { addDays, dayIn } from "./time.ts";
+import { addDays, dayIn, span as days, written as date } from "./time.ts";
 
 /** The longest form it reads, in bytes. */
 const MOST_FORM = 20000;
@@ -59,10 +63,11 @@ const paragraphs = (words: string): string =>
 		.map((one) => `<p>${esc(one.trim()).replaceAll("\n", "<br>")}</p>`)
 		.join("");
 
-const date = (day: string): string =>
-	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
-const span = (starts: string, ends: string): string =>
-	ends === "" ? `From ${date(starts)}` : starts === ends ? date(starts) : `${date(starts)} to ${date(ends)}`;
+/** Some days, where a sentence starts with them. */
+const span = (starts: string, ends: string): string => {
+	const said = days(starts, ends);
+	return said.charAt(0).toUpperCase() + said.slice(1);
+};
 const price = (one: { amount: number | null; currency: string }): string => (one.amount === null ? "Price on request" : priceIn(one.amount, one.currency));
 
 export async function sponsorPage(
@@ -75,10 +80,9 @@ export async function sponsorPage(
 	now: number,
 ): Promise<Response> {
 	try {
-		if (request.method !== "GET" && request.method !== "HEAD" && (link || request.method !== "POST"))
-			return new Response(null, { status: 405, headers: { Allow: link ? "GET" : "GET, POST" } });
+		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
-		return link ? await status(db, key, link, now, new URL(request.url)) : await offers(request, db, key, sender, now);
+		return link ? await status(request, db, key, link, now) : await offers(request, db, key, sender, now);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
@@ -101,6 +105,12 @@ async function readForm(request: Request): Promise<URLSearchParams | null> {
 		text += decoder.decode(value, { stream: true });
 	}
 	return new URLSearchParams(text + decoder.decode());
+}
+
+/** A form one of these pages sent, or null. One on another website can't send its readers' answers here. */
+async function ownForm(request: Request): Promise<URLSearchParams | null> {
+	const own = request.headers.get("Origin") === new URL(request.url).origin;
+	return own && (request.headers.get("Content-Type") ?? "").startsWith("application/x-www-form-urlencoded") ? readForm(request) : null;
 }
 
 async function offers(request: Request, db: D1Database, key: string, sender: () => Promise<string>, now: number): Promise<Response> {
@@ -153,11 +163,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 
 	if (request.method !== "POST") return show(200, { package: url.searchParams.get("package") ?? "" }, {}, newKey());
 
-	// A form on another website can't send its readers' requests here.
-	const sent =
-		request.headers.get("Origin") === url.origin && (request.headers.get("Content-Type") ?? "").startsWith("application/x-www-form-urlencoded")
-			? await readForm(request)
-			: null;
+	const sent = await ownForm(request);
 	if (!sent) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
 	const { answers, problems } = readAnswers(sent, sold, today, open, terms);
 	const form = sent.get("form") ?? "";
@@ -288,8 +294,9 @@ interface Stage {
 	means: string;
 }
 
-async function status(db: D1Database, key: string, link: string, now: number, url: URL): Promise<Response> {
+async function status(request: Request, db: D1Database, key: string, link: string, now: number): Promise<Response> {
 	await ready(db);
+	const url = new URL(request.url);
 	const [requests, sites, links] = await db.batch([
 		db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(link),
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
@@ -303,7 +310,7 @@ async function status(db: D1Database, key: string, link: string, now: number, ur
 		return say(404, "There is no request here", "Check that you have the whole link. It may have been turned off, or the request deleted.");
 	if (url.searchParams.has("summary")) return summaryPage(one, site);
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
-	return standingPage(db, booked, one, site, now, url);
+	return bookingPage(request, db, booked, one, site, now);
 }
 
 /** The page of one of an order's links. The one for results holds no more than that. */
@@ -316,7 +323,8 @@ export async function orderPage(
 	now: number,
 ): Promise<Response> {
 	try {
-		if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET" } });
+		const methods = kind === "order" ? ["GET", "HEAD", "POST"] : ["GET", "HEAD"];
+		if (!methods.includes(request.method)) return new Response(null, { status: 405, headers: { Allow: methods.filter((one) => one !== "HEAD").join(", ") } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
 		const order = await orderAt(db, kind, key);
 		if (order === null) return say(404, "There is nothing here", "Check that you have the whole link. It may have been turned off.");
@@ -325,7 +333,8 @@ export async function orderPage(
 			db.prepare("SELECT * FROM sponsor_requests WHERE order_id = ?").bind(order).first<SponsorRequest>(),
 		]);
 		const url = new URL(request.url);
-		if (kind === "order") return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await standingPage(db, booked, one, undefined, now, url);
+		if (kind === "order")
+			return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await bookingPage(request, db, booked, one, undefined, now);
 		const { sponsor, where } = names(booked);
 		const stage = stageOf(booked, where, now);
 		const results = await resultsOf(db, booked);
@@ -337,6 +346,34 @@ export async function orderPage(
 			<h2>The ad</h2>${adsOf(booked).join("")}
 			${results ? `<p class="hint shown">To keep this or send it on, print the page, or save it as a PDF from your browser’s print screen.</p><p class="hint printed">From ${esc(where)}, ${esc(date(dayIn(now, booked.sites[0]?.time_zone ?? "UTC")))}.</p>` : ""}`,
 			booked.sites[0],
+		);
+	} catch (error) {
+		console.error("[flight]", error);
+		return say(503, "Something went wrong", "Try again in a few minutes.");
+	}
+}
+
+/** Where the link in an email with results leads. Mail services open links by themselves, so only the button stops them. */
+export async function stopPage(request: Request, db: D1Database, key: string, tooMany: () => Promise<boolean>, now: number): Promise<Response> {
+	try {
+		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
+		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		const found = await stoppable(db, key);
+		if (!found) return say(404, "There is nothing here", "Check that you have the whole link.");
+		const row = await db.prepare("SELECT * FROM sites WHERE id = ?").bind(found.site).first<SiteRow>();
+		const site = row ? toSite(row) : undefined;
+		if (request.method === "POST") {
+			if (!(await ownForm(request))) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+			await stopReports(db, found.order, now);
+		}
+		const on = found.on && request.method !== "POST";
+		return page(
+			200,
+			on ? "Stop these emails?" : "Stopped",
+			on
+				? `<h1>Stop these emails?</h1><p>You get the results of your ad${site ? ` on ${esc(site.name)}` : ""} by email. Your ad goes on as it is.</p><form method="post"><button>Stop the emails</button></form>`
+				: "<h1>Stopped</h1><p>You get no more results by email. Your ad goes on as it is.</p>",
+			site,
 		);
 	} catch (error) {
 		console.error("[flight]", error);
@@ -476,6 +513,84 @@ function payingBox(order: Order, name: string, today: string): string {
 			<p class="hint">Opens ${esc(new URL(order.pay_url).hostname)}, where you pay ${esc(name)} directly. This page says it is paid once ${esc(name)} has marked it.</p></div>`;
 }
 
+/** A change to an ad that couldn't be kept, to fill its form in again. */
+interface Unkept {
+	creative: number;
+	values: Partial<Record<Word, string>>;
+	note: string;
+	problems: string[];
+}
+
+/** The page of one booking or request, and what its sponsor sends from it about their ad. */
+async function bookingPage(
+	request: Request,
+	db: D1Database,
+	booked: Records | null,
+	one: SponsorRequest | null,
+	site: Site | undefined,
+	now: number,
+): Promise<Response> {
+	const url = new URL(request.url);
+	if (request.method !== "POST") return standingPage(db, booked, one, site, now, url);
+	const sent = await ownForm(request);
+	const order = booked?.orders[0];
+	const ad = booked?.creatives.find((each) => String(each.id) === sent?.get("ad"));
+	if (!sent || !order || !ad || !answerable(order)) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+	if (sent.get("mark") !== (await termsMark(shownAd(ad))))
+		return say(409, "The ad has changed", "It was changed after you opened the page, so nothing was sent. Go back and reload the page to see it as it is now.");
+	const change = sent.get("do") === "change" ? readChange(sent, ad) : null;
+	if (change && change.problems.length > 0) return standingPage(db, booked, one, site, now, url, { creative: ad.id, ...change });
+	// Pressed twice, it is kept once.
+	const again = !change && saidOf(ad, await answersOf(db, order.id)).good !== undefined;
+	if (!again && !(await answerAd(db, order, ad, change, url.origin, now)))
+		return say(429, "Too many answers today", "Your earlier ones were kept. Try again tomorrow.");
+	return new Response(null, { status: 303, headers: { Location: `${url.pathname}#ad-${ad.id}`, "Cache-Control": "no-store" } });
+}
+
+/** One of the sponsor's ads, what they said about it, and the ways to say more. */
+async function answering(
+	db: D1Database,
+	ad: Creative,
+	drawn: string,
+	answers: Answer[],
+	name: string,
+	path: string,
+	now: number,
+	unkept?: Unkept,
+): Promise<string> {
+	const { good, change, dropped } = saidOf(ad, answers);
+	const mark = await termsMark(shownAd(ad));
+	const hidden = `<input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="mark" value="${mark}">`;
+	const id = (field: string) => `${field}-${ad.id}`;
+	const place =
+		ad.preview_ends > now && isWebAddress(ad.preview_page)
+			? `<p><a href="${esc(`${ad.preview_page}#${FRAGMENT}=${await previewToken(db, ad.id, ad.preview_ends)}`)}" rel="noreferrer">See it in place on ${esc(name)}</a></p>`
+			: "";
+	const refused = dropped ? `<p class="box"><strong>${esc(name)} didn’t use your change.</strong>${dropped.reply ? ` ${esc(dropped.reply)}` : ""}</p>` : "";
+	const stands = change
+		? `<p class="box"><strong>Your change was sent.</strong> The ad stays as it is until ${esc(name)} answers.</p>`
+		: good
+			? `<p class="box"><strong>${good.status === "used" ? "This is the ad as you wrote it" : "You approved this ad"}</strong>, on ${esc(date(new Date(good.at * 1000).toISOString().slice(0, 10)))}.</p>`
+			: `
+				<form method="post" action="${esc(path)}">${hidden}<input type="hidden" name="do" value="approve"><button>Approve this ad</button></form>`;
+	const wanted = unkept?.values ?? (change ? (JSON.parse(change.ad) as Ad) : ad);
+	const field = (name: Word) =>
+		`<div class="field"><label for="${id(name)}">${esc(NAMES[name])}</label>${
+			name === "desc"
+				? `<textarea id="${id(name)}" name="${name}" rows="3">${esc(wanted[name] ?? "")}</textarea>`
+				: `<input id="${id(name)}" name="${name}" type="${name === "url" ? "url" : "text"}" value="${esc(wanted[name] ?? "")}">`
+		}</div>`;
+	return `<section id="ad-${ad.id}">${drawn}${place}${refused}${stands}
+		<details${unkept ? " open" : ""}><summary>${change ? "Send a different change" : "Ask for a change"}</summary>
+			${unkept ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
+			<form method="post" action="${esc(path)}">${hidden}<input type="hidden" name="do" value="change">
+				${wordsOf(ad).map(field).join("")}
+				<div class="field"><label for="${id("note")}">Anything else, such as another picture (optional)</label><textarea id="${id("note")}" name="note" rows="3">${esc(unkept?.note ?? change?.note ?? "")}</textarea></div>
+				<button>Send the change</button>
+			</form>
+		</details></section>`;
+}
+
 /** Where a request or a booking stands, for its sponsor. A booking the operator made has no request. */
 async function standingPage(
 	db: D1Database,
@@ -484,6 +599,7 @@ async function standingPage(
 	site: Site | undefined,
 	now: number,
 	{ origin: server, pathname }: URL,
+	unkept?: Unkept,
 ): Promise<Response> {
 	const order = booked?.orders[0];
 	const name = site?.name ?? (booked ? names(booked).where : "the website");
@@ -494,20 +610,26 @@ async function standingPage(
 				? { is: "Declined", means: `${name} can’t run this one.` }
 				: stageOf(booked, name, now);
 	const ads = booked?.creatives.length ? adsOf(booked) : one ? [box([one.sponsored, one.desc, one.ctatext], one.url)] : [];
+	const today = dayIn(now, booked?.sites[0]?.time_zone ?? "UTC");
+	if (booked && order && answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today)) {
+		const answers = await answersOf(db, order.id);
+		const all = booked.creatives.map((ad, at) => answering(db, ad, ads[at], answers, name, pathname, now, unkept?.creative === ad.id ? unkept : undefined));
+		ads.splice(0, ads.length, ...(await Promise.all(all)));
+	}
 	const { starts, ends } = (order ?? one) as { starts: string; ends: string };
 	const shared = order && order.status !== "draft" ? (await linksOf(db, order.id)).results : null;
 	// The names a page has are its own site's.
 	const sites = site ? [site] : (booked?.sites ?? []);
 	const pages = parts(one?.pages ?? "").map((key) => sites.flatMap((each) => each.pages).find((each) => each.key === key)?.name ?? key);
 	return page(
-		200,
+		unkept ? 422 : 200,
 		`${stage.is}: your ad on ${name}`,
 		`<header><p class="hint">Your ad on ${esc(name)}</p><h1>${esc(stage.is)}</h1><p>${esc(stage.means)}</p></header>
 		${one?.reply ? `<div class="box"><h2>From ${esc(name)}</h2>${paragraphs(one.reply)}</div>` : ""}
 		<p class="box"><strong>Keep this page’s address to yourself.</strong> It is the only way back here, and anyone who has it can see this page.${
 			shared ? ` To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a> instead.` : ""
 		}</p>
-		${order && booked ? payingBox(order, name, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")) : ""}
+		${order && booked ? payingBox(order, name, today) : ""}
 		${booked && order ? await resultsOf(db, booked, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		<h2>Booking</h2>
@@ -662,6 +784,10 @@ thead th, .total > * { font-weight: 600; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1.5rem; margin: 0; }
 dt { color: var(--quiet); }
 dd { margin: 0; }
+section { margin-block-end: 2rem; }
+details { margin-block: 0.75rem; }
+summary { cursor: pointer; text-decoration: underline; }
+details[open] > summary { margin-block-end: 1rem; }
 .logo { margin-block-end: 1.5rem; }
 .logo img { display: block; max-width: 14rem; max-height: 4rem; }
 @media (prefers-color-scheme: dark) { .logo img { padding: 0.5rem; border-radius: 0.375rem; background: #fff; } }

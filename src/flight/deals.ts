@@ -27,6 +27,12 @@ function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> 
 	const since = addDays(today, -AFTER);
 	const closed = (stage: Stage) => ({ stage, waits: "", open: false });
 	if (order.status === "cancelled") return closed("Lost");
+	if (order.status !== "completed" && !(order.ends !== "" && order.ends < today) && all.proposed.some((one) => one.order_id === order.id))
+		return {
+			stage: order.status === "draft" ? "Held" : order.starts > today ? "Booked" : "Running",
+			waits: "The sponsor asked for a change to their ad. Answer it on the ad’s screen, under Creatives.",
+			open: true,
+		};
 	if (order.status === "draft") {
 		if (!lapsed(order, today))
 			return { stage: "Held", waits: `Authorize it once it is agreed.${order.held_until ? ` Its days are held until ${order.held_until}.` : ""}`, open: true };

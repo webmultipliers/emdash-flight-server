@@ -13,9 +13,12 @@ import { z } from "zod";
 
 import { clashes, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
+import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
 import { deals } from "./deals.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
+import { sendLetter, skipLetter } from "./letters.ts";
+import { LETTERS, REPORTS, SENDING } from "./sending.ts";
 import { images, sized } from "./library.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
@@ -29,6 +32,7 @@ import {
 	type Actor,
 	book,
 	days,
+	type Creative,
 	type Flight,
 	history,
 	lately,
@@ -75,6 +79,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pitch: "what that page says first",
 		logo: "an image's key, from the images tool, for the pages sponsors see",
 		color: "of the buttons on those pages, such as #0a7d4b",
+		letters: `whether its sponsors are emailed about their request, ad and payments: ${words(SENDING)}, or empty for no`,
+		reply_to: "the email address sponsors' replies go to; nothing is sent without it",
 		terms: "what a sponsor accepts with a request; each request keeps the words it was sent with",
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
@@ -137,6 +143,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pay_url: "where the sponsor pays, https only; they see it on their private page until it is paid",
 		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
 		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
+		reports: `emails the sponsor their results: ${words(REPORTS)}, or empty for no`,
 	},
 	flights: {
 		order_id: "",
@@ -238,6 +245,17 @@ const shared = (server: string, { results, order }: Links) => ({
 	order: order ? linkAddress(server, "order", order) : "off",
 });
 
+/** What a sponsor said about their ad. */
+function said(ad: Creative, answers: Answer[]) {
+	const { good, changed } = saidOf(ad, answers);
+	return {
+		approved: good ? new Date(good.at * 1000).toISOString() : changed ? "It was changed after they approved it." : "Not yet",
+		changes_waiting: answers
+			.filter((one) => one.status === "new")
+			.map((one) => ({ id: one.id, order_id: one.order_id, wants: JSON.parse(one.ad), note: one.note })),
+	};
+}
+
 /** The flights an order's or a sponsor's change reaches, so its effect can be seen. */
 function flightsOf(all: Records, now: number, of: (order: number, sponsor: number) => boolean) {
 	return all.flights
@@ -316,7 +334,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and its two private links for the sponsor, a flight's results by day, or what a placement did in the last 30 days.",
+			"One record: its fields, its latest changes and who made them, an order's flights and its two private links for the sponsor, a flight's results by day, what a sponsor said about a creative, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
@@ -326,6 +344,7 @@ export const TOOLS: Record<string, Tool> = {
 				record: told(table, which, all, now),
 				changes: (await history(db, table, which)).map((one) => ({ ...one, at: new Date(one.at * 1000).toISOString() })),
 				...(table === "orders" && { flights: flightsOf(all, now, (order) => order === which), links: shared(server, await linksOf(db, which)) }),
+				...(table === "creatives" && { sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which)) }),
 				...(table === "placements" && { last_30_days: sayLately([(await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))).get(which)]) }),
 				...(table === "flights" && { days: await days(db, which) }),
 			};
@@ -587,8 +606,55 @@ export const TOOLS: Record<string, Tool> = {
 			told("creatives", creative, all, now);
 			if (!onSites(all.sites, page)) throw new Problem("Use the full address of a page on one of the sites, such as https://example.com/page/.");
 			const ends = now + PREVIEW_DAYS * 86400;
-			await setPreview(db, creative, ends, actor, now);
+			await setPreview(db, creative, ends, actor, now, page);
 			return { link: `${page.split("#")[0]}#${FRAGMENT}=${await previewToken(db, creative, ends)}`, ends: new Date(ends * 1000).toISOString() };
+		},
+	}),
+	answer_change: tool({
+		description:
+			"Answer a change a sponsor asked for on their private page. use puts their words in the creative, also where it runs now, and leave keeps it as it is. The sponsor reads the reply, so ask the operator first. Get the creative to read what waits.",
+		input: z.object({ change_id: id, answer: z.enum(["use", "leave"]), reply: z.string().default("").describe("A note the sponsor reads") }),
+		destructive: true,
+		async run({ db, actor, now }, { change_id: change, answer, reply }) {
+			const creative = await answerChange(db, change, answer === "use", reply, actor, now);
+			return { note: UNTRUSTED, result: answer === "use" ? "Used." : "The ad stays as it is.", record: told("creatives", creative, await load(db), now) };
+		},
+	}),
+	emails: tool({
+		description: `Emails to sponsors: the ones that wait for the operator or couldn't be sent first, then the latest. At most ${MOST}.`,
+		input: z.object({}),
+		destructive: false,
+		async run({ db }) {
+			const { letters } = await load(db);
+			return {
+				note: UNTRUSTED,
+				emails: letters.slice(0, MOST).map(({ id: which, kind: about, order_id, request_id, address: to, subject, text, status, error, sent }) => ({
+					...{ id: which, about: LETTERS[about], order_id: order_id || null, request_id: request_id || null, to, subject, text, status, error },
+					sent: sent ? new Date(sent * 1000).toISOString() : null,
+				})),
+			};
+		},
+	}),
+	answer_email: tool({
+		description:
+			"Send an email that waits for the operator, or leave it out. It goes to a real person outside, so show the operator its words and address first. What isn't given stays as it is written.",
+		input: z.object({
+			email_id: id,
+			action: z.enum(["send", "leave"]),
+			to: z.string().optional(),
+			subject: z.string().optional(),
+			text: z.string().optional(),
+		}),
+		destructive: true,
+		async run({ db, now }, { email_id: which, action, to, subject, text }) {
+			const one = (await load(db)).letters.find((each) => each.id === which);
+			if (!one) throw new Problem(`There is no email ${which}.`);
+			if (action === "leave") {
+				await skipLetter(db, which);
+				return { result: "It isn’t sent." };
+			}
+			await sendLetter(db, which, { address: to ?? one.address, subject: subject ?? one.subject, text: text ?? one.text }, now);
+			return { result: "It goes out within a minute. If it can’t be sent, the emails tool says why." };
 		},
 	}),
 	order_link: tool({

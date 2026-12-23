@@ -22,6 +22,8 @@ export const KEPT: Record<string, string[]> = {
 	changes: ["id"],
 	creative_words: ["creative_id", "ended"],
 	payments: ["id"],
+	ad_answers: ["id"],
+	letters: ["id"],
 	order_links: ["order_id", "kind"],
 	bookings: ["name"],
 	flights: ["id"],
@@ -35,7 +37,7 @@ export const KEPT: Record<string, string[]> = {
 };
 
 /** What a backup doesn't need: secrets, what goes within days, and what is worked out again. */
-export const LEFT_OUT = ["meta", "used_tokens", "request_senders", "alerts", "watched", "picks"];
+export const LEFT_OUT = ["meta", "used_tokens", "request_senders", "alerts", "watched", "picks", "pulse"];
 
 /** The rows in one file of a backup. */
 const ROWS = 5000;
@@ -216,8 +218,10 @@ export async function restore(
 					.prepare("INSERT INTO sqlite_sequence (name, seq) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = ?1)")
 					.bind(table, highest),
 			]),
-		...["order_links", "bookings"].map((table) => db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`)),
+		...["order_links", "bookings", "ad_answers"].map((table) => db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`)),
 		db.prepare("UPDATE sponsor_requests SET order_id = NULL WHERE order_id NOT IN (SELECT id FROM orders)"),
+		// What waited may have been sent since by the server the backup is from.
+		db.prepare("UPDATE letters SET status = 'draft' WHERE status = 'waiting'"),
 		// So that a server restored from an empty backup isn't restored again over something.
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, 'Backup', 'screen', 'server', 0, ?)")

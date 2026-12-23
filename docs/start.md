@@ -65,6 +65,7 @@ When the Overview says "Your ad is showing on" your website, everything works. I
 
 4. It waits under **Requests**. Read it, then press **Make it a draft booking**.
 5. Agree on payment with the sponsor yourself: the server takes no money. If you use a service such as Stripe or PayPal, paste its link into the order's **Payment link**, and the sponsor finds it on their private page. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page. For a sponsor you book by hand, copy the **Results link** from the order's screen and send it to them.
+6. To have sponsors emailed about all this, [set up emails](../README.md#emails), then choose **Emails to sponsors** on your website's screen under **Sites**. You can read each one before it goes.
 
 ## If you get stuck
 

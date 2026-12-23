@@ -54,7 +54,7 @@ export default defineConfig(({ isPreview }) => ({
 			MEDIA: !isPreview && bindings.r2(),
 			// Sign-in sessions.
 			SESSION: !isPreview && bindings.kv(),
-			// Emails to the administrators, once the operator has set up a domain
+			// Emails to the administrators and sponsors, once the operator has set up a domain
 			// for them and named the address they come from (README.md).
 			EMAIL: !isPreview && Boolean(process.env.EMAIL_FROM) && bindings.sendEmail(),
 			// EMDASH_ROOMS, for editing content together, is left out: there is no

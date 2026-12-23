@@ -4,6 +4,7 @@ import type { Block, FormField } from "@emdash-cms/blocks/server";
 
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
 import { TIERS } from "../engine.ts";
+import { REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, writePages } from "../pages.ts";
@@ -112,6 +113,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					placeholder: "https://",
 				}),
 				input("reference", "Reference, such as an invoice number"),
+				select("reports", "Email the sponsor their results. They can stop it from the email", options(REPORTS)),
 				input("campaign", "Campaign, as the UTM tags in its links name it. Readers can see it (left empty, it is the order’s number)", {
 					placeholder: "spring-sale",
 				}),
@@ -285,6 +287,12 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					"0",
 				),
 				input("utm", "UTM tags for its ads’ links. {site}, {placement} and {order} are filled in (leave empty for none)", { or: record ? "" : TAGS }),
+				select(
+					"letters",
+					"Emails to sponsors, about their request, ad and payment. Cloudflare needs its $5 plan to write to them; another mail service may not",
+					options(SENDING),
+				),
+				input("reply_to", "Address their replies go to. Sponsors see it, and nothing is sent without it", { placeholder: "sponsors@example.com" }),
 				picture("logo", "Logo on the pages sponsors see, from the media library (optional)", "No logo"),
 				input("color", "Color of the buttons on those pages (optional)", { placeholder: "#0a7d4b" }),
 				input("pitch", "What that page says first, such as who reads the site and how to pay (optional)", { multiline: true }),

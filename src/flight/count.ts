@@ -161,6 +161,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 		.prepare("DELETE FROM sponsor_requests WHERE status = 'declined' AND MAX(answered, at) < ?")
 		.bind(now - FORGET * 86400)
 		.run();
+	await db.prepare("DELETE FROM letters WHERE request_id <> 0 AND request_id NOT IN (SELECT id FROM sponsor_requests)").run();
 	// Keys from before 0.7.0. A day after the update there are none, and this reads nothing.
 	await db
 		.prepare("DELETE FROM used_tokens WHERE hash < 't' AND issued < ?")

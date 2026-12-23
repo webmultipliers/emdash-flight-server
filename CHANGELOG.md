@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.14.0
+
+- **Sponsors approve their ad, or ask for a change, on their private page.** A change never goes live by itself: the ad’s screen shows it beside the words of now, and you use it or say why not. Orders say when an ad has no yes yet. That is a note, and stops nothing.
+- **Emails to sponsors**, off until you turn them on in the site’s screen: their request was accepted or declined, their ad waits for a yes, a payment is due or late, and their ad is live. Choose whether you read and send each one, or whether they go by themselves half an hour after they are written. A new **Emails** screen has them all. Their answers come to the address you give, and nothing is sent without one. What happened before you turned them on isn’t written about.
+- **Results by email.** On an order, choose every week, every month or once at the end. They go at 8 in the morning, in your site’s time zone, and the sponsor can stop the weekly and monthly ones from the email.
+- An email that couldn’t be sent is tried again, and then you are told. One that was sent and came back later isn’t noticed until the next one to that address, which Cloudflare then refuses.
+- **You hear the same day when a website goes quiet.** If a site, or one placement, has no requests for two hours or more when the same hours always had plenty, you get an email. A site with few readers is still told apart by the day, as before.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new tools and fields.
+- Emails to sponsors go out the same way as yours, so set that up first: see Emails in the [README](README.md#emails). They come from “EmDash Flight Server” unless you add a build variable `EMAIL_NAME` with a name of your own.
+
 ## 0.13.0
 
 - **A sponsor's screen shows everything done together**: who to write to, your notes, what they paid and owe, and every request, order and ad, with a button to their results by day. A sponsor can have several contacts, one on a line, and the first is the main one.

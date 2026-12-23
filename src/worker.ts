@@ -2,6 +2,7 @@ import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
 import { due, sendAlerts } from "./flight/alerts.ts";
 import { purge } from "./flight/count.ts";
+import { correspond, letterDue, sendLetters } from "./flight/letters.ts";
 import { handleFlight, type FlightEnv } from "./flight/router.ts";
 import { checkForUpdate } from "./flight/updates.ts";
 import { summarize } from "./flight/summary.ts";
@@ -29,7 +30,7 @@ export default class extends EmDashWorker {
 	}
 
 	scheduled(controller: ScheduledController): void | Promise<void> {
-		// The trigger runs every minute, for EmDash. Used tokens are cleared and the ads checked once an hour, and a newer version is looked for once a day.
+		// The trigger runs every minute, for EmDash. Used tokens are cleared, the ads checked and emails to sponsors written once an hour, and a newer version is looked for once a day.
 		const { FLIGHT_DB: db } = this.env as FlightEnv;
 		const time = new Date(controller.scheduledTime);
 		if (time.getUTCMinutes() === 0) {
@@ -38,6 +39,9 @@ export default class extends EmDashWorker {
 				summarize(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The weekly summary failed:", error)),
 			);
 			this.ctx.waitUntil(watch(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The hourly check failed:", error)));
+			this.ctx.waitUntil(
+				correspond(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Emails to sponsors failed:", error)),
+			);
 		}
 		if (time.getUTCHours() === 9 && time.getUTCMinutes() === 30) {
 			this.ctx.waitUntil(checkForUpdate(db).catch((error) => console.warn("Couldn't look for a newer version.", error)));
@@ -46,11 +50,17 @@ export default class extends EmDashWorker {
 		return super.scheduled(controller);
 	}
 
-	/** Email what waits for the administrators. EmDash is started only when something does. */
+	/** Email what waits for the administrators, and for sponsors. EmDash is started only when something does. */
 	private async alert(now: number): Promise<void> {
 		const { FLIGHT_DB: db, DB: users } = this.env as FlightEnv & Required<SetupEnv>;
-		if (!(await due(db, now))) return;
+		const [alerts, letters] = await Promise.all([due(db, now), letterDue(db, now)]);
+		if (!alerts && !letters) return;
 		const { withEmDashRuntime } = await import("emdash/middleware");
-		await withEmDashRuntime(async ({ email }) => email && sendAlerts(db, users, email, now));
+		await withEmDashRuntime(async ({ email }) => {
+			if (!email) return;
+			if (letters) await sendLetters(db, email, now);
+			// After those, so one that failed is told in the same minute.
+			await sendAlerts(db, users, email, now);
+		});
 	}
 }

@@ -17,6 +17,8 @@ A reader's IP address and browser name come with every request, as on any websit
 | Name, website, ads and orders | The form or you | You delete them. An order that counted anything stays, for your books |
 | Who to write to, and your notes about them | The form or you | You press **Remove personal details** on the sponsor's screen |
 | Email address and message in a request | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
+| What they said about their ad: a yes, or a change and a note | Their private page | As long as the order or ad. **Remove personal details** clears the notes |
+| Emails to them: the address and the words | The server | 90 days after they were written or sent. The date and what it was about stay as long as the order |
 | What they agreed to: the package, the days, the price, the terms and when | The form | As long as the request. Removing personal details takes out the email address and message, and keeps the rest |
 | The start of the IP address that sent a request, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
 | Payments you record: amount, day and a reference | You | You remove the payment |
@@ -31,11 +33,11 @@ The change log says who changed what, by name, for as long as the server exists.
 
 - Cloudflare keeps every change to your databases for 30 days on the Workers Paid plan and 7 days on the free plan, so something you removed can still be brought back in that time.
 - A backup you downloaded still has everything it had that day. Delete old ones.
-- Emails about new requests are in your own mailbox.
+- Emails to you are in your own mailbox. Emails to sponsors go through your mail service, which can keep a log of its own, and their answers are in the mailbox you chose.
 
 ## When someone asks to be removed
 
-1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, your notes, and the email address and messages in their requests. Their ads, orders and totals stay.
+1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, your notes, the email address and messages in their requests, their notes on ads and the emails to them, and stops their results by email. Their ads, orders and totals stay.
 2. If they never became a sponsor, open their request under **Requests** and delete it.
 3. If the sponsor's name is a person's name, change the name too.
 4. Delete backups and emails that still hold it.
@@ -46,4 +48,4 @@ Change what doesn't fit, and have someone who knows your law read it.
 
 > **Sponsored messages.** Our site shows messages from sponsors. We count how often each is shown, seen and clicked. The counts are totals and say nothing about you. We set no cookies for this and store nothing on your device. Your IP address and browser name are used for a moment to stop abuse, and aren't kept. The messages come from a server we run at Cloudflare.
 >
-> **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship and keep our books. If we turn a request down, it is deleted within 90 days. Write to us to see, correct or remove your details.
+> **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship, email you about it and keep our books. You can stop regular emails with your results from any of them. If we turn a request down, it is deleted within 90 days. Write to us to see, correct or remove your details.

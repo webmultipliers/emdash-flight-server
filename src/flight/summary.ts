@@ -7,6 +7,7 @@ import { type Alert, alerting } from "./alerts.ts";
 import { deals } from "./deals.ts";
 import { fromUnits, owing, PAYMENTS } from "./orders.ts";
 import { ready } from "./schema.ts";
+import { LETTERS } from "./sending.ts";
 import { load, type Records, standing } from "./store.ts";
 import { addDays, dayIn, hourIn } from "./time.ts";
 
@@ -35,6 +36,14 @@ export function summary(all: Records, today: string, now: number): Alert | null 
 			}),
 		],
 		["Deals that wait for you", waiting.flatMap(({ order, waits }) => (order ? [`${sponsor(order.sponsor_id)}, order #${order.id}: ${waits}`] : []))],
+		[
+			"Emails to sponsors to look at",
+			all.letters.flatMap((one) =>
+				one.status === "draft" || one.status === "failed"
+					? [`${LETTERS[one.kind]}${one.order_id ? `, order #${one.order_id}` : `, request #${one.request_id}`}`]
+					: [],
+			),
+		],
 		[
 			"To be paid",
 			all.orders.flatMap((order) => {

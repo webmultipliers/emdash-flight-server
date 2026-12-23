@@ -8,7 +8,7 @@ Flight works in five steps. You configure the first in the admin and implement t
 4. **Reconciliation.** The server matches the request against what is booked and picks one flight for each slot, or none.
 5. **Render.** The page draws the ad, and reports when it was served, seen and clicked.
 
-It works on any website: plain HTML, a CMS or an app.
+It works on any website: plain HTML, a CMS or an app. For WordPress there is [a snippet](wordpress.md) that does the website's part.
 
 ## The script and the slots
 

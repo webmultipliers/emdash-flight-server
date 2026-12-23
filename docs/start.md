@@ -33,7 +33,9 @@ Copy the script in step 1 and put it on your website.
 3. Paste the script into the Header box and press Save Changes.
 4. If you use a caching plugin, clear its cache.
 
-Leave WPCode on: without it the script is gone. **On another website**, look for a setting called something like "custom code" or "header code", or paste the script into the page's code before `</head>`.
+Leave WPCode on: without it the script is gone. To sell ads by category, or to place them with a shortcode, use [this snippet](wordpress.md) instead.
+
+**On another website**, look for a setting called something like "custom code" or "header code", or paste the script into the page's code before `</head>`.
 
 ## 3. Choose the ad's spot
 

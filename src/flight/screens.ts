@@ -18,6 +18,7 @@ import type { Links } from "./links.ts";
 import type { Pick } from "./pick.ts";
 import type { Report } from "./report.ts";
 import { availability } from "./screens/availability.ts";
+import { backups } from "./screens/backup.ts";
 import { connecting } from "./screens/claude.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
@@ -30,7 +31,7 @@ import { testing } from "./screens/test.ts";
 import { type Change, type Day, type Lately, ONE, type Records, standing, type Table } from "./store.ts";
 import { dayIn } from "./time.ts";
 
-export type View = "overview" | "availability" | "requests" | "reports" | "test" | "claude" | Table;
+export type View = "backup" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | Table;
 
 /** The pages in the admin's menu, in order. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
@@ -46,6 +47,7 @@ export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "sites", label: "Sites", icon: "globe" },
 	{ view: "test", label: "Test a request", icon: "search" },
 	{ view: "reports", label: "Reports", icon: "chart" },
+	{ view: "backup", label: "Backup", icon: "database" },
 	{ view: "claude", label: "Claude", icon: "link" },
 ];
 
@@ -93,6 +95,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	}
 	if (view === "availability") return availability(all, now);
 	if (view === "test") return testing(all, stood, details.tested);
+	if (view === "backup") return backups(all, server);
 	if (view === "claude") return connecting(server);
 	if (view === "requests") return requests(id, all, details, given, server, now);
 	if (view === "reports") return details.report ? reports(all, details.report, server) : [];

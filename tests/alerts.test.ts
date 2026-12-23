@@ -74,7 +74,19 @@ test("a request that isn't kept sends nothing", async () => {
 	const { db, placement, waiting } = await office();
 	await add(db, "packages", { name: "Top", placements: [String(placement)], days: 7 });
 	const { sites, packages } = await load(db);
-	const answers = { package: "1", page: "", starts: "2027-01-12", sponsored: "Contoso", website: "", email: "", desc: "", ctatext: "", url: "", note: "" };
+	const answers = {
+		package: "1",
+		page: "",
+		agree: "",
+		starts: "2027-01-12",
+		sponsored: "Contoso",
+		website: "",
+		email: "",
+		desc: "",
+		ctatext: "",
+		url: "",
+		note: "",
+	};
 	for (let n = 0; n < 12; n++) await ask(db, sites[0], packages[0], answers, n.toString(16).padStart(32, "a"), "one", "https://ads.example", NOW);
 	assert.equal(waiting(), 10);
 });

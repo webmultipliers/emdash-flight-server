@@ -104,13 +104,13 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			return { place: { view: "placements", id: spot.id, given: { page: address.trim() } }, done: "The link is ready to open." };
 		}
 		if (verb === "answer") {
-			const { sponsor, reply = "" } = typedText(interaction.values);
+			const { sponsor, reply = "", held_until: until = "" } = typedText(interaction.values);
 			const request: Place = { view: "requests", id: Number(which) };
 			if (table !== "book") {
 				await declineRequest(db, Number(which), reply, actor, now);
 				return { place: request, done: "Declined. Their page says so." };
 			}
-			const order = await bookRequest(db, Number(which), sponsor === "new" ? null : Number(sponsor), reply, actor, now);
+			const order = await bookRequest(db, Number(which), sponsor === "new" ? null : Number(sponsor), reply, actor, now, until);
 			return { place: { view: "orders", id: order }, done: "Booked as a draft. Authorize the order to run it." };
 		}
 		if (verb !== "save" || !isTable(table)) return { place: page };

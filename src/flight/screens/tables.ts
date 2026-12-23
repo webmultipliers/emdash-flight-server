@@ -3,7 +3,7 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, FORMATS } from "../creative.ts";
-import { KINDS, PAYMENTS, priceIn, STATUSES } from "../orders.ts";
+import { KINDS, lapsed, PAYMENTS, priceIn, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
@@ -70,7 +70,11 @@ export function orderTable(orders: Order[], all: Records, day: string): Block {
 				open: open("orders", one.id, name.order(one)),
 				order: name.order(one),
 				sponsor: name.sponsor(one.sponsor_id),
-				status: STATUSES[one.status] ?? one.status,
+				status: lapsed(one, day)
+					? "Hold ended"
+					: one.status === "draft" && one.held_until
+						? `Held until ${one.held_until}`
+						: (STATUSES[one.status] ?? one.status),
 				kind: KINDS[one.kind] ?? one.kind,
 				amount: money(one),
 				payment: one.payment === "" ? "" : (PAYMENTS[one.payment] ?? one.payment),

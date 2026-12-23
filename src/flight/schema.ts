@@ -247,6 +247,8 @@ export const MIGRATIONS: string[][] = [
 		// Whether sponsors see what a package's placements did in the last 30 days.
 		"ALTER TABLE packages ADD COLUMN history INTEGER NOT NULL DEFAULT 0",
 	],
+	// The last day a draft order holds its days. Empty holds them until it is decided, as every draft did.
+	["ALTER TABLE orders ADD COLUMN held_until TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

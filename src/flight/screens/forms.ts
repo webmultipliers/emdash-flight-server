@@ -94,6 +94,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				select("status", "Status: only an Authorized order runs", options(STATUSES), "draft"),
 				date("starts", "First day", today),
 				date("ends", "Last day (leave empty for no end)"),
+				date("held_until", "While it is a draft, hold its days until (leave empty for no end)"),
 				amount("Amount", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
 				select("payment", "Payment: for your records, it never stops a flight", options(PAYMENTS)),

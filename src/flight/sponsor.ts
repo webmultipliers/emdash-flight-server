@@ -11,10 +11,10 @@
 import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
 import { LIMITS, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
-import { priceIn } from "./orders.ts";
+import { lapsed, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
 import { leftOut, NOTE, percent, sum } from "./report.ts";
-import { AHEAD, type Answers, ask, DAILY, LONGEST, packageOpenings, packageProblems, readAnswers, sayOpenings } from "./requests.ts";
+import { AHEAD, type Answers, ask, DAILY, heldUntil, LONGEST, packageOpenings, packageProblems, readAnswers, sayOpenings } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
 import {
@@ -100,7 +100,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 		db.prepare(`SELECT * FROM packages WHERE enabled = 1 AND site_id = ${its} ORDER BY id`).bind(key),
 		db
 			.prepare(
-				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.status, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices
+				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.status, o.held_until, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices
 				FROM flights f JOIN orders o ON o.id = f.order_id
 				WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) AND f.enabled = 1 AND f.tier <> 'house' AND o.status IN (${HOLDS.map((one) => `'${one}'`).join(", ")})
 					AND (f.ends = '' OR f.ends >= ?2) AND (o.ends = '' OR o.ends >= ?2)`,
@@ -112,7 +112,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 	const spots = placements.results as Placement[];
 	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots).length === 0);
 	const today = dayIn(now, site.time_zone);
-	const bookings: Held[] = holding(booked.results as Sold[]);
+	const bookings: Held[] = holding(booked.results as Sold[], today);
 	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today);
 	const url = new URL(request.url);
 	const shows = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
@@ -120,7 +120,18 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 		page(
 			code,
 			`Sponsor ${site.name}`,
-			offerForm(site, spots, sold, today, (one, pages) => sayOpenings(open(one, pages), today), shows, filled, problems, form, wrong),
+			offerForm(
+				site,
+				spots,
+				sold,
+				today,
+				(one, pages) => sayOpenings(open(one, pages), today, heldUntil(one, pages, spots, bookings, today)),
+				shows,
+				filled,
+				problems,
+				form,
+				wrong,
+			),
 		);
 
 	if (request.method !== "POST") return show(200, { package: url.searchParams.get("package") ?? "" }, {}, newKey());
@@ -315,6 +326,15 @@ function stageOf(booked: Records | null, name: string, now: number): Stage {
 	const order = booked?.orders[0];
 	const from = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 	if (!booked || !order || order.status === "cancelled") return { is: "Cancelled", means: "This booking was cancelled." };
+	if (order.status === "draft" && order.held_until) {
+		const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
+		return lapsed(order, today)
+			? {
+					is: "Hold ended",
+					means: `${from} kept your days until ${date(order.held_until)}. Someone else can have them now, so ask ${name} if you still want them.`,
+				}
+			: { is: "On hold for you", means: `${from} is keeping your days until ${date(order.held_until)}. Your ad doesn’t run yet.` };
+	}
 	if (order.status === "draft") return { is: "Accepted", means: `${from} is getting your ad ready. It doesn’t run yet.` };
 	if (order.status === "paused") return { is: "Paused", means: `${from} has paused your ad.` };
 	const states = booked.flights.map((flight) => standing(flight, booked, now).state);

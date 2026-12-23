@@ -11,7 +11,7 @@
 
 import { z } from "zod";
 
-import { clashes, FOREVER, held, type Taken, taken, within } from "./availability.ts";
+import { clashes, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
@@ -125,6 +125,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		due: "YYYY-MM-DD",
 		reference: "a plain ID, never a link",
 		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
+		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
 	},
 	flights: {
 		order_id: "",
@@ -344,7 +345,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	availability: tool({
 		description:
-			"The days a placement can't give an ad what it would be sold, from today on, and who has them. Look before booking. With a share of voice, that is when the voices would add up to more than 100. Without one, when others have all of the traffic. Drafts hold their days. An empty last day has no end.",
+			"The days a placement can't give an ad what it would be sold, from today on, and who has them. Look before booking. With a share of voice, that is when the voices would add up to more than 100. Without one, when others have all of the traffic. Drafts hold their days, until their hold ends if it has a last day. An empty last day has no end.",
 		input: z.object({
 			placement_id: id,
 			pages: z.array(z.string()).default([]).describe("Keys from the site's pages the ad would be for. Empty is every page"),
@@ -356,8 +357,25 @@ export const TOOLS: Record<string, Tool> = {
 			const placement = all.placements.find((one) => one.id === which);
 			if (!placement) throw new Problem(`There is no placement ${which}.`);
 			const today = dayIn(now, all.sites.find((one) => one.id === placement.site_id)?.time_zone ?? "UTC");
-			const full = taken({ sponsor: 0, placement: which, tier: "paid", voice, pages, except: [], devices: [] }, held(all));
+			const full = taken({ sponsor: 0, placement: which, tier: "paid", voice, pages, except: [], devices: [] }, held(all, today));
 			return { note: UNTRUSTED, today, taken: spans(within(full, { starts: today, ends: FOREVER }), all) };
+		},
+	}),
+	inventory: tool({
+		description:
+			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. Look here first for what can be sold next month.",
+		input: z.object({}),
+		destructive: false,
+		async run({ db, now }) {
+			const all = await load(db);
+			return {
+				note: UNTRUSTED,
+				placements: all.placements.map((one) => {
+					const site = all.sites.find((each) => each.id === one.site_id);
+					const { placement: _, ...rest } = stock(one.id, all, dayIn(now, site?.time_zone ?? "UTC"));
+					return { placement_id: one.id, placement: one.name, site: site?.name, on: Boolean(one.enabled && site?.enabled), ...rest };
+				}),
+			};
 		},
 	}),
 	report: tool({
@@ -403,6 +421,7 @@ export const TOOLS: Record<string, Tool> = {
 			ends: day.optional().describe("The last day. Without it, there is no end"),
 			amount: z.string().optional().describe("Such as 750.00"),
 			currency: z.string().optional(),
+			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 			voice: z.number().int().min(0).max(100).default(0).describe("The part of the available traffic that was sold, in percent. 0 splits what is left"),
 			share: z.number().int().min(1).max(100).default(1).describe("Its weight against the others that split what is left"),
 			goal: z.number().int().min(0).default(0).describe("Times each flight is to be served"),
@@ -448,14 +467,15 @@ export const TOOLS: Record<string, Tool> = {
 			answer: z.enum(["book", "decline"]),
 			sponsor_id: id.optional().describe("To book it for a sponsor there already. Without it, a new sponsor is made"),
 			reply: z.string().default("").describe("A note the sponsor reads"),
+			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 		}),
 		destructive: true,
-		async run({ db, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply }) {
+		async run({ db, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until }) {
 			if (answer === "decline") {
 				await declineRequest(db, request, reply, actor, now);
 				return { result: "Declined." };
 			}
-			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now);
+			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until);
 			const all = await load(db);
 			return {
 				note: UNTRUSTED,

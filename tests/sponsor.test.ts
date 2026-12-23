@@ -329,6 +329,26 @@ test("a sponsor is offered only days that are free, without a word on who has th
 	assert.match(await (await send({ form: FORM.replace("0", "4") })).text(), /This package is fully booked/);
 });
 
+test("days on hold are named without saying for whom, and come free by themselves", async () => {
+	const { db, order, flight, link, read, send } = await selling();
+	await add(db, "flights", { voice: 100 }, flight);
+	await add(db, "orders", { status: "draft", held_until: "2027-01-15" }, order);
+	const page = await read("/shop/sponsor");
+	assert.ok(page.includes("Other days are on hold until January 15, 2027, and may come free after that"), page);
+	assert.equal(page.includes("Northwind"), false);
+	assert.equal((await send()).status, 422);
+	const after = NOW + 30 * 86400;
+	assert.equal((await read("/shop/sponsor", after)).includes("on hold"), false);
+
+	// A booked request says so to its own sponsor, until the hold is over.
+	const theirs = await link({ starts: "2027-02-01" });
+	const [asked] = (await load(db)).requests;
+	const booked = await bookRequest(db, asked.id, null, "", ACTOR, NOW, "2027-01-20");
+	assert.equal((await load(db)).orders.find((one) => one.id === booked)?.held_until, "2027-01-20");
+	assert.ok((await read(theirs)).includes("On hold for you"));
+	assert.ok((await read(theirs, after)).includes("Hold ended"));
+});
+
 test("a sponsor picks one page of a package, and the booking is for that page", async () => {
 	const { db, site, flight, pack, send, link, read } = await selling();
 	await add(db, "sites", { pages: "topic:cooking Cooking\ntopic:travel Travel" }, site);

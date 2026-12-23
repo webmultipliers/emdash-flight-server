@@ -7,11 +7,11 @@
  * only warns and advises: nothing here changes what a request is answered.
  *
  * A booking holds its days from the moment it is a draft, so one that waits to
- * be paid isn't sold again.
+ * be paid isn't sold again. A draft can have a last day for that (held_until).
  */
 
 import { type Candidate, explain, voiceOf } from "./engine.ts";
-import { shared } from "./orders.ts";
+import { lapsed, shared } from "./orders.ts";
 import { DEVICES, isAddress, keysAt, parts, type Visit } from "./pages.ts";
 import type { Records } from "./store.ts";
 import { addDays } from "./time.ts";
@@ -42,6 +42,8 @@ export interface Spot {
 
 export interface Held extends Spot, Span {
 	flight: number;
+	/** The last day a draft holds them, or empty for a booking that stays. */
+	until: string;
 }
 
 /** A flight and its order, as they are stored. */
@@ -50,6 +52,7 @@ export interface Sold {
 	placement_id: number;
 	sponsor_id: number;
 	status: string;
+	held_until: string;
 	tier: string;
 	voice: number;
 	enabled: number;
@@ -62,14 +65,15 @@ export interface Sold {
 	devices: string;
 }
 
-/** The days some flights hold. House flights hold none: they fill what is free. */
-export function holding(sold: Sold[]): Held[] {
+/** The days some flights hold today. House flights hold none: they fill what is free. */
+export function holding(sold: Sold[], today: string): Held[] {
 	return sold
-		.filter((one) => one.enabled === 1 && one.tier !== "house" && HOLDS.includes(one.status))
+		.filter((one) => one.enabled === 1 && one.tier !== "house" && HOLDS.includes(one.status) && !lapsed(one, today))
 		.map((one) => {
 			const { starts, ends } = shared(one, { starts: one.order_starts, ends: one.order_ends });
 			return {
 				flight: one.id,
+				until: one.status === "draft" ? one.held_until : "",
 				sponsor: one.sponsor_id,
 				placement: one.placement_id,
 				tier: one.tier,
@@ -84,20 +88,25 @@ export function holding(sold: Sold[]): Held[] {
 		.filter((one) => one.starts <= one.ends);
 }
 
-const kept = new WeakMap<Records, Held[]>();
+const kept = new WeakMap<Records, Map<string, Held[]>>();
 
-/** The days every flight in the records holds. */
-export function held(all: Records): Held[] {
-	const before = kept.get(all);
+/** The days every flight in the records holds today. Without a day, holds that are over count too. */
+export function held(all: Records, today: string): Held[] {
+	const days = kept.get(all) ?? new Map<string, Held[]>();
+	kept.set(all, days);
+	const before = days.get(today);
 	if (before) return before;
 	const orders = new Map(all.orders.map((one) => [one.id, one]));
 	const found = holding(
 		all.flights.flatMap((flight) => {
 			const order = orders.get(flight.order_id);
-			return order ? [{ ...flight, sponsor_id: order.sponsor_id, status: order.status, order_starts: order.starts, order_ends: order.ends }] : [];
+			return order
+				? [{ ...flight, sponsor_id: order.sponsor_id, status: order.status, held_until: order.held_until, order_starts: order.starts, order_ends: order.ends }]
+				: [];
 		}),
+		today,
 	);
-	kept.set(all, found);
+	days.set(today, found);
 	return found;
 }
 
@@ -160,7 +169,7 @@ export function taken(spot: Spot, bookings: Held[]): Taken[] {
 
 	/** Whether one that splits what is left has something, before and after the spot is sold. */
 	const shutOut = (one: Held, there: Held[]): boolean => {
-		const places = visits(one, [...voiced, { ...spot, flight: 0, starts: "", ends: "" }]);
+		const places = visits(one, [...voiced, { ...spot, flight: 0, until: "", starts: "", ends: "" }]);
 		const left = (flights: Spot[]) =>
 			places.some((visit) => explain([candidate(one, 0), ...flights.map((each, index) => candidate(each, index + 1))], "", visit).reasons.get(0) === "in");
 		return left(there) && !left([...there, spot]);
@@ -218,7 +227,81 @@ export function openings(spans: Span[], days: number, { starts, ends }: Span): S
 
 /** Where a flight is in another booking's way, from today on. */
 export function clashes(flight: number, all: Records, today: string): Taken[] {
-	const one = held(all).find((each) => each.flight === flight);
+	// One whose own hold is over can still be authorized, so what is in its way matters.
+	const one = held(all, "").find((each) => each.flight === flight);
 	if (!one) return [];
-	return within(taken(one, held(all)), { starts: one.starts > today ? one.starts : today, ends: one.ends });
+	return within(taken(one, held(all, today)), { starts: one.starts > today ? one.starts : today, ends: one.ends });
+}
+
+/** What a placement has sold on some days, in percent, on the page where most of it is. */
+export interface Shares extends Span {
+	sold: number;
+	/** Promised by drafts. */
+	drafts: number;
+	/** What is left on that page. */
+	free: number;
+	/** The sponsors who split what is left. */
+	splitting: number;
+}
+
+/** How much of a placement is sold on each of some days. Days in a row that are the same are one. */
+export function shares(placement: number, all: Records, today: string, span: Span): Shares[] {
+	const near = within(
+		held(all, today).filter((one) => one.placement === placement),
+		span,
+	);
+	const drafts = new Set(all.flights.filter((one) => all.orders.some((order) => order.id === one.order_id && order.status === "draft")).map((one) => one.id));
+	const everywhere: Spot = { sponsor: 0, placement, tier: "paid", voice: 0, pages: [], except: [], devices: [] };
+	const on = (day: string): Omit<Shares, keyof Span> => {
+		const there = near.filter((one) => one.starts <= day && day <= one.ends);
+		const voiced = there.filter((one) => voiceOf(one) > 0);
+		const flights = voiced.map((one, index) => candidate(one, index));
+		const pages = visits(everywhere, voiced).map((visit) => {
+			const { reasons } = explain(flights, "", visit);
+			const part = (draft: boolean) =>
+				voiced.reduce((sum, one, index) => sum + (reasons.get(index) === "in" && drafts.has(one.flight) === draft ? voiceOf(one) : 0), 0);
+			return { sold: part(false), drafts: part(true) };
+		});
+		const most = pages.reduce((a, b) => (b.sold + b.drafts > a.sold + a.drafts ? b : a), { sold: 0, drafts: 0 });
+		return {
+			...most,
+			free: Math.max(0, 100 - most.sold - most.drafts),
+			splitting: new Set(there.filter((one) => voiceOf(one) === 0).map((one) => one.sponsor)).size,
+		};
+	};
+	const marks = [...new Set([span.starts, ...near.flatMap((one) => [one.starts, ...(one.ends < span.ends ? [addDays(one.ends, 1)] : [])])])].sort();
+	const found: Shares[] = [];
+	for (const [index, starts] of marks.entries()) {
+		const now = on(starts);
+		const ends = index + 1 < marks.length ? addDays(marks[index + 1], -1) : span.ends;
+		const last = found.at(-1);
+		if (last && (Object.keys(now) as (keyof typeof now)[]).every((name) => last[name] === now[name])) last.ends = ends;
+		else found.push({ starts, ends, ...now });
+	}
+	return found;
+}
+
+/** Everything a placement has to sell: what is gone today, the first day with something left, and this month and the next. */
+export interface Stock {
+	placement: number;
+	today: Shares;
+	/** Empty when nothing comes free within a year. */
+	next: string;
+	this_month: Shares[];
+	next_month: Shares[];
+}
+
+const monthEnd = (day: string): string => new Date(Date.UTC(Number(day.slice(0, 4)), Number(day.slice(5, 7)), 0)).toISOString().slice(0, 10);
+
+export function stock(placement: number, all: Records, today: string): Stock {
+	const year = shares(placement, all, today, { starts: today, ends: addDays(today, 365) });
+	const ends = monthEnd(today);
+	const starts = addDays(ends, 1);
+	return {
+		placement,
+		today: year[0],
+		next: year.find((one) => one.free > 0)?.starts ?? "",
+		this_month: within(year, { starts: today, ends }),
+		next_month: within(year, { starts, ends: monthEnd(starts) }),
+	};
 }

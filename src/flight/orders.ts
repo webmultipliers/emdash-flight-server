@@ -18,6 +18,11 @@ export function shared(flight: { starts: string; ends: string }, order: { starts
 	};
 }
 
+/** Whether an order is a draft whose hold is over, so others can have its days. */
+export function lapsed(order: { status: string; held_until: string }, today: string): boolean {
+	return order.status === "draft" && order.held_until !== "" && order.held_until < today;
+}
+
 /** How many decimals a currency has, or null when it isn't one. */
 function decimals(currency: string): number | null {
 	if (!/^[A-Z]{3}$/.test(currency)) return null;

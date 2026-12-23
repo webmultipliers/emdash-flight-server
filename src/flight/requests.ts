@@ -22,6 +22,9 @@ import { addDays, isDay } from "./time.ts";
 export const DAILY = 10;
 export const WAITING = 100;
 
+/** How long a draft made from a request holds its days, in days, unless the operator says otherwise. */
+export const HOLD = 14;
+
 /** How far ahead a sponsor may start, in days. */
 export const AHEAD = 365;
 
@@ -56,17 +59,29 @@ export function packageOpenings(one: Package, pages: string[], placements: Place
 const written = (day: string): string =>
 	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
 
+/**
+ * The day after which a package could start on more days than now, because a
+ * booking someone is still deciding about is only held until then. Or empty.
+ */
+export function heldUntil(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string): string {
+	const open = (some: Held[]) => JSON.stringify(packageOpenings(one, pages, placements, some, today));
+	const now = open(bookings);
+	const ends = [...new Set(bookings.map((each) => each.until).filter(Boolean))].sort();
+	return ends.find((end) => open(bookings.filter((each) => each.until === "" || each.until > end)) !== now) ?? "";
+}
+
 /** The first days that can be chosen, in words, or empty when every one can. */
-export function sayOpenings(open: Span[], today: string): string {
+export function sayOpenings(open: Span[], today: string, until = ""): string {
+	const held = until ? `. Other days are on hold until ${written(until)}, and may come free after that` : "";
 	const last = addDays(today, AHEAD);
-	if (open.length === 0) return "fully booked for the next year";
+	if (open.length === 0) return until ? `no free days right now${held}` : "fully booked for the next year";
 	if (open.length === 1 && open[0].starts === addDays(today, 1) && open[0].ends === last) return "";
 	const said = open
 		.slice(0, 3)
 		.map(({ starts, ends }) =>
 			ends === last ? `from ${written(starts)} on` : starts === ends ? `on ${written(starts)}` : `from ${written(starts)} to ${written(ends)}`,
 		);
-	return `can start ${said.join(", or ")}${open.length > 3 ? ", or later" : ""}`;
+	return `can start ${said.join(", or ")}${open.length > 3 ? ", or later" : ""}${held}`;
 }
 
 /** Typed words without characters that hide or turn others around. Only a note keeps its lines. */
@@ -235,8 +250,9 @@ const logged = (db: D1Database, id: number, what: string, actor: Actor, now: num
  * still be booked.
  *
  * @param sponsor The sponsor it is from, or null for a new one.
+ * @param until The last day the draft holds its days, or empty for no end.
  */
-export async function bookRequest(db: D1Database, id: number, sponsor: number | null, words: string, actor: Actor, now: number): Promise<number> {
+export async function bookRequest(db: D1Database, id: number, sponsor: number | null, words: string, actor: Actor, now: number, until = ""): Promise<number> {
 	const one = await find(db, id);
 	if (one.status === "booked") throw new Problem("That request is already booked.");
 	const all = await load(db);
@@ -259,6 +275,7 @@ export async function bookRequest(db: D1Database, id: number, sponsor: number | 
 			share: 1,
 			placements: ids,
 			pages: parts(one.pages),
+			held_until: until,
 		},
 		...(sponsor !== null && { sponsor_id: sponsor }),
 	};

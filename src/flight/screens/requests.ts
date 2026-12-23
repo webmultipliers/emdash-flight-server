@@ -6,8 +6,10 @@ import { held, type Spot, taken, within } from "../availability.ts";
 import { voiceOf } from "../engine.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
+import { HOLD } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records, SponsorRequest } from "../store.ts";
+import { addDays, dayIn } from "../time.ts";
 import { clashing, go, OPEN, open, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
@@ -79,8 +81,9 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 		.filter((placement) => one.status !== "booked" && parts(one.placements).includes(String(placement.id)))
 		.flatMap((placement) => {
 			const spot: Spot = { sponsor: known?.id ?? 0, placement: placement.id, tier: "paid", voice: one.voice, pages: parts(one.pages), except: [], devices: [] };
-			const spans = within(taken(spot, held(all)), {
-				starts: one.starts > today(placement, all, now) ? one.starts : today(placement, all, now),
+			const day = today(placement, all, now);
+			const spans = within(taken(spot, held(all, day)), {
+				starts: one.starts > day ? one.starts : day,
 				ends: one.ends,
 			});
 			return spans.length > 0 ? [clashing(spans, voiceOf(spot), placement, all)] : [];
@@ -114,6 +117,12 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 					label: "Book it for",
 					options: [{ value: "new", label: `A new sponsor: ${one.sponsored}` }, ...all.sponsors.map((each) => ({ value: String(each.id), label: each.name }))],
 					initial_value: given.sponsor ?? "new",
+				},
+				{
+					type: "date_input",
+					action_id: "held_until",
+					label: "Hold its days until, while it is a draft (leave empty for no end)",
+					initial_value: given.held_until ?? addDays(dayIn(now, site.time_zone), HOLD),
 				},
 				note,
 			],

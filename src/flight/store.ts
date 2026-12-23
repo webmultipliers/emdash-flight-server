@@ -133,6 +133,8 @@ export interface Order {
 	reference: string;
 	/** Its name in its links' UTM tags, or empty for its number. */
 	campaign: string;
+	/** The last day it holds its days as a draft, or empty for no end. */
+	held_until: string;
 }
 
 export interface Flight {
@@ -357,6 +359,13 @@ function term(values: Values): { starts: string; ends: string } {
 	return { starts, ends };
 }
 
+/** The last day a draft holds its days, or empty. */
+function holdEnd(values: Values): string {
+	const until = text(values, "held_until");
+	if (until !== "" && !isDay(until)) throw new Problem("The last day of the hold isn’t a date.");
+	return until;
+}
+
 function key(values: Values, what: string): string {
 	// Left empty, it comes from the name: Blog sidebar is blog-sidebar.
 	const value =
@@ -569,6 +578,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!Object.hasOwn(PAYMENTS, payment)) throw new Problem("That payment state isn’t known.");
 		if (due !== "" && !isDay(due)) throw new Problem("The payment date isn’t a date.");
 		const { amount, currency } = price(values);
+		const until = holdEnd(values);
 		const reference = text(values, "reference");
 		if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as an invoice number, not a link.");
 		return {
@@ -583,6 +593,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			due,
 			reference,
 			campaign: text(values, "campaign"),
+			held_until: until,
 		};
 	},
 	flights(values, all) {
@@ -641,6 +652,7 @@ const LABELS: Record<string, string> = {
 	about: "description",
 	utm: "UTM tags",
 	campaign: "campaign in its links",
+	held_until: "last day of its hold",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -806,6 +818,7 @@ export async function book(
 	if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
 	const { starts, ends } = term(values);
 	const { amount, currency } = price(values);
+	const until = holdEnd(values);
 	const [part, sold, count, aimed, tier] = [share(values), voice(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];
 	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
 	const placements = all.placements.filter((one) => ids.has(one.id));
@@ -826,8 +839,8 @@ export async function book(
 							.bind(sponsor, text(values, "sponsored") || sponsor, text(values, "desc"), text(values, "ctatext"), text(values, "url")),
 					]),
 			db
-				.prepare(`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?)`)
-				.bind(sponsor, text(values, "name"), kind, status, starts, ends, amount, currency),
+				.prepare(`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?)`)
+				.bind(sponsor, text(values, "name"), kind, status, starts, ends, amount, currency, until),
 			...placements.map(({ id }) =>
 				db
 					.prepare(

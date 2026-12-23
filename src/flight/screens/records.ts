@@ -4,7 +4,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
-import { priceIn } from "../orders.ts";
+import { lapsed, priceIn } from "../orders.ts";
 import { stoppedWord } from "../sites.ts";
 import { PICK_FRAGMENT, PICK_MINUTES } from "../pick.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
@@ -530,6 +530,16 @@ export function record(
 					all,
 					now,
 				)
+			: []),
+		...(view === "orders" && order && lapsed(order, day)
+			? [
+					{
+						type: "banner",
+						variant: "alert",
+						title: "Its hold has ended",
+						description: `It held its days until ${order.held_until}, so they are free for others. Choose a later day to hold them again, or authorize it.`,
+					} as Block,
+				]
 			: []),
 		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
 		...(note ? [{ type: "banner", variant: "default", title: "The image is cropped", description: note } as Block] : []),

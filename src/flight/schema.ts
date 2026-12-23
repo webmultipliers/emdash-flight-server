@@ -419,6 +419,23 @@ export const MIGRATIONS: string[][] = [
 		// The countries a flight is for: "US,CA". Empty is no limit.
 		"ALTER TABLE flights ADD COLUMN countries TEXT NOT NULL DEFAULT ''",
 	],
+	// 0.23.0: what is over can be archived, and a screen reads only its own records.
+	[
+		"ALTER TABLE sponsors ADD COLUMN archived INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE creatives ADD COLUMN archived INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN archived INTEGER NOT NULL DEFAULT 0",
+		"CREATE INDEX IF NOT EXISTS orders_sponsor ON orders (sponsor_id)",
+		"CREATE INDEX IF NOT EXISTS orders_follows ON orders (follows) WHERE follows <> 0",
+		"CREATE INDEX IF NOT EXISTS creatives_sponsor ON creatives (sponsor_id)",
+		"CREATE INDEX IF NOT EXISTS sponsor_requests_order ON sponsor_requests (order_id) WHERE order_id IS NOT NULL",
+	],
+	// 0.24.0: people who do one job, for some sites. What one of them adds belongs to their site until it is used.
+	[
+		"CREATE TABLE IF NOT EXISTS staff (person TEXT PRIMARY KEY, job TEXT NOT NULL, sites TEXT NOT NULL DEFAULT '') WITHOUT ROWID",
+		"ALTER TABLE sponsors ADD COLUMN made_for INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE creatives ADD COLUMN made_for INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN made_for INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

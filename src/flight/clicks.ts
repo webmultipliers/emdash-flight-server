@@ -15,6 +15,7 @@
 
 import { isBot } from "./bots.ts";
 import { isWebAddress } from "./creative.ts";
+import { within } from "./scope.ts";
 import { ready } from "./schema.ts";
 import { addDays, dayIn } from "./time.ts";
 import { campaignOf, tagged } from "./utm.ts";
@@ -245,7 +246,7 @@ export interface Tracked extends Clicked {
 }
 
 /** What the mentions of one order, one sponsor or everyone did in some days: each one that was out or clicked by then. */
-export async function tracked(db: D1Database, of: { order?: number; sponsor?: number }, from: string, to: string): Promise<Tracked[]> {
+export async function tracked(db: D1Database, of: { order?: number; sponsor?: number; sites?: number[] }, from: string, to: string): Promise<Tracked[]> {
 	await ready(db);
 	const { results } = await db
 		.prepare(
@@ -256,7 +257,7 @@ export async function tracked(db: D1Database, of: { order?: number; sponsor?: nu
 					(SELECT COALESCE(SUM(automatic), 0) FROM link_totals WHERE mention_id = m.id AND day BETWEEN ?1 AND ?2) AS automatic
 				FROM mentions m JOIN orders o ON o.id = m.order_id JOIN sponsors p ON p.id = o.sponsor_id
 				LEFT JOIN issues i ON i.id = m.issue_id LEFT JOIN newsletters n ON n.id = i.newsletter_id
-				WHERE (?3 = 0 OR m.order_id = ?3) AND (?4 = 0 OR o.sponsor_id = ?4) AND o.status NOT IN ('draft', 'cancelled')
+				WHERE (?3 = 0 OR m.order_id = ?3) AND (?4 = 0 OR o.sponsor_id = ?4) AND o.status NOT IN ('draft', 'cancelled')${of.sites ? ` AND m.id IN (${within("mentions", of.sites)})` : ""}
 			) WHERE day BETWEEN ?1 AND ?2 OR clicks + automatic > 0 ORDER BY day DESC, mention_id LIMIT 1000`,
 		)
 		.bind(from, to, of.order ?? 0, of.sponsor ?? 0)
@@ -265,10 +266,13 @@ export async function tracked(db: D1Database, of: { order?: number; sponsor?: nu
 }
 
 /** What every mention did so far, for the screens. */
-export async function clicksSoFar(db: D1Database): Promise<Map<number, Clicked>> {
+export async function clicksSoFar(db: D1Database, mentions: number[]): Promise<Map<number, Clicked>> {
 	await ready(db);
 	const { results } = await db
-		.prepare("SELECT mention_id AS id, SUM(clicks) AS clicks, SUM(automatic) AS automatic FROM link_totals GROUP BY mention_id")
+		.prepare(
+			"SELECT mention_id AS id, SUM(clicks) AS clicks, SUM(automatic) AS automatic FROM link_totals WHERE mention_id IN (SELECT value FROM json_each(?)) GROUP BY mention_id",
+		)
+		.bind(JSON.stringify(mentions))
 		.all<Clicked & { id: number }>();
 	return new Map(results.map(({ id, ...one }) => [id, one]));
 }

@@ -2,6 +2,24 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.24.0
+
+- **Let someone sell without giving them the server.** The new **People** screen gives each person who signs in one of three jobs: read only, sell and book, or sell, book and manage placements. Each is for every site or for the ones you choose. Sites, the script, backups, Claude's access and People stay with administrators.
+- Someone who works on some sites sees nothing of the others: no sponsor, order, price or number. What is used on two sites they see only their part of, and an administrator changes it.
+- To add someone, invite them under Users as a Contributor, then choose their job under People. Until then they see nothing.
+- The People screen keeps who changed a job, and when. Jobs aren't in a backup, because a new server has new people.
+- Claude and other MCP clients still take an administrator. An ad costs what it did.
+- Nothing changes for administrators. Anyone you had already invited in another role can now open Flight, and is told to ask you for a job.
+
+## 0.23.0
+
+- **No more limit of 1,000 records.** Lists come in pages of 50, with a search by name or number, and a screen reads only what it shows. Tested with 10,000 of each kind of record.
+- **Archive what is over.** An order that is over, and its sponsor or ad once nothing of theirs runs, can leave your lists and forms with **Archive** on its screen. Reports still count it, its results page still works, and **Bring it back** undoes it. On the list of orders, one button archives everything that ended over a year ago and has nothing left to pay. Nothing is archived by itself.
+- The Overview shows what was served in the last 30 days instead of since the beginning, and the list of placements shows what is booked. Reports has the numbers for any days.
+- In a form, a list to choose from holds the newest 200. For an older sponsor or order, start from its own screen.
+- An ad costs what it did, and the admin reads fewer rows on a server with many records.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there is a new tool to archive, and lists can be searched.
+
 ## 0.22.0
 
 - **Aim an ad at countries.** On a flight, under its pages and devices, write the countries it is for. **Test a request** can try one, and booking warnings and free days take them into account. Cloudflare says which country a request comes from. The server uses it to choose the ad and never keeps it. [docs/privacy.md](docs/privacy.md) has new words for your privacy policy.

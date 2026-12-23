@@ -41,7 +41,7 @@ test("an app that connects is offered Flight's tools and the pictures, not the s
 });
 
 test("a sponsor's file is for administrators, and names a sponsor there is", async () => {
-	const { db, sponsor } = await setUp();
+	const { db, sponsor, site } = await setUp();
 	Object.assign(env, { FLIGHT_DB: db });
 	const file = `/_emdash/admin/flight-report.csv?sponsor=${sponsor}&from=2027-01-01&to=2027-01-31`;
 	assert.equal((await visit(file, person(ADMINISTRATOR - 1))).status, 403);
@@ -53,6 +53,16 @@ test("a sponsor's file is for administrators, and names a sponsor there is", asy
 	assert.equal(sent.headers.get("Content-Disposition"), 'attachment; filename="flight-northwind-2027-01-01-2027-01-31.csv"');
 	assert.equal(sent.headers.get("Cache-Control"), "no-store");
 	assert.equal((await visit("/_emdash/admin/flight-report.csv?sponsor=99", person(ADMINISTRATOR))).status, 404);
+
+	// Someone with a job gets it for a sponsor of their own site, and only for that.
+	const other = await add(db, "sites", { name: "Other", key: "other", domains: "other.example", time_zone: "UTC" });
+	const givenTo = (site: number) =>
+		db.prepare("INSERT INTO staff (person, job, sites) VALUES ('one', 'read', ?1) ON CONFLICT DO UPDATE SET sites = ?1").bind(String(site)).run();
+	await givenTo(other);
+	assert.equal((await visit(file, person(20))).status, 404);
+	await givenTo(site);
+	assert.equal((await visit(file, person(20))).status, 200);
+	assert.equal((await visit("/_emdash/admin/flight-backup.zip", person(20))).status, 403);
 });
 
 test("deleting a picture an ad uses is refused, whoever asks EmDash to", async () => {

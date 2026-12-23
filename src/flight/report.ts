@@ -8,6 +8,7 @@
 import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, saying } from "./creative.ts";
 import { fromUnits, KINDS, owing, partOf, shared } from "./orders.ts";
+import { listOf } from "./scope.ts";
 import { ready } from "./schema.ts";
 import type { Order } from "./store.ts";
 import { dayIn, isDay } from "./time.ts";
@@ -115,8 +116,9 @@ export const adsDid = (db: D1Database, of: "flight" | "order", id: number): D1Pr
 		)
 		.bind(id);
 
-export async function report(db: D1Database, { sponsor, from, to }: Asked): Promise<Report> {
+export async function report(db: D1Database, { sponsor, from, to }: Asked, sites?: number[]): Promise<Report> {
 	await ready(db);
+	const of = (column: string) => (sites ? `${column} IN ${listOf(sites)}` : "1 = 1");
 	const [rows, refused, path, earlier] = await db.batch([
 		db
 			.prepare(
@@ -124,14 +126,14 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked): Prom
 					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks
 				FROM ${BY_AD} t JOIN sites s ON s.id = t.site_id JOIN placements p ON p.id = t.placement_id
 				JOIN creatives c ON c.id = t.creative_id JOIN sponsors o ON o.id = c.sponsor_id
-				WHERE t.day BETWEEN ?1 AND ?2 AND (?3 = 0 OR o.id = ?3)
+				WHERE t.day BETWEEN ?1 AND ?2 AND (?3 = 0 OR o.id = ?3) AND ${of("t.site_id")}
 				GROUP BY t.day, t.placement_id, t.creative_id ORDER BY t.day DESC, s.name, p.name LIMIT ${MOST_ROWS + 1}`,
 			)
 			.bind(from, to, sponsor),
 		db
 			.prepare(
 				`SELECT reason, SUM(refused) AS refused FROM refused r
-				WHERE day BETWEEN ?1 AND ?2 AND (?3 = 0 OR flight_id IN (SELECT f.id FROM flights f JOIN orders o ON o.id = f.order_id WHERE o.sponsor_id = ?3))
+				WHERE day BETWEEN ?1 AND ?2 AND (?3 = 0 OR flight_id IN (SELECT f.id FROM flights f JOIN orders o ON o.id = f.order_id WHERE o.sponsor_id = ?3)) AND ${of("site_id")}
 				GROUP BY reason ORDER BY refused DESC`,
 			)
 			.bind(from, to, sponsor),
@@ -141,7 +143,7 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked): Prom
 				FROM placements p JOIN sites s ON s.id = p.site_id
 				LEFT JOIN (SELECT placement_id, SUM(requests) AS requests, SUM(filled) AS filled FROM requests WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) r ON r.placement_id = p.id
 				LEFT JOIN (SELECT placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) t ON t.placement_id = p.id
-				WHERE r.requests > 0 OR t.served > 0 ORDER BY s.name, p.name`,
+				WHERE (r.requests > 0 OR t.served > 0) AND ${of("p.site_id")} ORDER BY s.name, p.name`,
 			)
 			.bind(from, to),
 		// A day starts at most 14 hours before it does in UTC.
@@ -170,7 +172,7 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked): Prom
 		more: all.length > MOST_ROWS,
 		refused: refused.results as Report["refused"],
 		path: path.results as Path[],
-		links: await tracked(db, { sponsor }, from, to),
+		links: await tracked(db, { sponsor, sites }, from, to),
 	};
 }
 

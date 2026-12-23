@@ -9,9 +9,9 @@ import { bookRequest, declineRequest, deleteRequest, kindsOf, WAITING } from "..
 import { ready } from "../src/flight/schema.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
-import { load, type Values } from "../src/flight/store.ts";
+import type { Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
-import { ACTOR, add, d1, NOW, setUp, storage } from "./helpers.ts";
+import { everything, ACTOR, add, d1, NOW, setUp, storage } from "./helpers.ts";
 import { DatabaseSync } from "node:sqlite";
 
 const SERVER = "https://ads.example";
@@ -95,7 +95,7 @@ test("a file is what its own bytes say", () => {
 
 test("a sponsor sends the kinds of ad that all of a package's placements take", async () => {
 	const { db, site, placement, pack, open, send } = await selling();
-	const all = await load(db);
+	const all = await everything(db);
 	assert.deepEqual(kindsOf(all.packages[0], all.placements), { formats: ["text", "image", "banner"], sizes: ["300x250"] });
 	const page = await (await open("/shop/sponsor")).text();
 	assert.ok(page.includes("multipart/form-data") && page.includes("Takes text ads, image ads and banners of 300 × 250"));
@@ -105,7 +105,7 @@ test("a sponsor sends the kinds of ad that all of a package's placements take", 
 	assert.match(await wrong(await send({ package: both })), /Both takes text ads\. Choose one of those/);
 	await add(db, "packages", { enabled: false }, both);
 	await add(db, "packages", { placements: [String(placement), String(side)] }, pack);
-	assert.deepEqual(kindsOf((await load(db)).packages[0], (await load(db)).placements).formats, ["text"], "no banner fits both");
+	assert.deepEqual(kindsOf((await everything(db)).packages[0], (await everything(db)).placements).formats, ["text"], "no banner fits both");
 	assert.equal((await (await open("/shop/sponsor")).text()).includes('type="file"'), false);
 	assert.equal((await send()).status, 400, "a page opened before that has to be reloaded");
 
@@ -113,7 +113,7 @@ test("a sponsor sends the kinds of ad that all of a package's placements take", 
 	assert.equal((await (await open("/shop/sponsor")).text()).includes('type="file"'), false);
 	await add(db, "placements", { formats: ["image"] }, placement);
 	assert.ok((await (await open("/shop/sponsor")).text()).includes("Nothing is on offer"));
-	const shown = JSON.stringify(screen({ view: "packages", id: pack }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW));
+	const shown = JSON.stringify(screen({ view: "packages", id: pack }, await everything(db), { changes: [], days: [], images: [] }, SERVER, NOW));
 	assert.ok(shown.includes("Let sponsors send a picture”, or"));
 });
 
@@ -144,7 +144,7 @@ test("a picture is private until it is booked, and then it is the library's", as
 	const words = async () => [
 		page,
 		await (await open(`${path}?summary`)).text(),
-		JSON.stringify(screen({ view: "requests", id: 1 }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW)),
+		JSON.stringify(screen({ view: "requests", id: 1 }, await everything(db), { changes: [], days: [], images: [] }, SERVER, NOW)),
 		JSON.stringify(await run("requests", { db, library, bucket, server: SERVER, actor: { name: "c", via: "mcp" }, now: NOW }, {})),
 	];
 	for (const one of await words()) assert.equal(one.includes(key.slice(9, 41)), false, "nobody is told its name");
@@ -154,7 +154,7 @@ test("a picture is private until it is booked, and then it is the library's", as
 	assert.equal((await open(`/shop/sponsor/${"0".repeat(32)}?picture`)).status, 404);
 
 	const order = await bookRequest(db, 1, null, "", ACTOR, NOW, "", { library, bucket });
-	const all = await load(db);
+	const all = await everything(db);
 	const ad = all.creatives.find((one) => one.sponsored === "Contoso")!;
 	assert.deepEqual([ad.format, ad.title, ad.alt, ad.img_width, ad.img_height], ["image", "Hosting for cooks", "A pan", 1200, 628]);
 	assert.match(ad.img, /^[0-9A-Z]{26}\.png$/);
@@ -181,7 +181,7 @@ test("a booking that fails leaves nothing in the library, and a picture that is 
 	sqlite.exec("DROP TRIGGER no");
 	files.clear();
 	await assert.rejects(bookRequest(db, 1, null, "", ACTOR, NOW, "", { library, bucket }), /Its picture is gone/);
-	assert.equal((await load(db)).requests[0].status, "new");
+	assert.equal((await everything(db)).requests[0].status, "new");
 });
 
 test("a picture goes with its request, and one sent twice is kept once", async () => {
@@ -200,7 +200,7 @@ test("a picture goes with its request, and one sent twice is kept once", async (
 	await tidyPictures(db, bucket, NOW + 60);
 	assert.equal(files.size, 6, "a request may still be on its way");
 	await tidyPictures(db, bucket, NOW + 3601);
-	assert.deepEqual([...files.keys()].sort(), (await load(db)).requests.map((each) => each.img).sort());
+	assert.deepEqual([...files.keys()].sort(), (await everything(db)).requests.map((each) => each.img).sort());
 	assert.equal(samePicture("", ""), true);
 	assert.equal(samePicture("", [...files.keys()][0]), false);
 });
@@ -216,7 +216,7 @@ test("a flood is turned away before its pictures are kept, and others still get 
 	await link({ desc: "A real one" }, png(), "someone");
 	assert.equal((await send({ desc: "Again" }, png(), "someone")).status, 429);
 	assert.equal(files.size, 11);
-	assert.ok((await load(db)).requests.some((one) => one.desc === "A real one"));
+	assert.ok((await everything(db)).requests.some((one) => one.desc === "A real one"));
 });
 
 test("a backup has the pictures that wait, for the same private page", async () => {

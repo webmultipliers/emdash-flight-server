@@ -2,6 +2,7 @@
 
 import type { Block, FormField } from "@emdash-cms/blocks/server";
 
+import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
 import { TIERS } from "../engine.ts";
@@ -36,7 +37,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 	const records = <T extends { id: number }>(field: string, label: string, list: T[], said: (one: T) => string) =>
 		select(
 			field,
-			label,
+			list.length < CHOICES ? label : `${label}. These are the newest: for an older one, start from its own screen`,
 			list.map((one) => ({ value: String(one.id), label: said(one) })),
 		);
 	const date = (field: string, label: string, or = ""): FormField => ({ type: "date_input", action_id: field, label, initial_value: value(field, or) });

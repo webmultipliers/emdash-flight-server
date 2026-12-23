@@ -17,7 +17,8 @@ import { parts } from "./pages.ts";
 import { fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, samePicture, type Shelf, toLibrary } from "./pictures.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
-import { type Actor, book, type Issue, load, type Newsletter, ORDER, type Package, type Placement, Problem, type SponsorRequest } from "./store.ts";
+import { load } from "./load.ts";
+import { type Actor, book, ELSEWHERE, type Issue, type Newsletter, ORDER, type Package, type Placement, Problem, type SponsorRequest } from "./store.ts";
 import { addDays, isDay, written } from "./time.ts";
 
 /** The most one sender may ask for in a day. */
@@ -437,6 +438,12 @@ const reply = (words: string): string => {
 	return plain;
 };
 
+/** The sponsor with that name, however it is written. */
+export async function sameName(db: D1Database, name: string): Promise<number | null> {
+	const { results } = await db.prepare("SELECT id, name FROM sponsors").all<{ id: number; name: string }>();
+	return results.find((one) => nameKey(one.name) === nameKey(name))?.id ?? null;
+}
+
 const logged = (db: D1Database, id: number, what: string, actor: Actor, now: number, only = "") =>
 	db
 		.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'request', ?, ? ${only}`)
@@ -462,9 +469,12 @@ export async function bookRequest(
 ): Promise<number> {
 	const one = await find(db, id);
 	if (one.status === "booked") throw new Problem("That request is already booked.");
-	const all = await load(db);
+	const all = await load(db, { now, sites: actor.sites, ids: { requests: [id] } });
 	// Anyone can type any name, so whose it is is for the operator to say.
-	if (sponsor === null && all.sponsors.some((other) => nameKey(other.name) === nameKey(one.sponsored)))
+	const same = sponsor === null ? await sameName(db, one.sponsored) : null;
+	if (same !== null && actor.sites && !(await load(db, { now, sites: actor.sites, ids: { sponsors: [same] } })).sponsors.some((each) => each.id === same))
+		throw new Problem(ELSEWHERE);
+	if (same !== null)
 		throw new Problem(
 			`There already is a sponsor named ${one.sponsored}. If this is from them, choose them. If not, give the other one a different name first.`,
 		);

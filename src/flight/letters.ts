@@ -22,7 +22,8 @@ import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
 import { ready } from "./schema.ts";
 import { EMAIL, type Kind, type Letter, LETTERS } from "./sending.ts";
 import type { Site } from "./sites.ts";
-import { contactsOf, load, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
+import { load } from "./load.ts";
+import { contactsOf, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
 import { addDays, dayIn, hourIn, span, written } from "./time.ts";
 
 /** The hour results go out, where the site is. */
@@ -301,7 +302,7 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 		.bind(now - KEEP)
 		.run();
 	if (!on || !server) return;
-	const all = await load(db);
+	const all = await load(db, { now, current: true, owed: true });
 	const [answers, known, begun] = await db.batch([
 		db.prepare("SELECT * FROM ad_answers ORDER BY id DESC"),
 		db.prepare("SELECT key, kind, order_id, status FROM letters"),

@@ -12,10 +12,10 @@ import { renew } from "../src/flight/billing.ts";
 import { csv, report } from "../src/flight/report.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
-import { load, mentionLink, type Order, remove, siteOf } from "../src/flight/store.ts";
+import { mentionLink, type Order, remove, siteOf } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { noteVersion } from "../src/flight/updates.ts";
-import { ACTOR, add, NOW, setUp, storage } from "./helpers.ts";
+import { everything, ACTOR, add, NOW, setUp, storage } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
@@ -27,7 +27,7 @@ async function sent(values: Record<string, unknown> = {}) {
 	const { db, site, order, creative } = its;
 	const newsletter = await add(db, "newsletters", { site_id: String(site), name: "The Letter", spots: 2 });
 	await planIssues(db, newsletter, { starts: "2027-01-10", every: "week", many: 3 }, ACTOR, NOW);
-	const issue = (await load(db)).issues.at(-1)!.id;
+	const issue = (await everything(db)).issues.at(-1)!.id;
 	const mention = await add(db, "mentions", { order_id: String(order), issue_id: String(issue), creative_id: String(creative), key: "acme", ...values });
 	/** Follow a link as someone would. Says where it went, or null. */
 	const click = async (sender: string, at = NOW, { key = "acme", trap = false, agent = BROWSER, method = "GET", purpose = "" } = {}) => {
@@ -47,7 +47,7 @@ test("a tracked link goes to the ad's address with the site's tags, whatever bec
 	const { db, click, order, creative, mention } = await sent();
 	const to = "https://northwind.example/?utm_source=shop&utm_medium=sponsorship&utm_campaign=order-1&utm_content=the-letter-2027-01-10";
 	assert.equal(await click("a"), to);
-	const all = await load(db);
+	const all = await everything(db);
 	assert.equal(mentionLink(all.mentions[0], all), to, "the screens say the same");
 	await add(db, "orders", { status: "cancelled" }, order);
 	assert.equal(await click("a"), to);
@@ -159,7 +159,7 @@ test("an order can have a sponsored post and an episode, each with its own link"
 	const post = { order_id: String(only), kind: "post", site_id: String(site), name: "How we host", day: "2027-01-10" };
 	const id = await add(db, "mentions", { ...post, link: "https://northwind.example/post", url: "https://shop.example/how" });
 	await add(db, "mentions", { ...post, kind: "episode", name: "Episode 12", day: "2027-01-12", creative_id: String(creative), key: "Northwind" });
-	const all = await load(db);
+	const all = await everything(db);
 	const [episode, made] = all.mentions;
 	assert.match(made.key, /^[a-f0-9]{12}$/);
 	assert.equal(siteOf(all.orders.find((one) => one.id === only)!, all)?.key, "shop");
@@ -175,10 +175,10 @@ test("an order can have a sponsored post and an episode, each with its own link"
 	] as const)
 		await assert.rejects(add(db, "mentions", { ...post, ...values }), wrong);
 	await add(db, "mentions", { reach: 900 }, id);
-	assert.equal((await load(db)).mentions.find((one) => one.id === id)?.key, made.key, "saving keeps its link");
+	assert.equal((await everything(db)).mentions.find((one) => one.id === id)?.key, made.key, "saving keeps its link");
 
 	const { id: next } = await renew(db, only, { starts: "2027-02-01" }, ACTOR, NOW);
-	const again = (await load(db)).mentions.filter((one) => one.order_id === next);
+	const again = (await everything(db)).mentions.filter((one) => one.order_id === next);
 	assert.deepEqual(again.map((one) => [one.kind, one.day, one.url, one.reach]).sort(), [
 		["episode", "2027-02-12", "", 0],
 		["post", "2027-02-10", "", 0],
@@ -219,7 +219,7 @@ test("a sponsor sees the website and the newsletter on one page, never added tog
 	assert.match(csv("Northwind", shown), /Total,,,,100,50,50%,7,7%\r\n\r\nNewsletters, posts|Total,,,,100,50,50%,7,7%\r\n\r\n"Newsletters, posts and episodes"/);
 	assert.match(csv("Northwind", shown), /2027-01-10,A spot in a newsletter issue,The Letter,,12000,5000,1,1/);
 	assert.deepEqual(await tracked(db, { sponsor: 99 }, "", "2027-12-31"), []);
-	const drawn = JSON.stringify(screen({ view: "reports" }, await load(db), { changes: [], days: [], images: [], report: shown }, SERVER, NOW));
+	const drawn = JSON.stringify(screen({ view: "reports" }, await everything(db), { changes: [], days: [], images: [], report: shown }, SERVER, NOW));
 	assert.ok(drawn.includes("counted their own way"));
 
 	await add(db, "orders", { status: "cancelled" }, order);
@@ -247,7 +247,7 @@ test("the screens and the tools give the link, the ad to paste and the clicks", 
 	const { db, mention, order, issue, click, count } = await sent();
 	await click("a");
 	await count();
-	const all = await load(db);
+	const all = await everything(db);
 	const clicks = await clickDays(db, mention);
 	const draw = (view: "mentions" | "orders" | "issues", id: number | "new", given = {}) =>
 		JSON.stringify(
@@ -276,5 +276,5 @@ test("a mention from before tracked links gets one when this version first runs"
 	const { db, sqlite, mention } = await sent();
 	sqlite.exec("UPDATE mentions SET key = ''");
 	await noteVersion(db, NOW, "0.21.0", false);
-	assert.match((await load(db)).mentions.find((one) => one.id === mention)!.key, /^[a-f0-9]{12}$/);
+	assert.match((await everything(db)).mentions.find((one) => one.id === mention)!.key, /^[a-f0-9]{12}$/);
 });

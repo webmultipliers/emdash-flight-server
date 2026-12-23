@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { history, load, standing } from "../src/flight/store.ts";
+import { history, standing } from "../src/flight/store.ts";
 import { run, TOOLS } from "../src/flight/tools.ts";
-import { NOW, setUp, r2 } from "./helpers.ts";
+import { everything, NOW, setUp, r2 } from "./helpers.ts";
 
 /** A tool as Claude calls it, and what it answers. */
 function caller(db: D1Database) {
@@ -40,7 +40,7 @@ test("a booking is a draft, is made once, and runs when its order is authorized"
 	const again = await call("book", asked);
 	assert.equal(again.order.id, first.order.id);
 	assert.match(again.result, /nothing was made/);
-	assert.equal((await load(db)).orders.length, 2);
+	assert.equal((await everything(db)).orders.length, 2);
 
 	const live = await call("save", { kind: "orders", id: first.order.id, fields: { status: "authorized" } });
 	assert.match(live.changed, /Authorized/i);
@@ -72,7 +72,7 @@ test("two bookings asked for at once make one order", async () => {
 	const asked = { booking: "same", creative_id: ids.creative, placements: [ids.placement], kind: "paid", starts: "2027-01-01" };
 	const [one, two] = await Promise.all([call("book", asked), call("book", asked)]);
 	assert.equal(one.order.id, two.order.id);
-	assert.equal((await load(db)).orders.length, 2);
+	assert.equal((await everything(db)).orders.length, 2);
 });
 
 test("pausing a sponsor stops all it has, and says what stopped", async () => {
@@ -80,7 +80,7 @@ test("pausing a sponsor stops all it has, and says what stopped", async () => {
 	const call = caller(db);
 	const paused = await call("pause", { sponsor_id: ids.sponsor });
 	assert.deepEqual(paused.orders, [ids.order]);
-	const all = await load(db);
+	const all = await everything(db);
 	assert.notEqual(standing(all.flights[0], all, NOW).state, "Live");
 	assert.match((await call("pause", { sponsor_id: ids.sponsor })).error, /No authorized order/);
 	assert.equal((await call("pause", { order_id: ids.order, resume: true })).flights[0].state, "Live");
@@ -89,7 +89,7 @@ test("pausing a sponsor stops all it has, and says what stopped", async () => {
 test("what a tool can't do is answered in words, and changes nothing", async () => {
 	const { db, ids } = await setUp();
 	const call = caller(db);
-	const { version } = await load(db);
+	const { version } = await everything(db);
 	assert.match((await call("save", { kind: "sponsors", fields: { nmae: "X" } })).error, /no field “nmae”/);
 	assert.match((await call("get", { kind: "orders", id: 99 })).error, /no order 99/);
 	assert.match((await call("book", { booking: "x", placements: [ids.placement], kind: "paid", starts: "2027-01-01" })).error, /either/);
@@ -101,7 +101,7 @@ test("what a tool can't do is answered in words, and changes nothing", async () 
 	assert.match((await call("report", { from: "2027-02-01", to: "2027-01-01" })).error, /can’t be read/);
 	assert.match((await call("preview_link", { creative_id: ids.creative, page: "https://elsewhere.example/" })).error, /one of the sites/);
 	assert.match((await call("list", { kind: "users" })).error, /kind/);
-	assert.equal((await load(db)).version, version);
+	assert.equal((await everything(db)).version, version);
 });
 
 test("saving part of a record keeps the rest, and what is read can be sent back", async () => {

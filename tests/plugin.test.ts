@@ -3,10 +3,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { load, save } from "../src/flight/store.ts";
+import { save } from "../src/flight/store.ts";
 import { TOOLS } from "../src/flight/tools.ts";
 import { VERSION } from "../src/flight/updates.ts";
-import { setUp } from "./helpers.ts";
+import { everything, setUp } from "./helpers.ts";
 import { env } from "./platform.ts";
 
 const { createPlugin } = await import("../src/flight/plugin.ts");
@@ -19,11 +19,12 @@ interface Answer {
 async function admin() {
 	const records = await setUp();
 	records.sqlite.exec(
-		"CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, status TEXT, created_at TEXT)",
+		"CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, status TEXT, created_at TEXT); CREATE TABLE users (id TEXT, name TEXT, email TEXT, role INTEGER, disabled INTEGER, created_at TEXT)",
 	);
 	Object.assign(env, { FLIGHT_DB: records.db, DB: records.db });
 	const route = createPlugin().routes?.admin as unknown as { handler: (ctx: object) => Promise<Answer> };
-	const send = (input: object) => route.handler({ input, user: { email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+	const send = (input: object) =>
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
 	const visit = (page: string) => send({ type: "page_load", page });
 	const press = (action_id: string, value?: unknown) => send({ type: "block_action", action_id, value });
 	const submit = (action_id: string, values: object, block_id?: string) => send({ type: "form_submit", action_id, values, block_id });
@@ -36,7 +37,7 @@ const form = ({ blocks }: Answer, view: string) => blocks.find((one) => one.type
 test("every page of the menu opens, and an unknown one is the Overview", async () => {
 	const { visit, press } = await admin();
 	const { pages } = createPlugin().admin;
-	assert.equal(pages?.length, 17);
+	assert.equal(pages?.length, 18);
 	for (const { path, label } of pages ?? []) assert.equal(heading(await visit(path)), label);
 	assert.equal(heading(await visit("/constructor")), "Overview");
 	assert.equal(heading(await press("go:orders", { view: "nowhere" })), "Overview");
@@ -67,15 +68,15 @@ test("a form saves, and one opened before a pause can't undo it", async () => {
 
 	const late = await submit(`save:orders:${order}`, { ...orderValues, name: "Late" }, before);
 	assert.equal(late.toast?.type, "error");
-	const kept = (await load(db)).orders[0];
+	const kept = (await everything(db)).orders[0];
 	assert.deepEqual([kept.status, kept.name], ["paused", ""]);
 	// It shows the record as it is, not what was typed over the change it missed.
 	assert.equal(form(late, "orders")?.fields?.find((one) => one.action_id === "status")?.initial_value, "paused");
 
 	const saved = await submit(`save:orders:${order}`, { ...orderValues, status: "paused", name: "In time" }, form(late, "orders")?.block_id);
-	assert.deepEqual([saved.toast?.message, (await load(db)).orders[0].name], ["Saved.", "In time"]);
+	assert.deepEqual([saved.toast?.message, (await everything(db)).orders[0].name], ["Saved.", "In time"]);
 	assert.equal((await press("resume", order)).toast?.message, "Running again.");
-	assert.equal((await load(db)).orders[0].status, "authorized");
+	assert.equal((await everything(db)).orders[0].status, "authorized");
 });
 
 test("a form that can't be saved stays filled in", async () => {
@@ -83,7 +84,7 @@ test("a form that can't be saved stays filled in", async () => {
 	const refused = await submit("save:sponsors:new", { name: "", website: "https://contoso.example/" });
 	assert.equal(refused.toast?.type, "error");
 	assert.equal(form(refused, "sponsors")?.fields?.find((one) => one.action_id === "website")?.initial_value, "https://contoso.example/");
-	assert.equal((await load(db)).sponsors.length, 1);
+	assert.equal((await everything(db)).sponsors.length, 1);
 	const added = await submit("save:sponsors:new", { name: "Contoso", website: "https://contoso.example/" });
 	assert.deepEqual([added.toast?.message, heading(added)], ["Added.", "Contoso"]);
 });
@@ -101,10 +102,10 @@ test("what is in use can't be deleted, and what isn't can", async () => {
 	const kept = await press("delete", { view: "sponsors", id: sponsor });
 	assert.deepEqual([kept.toast?.type, heading(kept)], ["error", "Northwind"]);
 	await submit("save:sponsors:new", { name: "Contoso" });
-	const { id } = (await load(db)).sponsors.find((one) => one.name === "Contoso")!;
+	const { id } = (await everything(db)).sponsors.find((one) => one.name === "Contoso")!;
 	assert.equal((await press("delete", { view: "sponsors", id })).toast?.message, "Deleted.");
 	assert.deepEqual(
-		(await load(db)).sponsors.map((one) => one.name),
+		(await everything(db)).sponsors.map((one) => one.name),
 		["Northwind"],
 	);
 });
@@ -115,7 +116,7 @@ test("a preview link is made only for a page on one of the sites, and can be tur
 	const made = await submit(`preview:${creative}`, { page: "https://shop.example/about" });
 	assert.match(JSON.stringify(made.blocks), /https:\/\/shop\.example\/about#flight-preview=/);
 	await press("preview-off", creative);
-	assert.equal((await load(db)).creatives[0].preview_ends, 0);
+	assert.equal((await everything(db)).creatives[0].preview_ends, 0);
 });
 
 test("each row's button names its record", async () => {
@@ -161,7 +162,7 @@ test("a flight's screen adds an ad, sets its turns and takes the first one out",
 		1,
 	);
 	const turns = async () => {
-		const { creative_id: one, turns: often, more } = (await load(db)).flights[0];
+		const { creative_id: one, turns: often, more } = (await everything(db)).flights[0];
 		return [one, often, more];
 	};
 	assert.ok(JSON.stringify(await press("go:flights", { view: "flights", id: flight })).includes("Add another ad"));

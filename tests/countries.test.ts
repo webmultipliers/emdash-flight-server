@@ -7,8 +7,7 @@ import { held, taken } from "../src/flight/availability.ts";
 import { countryName, countryOf, readCountries } from "../src/flight/countries.ts";
 import { decide } from "../src/flight/decide.ts";
 import { inspect } from "../src/flight/inspect.ts";
-import { load } from "../src/flight/store.ts";
-import { add, NOW, setUp } from "./helpers.ts";
+import { everything, add, NOW, setUp } from "./helpers.ts";
 
 test("countries are read by their letters or names", () => {
 	assert.deepEqual(readCountries("us, Canada; uk"), { countries: "US,CA,GB", bad: null });
@@ -38,7 +37,7 @@ test("a flight for some countries shows only there, and never where the country 
 	const kept = JSON.stringify(["totals", "requests"].flatMap((table) => sqlite.prepare(`SELECT * FROM ${table}`).all()));
 	assert.equal(kept.includes("FR") || kept.includes("CA"), false, "where a reader is isn't kept");
 
-	const all = await load(db);
+	const all = await everything(db);
 	const reason = async (country: string) => (await inspect(db, all, { page: "/", country }, NOW))?.flights[0].reason;
 	assert.deepEqual([await reason("canada"), await reason("fr"), await reason("")], ["in", "country", "country"]);
 	await assert.rejects(add(db, "flights", { countries: ["Narnia"] }, flight), /isn’t a country/);
@@ -47,7 +46,7 @@ test("a flight for some countries shows only there, and never where the country 
 test("all of one country is free where another was sold", async () => {
 	const { db, flight } = await setUp();
 	await add(db, "flights", { countries: ["US"], voice: 100 }, flight);
-	const all = await load(db);
+	const all = await everything(db);
 	const want = { sponsor: 99, placement: all.placements[0].id, tier: "paid", voice: 100, pages: [], except: [], devices: [] };
 	const clash = (countries?: string[]) => taken({ ...want, countries }, held(all, "2027-01-10")).length > 0;
 	assert.deepEqual([clash(["CA"]), clash(["CA", "US"]), clash()], [false, true, true]);

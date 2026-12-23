@@ -159,7 +159,7 @@ export function inside(issue: Issue, all: Records, day: string, clicked?: Map<nu
 		{
 			type: "section",
 			text: "Sponsors in it",
-			...(all.orders.length > 0 && { accessory: go("Add a sponsor to it", { view: "mentions", id: "new", given: { issue_id: String(issue.id) } }) }),
+			...(all.has.orders > 0 && { accessory: go("Add a sponsor to it", { view: "mentions", id: "new", given: { issue_id: String(issue.id) } }) }),
 		},
 		mentionTable(inIssue(issue.id, all), all, day, clicked),
 		{ type: "context", text: "Open one to copy its ad into your newsletter." },

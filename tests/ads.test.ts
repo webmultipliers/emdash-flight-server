@@ -12,8 +12,9 @@ import { inspect } from "../src/flight/inspect.ts";
 import { type AdDid, adsDid, report } from "../src/flight/report.ts";
 import { linksOf, setLink } from "../src/flight/links.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
-import { load, loadOrder, remove, standing } from "../src/flight/store.ts";
-import { ACTOR, add, NOW, setUp } from "./helpers.ts";
+import { loadOrder } from "../src/flight/load.ts";
+import { remove, standing } from "../src/flight/store.ts";
+import { everything, ACTOR, add, NOW, setUp } from "./helpers.ts";
 
 const ORIGIN = "https://shop.example";
 const VISIT = { keys: [], device: "phone", sizes: ["320x50", "300x250"] };
@@ -106,7 +107,7 @@ test("a decision answers with one of the ads, and one that shows stays", async (
 	await add(db, "flights", { more: "" }, id);
 	const after = first(await ask(0, [{ id: "top", token: drawn.token }]));
 	assert.deepEqual([after.keep, after.fields.desc], [false, "Managed hosting."]);
-	assert.equal((await load(db)).flights[0].turns, 1);
+	assert.equal((await everything(db)).flights[0].turns, 1);
 	await remove(db, "creatives", second, ACTOR, NOW);
 });
 
@@ -136,7 +137,7 @@ test("each ad's results are told apart, and add up to the flight's", async () =>
 		["Free migration.", 2, 2, 1],
 		["Managed hosting.", 2, 1, 0],
 	]);
-	const [whole] = (await load(db)).flights;
+	const [whole] = (await everything(db)).flights;
 	assert.deepEqual([whole.served, whole.seen, whole.clicks], [4, 3, 1]);
 	// Only what wasn't the day's first ad is written twice.
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM ad_totals").get()?.n, 1);
@@ -169,12 +170,12 @@ test("a save refuses ads that don't belong, and an ad in a flight keeps its spon
 test("a renewal, an order's own page and a tested request have every ad", async () => {
 	const { db, order, creative, second } = await two();
 	const { id } = await renew(db, order, { starts: "2027-02-01", free: false }, ACTOR, NOW);
-	const copy = (await load(db)).flights.find((one) => one.order_id === id);
+	const copy = (await everything(db)).flights.find((one) => one.order_id === id);
 	assert.deepEqual([copy?.creative_id, copy?.turns, copy?.more], [creative, 3, `${second}:1`]);
 	const its = await loadOrder(db, order);
 	assert.deepEqual(its.creatives.map((one) => one.id).sort(), [creative, second]);
 	assert.equal(standing(its.flights[0], its, NOW).state, "Live");
-	const tested = await inspect(db, await load(db), {}, NOW);
+	const tested = await inspect(db, await everything(db), {}, NOW);
 	assert.deepEqual(tested?.flights.find((one) => one.chance === 1)?.ads, [
 		{ creative, part: 0.75 },
 		{ creative: second, part: 0.25 },

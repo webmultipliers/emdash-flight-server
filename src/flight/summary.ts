@@ -8,7 +8,8 @@ import { deals } from "./deals.ts";
 import { fromUnits, owing, PAYMENTS } from "./orders.ts";
 import { ready } from "./schema.ts";
 import { LETTERS } from "./sending.ts";
-import { load, type Records, standing } from "./store.ts";
+import { load } from "./load.ts";
+import { type Records, standing } from "./store.ts";
 import { addDays, dayIn, hourIn } from "./time.ts";
 
 /** When it is sent, where the first site is. */
@@ -77,7 +78,7 @@ export async function summarize(db: D1Database, now: number): Promise<void> {
 	if (!zone || hourIn(now, zone) !== HOUR) return;
 	const today = dayIn(now, zone);
 	if (new Date(`${today}T00:00:00Z`).getUTCDay() !== MONDAY) return;
-	const alert = summary(await load(db), today, now);
+	const alert = summary(await load(db, { now, current: true, owed: true }), today, now);
 	if (!alert) return;
 	await db.batch([
 		db

@@ -3,12 +3,12 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { leftOut } from "../report.ts";
-import { cutOff, MOST, type Records, RUNNING } from "../store.ts";
+import { LATELY, type Lately, type Records, RUNNING } from "../store.ts";
 import { AUTOMATIC, isNewer, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
 import { arrived, type Guide, guide, guiding } from "./guide.ts";
 import { unread } from "./letters.ts";
-import { clash, go, named, OPEN, open, type Stood, table, total } from "./shared.ts";
+import { clash, go, named, OPEN, open, type Stood, table } from "./shared.ts";
 import { flightTable } from "./tables.ts";
 
 const ENDS_SOON = 14;
@@ -57,11 +57,20 @@ export function updated([is, was]: Ran[], now: number): Block[] {
 }
 
 /** What is live, what needs attention and what ends soon. */
-export function overview(all: Records, stood: Stood[], today: string, now: number, server: string, seen: Guide, given: Record<string, string>): Block[] {
+export function overview(
+	all: Records,
+	stood: Stood[],
+	today: string,
+	now: number,
+	server: string,
+	seen: Guide,
+	given: Record<string, string>,
+	did: Map<number, Lately> = new Map(),
+): Block[] {
 	const heading: Block = { type: "header", text: "Overview" };
 	const first = guiding(all) ? guide(all, stood, server, seen, given) : arrived(all);
 	// Until something is booked, the rest would only be empty lists.
-	if (all.flights.length === 0 && all.requests.length === 0) return [heading, ...first, ...(all.placements.length > 0 ? [booking(all, today)] : [])];
+	if (all.has.flights === 0 && all.has.requests === 0) return [heading, ...first, ...(all.placements.length > 0 ? [booking(all, today)] : [])];
 	const soon = new Date(Date.parse(`${today}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
 	const live = stood.filter((one) => RUNNING.includes(one.state));
 	const attention = stood.filter((one) => one.state === "Not running");
@@ -79,8 +88,8 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 				]
 			: [];
 	});
-	const sums = total(stood);
-	const cut = cutOff(all);
+	const sums = { served: 0, seen: 0, clicks: 0 };
+	for (const one of did.values()) for (const name of ["served", "seen", "clicks"] as const) sums[name] += one[name];
 	const over = all.refused.find((one) => one.reason === "ceiling");
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	const mail = unread(all).length;
@@ -111,21 +120,11 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 				{ label: "Live now", value: live.length },
 				{ label: "Need attention", value: attention.length },
 				{ label: `End within ${ENDS_SOON} days`, value: ending.length },
-				{ label: "Served, all time", value: sums.served },
+				{ label: `Served, last ${LATELY} days`, value: sums.served },
 				{ label: "Seen", value: sums.seen },
 				{ label: "Clicks", value: sums.clicks },
 			],
 		},
-		...(cut.length > 0
-			? [
-					{
-						type: "banner",
-						variant: "alert",
-						title: "Some records can’t be reached",
-						description: `Flight reads at most ${MOST.toLocaleString("en-US")} of each kind, and there are that many ${cut.join(" and ")} or more. Ads keep running, but the ones past that can’t be opened, changed or booked.`,
-					} as Block,
-				]
-			: []),
 		...(over
 			? [
 					{

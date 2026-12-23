@@ -9,8 +9,7 @@ import { JSDOM } from "jsdom";
 import { smaller } from "../scripts/smaller.mjs";
 
 import { approvePick, openPick, PICK_MINUTES, pick, pickOf } from "../src/flight/pick.ts";
-import { load } from "../src/flight/store.ts";
-import { ACTOR, add, NOW, setUp } from "./helpers.ts";
+import { everything, ACTOR, add, NOW, setUp } from "./helpers.ts";
 import { env } from "./platform.ts";
 
 const { createPlugin } = await import("../src/flight/plugin.ts");
@@ -25,13 +24,13 @@ test("a link proposes a spot, and only approving it moves the ad", async () => {
 	assert.deepEqual(await send(), { ok: true, name: "Top" });
 	assert.equal((await pickOf(db, placement, NOW))?.selector, "");
 	assert.deepEqual(await send(SPOT), { ok: true, name: "Top" });
-	assert.equal((await load(db)).placements[0].selector, "");
+	assert.equal((await everything(db)).placements[0].selector, "");
 
 	// Another click after the administrator looked isn't what they approved.
 	await send({ ...SPOT, selector: "h1" });
 	await assert.rejects(approvePick(db, placement, "afterend article h2", ACTOR, NOW), /Another spot/);
 	await approvePick(db, placement, "afterend h1", ACTOR, NOW);
-	const [kept] = (await load(db)).placements;
+	const [kept] = (await everything(db)).placements;
 	assert.deepEqual([kept.selector, kept.position], ["h1", "afterend"]);
 	// The link is used up.
 	assert.equal(await send(SPOT), null);
@@ -66,7 +65,8 @@ test("the admin makes the link for the placement's own site, shows the spot, and
 	const route = createPlugin().routes?.admin as unknown as {
 		handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string; message: string } }>;
 	};
-	const send = (input: object) => route.handler({ input, user: { email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+	const send = (input: object) =>
+		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
 	const make = (page: string) => send({ type: "form_submit", action_id: `pick:${placement}`, values: { page } });
 
 	assert.equal((await make("https://elsewhere.example/")).toast?.type, "error");
@@ -77,7 +77,7 @@ test("the admin makes the link for the placement's own site, shows the spot, and
 	assert.match(shown, /After it: article h2\. It was clicked on the page \/blog\/one/);
 	const used = await send({ type: "block_action", action_id: "pick-use", value: { id: placement, seen: "afterend article h2" } });
 	assert.equal(used.toast?.type, "success");
-	assert.equal((await load(db)).placements[0].selector, "article h2");
+	assert.equal((await everything(db)).placements[0].selector, "article h2");
 });
 
 const PAGE = `<header id="top"><a href="/">Shop</a></header>
@@ -171,6 +171,6 @@ test("a paragraph of an article can stand for the same one in every article", as
 	const token = await openPick(db, placement, NOW);
 	assert.ok(await pick(db, { ...sent[1], token }, HOME, NOW));
 	await approvePick(db, placement, "paragraph:2 div.entry", ACTOR, NOW);
-	assert.equal((await load(db)).placements[0].position, "paragraph:2");
+	assert.equal((await everything(db)).placements[0].position, "paragraph:2");
 	await assert.rejects(add(db, "placements", { position: "paragraph:0" }, placement), /Choose where/);
 });

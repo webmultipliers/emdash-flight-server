@@ -10,9 +10,8 @@ import { test } from "node:test";
 
 import { describe, install, isAutomatic, notesBetween, prepare, propose, ripe, waitsFor } from "../scripts/update.mjs";
 import { screen } from "../src/flight/screens.ts";
-import { load } from "../src/flight/store.ts";
 import { checkForUpdate, isNewer, momentBefore, newerVersion, noteVersion, UPSTREAM, VERSION, versionsRun } from "../src/flight/updates.ts";
-import { d1, NOW } from "./helpers.ts";
+import { everything, d1, NOW } from "./helpers.ts";
 
 test("versions compare as numbers, and only finished ones", () => {
 	assert.ok(isNewer("0.10.0", "0.9.9"));
@@ -45,7 +44,7 @@ test("the Overview says when there is a newer version", async () => {
 
 	const draw = (newer?: string) =>
 		JSON.stringify(screen({ view: "overview" }, all, { changes: [], days: [], images: [], newer }, "https://flight.example", NOW));
-	const all = await load(db);
+	const all = await everything(db);
 	assert.match(draw("99.1.0"), /Version 99\.1\.0 is available/);
 	assert.doesNotMatch(draw(), /is available/);
 
@@ -77,7 +76,7 @@ test("the server remembers when a version first ran, and says how to go back", a
 	);
 	assert.equal(Date.parse(momentBefore(ran[0])) / 1000, NOW - 360);
 
-	const all = await load(db);
+	const all = await everything(db);
 	const draw = (view: "overview" | "backup", now = NOW, list = ran) =>
 		JSON.stringify(screen({ view }, all, { changes: [], days: [], images: [], ran: list }, "https://flight.example", now));
 	assert.match(draw("overview"), /updated to 0\.3\.0[\s\S]*ran 0\.2\.0 before/);

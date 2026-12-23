@@ -7,9 +7,9 @@ import { decide } from "../src/flight/decide.ts";
 import { daysOn, spentBy } from "../src/flight/engine.ts";
 import { opens, readHours, timesOf } from "../src/flight/pages.ts";
 import { held, taken } from "../src/flight/availability.ts";
-import { load, standing } from "../src/flight/store.ts";
+import { standing } from "../src/flight/store.ts";
 import { weekHourIn } from "../src/flight/time.ts";
-import { add, NOW, setUp } from "./helpers.ts";
+import { everything, add, NOW, setUp } from "./helpers.ts";
 
 test("hours are read as they are typed, and the whole day is no limit", () => {
 	assert.deepEqual(["9-17", " 09 – 17 ", "22-2", "0-24", ""].map(readHours), ["9-17", "9-17", "22-2", "", ""]);
@@ -50,7 +50,7 @@ test("a flight shows only in its hours, and its state says so", async () => {
 	assert.ok((await shows())?.token);
 
 	await add(db, "flights", { weekdays: ["sun", "mon"], hours: "9-13" }, flight);
-	const saved = (await load(db)).flights[0];
+	const saved = (await everything(db)).flights[0];
 	assert.deepEqual([saved.weekdays, saved.hours], ["mon,sun", "9-13"]);
 	const token = (await shows())?.token as string;
 	assert.ok(token);
@@ -68,14 +68,14 @@ test("a flight shows only in its hours, and its state says so", async () => {
 
 	// Days that never come are a problem.
 	await add(db, "flights", { starts: "2027-01-10", ends: "2027-01-12" }, flight);
-	const all = await load(db);
+	const all = await everything(db);
 	assert.match(standing(all.flights[0], all, NOW).problems.join(), /None of its days/);
 });
 
 test("two sponsors can each have all of the voice at other hours", async () => {
 	const { db, flight } = await setUp();
 	await add(db, "flights", { tier: "paid", voice: 100, hours: "9-17" }, flight);
-	const all = await load(db);
+	const all = await everything(db);
 	const bookings = held(all, "2027-01-10");
 	const want = { sponsor: 99, placement: all.placements[0].id, tier: "paid", voice: 100, pages: [], except: [], devices: [] };
 	const clash = (hours?: string) => taken({ ...want, ...(hours && { times: { weekdays: "", hours } }) }, bookings).length > 0;

@@ -1,6 +1,6 @@
 /**
  * The admin opens on Flight, not on EmDash's content dashboard, and each
- * person's menu starts with Flight.
+ * person's menu leaves out what an ad server has no use for.
  *
  * An app that connects is offered Flight's tools, not the whole server.
  *
@@ -24,27 +24,14 @@ import type { FlightEnv } from "./flight/router.ts";
 import { EXPORT, RESTORE } from "./flight/screens/backup.ts";
 import { IMPORT } from "./flight/screens/import.ts";
 import { HTML_PAGE } from "./flight/screens/records.ts";
-import { PAGES } from "./flight/screens.ts";
 import { load } from "./flight/load.ts";
 import { permit, type Person, whoIs } from "./flight/staff.ts";
 import { type Creative, Problem, save } from "./flight/store.ts";
 import { dayIn } from "./flight/time.ts";
 import { VERSION } from "./flight/updates.ts";
+import { menuFor } from "./menu.ts";
 
 const ADMIN = "/_emdash/admin";
-/** What only an administrator can open. */
-const THEIRS = ["/plugins/flight/staff", "/plugins/flight/backup", "/plugins/flight/connections", "/plugins/flight/claude"];
-
-/** The menu each person starts with. They can change their own under Settings, Sidebars. */
-const MENU = {
-	version: 1,
-	nav: {
-		order: ["/", ...PAGES.map(({ view }) => `/plugins/flight/${view}`)],
-		hidden: ["/content-types", "/taxonomies/category", "/taxonomies/tag", "/byline-schema", "/plugins-manager", "/plugins/registry"],
-	},
-	editor: { order: [], hidden: [] },
-};
-
 /** Where an app such as Claude reads what it can ask for when it connects. EmDash offers everything, administering the server included. */
 const OFFERS = ["/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server/_emdash"];
 
@@ -315,12 +302,8 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 	}
 
 	try {
-		if (user.data?.adminLayout === undefined)
-			await new UserRepository(emdash.db).setDataKey(
-				user.id,
-				"adminLayout",
-				user.role >= ADMINISTRATOR ? MENU : { ...MENU, nav: { ...MENU.nav, hidden: [...MENU.nav.hidden, ...THEIRS] } },
-			);
+		const menu = menuFor(user);
+		if (menu) await new UserRepository(emdash.db).setDataKey(user.id, "adminLayout", menu);
 	} catch (error) {
 		// The admin still works. The next visit tries again.
 		console.error("Setting up the menu failed", error);

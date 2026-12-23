@@ -26,7 +26,7 @@ import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, readAsked, report } from "./report.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
-import { PAGES, type Place, screen, type View } from "./screens.ts";
+import { adminPages, PAGES, type Place, screen, type View } from "./screens.ts";
 import { type Guide, guided, guiding, testable } from "./screens/guide.ts";
 import { onSites } from "./sites.ts";
 import { canSee, fitting, jobLog, people, permit, reaches, setJob, whoIs } from "./staff.ts";
@@ -438,7 +438,7 @@ export function createPlugin() {
 		id: "flight",
 		version: VERSION,
 		capabilities: ["email:send"],
-		admin: { pages: PAGES.map(({ view, label, icon }) => ({ path: `/${view}`, label, icon })), widgets: [{ id: "overview", title: "Flight", size: "full" }] },
+		admin: { pages: adminPages(), widgets: [{ id: "overview", title: "Flight", size: "full" }] },
 		mcp: {
 			tools: Object.fromEntries(
 				Object.entries(TOOLS).map(([name, { description, input, destructive }]) => [name, { description, input, destructive, route: `tools/${name}` }]),

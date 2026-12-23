@@ -60,12 +60,12 @@ When the Overview says "Your ad is showing on" your website, everything works. I
 ## 5. Sell a first package
 
 1. Open **Packages** and add one: what sponsors get, for how many days, and its price. Sponsors can send a picture with their ad, unless you turn off **Let sponsors send a picture**.
-2. Open **Sites**, then your website. Turn on **Page for sponsors** and save. The page's address is on the same screen. Link to it from your website. To make it look like yours, choose a **Logo** there and a **Color** for the buttons.
+2. Open **Inventory**, **Sites**, then your website. Turn on **Page for sponsors** and save. The page's address is on the same screen. Link to it from your website. To make it look like yours, choose a **Logo** there and a **Color** for the buttons.
 3. A sponsor picks a package, writes the ad and sends it. They need no account.
 
 ![The page for sponsors, with a package, its price and the form](start/sponsor-page.png)
 
-4. It waits under **Requests**. Read it, then press **Make it a draft booking**.
+4. It waits under **Sales**, **Requests**. Read it, then press **Make it a draft booking**.
 5. Agree on payment with the sponsor yourself: the server takes no money. If you use a service such as Stripe or PayPal, paste its link into the order's **Payment link**, and the sponsor finds it on their private page. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page. For a sponsor you book by hand, copy the **Results link** from the order's screen and send it to them.
 6. To have sponsors emailed about all this, [set up emails](../README.md#emails), then choose **Emails to sponsors** on your website's screen under **Sites**. You can read each one before it goes.
 

@@ -3,7 +3,7 @@
  * the change log. It is a D1 database of its own (binding FLIGHT_DB), apart
  * from EmDash's.
  *
- * Migrations only add. A step already released is never edited, so the
+ * Migrations only add, but for an index that another one replaces. A step already released is never edited, so the
  * previous version still runs after a rollback. Two Workers can start at the
  * same moment: start() lets the second one use what the first one did.
  *
@@ -205,6 +205,15 @@ export const MIGRATIONS: string[][] = [
 	],
 	// Emails to the administrators that wait to be sent (alerts.ts). A sent one is deleted.
 	["CREATE TABLE IF NOT EXISTS alerts (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, next INTEGER NOT NULL, tries INTEGER NOT NULL DEFAULT 0, subject TEXT NOT NULL, text TEXT NOT NULL, error TEXT NOT NULL DEFAULT '')"],
+	// Cloudflare bills the rows a query looks at and writes, indexes included.
+	// A used token's key now starts with its time (count.ts), so it needs no
+	// second index. Ended flights are skipped, and a record's changes found.
+	[
+		"DROP INDEX IF EXISTS used_tokens_issued",
+		"CREATE INDEX IF NOT EXISTS flights_running ON flights (placement_id, ends)",
+		"DROP INDEX IF EXISTS flights_placement",
+		"CREATE INDEX IF NOT EXISTS changes_record ON changes (record, record_id)",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

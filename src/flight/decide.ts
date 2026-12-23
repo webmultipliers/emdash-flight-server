@@ -76,7 +76,8 @@ interface FlightRow extends Ad, Delivery {
  * The flights in some placements whose order lets them run. A flight runs
  * only on days inside both its own dates and its order's, and only when its
  * order and its creative belong to the same sponsor. standing() in store.ts
- * says the same in words: change both.
+ * says the same in words: change both. The first value is a day: flights that
+ * ended before it aren't read, so old ones cost nothing.
  */
 const FLIGHTS = (count: number) => `
 	SELECT f.id, o.id AS "order", p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.share, f.pages, f.except_pages, f.devices, f.goal,
@@ -87,7 +88,9 @@ const FLIGHTS = (count: number) => `
 		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
 		c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.img_width, c.img_height, c.alt, c.icon
 	FROM placements p
-	JOIN flights f ON f.placement_id = p.id AND f.enabled = 1
+	JOIN flights f ON f.enabled = 1 AND f.id IN (
+		SELECT id FROM flights WHERE placement_id = p.id AND ends = ''
+		UNION ALL SELECT id FROM flights WHERE placement_id = p.id AND ends <> '' AND ends >= ?)
 	JOIN orders o ON o.id = f.order_id AND o.status = 'authorized'
 	JOIN creatives c ON c.id = f.creative_id AND c.sponsor_id = o.sponsor_id
 	WHERE p.site_id = (SELECT id FROM sites WHERE key = ?) AND p.enabled = 1
@@ -109,9 +112,9 @@ function candidates(rows: FlightRow[], today: string) {
 	}));
 }
 
-/** The flights that one placement's request is matched against. */
+/** The flights that one placement's request is matched against, with the ended ones, to say so. */
 export async function booked(db: D1Database, site: string, placement: string, today: string) {
-	const { results } = await db.prepare(FLIGHTS(1)).bind(site, placement).all<FlightRow>();
+	const { results } = await db.prepare(FLIGHTS(1)).bind("", site, placement).all<FlightRow>();
 	return candidates(results, today);
 }
 
@@ -127,7 +130,8 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 	const names = [...new Set(asked.placements.map((one) => one.id))];
 	const [sites, flights, placements] = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(asked.site),
-		db.prepare(FLIGHTS(names.length)).bind(asked.site, ...names),
+		// The site's time zone isn't known yet. Yesterday in UTC is never later than today anywhere.
+		db.prepare(FLIGHTS(names.length)).bind(dayIn(now - 86400, "UTC"), asked.site, ...names),
 		db.prepare(`SELECT id, key FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) AND key IN (${names.map(() => "?").join(", ")})`).bind(asked.site, ...names),
 	]);
 	const row = (sites.results as SiteRow[])[0];

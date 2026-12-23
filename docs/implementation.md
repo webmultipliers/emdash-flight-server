@@ -187,4 +187,4 @@ POST /v1/count
 
 Send every event so far each time. Repeats count once, and the answer is always `{ "ok": true }`, so it says nothing about whether something counted.
 
-Send `served` once the ad is really drawn, within five minutes of the answer. A `seen` or `click` less than a second after it isn't counted; send it again later if it still holds. Everything counts on the day of the answer, in the site's time zone, so an ad served before midnight and clicked after it is one day's.
+Send `served` once the ad is really drawn, within five minutes of the answer. Each request counts toward your Cloudflare plan, so the script waits up to 30 seconds to send it together with `seen`, and sends it at once when the page or the ad goes. A `seen` or `click` less than a second after it isn't counted; send it again later if it still holds. Everything counts on the day of the answer, in the site's time zone, so an ad served before midnight and clicked after it is one day's.

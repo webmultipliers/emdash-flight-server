@@ -1117,8 +1117,14 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 	await ready(db);
 	const sponsor = await db.prepare("SELECT * FROM sponsors WHERE id = ?").bind(id).first<Sponsor>();
 	if (!sponsor) throw new Problem("That sponsor is gone.");
-	// Theirs are the ones that were booked, and any others from the same address.
-	const ids = JSON.stringify((await requestsOf(db, sponsor)).map((one) => one.id));
+	// Theirs are the ones that were booked, and any others from the same address. An agency's can be booked for another sponsor, who keeps it.
+	const { results: theirs } = await db
+		.prepare(
+			"SELECT id FROM sponsor_requests WHERE id IN (SELECT value FROM json_each(?1)) AND NOT EXISTS (SELECT 1 FROM orders WHERE id = sponsor_requests.order_id AND sponsor_id <> ?2)",
+		)
+		.bind(JSON.stringify((await requestsOf(db, sponsor)).map((one) => one.id)), id)
+		.all<{ id: number }>();
+	const ids = JSON.stringify(theirs.map((one) => one.id));
 	await db.batch([
 		db
 			.prepare(

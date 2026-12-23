@@ -3,11 +3,10 @@ import { test } from "node:test";
 
 import { history, load, standing } from "../src/flight/store.ts";
 import { run, TOOLS } from "../src/flight/tools.ts";
-import { add, d1, NOW, setUp } from "./helpers.ts";
+import { NOW, setUp } from "./helpers.ts";
 
 /** A tool as Claude calls it, and what it answers. */
 function caller(db: D1Database) {
-	// biome-ignore lint/suspicious/noExplicitAny: an answer is read as the JSON it is.
 	return async (name: string, input: object = {}): Promise<any> => JSON.parse(JSON.stringify(await run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input)));
 }
 

@@ -9,6 +9,7 @@ import { defineMiddleware } from "astro:middleware";
 import { env } from "cloudflare:workers";
 import { UserRepository } from "emdash";
 
+import { ADMINISTRATOR } from "./flight/alerts.ts";
 import { csv, readAsked, report } from "./flight/report.ts";
 import type { FlightEnv } from "./flight/router.ts";
 import { PAGES } from "./flight/screens.ts";
@@ -16,12 +17,11 @@ import { load } from "./flight/store.ts";
 import { dayIn } from "./flight/time.ts";
 
 const ADMIN = "/_emdash/admin";
-const ADMINISTRATOR = 50;
 
 /** The menu each person starts with. They can change their own under Settings, Sidebars. */
 const MENU = {
 	version: 1,
-	nav: { order: ["/", ...PAGES.map(({ view }) => `/plugins/flight/${view}`)], hidden: ["/content-types", "/byline-schema", "/plugins-manager", "/plugins/registry"] },
+	nav: { order: ["/", ...PAGES.map(({ view }) => `/plugins/flight/${view}`)], hidden: ["/content-types", "/taxonomies/category", "/taxonomies/tag", "/byline-schema", "/plugins-manager", "/plugins/registry"] },
 	editor: { order: [], hidden: [] },
 };
 

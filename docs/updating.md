@@ -28,6 +28,19 @@ pnpm run update
 
 This makes a branch with the newest version and your changes, and leaves the rest to you. It needs Git 2.40 or later. It also brings changes to the workflows, which GitHub doesn't let a workflow do.
 
+### Updating to 0.8.1 with changes of your own
+
+Version 0.8.1 laid out nearly every code file again. If you changed any of them, lay out your copy the same way before you update, so that only your own changes are left to compare. In your copy:
+
+```bash
+curl -O https://raw.githubusercontent.com/webmultipliers/freewp-flight-emdash/v0.8.1/biome.json
+pnpm dlx @biomejs/biome@2.6.11 format --write .
+git add -A && git commit -m "Lay out the code as 0.8.1 does"
+pnpm run update
+```
+
+`src/flight/screens.ts` was also split into the files in `src/flight/screens/`, so move changes you made in it by hand.
+
 ## Going back
 
 An update never removes stored data, so the version before it still runs.

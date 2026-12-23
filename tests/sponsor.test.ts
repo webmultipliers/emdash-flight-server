@@ -246,7 +246,6 @@ test("the operator sees a request, and Claude reads and answers it", async () =>
 	const one = await draw("requests", 1);
 	assert.ok(one.includes(path) && one.includes("already have a sponsor with this name") && one.includes("ada@contoso.example"));
 
-	// biome-ignore lint/suspicious/noExplicitAny: an answer is read as the JSON it is.
 	const call = async (name: string, input: object = {}): Promise<any> => run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
 	const { requests, note } = await call("requests");
 	assert.deepEqual([requests[0].sponsored, requests[0].amount, "key" in requests[0]], ["Northwind", "300.00", false]);

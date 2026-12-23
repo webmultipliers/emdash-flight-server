@@ -16,12 +16,10 @@ import { onSites } from "./sites.ts";
 import { type Actor, book, days, history, load, ONE, Outdated, Problem, remove, save, setPaused, setPreview, type Table, type Values } from "./store.ts";
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
-import { newerVersion } from "./updates.ts";
-
-const VERSION = "0.4.0";
+import { newerVersion, VERSION } from "./updates.ts";
 
 const isView = (value: unknown): value is View => PAGES.some((page) => page.view === value);
-const isTable = (value: unknown): value is Table => typeof value === "string" && value in ONE;
+const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
 
 /** A place named by a button, or by the page's address. The dashboard's widget is the overview. */
 function toPlace(value: unknown): Place {

@@ -114,6 +114,8 @@
 	}
 	const previewing = previewToken();
 	let previewed;
+	/** Whether the console was told that the server refused this page. */
+	let refused = false;
 
 	/** What a preview link shows: the same creative in every placement. A link that has ended shows nothing. */
 	async function preview( elements ) {
@@ -149,6 +151,10 @@
 				} ),
 			} );
 			const answer = await response.json();
+			if ( answer.ok !== true && ! refused ) {
+				refused = true;
+				console.warn( `Flight: the ad server refused this page, so it shows no ads. Check that ${ window.location.host } is one of the site’s domains there, and that the site is on.` );
+			}
 			return answer.ok === true && answer.placements.length === elements.length ? answer : null;
 		} catch {
 			return null;

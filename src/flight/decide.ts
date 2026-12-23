@@ -51,7 +51,7 @@ export function read(body: unknown): Question | null {
 		if (typeof id !== "string" || !KEY.test(id) || typeof token !== "string" || !Array.isArray(sizes)) return null;
 		asked.push({ id, token, keys: own === undefined ? page : readKeys(own), sizes: sizes.slice(0, MOST_SIZES).filter((size): size is string => typeof size === "string") });
 	}
-	return { site, placements: asked, device: typeof device === "string" && device in DEVICES ? device : "", shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN) };
+	return { site, placements: asked, device: typeof device === "string" && Object.hasOwn(DEVICES, device) ? device : "", shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN) };
 }
 
 interface FlightRow extends Ad, Delivery {

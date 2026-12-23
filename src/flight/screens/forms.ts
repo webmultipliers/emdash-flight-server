@@ -1,0 +1,190 @@
+/** The form of each kind of record, and the one that books everything at once. */
+
+import type { Block, FormField } from "@emdash-cms/blocks/server";
+
+import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
+import { TIERS } from "../engine.ts";
+import type { Image } from "../library.ts";
+import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
+import { DEVICES, type Page, parts, writePages } from "../pages.ts";
+import type { Flight, Order, Package, Records, Table } from "../store.ts";
+import { named, options, pageNames, } from "./shared.ts";
+
+/** The fields of a record's form, filled in from the record or from what a new one was given. */
+export function fields(view: Table, all: Records, id: number | "new", given: Record<string, string>, today: string, images: Image[]): FormField[] {
+	const name = named(all);
+	const record = id === "new" ? undefined : (all[view] as { id: number }[]).find((one) => one.id === id);
+	// What was typed into a form that couldn't be saved comes back over the record.
+	const old = { ...record, ...given } as Record<string, unknown>;
+	const value = (field: string, or = "") => (old[field] === undefined || old[field] === null ? or : String(old[field]));
+	const input = (field: string, label: string, more: { placeholder?: string; multiline?: boolean; or?: string } = {}): FormField => {
+		const { or, ...rest } = more;
+		return { type: "text_input", action_id: field, label, initial_value: value(field, or), ...rest };
+	};
+	const select = (field: string, label: string, choices: { value: string; label: string }[], or = choices[0]?.value ?? ""): FormField => ({ type: "select", action_id: field, label, options: choices, initial_value: value(field, or) });
+	const records = <T extends { id: number }>(field: string, label: string, list: T[], said: (one: T) => string) =>
+		select(field, label, list.map((one) => ({ value: String(one.id), label: said(one) })));
+	const date = (field: string, label: string, or = ""): FormField => ({ type: "date_input", action_id: field, label, initial_value: value(field, or) });
+	const toggle = (label: string, description: string, field = "enabled", or = "1"): FormField => ({ type: "toggle", action_id: field, label, description, initial_value: !["0", "false"].includes(value(field, or)) });
+	const amount = (label: string, placeholder: string): FormField => {
+		const kept = record as Order | Package | undefined;
+		return { type: "text_input", action_id: "amount", label, placeholder, initial_value: given.amount ?? (kept && kept.amount !== null ? fromUnits(kept.amount, kept.currency) : "") };
+	};
+
+	switch (view) {
+		case "sponsors":
+			return [input("name", "Name"), input("website", "Website", { placeholder: "https://" }), input("contact", "Contact", { placeholder: "Who to write to" })];
+		case "creatives": {
+			const image = { field: "format", eq: "image" };
+			const pictured = { field: "format", neq: "text" };
+			const worded = { field: "format", neq: "banner" };
+			const picture = (field: string, label: string, none: string, condition: FormField["condition"]): FormField => {
+				const chosen = value(field);
+				// One that was taken out of the library stays on the list, so saving never drops it.
+				const gone = chosen !== "" && !images.some((one) => one.key === chosen) ? [{ value: chosen, label: "No longer in the media library" }] : [];
+				return { ...select(field, label, [{ value: "", label: none }, ...gone, ...images.map((one) => ({ value: one.key, label: one.name }))]), condition };
+			};
+			return [
+				select("format", "Kind", options(FORMATS)),
+				records("sponsor_id", "Sponsor", all.sponsors, (one) => one.name),
+				input("name", "Name, for your own lists", { placeholder: "Spring sale, leaderboard" }),
+				input("sponsored", `Sponsor name, as readers see it (${LIMITS.sponsored} characters). A banner doesn’t show it, but sends it to your analytics`),
+				{ ...input("title", `Headline (${LIMITS.title} characters)`), condition: image },
+				{ ...input("desc", `Message (${LIMITS.desc} characters, optional on an image ad)`, { multiline: true }), condition: worded },
+				{ ...input("ctatext", `Link text (${LIMITS.ctatext} characters)`), condition: worded },
+				input("url", "Link", { placeholder: "https://" }),
+				picture("img", "Image: 1200 by 628 for an image ad, or a banner at its own size or twice that", "No image yet", pictured),
+				{ ...input("alt", "What the image shows, for people who can’t see it"), condition: pictured },
+				picture("icon", "Sponsor’s icon, square (optional)", "No icon", image),
+			];
+		}
+		case "orders":
+			return [
+				records("sponsor_id", "Sponsor", all.sponsors, (one) => one.name),
+				input("name", "Name, for your own lists", { placeholder: "Spring campaign" }),
+				select("kind", "Kind", options(KINDS)),
+				select("status", "Status: only an Authorized order runs", options(STATUSES), "draft"),
+				date("starts", "First day", today),
+				date("ends", "Last day (leave empty for no end)"),
+				amount("Amount", "750.00"),
+				input("currency", "Currency", { or: "USD" }),
+				select("payment", "Payment: for your records, it never stops a flight", options(PAYMENTS)),
+				date("due", "Payment due"),
+				input("reference", "Reference, such as an invoice number"),
+			];
+		case "flights": {
+			const sponsored = <T extends { sponsor_id: number }>(one: T, said: string) => `${name.sponsor(one.sponsor_id)}: ${said}`;
+			const order = all.orders.find((one) => one.id === Number(given.order_id));
+			// A flight added from an order starts with that sponsor's own creatives and dates.
+			const creatives = order ? all.creatives.filter((one) => one.sponsor_id === order.sponsor_id) : all.creatives;
+			return [
+				records("order_id", "Order", all.orders, (one) => sponsored(one, name.order(one))),
+				records("creative_id", "Creative, from the same sponsor", creatives, (one) => sponsored(one, name.creative(one))),
+				records("placement_id", "Placement", all.placements, name.placement),
+				select("tier", "Tier: a House ad shows when no sponsor splits the traffic", TIERS.filter((one) => one !== "exclusive" || value("tier") === one).map((one) => ({ value: one, label: TIER_NAMES[one] })), order?.kind === "house" ? "house" : "paid"),
+				{ type: "number_input", action_id: "voice", label: "Share of voice, in percent of the views there are (0 splits what is left with others)", min: 0, max: 100, initial_value: Number(value("voice", "0")) },
+				{ type: "number_input", action_id: "share", label: "Weight, against others that split what is left", min: 1, max: 100, initial_value: Number(value("share", "1")) },
+				{ type: "number_input", action_id: "goal", label: "Goal, in times served, spread over its days (0 is no goal: it runs to its last day)", min: 0, initial_value: Number(value("goal", "0")) },
+				date("starts", "First day", order?.starts ?? today),
+				date("ends", "Last day (leave empty for no end)", order?.ends ?? ""),
+				toggle("On", "Turn it off to stop this one flight. To stop them all, pause the order."),
+				// A flight there already has them in a form of their own, below this one.
+				...(record ? [] : ruleFields(all, given)),
+			];
+		}
+		case "placements": {
+			const sizes = parts(value("sizes"));
+			return [
+				...(record ? [] : [records("site_id", "Site", all.sites, (one) => one.name)]),
+				input("name", "Name", { placeholder: "Article sidebar" }),
+				...(record ? [] : [input("key", "Key, for the page’s code (left empty, it comes from the name; it can’t be changed later)", { placeholder: "article-sidebar" })]),
+				input("selector", "Element it goes next to, as a CSS selector (leave empty to mark the spot by hand)", { placeholder: "article h2" }),
+				select("position", "Where, next to that element", options({ afterend: "After it", beforebegin: "Before it", afterbegin: "Inside it, first", beforeend: "Inside it, last" }), "afterend"),
+				{ type: "checkbox", action_id: "formats", label: "Kinds of ad it takes", options: options(FORMATS), initial_value: parts(value("formats", DEFAULT_FORMATS.join(","))) },
+				{ type: "checkbox", action_id: "sizes", label: "Banner sizes: each page shows only those it has room for", options: options(SIZES), initial_value: sizes.filter((one) => one in SIZES) },
+				{ type: "text_input", action_id: "other_sizes", label: "Other banner sizes, separated by commas", placeholder: "600x120", initial_value: given.other_sizes ?? sizes.filter((one) => !(one in SIZES)).join(", ") },
+				toggle("On", "Off shows nothing here."),
+			];
+		}
+		case "packages": {
+			const names = pageNames(all);
+			const chosen = parts(value("pages"));
+			for (const key of chosen) if (!names.has(key)) names.set(key, `${key} (no longer on the site’s list)`);
+			const pages: FormField[] = [
+				{ type: "checkbox", action_id: "pages", label: "Pages it is for (none ticked is every page)", options: options(Object.fromEntries(names)), initial_value: chosen },
+				toggle("The sponsor picks one of these pages", "For selling pages one by one, such as one category for a month.", "choose", "0"),
+			];
+			return [
+				input("name", "Name, as sponsors see it", { placeholder: "Sidebar for a month" }),
+				input("about", "Description, as sponsors see it (optional)", { multiline: true }),
+				{ type: "checkbox", action_id: "placements", label: "Placements, all of one site. Sponsors see their names", options: all.placements.map((one) => ({ value: String(one.id), label: name.placement(one) })), initial_value: parts(value("placements")) },
+				...(names.size > 0 ? pages : []),
+				{ type: "number_input", action_id: "voice", label: "Share of voice, in percent of the views there are (0 splits what is left with others)", min: 0, max: 100, initial_value: Number(value("voice", "0")) },
+				{ type: "number_input", action_id: "days", label: "Days it runs", min: 1, max: 366, initial_value: Number(value("days", "30")) },
+				amount("Price (leave empty to agree on one)", "750.00"),
+				input("currency", "Currency", { or: "USD" }),
+				toggle("On", "Off takes it off the page. Requests already sent stay as they are."),
+			];
+		}
+		case "sites": {
+			const site = record as Records["sites"][number] | undefined;
+			return [
+				input("name", "Name", { placeholder: "Example Magazine" }),
+				...(record ? [] : [input("key", "Key, for its script’s address (left empty, it comes from the name; it can’t be changed later)", { placeholder: "example-magazine" })]),
+				{ type: "text_input", action_id: "domains", label: "Domains, separated by commas. Each covers its www address too", placeholder: "example.com", initial_value: given.domains ?? site?.domains.join(", ") ?? "" },
+				input("time_zone", "Time zone, such as Europe/Paris", { or: all.sites[0]?.time_zone ?? "UTC" }),
+				input("label", "Label over every message", { or: "Sponsored" }),
+				{ type: "text_input", action_id: "pages", label: "Pages and targeting its flights can be for, one on a line: an address (/blog/* is the whole blog) or a key and a value (topic:cooking), then a name", placeholder: "/blog/* Blog", multiline: true, initial_value: given.pages ?? writePages((site?.pages ?? []) as Page[]) },
+				toggle("On", "Off shows nothing on the whole site."),
+				toggle("Page for sponsors", "Anyone with its address can see this site’s packages and send you a request. Nothing runs until you book and authorize it.", "selling", "0"),
+				input("pitch", "What that page says first, such as who reads the site and how to pay (optional)", { multiline: true }),
+			];
+		}
+	}
+}
+
+/** Which pages and devices a flight is for. A page that was chosen stays on the list after its site stops naming it. */
+export function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {
+	const names = pageNames(all);
+	const [pages, except, devices] = [flight.pages, flight.except_pages, flight.devices].map((stored) => parts(stored ?? ""));
+	for (const key of [...pages, ...except]) if (!names.has(key)) names.set(key, `${key} (no longer on the site’s list)`);
+	const choices = options(Object.fromEntries(names));
+	const lists: FormField[] = [
+		{ type: "checkbox", action_id: "pages", label: "Only on these pages: any of the addresses, and one value of each targeting key (none ticked is every page)", options: choices, initial_value: pages },
+		{ type: "checkbox", action_id: "except_pages", label: "Never on these pages", options: choices, initial_value: except },
+	];
+	return [
+		{ type: "checkbox", action_id: "devices", label: "Only on these devices (none ticked is every device)", options: options(DEVICES), initial_value: devices },
+		...(choices.length > 0 ? lists : []),
+	];
+}
+
+/** The booking form: a sponsor, its message, an order and its flights in one go. */
+export function booking(all: Records, today: string): Block {
+	const name = named(all);
+	return {
+		type: "accordion",
+		label: "Book it all in one form",
+		block_id: `booking-${all.version}`,
+		default_open: false,
+		blocks: [
+			{
+				type: "form",
+				block_id: `booking-form-${all.version}`,
+				fields: [
+					{ type: "text_input", action_id: "sponsored", label: `Sponsor (${LIMITS.sponsored} characters)` },
+					{ type: "text_input", action_id: "desc", label: `Message (${LIMITS.desc} characters)`, multiline: true },
+					{ type: "text_input", action_id: "ctatext", label: `Link text (${LIMITS.ctatext} characters)` },
+					{ type: "text_input", action_id: "url", label: "Link", placeholder: "https://" },
+					{ type: "checkbox", action_id: "placements", label: "Placements", options: all.placements.filter((one) => parts(one.formats).includes("text")).map((one) => ({ label: name.placement(one), value: String(one.id) })) },
+					{ type: "select", action_id: "kind", label: "Kind", options: options(KINDS), initial_value: "paid" },
+					{ type: "date_input", action_id: "starts", label: "First day", initial_value: today },
+					{ type: "date_input", action_id: "ends", label: "Last day (leave empty for no end)" },
+					{ type: "number_input", action_id: "voice", label: "Share of voice, in percent of the views there are (0 splits what is left with others)", min: 0, max: 100, initial_value: 0 },
+					{ type: "number_input", action_id: "share", label: "Weight, against others that split what is left", min: 1, max: 100, initial_value: 1 },
+				],
+				submit: { label: "Book", action_id: "book" },
+			},
+		],
+	};
+}

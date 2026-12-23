@@ -29,9 +29,12 @@ A few words you will meet:
 ## Before a pull request
 
 ```bash
+pnpm format
 pnpm test
 pnpm typecheck
 ```
+
+`pnpm format` lays out the code and points out mistakes. A pull request that skips it fails its checks.
 
 If you changed how ads are chosen or counted, run `pnpm proof` too, with `pnpm dev` running in another terminal.
 

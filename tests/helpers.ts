@@ -2,10 +2,19 @@
 
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
+import type { Fields } from "../src/flight/creative.ts";
 import { decide } from "../src/flight/decide.ts";
 import { load, save, standing, type Table, type Values } from "../src/flight/store.ts";
 
 export const NOW = Date.parse("2027-01-10T17:00:00Z") / 1000;
+/** What a placement answers, whichever of its shapes. */
+interface Shown {
+	keep: boolean;
+	token?: string;
+	format?: string;
+	fields?: Fields;
+}
+
 export const ACTOR = { name: "test@example.com", via: "screen" } as const;
 
 /** The part of D1 that Flight uses, over a SQLite database in memory. */
@@ -49,7 +58,7 @@ export async function setUp() {
 	const order = await add(db, "orders", orderValues);
 	const flightValues = { order_id: String(order), creative_id: String(creative), placement_id: String(placement), tier: "paid", share: 1, starts: "2027-01-01", ends: "" };
 	const flight = await add(db, "flights", flightValues);
-	const shows = async () => (await decide(db, { v: 1, site: "shop", placements: [{ id: "top" }] }, "https://shop.example", NOW))?.placements[0];
+	const shows = async () => (await decide(db, { v: 1, site: "shop", placements: [{ id: "top" }] }, "https://shop.example", NOW))?.placements[0] as Shown | undefined;
 	const state = async () => {
 		const all = await load(db);
 		return standing(all.flights.find((one) => one.id === flight)!, all, NOW);

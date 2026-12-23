@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { DatabaseSync, type SQLInputValue } from "node:sqlite";
+import { DatabaseSync, } from "node:sqlite";
 import { test } from "node:test";
 
 import { decide } from "../src/flight/decide.ts";
@@ -87,7 +87,7 @@ test("an image ad shows its picture, only where a placement takes one", async ()
 	await add(db, "creatives", { format: "image", desc: "" }, creative);
 	assert.deepEqual([(await state()).problems, await shows()], [["It has no headline.", "It has no image."], { keep: false }]);
 	await add(db, "creatives", { title: "Hosting that stays up", img: key, img_width: 800, img_height: 800, alt: "A server room" }, creative);
-	const answer = (await shows()) as { format: string; fields: Record<string, string> };
+	const answer = (await shows()) as unknown as { format: string; fields: Record<string, string> };
 	assert.deepEqual([answer.format, answer.fields.img, answer.fields.alt, Object.keys(answer.fields).some((name) => /width|sponsor_id|name$/.test(name))], ["image", key, "A server room", false]);
 	assert.match(shapeNote((await load(db)).creatives.find((one) => one.id === creative)!) ?? "", /800 by 800/);
 

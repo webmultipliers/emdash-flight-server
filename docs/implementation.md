@@ -113,7 +113,7 @@ A slot that takes only banners keeps its tallest banner's height until the answe
 
 If Test a request shows an ad and the page doesn't, check these:
 
-- **The domain.** The page's address has to be one of the site's domains. `example.com` covers `www.example.com` too, but no other subdomain. A port counts, so a local page needs `localhost:3000` on the list. A page on another domain gets no ads, and the script doesn't say why.
+- **The domain.** The page's address has to be one of the site's domains. `example.com` covers `www.example.com` too, but no other subdomain. A port counts, so a local page needs `localhost:3000` on the list. A page on another domain gets no ads, and the browser's console says that the server refused it.
 - **The script's age.** Browsers keep it for up to five minutes, so a new placement can take that long to appear.
 - **The size.** A banner needs a slot at least as wide as it is.
 - **An ad blocker.** Try a window without one.

@@ -31,7 +31,8 @@ const RETRY = 300;
 /** The most alerts one email holds. */
 const TOGETHER = 20;
 
-const ADMINISTRATOR = 50;
+/** EmDash's number for the role that runs the server. */
+export const ADMINISTRATOR = 50;
 
 /** Add an alert. Put it in the batch of what it is about, right after it: it is added only if that changed something. */
 export function alerting(db: D1Database, { subject, text }: Alert, now: number): D1PreparedStatement {

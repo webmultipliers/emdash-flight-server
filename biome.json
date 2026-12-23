@@ -1,0 +1,19 @@
+{
+	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+	"files": { "includes": ["src/**", "tests/**", "scripts/**", "*.ts", "*.mjs", "!emdash-env.d.ts", "!tests/fixtures"] },
+	"formatter": { "lineWidth": 160 },
+	"assist": { "enabled": false },
+	"linter": {
+		"rules": {
+			"complexity": { "useMathMinMax": "off" },
+			"style": { "noNonNullAssertion": "off", "useTemplate": "off" },
+			"suspicious": { "noExplicitAny": "off", "useIterableCallbackReturn": "off" },
+			"correctness": { "noUnusedImports": "error", "noUnusedVariables": "error" }
+		}
+	},
+	"overrides": [
+		{ "includes": ["**/*.astro"], "linter": { "rules": { "correctness": { "noUnusedImports": "off", "noUnusedVariables": "off" } } } },
+		{ "includes": ["tests/**"], "linter": { "rules": { "correctness": { "noUnsafeOptionalChaining": "off" } } } }
+	]
+}

@@ -12,10 +12,10 @@
 	const STYLE = `
 		:host { all: initial; display: block; height: 16rem; }
 		.bar { position: fixed; inset: auto 0 0; z-index: 2147483647; box-sizing: border-box; max-height: 60vh; overflow: auto; padding: 1rem; background: #14213d; color: #fff; font: 1rem/1.5 system-ui, sans-serif; box-shadow: 0 -0.25rem 1rem #0006; }
-		.bar > * { max-width: 44rem; margin: 0 auto 0.75rem; }
+		.bar > * { display: block; max-width: 44rem; margin: 0 auto 0.75rem; }
 		.bar > :last-child { margin-bottom: 0; }
-		.row { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; border: 0; }
-		.row[hidden] { display: none; }
+		.bar > .row { display: flex; flex-wrap: wrap; gap: 0.5rem; padding: 0; border: 0; }
+		.bar > .row[hidden] { display: none; }
 		legend { padding: 0; margin-bottom: 0.25rem; }
 		label { display: flex; gap: 0.4rem; align-items: center; min-height: 2.75rem; margin-right: 0.75rem; }
 		button { min-height: 2.75rem; padding: 0.5rem 1rem; border: 1px solid #fff; border-radius: 0.375rem; background: transparent; color: #fff; font: inherit; cursor: pointer; }
@@ -26,7 +26,7 @@
 		.frame[hidden] { display: none; }
 	`;
 
-	const POSITIONS = { beforebegin: "Above it", afterend: "Below it", afterbegin: "Inside it, first", beforeend: "Inside it, last" };
+	const POSITIONS = { beforebegin: "Before it", afterend: "After it", afterbegin: "Inside it, first", beforeend: "Inside it, last" };
 	/** A name someone chose, not one a build tool made: words, without numbers or capitals. */
 	const CHOSEN = /^[a-z]{2,}(?:[-_]+[a-z]+)*$/;
 	/** Names that say how an element is now, not what it is. */

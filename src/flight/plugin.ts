@@ -125,8 +125,8 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			await setPaused(db, Number(value), action === "pause", actor, now);
 			return { place: { view: "orders", id: Number(value) }, done: action === "pause" ? "Paused everywhere it runs." : "Running again." };
 		case "test-ad": {
-			await bookTest(db, actor, now);
-			return { place: { view: "overview" }, done: "The test ad is live until midnight." };
+			const { again } = await bookTest(db, actor, now);
+			return { place: { view: "overview" }, done: again ? "Today’s test ad is already there, under Flights." : "The test ad is there until midnight." };
 		}
 		case "pick-use": {
 			const { id, seen } = value as { id: number; seen: string };
@@ -155,7 +155,7 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 }
 
 /** An ad for the site itself, for today only and behind every sponsor. Pressed twice, it is made once. */
-async function bookTest(db: D1Database, actor: Actor, now: number): Promise<void> {
+async function bookTest(db: D1Database, actor: Actor, now: number): Promise<{ again: boolean }> {
 	const all = await load(db);
 	const [site, spot] = [guided(all), testable(all)];
 	if (!site || !spot) throw new Problem("Add a placement that takes text ads first.");
@@ -166,14 +166,15 @@ async function bookTest(db: D1Database, actor: Actor, now: number): Promise<void
 		name: "Test ad",
 		desc: "This is a test ad. It stops tonight.",
 		ctatext: "Back to the home page",
-		url: `https://${site.domains[0]}/`,
+		// A site on the operator's own computer has no address to link to.
+		url: `https://${site.domains.find((one) => one.includes(".")) ?? "example.com"}/`,
 		kind: "house",
 		starts: today,
 		ends: today,
 		share: 1,
 		placements: [spot.id],
 	};
-	await book(db, values, actor, now);
+	return book(db, values, actor, now);
 }
 
 /** What the guide on the Overview says about a website: what its pages asked for, and what one of them holds. */

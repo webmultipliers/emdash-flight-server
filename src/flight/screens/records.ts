@@ -241,16 +241,18 @@ function stopped(server: string): Block[] {
 export function implementation(site: Records["sites"][number], all: Records, server: string, developers = true): Block[] {
 	const slots = all.placements.filter((one) => one.site_id === site.id && one.selector === "").map(slot);
 	const code = (text: string): Block => ({ type: "code", language: "jsonc", code: text });
+	// The first-run guide has numbers of its own.
+	const number = (step: number) => (developers ? `${step}. ` : "");
 	const added = all.placements.some((one) => one.site_id === site.id);
 	return [
 		...stopped(server),
-		{ type: "section", text: "1. Put this script on every page that shows ads:" },
+		{ type: "section", text: `${number(1)}Put this script on every page that shows ads:` },
 		code(`<script async src="${server}/${site.key}/flight.js"></script>`),
 		...(slots.length > 0
-			? [{ type: "section", text: "2. Put each slot where its ad goes:" } as Block, code(slots.join("\n"))]
+			? [{ type: "section", text: `${number(2)}Put each slot where its ad goes:` } as Block, code(slots.join("\n"))]
 			: added
-				? [{ type: "section", text: "2. Its placements find their own spots, so there are no slots to paste." } as Block]
-				: [{ type: "section", text: "2. Add a placement below, and its slot is here to copy." } as Block]),
+				? [{ type: "section", text: `${number(2)}Its placements find their own spots, so there are no slots to paste.` } as Block]
+				: [{ type: "section", text: `${number(2)}Add a placement below, and its slot is here to copy.` } as Block]),
 		...(developers ? [targeting(site, all, code)] : []),
 	];
 }
@@ -334,12 +336,11 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			const by: Block[] =
 				one.selector === ""
 					? [
-							{ type: "section", text: "Or put this slot in the page yourself:" },
+							{ type: "section", text: "Unless you choose the spot by clicking, put this slot where the ad goes:" },
 							{ type: "code", language: "jsonc", code: slot(one) },
 						]
 					: [];
 			return [
-				...picking(one, all, details.pick, given),
 				...by,
 				{ type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] },
 				{ type: "section", text: "Flights" },
@@ -460,6 +461,8 @@ export function record(
 					} as Block,
 				]
 			: []),
+		// Above the long form, where someone who doesn't write selectors finds it.
+		...(view === "placements" ? picking(all.placements.find((one) => one.id === id) as Placement, all, details.pick, given) : []),
 		{
 			type: "form",
 			block_id: `${view}-${id}-${all.version}`,

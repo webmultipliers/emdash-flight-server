@@ -26,7 +26,7 @@ A slot goes where its ad does. `data-flight` is the placement's key:
 <div data-flight="article-sidebar"></div>
 ```
 
-A placement that names an element in the admin (a CSS selector) needs no slot: the script puts it next to that element.
+A placement that names an element in the admin (a CSS selector) needs no slot: the script puts it next to that element. You can choose the element by clicking on the page: the placement's screen makes a link for that, good for an hour. The page it opens shows no ads and changes nothing. What was clicked waits in the admin for approval. A slot on the page wins over a chosen element.
 
 | Attribute | What it does |
 | --- | --- |

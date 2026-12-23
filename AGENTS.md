@@ -33,7 +33,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, and limits what a connecting app can ask for |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `GET /v1/image/<key>`, and the two sponsor pages |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, and the two sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
 | `src/flight/creative.ts`      | The formats (text ad, image ad, banner), their limits, and what is wrong with a message                 |
@@ -50,6 +50,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/availability.ts`  | Which days are sold and which bookings clash, by putting them through `engine.ts`. Pure          |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
 | `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
+| `src/flight/pick.ts`          | Choosing a placement's spot by clicking on the website: the link, and the spot until it is approved |
+| `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private page of one request       |
 | `src/flight/check.ts`         | Looks at one page of a website for its script and slots, for the guide to a first ad (`screens/guide.ts`) |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
@@ -97,6 +99,8 @@ Rules that break things:
 - A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. `README.md` (What it costs) promises what that adds up to: change it with them, and say in the pull request what a change adds.
+- A link to choose a spot only proposes one, and the page shows no ads while it is open, so nothing is counted. Approving goes through `save()`, for exactly the spot the administrator saw.
+- `docs/start.md` is for people who don't write code. Its pictures and button names follow the screens: change them together.
 - `flight.js` sends `served` with `seen`, or alone when the page or the ad goes, or after 30 seconds.
 - Copies of this template update from its releases. A pull request that changes what a server does raises `version` in `package.json` and adds a `## x.y.z` section to `CHANGELOG.md`, in words for someone who runs one, with anything to do by hand. Merged, it is released as a tag (`release.yml`). A tag is never moved or deleted: every copy at that version merges from it. In a copy, leave `version` alone.
 - An update can't change a copy's workflows, so `update.yml` only starts the script. A copy's own changes merge line by line: don't move or reformat files without a reason.

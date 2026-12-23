@@ -8,6 +8,8 @@ It runs in your own Cloudflare account, on Workers with D1. [EmDash](https://git
 
 ## Setting up your own
 
+**New to this?** [From nothing to a sold ad](docs/start.md) goes through it with pictures, without code.
+
 You need a Cloudflare account and a GitHub account. The Workers Paid plan, from $5 a month, is recommended; the free plan is enough to try it.
 
 [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server)
@@ -15,7 +17,7 @@ You need a Cloudflare account and a GitHub account. The Workers Paid plan, from 
 1. **Deploy.** The button copies this repository to your GitHub account and creates the databases, the image storage and the session store. It asks for a setup code: make up a password of 16 characters or more and keep it. Until there is an administrator, the server lets in only someone who knows it, so a stranger can't claim it first.
 2. **Give it an address.** In Cloudflare, open the Worker, then Settings, Domains & Routes, and add a domain such as `sponsors.example.com`. You can also stay on the address Cloudflare gave it. Decide before the next step: your passkey works only at the address where you make it.
 3. **Create the administrator.** Open `/_emdash/admin` at your address, enter the code and finish the setup.
-4. **Add your first site and placement.** The Overview leads you there. The site's page has the script and slots to paste into your website.
+4. **Follow the Overview.** It leads you to a first ad: add your website, paste one script, choose the spot by clicking on your page, and check that it shows.
 
 Things to know:
 

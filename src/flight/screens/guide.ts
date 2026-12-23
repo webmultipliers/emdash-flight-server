@@ -46,10 +46,11 @@ function finding({ asked, filled, checked }: Guide, site: Records["sites"][numbe
 		];
 	if (!checked) return [];
 	if (checked.problems.length > 0) return [banner(`Something is missing on ${new URL(checked.page).host}`, checked.problems.join(" "), true)];
+	if (!live) return [banner("The page has what it needs", "Now it needs an ad to show: that is step 2.")];
 	return [
 		banner(
 			"The page has what it needs",
-			`The script and the slot are on ${checked.page}. Now open it in your browser and scroll to the ad, then check again. If nothing comes, an ad blocker may be stopping ${site.name}’s ads for you.`,
+			`Nothing is missing on ${checked.page}. Now open it in your browser and scroll to the ad, then check again. If nothing comes, an ad blocker may be stopping ${site.name}’s ads for you.`,
 		),
 	];
 }

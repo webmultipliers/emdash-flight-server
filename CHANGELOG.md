@@ -6,6 +6,8 @@ What each version changes for someone who runs a server, and anything to do afte
 
 - **A new server is set up without Cloudflare's settings.** The Deploy button now asks for the setup code itself.
 - **The Overview leads to a first ad.** It has the script to paste, makes a test ad that stops at midnight, and looks at your page to say what is missing: the script, the slot or a domain. Once a page has really shown an ad, it says so. It is gone on a server that has counted anything.
+- **Choose an ad's spot by clicking on your website.** A placement's screen makes a link to one of your pages. Click where the ad goes, then approve it in the admin. It needs only the script.
+- **A guide with pictures** for people who don't write code: [docs/start.md](docs/start.md).
 - After updating: nothing to do. A server that is running deploys as before.
 
 ## 0.9.0

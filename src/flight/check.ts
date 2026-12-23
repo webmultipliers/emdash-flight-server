@@ -54,7 +54,7 @@ export function faults(html: string, site: Site, placements: Placement[], server
 		waiting.length === its.filter((one) => one.enabled).length &&
 		!waiting.some((one) => marked.includes(one.key))
 	)
-		problems.push(`The slot isn’t on this page. Put the one for “${waiting[0].name}” where the ad goes.`);
+		problems.push(`The slot isn’t on this page. Put the one for “${waiting[0].name}” where the ad goes, or choose its spot by clicking on the page.`);
 	return problems;
 }
 

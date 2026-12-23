@@ -14,5 +14,5 @@ const branch = process.env.WORKERS_CI_BRANCH;
 if (process.env.WORKERS_CI && branch && branch !== "main") {
 	rmSync("dist/preview", { recursive: true, force: true });
 	cpSync(".cloudflare/output/v1/workers/default", "dist/preview", { recursive: true });
-	rmSync(".cloudflare", { recursive: true });
+	rmSync(".cloudflare/output", { recursive: true });
 }

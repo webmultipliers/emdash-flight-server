@@ -85,7 +85,7 @@ test("the Overview leads from nothing to an ad that a page asked for", async (t)
 	const checked = () => send({ type: "form_submit", action_id: "check", values: { page: "https://shop.example/blog" } });
 	assert.match(await checked(), /Something is missing on shop\.example.*script isn’t on this page/);
 	t.mock.method(globalThis, "fetch", async () => new Response(SCRIPT + SLOT));
-	assert.match(await checked(), /The page has what it needs/);
+	assert.match(await checked(), /The page has what it needs.*open it in your browser/);
 
 	const asked = (requests: number, filled: number) =>
 		sqlite.prepare("INSERT OR REPLACE INTO requests (day, placement_id, requests, filled) VALUES ('2027-01-10', ?, ?, ?)").run(placement, requests, filled);

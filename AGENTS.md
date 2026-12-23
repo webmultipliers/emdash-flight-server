@@ -31,7 +31,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
-| `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, and limits what a connecting app can ask for |
+| `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
 | `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, and the four sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
@@ -51,6 +51,10 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/availability.ts`  | Which days are sold and which bookings clash, by putting them through `engine.ts`. Pure          |
+| `src/flight/billing.ts`       | Renews an order, and records its payments                                                       |
+| `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
+| `src/flight/backup.ts`        | Everything in one file, and an empty server made from one                                       |
+| `src/flight/zip.ts`           | Writes and reads that file. Pure                                                                |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
 | `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
 | `src/flight/pick.ts`          | Choosing a placement's spot by clicking on the website: the link, and the spot until it is approved |
@@ -102,6 +106,12 @@ Rules that break things:
 - Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
 - A sponsorship is sold as a share of voice (`voice`, percent) for some days and pages, and gets that part of whatever traffic there is. `explain()` (`engine.ts`) is the one place the traffic is split: change what an ad gets there, never with a rule of its own somewhere else. Volume isn't what is sold; `rates()` (`report.ts`) says what a flat price came to.
 - Availability has no rules of its own: it asks `explain()`. It only warns and advises, and never changes what a request is answered. Drafts and paused orders hold their days. The page for sponsors says which days are free, never who has the others.
+- A draft holds its days until `held_until`, and `lapsed()` (`orders.ts`) is the one place that says when it no longer does. It never changes what is served.
+- Flight never touches money. An order has a link to where its sponsor pays, and what the operator recorded. `owing()` (`orders.ts`) says what is owed. None of it stops or starts a flight.
+- A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it.
+- What a sponsor agreed to (`agreed`) is written once, in the words they read. Only removing personal details changes it.
+- Something new that is kept about a person needs its line in `docs/privacy.md` and its place in `forget()` (`store.ts`), and an end.
+- `watch.ts` emails once when something starts and once when it is put right, never each hour.
 - A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. `README.md` (What it costs) promises what that adds up to: change it with them, and say in the pull request what a change adds.

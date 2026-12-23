@@ -2,6 +2,18 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.12.0
+
+- **A new Availability screen** says how much of each placement is sold, on hold and left, this month and next, and what ends within 30 days.
+- **A draft can hold its days until a date.** After that they are free for others again. A draft made from a request holds for 14 days unless you choose otherwise. Drafts you have already hold theirs with no end, as before.
+- **Renew an order in one step**, with the same ads, places and price on new days. The same button makes a free one to make up for a problem. Both are drafts.
+- **Payments.** An order can have a payment link, which its sponsor sees until it is paid. Record what came in or went back, and Orders and Reports say what is owed and what is overdue. The server still takes no money, and a payment never stops or starts an ad.
+- **Emails when something needs you**: an ad that should run and doesn't, a website that stopped asking for ads, and an order that ends within two weeks. Each comes once. They go where emails about requests go.
+- **Terms for sponsors.** Write them on the site's screen, and a sponsor accepts them before sending a request. What they agreed to is kept word for word, with a page to print.
+- **Say what is kept, and delete it.** Declined requests are deleted 90 days after your answer, also ones from before this version, so copy anything you still need before you update. A sponsor's personal details go with one button. [docs/privacy.md](docs/privacy.md) has words for your privacy policy.
+- **Backup.** Download every record, count and picture as one file, and make a new server from it: [docs/backup.md](docs/backup.md).
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new tools and fields.
+
 ## 0.11.0
 
 - **Every order has two private links for its sponsor**, also one you or Claude booked. The results link shows only results, so a sponsor can pass it on. The order link shows where the booking stands. Copy, replace or turn off either on the order's screen. A sponsor who used your request form keeps the link they have.

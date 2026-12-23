@@ -1,0 +1,49 @@
+# What the server keeps, and for how long
+
+For whoever runs a server, to write their privacy policy and to answer when someone asks. It says what the software does. It isn't legal advice.
+
+## Your readers
+
+The script sets no cookie and stores nothing on a reader's device. The server keeps totals: how often an ad was asked for, served, seen and clicked, for each day, placement and flight. Nothing in them is about one person.
+
+To count each ad once, it keeps a random code for it, with the time and what was counted, and deletes it within about two days. The code isn't linked to the reader.
+
+A reader's IP address and browser name come with every request, as on any website. The server uses them for a moment, to limit floods and leave out known bots, and doesn't store them. Cloudflare, which runs the server for you, handles them as [its own policy](https://www.cloudflare.com/privacypolicy/) says.
+
+## Your sponsors
+
+| What | Where from | Kept until |
+| --- | --- | --- |
+| Name, website, ads and orders | The form or you | You delete them. An order that counted anything stays, for your books |
+| How to reach them | The form or you | You press **Remove personal details** on the sponsor's screen |
+| Email address and message in a request | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
+| What they agreed to: the package, the days, the price, the terms and when | The form | As long as the request. Removing personal details takes out the email address and message, and keeps the rest |
+| The start of the IP address that sent a request, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
+| Payments you record: amount, day and a reference | You | You remove the payment |
+
+The server never sees a card or bank detail. A payment link opens the service you chose, under its own policy.
+
+## The people who run it
+
+The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under Users.
+
+## Copies
+
+- Cloudflare keeps every change to your databases for 30 days on the Workers Paid plan and 7 days on the free plan, so something you removed can still be brought back in that time.
+- A backup you downloaded still has everything it had that day. Delete old ones.
+- Emails about new requests are in your own mailbox.
+
+## When someone asks to be removed
+
+1. Under **Sponsors**, open them and press **Remove personal details**. It clears how to reach them, and the email address and messages in their requests. Their ads, orders and totals stay.
+2. If they never became a sponsor, open their request under **Requests** and delete it.
+3. If the sponsor's name is a person's name, change the name too.
+4. Delete backups and emails that still hold it.
+
+## Words you can use
+
+Change what doesn't fit, and have someone who knows your law read it.
+
+> **Sponsored messages.** Our site shows messages from sponsors. We count how often each is shown, seen and clicked. The counts are totals and say nothing about you. We set no cookies for this and store nothing on your device. Your IP address and browser name are used for a moment to stop abuse, and aren't kept. The messages come from a server we run at Cloudflare.
+>
+> **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship and keep our books. If we turn a request down, it is deleted within 90 days. Write to us to see, correct or remove your details.

@@ -33,7 +33,7 @@ This makes a branch with the newest version and your changes, and leaves the res
 An update never removes stored data, so the version before it still runs.
 
 - **The server:** in Cloudflare, open the Worker, then Deployments, and roll back to the deployment before the update. Then revert the merge in GitHub, or the next deploy brings it back.
-- **The data:** Cloudflare keeps every change to your databases for 30 days on the Workers Paid plan and 7 days on the free plan, with nothing to turn on. To put one back as it was at a moment:
+- **The data:** a [backup](backup.md) you downloaded makes a new server. For the one you have, Cloudflare keeps every change to your databases for 30 days on the Workers Paid plan and 7 days on the free plan, with nothing to turn on. To put one back as it was at a moment:
 
   ```bash
   pnpm exec cf d1 time-travel restore <database-id> --timestamp "2027-01-31T09:00:00Z"

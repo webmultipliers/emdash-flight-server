@@ -73,7 +73,8 @@ Sign in at `/_emdash/admin`. The menu lists:
 - **Flights**: a creative of an order in one placement, or a few that take turns, for some days, with a share of voice or splitting what others leave, on every page or only some, on every device or only some, and at all hours or only on some weekdays and hours.
 - **Creatives** and **Sponsors**: the messages, and who they are for. Two sponsors who sell the same kind of thing are never on one page together, once you say what they sell.
 - **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, the pages and targeting its flights can be for, and the UTM tags its ads' links get. A placement says how often it was asked for an ad in the last 30 days, and how many were served and seen.
-- **Packages**: what a site offers sponsors: some placements for some days, on every page, some, or one the sponsor picks, at a price or on request. One can be the whole page, in every placement at once.
+- **Newsletters**: their issues, how many sponsors each takes, and who is in it. You send the newsletter with your own tool; this keeps what is sold.
+- **Packages**: what a site offers sponsors: some placements for some days, a spot in some issues of a newsletter, or both, on every page, some, or one the sponsor picks, at a price or on request. One can be the whole page, in every placement at once.
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.
 - **Backup**: everything in one file, how to make a new server from it, and how this one gets updates and goes back. See [docs/backup.md](docs/backup.md).

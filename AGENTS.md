@@ -26,7 +26,7 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 
 Flight decides what shows in the sponsored placements of other websites, and counts it. It is in `src/flight/`. EmDash gives it sign-in, users and the frame its screens sit in; its records are its own, in a database of its own, and none of them are EmDash content types.
 
-The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts a creative of an order, or a few that take turns, in one placement, for some days, in a tier. A **package** is what a site offers sponsors, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
+The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts a creative of an order, or a few that take turns, in one placement, for some days, in a tier. A **newsletter** has **issues**, and a **mention** is an order's spot in one. A **package** is what a site offers sponsors, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
 
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -52,6 +52,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/availability.ts`  | Which days are sold and which bookings clash, by putting them through `engine.ts`. Pure          |
+| `src/flight/newsletters.ts`   | Which issues of a newsletter have a spot left, which ones a booking gets, and planning them     |
 | `src/flight/billing.ts`       | Renews an order, and records its payments                                                       |
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
@@ -120,6 +121,7 @@ Rules that break things:
 - Who is never beside whom is decided by `apart()` (`engine.ts`), from the owners of what the page shows (`beside`): two sponsors with a category in common, or anyone and an order that has the whole page (`whole`). The placements of a page choose in the order of `inOrder()`, or an ad would lose a part of what it was sold. Categories are read only when a page has more than one ad.
 - A `whole` order is drawn once for a page, in its first placement. What it wins there it has everywhere, so its share of voice is a share of pages.
 - Availability has no rules of its own: it asks `explain()`. It only warns and advises, and never changes what a request is answered. Drafts and paused orders hold their days. The page for sponsors says which days are free, never who has the others.
+- A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.
 - A draft holds its days until `held_until`, and `lapsed()` (`orders.ts`) is the one place that says when it no longer does. It never changes what is served.
 - Flight never touches money. An order has a link to where its sponsor pays, and what the operator recorded. `owing()` (`orders.ts`) says what is owed. None of it stops or starts a flight.
 - A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.

@@ -57,7 +57,7 @@ export function issueTable(issues: Issue[], all: Records, day: string, empty: st
 			const { sold, held, open: free } = filled(one, some, day);
 			const orders = inIssue(one.id, all).flatMap((mention) => all.orders.find((order) => order.id === mention.order_id) ?? []);
 			return {
-				open: open("issues", one.id, name.issue(one)),
+				open: open("issues", one.id, one.day),
 				issue: name.issue(one),
 				spots: one.spots,
 				sold,

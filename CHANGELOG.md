@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.20.0
+
+- **Sell spots in your newsletter.** Under the new **Newsletters**, add a newsletter, plan its issues in one step and say how many sponsors each takes. An issue shows what is sold, on hold and open, and says when it has more sponsors than spots or two that compete. You keep sending the newsletter with your own tool.
+- **Sell the website and the newsletter together.** A package can have placements, a spot in some issues, or both, for one price. A sponsor sees the next issues with a free spot and gets those from their first day on. A draft holds the spots until its hold ends, as it holds its days.
+- Renewing an order books as many of the next issues, and says so when too few are planned.
+- **Availability** lists the coming issues with what is left in them.
+- Nothing changes for an order without a newsletter, and an ad costs what it did.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
 ## 0.19.0
 
 - **Keep competitors apart.** On a sponsor’s screen, say what they sell, such as web hosting. Two sponsors with a category in common never show on one page together. The placement where someone was sold the largest share of voice chooses first, and in the others their competitors step aside. A booking says when a competitor has the same days, because then one of the two gets less than it was sold.

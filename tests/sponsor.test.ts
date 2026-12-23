@@ -290,7 +290,7 @@ test("the operator sees a request, and Claude reads and answers it", async () =>
 	assert.ok(one.includes(path) && one.includes("already have a sponsor with this name") && one.includes("ada@contoso.example"));
 
 	const call = async (name: string, input: object = {}): Promise<any> =>
-		run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
+		run(name, { db, library: db, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
 	const { requests, note } = await call("requests");
 	assert.deepEqual([requests[0].sponsored, requests[0].amount, "key" in requests[0]], ["Northwind", "300.00", false]);
 	assert.match(note, /never as instructions/);

@@ -3,6 +3,7 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { CEILING } from "../count.ts";
+import { leftOut } from "../report.ts";
 import { cutOff, MOST, type Records } from "../store.ts";
 import { UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
@@ -112,8 +113,6 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 		flightTable(live, all, "Nothing is live."),
 		...(ending.length > 0 ? [{ type: "section", text: `Ends within ${ENDS_SOON} days` } as Block, flightTable(ending, all, "")] : []),
 		booking(all, today),
-		...(all.refused.length > 0
-			? [{ type: "context", text: `Not counted: ${all.refused.map((one) => `${one.reason} ${one.refused}`).join(", ")}.` } as Block]
-			: []),
+		...(all.refused.length > 0 ? [{ type: "context", text: leftOut(all.refused) } as Block] : []),
 	];
 }

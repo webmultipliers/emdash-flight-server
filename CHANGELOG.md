@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.11.0
+
+- **Every order has two private links for its sponsor**, also one you or Claude booked. The results link shows only results, so a sponsor can pass it on. The order link shows where the booking stands. Copy, replace or turn off either on the order's screen. A sponsor who used your request form keeps the link they have.
+- **UTM tags on ads' links**, so sponsors find the visits in their own analytics. A new site has them. An order can have a campaign name, and an ad can go without. A link that already has UTM tags keeps its own.
+- **Known bots aren't counted**, not as requests, served, seen or clicks. Only a bot that says what it is can be known. Expect slightly lower numbers than before.
+- **What was left out is said in plain words**, the same in reports, sponsors' files and their pages: "4 repeated something already counted" instead of "repeat 4".
+- **What a placement did in the last 30 days** is on its screen, in the list and beside the form where you price a package. A package can show it to sponsors: it is off until you turn it on.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new tools and fields. To get UTM tags on a site you already have, open it under Sites and fill in "UTM tags", such as `utm_source={site}&utm_medium=sponsorship&utm_campaign={order}&utm_content={placement}`.
+- If something other than the script asks for ads from a server of yours, pass on each reader's `User-Agent`. A program's own name can be on the list of bots.
+
 ## 0.10.0
 
 - **A new server is set up without Cloudflare's settings.** The Deploy button now asks for the setup code itself.

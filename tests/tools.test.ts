@@ -8,7 +8,9 @@ import { NOW, setUp } from "./helpers.ts";
 /** A tool as Claude calls it, and what it answers. */
 function caller(db: D1Database) {
 	return async (name: string, input: object = {}): Promise<any> =>
-		JSON.parse(JSON.stringify(await run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input)));
+		JSON.parse(
+			JSON.stringify(await run(name, { db, library: db, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input)),
+		);
 }
 
 test("a booking is a draft, is made once, and runs when its order is authorized", async () => {
@@ -43,7 +45,7 @@ test("a booking is a draft, is made once, and runs when its order is authorized"
 test("a booking whose order was deleted can be made again", async () => {
 	const { db, ids } = await setUp();
 	const call = (name: string, input: object) =>
-		run(name, { db, library: db, actor: { name: "test@example.com", via: "mcp" }, now: NOW }, input) as Promise<any>;
+		run(name, { db, library: db, server: "https://ads.example", actor: { name: "test@example.com", via: "mcp" }, now: NOW }, input) as Promise<any>;
 	const asked = { booking: "spring", creative_id: ids.creative, placements: [ids.placement], kind: "paid", starts: "2027-01-01" };
 	const first = await call("book", asked);
 	for (const flight of first.flights) await call("delete", { kind: "flights", id: flight.id });
@@ -131,6 +133,6 @@ test("the reading tools say why, and label what others wrote", async () => {
 test("the tools that can put something live, stop it or lose it say so", () => {
 	assert.deepEqual(
 		Object.keys(TOOLS).filter((name) => TOOLS[name].destructive),
-		["answer_request", "save", "pause", "delete"],
+		["answer_request", "save", "pause", "order_link", "delete"],
 	);
 });

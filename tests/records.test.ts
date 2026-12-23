@@ -409,7 +409,17 @@ test("a banner shows where there is room for it, with its picture and no words",
 	const { format, fields } = await shows(["728x90"]);
 	assert.deepEqual(
 		[(await state()).state, format, fields],
-		["Live", "banner", { sponsored: "Northwind", url: "https://northwind.example/", img, alt: "Spring sale", size: "728x90" }],
+		[
+			"Live",
+			"banner",
+			{
+				sponsored: "Northwind",
+				url: "https://northwind.example/?utm_source=shop&utm_medium=sponsorship&utm_campaign=order-1&utm_content=top",
+				img,
+				alt: "Spring sale",
+				size: "728x90",
+			},
+		],
 	);
 	assert.deepEqual(await shows([]), { keep: false });
 });

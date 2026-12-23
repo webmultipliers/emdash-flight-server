@@ -179,8 +179,12 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 			"",
 		),
 		...(one.status === "booked" ? [] : answer),
-		{ type: "section", text: "Their private page. Nothing is emailed to them, so send it again if they lose it:" },
-		{ type: "code", language: "jsonc", code: `${sponsorAddress(site, server)}/${one.key}` },
+		...(one.status === "booked"
+			? [{ type: "context", text: "Its order’s screen has the links for the sponsor." } as Block]
+			: ([
+					{ type: "section", text: "Their private page. Nothing is emailed to them, so send it again if they lose it:" },
+					{ type: "code", language: "jsonc", code: `${sponsorAddress(site, server)}/${one.key}` },
+				] as Block[])),
 		...(changes.length > 0
 			? [
 					{

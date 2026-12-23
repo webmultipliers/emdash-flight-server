@@ -8,6 +8,7 @@ import type { Image } from "../library.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, writePages } from "../pages.ts";
 import type { Flight, Order, Package, Records, Table } from "../store.ts";
+import { TAGS } from "../utm.ts";
 import { named, options, pageNames } from "./shared.ts";
 
 /** The fields of a record's form, filled in from the record or from what a new one was given. */
@@ -78,6 +79,11 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				picture("img", "Image: 1200 by 628 for an image ad, or a banner at its own size or twice that", "No image yet", pictured),
 				{ ...input("alt", "What the image shows, for people who can’t see it"), condition: pictured },
 				picture("icon", "Sponsor’s icon, square (optional)", "No icon", image),
+				toggle(
+					"UTM tags on its link",
+					"Adds the site’s tags, so the sponsor finds the visits in their analytics. A link with UTM tags of its own keeps those.",
+					"tags",
+				),
 			];
 		}
 		case "orders":
@@ -93,6 +99,9 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				select("payment", "Payment: for your records, it never stops a flight", options(PAYMENTS)),
 				date("due", "Payment due"),
 				input("reference", "Reference, such as an invoice number"),
+				input("campaign", "Campaign, as the UTM tags in its links name it. Readers can see it (left empty, it is the order’s number)", {
+					placeholder: "spring-sale",
+				}),
 			];
 		case "flights": {
 			const sponsored = <T extends { sponsor_id: number }>(one: T, said: string) => `${name.sponsor(one.sponsor_id)}: ${said}`;
@@ -218,6 +227,12 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				amount("Price (leave empty to agree on one)", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
 				toggle("On", "Off takes it off the page. Requests already sent stay as they are."),
+				toggle(
+					"Show sponsors the last 30 days",
+					"How often its placements were asked for an ad, and how many were served and seen. It says that this isn’t a promise.",
+					"history",
+					"0",
+				),
 			];
 		}
 		case "sites": {
@@ -256,6 +271,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					"selling",
 					"0",
 				),
+				input("utm", "UTM tags for its ads’ links. {site}, {placement} and {order} are filled in (leave empty for none)", { or: record ? "" : TAGS }),
 				input("pitch", "What that page says first, such as who reads the site and how to pay (optional)", { multiline: true }),
 			];
 		}

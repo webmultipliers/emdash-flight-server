@@ -3,6 +3,7 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
+import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { priceIn } from "../orders.ts";
 import { stoppedWord } from "../sites.ts";
 import { PICK_FRAGMENT, PICK_MINUTES } from "../pick.ts";
@@ -10,7 +11,20 @@ import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
-import { type Creative, type Flight, ONE, type Order, type Package, type Placement, type Records, type Table } from "../store.ts";
+import {
+	type Creative,
+	type Flight,
+	LATELY,
+	type Lately,
+	linkOf,
+	ONE,
+	type Order,
+	type Package,
+	type Placement,
+	type Records,
+	sayLately,
+	type Table,
+} from "../store.ts";
 import { fields, ruleFields, WHERE } from "./forms.ts";
 import { sponsorAddress } from "./requests.ts";
 import { doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
@@ -27,7 +41,7 @@ const NEEDS: Partial<Record<Table, Table[]>> = {
 	flights: ["orders", "creatives", "placements"],
 };
 
-export function list(view: Table, all: Records, stood: Stood[], server: string, day: string): Block[] {
+export function list(view: Table, all: Records, stood: Stood[], server: string, day: string, did: Map<number, Lately>): Block[] {
 	const missing = (NEEDS[view] ?? []).find((one) => all[one].length === 0);
 	const heading: Block = { type: "header", text: capital(view) };
 	const add: Block = missing
@@ -43,7 +57,7 @@ export function list(view: Table, all: Records, stood: Stood[], server: string, 
 		orders: () => orderTable(all.orders, all, day),
 		flights: () => flightTable(stood, all, "No flights yet."),
 		creatives: () => creativeTable(all.creatives, all),
-		placements: () => placementTable(all.placements, all),
+		placements: () => placementTable(all.placements, all, did),
 		packages: () => packageTable(all.packages, all),
 		sponsors: () =>
 			table(
@@ -116,6 +130,73 @@ function earning(order: Order, all: Records, day: string): Block[] {
 			],
 		},
 		{ type: "context", text: `Its price is spread evenly over its days: ${price(come.earned)} so far. Only you see this.` },
+	];
+}
+
+/** What each placement did lately, beside the form where a package is priced. */
+export function history(all: Records, did: Map<number, Lately> = new Map()): Block[] {
+	return [
+		{
+			type: "accordion",
+			label: `What each placement did in the last ${LATELY} days`,
+			block_id: "lately",
+			default_open: true,
+			blocks: [
+				table(
+					[
+						{ key: "placement", label: "Placement" },
+						{ key: "requests", label: "Asked for", format: "number" },
+						{ key: "served", label: "Served", format: "number" },
+						{ key: "seen", label: "Seen", format: "number" },
+						{ key: "since", label: "First day" },
+					],
+					all.placements.map((one) => ({ placement: named(all).placement(one), since: "No history yet", ...did.get(one.id) })),
+					"",
+				),
+				{ type: "context", text: "Asked for: each time a page wanted an ad there. This is what happened, not a promise." },
+			],
+		},
+	];
+}
+
+/** An order's two private links: to copy, replace or turn off. */
+function sharing(order: Order, links: Links, server: string, version: number): Block[] {
+	const about: Record<LinkKind, [string, string]> = {
+		results: ["Results link", "Shows only results, and can’t change anything. The sponsor can pass it on."],
+		order: ["Order link", "Shows where the booking stands. It is for the sponsor alone."],
+	};
+	const button = (kind: LinkKind, action: string, label: string, warns: string): ActionElement => ({
+		type: "button",
+		action_id: `link-${action}`,
+		label,
+		value: { id: order.id, kind },
+		style: action === "off" ? "danger" : "secondary",
+		...(warns && { confirm: { title: `${label}?`, text: warns, confirm: label, deny: "Cancel", style: "danger" as const } }),
+	});
+	return [
+		{
+			type: "accordion",
+			label: "Private links for the sponsor",
+			block_id: `links-${order.id}-${version}`,
+			default_open: true,
+			blocks: LINK_KINDS.flatMap((kind): Block[] => {
+				const [name, says] = about[kind];
+				const key = links[kind];
+				const small = name.toLowerCase();
+				if (!key) return [{ type: "section", text: `${name}: off.`, accessory: button(kind, "new", `Turn the ${small} on`, "") }];
+				return [
+					{ type: "section", text: `${name}. ${says}` },
+					{ type: "code", language: "jsonc", code: linkAddress(server, kind, key) },
+					{
+						type: "actions",
+						elements: [
+							button(kind, "new", `Replace the ${small}`, "The link you sent stops working. Send the new one."),
+							button(kind, "off", `Turn the ${small} off`, "The link you sent stops working."),
+						],
+					},
+				];
+			}),
+		},
 	];
 }
 
@@ -315,6 +396,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 							}),
 				},
 				flights((one) => one.order_id === id),
+				...(details.links ? sharing(order, details.links, server, all.version) : []),
 				...earning(order, all, day),
 			];
 		}
@@ -342,6 +424,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					: [];
 			return [
 				...by,
+				{ type: "context", text: sayLately([details.lately?.get(id)]) },
 				{ type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] },
 				{ type: "section", text: "Flights" },
 				flights((flight) => flight.placement_id === id),
@@ -368,6 +451,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				placementTable(
 					all.placements.filter((each) => each.site_id === id),
 					all,
+					details.lately ?? new Map(),
 				),
 			];
 		}
@@ -375,6 +459,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			return [];
 		case "flights":
 			return [
+				{ type: "context", text: `Its readers open ${linkOf(all.flights.find((one) => one.id === id) as Flight, all)}` },
 				{
 					type: "accordion",
 					label: `Pages and devices: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
@@ -461,6 +546,7 @@ export function record(
 					} as Block,
 				]
 			: []),
+		...(view === "packages" ? history(all, details.lately) : []),
 		// Above the long form, where someone who doesn't write selectors finds it.
 		...(view === "placements" ? picking(all.placements.find((one) => one.id === id) as Placement, all, details.pick, given) : []),
 		{

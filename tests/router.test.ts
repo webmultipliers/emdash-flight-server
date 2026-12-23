@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { linksOf } from "../src/flight/links.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
 import { setUp } from "./helpers.ts";
 import "./platform.ts";
@@ -67,4 +68,15 @@ test("the addresses take only what they are for", async () => {
 	const picture = (await ask(`/v1/image/${KEY}`)) as Response;
 	assert.deepEqual([picture.status, picture.headers.get("Content-Type"), picture.headers.get("X-Content-Type-Options")], [200, "image/png", "nosniff"]);
 	for (const name of ["x", `${"A".repeat(26)}.svg`, `${"B".repeat(26)}.png`]) assert.equal(((await ask(`/v1/image/${name}`)) as Response).status, 404, name);
+});
+
+test("a private link is answered by its kind, and a sender over the limit gets none", async () => {
+	const { ask, db, order, limit } = await server();
+	const links = await linksOf(db, order);
+	assert.equal(((await ask(`/results/${links.results}`)) as Response).status, 200);
+	assert.equal(((await ask(`/order/${links.order}/`)) as Response).status, 200);
+	assert.equal(((await ask(`/results/${"0".repeat(32)}`)) as Response).status, 404);
+	assert.equal(ask("/results/"), null);
+	limit();
+	assert.equal(((await ask(`/results/${links.results}`)) as Response).status, 429);
 });

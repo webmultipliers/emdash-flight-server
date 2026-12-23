@@ -46,7 +46,7 @@ export function read(body: unknown): { token: string; seen: boolean; click: bool
 }
 
 /** Count a message, or count why it was refused. */
-export async function count(db: D1Database, body: unknown, origin: string | null, now: number, ceiling = CEILING): Promise<void> {
+export async function count(db: D1Database, body: unknown, origin: string | null, now: number, ceiling = CEILING, bot = false): Promise<void> {
 	const secret = await ready(db);
 	const message = read(body);
 	const showing = message && (await open(message.token, secret));
@@ -58,6 +58,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 	const site = await siteOf(db, showing.site, now);
 	const age = now - showing.issued;
 	if (!site || !allows(site, origin)) return refuse(db, now, site, showing, "another-site");
+	if (bot) return refuse(db, now, site, showing, "bot");
 	if (age > LIFE) return refuse(db, now, site, showing, "expired");
 
 	// The day it was decided on, so what is seen or clicked after midnight stays with its showing.

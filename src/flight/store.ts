@@ -6,7 +6,8 @@ import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toU
 import { DEVICES, isPageKey, parts, readPages, writePages } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { KEY, type Site, type SiteRow, toSite } from "./sites.ts";
-import { dayIn, isDay, isTimeZone } from "./time.ts";
+import { addDays, dayIn, isDay, isTimeZone } from "./time.ts";
+import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
 
 /** Something the operator has to put right before it can be saved. */
 export class Problem extends Error {}
@@ -68,6 +69,8 @@ export interface Package {
 	amount: number | null;
 	currency: string;
 	enabled: number;
+	/** Whether sponsors see what its placements did lately. */
+	history: number;
 }
 
 /** What a sponsor asked for on a site's page (requests.ts). A stranger wrote it. */
@@ -111,6 +114,8 @@ export interface Creative extends Ad {
 	name: string;
 	/** When its preview link ends, in seconds, or 0. */
 	preview_ends: number;
+	/** Whether its link gets the site's UTM tags. */
+	tags: number;
 }
 
 export interface Order {
@@ -126,6 +131,8 @@ export interface Order {
 	payment: string;
 	due: string;
 	reference: string;
+	/** Its name in its links' UTM tags, or empty for its number. */
+	campaign: string;
 }
 
 export interface Flight {
@@ -273,6 +280,56 @@ export async function days(db: D1Database, flight: number): Promise<Day[]> {
 	return results;
 }
 
+/** What a placement did in the last days: each time a page asked it for an ad, and what came of it. */
+export interface Lately {
+	/** The first of those days with anything on it. */
+	since: string;
+	requests: number;
+	served: number;
+	seen: number;
+}
+
+export const LATELY = 30;
+
+/** What each placement did in the last 30 days, today included. One without an entry has done nothing. */
+export async function lately(db: D1Database, today: string, site = 0): Promise<Map<number, Lately>> {
+	await ready(db);
+	const { results } = await db
+		.prepare(
+			`SELECT placement_id AS id, MIN(day) AS since, SUM(requests) AS requests, SUM(served) AS served, SUM(seen) AS seen FROM (
+				SELECT placement_id, day, requests, 0 AS served, 0 AS seen FROM requests WHERE day > ?1 AND requests > 0
+				UNION ALL SELECT placement_id, day, 0, served, seen FROM totals WHERE day > ?1 AND served > 0
+			) WHERE ?2 = 0 OR placement_id IN (SELECT id FROM placements WHERE site_id = ?2) GROUP BY placement_id`,
+		)
+		.bind(addDays(today, -LATELY), site)
+		.all<Lately & { id: number }>();
+	return new Map(results.map(({ id, ...one }) => [id, one]));
+}
+
+const said = (day: string): string =>
+	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
+
+/** What some placements did lately, added up, in words for whoever buys or prices them. It is history, never a promise. */
+export function sayLately(did: (Lately | undefined)[], somePages = false): string {
+	const some = did.filter((one) => one !== undefined);
+	if (some.length === 0) return `No history yet: nothing asked for an ad here in the last ${LATELY} days.`;
+	const sum = (name: "requests" | "served" | "seen") => some.reduce((so, one) => so + one[name], 0).toLocaleString("en-US");
+	const since = some.map((one) => one.since).sort()[0];
+	return `In the last ${LATELY} days: asked for an ad ${sum("requests")}, served ${sum("served")}, seen ${sum("seen")}. The first was on ${said(since)}.${
+		somePages ? " This is for every page, not only the ones chosen." : ""
+	} It is what happened, not a promise.`;
+}
+
+/** The link a flight's readers open, with its site's UTM tags. */
+export function linkOf(flight: Pick<Flight, "order_id" | "creative_id" | "placement_id">, all: Records): string {
+	const creative = all.creatives.find((one) => one.id === flight.creative_id);
+	const placement = all.placements.find((one) => one.id === flight.placement_id);
+	const site = all.sites.find((one) => one.id === placement?.site_id);
+	const order = all.orders.find((one) => one.id === flight.order_id);
+	if (!creative || !placement || !site || !order) return creative?.url ?? "";
+	return tagged(creative.url, creative.tags ? site.utm : "", { site: site.key, placement: placement.key, order: campaignOf(order) });
+}
+
 /** Where a placement can go, next to its element, as insertAdjacentElement() names them. */
 export const POSITIONS = ["beforebegin", "afterbegin", "beforeend", "afterend"];
 
@@ -367,7 +424,8 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
 	if (table === "sites") values.selling = (record as Site).selling;
-	if ("choose" in record) values.choose = Boolean(record.choose);
+	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history) });
+	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	return values;
 }
@@ -394,6 +452,11 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (domains.length === 0) throw new Problem("The site needs at least one domain.");
 		const timeZone = text(values, "time_zone");
 		if (!isTimeZone(timeZone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
+		const { tags, bad: odd } = readTags(values.utm === undefined ? TAGS : text(values, "utm"));
+		if (odd)
+			throw new Problem(
+				`The UTM tag “${odd}” can’t be used. Write a name and a value, such as utm_source={site}. Only {site}, {placement} and {order} are filled in.`,
+			);
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
 		return {
@@ -406,6 +469,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			enabled: on(values),
 			selling: values.selling === true ? 1 : 0,
 			pitch: text(values, "pitch"),
+			utm: tags,
 		};
 	},
 	placements(values, all, old) {
@@ -462,6 +526,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			days,
 			...price(values),
 			enabled: on(values),
+			history: values.history === true ? 1 : 0,
 		};
 	},
 	sponsors(values) {
@@ -482,7 +547,16 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if ([img, icon].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
 		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
 		const size = (name: string) => (img === "" ? 0 : Math.round(Number(values[name])) || 0);
-		return { sponsor_id: sponsor, format, ...words, img, img_width: size("img_width"), img_height: size("img_height"), icon };
+		return {
+			sponsor_id: sponsor,
+			format,
+			...words,
+			img,
+			img_width: size("img_width"),
+			img_height: size("img_height"),
+			icon,
+			tags: values.tags === false ? 0 : 1,
+		};
 	},
 	orders(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
@@ -497,7 +571,19 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const { amount, currency } = price(values);
 		const reference = text(values, "reference");
 		if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as an invoice number, not a link.");
-		return { sponsor_id: sponsor, name: text(values, "name"), kind, status, ...term(values), amount, currency, payment, due, reference };
+		return {
+			sponsor_id: sponsor,
+			name: text(values, "name"),
+			kind,
+			status,
+			...term(values),
+			amount,
+			currency,
+			payment,
+			due,
+			reference,
+			campaign: text(values, "campaign"),
+		};
 	},
 	flights(values, all) {
 		const order = chosen(all.orders, values, "order_id", "an order");
@@ -553,6 +639,8 @@ const LABELS: Record<string, string> = {
 	alt: "image description",
 	pitch: "words for sponsors",
 	about: "description",
+	utm: "UTM tags",
+	campaign: "campaign in its links",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -570,6 +658,8 @@ function difference(old: Row, row: Row): string {
 				if (name === "pages" && "domains" in row) return "the list of pages";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
+				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
+				if (name === "tags") return `UTM tags on its link ${row.tags ? "turned on" : "turned off"}`;
 				if (name === "enabled") return row.enabled ? "turned on" : "turned off";
 				return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
 			})
@@ -644,7 +734,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 /** Keep what an ad said until now, for reports of the days before (report.ts). It follows the change log's row, and is kept only with it. */
 function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1PreparedStatement[] {
 	// Its name in the operator's lists is no part of what readers saw.
-	const { name: _, sponsor_id: __, ...seen } = row;
+	const { name: _, sponsor_id: __, tags: ___, ...seen } = row;
 	const names = Object.keys(seen) as (keyof Ad)[];
 	if (names.every((name) => old[name] === row[name])) return [];
 	const ad = JSON.stringify(Object.fromEntries(names.map((name) => [name, old[name]])));

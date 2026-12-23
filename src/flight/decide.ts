@@ -13,6 +13,7 @@ import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, leftToday } from "./time.ts";
 import { issue, open, type Showing } from "./tokens.ts";
+import { campaignOf, tagged } from "./utm.ts";
 
 export const MOST_PLACEMENTS = 20;
 const MOST_SHOWN = 60;
@@ -67,6 +68,8 @@ export function read(body: unknown): Question | null {
 interface FlightRow extends Ad, Delivery {
 	id: number;
 	order: number;
+	campaign: string;
+	tags: number;
 	placement: number;
 	placement_key: string;
 	creative: number;
@@ -91,7 +94,7 @@ interface FlightRow extends Ad, Delivery {
  * ended before it aren't read, so old ones cost nothing.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, o.id AS "order", p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.goal,
+	SELECT f.id, o.id AS "order", o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.goal,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id) ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
@@ -145,6 +148,8 @@ export async function decide(
 	now: number,
 	later: Later = () => {},
 	random = draw,
+	/** A known bot is answered as anyone is, and its requests aren't counted. */
+	bot = false,
 ): Promise<Decision | null> {
 	const asked = read(body);
 	if (!asked) return null;
@@ -208,7 +213,14 @@ export async function decide(
 			keep: false,
 			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative: winner.creative, issued: now }, secret),
 			format: winner.format,
-			fields: served(winner, winner.rules.size),
+			fields: {
+				...served(winner, winner.rules.size),
+				url: tagged(winner.url, winner.tags ? site.utm : "", {
+					site: site.key,
+					placement: one.id,
+					order: campaignOf({ id: winner.order, campaign: winner.campaign }),
+				}),
+			},
 		};
 	}
 
@@ -217,7 +229,7 @@ export async function decide(
 		const fresh = answers.filter((one, index) => asked.placements[index].id === key && !one.keep);
 		return fresh.length > 0 ? [[today, id, fresh.length, fresh.filter((one) => "token" in one).length]] : [];
 	});
-	if (requests.length > 0) {
+	if (requests.length > 0 && !bot) {
 		later(
 			db
 				.prepare(

@@ -43,7 +43,7 @@ import {
 } from "./store.ts";
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
-import { newerVersion, VERSION } from "./updates.ts";
+import { newerVersion, VERSION, versionsRun } from "./updates.ts";
 
 const isView = (value: unknown): value is View => PAGES.some((page) => page.view === value);
 const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
@@ -345,6 +345,7 @@ export function createPlugin() {
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const said = one?.view === "creatives" ? await answersOn(db, one.id) : undefined;
 					const newer = view === "overview" ? await newerVersion(db) : undefined;
+					const ran = view === "overview" || view === "backup" ? await versionsRun(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
 					const server = new URL(ctx.request.url).origin;
 					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
@@ -366,6 +367,7 @@ export function createPlugin() {
 								tested,
 								preview: token,
 								newer,
+								ran,
 								emails,
 								guide,
 								asked,

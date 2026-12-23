@@ -4,7 +4,7 @@ import { due, sendAlerts } from "./flight/alerts.ts";
 import { purge } from "./flight/count.ts";
 import { correspond, letterDue, sendLetters } from "./flight/letters.ts";
 import { handleFlight, type FlightEnv } from "./flight/router.ts";
-import { checkForUpdate } from "./flight/updates.ts";
+import { checkForUpdate, noteVersion } from "./flight/updates.ts";
 import { summarize } from "./flight/summary.ts";
 import { watch } from "./flight/watch.ts";
 import { guardSetup, type SetupEnv } from "./setup.ts";
@@ -43,6 +43,9 @@ export default class extends EmDashWorker {
 				correspond(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Emails to sponsors failed:", error)),
 			);
 		}
+		this.ctx.waitUntil(
+			noteVersion(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The version wasn't noted:", error)),
+		);
 		if (time.getUTCHours() === 9 && time.getUTCMinutes() === 30) {
 			this.ctx.waitUntil(checkForUpdate(db).catch((error) => console.warn("Couldn't look for a newer version.", error)));
 		}

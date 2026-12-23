@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 import cloudflare from "@astrojs/cloudflare";
@@ -14,6 +15,16 @@ import { VERSION } from "./src/flight/updates.ts";
 const from = process.env.EMAIL_FROM;
 // Who they are from, as whoever gets one sees it. Sponsors get them too.
 const sender = process.env.EMAIL_NAME || "EmDash Flight Server";
+
+// This copy's repository on GitHub, as owner/name, so that the admin can link to it. Never the whole address, which can hold a token.
+const repository = (() => {
+	try {
+		const remote = execFileSync("git", ["remote", "get-url", "origin"], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+		return /github\.com[/:]([\w.-]+\/[\w.-]+?)(?:\.git)?\s*$/.exec(remote)?.[1] ?? "";
+	} catch {
+		return "";
+	}
+})();
 
 export default defineConfig({
 	output: "server",
@@ -44,5 +55,6 @@ export default defineConfig({
 			],
 		}),
 	],
+	vite: { define: { __FLIGHT_REPOSITORY__: JSON.stringify(repository) } },
 	devToolbar: { enabled: false },
 });

@@ -25,13 +25,14 @@ import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
 import { letters } from "./screens/letters.ts";
-import { overview, update } from "./screens/overview.ts";
+import { overview, update, updated } from "./screens/overview.ts";
 import { history, library, list, record } from "./screens/records.ts";
 import { reports } from "./screens/reports.ts";
 import { requests } from "./screens/requests.ts";
 import { go } from "./screens/shared.ts";
 import { testing } from "./screens/test.ts";
 import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing, type Table } from "./store.ts";
+import type { Ran } from "./updates.ts";
 import { dayIn } from "./time.ts";
 
 export type View = "backup" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | Table;
@@ -81,6 +82,8 @@ export interface Details {
 	pick?: (Pick & { token: string }) | null;
 	/** The version there is, on the Overview, when it is newer than this one. */
 	newer?: string;
+	/** On the Overview and the Backup screen: the versions this server ran, newest first. */
+	ran?: Ran[];
 	/** On an order's screen: its private links. */
 	links?: Links;
 	/** On an order's screen: what was recorded as paid. */
@@ -100,12 +103,12 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
 	if (view === "overview") {
 		const [heading, ...rest] = overview(all, stood, today, now, server, details.guide ?? { asked: 0, filled: 0 }, given);
-		return [heading, ...(details.newer ? update(details.newer) : []), ...rest];
+		return [heading, ...(details.newer ? update(details.newer) : updated(details.ran ?? [], now)), ...rest];
 	}
 	if (view === "availability") return availability(all, now);
 	if (view === "deals") return dealing(all, today);
 	if (view === "test") return testing(all, stood, details.tested);
-	if (view === "backup") return backups(all, server);
+	if (view === "backup") return backups(all, server, details.ran);
 	if (view === "claude") return connecting(server);
 	if (view === "letters") return letters(id, all, details, given);
 	if (view === "requests") return requests(id, all, details, given, server, now);

@@ -8,10 +8,10 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
 
-import { notesBetween, prepare, propose } from "../scripts/update.mjs";
+import { describe, install, isAutomatic, notesBetween, prepare, propose, ripe, waitsFor } from "../scripts/update.mjs";
 import { screen } from "../src/flight/screens.ts";
 import { load } from "../src/flight/store.ts";
-import { checkForUpdate, isNewer, newerVersion, UPSTREAM, VERSION } from "../src/flight/updates.ts";
+import { checkForUpdate, isNewer, momentBefore, newerVersion, noteVersion, UPSTREAM, VERSION, versionsRun } from "../src/flight/updates.ts";
 import { d1, NOW } from "./helpers.ts";
 
 test("versions compare as numbers, and only finished ones", () => {
@@ -51,6 +51,41 @@ test("the Overview says when there is a newer version", async () => {
 
 	await checkForUpdate(db, answer(at(VERSION)));
 	assert.equal(await newerVersion(db), undefined);
+});
+
+test("the server remembers when a version first ran, and says how to go back", async () => {
+	const sqlite = new DatabaseSync(":memory:");
+	// Each start of a Worker has its own handle on the database.
+	const note = (at: number, version: string, automatic = false) => noteVersion(d1(sqlite), at, version, automatic);
+	const db = d1(sqlite);
+	const mails = () => sqlite.prepare("SELECT subject FROM alerts").all() as { subject: string }[];
+	await note(NOW - 900, "0.1.0", true);
+	await note(NOW - 800, "0.1.0", true);
+	assert.deepEqual(await versionsRun(db), [{ version: "0.1.0", at: NOW - 900 }]);
+	assert.equal(mails().length, 0, "a new server wasn't updated");
+	await note(NOW - 600, "0.2.0", true);
+	assert.deepEqual(
+		mails().map((one) => one.subject),
+		["Your ad server was updated to 0.2.0"],
+	);
+	await note(NOW - 60, "0.3.0");
+	assert.equal(mails().length, 1, "who merged it knows");
+	const ran = await versionsRun(db);
+	assert.deepEqual(
+		ran.map((one) => one.version),
+		["0.3.0", "0.2.0", "0.1.0"],
+	);
+	assert.equal(Date.parse(momentBefore(ran[0])) / 1000, NOW - 360);
+
+	const all = await load(db);
+	const draw = (view: "overview" | "backup", now = NOW, list = ran) =>
+		JSON.stringify(screen({ view }, all, { changes: [], days: [], images: [], ran: list }, "https://flight.example", now));
+	assert.match(draw("overview"), /updated to 0\.3\.0[\s\S]*ran 0\.2\.0 before/);
+	assert.doesNotMatch(draw("overview", NOW + 8 * 86400), /was updated/);
+	assert.doesNotMatch(draw("overview", NOW, [ran[1], ran[0]]), /was updated/, "going back is no update");
+	assert.ok(draw("backup").includes(momentBefore(ran[0])));
+	assert.ok(!draw("backup").includes(momentBefore(ran[2])));
+	assert.doesNotMatch(draw("backup", NOW, [ran[2]]), /To undo it/);
 });
 
 /** The template with two releases, and a copy made from the first: one commit, no shared history, its own changes. */
@@ -154,8 +189,8 @@ test("a version that was never released is said so", async () => {
 	rmSync(root, { recursive: true });
 });
 
-test("a workflow offers an update once, with what it can't do itself", async () => {
-	const { root, git, source, copy } = repositories({ "config.ts": "one\ntwo\nthree\nfour\nfive\n6\n" });
+/** GitHub's API for one repository, with the answers a test gives it. */
+async function pretend() {
 	const asked: { method?: string; path?: string; body: Record<string, unknown> }[] = [];
 	const answers: Record<string, [number, unknown]> = {};
 	const github = createServer(async (request, response) => {
@@ -167,6 +202,12 @@ test("a workflow offers an update once, with what it can't do itself", async () 
 		response.writeHead(status).end(status === 204 ? undefined : JSON.stringify(body));
 	}).listen(0);
 	await new Promise((done) => github.once("listening", done));
+	return { asked, answers, github };
+}
+
+test("a workflow offers an update once, with what it can't do itself", async () => {
+	const { root, git, source, copy } = repositories({ "config.ts": "one\ntwo\nthree\nfour\nfive\n6\n" });
+	const { asked, answers, github } = await pretend();
 	const options = {
 		repository: "someone/ads",
 		token: "test",
@@ -194,8 +235,8 @@ test("a workflow offers an update once, with what it can't do itself", async () 
 		assert.match(String(sent("/issues")[0].body), /compare\/main\.\.\.flight-update-v1\.1\.0\?expand=1/);
 
 		// The next day: the issue is there, so nothing new.
-		answers["GET /issues"] = [200, [{ title: "Update EmDash Flight Server to 1.1.0", html_url: "issue" }]];
-		assert.deepEqual(await propose(update, options), { url: "issue", isNew: false });
+		answers["GET /issues"] = [200, [{ title: "Update EmDash Flight Server to 1.1.0", html_url: "issue", state: "open", number: 7 }]];
+		assert.deepEqual(await propose(update, options), { url: "issue", isNew: false, isOpen: true, issue: 7 });
 		assert.equal(sent("/issues").length, 1);
 		assert.equal(sent("/actions/workflows/checks.yml/dispatches").length, 1);
 
@@ -207,11 +248,81 @@ test("a workflow offers an update once, with what it can't do itself", async () 
 		assert.match(String(made?.body), /- `config\.ts`[\s\S]*- `\.github\/workflows\/more\.yml`[\s\S]*The second\./);
 
 		// Open or closed, it isn't offered again.
-		answers["GET /pulls"] = [200, [{ html_url: "pull" }]];
+		answers["GET /pulls"] = [200, [{ html_url: "pull", state: "closed" }]];
 		const before = sent("/pulls").length;
-		assert.deepEqual(await propose(update, options), { url: "pull", isNew: false });
+		assert.deepEqual(await propose(update, options), { url: "pull", isNew: false, isOpen: false });
 		assert.equal(sent("/pulls").length, before);
 	});
 	github.close();
 	rmSync(root, { recursive: true });
+});
+
+test("only a release that is a few days old and wasn't withdrawn installs by itself", () => {
+	const now = Date.parse("2027-01-10T10:37:00Z");
+	const release = (tag_name: string, published_at: string, more = {}) => ({ tag_name, published_at, draft: false, prerelease: false, ...more });
+	const releases = [
+		release("v1.3.0", "2027-01-08T00:00:00Z"),
+		release("v1.2.0", "2027-01-05T00:00:00Z", { prerelease: true }),
+		release("v1.1.0", "2027-01-04T00:00:00Z"),
+	];
+	assert.deepEqual(ripe(releases, now), ["1.1.0"]);
+	const update = { current: "1.0.0", latest: "1.1.0", conflicts: [], notes: "- After updating: if you use Claude, switch it off and on." };
+	assert.equal(waitsFor(update), "");
+	assert.match(waitsFor({ ...update, notes: "## 1.1.0\n\n- **By hand:** add a domain." }), /by hand/);
+	assert.match(waitsFor({ ...update, latest: "2.0.0" }), /big step/);
+	assert.match(waitsFor({ ...update, conflicts: ["config.ts"] }), /same lines/);
+});
+
+test("a copy that wants it has an update merged, once its checks passed", async () => {
+	const { root, git, source, copy } = repositories({ "ours.ts": "ours\n", "updates.json": '{ "automatic": true }\n' });
+	const { asked, answers, github } = await pretend();
+	const options = {
+		repository: "someone/ads",
+		token: "test",
+		onto: "main",
+		automatic: true,
+		api: `http://127.0.0.1:${(github.address() as AddressInfo).port}`,
+	};
+	const merges = () => asked.filter((one) => one.path === "/merges").map((one) => one.body);
+	try {
+		await inside(copy, async () => {
+			assert.equal(isAutomatic(), true);
+			assert.equal(prepare({ source, only: () => false }), null);
+			const update = prepare({ source, keepWorkflows: true, only: (one: string) => one === "1.1.0" });
+			assert.ok(update);
+			assert.match(describe(update, true), /installs by itself tomorrow/);
+			answers["POST /actions/workflows/checks.yml/dispatches"] = [204, null];
+			answers["POST /pulls"] = [201, { html_url: "pull" }];
+			await propose(update, options);
+
+			const open = { isOpen: true };
+			const runs = "GET /actions/workflows/checks.yml/runs";
+			assert.match(await install(update, { isOpen: false }, options), /closed/);
+			answers[runs] = [200, { workflow_runs: [] }];
+			assert.match(await install(update, open, options), /never ran/);
+			answers[runs] = [200, { workflow_runs: [{ conclusion: "failure", html_url: "run" }] }];
+			assert.match(await install(update, open, options), /didn't pass/);
+			answers[runs] = [200, { workflow_runs: [{ conclusion: null, html_url: "run" }] }];
+			assert.match(await install(update, open, options), /aren't done/);
+			assert.deepEqual(merges(), []);
+
+			// The next day the same update is made again, as another commit. The one that was checked is merged.
+			answers[runs] = [200, { workflow_runs: [{ conclusion: "success", html_url: "run" }] }];
+			answers["POST /merges"] = [201, {}];
+			assert.equal(await install({ ...update, commit: "another" }, { ...open, issue: 7 }, options), "");
+			assert.deepEqual(merges(), [{ base: "main", head: update.commit, commit_message: "Update EmDash Flight Server to 1.1.0" }]);
+			assert.deepEqual(asked.at(-1), { method: "PATCH", path: "/issues/7", body: { state: "closed" } });
+
+			// What wasn't checked isn't merged: the copy moved on, or someone changed the branch.
+			git("copy", "commit", "-q", "--allow-empty", "-m", "More of ours");
+			assert.match(await install(update, open, options), /changed after it was proposed/);
+			git("copy", "reset", "-q", "--hard", "HEAD~1");
+			git("copy", "push", "-qf", "origin", `${git("copy", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Other")}:refs/heads/${update.branch}`);
+			assert.match(await install(update, open, options), /changed after it was proposed/);
+			assert.equal(merges().length, 1);
+		});
+	} finally {
+		github.close();
+		rmSync(root, { recursive: true });
+	}
 });

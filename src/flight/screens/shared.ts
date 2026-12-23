@@ -2,12 +2,13 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
-import { clashes, FOREVER, type Taken } from "../availability.ts";
+import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
+import { countryName } from "../countries.ts";
 import { voiceOf } from "../engine.ts";
 import { fromUnits, KINDS } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
 import type { Place } from "../screens.ts";
-import type { Creative, Flight, Order, Placement, Records, Standing } from "../store.ts";
+import type { Creative, Flight, Issue, Mention, Order, Placement, Records, Standing } from "../store.ts";
 import { dayIn } from "../time.ts";
 
 export const go = (label: string, place: Place, style: "primary" | "secondary" = "secondary"): ActionElement => ({
@@ -25,7 +26,14 @@ export function named(all: Records) {
 	const order = (one: Order) => `#${one.id} ${one.name || `${sponsor(one.sponsor_id)}, ${KINDS[one.kind] ?? one.kind}`}`;
 	const creative = (one: Creative) => one.name || one.title || one.desc || one.alt || `Creative ${one.id}`;
 	const placement = (one: Placement) => `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
-	return { sponsor, order, creative, placement };
+	const issue = (one: Issue) =>
+		`${all.newsletters.find((each) => each.id === one.newsletter_id)?.name ?? "Newsletter"}, ${one.day}${one.name ? `: ${one.name}` : ""}`;
+	const mention = (one: Mention) => {
+		if (one.kind !== "issue") return `${one.kind === "post" ? "Post" : "Episode"} ${one.day}: ${one.name}`;
+		const its = all.issues.find((each) => each.id === one.issue_id);
+		return its ? issue(its) : `Issue ${one.issue_id}`;
+	};
+	return { sponsor, order, creative, placement, issue, mention };
 }
 
 export function money({ amount, currency }: Pick<Order, "amount" | "currency">): string {
@@ -57,8 +65,10 @@ export function where(flight: Flight, all: Records): string {
 			: `, ${parts(flight.devices)
 					.map((one) => DEVICES[one].toLowerCase())
 					.join(" and ")} only`;
+	const lands = parts(flight.countries).map(countryName);
+	const countries = lands.length === 0 ? "" : `, in ${lands.length > 3 ? `${lands.length} countries` : lands.join(" and ")} only`;
 	const times = timesOf(flight);
-	return pages + except + devices + (times && `, ${times}`);
+	return pages + except + devices + countries + (times && `, ${times}`);
 }
 
 export const NUMBERS = [
@@ -100,7 +110,46 @@ export function clash(flight: Flight, all: Records, now: number): string {
 /** Bookings that are in each other's way, on the screen of any of them. It is a warning: they all run. */
 export function doubled(flights: Flight[], all: Records, now: number): Block[] {
 	const said = [...new Set(flights.map((one) => clash(one, all, now)).filter(Boolean))];
-	return said.length > 0 ? [{ type: "banner", variant: "alert", title: "Sold more than there is", description: said.join(" ") }] : [];
+	const name = named(all);
+	const found = flights.flatMap((flight) => {
+		const placement = all.placements.find((one) => one.id === flight.placement_id);
+		return placement ? rivals(flight.id, all, today(placement, all, now)) : [];
+	});
+	const met = (whole: boolean): Block[] => {
+		const its = found
+			.filter((one) => one.whole === whole)
+			.map((one) => `${name.sponsor(one.sponsor)} in ${name.placement(all.placements.find((each) => each.id === one.placement) as Placement)}, ${until(one)}`);
+		const each = [...new Set(its)];
+		if (each.length === 0) return [];
+		return [
+			{
+				type: "banner",
+				variant: "alert",
+				title: whole ? "Someone else is on the same pages" : "A competitor has the same days",
+				description: `${each.slice(0, 3).join("; ")}${each.length > 3 ? "; and more" : ""}. ${whole ? "One of the two was sold the whole page, so on" : "On"} a page with both placements only one of the two shows, so one gets less than it was sold.`,
+			},
+		];
+	};
+	return [
+		...(said.length > 0 ? [{ type: "banner", variant: "alert", title: "Sold more than there is", description: said.join(" ") } as Block] : []),
+		...met(true),
+		...met(false),
+	];
+}
+
+/** The placements a whole page's order has nothing in. They stay empty wherever it shows. */
+export function besideWhole(order: Order, all: Records): Block[] {
+	if (!order.whole) return [];
+	const its = all.placements.filter((one) => all.flights.some((flight) => flight.order_id === order.id && flight.placement_id === one.id));
+	const left = all.placements.filter((one) => one.enabled && !its.includes(one) && its.some((other) => other.site_id === one.site_id));
+	if (left.length === 0) return [];
+	return [
+		{
+			type: "banner",
+			title: "It isn’t in every placement",
+			description: `It has the whole page, and no flight in ${listed(left.map((one) => one.name))}. That stays empty on the pages where this order shows.`,
+		},
+	];
 }
 
 /** A list. Opening a record comes first, so it is in reach on a phone. */

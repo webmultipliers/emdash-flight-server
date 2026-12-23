@@ -1,13 +1,16 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
+import { ADS_OF, adsOf, HOLDS, holds, MOST_ADS, MOST_TURNS, readMore, writeMore } from "./ads.ts";
+import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
 import { type Ad, DEFAULT_FORMATS, bannerSize, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isWebAddress, SIZE } from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
 import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
-import { ready } from "./schema.ts";
-import { COLOR, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
+import { NEW_KEY, ready } from "./schema.ts";
+import { CEILING, COLOR, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
+import { readCountries } from "./countries.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
 
 /** Something the operator has to put right before it can be saved. */
@@ -21,7 +24,7 @@ export interface Actor {
 	via: "screen" | "mcp" | "link";
 }
 
-export type Table = "sites" | "placements" | "packages" | "sponsors" | "creatives" | "orders" | "flights";
+export type Table = "sites" | "placements" | "packages" | "sponsors" | "creatives" | "orders" | "flights" | "newsletters" | "issues" | "mentions";
 
 /** What one of each is called, in the change log and on the screens. */
 export const ONE: Record<Table, string> = {
@@ -32,6 +35,9 @@ export const ONE: Record<Table, string> = {
 	creatives: "creative",
 	orders: "order",
 	flights: "flight",
+	newsletters: "newsletter",
+	issues: "issue",
+	mentions: "mention",
 };
 
 export interface Placement {
@@ -65,6 +71,8 @@ export interface Package {
 	choose: number;
 	/** The part of the traffic it sells, in percent, or 0 to split what is left. */
 	voice: number;
+	/** Whether it is the whole page: no other sponsor shows in any placement of a page with its ad. */
+	whole: number;
 	days: number;
 	/** Empty is a price to agree on. */
 	amount: number | null;
@@ -72,6 +80,59 @@ export interface Package {
 	enabled: number;
 	/** Whether sponsors see what its placements did lately. */
 	history: number;
+	/** Whether sponsors can send a picture, for an image ad or a banner. */
+	pictures: number;
+	/** The newsletter it has a spot in, or 0, and in how many of its next issues. */
+	newsletter_id: number;
+	issues: number;
+}
+
+/** A newsletter the operator sends with a tool of their own. Sponsors get spots in its issues. */
+export interface Newsletter {
+	id: number;
+	site_id: number;
+	name: string;
+	/** How many sponsors a new issue has room for. */
+	spots: number;
+	enabled: number;
+}
+
+export interface Issue {
+	id: number;
+	newsletter_id: number;
+	/** The day it goes out. */
+	day: string;
+	/** Its subject or number, or empty. */
+	name: string;
+	spots: number;
+	/** The time it goes out where its site is, such as 08:00, or empty. */
+	time: string;
+	/** How many it was sent to and who opened it, as the operator's own tool says, or 0. */
+	sends: number;
+	opens: number;
+}
+
+/** A sponsor's spot in an issue, their sponsored post or their part of a podcast episode. */
+export interface Mention {
+	id: number;
+	order_id: number;
+	/** What it says, or 0 until there is an ad. */
+	creative_id: number;
+	/** Its issue, or 0 for a post or an episode. */
+	issue_id: number;
+	/** What it is: an issue, a post or an episode (clicks.ts). */
+	kind: string;
+	/** A post's or an episode's site, its title as the sponsor reads it, its day, and its address once it is out. */
+	site_id: number;
+	name: string;
+	day: string;
+	url: string;
+	/** Where its tracked link goes when it has no ad. */
+	link: string;
+	/** How many read or heard it, as the operator's own tool says, or 0. */
+	reach: number;
+	/** The last part of its tracked link. */
+	key: string;
 }
 
 /** What a sponsor asked for on a site's page (requests.ts). A stranger wrote it. */
@@ -85,16 +146,28 @@ export interface SponsorRequest {
 	placements: string;
 	pages: string;
 	voice: number;
+	whole: number;
 	starts: string;
 	ends: string;
+	/** The issues it asked for, comma-separated, and the last day of its flights when that isn't its own. */
+	issues: string;
+	placed_until: string;
 	amount: number | null;
 	currency: string;
 	sponsored: string;
 	website: string;
 	email: string;
+	/** The kind of ad (creative.ts), and what an image ad or a banner has besides. */
+	format: string;
+	title: string;
 	desc: string;
 	ctatext: string;
 	url: string;
+	alt: string;
+	/** Its picture's private name (pictures.ts), until it is booked. */
+	img: string;
+	img_width: number;
+	img_height: number;
 	note: string;
 	status: "new" | "booked" | "declined";
 	/** What the operator answered, for the sponsor to read. */
@@ -114,6 +187,8 @@ export interface Sponsor {
 	contact: string;
 	/** The operator's own notes. */
 	notes: string;
+	/** What they sell, comma-separated, in small letters. Two who share one never show on a page together. */
+	categories: string;
 }
 
 /** Someone at a sponsor. */
@@ -178,12 +253,17 @@ export interface Order {
 	/** What was recorded as paid and given back (billing.ts), in the currency's smallest unit. */
 	received: number;
 	refunded: number;
+	/** Whether it has the pages it shows on to itself. */
+	whole: number;
 }
 
 export interface Flight {
 	id: number;
 	order_id: number;
+	/** Its first ad, how often that shows against its others, and those (ads.ts). */
 	creative_id: number;
+	turns: number;
+	more: string;
 	placement_id: number;
 	tier: string;
 	/** The part of the traffic it was sold, in percent, or 0 to split what is left. */
@@ -196,6 +276,8 @@ export interface Flight {
 	pages: string;
 	except_pages: string;
 	devices: string;
+	/** The countries it is for, by their two letters, comma-separated. Empty is no limit. */
+	countries: string;
 	/** The weekdays and hours it is for, in its site's time zone, such as "mon,tue" and "9-17". Empty is no limit. */
 	weekdays: string;
 	hours: string;
@@ -217,6 +299,10 @@ export interface Records {
 	creatives: Creative[];
 	orders: Order[];
 	flights: Flight[];
+	newsletters: Newsletter[];
+	/** The latest day first. */
+	issues: Issue[];
+	mentions: Mention[];
 	/** The ones waiting for an answer first. */
 	requests: SponsorRequest[];
 	refused: { reason: string; refused: number }[];
@@ -230,7 +316,7 @@ export interface Records {
 
 /** The most of one kind a screen reads. */
 export const MOST = 1000;
-const MOST_REQUESTS = 200;
+const MOST_REQUESTS = 600;
 const MOST_LETTERS = 200;
 
 /** Flights with all they have counted. */
@@ -248,22 +334,26 @@ const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) 
 /** Everything the screens show. */
 export async function load(db: D1Database): Promise<Records> {
 	await ready(db);
-	const [sites, placements, packages, sponsors, creatives, orders, flights, requests, refused, version, proposed, letters] = await db.batch([
-		db.prepare(`SELECT * FROM sites ORDER BY name LIMIT ${MOST}`),
-		db.prepare(`SELECT * FROM placements ORDER BY site_id, name LIMIT ${MOST}`),
-		db.prepare(`SELECT * FROM packages ORDER BY site_id, id LIMIT ${MOST}`),
-		db.prepare(`SELECT * FROM sponsors ORDER BY name LIMIT ${MOST}`),
-		db.prepare(`SELECT * FROM creatives ORDER BY id DESC LIMIT ${MOST}`),
-		db.prepare(billed(`ORDER BY id DESC LIMIT ${MOST}`)),
-		db.prepare(counted()),
-		db.prepare(`SELECT * FROM sponsor_requests ORDER BY status = 'new' DESC, id DESC LIMIT ${MOST_REQUESTS}`),
-		db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
-		db.prepare("SELECT COALESCE(MAX(id), 0) AS version FROM changes"),
-		db.prepare("SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' ORDER BY id"),
-		db.prepare(
-			`SELECT id, kind, order_id, request_id, site_id, at, address, subject, text, status, next, error, sent FROM letters WHERE status <> 'skipped' ORDER BY status IN ('draft', 'failed') DESC, id DESC LIMIT ${MOST_LETTERS}`,
-		),
-	]);
+	const [sites, placements, packages, sponsors, creatives, orders, flights, requests, refused, version, proposed, letters, newsletters, issues, mentions] =
+		await db.batch([
+			db.prepare(`SELECT * FROM sites ORDER BY name LIMIT ${MOST}`),
+			db.prepare(`SELECT * FROM placements ORDER BY site_id, name LIMIT ${MOST}`),
+			db.prepare(`SELECT * FROM packages ORDER BY site_id, id LIMIT ${MOST}`),
+			db.prepare(`SELECT * FROM sponsors ORDER BY name LIMIT ${MOST}`),
+			db.prepare(`SELECT * FROM creatives ORDER BY id DESC LIMIT ${MOST}`),
+			db.prepare(billed(`ORDER BY id DESC LIMIT ${MOST}`)),
+			db.prepare(counted()),
+			db.prepare(`SELECT * FROM sponsor_requests ORDER BY status = 'new' DESC, id DESC LIMIT ${MOST_REQUESTS}`),
+			db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
+			db.prepare("SELECT COALESCE(MAX(id), 0) AS version FROM changes"),
+			db.prepare("SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' ORDER BY id"),
+			db.prepare(
+				`SELECT id, kind, order_id, request_id, site_id, at, address, subject, text, status, next, error, sent FROM letters WHERE status <> 'skipped' ORDER BY status IN ('draft', 'failed') DESC, id DESC LIMIT ${MOST_LETTERS}`,
+			),
+			db.prepare(`SELECT * FROM newsletters ORDER BY name LIMIT ${MOST}`),
+			db.prepare(`SELECT * FROM issues ORDER BY day DESC, id DESC LIMIT ${MOST}`),
+			db.prepare(`SELECT * FROM mentions ORDER BY id DESC LIMIT ${MOST}`),
+		]);
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),
 		placements: placements.results as Placement[],
@@ -276,6 +366,9 @@ export async function load(db: D1Database): Promise<Records> {
 		refused: refused.results as Records["refused"],
 		proposed: proposed.results as Records["proposed"],
 		letters: letters.results as Letter[],
+		newsletters: newsletters.results as Newsletter[],
+		issues: issues.results as Issue[],
+		mentions: mentions.results as Mention[],
 		version: (version.results as { version: number }[])[0].version,
 	};
 }
@@ -287,12 +380,21 @@ export const cutOff = (all: Records): Table[] => (Object.keys(ONE) as Table[]).f
 export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 	await ready(db);
 	const its = (column: string) => `(SELECT ${column} FROM flights WHERE order_id = ?1)`;
-	const [orders, flights, creatives, placements, sites] = await db.batch([
+	const issuesOf = "SELECT issue_id FROM mentions WHERE order_id = ?1";
+	const newslettersOf = `SELECT newsletter_id FROM issues WHERE id IN (${issuesOf})`;
+	const [orders, flights, creatives, placements, sites, newsletters, issues, mentions] = await db.batch([
 		db.prepare(billed("WHERE id = ?1")).bind(id),
 		db.prepare(counted("WHERE f.order_id = ?1")).bind(id),
-		db.prepare(`SELECT * FROM creatives WHERE id IN ${its("creative_id")}`).bind(id),
+		db.prepare(`SELECT * FROM creatives WHERE id IN (${ADS_OF("f.order_id = ?1")}) OR id IN (SELECT creative_id FROM mentions WHERE order_id = ?1)`).bind(id),
 		db.prepare(`SELECT * FROM placements WHERE id IN ${its("placement_id")}`).bind(id),
-		db.prepare(`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")})`).bind(id),
+		db
+			.prepare(
+				`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")}) OR id IN (SELECT site_id FROM newsletters WHERE id IN (${newslettersOf})) OR id IN (SELECT site_id FROM mentions WHERE order_id = ?1)`,
+			)
+			.bind(id),
+		db.prepare(`SELECT * FROM newsletters WHERE id IN (${newslettersOf})`).bind(id),
+		db.prepare(`SELECT * FROM issues WHERE id IN (${issuesOf}) ORDER BY day`).bind(id),
+		db.prepare("SELECT * FROM mentions WHERE order_id = ?1 ORDER BY id").bind(id),
 	]);
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),
@@ -306,8 +408,40 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 		refused: [],
 		proposed: [],
 		letters: [],
+		newsletters: newsletters.results as Newsletter[],
+		issues: issues.results as Issue[],
+		mentions: mentions.results as Mention[],
 		version: 0,
 	};
+}
+
+/** The site an order is on: the one of its first flight, or of its first mention. */
+export function siteOf(order: Order, all: Records): Site | undefined {
+	const first = <T extends { id: number; order_id: number }>(some: T[]) => some.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id)[0];
+	const flight = first(all.flights);
+	const mention = first(all.mentions);
+	const site = flight ? all.placements.find((one) => one.id === flight.placement_id)?.site_id : mention && placeOf(mention, all).site_id;
+	return all.sites.find((one) => one.id === site);
+}
+
+/** Where and when a mention is: its site, the name of its newsletter or its own, and the day it goes out. */
+export function placeOf(mention: Mention, all: Pick<Records, "issues" | "newsletters">): { site_id: number; name: string; day: string } {
+	if (mention.kind !== "issue") return { site_id: mention.site_id, name: mention.name, day: mention.day };
+	const issue = all.issues.find((one) => one.id === mention.issue_id);
+	const newsletter = all.newsletters.find((one) => one.id === issue?.newsletter_id);
+	return { site_id: newsletter?.site_id ?? 0, name: newsletter?.name ?? "A newsletter", day: issue?.day ?? "" };
+}
+
+/** What a mention's tracked link opens, or empty until it has somewhere to go. */
+export function mentionLink(mention: Mention, all: Records): string {
+	const { site_id, name, day } = placeOf(mention, all);
+	const site = all.sites.find((one) => one.id === site_id);
+	const creative = all.creatives.find((one) => one.id === mention.creative_id);
+	const order = all.orders.find((one) => one.id === mention.order_id);
+	return leadsTo({
+		...{ kind: mention.kind, name, day, link: mention.link, url: creative?.url ?? null, tags: creative?.tags ?? null },
+		...{ site: site?.key ?? "", utm: site?.utm ?? "", order: mention.order_id, campaign: order?.campaign ?? "" },
+	});
 }
 
 export interface Change {
@@ -382,9 +516,9 @@ export function sayLately(did: (Lately | undefined)[], somePages = false): strin
 	} It is what happened, not a promise.`;
 }
 
-/** The link a flight's readers open, with its site's UTM tags. */
-export function linkOf(flight: Pick<Flight, "order_id" | "creative_id" | "placement_id">, all: Records): string {
-	const creative = all.creatives.find((one) => one.id === flight.creative_id);
+/** The link a flight's readers open on its first ad or another, with its site's UTM tags. */
+export function linkOf(flight: Pick<Flight, "order_id" | "creative_id" | "placement_id">, all: Records, ad = flight.creative_id): string {
+	const creative = all.creatives.find((one) => one.id === ad);
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
 	const site = all.sites.find((one) => one.id === placement?.site_id);
 	const order = all.orders.find((one) => one.id === flight.order_id);
@@ -471,6 +605,17 @@ function price(values: Values): { amount: number | null; currency: string } {
 	return { amount, currency };
 }
 
+/** A whole number in some bounds. */
+function whole(values: Values, name: string, least: number, most: number, what: string): number {
+	const value = Number(values[name]);
+	if (!Number.isInteger(value) || value < least || value > most) throw new Problem(`${what} must be a whole number from ${least} to ${most}.`);
+	return value;
+}
+
+/** The most sponsors one issue can have. */
+export const MOST_SPOTS = 50;
+const MOST_PEOPLE = 1_000_000_000;
+
 function goal(values: Values): number {
 	const value = Number(values.goal ?? 0);
 	if (!Number.isInteger(value) || value < 0) throw new Problem("The goal must be a whole number, or empty for none.");
@@ -498,7 +643,8 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
 	if (table === "sites") values.selling = (record as Site).selling;
-	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history) });
+	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
+	if ("whole" in record) values.whole = Boolean(record.whole);
 	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	return values;
@@ -561,6 +707,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			color,
 			letters,
 			reply_to: reply,
+			ceiling: values.ceiling === undefined || values.ceiling === "" ? CEILING.usual : whole(values, "ceiling", CEILING.least, CEILING.most, "The daily limit"),
 		};
 	},
 	placements(values, all, old) {
@@ -595,8 +742,11 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (name === "") throw new Problem("The package needs a name.");
 		const placements = several(values, "placements", (one) => all.placements.some((placement) => String(placement.id) === one));
 		const sites = new Set(all.placements.filter((one) => parts(placements).includes(String(one.id))).map((one) => one.site_id));
-		if (sites.size === 0) throw new Problem("Choose at least one placement.");
-		if (sites.size > 1) throw new Problem("Choose placements of one site. Another site needs a package of its own.");
+		const newsletter = Number(values.newsletter_id ?? 0) === 0 ? undefined : chosen(all.newsletters, values, "newsletter_id", "a newsletter there is");
+		if (newsletter) sites.add(newsletter.site_id);
+		if (sites.size === 0) throw new Problem("Choose at least one placement, or a newsletter.");
+		if (sites.size > 1) throw new Problem("Choose placements, and a newsletter, of one site. Another site needs a package of its own.");
+		const issues = newsletter ? whole(values, "issues", 1, 52, "The issues") : 0;
 		const days = Number(values.days);
 		if (!Number.isInteger(days) || days < 1 || days > 366) throw new Problem("The days must be a whole number from 1 to 366.");
 		const site = [...sites][0];
@@ -614,10 +764,14 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			pages,
 			choose: Number(choose),
 			voice: voice(values),
+			whole: values.whole === true ? 1 : 0,
 			days,
 			...price(values),
 			enabled: on(values),
 			history: values.history === true ? 1 : 0,
+			pictures: values.pictures === true ? 1 : 0,
+			newsletter_id: newsletter?.id ?? 0,
+			issues,
 		};
 	},
 	sponsors(values) {
@@ -626,12 +780,16 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const website = text(values, "website");
 		if (website !== "" && !isWebAddress(website)) throw new Problem("The website isn’t a full web address, such as https://example.com/.");
 		const [contact, notes] = ["contact", "notes"].map((one) => text(values, one).replace(/\r\n?/g, "\n"));
-		return { name, website, contact, notes };
+		return { name, website, contact, notes, categories: categories(values) };
 	},
 	creatives(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
-		if (old && old.sponsor_id !== sponsor && all.flights.some((one) => one.creative_id === old.id)) {
-			throw new Problem("This creative is used by a flight, so its sponsor can’t change. Make a new creative instead.");
+		if (
+			old &&
+			old.sponsor_id !== sponsor &&
+			[...all.flights.filter((one) => holds(one, old.id)), ...all.mentions.filter((one) => one.creative_id === old.id)].length > 0
+		) {
+			throw new Problem("This creative is used by a flight or a mention, so its sponsor can’t change. Make a new creative instead.");
 		}
 		const format = text(values, "format") || "text";
 		if (!Object.hasOwn(FORMATS, format)) throw new Problem("Choose a text ad, an image ad or a banner.");
@@ -652,8 +810,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 	},
 	orders(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
-		if (old && old.sponsor_id !== sponsor && all.flights.some((one) => one.order_id === old.id)) {
-			throw new Problem("This order has flights, so its sponsor can’t change. Make a new order instead.");
+		if (old && old.sponsor_id !== sponsor && [...all.flights, ...all.mentions].some((one) => one.order_id === old.id)) {
+			throw new Problem("This order has flights or mentions, so its sponsor can’t change. Make a new order instead.");
 		}
 		const [kind, status, payment, due] = ["kind", "status", "payment", "due"].map((name) => text(values, name));
 		if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
@@ -683,6 +841,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			held_until: until,
 			pay_url: pay,
 			reports,
+			whole: values.whole === true ? 1 : 0,
 		};
 	},
 	flights(values, all) {
@@ -695,6 +854,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		return {
 			order_id: order.id,
 			creative_id: creative.id,
+			...others(values, creative, all),
 			placement_id: placement.id,
 			tier,
 			voice: voice(values),
@@ -705,12 +865,84 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			...rules(values),
 		};
 	},
+	newsletters(values, all, old) {
+		const name = text(values, "name");
+		if (name === "") throw new Problem("The newsletter needs a name.");
+		return {
+			site_id: old?.site_id ?? chosen(all.sites, values, "site_id", "a site").id,
+			name,
+			spots: whole({ spots: 1, ...values }, "spots", 1, MOST_SPOTS, "The spots"),
+			enabled: on(values),
+		};
+	},
+	issues(values, all, old) {
+		const newsletter = old?.newsletter_id ?? chosen(all.newsletters, values, "newsletter_id", "a newsletter").id;
+		const day = text(values, "day");
+		if (!isDay(day)) throw new Problem("Choose the day the issue goes out.");
+		// Left out, an issue has as much room as its newsletter says.
+		const spots = values.spots ?? all.newsletters.find((one) => one.id === newsletter)?.spots;
+		const time = text(values, "time").replace(/^(\d):/, "0$1:");
+		if (time !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Problem("Write the time it goes out as hours and minutes, such as 08:00.");
+		return {
+			newsletter_id: newsletter,
+			day,
+			name: text(values, "name"),
+			spots: whole({ spots }, "spots", 1, MOST_SPOTS, "The spots"),
+			time,
+			sends: whole({ sends: 0, ...values }, "sends", 0, MOST_PEOPLE, "How many it was sent to"),
+			opens: whole({ opens: 0, ...values }, "opens", 0, MOST_PEOPLE, "How many opened it"),
+		};
+	},
+	mentions(values, all, old) {
+		const order = old ? all.orders.find((one) => one.id === old.order_id) : chosen(all.orders, values, "order_id", "an order");
+		const kind = old?.kind ?? (text(values, "kind") || "issue");
+		if (!Object.hasOwn(PLACES, kind)) throw new Problem("Choose an issue, a post or an episode.");
+		const creative = Number(values.creative_id ?? 0) === 0 ? undefined : chosen(all.creatives, values, "creative_id", "a creative");
+		if (creative && order && creative.sponsor_id !== order.sponsor_id) throw new Problem("The order and the creative belong to different sponsors.");
+		const key = text(values, "key").toLowerCase() || old?.key || crypto.randomUUID().replaceAll("-", "").slice(0, 12);
+		if (!LINK_KEY.test(key)) throw new Problem("The last part of its link has 3 to 40 small letters, numbers and dashes.");
+		const its = { order_id: (order as Order).id, creative_id: creative?.id ?? 0, kind, key };
+		if (kind === "issue") return { ...its, issue_id: chosen(all.issues, values, "issue_id", "an issue").id };
+		const [day, name] = [text(values, "day"), text(values, "name")];
+		if (name === "") throw new Problem("It needs a title or a number, so the sponsor knows which one it is.");
+		if (!isDay(day)) throw new Problem("Choose the day it is out.");
+		const [url, link] = [text(values, "url"), text(values, "link")];
+		if ([url, link].some((one) => one !== "" && !isWebAddress(one))) throw new Problem("Write its addresses in full, such as https://example.com/page.");
+		return {
+			...its,
+			site_id: chosen(all.sites, values, "site_id", "a site").id,
+			name,
+			day,
+			url,
+			link,
+			reach: whole({ reach: 0, ...values }, "reach", 0, MOST_PEOPLE, "How many it reached"),
+		};
+	},
 };
 
-function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices" | "weekdays" | "hours"> {
+/** A flight's other ads, and how often its first one shows against them. */
+function others(values: Values, first: Creative, all: Records): Pick<Flight, "turns" | "more"> {
+	const more = readMore(text(values, "more"));
+	const turns = Number(values.turns ?? 1);
+	if (more === null || !Number.isInteger(turns) || turns < 1 || turns > MOST_TURNS)
+		throw new Problem(`Each ad’s turns must be a whole number from 1 to ${MOST_TURNS}, and the others are written as their numbers, such as 15:2,18:1.`);
+	const ids = [first.id, ...more.map((one) => one.creative)];
+	if (new Set(ids).size < ids.length) throw new Problem("Each ad can be in a flight once. Give it more turns instead.");
+	if (ids.length > MOST_ADS) throw new Problem(`A flight can have ${MOST_ADS} ads.`);
+	for (const { creative } of more) {
+		const ad = all.creatives.find((one) => one.id === creative);
+		if (!ad) throw new Problem(`There is no creative ${creative}.`);
+		if (ad.sponsor_id !== first.sponsor_id) throw new Problem("The ads of a flight must all be of one sponsor.");
+	}
+	return { turns: more.length === 0 ? 1 : turns, more: writeMore(more) };
+}
+
+function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices" | "countries" | "weekdays" | "hours"> {
 	const [pages, except] = ["pages", "except_pages"].map((name) => several(values, name, isPageKey));
 	const both = parts(pages).find((key) => parts(except).includes(key));
 	if (both) throw new Problem(`“${both}” is both chosen and left out.`);
+	const { countries, bad } = readCountries(Array.isArray(values.countries) ? values.countries.join(",") : text(values, "countries"));
+	if (bad) throw new Problem(`“${bad}” isn’t a country this knows. Write its two letters or its name in English, such as US or Canada.`);
 	const hours = readHours(text(values, "hours"));
 	if (hours === null) throw new Problem("Write the hours as the first and the one it stops at, from 0 to 24, such as 9-17.");
 	const days = parts(several(values, "weekdays", (one) => Object.hasOwn(WEEKDAYS, one)));
@@ -719,9 +951,19 @@ function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices
 		pages,
 		except_pages: except,
 		devices: several(values, "devices", (one) => Object.hasOwn(DEVICES, one)),
+		countries,
 		weekdays: weekdays.length === 7 ? "" : weekdays.join(","),
 		hours,
 	};
+}
+
+/** What a sponsor sells, written the same way each time, so that two can be compared. */
+function categories(values: Values): string {
+	const said = text(values, "categories").normalize("NFKC").toLowerCase().split(/[,\n]/);
+	const found = [...new Set(said.map((one) => one.replace(/\s+/g, " ").trim()).filter(Boolean))].sort();
+	if (found.length > 10 || found.some((one) => one.length > 40))
+		throw new Problem("A sponsor has up to 10 categories, each of up to 40 characters, with commas between them.");
+	return found.join(",");
 }
 
 const LABELS: Record<string, string> = {
@@ -730,6 +972,8 @@ const LABELS: Record<string, string> = {
 	sponsor_id: "sponsor",
 	order_id: "order",
 	creative_id: "creative",
+	turns: "turns of its first ad",
+	more: "other ads and their turns",
 	placement_id: "placement",
 	sponsored: "sponsor name",
 	desc: "message",
@@ -741,6 +985,7 @@ const LABELS: Record<string, string> = {
 	selector: "element",
 	due: "payment date",
 	except_pages: "pages left out",
+	countries: "countries",
 	weekdays: "weekdays",
 	hours: "hours",
 	formats: "kinds of ad",
@@ -752,12 +997,22 @@ const LABELS: Record<string, string> = {
 	pitch: "words for sponsors",
 	about: "description",
 	utm: "UTM tags",
+	ceiling: "daily limit",
 	campaign: "campaign in its links",
 	held_until: "last day of its hold",
 	pay_url: "payment link",
 	letters: "emails to sponsors",
 	reply_to: "address for replies",
 	reports: "results by email",
+	newsletter_id: "newsletter",
+	issues: "issues it has a spot in",
+	issue_id: "issue",
+	key: "last part of its link",
+	link: "address it leads to",
+	time: "time it goes out",
+	sends: "how many it was sent to",
+	opens: "how many opened it",
+	reach: "how many it reached",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -781,6 +1036,8 @@ function difference(old: Row, row: Row): string {
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
+				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
+				if (name === "whole") return row.whole ? "the whole page, with no other sponsor beside it" : "no longer the whole page";
 				if (name === "tags") return `UTM tags on its link ${row.tags ? "turned on" : "turned off"}`;
 				if (name === "enabled") return row.enabled ? "turned on" : "turned off";
 				return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
@@ -848,7 +1105,13 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 		return id ?? result.meta.last_row_id;
 	} catch (error) {
 		if (String(error).includes("UNIQUE"))
-			throw new Problem(table === "sponsors" ? "Another sponsor already has that name." : `Another ${ONE[table]} already has that key.`);
+			throw new Problem(
+				table === "sponsors"
+					? "Another sponsor already has that name."
+					: table === "mentions"
+						? "Another link already ends like that. Choose another word."
+						: `Another ${ONE[table]} already has that key.`,
+			);
 		throw error;
 	}
 }
@@ -866,15 +1129,18 @@ function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1Prep
 /** What keeps a record from being deleted: anything that uses it, and any count. */
 const USED: Record<Table, string> = {
 	sites:
-		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1",
+		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1",
 	placements:
 		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
 	// A request keeps what its package was.
 	packages: "SELECT 1 WHERE 0",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
-	creatives: "SELECT 1 FROM flights WHERE creative_id = ?1 UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1",
-	orders: "SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1",
+	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
+	orders: "SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1",
 	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
+	newsletters: "SELECT 1 FROM issues WHERE newsletter_id = ?1 UNION ALL SELECT 1 FROM packages WHERE newsletter_id = ?1",
+	issues: "SELECT 1 FROM mentions WHERE issue_id = ?1",
+	mentions: "SELECT 1 FROM link_totals WHERE mention_id = ?1 UNION ALL SELECT 1 FROM link_visits WHERE mention_id = ?1",
 };
 
 /** Delete a record nothing uses and nothing was counted for. Its change log stays. */
@@ -952,8 +1218,9 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 export const ORDER = "(SELECT MAX(id) FROM orders)";
 
 /**
- * Book one message in one or more placements, on any of the sites: a sponsor,
- * its message, an order and one flight for each placement, all or nothing. A
+ * Book one message in one or more placements, on any of the sites, and in some
+ * issues of newsletters: a sponsor, its message, an order, one flight for each
+ * placement and one mention for each issue, all or nothing. A
  * sponsor with that name is used again, and so is a creative named by its ID.
  *
  * A booking can have a name of its own. Asked for twice, it is made once.
@@ -976,19 +1243,37 @@ export async function book(
 	if (made) return { id: made.id, again: true };
 
 	const creative = values.creative_id === undefined ? null : chosen(all.creatives, values, "creative_id", "a creative");
+	const { turns, more } = creative ? others(values, creative, all) : { turns: 1, more: "" };
 	const owner = creative?.sponsor_id ?? (values.sponsor_id === undefined ? undefined : chosen(all.sponsors, values, "sponsor_id", "a sponsor").id);
 	const sponsor = owner === undefined ? text(values, "sponsored") : (all.sponsors.find((one) => one.id === owner)?.name ?? "");
 	if (sponsor === "") throw new Problem("The booking needs a sponsor.");
 	const kind = text(values, "kind");
 	if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
-	const { starts, ends } = term(values);
+	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
+	const wanted = Array.isArray(values.issues) ? values.issues.map(Number) : [];
+	const issues = all.issues.filter((one) => wanted.includes(one.id));
+	if (issues.length < new Set(wanted).size) throw new Problem("One of its issues was deleted. Choose another one.");
+	const days = term(values);
+	const { starts } = days;
+	// An order for issues alone is over with the last of them.
+	const ends =
+		days.ends ||
+		(ids.size === 0
+			? (issues
+					.map((one) => one.day)
+					.sort()
+					.at(-1) ?? "")
+			: "");
+	const placed = text(values, "placed_until") || ends;
 	const { amount, currency } = price(values);
 	const until = holdEnd(values);
 	const [part, sold, count, aimed, tier] = [share(values), voice(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];
-	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
 	const placements = all.placements.filter((one) => ids.has(one.id));
-	if (placements.length === 0 || placements.length < ids.size) throw new Problem("Choose at least one placement.");
+	if (placements.length < ids.size || placements.length + issues.length === 0) throw new Problem("Choose at least one placement.");
 
+	const ad = { format: text(values, "format") || "text", img: text(values, "img") };
+	if (!Object.hasOwn(FORMATS, ad.format)) throw new Problem("Choose a text ad, an image ad or a banner.");
+	if (ad.img !== "" && !IMAGE_KEY.test(ad.img)) throw new Problem("Choose a picture from the media library.");
 	const named = name || crypto.randomUUID();
 	const SPONSOR = "(SELECT id FROM sponsors WHERE name = ?)";
 	try {
@@ -1000,19 +1285,34 @@ export async function book(
 				? []
 				: [
 						db
-							.prepare(`INSERT INTO creatives (sponsor_id, format, sponsored, desc, ctatext, url) VALUES (${SPONSOR}, 'text', ?, ?, ?, ?)`)
-							.bind(sponsor, text(values, "sponsored") || sponsor, text(values, "desc"), text(values, "ctatext"), text(values, "url")),
+							.prepare(
+								`INSERT INTO creatives (sponsor_id, format, sponsored, title, desc, ctatext, url, alt, img, img_width, img_height) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+							)
+							.bind(
+								...[sponsor, ad.format, text(values, "sponsored") || sponsor, text(values, "title"), text(values, "desc"), text(values, "ctatext")],
+								...[text(values, "url"), text(values, "alt"), ad.img, Number(values.img_width) || 0, Number(values.img_height) || 0],
+							),
 					]),
 			db
-				.prepare(`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?)`)
-				.bind(sponsor, text(values, "name"), kind, status, starts, ends, amount, currency, until),
+				.prepare(
+					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until, whole) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				)
+				.bind(sponsor, text(values, "name"), kind, status, starts, ends, amount, currency, until, values.whole === true ? 1 : 0),
 			...placements.map(({ id }) =>
 				db
 					.prepare(
-						`INSERT INTO flights (order_id, creative_id, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, weekdays, hours)
-						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours)
+						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					)
-					.bind(creative?.id ?? null, id, tier, sold, part, count, starts, ends, aimed.pages, aimed.except_pages, aimed.devices, aimed.weekdays, aimed.hours),
+					.bind(
+						...[creative?.id ?? null, turns, more, id, tier, sold, part, count, starts, placed],
+						...[aimed.pages, aimed.except_pages, aimed.devices, aimed.countries, aimed.weekdays, aimed.hours],
+					),
+			),
+			...issues.map(({ id }) =>
+				db
+					.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, key) VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ${NEW_KEY})`)
+					.bind(creative?.id ?? null, id),
 			),
 			db
 				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`)
@@ -1059,10 +1359,24 @@ export async function setPreview(db: D1Database, creative: number, ends: number,
 export interface Standing {
 	state: string;
 	problems: string[];
+	/** Whether those problems keep out only some of its ads, while the others show. */
+	some: boolean;
 	/** The last day it can run, or empty. */
 	ends: string;
 	/** Whether its goal, or today's part of it, has been served. */
 	spent: Spent;
+}
+
+/** The states of a flight that is on, also when it doesn't show at this moment. */
+export const RUNNING = ["Live", "Done for today", "Waits for its hours"];
+
+/** What keeps one ad out of a placement. */
+function adProblems(creative: Creative, placement: Placement): string[] {
+	const problems = creativeProblems(creative);
+	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${FORMATS[creative.format]?.toLowerCase()}s.`);
+	else if (creative.format === "banner" && creative.img_width && bannerSize(creative, parts(placement.sizes)) === "")
+		problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);
+	return problems;
 }
 
 /**
@@ -1070,37 +1384,36 @@ export interface Standing {
  * wrong with it. It follows the same rules as a decision (decide.ts): change
  * both.
  */
-/** The states of a flight that is on, also when it doesn't show at this moment. */
-export const RUNNING = ["Live", "Done for today", "Waits for its hours"];
-
 export function standing(flight: Flight, all: Records, now: number): Standing {
 	const order = all.orders.find((one) => one.id === flight.order_id);
-	const creative = all.creatives.find((one) => one.id === flight.creative_id);
+	const ads = adsOf(flight).map((ad) => all.creatives.find((one) => one.id === ad.creative));
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
 	const site = all.sites.find((one) => one.id === placement?.site_id);
-	if (!order || !creative || !placement || !site) return { state: "Not running", problems: ["One of its records is missing."], ends: flight.ends, spent: null };
+	if (!order || !placement || !site || ads.includes(undefined))
+		return { state: "Not running", problems: ["One of its records is missing."], some: false, ends: flight.ends, spent: null };
 
 	const today = dayIn(now, site.time_zone);
 	const days = shared(flight, order);
 	const spent = spentBy(flight, days.ends, today, flight.weekdays);
-	const problems = creativeProblems(creative);
-	if (order.sponsor_id !== creative.sponsor_id) problems.push("Its order and its creative belong to different sponsors.");
+	const problems: string[] = [];
+	if ((ads as Creative[]).some((one) => one.sponsor_id !== order.sponsor_id)) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
-	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${FORMATS[creative.format]?.toLowerCase()}s.`);
-	else if (creative.format === "banner" && creative.img_width && bannerSize(creative, parts(placement.sizes)) === "")
-		problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);
 	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
 	else if (days.ends !== "" && daysOn(flight.weekdays, days.starts, days.ends) === 0) problems.push("None of its days is one of its weekdays.");
+	// One ad that can't show leaves its turns to the others. When none can, the flight doesn't run.
+	const each = (ads as Creative[]).map((one) => ({ id: one.id, problems: adProblems(one, placement) }));
+	const some = problems.length === 0 && each.some((one) => one.problems.length > 0) && each.some((one) => one.problems.length === 0);
+	problems.push(...each.flatMap((one) => (one.problems.length > 0 && each.length > 1 ? [`Ad #${one.id}: ${one.problems.join(" ")}`] : one.problems)));
 
 	let state = "Live";
 	if (order.status !== "authorized") state = order.status === "paused" ? "Paused" : `Order ${STATUSES[order.status]?.toLowerCase()}`;
 	else if (!flight.enabled) state = "Off";
 	else if (days.ends !== "" && days.ends < today && days.ends >= days.starts) state = "Ended";
-	else if (problems.length > 0) state = "Not running";
+	else if (problems.length > 0 && !some) state = "Not running";
 	else if (!site.enabled) state = "Site off";
 	else if (!placement.enabled) state = "Placement off";
 	else if (days.starts > today) state = "Scheduled";
 	else if (spent) state = spent === "goal" ? "Goal reached" : "Done for today";
 	else if (!opens(flight, weekHourIn(now, site.time_zone))) state = "Waits for its hours";
-	return { state, problems, ends: days.ends, spent };
+	return { state, problems, some, ends: days.ends, spent };
 }

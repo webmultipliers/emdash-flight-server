@@ -12,8 +12,8 @@ const ORIGIN = "https://shop.example";
 async function counting() {
 	const { db, sqlite, shows } = await setUp();
 	const token = ((await shows()) as { token: string }).token;
-	const send = (events: string[], after = 2, more: { token?: string; origin?: string; ceiling?: number } = {}) =>
-		count(db, { v: 1, token: more.token ?? token, events }, more.origin ?? ORIGIN, NOW + after, more.ceiling);
+	const send = (events: string[], after = 2, more: { token?: string; origin?: string } = {}) =>
+		count(db, { v: 1, token: more.token ?? token, events }, more.origin ?? ORIGIN, NOW + after);
 	const totals = () => ({ ...(sqlite.prepare("SELECT SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals").get() as object) });
 	const refused = () =>
 		Object.fromEntries(
@@ -66,8 +66,9 @@ test("one served in time is still seen and clicked later", async () => {
 });
 
 test("a flood stops at the day's ceiling", async () => {
-	const { send, totals, refused, shows } = await counting();
-	for (let turn = 0; turn < 3; turn++) await send(["served"], 2, { token: ((await shows()) as { token: string }).token, ceiling: 2 });
+	const { sqlite, send, totals, refused, shows } = await counting();
+	sqlite.exec("UPDATE sites SET ceiling = 2");
+	for (let turn = 0; turn < 3; turn++) await send(["served"], 2, { token: ((await shows()) as { token: string }).token });
 	assert.deepEqual(totals(), { served: 2, seen: 0, clicks: 0 });
 	assert.deepEqual(refused(), { ceiling: 1 });
 });

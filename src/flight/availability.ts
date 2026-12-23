@@ -10,7 +10,7 @@
  * be paid isn't sold again. A draft can have a last day for that (held_until).
  */
 
-import { type Candidate, explain, voiceOf } from "./engine.ts";
+import { type Candidate, compete, explain, voiceOf } from "./engine.ts";
 import { lapsed, shared } from "./orders.ts";
 import { DEVICES, isAddress, keysAt, opens, parts, type Times, type Visit, WEEK } from "./pages.ts";
 import type { Records } from "./store.ts";
@@ -38,6 +38,8 @@ export interface Spot {
 	pages: string[];
 	except: string[];
 	devices: string[];
+	/** The countries it is for, when it is for some. */
+	countries?: string[];
 	/** Its weekdays and hours, when it has some. */
 	times?: Times;
 }
@@ -65,6 +67,7 @@ export interface Sold {
 	pages: string;
 	except_pages: string;
 	devices: string;
+	countries: string;
 	weekdays: string;
 	hours: string;
 }
@@ -87,6 +90,7 @@ export function holding(sold: Sold[], today: string): Held[] {
 				pages: parts(one.pages),
 				except: parts(one.except_pages),
 				devices: parts(one.devices),
+				countries: parts(one.countries),
 				...((one.weekdays || one.hours) && { times: { weekdays: one.weekdays, hours: one.hours } }),
 			};
 		})
@@ -137,7 +141,20 @@ function visits(spot: Spot, others: Held[]): Visit[] {
 			: [[ELSEWHERE], ...named.map((key) => [ELSEWHERE, ...page(key)])];
 	const devices = spot.devices.length > 0 ? spot.devices : others.some((one) => one.devices.length > 0) ? Object.keys(DEVICES) : [""];
 	const hours = moments(spot, others);
-	return places.flatMap((keys) => devices.flatMap((device) => hours.map((hour) => ({ keys, device, sizes: [], hour }))));
+	return places.flatMap((keys) =>
+		devices.flatMap((device) => lands(spot, others).flatMap((country) => hours.map((hour) => ({ keys, device, country, sizes: [], hour })))),
+	);
+}
+
+/** A country for each different set of bookings that are for it, among those a spot is for, and one that none of them names. */
+function lands(spot: Spot, others: Held[]): string[] {
+	const aimed = others.flatMap((one) => (one.countries?.length ? [one.countries] : []));
+	const found = new Map<string, string>();
+	for (const one of spot.countries?.length ? spot.countries : ["", ...aimed.flat()]) {
+		const its = aimed.map((countries) => Number(countries.includes(one))).join("");
+		if (!found.has(its)) found.set(its, one);
+	}
+	return [...found.values()];
 }
 
 /** An hour of the week for each different set of bookings that are for it, among the hours a spot is for. */
@@ -162,7 +179,7 @@ const candidate = (spot: Spot, id: number): Candidate => ({
 	share: 1,
 	starts: "",
 	ends: "",
-	rules: { pages: spot.pages, except: spot.except, devices: spot.devices, size: "", times: spot.times },
+	rules: { pages: spot.pages, except: spot.except, devices: spot.devices, countries: spot.countries, size: "", times: spot.times },
 	spent: null,
 	problems: [],
 });
@@ -250,6 +267,46 @@ export function clashes(flight: number, all: Records, today: string): Taken[] {
 	const one = held(all, "").find((each) => each.flight === flight);
 	if (!one) return [];
 	return within(taken(one, held(all, today)), { starts: one.starts > today ? one.starts : today, ends: one.ends });
+}
+
+/** A sponsor who was sold a share of voice in another placement of the same site, on the same days and perhaps the same pages, and can't be beside one. */
+export interface Rival extends Span {
+	sponsor: number;
+	placement: number;
+	/** Whether that is because one of them has the whole page. If not, they compete. */
+	whole: boolean;
+}
+
+/**
+ * The sponsors a flight with a share of voice can meet and never be beside. On a
+ * page with both, one of them steps aside, and gets less than it was sold. Where
+ * a whole page's order has a flight of its own, clashes() finds them already.
+ */
+export function rivals(flight: number, all: Records, today: string): Rival[] {
+	const one = held(all, "").find((each) => each.flight === flight);
+	if (!one || voiceOf(one) === 0) return [];
+	const site = (placement: number) => all.placements.find((each) => each.id === placement)?.site_id;
+	const owner = (sponsor: number) => ({ sponsor, whole: false, categories: parts(all.sponsors.find((each) => each.id === sponsor)?.categories ?? "") });
+	const its = owner(one.sponsor);
+	const orderOf = (id: number) => all.orders.find((each) => each.id === all.flights.find((other) => other.id === id)?.order_id);
+	/** Whether the order of one has the whole page, and nothing in the other's placement. */
+	const alone = (its: Held, other: Held) => {
+		const order = orderOf(its.flight);
+		return order?.whole === 1 && !all.flights.some((each) => each.order_id === order.id && each.placement_id === other.placement);
+	};
+	const whole = (other: Held) => alone(one, other) || alone(other, one);
+	const near = held(all, today).filter(
+		(other) =>
+			other.placement !== one.placement &&
+			voiceOf(other) > 0 &&
+			site(other.placement) === site(one.placement) &&
+			other.sponsor !== one.sponsor &&
+			(compete(owner(other.sponsor), its) || whole(other)) &&
+			(one.pages.length === 0 || other.pages.length === 0 || one.pages.some((key) => other.pages.includes(key))),
+	);
+	return within(near, { starts: one.starts > today ? one.starts : today, ends: one.ends }).map((other) => ({
+		...{ sponsor: other.sponsor, placement: other.placement, starts: other.starts, ends: other.ends, whole: whole(other) },
+	}));
 }
 
 /** What a placement has sold on some days, in percent, on the page where most of it is. */

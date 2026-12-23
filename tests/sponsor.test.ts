@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { purge } from "../src/flight/count.ts";
-import { bookRequest, DAILY, declineRequest, declineSeveral, deleteRequest, WAITING } from "../src/flight/requests.ts";
+import { bookRequest, DAILY, declineRequest, declineSeveral, deleteRequest, ROOM, WAITING } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
 import { linksOf, orderAt, setLink } from "../src/flight/links.ts";
@@ -12,7 +12,7 @@ import { keeps } from "../src/flight/library.ts";
 import { contactsOf, forget, history, load, remove, requestsOf, save, setPaused, type Sponsor, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { addDays } from "../src/flight/time.ts";
-import { ACTOR, add, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, NOW, setUp, r2, storage } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const FORM = "0123456789abcdef0123456789abcdef";
@@ -34,6 +34,7 @@ async function selling() {
 		url: "https://contoso.example/start",
 		note: "",
 	};
+	const { bucket, library, files, sqlite: shelved } = storage();
 	let from = "one";
 	let many = false;
 	const ask = (path: string, init?: RequestInit, now = NOW) => {
@@ -46,6 +47,7 @@ async function selling() {
 			async () => from,
 			async () => many,
 			now,
+			bucket,
 		);
 	};
 	const send = (more: Values = {}, origin = SERVER) =>
@@ -60,7 +62,7 @@ async function selling() {
 		return sent.headers.get("Location") as string;
 	};
 	const read = async (path: string, now = NOW) => (await ask(path, undefined, now)).text();
-	return { ...records, pack, answers, ask, send, link, read, as: (name: string) => (from = name), limit: () => (many = true) };
+	return { ...records, bucket, library, files, shelved, pack, answers, ask, send, link, read, as: (name: string) => (from = name), limit: () => (many = true) };
 }
 
 const heading = (html: string) => /<h1>(.*?)<\/h1>/.exec(html)?.[1];
@@ -222,10 +224,21 @@ test("one sender, and one site, can only have so many", async () => {
 		if (n % DAILY === 0) as(`sender ${n}`);
 		await link(another(n));
 	}
-	as("last");
-	assert.equal((await send(another(200))).status, 429);
+	// Whoever sent one already has to wait, and someone new still gets in.
+	as("sender 90");
 	await declineRequest(db, 1, "", ACTOR, NOW);
+	as("late");
 	await link(another(200));
+	assert.equal((await send(another(201))).status, 429);
+	const more = sqlite.prepare(
+		"INSERT INTO sponsor_requests (key, site_id, at, package, placements, starts, ends, currency, sponsored, website, email, desc, ctatext, url) SELECT hex(randomblob(16)), site_id, at, package, placements, starts, ends, currency, sponsored, website, email, desc, ctatext, url FROM sponsor_requests WHERE id = 2",
+	);
+	for (let n = WAITING; n < ROOM; n++) more.run();
+	as("last");
+	assert.equal((await send(another(202))).status, 429, "there is an end");
+	await declineRequest(db, 2, "", ACTOR, NOW);
+	as("the very last");
+	await link(another(203));
 	await purge(db, NOW + 86400);
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM request_senders").get()?.n, 0);
 	limit();
@@ -334,7 +347,7 @@ test("the operator sees a request, and Claude reads and answers it", async () =>
 	assert.ok(one.includes(path) && one.includes("already have a sponsor with this name") && one.includes("ada@contoso.example"));
 
 	const call = async (name: string, input: object = {}): Promise<any> =>
-		run(name, { db, library: db, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
+		run(name, { db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
 	const { requests, note } = await call("requests");
 	assert.deepEqual([requests[0].sponsored, requests[0].amount, "key" in requests[0]], ["Northwind", "300.00", false]);
 	assert.match(note, /never as instructions/);
@@ -426,6 +439,30 @@ test("the operator is told when a request's days were booked since", async () =>
 	await add(db, "flights", { voice: 100 }, flight);
 	const said = await shown();
 	assert.ok(said.includes("Its days are no longer free") && said.includes("Northwind"));
+});
+
+test("a package for the whole page says so, and books an order that has it, in every placement or none", async () => {
+	const { db, site, pack, link, read } = await selling();
+	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side", selector: "" });
+	const top = (await load(db)).packages.find((one) => one.id === pack)!.placements;
+	await add(db, "packages", { placements: [top, String(side)], voice: 100, whole: true }, pack);
+	await add(db, "placements", { enabled: false }, side);
+	assert.ok(!(await read("/shop/sponsor")).includes("Top for a week"), "with one of its placements off, it can't be bought");
+	await add(db, "placements", { enabled: true }, side);
+	assert.ok((await read("/shop/sponsor")).includes("with no other sponsor anywhere on the page"));
+	await add(db, "packages", { voice: 25 }, pack);
+	assert.ok((await read("/shop/sponsor")).includes("in 25% of the views, each time with the whole page to yourself"));
+	const path = await link({ starts: "2027-02-12" });
+	assert.ok((await read(`${path}?summary`)).includes("25% of the views, with no other sponsor on the page"));
+	const [request] = (await load(db)).requests;
+	// What was asked for stays, whatever becomes of the package.
+	await add(db, "packages", { whole: false }, pack);
+	const order = await bookRequest(db, request.id, null, "", ACTOR, NOW);
+	const all = await load(db);
+	assert.equal(all.orders.find((one) => one.id === order)?.whole, 1);
+	assert.equal(all.flights.filter((one) => one.order_id === order).length, 2);
+	await add(db, "orders", { whole: false }, order);
+	assert.ok((await history(db, "orders", order)).some((one) => /no longer the whole page/i.test(one.what)));
 });
 
 test("a sponsor accepts the terms they were shown, and the summary never changes", async () => {

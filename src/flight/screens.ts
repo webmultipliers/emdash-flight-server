@@ -13,11 +13,12 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import type { Answer } from "./approvals.ts";
 import type { Payment } from "./billing.ts";
+import type { ClickDay, Clicked } from "./clicks.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
 import type { Links } from "./links.ts";
 import type { Pick } from "./pick.ts";
-import type { Report } from "./report.ts";
+import type { AdDid, Report } from "./report.ts";
 import { availability } from "./screens/availability.ts";
 import { backups } from "./screens/backup.ts";
 import { connecting } from "./screens/claude.ts";
@@ -37,7 +38,7 @@ import { dayIn } from "./time.ts";
 
 export type View = "backup" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | Table;
 
-/** The pages in the admin's menu, in order. */
+/** The pages in the admin's menu, in order. Issues and mentions aren't in it: a newsletter's and an order's screens lead to them. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "overview", label: "Overview", icon: "chart" },
 	{ view: "requests", label: "Requests", icon: "bell" },
@@ -48,6 +49,7 @@ export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "flights", label: "Flights", icon: "send" },
 	{ view: "creatives", label: "Creatives", icon: "image" },
 	{ view: "sponsors", label: "Sponsors", icon: "users" },
+	{ view: "newsletters", label: "Newsletters", icon: "envelope" },
 	{ view: "placements", label: "Placements", icon: "grid" },
 	{ view: "packages", label: "Packages", icon: "tag" },
 	{ view: "sites", label: "Sites", icon: "globe" },
@@ -68,6 +70,11 @@ export interface Place {
 export interface Details {
 	changes: Change[];
 	days: Day[];
+	/** On the screens with mentions: what each one's tracked link did, and on one of them by day. */
+	clicked?: Map<number, Clicked>;
+	clicks?: ClickDay[];
+	/** On a flight's screen: what each of its ads did. */
+	ads?: AdDid[];
 	/** The media library's pictures, newest first, on a creative's screen. */
 	images: Image[];
 	/** On the Reports screen. */
@@ -127,5 +134,5 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 		];
 	}
 	if (id !== undefined && all[view].some((one) => one.id === id)) return record(view, id, all, stood, details, given, server, today, now);
-	return list(view, all, stood, server, today, details.lately ?? new Map());
+	return list(view, all, stood, server, today, details.lately ?? new Map(), details.clicked);
 }

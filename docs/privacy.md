@@ -8,7 +8,9 @@ The script sets no cookie and stores nothing on a reader's device. The server ke
 
 To count each ad once, it keeps a random code for it, with the time and what was counted, and deletes it within about two days. The code isn't linked to the reader.
 
-A reader's IP address and browser name come with every request, as on any website. The server uses them for a moment, to limit floods and leave out known bots, and doesn't store them. Cloudflare, which runs the server for you, handles them as [its own policy](https://www.cloudflare.com/privacypolicy/) says.
+A reader's IP address and browser name come with every request, as on any website. The server uses them for a moment, to limit floods and leave out known bots, and doesn't store them. Cloudflare also says which country the request comes from. The server uses that to choose an ad when one is for some countries only, and doesn't store it either. Cloudflare, which runs the server for you, handles them as [its own policy](https://www.cloudflare.com/privacypolicy/) says.
+
+A link in a newsletter, a sponsored post or a podcast passes through the server, which counts the click and opens the sponsor's page. To tell people from programs, it keeps the time, and a scrambled form of the reader's shortened IP address and of their browser's name. It deletes them once the click is counted, mostly within half an hour and at the latest after a little over two hours. The totals say nothing about who clicked. The server puts nothing in your newsletter that tells who opened it.
 
 ## Your sponsors
 
@@ -17,6 +19,7 @@ A reader's IP address and browser name come with every request, as on any websit
 | Name, website, ads and orders | The form or you | You delete them. An order that counted anything stays, for your books |
 | Who to write to, and your notes about them | The form or you | You press **Remove personal details** on the sponsor's screen |
 | Email address and message in a request | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
+| A picture they sent with a request | The form | Booked: it is in your media library, until you delete it there. Declined: 90 days after your answer. Deleted: within two hours. Until you book it, only you and they can open it. What is hidden in the file, such as where a photo was taken, isn’t removed |
 | What they said about their ad: a yes, or a change and a note | Their private page | As long as the order or ad. **Remove personal details** clears the notes |
 | Emails to them: the address and the words | The server | 90 days after they were written or sent. The date and what it was about stay as long as the order |
 | What they agreed to: the package, the days, the price, the terms and when | The form | As long as the request. Removing personal details takes out the email address and message, and keeps the rest |
@@ -46,6 +49,6 @@ The change log says who changed what, by name, for as long as the server exists.
 
 Change what doesn't fit, and have someone who knows your law read it.
 
-> **Sponsored messages.** Our site shows messages from sponsors. We count how often each is shown, seen and clicked. The counts are totals and say nothing about you. We set no cookies for this and store nothing on your device. Your IP address and browser name are used for a moment to stop abuse, and aren't kept. The messages come from a server we run at Cloudflare.
+> **Sponsored messages.** Our site shows messages from sponsors. We count how often each is shown, seen and clicked. The counts are totals and say nothing about you. We set no cookies for this and store nothing on your device. Your IP address and browser name are used for a moment to stop abuse, and so is the country you are in, to choose a message. None of them is kept. The messages come from a server we run at Cloudflare. Sponsors' links in our newsletter and podcast pass through it too: it keeps a scrambled form of your address and browser name for about two hours at most, to tell people from programs, and then only the total.
 >
 > **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship, email you about it and keep our books. You can stop regular emails with your results from any of them. If we turn a request down, it is deleted within 90 days. Write to us to see, correct or remove your details.

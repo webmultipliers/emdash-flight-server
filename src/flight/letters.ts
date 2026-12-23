@@ -13,6 +13,8 @@
 
 import { alerting, type Mailer } from "./alerts.ts";
 import { type Answer, saidOf } from "./approvals.ts";
+import { holds } from "./ads.ts";
+import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { creativeProblems } from "./creative.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
 import { lapsed, owing, priceIn, shared } from "./orders.ts";
@@ -20,7 +22,7 @@ import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
 import { ready } from "./schema.ts";
 import { EMAIL, type Kind, type Letter, LETTERS } from "./sending.ts";
 import type { Site } from "./sites.ts";
-import { contactsOf, load, type Order, Problem, type Records, type SponsorRequest, standing } from "./store.ts";
+import { contactsOf, load, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
 import { addDays, dayIn, hourIn, span, written } from "./time.ts";
 
 /** The hour results go out, where the site is. */
@@ -29,6 +31,8 @@ const HOUR = 8;
 const PAUSE = 1800;
 /** How long before its due date a payment gets one, in days. */
 const BEFORE = 7;
+/** How long after an order with a newsletter, a post or an episode its last results wait, in days. */
+const AFTER = 7;
 /** How long after a request was answered an email about it is still news, in seconds. */
 const NEWS = 2 * 86400;
 /** How many times one is tried, and the least time between two, in seconds. */
@@ -57,13 +61,6 @@ interface Wanted {
 	creative?: number;
 }
 
-/** The site an order is on: the one of its first flight. */
-function siteOf(order: Order, all: Records): Site | undefined {
-	const its = all.flights.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id)[0];
-	const placement = all.placements.find((one) => one.id === its?.placement_id);
-	return all.sites.find((one) => one.id === placement?.site_id);
-}
-
 /** A short mark of what an ad says, so each wording is asked about once. */
 const markOf = (ad: string): string => {
 	let mark = 5381;
@@ -72,12 +69,12 @@ const markOf = (ad: string): string => {
 };
 
 /** The days an order's next report is for, on the day it is sent. */
-export function reportDays(order: Order, today: string): { starts: string; ends: string } | null {
+export function reportDays(order: Order, today: string, after = 0): { starts: string; ends: string } | null {
 	const yesterday = addDays(today, -1);
 	const from = {
 		weekly: new Date(`${today}T00:00:00Z`).getUTCDay() === 1 ? addDays(today, -7) : "",
 		monthly: today.endsWith("-01") ? `${yesterday.slice(0, 8)}01` : "",
-		end: order.ends === yesterday ? order.starts : "",
+		end: order.ends !== "" && addDays(order.ends, after) === yesterday ? order.starts : "",
 	}[order.reports];
 	if (!from) return null;
 	const days = shared(order, { starts: from, ends: yesterday });
@@ -97,21 +94,31 @@ export function wanted(all: Records, answers: Answer[], now: number): Wanted[] {
 		const site = siteOf(order, all);
 		if (!site || order.kind === "house" || order.status === "cancelled") continue;
 		const today = dayIn(now, site.time_zone);
-		if (order.reports && order.status !== "draft" && hourIn(now, site.time_zone) >= HOUR) {
-			const days = reportDays(order, today);
+		const mentioned = all.mentions.some((one) => one.order_id === order.id);
+		if (
+			order.reports &&
+			(mentioned || all.flights.some((one) => one.order_id === order.id)) &&
+			order.status !== "draft" &&
+			hourIn(now, site.time_zone) >= HOUR
+		) {
+			// People still open an email or a post for some days after the last one.
+			const days = reportDays(order, today, mentioned ? AFTER : 0);
 			if (days) list.push({ key: `report:${order.id}:${order.reports}:${days.ends}`, kind: "report", site, order, days, fresh: true });
 		}
 		if (!site.letters) continue;
 		const flights = all.flights.filter((one) => one.order_id === order.id && one.enabled);
 		// Once it shows, it is late to ask.
 		if ((order.status === "draft" && !lapsed(order, today)) || (order.status === "authorized" && order.starts > today)) {
-			for (const ad of all.creatives.filter((one) => flights.some((flight) => flight.creative_id === one.id))) {
+			for (const ad of all.creatives.filter(
+				(one) => flights.some((flight) => holds(flight, one.id)) || all.mentions.some((each) => each.order_id === order.id && each.creative_id === one.id),
+			)) {
 				// A renewal of an ad they approved needs no second yes.
 				const { good, change } = saidOf(ad, answers);
 				// What they wrote in their own request needs no yes.
 				const own = all.requests.some(
 					(one) =>
-						one.order_id === order.id && ad.format === "text" && (["sponsored", "desc", "ctatext", "url"] as const).every((name) => one[name] === ad[name]),
+						one.order_id === order.id &&
+						(["format", "sponsored", "title", "desc", "ctatext", "url", "alt", "img"] as const).every((name) => one[name] === ad[name]),
 				);
 				if (good || change || own || creativeProblems(ad).length > 0) continue;
 				const said = markOf(JSON.stringify([ad.format, ad.sponsored, ad.title, ad.desc, ad.ctatext, ad.url, ad.alt, ad.img, ad.icon]));
@@ -144,7 +151,7 @@ interface Words {
 }
 
 /** Write one. Null when it can't be: a link it needs was turned off. */
-async function compose(db: D1Database, one: Wanted, all: Records, server: string): Promise<Words | null> {
+async function compose(db: D1Database, one: Wanted, all: Records, server: string, now: number): Promise<Words | null> {
 	const { kind, site, order, request } = one;
 	const name = site.name;
 	const letter = (subject: string, parts: string[]): Words => ({
@@ -200,7 +207,7 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 			results ? `How it is doing, day by day. You can pass this link on:\n${results}` : "",
 			page ? `Where your booking stands, for you alone:\n${page}` : "",
 		]);
-	return report(db, one, order, results, server, letter);
+	return report(db, one, order, all, results, server, now, letter);
 }
 
 /** An order's results for some days, and since it started. */
@@ -208,8 +215,10 @@ async function report(
 	db: D1Database,
 	{ site, days }: Wanted,
 	order: Order,
+	all: Records,
 	results: string,
 	server: string,
+	now: number,
 	letter: (subject: string, parts: string[]) => Words,
 ): Promise<Words | null> {
 	if (!days) return null;
@@ -231,12 +240,25 @@ async function report(
 	};
 	const stop = newKey();
 	const first = days.starts === order.starts;
+	const placed = all.flights.some((one) => one.order_id === order.id);
+	// They are told as a whole each time: an issue is read in a day or two, and its clicks belong together.
+	const links = await tracked(db, { order: order.id }, "", dayIn(now, site.time_zone));
+	const link = (one: Tracked) => {
+		const people =
+			one.kind === "issue"
+				? [one.sends && `sent to ${one.sends.toLocaleString("en-US")}`, one.opens && `opened by ${one.opens.toLocaleString("en-US")}`]
+				: [one.reach && `reached ${one.reach.toLocaleString("en-US")}`];
+		const clicks = `about ${one.clicks.toLocaleString("en-US")} ${one.clicks === 1 ? "click" : "clicks"}${one.automatic > 0 ? `, and ${one.automatic.toLocaleString("en-US")} more that look automatic` : ""}`;
+		return `${one.name}, ${written(one.day)}: ${[...people, clicks].filter(Boolean).join(", ")}`;
+	};
 	const words = letter(`Your ad on ${site.name}: ${span(days.starts, days.ends)}`, [
 		`How your ad did on ${site.name}, ${span(days.starts, days.ends)}:`,
-		say(some.results[0]),
-		first ? "" : `Since it started on ${written(order.starts)}:\n${say(whole.results[0])}`,
+		placed ? `${links.length > 0 ? "On the website\n" : ""}${say(some.results[0])}` : "",
+		first || !placed ? "" : `Since it started on ${written(order.starts)}:\n${say(whole.results[0])}`,
+		links.length > 0 ? `In newsletters, posts and episodes, so far\n${links.map(link).join("\n")}` : "",
 		results ? `Day by day. You can pass this link on:\n${results}` : "",
-		`${NOTE} ${leftOut(left.results as Report["refused"])}`,
+		placed ? `${NOTE} ${leftOut(left.results as Report["refused"])}` : "",
+		links.length > 0 ? CLICKS_NOTE : "",
 	]);
 	if (order.reports === "end") return words;
 	return {
@@ -307,7 +329,7 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 	for (const one of list) {
 		if (keys.has(one.key) || !one.fresh) continue;
 		const past = one.kind !== "report" && isNew(one.site);
-		const words = past ? { subject: "", text: "" } : await compose(db, one, all, server);
+		const words = past ? { subject: "", text: "" } : await compose(db, one, all, server, now);
 		if (!words) continue;
 		const address = past ? "" : addressOf(one, all);
 		const itself = one.kind === "report" || one.site.letters === "auto";

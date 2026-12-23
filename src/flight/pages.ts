@@ -129,6 +129,8 @@ export interface Rules {
 	devices: string[];
 	/** The size of its banner, such as 728x90, or empty for an ad that fits anywhere. */
 	size: string;
+	/** The countries it is for, when it is for some. */
+	countries?: string[];
 	/** Its weekdays and hours, when it has some. */
 	times?: Times;
 }
@@ -136,10 +138,23 @@ export interface Rules {
 export interface Visit {
 	keys: string[];
 	device: string;
+	/** The country the request comes from, or empty when it isn't known. It is never kept. */
+	country?: string;
 	/** The banner sizes there is room for on this page. */
 	sizes: string[];
 	/** The hour of the week at the site, from 0, midnight on Monday. */
 	hour?: number;
+	/** Whose ads the page shows already, in its other placements. */
+	beside?: Neighbor[];
+}
+
+/** A sponsor with an ad on the page. */
+export interface Neighbor {
+	sponsor: number;
+	/** What they sell, such as hosting. Two who share one compete. */
+	categories: string[];
+	/** Whether their order has the whole page, with no other sponsor beside it. */
+	whole: boolean;
 }
 
 /** A stored list. */
@@ -156,13 +171,14 @@ export function readKeys(sent: unknown): string[] {
  * each targeting key any of its values. The script knows every page's address,
  * but a page that sets no targeting can't be told from one that is left out.
  */
-export function ruledOut(rules: Rules, visit: Visit): "except" | "page" | "device" | "hours" | "size" | null {
+export function ruledOut(rules: Rules, visit: Visit): "except" | "page" | "device" | "country" | "hours" | "size" | null {
 	const here = (key: string) => visit.keys.includes(key);
 	const unknown = visit.keys.every(isAddress) && !rules.except.every(isAddress);
 	if (unknown || rules.except.some(here)) return "except";
 	const kind = (key: string) => (isAddress(key) ? "/" : key.split(":")[0]);
 	if (rules.pages.some((key) => !rules.pages.some((other) => kind(other) === kind(key) && here(other)))) return "page";
 	if (rules.devices.length > 0 && !rules.devices.includes(visit.device)) return "device";
+	if (rules.countries && rules.countries.length > 0 && !rules.countries.includes(visit.country ?? "")) return "country";
 	if (rules.times && visit.hour !== undefined && !opens(rules.times, visit.hour)) return "hours";
 	if (rules.size !== "" && !visit.sizes.includes(rules.size)) return "size";
 	return null;

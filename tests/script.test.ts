@@ -1,12 +1,14 @@
 /** The script a website loads, on a page in memory: what it draws, counts and tells the page. */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { JSDOM } from "jsdom";
 
-const SCRIPT = readFileSync(new URL("../src/flight/client/flight.js", import.meta.url), "utf8");
+import { smaller } from "../scripts/smaller.mjs";
+
+const SCRIPT = smaller(fileURLToPath(new URL("../src/flight/client/flight.js", import.meta.url)));
 const WORDS = { sponsored: "Northwind", desc: "<b>Managed</b> hosting.", ctatext: "Try it", url: "https://northwind.example/" };
 const BANNER = { sponsored: "Northwind", url: "https://northwind.example/", img: "A.png", alt: "Managed hosting", size: "300x250" };
 

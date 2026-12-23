@@ -36,7 +36,7 @@ const form = ({ blocks }: Answer, view: string) => blocks.find((one) => one.type
 test("every page of the menu opens, and an unknown one is the Overview", async () => {
 	const { visit, press } = await admin();
 	const { pages } = createPlugin().admin;
-	assert.equal(pages?.length, 16);
+	assert.equal(pages?.length, 17);
 	for (const { path, label } of pages ?? []) assert.equal(heading(await visit(path)), label);
 	assert.equal(heading(await visit("/constructor")), "Overview");
 	assert.equal(heading(await press("go:orders", { view: "nowhere" })), "Overview");
@@ -148,4 +148,30 @@ test("an order's screen has its links, to replace and turn off", async () => {
 	const off = await shown(press("link-off", { id: ids.order, kind: "results" }));
 	assert.ok(key(off) === undefined && off.includes("Turn the results link on") && off.includes("ads.example/order/"));
 	assert.equal((await press("link-off", { id: ids.order, kind: "results" })).toast?.type, "error");
+});
+
+test("a flight's screen adds an ad, sets its turns and takes the first one out", async () => {
+	const { db, press, submit, creative, flight, sponsor } = await admin();
+	const second = await save(
+		db,
+		"creatives",
+		null,
+		{ sponsor_id: sponsor, sponsored: "Northwind", desc: "Two.", ctatext: "Go", url: "https://northwind.example/2" },
+		{ name: "a", via: "screen" },
+		1,
+	);
+	const turns = async () => {
+		const { creative_id: one, turns: often, more } = (await load(db)).flights[0];
+		return [one, often, more];
+	};
+	assert.ok(JSON.stringify(await press("go:flights", { view: "flights", id: flight })).includes("Add another ad"));
+	const added = await submit(`ads:flights:${flight}`, { add: String(second), add_turns: 1 });
+	assert.equal(added.toast?.message, "Saved.");
+	assert.deepEqual(await turns(), [creative, 1, `${second}:1`]);
+	await submit(`ads:flights:${flight}`, { [`ad_${creative}`]: 3, [`ad_${second}`]: 2 });
+	assert.deepEqual(await turns(), [creative, 3, `${second}:2`]);
+	const none = await submit(`ads:flights:${flight}`, { [`ad_${creative}`]: 0, [`ad_${second}`]: 0 });
+	assert.deepEqual([none.toast?.type, heading(none)], ["error", "Northwind in Shop: Top"]);
+	await submit(`ads:flights:${flight}`, { [`ad_${creative}`]: 0, [`ad_${second}`]: 2 });
+	assert.deepEqual(await turns(), [second, 1, ""]);
 });

@@ -9,7 +9,8 @@
  */
 
 import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
-import { MIGRATIONS, ready } from "./schema.ts";
+import { ASKED_KEY } from "./pictures.ts";
+import { MIGRATIONS, NEW_KEY, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { type Entry, unzip, zip } from "./zip.ts";
 
@@ -17,6 +18,7 @@ import { type Entry, unzip, zip } from "./zip.ts";
 export const KEPT: Record<string, string[]> = {
 	// The counts come first, so every record they name is in the file.
 	totals: ["day", "placement_id", "flight_id"],
+	ad_totals: ["day", "placement_id", "flight_id", "creative_id"],
 	refused: ["day", "site_id", "flight_id", "reason"],
 	requests: ["day", "placement_id"],
 	changes: ["id"],
@@ -27,17 +29,21 @@ export const KEPT: Record<string, string[]> = {
 	order_links: ["order_id", "kind"],
 	bookings: ["name"],
 	flights: ["id"],
+	link_totals: ["mention_id", "day"],
+	mentions: ["id"],
 	orders: ["id"],
 	creatives: ["id"],
 	sponsor_requests: ["id"],
 	packages: ["id"],
+	issues: ["id"],
+	newsletters: ["id"],
 	placements: ["id"],
 	sponsors: ["id"],
 	sites: ["id"],
 };
 
 /** What a backup doesn't need: secrets, what goes within days, and what is worked out again. */
-export const LEFT_OUT = ["meta", "used_tokens", "request_senders", "alerts", "watched", "picks", "pulse"];
+export const LEFT_OUT = ["meta", "used_tokens", "link_visits", "request_senders", "alerts", "watched", "picks", "pulse"];
 
 /** The rows in one file of a backup. */
 const ROWS = 5000;
@@ -70,6 +76,7 @@ flight.json     when it was made, and by which version
 data/           every record and count, as JSON, one or more files for each table
 pictures.json   what the media library says about each picture
 pictures/       the pictures themselves
+requests/       pictures sponsors sent with requests you haven't booked, by the names in data/sponsor_requests
 
 Amounts of money are in the currency's smallest unit, such as cents. Times are in seconds since 1970, in UTC.
 
@@ -103,6 +110,11 @@ async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket
 	for (const one of usable) {
 		const file = await bucket.get(String(one.storage_key));
 		if (file) yield { name: `pictures/${one.storage_key}`, data: new Uint8Array(await file.arrayBuffer()) };
+	}
+	const { results: asked } = await db.prepare("SELECT img FROM sponsor_requests WHERE img <> '' ORDER BY id").all<{ img: string }>();
+	for (const { img } of asked) {
+		const file = ASKED_KEY.test(img) ? await bucket.get(img) : null;
+		if (file) yield { name: img, data: new Uint8Array(await file.arrayBuffer()) };
 	}
 }
 
@@ -195,6 +207,12 @@ export async function restore(
 		if (data) await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[key.split(".").at(-1)?.toLowerCase() ?? ""] } });
 		else missing++;
 	}
+	const asked = (tables.find(([table]) => table === "sponsor_requests")?.[1] ?? []).map((one) => String(one.img ?? "")).filter((one) => ASKED_KEY.test(one));
+	for (const key of asked) {
+		const data = files.get(key);
+		if (data) await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[key.split(".").at(-1) ?? ""] } });
+		else missing++;
+	}
 	// What a picture is follows from its name, not from what the file says.
 	const kinds = pictures.map((one) => ({ ...one, mime_type: IMAGE_TYPES[String(one.storage_key).split(".").at(-1)?.toLowerCase() ?? ""] }));
 	const known = await inserts(library, "media", kinds, "ON CONFLICT DO NOTHING");
@@ -220,6 +238,8 @@ export async function restore(
 			]),
 		...["order_links", "bookings", "ad_answers"].map((table) => db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`)),
 		db.prepare("UPDATE sponsor_requests SET order_id = NULL WHERE order_id NOT IN (SELECT id FROM orders)"),
+		// One from before 0.21.0 has no tracked links yet.
+		db.prepare(`UPDATE mentions SET key = ${NEW_KEY} WHERE key = ''`),
 		// What waited may have been sent since by the server the backup is from.
 		db.prepare("UPDATE letters SET status = 'draft' WHERE status = 'waiting'"),
 		// So that a server restored from an empty backup isn't restored again over something.
@@ -228,5 +248,5 @@ export async function restore(
 			.bind(now, `Restored from ${about.made}`),
 	];
 	await db.batch(steps);
-	return { records: tables.reduce((sum, [, rows]) => sum + rows.length, 0), pictures: pictures.length - missing, missing };
+	return { records: tables.reduce((sum, [, rows]) => sum + rows.length, 0), pictures: pictures.length + asked.length - missing, missing };
 }

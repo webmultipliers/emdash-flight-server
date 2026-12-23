@@ -3,14 +3,17 @@
 import type { Block, FormField } from "@emdash-cms/blocks/server";
 
 import { held, type Spot, taken, within } from "../availability.ts";
+import { FORMATS, IMAGE_KEY, saying, shapeNote } from "../creative.ts";
 import { voiceOf } from "../engine.ts";
+import { filled, takers } from "../newsletters.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
+import { ASKED_KEY } from "../pictures.ts";
 import { type Agreed, FORGET, HOLD, nameKey } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import { contactsOf, type Records, type SponsorRequest } from "../store.ts";
 import { addDays, dayIn } from "../time.ts";
-import { clashing, go, OPEN, open, pageNames, table, today, when } from "./shared.ts";
+import { clashing, go, named, OPEN, open, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
@@ -90,7 +93,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 											type: "checkbox",
 											action_id: "requests",
 											label: `Their private pages say no, without a note. They delete themselves after ${FORGET} days`,
-											options: waiting.map((each) => ({ value: String(each.id), label: `#${each.id} ${each.sponsored}: ${each.desc}` })),
+											options: waiting.map((each) => ({ value: String(each.id), label: `#${each.id} ${each.sponsored}: ${saying(each)}` })),
 										},
 									],
 									submit: { label: "Decline these", action_id: "answer:several:all" },
@@ -110,11 +113,18 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 			const day = today(placement, all, now);
 			const spans = within(taken(spot, held(all, day)), {
 				starts: one.starts > day ? one.starts : day,
-				ends: one.ends,
+				ends: one.placed_until || one.ends,
 			});
 			return spans.length > 0 ? [clashing(spans, voiceOf(spot), placement, all)] : [];
 		});
+	const issues = all.issues.filter((each) => parts(one.issues).includes(String(each.id)));
+	const some = takers(all);
+	for (const issue of one.status === "booked" ? [] : issues)
+		if (filled(issue, some, dayIn(now, site.time_zone)).open === 0) full.push(`${named(all).issue(issue)} has no spot open.`);
 	const pages = pageNames(all);
+	const address = `${sponsorAddress(site, server)}/${one.key}`;
+	const picture = ASKED_KEY.test(one.img) ? `${address}?picture` : IMAGE_KEY.test(one.img) ? `${server}/v1/image/${one.img}` : "";
+	const cropped = shapeNote({ ...one, icon: "" });
 	const note: FormField = {
 		type: "text_input",
 		action_id: "reply",
@@ -204,10 +214,16 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 						.join(", "),
 				],
 				["Dates", when(one.starts, one.ends)],
+				["On the website until", one.placed_until],
+				["In newsletters", issues.map(named(all).issue).reverse().join("; ")],
 				["Price", one.amount === null ? "On request" : priceIn(one.amount, one.currency)],
+				["Kind of ad", FORMATS[one.format]],
+				["Headline", one.title],
 				["Message", one.desc],
 				["Link text", one.ctatext],
 				["Opens", one.url],
+				["Picture", one.img_width ? `${one.img_width} × ${one.img_height}` : ""],
+				["Picture shows", one.alt],
 				["Email", one.email],
 				["Website", one.website],
 				["They added", one.note],
@@ -218,6 +234,15 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 				.map(([what, said]) => ({ what, said })),
 			"",
 		),
+		...(picture ? [{ type: "image", url: picture, alt: one.alt } as Block] : []),
+		...(picture && one.status === "new"
+			? [
+					{
+						type: "context",
+						text: `Only you and they can open this picture. Booking it puts it in your media library.${cropped ? ` ${cropped}` : ""}`,
+					} as Block,
+				]
+			: []),
 		...(one.status === "booked" ? [] : answer),
 		...(one.status === "booked"
 			? [
@@ -228,7 +253,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 				]
 			: ([
 					{ type: "section", text: site.letters ? "Their private page:" : "Their private page. Nothing is emailed to them, so send it again if they lose it:" },
-					{ type: "code", language: "jsonc", code: `${sponsorAddress(site, server)}/${one.key}` },
+					{ type: "code", language: "jsonc", code: address },
 				] as Block[])),
 		...(changes.length > 0
 			? [

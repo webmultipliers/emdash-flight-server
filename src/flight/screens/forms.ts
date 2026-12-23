@@ -2,13 +2,16 @@
 
 import type { Block, FormField } from "@emdash-cms/blocks/server";
 
+import { PLACES } from "../clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
 import { TIERS } from "../engine.ts";
 import { REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
+import { filled, takers } from "../newsletters.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
-import type { Flight, Order, Package, Records, Table } from "../store.ts";
+import { type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Records, type Table } from "../store.ts";
+import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
 import { named, options, pageNames } from "./shared.ts";
 
@@ -37,6 +40,13 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 			list.map((one) => ({ value: String(one.id), label: said(one) })),
 		);
 	const date = (field: string, label: string, or = ""): FormField => ({ type: "date_input", action_id: field, label, initial_value: value(field, or) });
+	const many = (field: string, label: string): FormField => ({
+		type: "number_input",
+		action_id: field,
+		label,
+		min: 0,
+		initial_value: Number(value(field, "0")),
+	});
 	const toggle = (label: string, description: string, field = "enabled", or = "1"): FormField => ({
 		type: "toggle",
 		action_id: field,
@@ -63,7 +73,8 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 	};
 
 	switch (view) {
-		case "sponsors":
+		case "sponsors": {
+			const known = [...new Set(all.sponsors.flatMap((one) => parts(one.categories)))].sort();
 			return [
 				input("name", "Name"),
 				input("website", "Website", { placeholder: "https://" }),
@@ -71,8 +82,14 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					multiline: true,
 					placeholder: "ada@example.com Ada, marketing",
 				}),
+				input(
+					"categories",
+					`What they sell, with commas between (optional). Two sponsors with one in common never show on a page together${known.length > 0 ? `. So far: ${known.slice(0, 20).join(", ")}` : ""}`,
+					{ placeholder: "web hosting, email", or: "" },
+				),
 				input("notes", "Notes, for you only", { multiline: true }),
 			];
+		}
 		case "creatives": {
 			const image = { field: "format", eq: "image" };
 			const pictured = { field: "format", neq: "text" };
@@ -117,6 +134,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				input("campaign", "Campaign, as the UTM tags in its links name it. Readers can see it (left empty, it is the order’s number)", {
 					placeholder: "spring-sale",
 				}),
+				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
 			];
 		case "flights": {
 			const sponsored = <T extends { sponsor_id: number }>(one: T, said: string) => `${name.sponsor(one.sponsor_id)}: ${said}`;
@@ -125,7 +143,9 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 			const creatives = order ? all.creatives.filter((one) => one.sponsor_id === order.sponsor_id) : all.creatives;
 			return [
 				records("order_id", "Order", all.orders, (one) => sponsored(one, name.order(one))),
-				records("creative_id", "Creative, from the same sponsor", creatives, (one) => sponsored(one, name.creative(one))),
+				records("creative_id", "Creative, from the same sponsor. Once the flight is saved, others can take turns with it", creatives, (one) =>
+					sponsored(one, name.creative(one)),
+				),
 				records("placement_id", "Placement", all.placements, name.placement),
 				select(
 					"tier",
@@ -210,6 +230,88 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				toggle("On", "Off shows nothing here."),
 			];
 		}
+		case "newsletters":
+			return [
+				...(record ? [] : [records("site_id", "Site it belongs to. Its page for sponsors can sell it", all.sites, (one) => one.name)]),
+				input("name", "Name, as sponsors see it", { placeholder: "The Weekly Letter" }),
+				{
+					type: "number_input",
+					action_id: "spots",
+					label: "Sponsor spots in each new issue",
+					min: 1,
+					max: MOST_SPOTS,
+					initial_value: Number(value("spots", "1")),
+				},
+				toggle("On. Turned off, sponsors can’t ask for it", ""),
+			];
+		case "issues":
+			return [
+				...(record ? [] : [records("newsletter_id", "Newsletter", all.newsletters, (one) => one.name)]),
+				date("day", "Day it goes out", today),
+				input("name", "Subject or number, for your own lists (optional)"),
+				{
+					type: "number_input",
+					action_id: "spots",
+					label: "Sponsor spots",
+					min: 1,
+					max: MOST_SPOTS,
+					initial_value: Number(value("spots", String(all.newsletters.find((one) => String(one.id) === given.newsletter_id)?.spots ?? 1))),
+				},
+				input("time", "Time it goes out, where its site is (optional). Clicks in the first two minutes are then taken for a program’s", {
+					placeholder: "08:00",
+				}),
+				...(record
+					? [
+							many("sends", "Sent to, as your own tool says (0 is not known yet). Its sponsors see it"),
+							many("opens", "Opened by, as your own tool says (0 is not known). Its sponsors see it"),
+						]
+					: []),
+			];
+		case "mentions": {
+			const some = takers(all);
+			const order = all.orders.find((one) => String(one.id) === value("order_id"));
+			const creatives = order ? all.creatives.filter((one) => one.sponsor_id === order.sponsor_id) : all.creatives;
+			const issues = all.issues.filter((one) => one.day >= today || String(one.id) === value("issue_id")).reverse();
+			const room = (one: Issue) => {
+				const { open } = filled(one, some, today);
+				return `${name.issue(one)} (${open === 0 ? "no spot open" : `${open} open`})`;
+			};
+			const kept = record as Mention | undefined;
+			const kinds = Object.fromEntries(Object.entries(PLACES).filter(([kind]) => kind !== "issue" || issues.length > 0));
+			// One there already stays what it is, so its form has only what fits it.
+			const only = (kind: "issue" | "own", some: FormField[]): FormField[] => {
+				if (kept) return (kept.kind === "issue") === (kind === "issue") ? some : [];
+				return some.map((one) => ({ ...one, condition: kind === "issue" ? { field: "kind", eq: "issue" } : { field: "kind", neq: "issue" } }));
+			};
+			return [
+				...(kept
+					? []
+					: [
+							records("order_id", "Order", all.orders, (one) => `${name.sponsor(one.sponsor_id)}: ${name.order(one)}`),
+							select("kind", "What it is", options(kinds)),
+						]),
+				...only("issue", issues.length > 0 ? [records("issue_id", "Issue", issues, room)] : []),
+				...only("own", [
+					records("site_id", "Site it is for", all.sites, (one) => one.name),
+					input("name", "Its title or number, as the sponsor sees it", { placeholder: "Episode 12" }),
+					date("day", "Day it is out", today),
+					input("url", "Its own address, once it is out (optional). The sponsor gets a link to it", { placeholder: "https://" }),
+				]),
+				select("creative_id", "Ad, from the same sponsor. Its link is where the tracked link goes", [
+					{ value: "", label: "None yet" },
+					...creatives.map((one) => ({ value: String(one.id), label: `${name.sponsor(one.sponsor_id)}: ${name.creative(one)}` })),
+				]),
+				...only("own", [
+					input("link", "Without an ad: the sponsor’s address that the tracked link goes to", { placeholder: "https://" }),
+					...(kept ? [many("reach", "How many read or heard it, as your own tool says (0 is not known). The sponsor sees it")] : []),
+				]),
+				input(
+					"key",
+					`The last part of its tracked link, such as a word to say in a podcast${kept ? ". Change it only before you use the link: the old one stops working" : " (left empty, it is made for you)"}`,
+					{ placeholder: "acme" },
+				),
+			];
+		}
 		case "packages": {
 			const names = pageNames(all);
 			const chosen = parts(value("pages"));
@@ -243,14 +345,41 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					max: 100,
 					initial_value: Number(value("voice", "0")),
 				},
-				{ type: "number_input", action_id: "days", label: "Days it runs", min: 1, max: 366, initial_value: Number(value("days", "30")) },
+				...(all.newsletters.length > 0
+					? [
+							select("newsletter_id", "Newsletter it has a spot in, of the same site (optional). Without placements, that is all it sells", [
+								{ value: "", label: "None" },
+								...all.newsletters.map((one) => ({ value: String(one.id), label: one.name })),
+							]),
+							{
+								type: "number_input",
+								action_id: "issues",
+								label: "In how many of its issues. A sponsor gets the next ones with a free spot",
+								min: 1,
+								max: 52,
+								initial_value: Number(value("issues", "1")) || 1,
+							} as FormField,
+						]
+					: []),
+				{ type: "number_input", action_id: "days", label: "Days it runs in its placements", min: 1, max: 366, initial_value: Number(value("days", "30")) },
 				amount("Price (leave empty to agree on one)", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
 				toggle("On", "Off takes it off the page. Requests already sent stay as they are."),
 				toggle(
+					"Let sponsors send a picture",
+					"For an image ad or a banner, when all of its placements take one. Only you and they see it until you book the request.",
+					"pictures",
+				),
+				toggle(
 					"Show sponsors the last 30 days",
 					"How often its placements were asked for an ad, and how many were served and seen. It says that this isn’t a promise.",
 					"history",
+					"0",
+				),
+				toggle(
+					"The whole page: no other sponsor shows on it, in any placement. Tick every placement those pages have",
+					"One that isn’t ticked stays empty.",
+					"whole",
 					"0",
 				),
 			];
@@ -298,6 +427,14 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					options(SENDING),
 				),
 				input("reply_to", "Address their replies go to. Sponsors see it, and nothing is sent without it", { placeholder: "sponsors@example.com" }),
+				{
+					type: "number_input",
+					action_id: "ceiling",
+					label: "The most an ad counts in a day in one placement, to stop a flood. Raise it for a site with more readers than that",
+					min: CEILING.least,
+					max: CEILING.most,
+					initial_value: Number(given.ceiling ?? site?.ceiling ?? CEILING.usual),
+				},
 				picture("logo", "Logo on the pages sponsors see, from the media library (optional)", "No logo"),
 				input("color", "Color of the buttons on those pages (optional)", { placeholder: "#0a7d4b" }),
 				input("pitch", "What that page says first, such as who reads the site and how to pay (optional)", { multiline: true }),
@@ -335,6 +472,13 @@ export function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {
 	];
 	return [
 		{ type: "checkbox", action_id: "devices", label: "Only on these devices (none ticked is every device)", options: options(DEVICES), initial_value: devices },
+		{
+			type: "text_input",
+			action_id: "countries",
+			label: "Only for readers in these countries, by their two letters or names (empty is everywhere)",
+			initial_value: parts(flight.countries ?? "").join(", "),
+			placeholder: "US, Canada",
+		},
 		{
 			type: "checkbox",
 			action_id: "weekdays",
@@ -388,6 +532,13 @@ export function booking(all: Records, today: string): Block {
 						initial_value: 0,
 					},
 					{ type: "number_input", action_id: "share", label: "Weight, against others that split what is left", min: 1, max: 100, initial_value: 1 },
+					{
+						type: "toggle",
+						action_id: "whole",
+						label: "The whole page: no other sponsor shows on it. Tick every placement those pages have",
+						description: "One that isn’t ticked stays empty.",
+						initial_value: false,
+					},
 				],
 				submit: { label: "Book", action_id: "book" },
 			},

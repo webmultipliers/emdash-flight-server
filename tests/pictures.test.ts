@@ -1,0 +1,232 @@
+/** Pictures that sponsors send with a request: what is taken, who can see one, and when it goes. */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { backup, restore } from "../src/flight/backup.ts";
+import { ASKED_KEY, MOST_PICTURE, readPicture, samePicture, tidyPictures } from "../src/flight/pictures.ts";
+import { bookRequest, declineRequest, deleteRequest, kindsOf, WAITING } from "../src/flight/requests.ts";
+import { ready } from "../src/flight/schema.ts";
+import { screen } from "../src/flight/screens.ts";
+import { sponsorPage } from "../src/flight/sponsor.ts";
+import { load, type Values } from "../src/flight/store.ts";
+import { run } from "../src/flight/tools.ts";
+import { ACTOR, add, d1, NOW, setUp, storage } from "./helpers.ts";
+import { DatabaseSync } from "node:sqlite";
+
+const SERVER = "https://ads.example";
+const WIDTH = 1200;
+const HEIGHT = 628;
+
+/** The start of a PNG, which is what says its size, and some more of it. */
+function png(width = WIDTH, height = HEIGHT, more = 100): Uint8Array<ArrayBuffer> {
+	const data = new Uint8Array(24 + more).fill(7);
+	data.set([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52]);
+	new DataView(data.buffer).setUint32(16, width);
+	new DataView(data.buffer).setUint32(20, height);
+	return data;
+}
+
+async function selling(formats = ["text", "image", "banner"], more: Values = {}) {
+	const records = await setUp();
+	const { db, site, placement } = records;
+	await add(db, "sites", { selling: true }, site);
+	await add(db, "placements", { formats, sizes: ["300x250"] }, placement);
+	const pack = await add(db, "packages", { name: "Week", placements: [String(placement)], days: 7, pictures: true, ...more });
+	const kept = storage();
+	const answers: Record<string, string> = {
+		...{ package: String(pack), starts: "2027-01-12", sponsored: "Contoso", website: "https://contoso.example/", email: "ada@contoso.example" },
+		...{ format: "image", title: "Hosting for cooks", desc: "Fast.", ctatext: "See it", url: "https://contoso.example/start", alt: "A pan", note: "" },
+	};
+	const open = (path: string, init: RequestInit = {}, from = "one") => {
+		const [, key, , link] = path.split("?")[0].split("/");
+		return sponsorPage(
+			new Request(SERVER + path, init),
+			db,
+			key,
+			link,
+			async () => from,
+			async () => false,
+			NOW,
+			kept.bucket,
+		);
+	};
+	const send = (values: Values = {}, picture: Uint8Array<ArrayBuffer> | null = png(), from = "one") => {
+		const body = new FormData();
+		for (const [name, value] of Object.entries({ ...answers, ...values })) body.set(name, String(value));
+		body.set("picture", new Blob(picture ? [picture] : [], { type: "text/html" }), picture ? "../a.html" : "");
+		return open("/shop/sponsor", { method: "POST", headers: { Origin: SERVER }, body }, from);
+	};
+	const link = async (...sent: Parameters<typeof send>) => {
+		const answer = await send(...sent);
+		assert.equal(answer.status, 303, await answer.text());
+		return answer.headers.get("Location") as string;
+	};
+	return { ...records, ...kept, shelved: kept.sqlite, sqlite: records.sqlite, pack, open, send, link };
+}
+
+const wrong = async (answer: Response) => {
+	assert.equal(answer.status, 422);
+	return (await answer.text()).match(/<p class="problem" id="[a-z]+-problem">(.*?)<\/p>/g)?.join(" ") ?? "";
+};
+
+test("a file is what its own bytes say", () => {
+	const bytes = (...some: (number | string)[]) =>
+		new Uint8Array(some.flatMap((one) => (typeof one === "string" ? [...one].map((each) => each.charCodeAt(0)) : [one])));
+	const pad = Array<number>(20).fill(0);
+	const is = (data: Uint8Array) => {
+		const found = readPicture(data);
+		return found && [found.type, found.width, found.height];
+	};
+	assert.deepEqual(is(png()), ["png", 1200, 628]);
+	assert.deepEqual(is(bytes("GIF89a", 0x2c, 1, 250, 0, ...pad)), ["gif", 300, 250]);
+	assert.deepEqual(is(bytes(0xff, 0xd8, 0xff, 0xe0, 0, 4, 1, 1, 0xff, 0xff, 0xc2, 0, 17, 8, 0, 250, 1, 0x2c, ...pad)), ["jpg", 300, 250]);
+	assert.deepEqual(is(bytes("RIFF", 0, 0, 0, 0, "WEBPVP8X", 10, 0, 0, 0, 0, 0, 0, 0, 0x2b, 1, 0, 249, 0, 0, ...pad)), ["webp", 300, 250]);
+	assert.deepEqual(is(bytes("RIFF", 0, 0, 0, 0, "WEBPVP8 ", 9, 0, 0, 0, 0, 0, 0, 0x9d, 1, 0x2a, 0x2c, 1, 250, 0, ...pad)), ["webp", 300, 250]);
+	const lossless = 299 | (249 << 14);
+	assert.deepEqual(
+		is(bytes("RIFF", 0, 0, 0, 0, "WEBPVP8L", 9, 0, 0, 0, 0x2f, lossless & 255, (lossless >> 8) & 255, (lossless >> 16) & 255, lossless >>> 24, ...pad)),
+		["webp", 300, 250],
+	);
+	const not = [bytes(), bytes("<svg xmlns='http://www.w3.org/2000/svg'></svg>"), bytes("<!doctype html><script>"), png().slice(0, 20), png(0, 10)];
+	for (const one of [...not, bytes(0xff, 0xd8, 0xff), bytes(0xff, 0xd8, ...Array<number>(50).fill(0xff)), bytes("GIF89a")])
+		assert.equal(readPicture(one), null);
+});
+
+test("a sponsor sends the kinds of ad that all of a package's placements take", async () => {
+	const { db, site, placement, pack, open, send } = await selling();
+	const all = await load(db);
+	assert.deepEqual(kindsOf(all.packages[0], all.placements), { formats: ["text", "image", "banner"], sizes: ["300x250"] });
+	const page = await (await open("/shop/sponsor")).text();
+	assert.ok(page.includes("multipart/form-data") && page.includes("Takes text ads, image ads and banners of 300 × 250"));
+
+	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side", formats: ["text", "banner"], sizes: ["728x90"] });
+	const both = await add(db, "packages", { name: "Both", placements: [String(placement), String(side)], days: 7, pictures: true });
+	assert.match(await wrong(await send({ package: both })), /Both takes text ads\. Choose one of those/);
+	await add(db, "packages", { enabled: false }, both);
+	await add(db, "packages", { placements: [String(placement), String(side)] }, pack);
+	assert.deepEqual(kindsOf((await load(db)).packages[0], (await load(db)).placements).formats, ["text"], "no banner fits both");
+	assert.equal((await (await open("/shop/sponsor")).text()).includes('type="file"'), false);
+	assert.equal((await send()).status, 400, "a page opened before that has to be reloaded");
+
+	await add(db, "packages", { placements: [String(placement)], pictures: false }, pack);
+	assert.equal((await (await open("/shop/sponsor")).text()).includes('type="file"'), false);
+	await add(db, "placements", { formats: ["image"] }, placement);
+	assert.ok((await (await open("/shop/sponsor")).text()).includes("Nothing is on offer"));
+	const shown = JSON.stringify(screen({ view: "packages", id: pack }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW));
+	assert.ok(shown.includes("Let sponsors send a picture”, or"));
+});
+
+test("a picture that doesn't fit is refused with what would", async () => {
+	const { send, link, files } = await selling();
+	assert.match(await wrong(await send({}, null)), /Choose a picture/);
+	assert.match(await wrong(await send({}, new TextEncoder().encode("<script>alert(1)</script>"))), /isn’t a PNG, JPEG, GIF or WebP/);
+	assert.match(await wrong(await send({}, png(300, 250))), /300 × 250. It needs to be at least 600 × 314/);
+	assert.match(await wrong(await send({}, png(9000, 5000))), /5000 pixels is the most/);
+	assert.match(await wrong(await send({}, png(1200, 628, MOST_PICTURE))), /over 2 MB/);
+	assert.match(await wrong(await send({ format: "banner" }, png(728, 90))), /728 × 90. It needs to be 300 × 250/);
+	const many = await wrong(await send({ title: "", alt: "" }));
+	assert.ok(many.includes("Write your headline") && many.includes("Describe the picture"));
+	assert.equal((await send({}, png(1200, 628, 6_000_000))).status, 413);
+	assert.equal(files.size, 0, "nothing of theirs was kept");
+	await link({ format: "banner", title: "", desc: "", ctatext: "" }, png(600, 500));
+	await link({ format: "text" }, png());
+	assert.equal(files.size, 1, "a text ad's isn't kept");
+});
+
+test("a picture is private until it is booked, and then it is the library's", async () => {
+	const { db, files, shelved, bucket, library, open, link } = await selling();
+	const path = await link();
+	const [key] = files.keys();
+	assert.match(key, ASKED_KEY);
+	const page = await (await open(path)).text();
+	assert.ok(page.includes(`src="${path}?picture"`) && page.includes("Hosting for cooks"));
+	const words = async () => [
+		page,
+		await (await open(`${path}?summary`)).text(),
+		JSON.stringify(screen({ view: "requests", id: 1 }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW)),
+		JSON.stringify(await run("requests", { db, library, bucket, server: SERVER, actor: { name: "c", via: "mcp" }, now: NOW }, {})),
+	];
+	for (const one of await words()) assert.equal(one.includes(key.slice(9, 41)), false, "nobody is told its name");
+	assert.ok((await words())[1].includes("1200 × 628") && (await words())[2].includes(`${path}?picture`));
+	const shown = await open(`${path}?picture`);
+	assert.deepEqual([shown.status, shown.headers.get("Content-Type"), shown.headers.get("Cache-Control")], [200, "image/png", "private, no-store"]);
+	assert.equal((await open(`/shop/sponsor/${"0".repeat(32)}?picture`)).status, 404);
+
+	const order = await bookRequest(db, 1, null, "", ACTOR, NOW, "", { library, bucket });
+	const all = await load(db);
+	const ad = all.creatives.find((one) => one.sponsored === "Contoso")!;
+	assert.deepEqual([ad.format, ad.title, ad.alt, ad.img_width, ad.img_height], ["image", "Hosting for cooks", "A pan", 1200, 628]);
+	assert.match(ad.img, /^[0-9A-Z]{26}\.png$/);
+	assert.deepEqual(files.get(ad.img)?.data, files.get(key)?.data);
+	assert.deepEqual(
+		{ ...shelved.prepare("SELECT filename, mime_type, width, alt, storage_key, status FROM media").get() },
+		{
+			...{ filename: "request-1.png", mime_type: "image/png", width: 1200, alt: "A pan", storage_key: ad.img, status: "ready" },
+		},
+	);
+	assert.ok(all.flights.some((one) => one.order_id === order && one.creative_id === ad.id));
+	assert.ok((await (await open(path)).text()).includes(`/v1/image/${ad.img}`));
+	assert.equal((await open(`${path}?picture`)).status, 404);
+	await tidyPictures(db, bucket, NOW + 3601);
+	assert.deepEqual([...files.keys()], [ad.img]);
+});
+
+test("a booking that fails leaves nothing in the library, and a picture that is gone says so", async () => {
+	const { db, sqlite, files, shelved, bucket, library, link } = await selling();
+	await link({ sponsored: "Fabrikam" });
+	sqlite.exec("CREATE TRIGGER no BEFORE INSERT ON orders BEGIN SELECT RAISE(ABORT, 'no'); END");
+	await assert.rejects(bookRequest(db, 1, null, "", ACTOR, NOW, "", { library, bucket }));
+	assert.deepEqual([files.size, shelved.prepare("SELECT COUNT(*) AS n FROM media").get()?.n], [1, 0]);
+	sqlite.exec("DROP TRIGGER no");
+	files.clear();
+	await assert.rejects(bookRequest(db, 1, null, "", ACTOR, NOW, "", { library, bucket }), /Its picture is gone/);
+	assert.equal((await load(db)).requests[0].status, "new");
+});
+
+test("a picture goes with its request, and one sent twice is kept once", async () => {
+	const { db, files, bucket, link } = await selling();
+	const form = "ab".repeat(16);
+	const [one, two] = await Promise.all([link({ form }), link({ form })]);
+	assert.equal(one, two);
+	assert.equal(await link({ form }), one);
+	assert.equal(files.size, 1);
+	assert.notEqual(await link({ form }, png(1300, 680)), one, "another picture is another request");
+	for (const n of [1, 2, 3]) await link({ form: String(n).repeat(32) });
+	await declineRequest(db, 1, "", ACTOR, NOW);
+	await deleteRequest(db, 2, ACTOR, NOW);
+	await deleteRequest(db, 5, ACTOR, NOW);
+	await bucket.put("requests/other", png());
+	await tidyPictures(db, bucket, NOW + 60);
+	assert.equal(files.size, 6, "a request may still be on its way");
+	await tidyPictures(db, bucket, NOW + 3601);
+	assert.deepEqual([...files.keys()].sort(), (await load(db)).requests.map((each) => each.img).sort());
+	assert.equal(samePicture("", ""), true);
+	assert.equal(samePicture("", [...files.keys()][0]), false);
+});
+
+test("a flood is turned away before its pictures are kept, and others still get in", async () => {
+	const { db, sqlite, files, send, link } = await selling();
+	const answers = await Promise.all(Array.from({ length: 30 }, (_, n) => send({ desc: `Ad ${n}` }, png(), "flood")));
+	assert.deepEqual([answers.filter((one) => one.status === 303).length, files.size], [10, 10]);
+	const more = sqlite.prepare(
+		"INSERT INTO sponsor_requests (key, site_id, at, package, placements, starts, ends, currency, sponsored, website, email, desc, ctatext, url) SELECT hex(randomblob(16)), site_id, at, package, placements, starts, ends, currency, sponsored, website, email, desc, ctatext, url FROM sponsor_requests WHERE id = 1",
+	);
+	for (let n = 10; n < WAITING; n++) more.run();
+	await link({ desc: "A real one" }, png(), "someone");
+	assert.equal((await send({ desc: "Again" }, png(), "someone")).status, 429);
+	assert.equal(files.size, 11);
+	assert.ok((await load(db)).requests.some((one) => one.desc === "A real one"));
+});
+
+test("a backup has the pictures that wait, for the same private page", async () => {
+	const { db, bucket, library, files, link } = await selling();
+	await link();
+	const [key] = files.keys();
+	const file = new Uint8Array(await new Response(await backup(db, library, bucket, "0.18.0", NOW)).arrayBuffer());
+	const [next, other] = [d1(new DatabaseSync(":memory:")), storage()];
+	await ready(next);
+	const made = await restore(next, other.library, other.bucket, file, NOW);
+	assert.deepEqual([made.pictures, made.missing], [1, 0]);
+	assert.deepEqual(other.files.get(key)?.data, files.get(key)?.data);
+});

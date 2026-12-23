@@ -26,24 +26,27 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 
 Flight decides what shows in the sponsored placements of other websites, and counts it. It is in `src/flight/`. EmDash gives it sign-in, users and the frame its screens sit in; its records are its own, in a database of its own, and none of them are EmDash content types.
 
-The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts one creative of an order in one placement, for some days, in a tier. A **package** is what a site offers sponsors, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
+The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts a creative of an order, or a few that take turns, in one placement, for some days, in a tier. A **newsletter** has **issues**, and a **mention** is an order's spot in one, or its sponsored post or podcast episode, with a tracked link. A **package** is what a site offers sponsors, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
 
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person a menu that starts with it, answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, and the five sponsor pages |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, the tracked links `GET /go/<key>`, and the five sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
+| `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
 | `src/flight/creative.ts`      | The formats (text ad, image ad, banner), their limits, and what is wrong with a message                 |
 | `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
+| `src/flight/countries.ts`     | Countries, as they are typed and as Cloudflare says them. Pure                                  |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
 | `src/flight/inspect.ts`       | Test a request: why each flight wins or loses, by the rules a real one runs                     |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
 | `src/flight/bots.ts`          | Which bots say what they are, so they aren't counted. Pure                                      |
 | `src/flight/links.ts`         | An order's two private links: results only, and where the booking stands                        |
 | `src/flight/utm.ts`           | The UTM tags a link gets, and what they are filled in with. Pure                                |
+| `src/flight/key.ts`           | The key those are signed with, and replacing it                                                 |
 | `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
 | `src/flight/sites.ts`         | A site as it is read from its row, and whether a page's domain is one of its own                |
 | `src/flight/time.ts`          | Days and clocks in a site's time zone                                                           |
@@ -51,6 +54,9 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/availability.ts`  | Which days are sold and which bookings clash, by putting them through `engine.ts`. Pure          |
+| `src/flight/newsletters.ts`   | Which issues of a newsletter have a spot left, which ones a booking gets, and planning them     |
+| `src/flight/clicks.ts`        | Tracked links: where one goes, which clicks look like a person's, and adding them up            |
+| `src/flight/block.ts`         | The ad of one mention as HTML and as words, to paste into a newsletter. Pure                    |
 | `src/flight/billing.ts`       | Renews an order, and records its payments                                                       |
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
@@ -67,6 +73,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private pages of one request or order |
 | `src/flight/check.ts`         | Looks at one page of a website for its script and slots, for the guide to a first ad (`screens/guide.ts`) |
+| `src/flight/pictures.ts`      | The pictures sponsors send: reading one, keeping it private, and its way to the media library   |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
 | `src/flight/alerts.ts`        | Emails to the administrators: added with what they are about, sent by the trigger                |
 | `src/flight/screens.ts`       | The admin's menu (`PAGES`), and which screen a place is. The screens, as Block Kit, are in `src/flight/screens/`, one file each. All pure |
@@ -76,7 +83,9 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/updates.ts`       | Which version this is, and the daily look for a newer one                                       |
 | `scripts/update.mjs`          | Merges a newer version into a copy, as a branch or a pull request, or by itself (`docs/updating.md`) |
 | `updates.json`                | Whether a copy installs updates by itself. Off here, and always                                 |
-| `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, served as it is                           |
+| `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, sent without its comments and spaces      |
+| `scripts/smaller.mjs`         | Takes those out when the server is built. The tests run what it makes                           |
+| `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |
 
 A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
 
@@ -86,6 +95,8 @@ Rules that break things:
 
 - Stored data only grows. A migration adds; it never renames or removes a table or column, so the previous version still runs after a rollback. `tests/schema.test.ts` checks it.
 - A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
+- A flight's first ad is its `creative_id` and the others are in `more` (`ads.ts`): ask `adsOf()` or `holds()`, never `creative_id` alone. The traffic is split between flights first, then `adOf()` draws one of the winner's ads, so more ads never get a sponsor more.
+- `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
 - A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
 - Everything about a showing counts on the day it was decided, in its site's time zone, however late it comes.
 - A banner counts once its picture has loaded. A `seen` or `click` within a second of the answer isn't counted (`count.ts`).
@@ -107,12 +118,21 @@ Rules that break things:
 - A new field needs its line in `FIELDS` (`tools.ts`) too. A tool's answer that holds words someone typed carries `UNTRUSTED`.
 - Strangers write requests. One stays out of the sponsors, creatives and orders until the operator books it, always as a draft, and never under an existing sponsor unless the operator chose them (`nameKey()` compares names). A private link's key is made by the server, never taken from a form. The sponsor pages escape everything as it is written (`esc()`), and work without JavaScript.
 - A private page's address is its only key. The page shows one request and its own order (`loadOrder()`), never a problem, tier, share or another sponsor. The results page can be passed on, so it holds no price and no way to change anything, or to reach the order's page.
+- A picture a stranger sent is private until its request is booked. Its key in `MEDIA` starts with `requests/`, which `IMAGE_KEY` never matches, and is told to nobody: no page, tool or email holds it, because EmDash serves any key someone knows. What it is follows from its bytes (`readPicture()`), never from what the sender says. `tidyPictures()` deletes every one no request names, so nothing else has to.
 - UTM tags are public. They never hold an order's name, which is for the operator's own lists: only its campaign or number.
 - What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
 - A site's page is off until `selling` is on.
 - Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
 - A sponsorship is sold as a share of voice (`voice`, percent) for some days and pages, and gets that part of whatever traffic there is. `explain()` (`engine.ts`) is the one place the traffic is split: change what an ad gets there, never with a rule of its own somewhere else. Volume isn't what is sold; `rates()` (`report.ts`) says what a flat price came to.
+- Who is never beside whom is decided by `apart()` (`engine.ts`), from the owners of what the page shows (`beside`): two sponsors with a category in common, or anyone and an order that has the whole page (`whole`). The placements of a page choose in the order of `inOrder()`, or an ad would lose a part of what it was sold. Categories are read only when a page has more than one ad.
+- A `whole` order is drawn once for a page, in its first placement. What it wins there it has everywhere, so its share of voice is a share of pages.
 - Availability has no rules of its own: it asks `explain()`. It only warns and advises, and never changes what a request is answered. Drafts and paused orders hold their days. The page for sponsors says which days are free, never who has the others.
+- A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.
+- Clicks on tracked links are an estimate, and are never added to what is counted on a website. What looks automatic is shown beside them, never hidden (`judge()` in `clicks.ts`), and what the operator types, such as opens, is named as theirs. There is no picture that tracks opens.
+- A tracked link works for as long as its mention exists, whatever became of the order, because the email is in people's mailboxes. So `/go/` redirects also when the sender is over the limit, and only leaves out the count.
+- `link_visits` holds a scrambled address, for two hours or so at most. It is never in a backup, a report or a tool's answer.
+- `mailHtml()` (`block.ts`) uses a table and inline styles, because mail programs drop the rest. It sets no colors, so that a dark mailbox stays readable.
+- A migration can't fill in a value (`tests/schema.test.ts`). What old records need is filled in by `noteVersion()` (`updates.ts`), and again when a backup is restored.
 - A draft holds its days until `held_until`, and `lapsed()` (`orders.ts`) is the one place that says when it no longer does. It never changes what is served.
 - Flight never touches money. An order has a link to where its sponsor pays, and what the operator recorded. `owing()` (`orders.ts`) says what is owed. None of it stops or starts a flight.
 - A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.
@@ -127,8 +147,11 @@ Rules that break things:
 - A sponsor's contacts are lines of text (`contactsOf()`). The change log says that they or the notes changed, never what they say.
 - `watch.ts` emails once when something starts and once when it is put right, never each hour.
 - A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
+- Sign with `keyOf()` and check with `prove()` or `ours()` (`key.ts`), never with a key kept somewhere else: each started Worker holds a copy, and the key can be replaced at any time.
+- A reader's country comes from Cloudflare with each request (`countryIn()` in `router.ts`). It is used to choose an ad, and is never stored, logged or sent back. A flight for some countries doesn't show where the country isn't known.
+- Don't turn on Cloudflare's cache in front of the Worker (`cache` in its settings): it keeps pages that don't forbid it, and the admin's don't all say so. A started Worker keeps a site's script for a minute instead (`serveScript()`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
-- Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. `README.md` (What it costs) promises what that adds up to: change it with them, and say in the pull request what a change adds.
+- Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. One of a flight's later ads costs a fifth. `README.md` (What it costs) promises what that adds up to: change it with them, and say in the pull request what a change adds.
 - A link to choose a spot only proposes one, and the page shows no ads while it is open, so nothing is counted. Approving goes through `save()`, for exactly the spot the administrator saw.
 - `spotAfter()` in `client/flight.js` is the one place that finds a spot in an article. `client/pick.js` gets it from there, so that the box is where the ad will be.
 - A flight's hours are whole hours of the week in its site's time zone (`opens()` in `pages.ts`). Decisions, tests of a request and availability all ask it. Availability takes every week as a whole, so it can warn about a short booking that falls between two others' hours.

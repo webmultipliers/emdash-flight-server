@@ -141,6 +141,7 @@ If Test a request shows an ad and the page doesn't, check these:
 
 - **The domain.** The page's address has to be one of the site's domains. `example.com` covers `www.example.com` too, but no other subdomain. A port counts, so a local page needs `localhost:3000` on the list. A page on another domain gets no ads, and the browser's console says that the server refused it.
 - **The script's age.** Browsers keep it for up to five minutes, so a new placement can take that long to appear.
+- **Who else is on the page.** Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. In Test a request, choose whose ad the page shows already.
 - **The size.** A banner needs a slot at least as wide as it is.
 - **An ad blocker.** Try a window without one.
 
@@ -173,6 +174,8 @@ POST /v1/decide
 | `placements[].token` | When asking again about a slot that shows an ad: that ad's token |
 | `shown` | The tokens of ads in the page's other slots, so the same creative isn't chosen twice while there is another |
 
+The reader's country isn't sent: the server knows it from where the request comes from. So ask from the reader's browser. A request from your own server gets ads for the country that is in.
+
 The answer lists the placements in the order asked:
 
 ```json
@@ -187,7 +190,7 @@ The answer lists the placements in the order asked:
 - `again` is how many seconds later to ask about the shown ads again, each with its `token`.
 - `"keep": true` means the ad in that slot stays. Draw and count nothing new.
 - `"keep": false` without `fields` means the slot is empty.
-- `{ "ok": false }` means the request was refused: it can't be read, the site is unknown or off, the `Origin` isn't one of its domains, or there were too many requests. One network can send 300 a minute.
+- `{ "ok": false }` means the request was refused: it can't be read, the site is unknown or off, the `Origin` isn't one of its domains, or there were too many requests. One browser can send 300 a minute, and one network 3,000.
 
 What `fields` holds depends on `format`:
 

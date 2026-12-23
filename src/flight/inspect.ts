@@ -4,8 +4,10 @@
  * nothing.
  */
 
+import { split } from "./ads.ts";
+import { countryOf } from "./countries.ts";
 import { booked } from "./decide.ts";
-import { explain, type Reason } from "./engine.ts";
+import { explain, inTurn, type Reason } from "./engine.ts";
 import { DEVICES, keysAt, parts, readKeys } from "./pages.ts";
 import { type Records, standing } from "./store.ts";
 import { dayIn, weekHourIn } from "./time.ts";
@@ -15,14 +17,22 @@ export interface Tested {
 	page: string;
 	targeting: string;
 	device: string;
+	/** Where the reader is, or empty for not known. */
+	country: string;
 	width: number;
+	/** The sponsor whose ad another placement of the page shows, or 0. */
+	beside: number;
 	/** What the script would send. */
 	sent: { keys: string[]; sizes: string[] };
 	flights: {
-		id: number /** The chance it shows, from 0 to 1. */;
+		id: number;
+		/** The chance it shows, from 0 to 1. */
 		chance: number;
-		reason: Reason | null /** Why it wasn't considered at all. */;
+		reason: Reason | null;
+		/** Why it wasn't considered at all. */
 		state: string;
+		/** The ads that take turns in it here, and the part each has of it. */
+		ads: { creative: number; part: number }[];
 	}[];
 }
 
@@ -33,25 +43,40 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	if (!placement || !site) return null;
 	const text = (name: string, or: string) => (typeof values[name] === "string" && values[name] !== "" ? (values[name] as string).trim() : or);
 	const [page, targeting, device] = [text("page", "/"), text("targeting", ""), text("device", "phone")];
+	const country = countryOf(text("country", "")) ?? "";
 	const width = Math.max(0, Math.trunc(Number(values.width ?? 360)) || 0);
 
 	const keys = [...keysAt(site.pages, page), ...readKeys(targeting.split(/[\s,]+/))];
 	const sizes = parts(placement.formats).includes("banner") ? parts(placement.sizes).filter((size) => Number.parseInt(size, 10) <= width) : [];
 	const today = dayIn(now, site.time_zone);
-	const { reasons, chances } = explain(await booked(db, site.key, placement.key, today), today, { keys, device, sizes, hour: weekHourIn(now, site.time_zone) });
+	const other = all.sponsors.find((one) => one.id === Number(values.beside));
+	const whole = all.orders.some((one) => one.sponsor_id === other?.id && one.whole === 1 && one.status === "authorized");
+	const beside = other ? [{ sponsor: other.id, categories: parts(other.categories), whole }] : [];
+	const visit = { keys, device, country, sizes, hour: weekHourIn(now, site.time_zone), beside };
+	const candidates = await booked(db, site.key, placement.key, today);
+	const { reasons, chances } = explain(candidates, today, visit);
 	return {
 		placement: placement.id,
 		page,
 		targeting,
 		device: device in DEVICES ? device : "phone",
+		country,
 		width,
+		beside: other?.id ?? 0,
 		sent: { keys, sizes },
 		flights: all.flights
 			.filter((one) => one.placement_id === placement.id)
 			.map((one) => {
 				const reason = reasons.get(one.id) ?? null;
 				const { state, problems } = standing(one, all, now);
-				return { id: one.id, chance: chances.get(one.id) ?? 0, reason, state: reason === null || reason === "invalid" ? [state, ...problems].join(". ") : "" };
+				const flight = candidates.find((each) => each.id === one.id);
+				return {
+					id: one.id,
+					chance: chances.get(one.id) ?? 0,
+					reason,
+					state: reason === null || reason === "invalid" ? [state, ...problems].join(". ") : "",
+					ads: flight ? split(inTurn(flight, visit)).map(({ creative, part }) => ({ creative, part })) : [],
+				};
 			})
 			.sort((a, b) => b.chance - a.chance),
 	};

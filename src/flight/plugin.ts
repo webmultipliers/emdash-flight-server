@@ -7,15 +7,19 @@ import { definePlugin } from "emdash";
 import { alertError } from "./alerts.ts";
 import { answerChange, answersOn } from "./approvals.ts";
 import { check } from "./check.ts";
+import { clickDays, clicksSoFar } from "./clicks.ts";
+import { adsOf, writeMore } from "./ads.ts";
 import { LIMITS } from "./creative.ts";
 import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
 import { inspect } from "./inspect.ts";
+import { replaceKey } from "./key.ts";
 import { images, sized } from "./library.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { dropPayment, payments, recordPayment, renew } from "./billing.ts";
+import { planIssues } from "./newsletters.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
-import { readAsked, report } from "./report.ts";
+import { type AdDid, adsDid, readAsked, report } from "./report.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { PAGES, type Place, screen, type View } from "./screens.ts";
@@ -40,13 +44,14 @@ import {
 	setPreview,
 	type Table,
 	type Values,
+	type Flight,
 } from "./store.ts";
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
 import { newerVersion, VERSION, versionsRun } from "./updates.ts";
 
-const isView = (value: unknown): value is View => PAGES.some((page) => page.view === value);
 const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
+const isView = (value: unknown): value is View => isTable(value) || PAGES.some((page) => page.view === value);
 
 /** A place named by a button, or by the page's address. The dashboard's widget is the overview. */
 function toPlace(value: unknown): Place {
@@ -73,13 +78,25 @@ const typedText = (values: Values): Record<string, string> =>
 const typedBack = (values: Values): Record<string, string> =>
 	Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "boolean" ? String(Number(value)) : String(value ?? "")]));
 
+/** A flight's ads as its form says: the turns of each, and one more. */
+function readTurns(flight: Flight, values: Values): Values {
+	const added = Number(values.add) || 0;
+	const ads = [
+		...adsOf(flight).map((one) => ({ ...one, turns: Number(values[`ad_${one.creative}`] ?? one.turns) })),
+		...(added > 0 ? [{ creative: added, turns: Number(values.add_turns ?? 1) }] : []),
+	].filter((one) => one.turns !== 0);
+	const [first, ...more] = ads;
+	if (!first) throw new Problem("A flight needs an ad. To stop it, turn it off.");
+	return { creative_id: first.creative, turns: first.turns, more: writeMore(more) };
+}
+
 interface Outcome {
 	place: Place;
 	done?: string;
 }
 
 /** Do what was asked, and say where that leads. */
-async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockInteraction, actor: Actor, now: number): Promise<Outcome> {
+async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, interaction: BlockInteraction, actor: Actor, now: number): Promise<Outcome> {
 	const page: Place = toPlace({ view: interaction.page?.split("/").filter(Boolean).at(-1) });
 	if (interaction.type === "page_load") return { place: page };
 	const { action_id: action } = interaction;
@@ -113,6 +130,17 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			const { id, again } = await renew(db, Number(which), { starts, until, free: interaction.values.free === true }, actor, now);
 			return { place: { view: "orders", id }, done: again ? "It was made before. This is it." : "A draft. Authorize the order to run it." };
 		}
+		if (verb === "plan") {
+			const { starts = "", every = "" } = typedText(interaction.values);
+			const many = await planIssues(db, Number(which), { starts, every, many: Number(interaction.values.many) }, actor, now);
+			return { place: { view: "newsletters", id: Number(which) }, done: many === 0 ? "Each of those days has an issue already." : `Planned: ${many}.` };
+		}
+		if (verb === "ads") {
+			const flight = (await load(db)).flights.find((one) => one.id === Number(which));
+			if (!flight) throw new Problem("That flight is gone.");
+			await save(db, "flights", flight.id, readTurns(flight, interaction.values), actor, now, drawnAt(interaction.block_id));
+			return { place: { view: "flights", id: flight.id }, done: "Saved." };
+		}
 		if (verb === "payment") {
 			const { amount = "", day = "", reference = "" } = typedText(interaction.values);
 			await recordPayment(db, Number(which), { amount, day, reference, back: interaction.values.back === true }, actor, now);
@@ -140,7 +168,7 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 				await declineRequest(db, Number(which), reply, actor, now);
 				return { place: request, done: "Declined. Their page says so." };
 			}
-			const order = await bookRequest(db, Number(which), sponsor === "new" ? null : Number(sponsor), reply, actor, now, until);
+			const order = await bookRequest(db, Number(which), sponsor === "new" ? null : Number(sponsor), reply, actor, now, until, { library, bucket });
 			return { place: { view: "orders", id: order }, done: "Booked as a draft. Authorize the order to run it." };
 		}
 		if (verb !== "save" || !isTable(table)) return { place: page };
@@ -175,6 +203,9 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			const { change } = value as { change: number };
 			return { place: { view: "creatives", id: await answerChange(db, Number(change), true, "", actor, now) }, done: "Done. The ad reads as they asked." };
 		}
+		case "key-new":
+			await replaceKey(db, now, (value as { keep?: unknown }).keep !== false);
+			return { place: { view: "backup" }, done: "The new key signs from now on." };
 		case "link-new":
 		case "link-off": {
 			const { id, kind } = value as { id: number; kind: unknown };
@@ -255,6 +286,8 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
+		if (verb === "ads") return { view: "flights", id: Number(id) };
+		if (verb === "plan") return { view: "newsletters", id: Number(id) };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
@@ -276,12 +309,13 @@ const toolRoutes = Object.fromEntries(
 			permission: "plugins:manage" as const,
 			methods: ["POST" as const],
 			handler: async (ctx: { input: unknown; request: Request; user?: { email: string } }) => {
-				const { FLIGHT_DB: db, DB: library } = env as unknown as Bindings;
+				const { FLIGHT_DB: db, DB: library, MEDIA: bucket } = env as unknown as Bindings;
 				return run(
 					name,
 					{
 						db,
 						library,
+						bucket,
 						server: new URL(ctx.request.url).origin,
 						actor: { name: ctx.user?.email ?? "unknown", via: "mcp" },
 						now: Math.floor(Date.now() / 1000),
@@ -332,11 +366,12 @@ export function createPlugin() {
 
 					const { view, id } = place;
 					const one = (isTable(view) || view === "requests") && typeof id === "number" ? { view, id } : null;
-					const [all, changes, counted, pictures] = await Promise.all([
+					const [all, changes, counted, pictures, ads] = await Promise.all([
 						load(db),
 						one ? history(db, one.view, one.id) : [],
 						one?.view === "flights" ? days(db, one.id) : [],
 						(view === "creatives" || view === "sites") && id !== undefined ? images(bindings.DB) : [],
+						one?.view === "flights" ? adsDid(db, "flight", one.id).all<AdDid>() : undefined,
 					]);
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;
@@ -355,6 +390,8 @@ export function createPlugin() {
 					const asked = sponsor ? await requestsOf(db, sponsor) : undefined;
 					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
 					const did = ["placements", "packages", "sites"].includes(view) ? await lately(db, today) : undefined;
+					const clicked = ["orders", "creatives", "issues", "mentions"].includes(view) ? await clicksSoFar(db) : undefined;
+					const clicks = one?.view === "mentions" ? await clickDays(db, one.id) : undefined;
 					return {
 						blocks: screen(
 							place,
@@ -362,6 +399,7 @@ export function createPlugin() {
 							{
 								changes,
 								days: counted,
+								ads: ads?.results,
 								images: pictures,
 								report: shown,
 								tested,
@@ -376,6 +414,8 @@ export function createPlugin() {
 								links,
 								payments: paid,
 								lately: did,
+								clicked,
+								clicks,
 							},
 							server,
 							now,

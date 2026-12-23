@@ -9,7 +9,8 @@
  * Everything here is pure. tests/fixtures/explain.json has cases for it.
  */
 
-import { parts, ruledOut, type Rules, type Visit, WEEKDAYS } from "./pages.ts";
+import { split, type Turn } from "./ads.ts";
+import { type Neighbor, parts, ruledOut, type Rules, type Visit, WEEKDAYS } from "./pages.ts";
 import { addDays, weekday } from "./time.ts";
 
 /** Exclusive is Paid with all of the voice, as it was sold before voices had a number. */
@@ -49,10 +50,22 @@ export function daysOn(weekdays: string, starts: string, ends: string): number {
 	return Math.floor(Math.max(0, all) / 7) * its.length + rest.filter((one) => its.includes(one)).length;
 }
 
+/** One ad of a flight that has several. */
+export interface Contender extends Turn {
+	/** The banner size it needs, or empty. */
+	size: string;
+	/** What keeps this ad out. The flight goes on with its others. */
+	problems: string[];
+}
+
 export interface Candidate {
 	id: number;
 	order: number;
+	/** Whose it is, when what else the page shows matters. */
+	owner?: Neighbor;
 	creative: number;
+	/** Its ads, when it has several that take turns. The request picks one after it picks the flight. */
+	ads?: Contender[];
 	tier: string;
 	/** The part of the traffic it was sold, in percent, or 0 to split what is left. */
 	voice: number;
@@ -70,14 +83,75 @@ export interface Candidate {
 }
 
 export type Reason =
-	"invalid" | "not-started" | "ended" | "goal" | "pace" | "except" | "page" | "device" | "hours" | "size" | "full" | "house" | "smaller" | "shown" | "in";
+	| "invalid"
+	| "not-started"
+	| "ended"
+	| "goal"
+	| "pace"
+	| "except"
+	| "page"
+	| "device"
+	| "country"
+	| "hours"
+	| "size"
+	| "alone"
+	| "rival"
+	| "full"
+	| "house"
+	| "smaller"
+	| "shown"
+	| "in";
 
 /** Why a flight is out before the split, or null when it may run today for this visit. */
 export function outBy(flight: Candidate, today: string, visit: Visit): Reason | null {
 	if (!TIERS.includes(flight.tier) || flight.share <= 0 || flight.problems.length > 0) return "invalid";
 	if (flight.starts > today) return "not-started";
 	if (flight.ends !== "" && flight.ends < today) return "ended";
-	return flight.spent ?? ruledOut(flight.rules, visit);
+	return flight.spent ?? ruledOut(flight.rules, visit) ?? apart(flight.owner, visit.beside);
+}
+
+/** Why a sponsor can't be on a page with the ones who are: one of them has it to themselves, or they compete. */
+function apart(owner?: Neighbor, beside: Neighbor[] = []): Reason | null {
+	const others = beside.filter((one) => owner !== undefined && one.sponsor !== owner.sponsor);
+	if (others.some((one) => one.whole || owner?.whole)) return "alone";
+	return others.some((one) => compete(one, owner)) ? "rival" : null;
+}
+
+/** Whether two sponsors have a category in common, so that they are never on one page. */
+export const compete = (one: Neighbor, other?: Neighbor): boolean =>
+	other !== undefined && one.sponsor !== other.sponsor && one.categories.some((each) => other.categories.includes(each));
+
+/** The ads of a flight, whether it has one or several. */
+const contenders = (flight: Candidate): Contender[] => flight.ads ?? [{ creative: flight.creative, turns: 1, size: flight.rules.size, problems: [] }];
+
+const width = (size: string) => Number(size.split("x")[0]);
+
+/**
+ * The ads of a flight that a request can show, and take turns in it: the ones
+ * without a problem, of its banners only the widest there is room for, and none
+ * that the page shows already while others remain.
+ */
+export function inTurn(flight: Candidate, visit: Visit, shown: number[] = []): Contender[] {
+	const fit = contenders(flight).filter((ad) => ad.problems.length === 0 && (ad.size === "" || visit.sizes.includes(ad.size)));
+	const widest = Math.max(0, ...fit.map((ad) => width(ad.size)));
+	const good = fit.filter((ad) => ad.size === "" || width(ad.size) === widest);
+	const unseen = good.filter((ad) => !shown.includes(ad.creative));
+	return unseen.length > 0 ? unseen : good;
+}
+
+/** A flight as if one of its ads were all it had. */
+export const withAd = <T extends Candidate>(flight: T, ad: Contender): T => ({
+	...flight,
+	creative: ad.creative,
+	rules: { ...flight.rules, size: ad.size },
+	problems: [...flight.problems, ...ad.problems],
+});
+
+/** A flight as a request sees it: with an ad that fits, or one that says why none does. */
+function met(flight: Candidate, visit: Visit): Candidate {
+	if (!flight.ads) return flight;
+	const fit = inTurn(flight, visit);
+	return withAd(flight, fit.find((ad) => ad.size !== "") ?? fit[0] ?? flight.ads.find((ad) => ad.problems.length === 0) ?? flight.ads[0]);
 }
 
 /** The part of the traffic a flight was sold, in percent, or 0. */
@@ -97,21 +171,22 @@ export interface Explanation {
  * sponsors who were sold a voice have it too: no request stays empty.
  *
  * Of one order's banners, only the widest there is room for counts. What splits
- * the rest steps aside while the page shows its creative and others remain; a
+ * the rest steps aside while the page shows its ads and others remain; a
  * voice that was sold doesn't, or it would get less than its part.
  */
-export function explain(flights: Candidate[], today: string, visit: Visit, shown: number[] = []): Explanation {
+export function explain(all: Candidate[], today: string, visit: Visit, shown: number[] = []): Explanation {
 	const reasons = new Map<number, Reason>();
-	const live = flights.filter((flight) => {
-		const reason = outBy(flight, today, visit);
-		if (reason) reasons.set(flight.id, reason);
-		return !reason;
-	});
-	const width = (flight: Candidate) => Number(flight.rules.size.split("x")[0]);
+	const live = all
+		.map((flight) => met(flight, visit))
+		.filter((flight) => {
+			const reason = outBy(flight, today, visit);
+			if (reason) reasons.set(flight.id, reason);
+			return !reason;
+		});
 	const widest = live.filter(
 		(flight) =>
 			flight.rules.size === "" ||
-			!live.some((other) => other.order === flight.order && other.rules.size !== "" && width(other) > width(flight)) ||
+			!live.some((other) => other.order === flight.order && other.rules.size !== "" && width(other.rules.size) > width(flight.rules.size)) ||
 			!reasons.set(flight.id, "smaller"),
 	);
 
@@ -122,7 +197,7 @@ export function explain(flights: Candidate[], today: string, visit: Visit, shown
 	let rest = voices >= 100 ? [] : paid.length > 0 ? paid : house;
 	if (rest !== paid) paid.forEach((flight) => reasons.set(flight.id, "full"));
 	if (rest !== house) house.forEach((flight) => reasons.set(flight.id, "house"));
-	const unseen = rest.filter((flight) => !shown.includes(flight.creative));
+	const unseen = rest.filter((flight) => !inTurn(flight, visit, shown).every((ad) => shown.includes(ad.creative)));
 	if (unseen.length > 0) {
 		rest.filter((flight) => !unseen.includes(flight)).forEach((flight) => reasons.set(flight.id, "shown"));
 		rest = unseen;
@@ -135,6 +210,30 @@ export function explain(flights: Candidate[], today: string, visit: Visit, shown
 	for (const flight of rest) chances.set(flight.id, ((100 - voices) / 100) * (flight.share / shares));
 	for (const id of chances.keys()) reasons.set(id, "in");
 	return { reasons, chances };
+}
+
+/**
+ * The order in which a page's placements choose, by their place in the list.
+ * What shows in one keeps others out of the next, so the one where someone has
+ * the whole page goes first, and then the one where someone was sold the largest
+ * share of voice. Alike, they go as they came.
+ *
+ * So a whole page is drawn once: its order wins the first placement as often as
+ * its share says, and then has the others, or loses it and is out of them all.
+ */
+export function inOrder(placements: { flights: Candidate[]; visit: Visit }[], today: string): number[] {
+	const most = placements.map(({ flights, visit }) => {
+		const { reasons } = explain(flights, today, visit);
+		// More than any share of voice is.
+		return Math.max(0, ...flights.filter((one) => reasons.get(one.id) === "in").map((one) => (one.owner?.whole ? 1000 : 0) + voiceOf(one)));
+	});
+	return placements.map((_, index) => index).sort((a, b) => most[b] - most[a] || a - b);
+}
+
+/** The ad a flight shows, once it was drawn: each as often as its turns say. */
+export function adOf(flight: Candidate, visit: Visit, shown: number[], random: () => number): number {
+	const ads = inTurn(flight, visit, shown);
+	return ads.length > 1 ? (pick(new Map(split(ads).map((ad) => [ad.creative, ad.part])), random) as number) : (ads[0]?.creative ?? flight.creative);
 }
 
 /**

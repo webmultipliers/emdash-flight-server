@@ -5,7 +5,7 @@
  * added together.
  */
 
-import { CEILING } from "./count.ts";
+import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, saying } from "./creative.ts";
 import { fromUnits, KINDS, owing, partOf, shared } from "./orders.ts";
 import { ready } from "./schema.ts";
@@ -38,6 +38,8 @@ export interface Report extends Asked {
 	refused: { reason: string; refused: number }[];
 	/** Each placement from request to click. Requests belong to no sponsor. */
 	path: Path[];
+	/** Newsletters, posts and episodes. They are counted in a way of their own, and never added to the rest. */
+	links: Tracked[];
 }
 
 export interface Path {
@@ -64,10 +66,7 @@ const LEFT_OUT: Record<string, [string, string]> = {
 	"another-site": ["came from a website the ad wasn’t sent to", "came from a website the ad wasn’t sent to"],
 	"bad-token": ["had no proof that this server sent the ad", "had no proof that this server sent the ad"],
 	unreadable: ["couldn’t be read", "couldn’t be read"],
-	ceiling: [
-		`was over the ${CEILING.toLocaleString("en-US")} one ad counts in a day`,
-		`were over the ${CEILING.toLocaleString("en-US")} one ad counts in a day`,
-	],
+	ceiling: ["was over the most one ad counts in a day", "were over the most one ad counts in a day"],
 };
 
 /** What wasn't counted and why, the same everywhere it is said. */
@@ -96,6 +95,26 @@ function wording(earlier: Earlier[]): (ad: Words & Pick<Counted, "creative_id" |
 	return (ad, day) => kept.get(ad.creative_id)?.find((one) => dayIn(one.ended, ad.time_zone) > day)?.message ?? saying(ad);
 }
 
+/** In SQL: what each ad did on each day. A flight's row holds all of its ads, so what the others did is taken off the first one's. */
+export const BY_AD = `(
+	SELECT day, site_id, placement_id, flight_id, creative_id, served, seen, clicks FROM totals
+	UNION ALL SELECT a.day, t.site_id, a.placement_id, a.flight_id, a.creative_id, a.served, a.seen, a.clicks
+		FROM ad_totals a JOIN totals t ON t.day = a.day AND t.placement_id = a.placement_id AND t.flight_id = a.flight_id
+	UNION ALL SELECT a.day, t.site_id, a.placement_id, a.flight_id, t.creative_id, -a.served, -a.seen, -a.clicks
+		FROM ad_totals a JOIN totals t ON t.day = a.day AND t.placement_id = a.placement_id AND t.flight_id = a.flight_id
+)`;
+
+export type AdDid = { creative_id: number } & Pick<Row, "served" | "seen" | "clicks">;
+
+/** Ask what each ad of a flight or an order did, all days together. */
+export const adsDid = (db: D1Database, of: "flight" | "order", id: number): D1PreparedStatement =>
+	db
+		.prepare(
+			`SELECT creative_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM ${BY_AD}
+			WHERE flight_id ${of === "flight" ? "= ?1" : "IN (SELECT id FROM flights WHERE order_id = ?1)"} GROUP BY creative_id ORDER BY creative_id`,
+		)
+		.bind(id);
+
 export async function report(db: D1Database, { sponsor, from, to }: Asked): Promise<Report> {
 	await ready(db);
 	const [rows, refused, path, earlier] = await db.batch([
@@ -103,7 +122,7 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked): Prom
 			.prepare(
 				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc,
 					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks
-				FROM totals t JOIN sites s ON s.id = t.site_id JOIN placements p ON p.id = t.placement_id
+				FROM ${BY_AD} t JOIN sites s ON s.id = t.site_id JOIN placements p ON p.id = t.placement_id
 				JOIN creatives c ON c.id = t.creative_id JOIN sponsors o ON o.id = c.sponsor_id
 				WHERE t.day BETWEEN ?1 AND ?2 AND (?3 = 0 OR o.id = ?3)
 				GROUP BY t.day, t.placement_id, t.creative_id ORDER BY t.day DESC, s.name, p.name LIMIT ${MOST_ROWS + 1}`,
@@ -151,6 +170,7 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked): Prom
 		more: all.length > MOST_ROWS,
 		refused: refused.results as Report["refused"],
 		path: path.results as Path[],
+		links: await tracked(db, { sponsor }, from, to),
 	};
 }
 
@@ -172,7 +192,7 @@ function cell(value: string | number): string {
 }
 
 /** The file for one sponsor. */
-export function csv(name: string, { from, to, rows, more, refused }: Report): string {
+export function csv(name: string, { from, to, rows, more, refused, links }: Report): string {
 	const all = sum(rows);
 	const numbers = (one: Pick<Row, "served" | "seen" | "clicks">) => [
 		one.served,
@@ -191,6 +211,19 @@ export function csv(name: string, { from, to, rows, more, refused }: Report): st
 		["Day", "Website", "Placement", "Message", "Served", "Seen", "Seen rate", "Clicks", "Click rate"],
 		...[...rows].reverse().map((one) => [one.day, one.site, one.placement, one.message, ...numbers(one)]),
 		["Total", "", "", "", ...numbers(all)],
+		...(links.length > 0
+			? [
+					[],
+					["Newsletters, posts and episodes", CLICKS_NOTE],
+					["Day", "Kind", "Name", "Address", "Sent to or reached", "Opened", "Clicks (estimate)", "Clicks that look automatic"],
+					...[...links]
+						.reverse()
+						.map((one) => [
+							...[one.day, PLACES[one.kind] ?? one.kind, one.name, one.url, (one.kind === "issue" ? one.sends : one.reach) || "", one.opens || ""],
+							...[one.clicks, one.automatic],
+						]),
+				]
+			: []),
 	];
 	// The mark at the start tells Excel that the file is UTF-8.
 	return `\uFEFF${lines.map((line) => line.map(cell).join(",")).join("\r\n")}\r\n`;

@@ -109,3 +109,35 @@ export async function setUp() {
 		state,
 	};
 }
+
+/** The part of R2 that Flight uses, in memory. Each file says when it was put there, in seconds. */
+export function r2() {
+	const files = new Map<string, { data: Uint8Array; at: number }>();
+	const bucket = {
+		get: async (key: string) => {
+			const file = files.get(key);
+			return file ? { body: file.data, size: file.data.byteLength, arrayBuffer: async () => file.data.slice().buffer } : null;
+		},
+		put: async (key: string, data: Uint8Array | ArrayBuffer) => void files.set(key, { data: new Uint8Array(data).slice(), at: NOW }),
+		delete: async (keys: string | string[]) => [keys].flat().forEach((key) => files.delete(key)),
+		// Two to a page, so that there is a next one.
+		list: async ({ prefix, cursor = "" }: { prefix: string; cursor?: string }) => {
+			const left = [...files].filter(([key]) => key.startsWith(prefix) && key > cursor).sort(([one], [other]) => (one < other ? -1 : 1));
+			return {
+				objects: left.slice(0, 2).map(([key, { at }]) => ({ key, uploaded: new Date(at * 1000) })),
+				truncated: left.length > 2,
+				cursor: left[1]?.[0],
+			};
+		},
+	} as unknown as R2Bucket;
+	return { bucket, files };
+}
+
+/** EmDash's media library. */
+export function storage() {
+	const sqlite = new DatabaseSync(":memory:");
+	sqlite.exec(
+		"CREATE TABLE media (id TEXT PRIMARY KEY, filename TEXT NOT NULL, mime_type TEXT NOT NULL, size INTEGER, width INTEGER, height INTEGER, alt TEXT, caption TEXT, storage_key TEXT NOT NULL, content_hash TEXT, created_at TEXT, author_id TEXT, status TEXT NOT NULL DEFAULT 'ready')",
+	);
+	return { sqlite, library: d1(sqlite), ...r2() };
+}

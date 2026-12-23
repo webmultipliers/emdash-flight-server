@@ -5,7 +5,7 @@ import { test } from "node:test";
 
 import { linksOf } from "../src/flight/links.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
-import { setUp } from "./helpers.ts";
+import { add, setUp } from "./helpers.ts";
 import "./platform.ts";
 
 const { handleFlight } = await import("../src/flight/router.ts");
@@ -15,16 +15,27 @@ const KEY = `${"A".repeat(26)}.png`;
 
 async function server() {
 	const records = await setUp();
-	let allowed = true;
+	/** How many of each key are let through. */
+	const most = { reader: Infinity, crowd: Infinity };
+	const limiter = (which: keyof typeof most) => {
+		const asked = new Map<string, number>();
+		return {
+			limit: async ({ key }: { key: string }) => {
+				asked.set(key, (asked.get(key) ?? 0) + 1);
+				return { success: (asked.get(key) as number) <= most[which] };
+			},
+		};
+	};
 	const env = {
 		FLIGHT_DB: records.db,
-		FLIGHT_LIMIT: { limit: async () => ({ success: allowed }) },
+		FLIGHT_LIMIT: limiter("reader"),
+		FLIGHT_CROWD: limiter("crowd"),
 		MEDIA: { get: async (key: string) => (key === KEY ? { body: "picture", size: 7 } : null) },
 	} as unknown as FlightEnv;
 	const ask = (path: string, init?: RequestInit) => handleFlight(new Request(SERVER + path, init), env);
 	const post = (path: string, body: unknown, origin = "https://shop.example") =>
 		ask(path, { method: "POST", headers: { Origin: origin }, body: typeof body === "string" ? body : JSON.stringify(body) }) as Promise<Response>;
-	return { ...records, ask, post, limit: () => (allowed = false) };
+	return { ...records, ask, post, most, limit: () => (most.reader = 0) };
 }
 
 test("other addresses are left to EmDash", async () => {
@@ -62,6 +73,26 @@ test("a sender over the limit gets no ad, and counting says the same whatever ha
 	assert.deepEqual(await (await post("/v1/count", {})).json(), { ok: true });
 });
 
+test("an office's readers have a limit each, and a larger one together", async () => {
+	const { ask, most } = await server();
+	const asks = async (browser: string) => {
+		const headers = { Origin: "https://shop.example", "User-Agent": browser, "CF-Connecting-IP": "192.0.2.7" };
+		const answer = (await ask("/v1/decide", { method: "POST", headers, body: '{"v":1,"site":"shop","placements":[{"id":"top"}]}' })) as Response;
+		return ((await answer.json()) as { ok: boolean }).ok;
+	};
+	Object.assign(most, { reader: 1, crowd: 3 });
+	assert.deepEqual([await asks("One"), await asks("One"), await asks("Two"), await asks("Three")], [true, false, true, false]);
+});
+
+test("a script made lately is sent again without the database, for as long as browsers may keep it", async () => {
+	const { ask, sqlite } = await server();
+	const first = await ((await ask("/shop/flight.js")) as Response).text();
+	sqlite.exec("ALTER TABLE sites RENAME TO gone");
+	const again = (await ask("/shop/flight.js")) as Response;
+	assert.equal(await again.text(), first);
+	assert.match(again.headers.get("Cache-Control") as string, /^public, max-age=(300|299)$/);
+});
+
 test("the addresses take only what they are for", async () => {
 	const { ask } = await server();
 	assert.equal(((await ask("/v1/decide")) as Response).status, 405);
@@ -79,4 +110,21 @@ test("a private link is answered by its kind, and a sender over the limit gets n
 	assert.equal(ask("/results/"), null);
 	limit();
 	assert.equal(((await ask(`/results/${links.results}`)) as Response).status, 429);
+});
+
+test("a tracked link sends a reader on, also when they aren't counted", async () => {
+	const { ask, db, order, creative, site, limit } = await server();
+	const post = { order_id: String(order), kind: "post", site_id: String(site), name: "A post", day: "2026-01-01", creative_id: String(creative), key: "acme" };
+	await add(db, "mentions", post);
+	const go = (path: string, method = "GET") => ask(path, { method }) as Promise<Response>;
+	for (const path of ["/go/acme", "/go/ACME/", "/go/acme/more"]) {
+		const answer = await go(path);
+		assert.deepEqual([answer.status, answer.headers.get("Cache-Control"), answer.headers.get("X-Robots-Tag")], [302, "no-store", "noindex"], path);
+		assert.match(answer.headers.get("Location") as string, /^https:\/\/northwind\.example\/\?utm_source=shop/);
+	}
+	assert.equal((await go("/go/nobody")).status, 404);
+	assert.equal((await go("/go/acme", "POST")).status, 405);
+	assert.equal(ask("/go/acme/else"), null);
+	limit();
+	assert.equal((await go("/go/acme")).status, 302);
 });

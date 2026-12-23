@@ -10,22 +10,9 @@ import { linksOf } from "../src/flight/links.ts";
 import { ready } from "../src/flight/schema.ts";
 import { load, remove } from "../src/flight/store.ts";
 import { unzip, zip } from "../src/flight/zip.ts";
-import { ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, d1, NOW, setUp, storage } from "./helpers.ts";
 
 const KEY = `${"A".repeat(26)}.png`;
-
-function media() {
-	const sqlite = new DatabaseSync(":memory:");
-	sqlite.exec(
-		"CREATE TABLE media (id TEXT PRIMARY KEY, filename TEXT NOT NULL, mime_type TEXT NOT NULL, size INTEGER, width INTEGER, height INTEGER, alt TEXT, caption TEXT, storage_key TEXT NOT NULL, content_hash TEXT, created_at TEXT, author_id TEXT, status TEXT NOT NULL DEFAULT 'ready')",
-	);
-	const files = new Map<string, Uint8Array>();
-	const bucket = {
-		get: async (key: string) => (files.has(key) ? { arrayBuffer: async () => files.get(key)?.slice().buffer } : null),
-		put: async (key: string, data: Uint8Array) => files.set(key, data.slice()),
-	} as unknown as R2Bucket;
-	return { sqlite, library: d1(sqlite), bucket, files };
-}
 
 const bytes = async (stream: ReadableStream<Uint8Array>) => new Uint8Array(await new Response(stream).arrayBuffer());
 const dump = (sqlite: DatabaseSync, without = "") =>
@@ -39,13 +26,13 @@ const dump = (sqlite: DatabaseSync, without = "") =>
 async function full() {
 	const records = await setUp();
 	const { db, sqlite, order, creative } = records;
-	const { library, bucket, files, sqlite: shelf } = media();
-	shelf
+	const { library, bucket, files, sqlite: shelved } = storage();
+	shelved
 		.prepare(
 			"INSERT INTO media (id, filename, mime_type, size, width, height, storage_key, author_id) VALUES ('m1', 'sun.png', 'image/png', 3, 10, 10, ?, 'someone')",
 		)
 		.run(KEY);
-	files.set(KEY, new Uint8Array([1, 2, 255]));
+	await bucket.put(KEY, new Uint8Array([1, 2, 255]));
 	await add(db, "creatives", { format: "image", img: KEY, title: "Früh “quoted”\n☀" }, creative);
 	await recordPayment(db, order, { amount: "10", day: "2027-01-02" }, ACTOR, NOW);
 	await linksOf(db, order);
@@ -69,13 +56,13 @@ test("a server is the same again from its backup", async () => {
 	const secret = (sqlite.prepare("SELECT value FROM meta WHERE key = 'secret'").get() as { value: string }).value;
 	assert.equal(new TextDecoder().decode(file).includes(secret), false, "what proves an ad is ours stays here");
 
-	const [fresh, shelf] = [new DatabaseSync(":memory:"), media()];
+	const [fresh, shelf] = [new DatabaseSync(":memory:"), storage()];
 	const next = d1(fresh);
 	await ready(next);
 	const made = await restore(next, shelf.library, shelf.bucket, file, NOW);
 	assert.deepEqual([made.pictures, made.missing], [1, 0]);
 	assert.deepEqual(dump(fresh, "WHERE record <> 'server'"), dump(old));
-	assert.deepEqual(shelf.files.get(KEY), new Uint8Array([1, 2, 255]));
+	assert.deepEqual(shelf.files.get(KEY)?.data, new Uint8Array([1, 2, 255]));
 	assert.equal(shelf.sqlite.prepare("SELECT filename FROM media").get()?.filename, "sun.png");
 	const all = await load(next);
 	assert.equal(all.orders[0].received, 1000);
@@ -98,7 +85,7 @@ test("a deleted record's number is never given out again, here or after a restor
 	await remove(db, "creatives", other, ACTOR, NOW);
 	const file = await bytes(await backup(db, library, bucket, "0.12.0", NOW));
 
-	const [next, shelf] = [d1(new DatabaseSync(":memory:")), media()];
+	const [next, shelf] = [d1(new DatabaseSync(":memory:")), storage()];
 	await restore(next, shelf.library, shelf.bucket, file, NOW);
 	assert.equal((await load(next)).requests[0].order_id, null);
 	const made = await renew(next, order, { starts: "2029-01-01" }, ACTOR, NOW);
@@ -111,7 +98,7 @@ test("a deleted record's number is never given out again, here or after a restor
 test("a file that isn't a whole backup changes nothing", async () => {
 	const { db, library, bucket } = await full();
 	const file = await bytes(await backup(db, library, bucket, "0.12.0", NOW));
-	const [fresh, shelf] = [d1(new DatabaseSync(":memory:")), media()];
+	const [fresh, shelf] = [d1(new DatabaseSync(":memory:")), storage()];
 	const attempt = (data: Uint8Array) => restore(fresh, shelf.library, shelf.bucket, data, NOW);
 	await assert.rejects(attempt(new Uint8Array()), /isn’t a backup/);
 	await assert.rejects(attempt(new TextEncoder().encode("PK, not really, but long enough to look at")), /isn’t a backup/);

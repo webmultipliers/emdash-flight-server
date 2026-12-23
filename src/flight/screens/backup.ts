@@ -62,6 +62,37 @@ function updates(ran: Ran[]): Block[] {
 	];
 }
 
+/** Replacing the key that proves an ad came from here (key.ts). */
+function signing(): Block[] {
+	const replace = (label: string, keep: boolean, title: string, text: string): ActionElement => ({
+		type: "button",
+		action_id: "key-new",
+		label,
+		style: keep ? "secondary" : "danger",
+		value: { keep },
+		confirm: { title, text, confirm: "Replace it", deny: "Cancel", ...(!keep && { style: "danger" as const }) },
+	});
+	return [
+		{ type: "section", text: "The key behind your counts" },
+		{
+			type: "context",
+			text: "This server signs each ad it sends, so nobody else can add to your counts. The key is only in its database. Replace it if someone else may have seen that.",
+		},
+		{
+			type: "actions",
+			elements: [
+				replace("Replace the key", true, "Replace the key?", "Ads on pages that are open now still count, for a day. Nothing else changes."),
+				replace(
+					"Replace it and drop the old one now",
+					false,
+					"Drop the old key now?",
+					"Use this when someone has the old key. What readers do with ads on pages that are open now isn’t counted, for up to five minutes after this.",
+				),
+			],
+		},
+	];
+}
+
 export function backups(all: Records, server: string, ran: Ran[] = []): Block[] {
 	return [
 		{ type: "header", text: "Backup" },
@@ -95,5 +126,6 @@ export function backups(all: Records, server: string, ran: Ran[] = []): Block[] 
 					} as Block,
 				]),
 		...updates(ran),
+		...signing(),
 	];
 }

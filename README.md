@@ -55,9 +55,29 @@ What uses more:
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
 - A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
 - Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
+- A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
+- With several ads on a page, each request also reads one row for each sponsor who has a category.
+- A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
 - A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.
 
 **Set a spending limit on the $5 plan**, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter an amount such as $5. It counts what comes on top of the subscription. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, and Cloudflare says it isn't an exact maximum.
+
+## How busy a website can be
+
+Measured on December 23, 2026 with `pnpm load`: `pnpm dev` on one computer with a few cores, five flights in the placement, and each reader asking for one ad and seeing it.
+
+| New readers a second | Half got their ad within | 95% within | In a day, that is |
+| --- | --- | --- | --- |
+| 25 | 25 ms | 36 ms | 2.2 million ads |
+| 50 | 108 ms | 161 ms | 4.3 million ads |
+| 100 | 1 second | 1.3 seconds | 8.6 million ads: more than it keeps up with |
+
+Every ad was counted, at each of these. The time to reach Cloudflare comes on top. A server on Cloudflare hasn't been measured this way. There, many copies of the Worker run at once, and the one database is what they wait for.
+
+The limits that are there on purpose:
+
+- One browser can ask for ads 300 times a minute, and everyone on one network together 3,000 times. Counting has the same limits.
+- An ad counts 20,000 times a day in one placement, of each kind, unless you raise that on the site's screen.
 
 ## Using it
 
@@ -67,11 +87,12 @@ Sign in at `/_emdash/admin`. The menu lists:
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has emails on.
 - **Availability**: how much of each placement is sold, on hold and left, this month and next, and what ends soon.
-- **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site. A draft can hold its days until a date. An order takes a payment link, keeps the payments you record and says what is owed, and is renewed in one step. Each has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
-- **Flights**: one creative of an order in one placement, for some days, with a share of voice or splitting what others leave, on every page or only some, on every device or only some, and at all hours or only on some weekdays and hours.
-- **Creatives** and **Sponsors**: the messages, and who they are for.
+- **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site. A draft can hold its days until a date. An order takes a payment link, keeps the payments you record and says what is owed, and is renewed in one step. It can have the whole page, so that no other sponsor shows beside it. Each has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
+- **Flights**: a creative of an order in one placement, or a few that take turns, for some days, with a share of voice or splitting what others leave, on every page or only some, on every device or only some, everywhere or only in some countries, and at all hours or only on some weekdays and hours.
+- **Creatives** and **Sponsors**: the messages, and who they are for. Two sponsors who sell the same kind of thing are never on one page together, once you say what they sell.
 - **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, the pages and targeting its flights can be for, and the UTM tags its ads' links get. A placement says how often it was asked for an ad in the last 30 days, and how many were served and seen.
-- **Packages**: what a site offers sponsors: some placements for some days, on every page, some, or one the sponsor picks, at a price or on request.
+- **Newsletters**: their issues, how many sponsors each takes, and who is in it. You send the newsletter with your own tool; this keeps what is sold, makes the ad to paste in, and counts clicks on its link. An order can have sponsored posts and podcast episodes too, each with a tracked link of its own.
+- **Packages**: what a site offers sponsors: some placements for some days, a spot in some issues of a newsletter, or both, on every page, some, or one the sponsor picks, at a price or on request. One can be the whole page, in every placement at once.
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.
 - **Backup**: everything in one file, how to make a new server from it, and how this one gets updates and goes back. See [docs/backup.md](docs/backup.md).
@@ -83,8 +104,8 @@ Sign in at `/_emdash/admin`. The menu lists:
 
 A site can have a page for sponsors at `/<site>/sponsor`. It is off until you turn it on in the site's screen, after adding a package. Link to it from your website.
 
-1. A sponsor picks a package and a first day, writes a text ad and sends it. They need no account.
-2. It waits under Requests. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.
+1. A sponsor picks a package and a first day, writes an ad and sends it. A package can take a picture too, for an image ad or a banner. They need no account.
+2. It waits under Requests, and its picture stays private until you book it. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.
 3. The sponsor keeps a private link that shows your answer and, once the ad runs, its results. It becomes the order's own link, which you can replace or turn off on the order's screen.
 4. On that page they approve their ad or ask for a change. A change waits for you on the ad's screen, and never goes live by itself.
 
@@ -130,6 +151,7 @@ Open http://localhost:4321/_emdash/admin and finish the setup. A local server as
 pnpm test        # rules, tokens, limits and records
 pnpm typecheck
 pnpm proof       # against a running dev server: exact counts, a pause, timing
+pnpm load        # against a running dev server: how many readers it keeps up with
 ```
 
 ## Deploying changes

@@ -2,6 +2,7 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
+import { CLICKS_NOTE } from "../clicks.ts";
 import { leftOut, money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
 import type { Records } from "../store.ts";
 import { NUMBERS, table } from "./shared.ts";
@@ -85,6 +86,29 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 			grouped(rows, (row) => ({ day: row.day })).sort((a, b) => String(b.day).localeCompare(String(a.day))),
 			"Nothing was counted on these days.",
 		),
+		...(shown.links.length > 0
+			? [
+					{ type: "section", text: "Newsletters, posts and episodes. They are counted their own way, so they aren’t in the numbers above" } as Block,
+					table(
+						[
+							{ key: "sponsor", label: "Sponsor" },
+							{ key: "where", label: "Where" },
+							{ key: "day", label: "Day" },
+							{ key: "people", label: "Sent to or reached", format: "number" },
+							{ key: "opens", label: "Opened", format: "number" },
+							{ key: "clicks", label: "Clicks (estimate)", format: "number" },
+							{ key: "automatic", label: "Look automatic", format: "number" },
+						],
+						shown.links.map((one) => ({
+							...one,
+							where: `${{ post: "Post: ", episode: "Episode: " }[one.kind] ?? ""}${one.name}`,
+							people: one.kind === "issue" ? one.sends : one.reach,
+						})),
+						"",
+					),
+					{ type: "context", text: CLICKS_NOTE } as Block,
+				]
+			: []),
 		{ type: "section", text: "Money: orders that run on these days. Only you see this." },
 		table(
 			[

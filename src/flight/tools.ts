@@ -11,7 +11,10 @@
 
 import { z } from "zod";
 
-import { clashes, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
+import { clashes, rivals, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
+import { MOST_TURNS } from "./ads.ts";
+import { mailHtml, mailText } from "./block.ts";
+import { clickDays, CLICKS_NOTE, goAddress, PLACES } from "./clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
 import { deals } from "./deals.ts";
@@ -25,9 +28,9 @@ import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
 import { fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
-import { leftOut, money, rates, readAsked, report, sum } from "./report.ts";
+import { type AdDid, adsDid, leftOut, money, rates, readAsked, report, sum } from "./report.ts";
 import { bookRequest, declineRequest } from "./requests.ts";
-import { onSites } from "./sites.ts";
+import { CEILING, onSites } from "./sites.ts";
 import {
 	type Actor,
 	book,
@@ -35,9 +38,13 @@ import {
 	type Creative,
 	type Flight,
 	history,
+	type Issue,
 	lately,
 	load,
+	type Mention,
+	mentionLink,
 	ONE,
+	placeOf,
 	type Order,
 	Problem,
 	type Records,
@@ -51,12 +58,15 @@ import {
 	typed,
 	type Values,
 } from "./store.ts";
+import { filled, issueProblems, takers } from "./newsletters.ts";
 import { dayIn } from "./time.ts";
 
 export interface Desk {
 	db: D1Database;
 	/** EmDash's own database, where the media library is. */
 	library: D1Database;
+	/** The media library's files. */
+	bucket: R2Bucket;
 	/** This server's address, for the links it gives. */
 	server: string;
 	actor: Actor;
@@ -82,6 +92,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		letters: `whether its sponsors are emailed about their request, ad and payments: ${words(SENDING)}, or empty for no`,
 		reply_to: "the email address sponsors' replies go to; nothing is sent without it",
 		terms: "what a sponsor accepts with a request; each request keeps the words it was sent with",
+		ceiling: `the most of one kind an ad counts in one placement in a day, to stop a flood: ${CEILING.usual} unless changed`,
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
 	placements: {
@@ -98,21 +109,27 @@ const FIELDS: Record<Table, Record<string, string>> = {
 	packages: {
 		name: "as sponsors see it",
 		about: "as sponsors see it",
-		placements: "a list of placement IDs, all of one site and taking text ads",
+		placements: "a list of placement IDs, all of one site, with a kind of ad in common",
 		pages: "a list of keys from its site's pages; empty is every page",
 		choose: "true or false: whether the sponsor picks one of those pages",
 		voice: "the part of the traffic it sells, in percent; 0 splits what is left",
+		whole:
+			"true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. Its placements should be all the ones those pages have",
 		days: "how many it runs, 1 to 366",
 		amount: "such as 750.00; empty is a price to agree on",
 		currency: "",
 		enabled: "true or false",
+		pictures: "true or false: whether sponsors can send a picture, for an image ad or a banner",
 		history: "true or false: whether sponsors see what its placements did in the last 30 days",
+		newsletter_id: "a newsletter of the same site it has a spot in, or 0; without placements, that is all it sells",
+		issues: "in how many of the newsletter's issues, 1 to 52; a sponsor gets the next ones with a free spot",
 	},
 	sponsors: {
 		name: "",
 		website: "",
 		contact: "who to write to, one on a line: an email address, then who it is; the first is the main one",
 		notes: "for the operator only",
+		categories: "what they sell, with commas between, such as web hosting, email; two sponsors with one in common never show on a page together",
 	},
 	creatives: {
 		sponsor_id: "",
@@ -144,10 +161,13 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
 		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
 		reports: `emails the sponsor their results: ${words(REPORTS)}, or empty for no`,
+		whole: "true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. It needs a flight in each",
 	},
 	flights: {
 		order_id: "",
 		creative_id: "of the order's own sponsor",
+		turns: `1 to ${MOST_TURNS}: how often that creative shows against the ones in more`,
+		more: "other creatives of the same sponsor that take turns with it, each with its turns, such as 15:2,18:1; empty is none. Its share of the traffic stays the same",
 		placement_id: "",
 		tier: `${TIERS.join(", ")}. Paid is the usual one. House fills what sponsors leave. Exclusive is paid with a voice of 100`,
 		voice: "the part of the available traffic it was sold, in percent, such as 25; 0 splits what is left",
@@ -159,8 +179,37 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pages: "a list of keys from its site's pages; empty is everywhere",
 		except_pages: "a list of keys it is never shown on",
 		devices: `a list of ${words(DEVICES)}; empty is all`,
+		countries: "the countries it is for, by their two letters, such as US,CA; empty is everywhere",
 		weekdays: `a list of ${Object.keys(WEEKDAYS).join(", ")}; empty is every day`,
 		hours: "the first hour and the one it stops at, in its site's time zone, such as 9-17; empty is all day",
+	},
+	newsletters: {
+		site_id: "only when it is made",
+		name: "as sponsors see it",
+		spots: "how many sponsors a new issue has room for, 1 to 50",
+		enabled: "true or false: whether sponsors can ask for it",
+	},
+	issues: {
+		newsletter_id: "only when it is made",
+		day: "when it goes out, YYYY-MM-DD",
+		name: "its subject or number, for the operator",
+		spots: "how many sponsors it has room for, 1 to 50; left out when it is made, as many as its newsletter says",
+		time: "when on that day it goes out, such as 08:00, in the site's time zone",
+		sends: "how many it was sent to, as the operator's own tool says; 0 is not known",
+		opens: "how many opened it, the same way",
+	},
+	mentions: {
+		order_id: "only when it is made; a mention is that order's spot in one issue, its sponsored post or its podcast episode",
+		kind: `only when it is made; ${Object.keys(PLACES).join(", ")}`,
+		issue_id: "for an issue",
+		creative_id: "what it says, of the order's own sponsor; 0 is none yet",
+		site_id: "for a post or an episode, with the name, day, url, link and reach",
+		name: "its title or number, which the sponsor sees",
+		day: "when it is out, YYYY-MM-DD",
+		url: "its own address, once it is out",
+		link: "where its tracked link goes when it has no creative",
+		reach: "how many read or heard it, as the operator's own tool says; 0 is not known",
+		key: "the last part of its tracked link; left out, it is made; changing it breaks a link already used",
 	},
 };
 
@@ -210,6 +259,33 @@ function told(table: Table, id: number, all: Records, now: number) {
 				: undefined,
 		};
 	}
+	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
+	if (table === "issues") {
+		const { over: _, ...spots } = filled(record as Issue, takers(all), today);
+		return {
+			kind: table,
+			id,
+			newsletter: all.newsletters.find((one) => one.id === (record as Issue).newsletter_id)?.name,
+			...spots,
+			problems: issueProblems(record as Issue, all, today),
+			fields,
+		};
+	}
+	if (table === "mentions") {
+		const { order_id: which } = record as Mention;
+		const place = placeOf(record as Mention, all);
+		const order = all.orders.find((one) => one.id === which);
+		return {
+			kind: table,
+			id,
+			sponsor: all.sponsors.find((one) => one.id === order?.sponsor_id)?.name,
+			order_status: order?.status,
+			newsletter: (record as Mention).kind === "issue" ? place.name : undefined,
+			day: place.day,
+			opens: mentionLink(record as Mention, all) || "nothing yet: it needs a creative or a link",
+			fields,
+		};
+	}
 	if (table !== "flights") return { kind: table, id, fields };
 	const flight = record as Flight;
 	const { state, problems } = standing(flight, all, now);
@@ -217,6 +293,13 @@ function told(table: Table, id: number, all: Records, now: number) {
 	const order = all.orders.find((one) => one.id === flight.order_id);
 	const day = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
 	const doubled = clashes(id, all, day);
+	const never = rivals(id, all, day).map(({ sponsor, placement: where, starts, ends, whole }) => ({
+		sponsor: all.sponsors.find((one) => one.id === sponsor)?.name,
+		placement: all.placements.find((one) => one.id === where)?.name,
+		starts,
+		ends: ends === FOREVER ? "" : ends,
+		why: whole ? "one of the two has the whole page" : "they compete",
+	}));
 	return {
 		kind: table,
 		id,
@@ -226,6 +309,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 		state,
 		problems,
 		booked_over: doubled.length > 0 ? spans(doubled, all) : undefined,
+		never_beside: never.length > 0 ? never : undefined,
 		served: flight.served,
 		seen: flight.seen,
 		clicks: flight.clicks,
@@ -264,6 +348,24 @@ function flightsOf(all: Records, now: number, of: (order: number, sponsor: numbe
 		.filter((one) => of(one.order_id, all.orders.find((order) => order.id === one.order_id)?.sponsor_id ?? 0))
 		.map((one) => told("flights", one.id, all, now));
 }
+
+/** A mention's tracked link, what to paste into a newsletter, and what came of it. */
+async function linkOfMention(db: D1Database, server: string, all: Records, id: number) {
+	const mention = all.mentions.find((one) => one.id === id) as Mention;
+	const ad = all.creatives.find((one) => one.id === mention.creative_id);
+	const label = all.sites.find((one) => one.id === placeOf(mention, all).site_id)?.label ?? "Sponsored";
+	if (mention.key === "") return { tracked_link: "Not made yet, because the server was just updated. Ask again in a minute." };
+	return {
+		tracked_link: goAddress(server, mention.key),
+		...(ad && mention.kind === "issue" && { html: mailHtml(ad, mention.key, label, server), words: mailText(ad, mention.key, label, server) }),
+		clicks: await clickDays(db, id),
+		clicks_note: CLICKS_NOTE,
+	};
+}
+
+/** The mentions of some order. */
+const mentionsOf = (all: Records, now: number, order: number) =>
+	all.mentions.filter((one) => one.order_id === order).map((one) => told("mentions", one.id, all, now));
 
 /** What was just saved, and exactly what changed. */
 async function saved(desk: Desk, table: Table, id: number, since: number) {
@@ -336,7 +438,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and its two private links for the sponsor, a flight's results by day, what a sponsor said about a creative, or what a placement did in the last 30 days.",
+			"One record: its fields, its latest changes and who made them, an order's flights and mentions and its two private links for the sponsor, a flight's results by day and by ad, a mention's tracked link with its clicks and the ad to paste into a newsletter, what a sponsor said about a creative, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
@@ -345,10 +447,15 @@ export const TOOLS: Record<string, Tool> = {
 				note: UNTRUSTED,
 				record: told(table, which, all, now),
 				changes: (await history(db, table, which)).map((one) => ({ ...one, at: new Date(one.at * 1000).toISOString() })),
-				...(table === "orders" && { flights: flightsOf(all, now, (order) => order === which), links: shared(server, await linksOf(db, which)) }),
+				...(table === "orders" && {
+					flights: flightsOf(all, now, (order) => order === which),
+					mentions: mentionsOf(all, now, which),
+					links: shared(server, await linksOf(db, which)),
+				}),
+				...(table === "mentions" && (await linkOfMention(db, server, all, which))),
 				...(table === "creatives" && { sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which)) }),
 				...(table === "placements" && { last_30_days: sayLately([(await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))).get(which)]) }),
-				...(table === "flights" && { days: await days(db, which) }),
+				...(table === "flights" && { days: await days(db, which), ads: (await adsDid(db, "flight", which).all<AdDid>()).results }),
 			};
 		},
 	}),
@@ -366,7 +473,9 @@ export const TOOLS: Record<string, Tool> = {
 			page: z.string().default("/").describe("The page's address, such as /blog/a-post"),
 			targeting: z.string().default("").describe("What the page sets, such as topic:cooking, separated by spaces"),
 			device: z.enum(Object.keys(DEVICES) as [string, ...string[]]).default("desktop"),
+			country: z.string().default("").describe("Where the reader is, such as US. Empty is not known"),
 			width: z.number().int().min(0).default(1200).describe("The slot's width in pixels, for banners"),
+			beside: z.number().int().min(0).default(0).describe("The ID of a sponsor whose ad another placement of the page shows, to see who steps aside for them"),
 		}),
 		destructive: false,
 		async run({ db, now }, { placement_id: placement, ...asked }) {
@@ -376,7 +485,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				reasons:
-					"in: it can show, by its chance. page, except, device, hours, size: its rules. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+					"in: it can show, by its chance. page, except, device, country, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
 				sent: tested?.sent,
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
 			};
@@ -402,11 +511,12 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	inventory: tool({
 		description:
-			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. Look here first for what can be sold next month.",
+			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. For newsletters, the sponsor spots of each issue that is planned. Look here first for what can be sold next month.",
 		input: z.object({}),
 		destructive: false,
 		async run({ db, now }) {
 			const all = await load(db);
+			const some = takers(all);
 			return {
 				note: UNTRUSTED,
 				placements: all.placements.map((one) => {
@@ -414,12 +524,23 @@ export const TOOLS: Record<string, Tool> = {
 					const { placement: _, ...rest } = stock(one.id, all, dayIn(now, site?.time_zone ?? "UTC"));
 					return { placement_id: one.id, placement: one.name, site: site?.name, on: Boolean(one.enabled && site?.enabled), ...rest };
 				}),
+				newsletters: all.newsletters.map((one) => {
+					const day = dayIn(now, all.sites.find((each) => each.id === one.site_id)?.time_zone ?? "UTC");
+					const ahead = all.issues.filter((issue) => issue.newsletter_id === one.id && issue.day >= day).reverse();
+					return {
+						...{ newsletter_id: one.id, newsletter: one.name, on: one.enabled === 1 },
+						issues: ahead.slice(0, MOST).map((issue) => {
+							const { over: _, ...spots } = filled(issue, some, day);
+							return { issue_id: issue.id, day: issue.day, name: issue.name || undefined, spots: issue.spots, ...spots };
+						}),
+					};
+				}),
 			};
 		},
 	}),
 	report: tool({
 		description:
-			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, and what orders are worth. Without days, this month so far.",
+			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, clicks on tracked links in newsletters, posts and episodes, and what orders are worth. Without days, this month so far.",
 		input: z.object({ sponsor_id: id.optional(), from: day.optional(), to: day.optional() }),
 		destructive: false,
 		async run({ db, now }, { sponsor_id: sponsor, from, to }) {
@@ -428,7 +549,7 @@ export const TOOLS: Record<string, Tool> = {
 			const asked = readAsked({ sponsor, from, to }, dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
-			const { rows, more, refused, path } = await report(db, asked);
+			const { rows, more, refused, path, links } = await report(db, asked);
 			return {
 				note: UNTRUSTED,
 				...asked,
@@ -436,6 +557,7 @@ export const TOOLS: Record<string, Tool> = {
 				rows: rows.slice(0, 500),
 				more: more || rows.length > 500,
 				...(asked.sponsor === 0 && { placements: path }),
+				newsletters_posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
 				not_counted: leftOut(refused),
 				money: money(all.orders, asked),
 				money_note:
@@ -445,15 +567,18 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	book: tool({
 		description:
-			"Book an ad in one or more placements: makes the order and a flight for each placement, as a draft that doesn't run. Use a creative there already, or give the words of a new text ad. To put it live, change the order's status to authorized with save, once the operator has agreed. The same booking name always gives the same order, so it is safe to try again.",
+			"Book an ad in placements, in issues of a newsletter, or both: makes the order, a flight for each placement and a mention for each issue, as a draft that doesn't run. Use a creative there already, or give the words of a new text ad. To put it live, change the order's status to authorized with save, once the operator has agreed. The same booking name always gives the same order, so it is safe to try again.",
 		input: z.object({
 			booking: z.string().min(1).max(100).describe("A name for this booking, such as northwind-march-2027"),
 			creative_id: id.optional(),
+			turns: z.number().int().min(1).max(MOST_TURNS).default(1).describe("How often that creative shows against the ones in more"),
+			more: z.string().default("").describe("Other creatives of the same sponsor that take turns with it, each with its turns, such as 15:2,18:1"),
 			sponsor: z.string().optional().describe("For a new text ad: the sponsor's name. One there already is used again"),
 			desc: z.string().optional().describe(`For a new text ad: its message, ${LIMITS.desc} characters`),
 			ctatext: z.string().optional().describe(`For a new text ad: its link's text, ${LIMITS.ctatext} characters`),
 			url: z.string().optional().describe("For a new text ad: its link"),
-			placements: z.array(id).min(1),
+			placements: z.array(id).default([]),
+			issues: z.array(id).default([]).describe("IDs of issues to give it a spot in. The inventory tool says which have one open"),
 			kind: z.enum(Object.keys(KINDS) as [string, ...string[]]),
 			name: z.string().optional().describe("The order's name"),
 			starts: day,
@@ -462,11 +587,13 @@ export const TOOLS: Record<string, Tool> = {
 			currency: z.string().optional(),
 			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 			voice: z.number().int().min(0).max(100).default(0).describe("The part of the available traffic that was sold, in percent. 0 splits what is left"),
+			whole: z.boolean().default(false).describe("Whether it has the whole page: no other sponsor shows beside it. Give every placement those pages have"),
 			share: z.number().int().min(1).max(100).default(1).describe("Its weight against the others that split what is left"),
 			goal: z.number().int().min(0).default(0).describe("Times each flight is to be served"),
 			pages: z.array(z.string()).default([]).describe("Keys from the site's pages, such as /blog/*"),
 			except_pages: z.array(z.string()).default([]),
 			devices: z.array(z.string()).default([]),
+			countries: z.array(z.string()).default([]).describe("Such as US and CA. Empty is everywhere"),
 			weekdays: z.array(z.string()).default([]).describe("Such as mon and tue. Empty is every day"),
 			hours: z.string().default("").describe("Such as 9-17, in the site's time zone. Empty is all day"),
 		}),
@@ -481,12 +608,13 @@ export const TOOLS: Record<string, Tool> = {
 				result: again ? "It was booked before, so nothing was made." : "Booked as a draft. It runs once its order is authorized.",
 				order: told("orders", order, all, desk.now),
 				flights: flightsOf(all, desk.now, (one) => one === order),
+				mentions: mentionsOf(all, desk.now, order),
 			};
 		},
 	}),
 	renew: tool({
 		description:
-			"Copy an order to new dates, with its ads and placements, as a draft that doesn't run. It runs for as many days as the old one, and the two are linked. free makes one without a price, to make up for a problem. The same order and first day always give the same draft, so it is safe to try again.",
+			"Copy an order to new dates, with its ads and placements and a spot in as many of a newsletter's next issues, as a draft that doesn't run. It runs for as many days as the old one, and the two are linked. free makes one without a price, to make up for a problem. The same order and first day always give the same draft, so it is safe to try again.",
 		input: z.object({
 			order_id: id,
 			starts: day.optional().describe("The first day. Without it, the day after the old one ends, or today"),
@@ -506,6 +634,7 @@ export const TOOLS: Record<string, Tool> = {
 				result: again ? "It was made before, so nothing was made." : "Made as a draft. It runs once its order is authorized.",
 				order: told("orders", made, all, now),
 				flights: flightsOf(all, now, (one) => one === made),
+				mentions: mentionsOf(all, now, made),
 			};
 		},
 	}),
@@ -533,8 +662,9 @@ export const TOOLS: Record<string, Tool> = {
 			const { requests } = await load(db);
 			return {
 				note: UNTRUSTED,
-				requests: requests.map(({ key: _, agreed: __, answered: ___, at, amount, ...one }) => ({
+				requests: requests.map(({ key: _, agreed: __, answered: ___, img, at, amount, ...one }) => ({
 					...one,
+					has_picture: img !== "",
 					sent: new Date(at * 1000).toISOString(),
 					amount: amount === null ? null : fromUnits(amount, one.currency),
 				})),
@@ -543,7 +673,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	answer_request: tool({
 		description:
-			"Answer a sponsor's request: book makes its sponsor, text ad, order and flights as a draft that doesn't run, and decline turns it down. The sponsor sees the answer and the reply on their private page, so ask the operator first.",
+			"Answer a sponsor's request: book makes its sponsor, ad, order and flights as a draft that doesn't run, and decline turns it down. The sponsor sees the answer and the reply on their private page, so ask the operator first.",
 		input: z.object({
 			request_id: id,
 			answer: z.enum(["book", "decline"]),
@@ -552,18 +682,19 @@ export const TOOLS: Record<string, Tool> = {
 			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 		}),
 		destructive: true,
-		async run({ db, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until }) {
+		async run({ db, library, bucket, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until }) {
 			if (answer === "decline") {
 				await declineRequest(db, request, reply, actor, now);
 				return { result: "Declined." };
 			}
-			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until);
+			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until, { library, bucket });
 			const all = await load(db);
 			return {
 				note: UNTRUSTED,
 				result: "Booked as a draft. It runs once its order is authorized.",
 				order: told("orders", order, all, now),
 				flights: flightsOf(all, now, (one) => one === order),
+				mentions: mentionsOf(all, now, order),
 			};
 		},
 	}),

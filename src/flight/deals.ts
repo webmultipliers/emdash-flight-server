@@ -51,7 +51,7 @@ function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> 
 	}
 	const stage = order.starts > today ? "Booked" : "Running";
 	if (order.status === "paused") return { stage, waits: "It is paused. Resume it, or cancel it.", open: true };
-	if (!all.flights.some((one) => one.order_id === order.id && one.enabled))
+	if (!all.flights.some((one) => one.order_id === order.id && one.enabled) && !all.mentions.some((one) => one.order_id === order.id))
 		return { stage, waits: "It has no flight that is on, so nothing shows.", open: true };
 	if (!next && endsSoon(order, today)) return { stage, waits: `It ends on ${order.ends}. Ask whether they go on, then renew it.`, open: true };
 	return { stage, waits: "", open: true };

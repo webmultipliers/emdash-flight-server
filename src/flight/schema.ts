@@ -11,6 +11,9 @@
  * the first installation: a database counts its steps, so the place stays.
  */
 
+/** In SQL: a new last part for a tracked link (clicks.ts). */
+export const NEW_KEY = "lower(hex(randomblob(6)))";
+
 export const MIGRATIONS: string[][] = [
 	[
 		`CREATE TABLE IF NOT EXISTS sites (
@@ -316,6 +319,106 @@ export const MIGRATIONS: string[][] = [
 	],
 	// The weekdays and hours a flight is for: "mon,tue" and "9-17". Empty is no limit.
 	["ALTER TABLE flights ADD COLUMN weekdays TEXT NOT NULL DEFAULT ''", "ALTER TABLE flights ADD COLUMN hours TEXT NOT NULL DEFAULT ''"],
+	[
+		// The other ads of a flight, and how often its first one shows against them (ads.ts).
+		"ALTER TABLE flights ADD COLUMN turns INTEGER NOT NULL DEFAULT 1",
+		"ALTER TABLE flights ADD COLUMN more TEXT NOT NULL DEFAULT ''",
+		// A flight's day in totals names the first ad it counted that day. This is the part of that row that belongs to its other ads.
+		`CREATE TABLE IF NOT EXISTS ad_totals (
+			day TEXT NOT NULL,
+			placement_id INTEGER NOT NULL,
+			flight_id INTEGER NOT NULL,
+			creative_id INTEGER NOT NULL,
+			served INTEGER NOT NULL DEFAULT 0,
+			seen INTEGER NOT NULL DEFAULT 0,
+			clicks INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (day, placement_id, flight_id, creative_id)
+		) WITHOUT ROWID`,
+		"CREATE INDEX IF NOT EXISTS ad_totals_flight ON ad_totals (flight_id)",
+	],
+	// 0.18.0: pictures from sponsors. A package says whether they can send one. A request keeps its picture's private name (pictures.ts).
+	[
+		"ALTER TABLE packages ADD COLUMN pictures INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE sponsor_requests ADD COLUMN format TEXT NOT NULL DEFAULT 'text'",
+		...["title", "alt", "img"].map((name) => `ALTER TABLE sponsor_requests ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`),
+		...["img_width", "img_height"].map((name) => `ALTER TABLE sponsor_requests ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`),
+	],
+	// 0.19.0: what a sponsor sells, so that competitors don't share a page. Decisions read only the index.
+	[
+		"ALTER TABLE sponsors ADD COLUMN categories TEXT NOT NULL DEFAULT ''",
+		"CREATE INDEX IF NOT EXISTS sponsors_categories ON sponsors (id, categories) WHERE categories <> ''",
+	],
+	// Whether an order has the pages it shows on to itself, with no other sponsor in any placement.
+	["packages", "sponsor_requests", "orders"].map((table) => `ALTER TABLE ${table} ADD COLUMN whole INTEGER NOT NULL DEFAULT 0`),
+	// 0.20.0: newsletters, sold by the issue. A mention is one sponsor's spot in one issue. A request keeps the issues it asked for, and the last day of its part on the website.
+	[
+		`CREATE TABLE IF NOT EXISTS newsletters (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL REFERENCES sites(id),
+			name TEXT NOT NULL,
+			spots INTEGER NOT NULL DEFAULT 1,
+			enabled INTEGER NOT NULL DEFAULT 1
+		)`,
+		`CREATE TABLE IF NOT EXISTS issues (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			newsletter_id INTEGER NOT NULL REFERENCES newsletters(id),
+			day TEXT NOT NULL,
+			name TEXT NOT NULL DEFAULT '',
+			spots INTEGER NOT NULL DEFAULT 1
+		)`,
+		"CREATE INDEX IF NOT EXISTS issues_newsletter ON issues (newsletter_id, day)",
+		`CREATE TABLE IF NOT EXISTS mentions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			order_id INTEGER NOT NULL REFERENCES orders(id),
+			creative_id INTEGER NOT NULL DEFAULT 0,
+			issue_id INTEGER NOT NULL DEFAULT 0
+		)`,
+		"CREATE INDEX IF NOT EXISTS mentions_order ON mentions (order_id)",
+		"CREATE INDEX IF NOT EXISTS mentions_issue ON mentions (issue_id)",
+		"ALTER TABLE packages ADD COLUMN newsletter_id INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE packages ADD COLUMN issues INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE sponsor_requests ADD COLUMN issues TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN placed_until TEXT NOT NULL DEFAULT ''",
+	],
+	// 0.21.0: tracked links (clicks.ts). A mention can also be a sponsored post or a podcast episode, which has a site, a name and a day of its own. A visit is kept for minutes, until it is added to the totals.
+	[
+		"ALTER TABLE mentions ADD COLUMN kind TEXT NOT NULL DEFAULT 'issue'",
+		"ALTER TABLE mentions ADD COLUMN site_id INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE mentions ADD COLUMN name TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE mentions ADD COLUMN day TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE mentions ADD COLUMN url TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE mentions ADD COLUMN link TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE mentions ADD COLUMN reach INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE mentions ADD COLUMN key TEXT NOT NULL DEFAULT ''",
+		"CREATE UNIQUE INDEX IF NOT EXISTS mentions_key ON mentions (key) WHERE key <> ''",
+		"ALTER TABLE issues ADD COLUMN time TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE issues ADD COLUMN sends INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE issues ADD COLUMN opens INTEGER NOT NULL DEFAULT 0",
+		`CREATE TABLE IF NOT EXISTS link_visits (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			mention_id INTEGER NOT NULL,
+			issue_id INTEGER NOT NULL,
+			day TEXT NOT NULL,
+			at INTEGER NOT NULL,
+			sender TEXT NOT NULL,
+			browser TEXT NOT NULL,
+			sign TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE TABLE IF NOT EXISTS link_totals (
+			mention_id INTEGER NOT NULL,
+			day TEXT NOT NULL,
+			clicks INTEGER NOT NULL DEFAULT 0,
+			automatic INTEGER NOT NULL DEFAULT 0,
+			repeats INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (mention_id, day)
+		) WITHOUT ROWID`,
+	],
+	// 0.22.0: a site sets its own daily limit, and a flight can be for some countries.
+	[
+		"ALTER TABLE sites ADD COLUMN ceiling INTEGER NOT NULL DEFAULT 20000",
+		// The countries a flight is for: "US,CA". Empty is no limit.
+		"ALTER TABLE flights ADD COLUMN countries TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

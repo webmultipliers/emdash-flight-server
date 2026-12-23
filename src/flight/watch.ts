@@ -4,12 +4,26 @@
  * starts, and the first two are one more when they are put right.
  */
 
+import { ADS_OF } from "./ads.ts";
 import { alerting, type Alert } from "./alerts.ts";
 import { endsSoon, renewed } from "./orders.ts";
 import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
 import { type SiteRow, toSite } from "./sites.ts";
-import { type Creative, type Flight, type Order, type Placement, type Records, RUNNING, type Sponsor, standing } from "./store.ts";
+import {
+	type Creative,
+	type Flight,
+	type Order,
+	type Placement,
+	type Records,
+	type Issue,
+	type Mention,
+	type Newsletter,
+	RUNNING,
+	siteOf,
+	type Sponsor,
+	standing,
+} from "./store.ts";
 import { addDays, dayIn } from "./time.ts";
 
 /** The orders that run, and what they show. The counts aren't read: a goal that was reached is no problem. */
@@ -17,14 +31,17 @@ async function running(db: D1Database, today: string): Promise<Records> {
 	const orders = "SELECT id FROM orders WHERE status = 'authorized' AND (ends = '' OR ends >= ?1)";
 	const flights = `FROM flights WHERE enabled = 1 AND (ends = '' OR ends >= ?1) AND order_id IN (${orders})`;
 	const day = addDays(today, -1);
-	const [its, sold, creatives, placements, sites, sponsors, after] = await db.batch([
+	const [its, sold, creatives, placements, sites, sponsors, after, newsletters, issues, mentions] = await db.batch([
 		db.prepare(`SELECT *, 0 AS served, 0 AS seen, 0 AS clicks, '' AS last_day, 0 AS last_served ${flights}`).bind(day),
 		db.prepare(`SELECT * FROM orders WHERE id IN (${orders})`).bind(day),
-		db.prepare(`SELECT * FROM creatives WHERE id IN (SELECT creative_id ${flights})`).bind(day),
+		db.prepare(`SELECT * FROM creatives WHERE id IN (${ADS_OF(`f.id IN (SELECT id ${flights})`)})`).bind(day),
 		db.prepare("SELECT * FROM placements"),
 		db.prepare("SELECT * FROM sites"),
 		db.prepare(`SELECT * FROM sponsors WHERE id IN (SELECT sponsor_id FROM orders WHERE id IN (${orders}))`).bind(day),
 		db.prepare(`SELECT * FROM orders WHERE status <> 'cancelled' AND follows IN (${orders})`).bind(day),
+		db.prepare("SELECT * FROM newsletters"),
+		db.prepare(`SELECT * FROM issues WHERE id IN (SELECT issue_id FROM mentions WHERE order_id IN (${orders}))`).bind(day),
+		db.prepare(`SELECT * FROM mentions WHERE order_id IN (${orders})`).bind(day),
 	]);
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),
@@ -38,6 +55,9 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		refused: [],
 		proposed: [],
 		letters: [],
+		newsletters: newsletters.results as Newsletter[],
+		issues: issues.results as Issue[],
+		mentions: mentions.results as Mention[],
 		version: 0,
 	};
 }
@@ -122,8 +142,7 @@ async function problems(
 	}
 	for (const order of all.orders) {
 		if (order.status !== "authorized" || order.kind === "house" || renewed(order, all.orders)) continue;
-		const its = all.flights.find((one) => one.order_id === order.id);
-		const site = all.sites.find((one) => one.id === all.placements.find((each) => each.id === its?.placement_id)?.site_id);
+		const site = siteOf(order, all);
 		if (!site) continue;
 		if (!endsSoon(order, dayIn(now, site.time_zone))) continue;
 		found.set(`ending:${order.id}:${order.ends}`, {

@@ -2,6 +2,63 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.22.0
+
+- **Aim an ad at countries.** On a flight, under its pages and devices, write the countries it is for. **Test a request** can try one, and booking warnings and free days take them into account. Cloudflare says which country a request comes from. The server uses it to choose the ad and never keeps it. [docs/privacy.md](docs/privacy.md) has new words for your privacy policy.
+- **Set the daily limit yourself.** The most an ad counts in one placement in a day, to stop a flood, is on each site’s screen. It is 20,000 until you change it, as before.
+- **Replace the key that signs your ads**, under Backup, if someone else may have seen your database. Ads on pages that are open still count, unless you choose to drop the old key at once.
+- **A smaller script**: 5 KB for a reader to load instead of 10. A busy site’s readers also wait less for it.
+- **Offices and mobile networks no longer share one limit.** Each browser can ask 300 times a minute, and one network 3,000 times. It was 300 for a whole network.
+- The README says how busy a website the server kept up with in a test.
+- An ad costs what it did.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
+## 0.21.0
+
+- **Get the ad for your newsletter, ready to paste.** Open a sponsor in an issue and copy their ad as HTML that mail programs can show, or as plain words.
+- **See how many readers clicked.** The ad’s link goes through your server, which counts the click and opens the sponsor’s page. The links work without any setup. Mail filters open links too, so clicks that look automatic are shown beside the others. Both are estimates, and they show about twenty minutes later.
+- Write down how many an issue was sent to and how many opened it, as your own tool says, and its sponsors see it. The time it goes out helps to tell mail filters from readers. Flight doesn’t track who opens your newsletter.
+- **Sponsored posts and podcast episodes.** Add one to an order, with a tracked link for it. The last part of the link can be a word that is easy to say, such as `/go/acme`.
+- **One results page for all of it.** A sponsor’s results page, the emails with results, Reports and the sponsor’s file show the website, the newsletter, the posts and the episodes, each on its own. An order with only a newsletter now gets results emails too, if you turned them on for it, the last one a week after its last issue.
+- To tell readers from filters, the server keeps a scrambled form of the address and browser of someone who clicked, for about two hours at most. [docs/privacy.md](docs/privacy.md) has words for your privacy policy.
+- A click is one request and writes about 3 rows. An ad on a website costs what it did.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because the tools changed.
+
+## 0.20.0
+
+- **Sell spots in your newsletter.** Under the new **Newsletters**, add a newsletter, plan its issues in one step and say how many sponsors each takes. An issue shows what is sold, on hold and open, and says when it has more sponsors than spots or two that compete. You keep sending the newsletter with your own tool.
+- **Sell the website and the newsletter together.** A package can have placements, a spot in some issues, or both, for one price. A sponsor sees the next issues with a free spot and gets those from their first day on. A draft holds the spots until its hold ends, as it holds its days.
+- Renewing an order books as many of the next issues, and says so when too few are planned.
+- **Availability** lists the coming issues with what is left in them.
+- Nothing changes for an order without a newsletter, and an ad costs what it did.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
+## 0.19.0
+
+- **Keep competitors apart.** On a sponsor’s screen, say what they sell, such as web hosting. Two sponsors with a category in common never show on one page together. The placement where someone was sold the largest share of voice chooses first, and in the others their competitors step aside. A booking says when a competitor has the same days, because then one of the two gets less than it was sold.
+- **Sell a whole page to one sponsor.** Turn on **The whole page** on a package or an order, and no other sponsor shows on a page with its ad, in any placement. With a share of voice, it has the whole page that often, and none of it the rest of the time. Sponsors can only pick days when all of the package’s placements are free, and booking makes all of its flights or none.
+- Give such an order a flight in every placement those pages have. One that is left out stays empty there, house ads too, and the order’s screen names it.
+- **Test a request** can say whose ad the page shows already, to see who steps aside for them.
+- Nothing changes until you use them. After that, a request from a page with several ads reads one row more for each sponsor with a category. It writes nothing more.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
+## 0.18.0
+
+- **Sponsors can send pictures.** On your page for sponsors they can ask for an image ad or a banner, not only a text ad. Turn on **Let sponsors send a picture** on a package. It is off on the packages you have and on for a new one, and it works where all of the package’s placements take image ads, or banners of the same size.
+- **A picture stays private until you book it.** Only you and its sender can open it, on the request and on their private page. Booking puts it in your media library and makes the ad. One you decline goes with its request, 90 days later, and one you delete goes within two hours.
+- It takes PNG, JPEG, GIF and WebP up to 2 MB, one to a request, and checks what the file really is. A picture of the wrong size is refused with the size it should be.
+- **A flood of requests keeps real ones out less easily.** With 100 waiting on a site, someone’s first request of the day still gets in, up to 500. Before, everyone had to wait.
+- Backups have the pictures of requests that wait.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
+## 0.17.0
+
+- **Run several ads in one flight.** Open a flight and add up to five more ads of the same sponsor. They take turns, evenly or as often as you say, such as three times one for each time of the other. The flight gets the same part of the traffic as with one ad, and a page doesn’t show the same ad twice while another remains.
+- **Results for each ad**: on the flight’s screen, in Reports and the sponsor’s file, and on the results page you give a sponsor. An ad you replace during a day keeps what it did that day, which used to go to whichever ran first.
+- An ad that can’t show, because something in it is missing or it doesn’t fit, leaves its turns to the others, and the flight says which one it is. Renewing an order copies all of its ads.
+- One ad costs what it did. In a flight with several, each showing of an ad that wasn’t the first one that day writes one row more: 5 instead of 4.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
 ## 0.16.0
 
 - **Choose days and hours for a flight**, such as weekdays from 9 to 5, in the site’s time zone. It is on the flight’s screen, with its pages and devices. A share of voice is a part of the traffic in those hours only, a goal is spread over those days only, and two sponsors can each have all of a placement at different hours. An ad leaves an open page when its hours end.

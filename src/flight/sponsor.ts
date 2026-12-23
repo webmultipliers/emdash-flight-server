@@ -10,13 +10,17 @@
 
 import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
 import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
-import { type Ad, IMAGE_KEY, isWebAddress, LIMITS, served } from "./creative.ts";
+import { holds } from "./ads.ts";
+import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
+import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
+import { issuesFrom, openIssues, sayIssues, type Taker } from "./newsletters.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
+import { ACCEPTED, ASKED_KEY, MOST_PICTURE, type Picture, readPicture, showPicture } from "./pictures.ts";
 import { FRAGMENT, previewToken } from "./preview.ts";
-import { leftOut, NOTE, percent, sum } from "./report.ts";
+import { type AdDid, adsDid, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
 	type Agreed,
@@ -24,11 +28,15 @@ import {
 	ask,
 	DAILY,
 	heldUntil,
+	kindsOf,
+	LEAST,
 	LONGEST,
 	packageOpenings,
 	packageProblems,
 	readAnswers,
+	sayKinds,
 	sayOpenings,
+	saySizes,
 	termsMark,
 } from "./requests.ts";
 import { ready } from "./schema.ts";
@@ -36,13 +44,16 @@ import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
 import {
 	type Creative,
 	type Day,
+	type Issue,
 	type Lately,
 	lately,
 	linkOf,
 	loadOrder,
+	type Newsletter,
 	type Order,
 	type Package,
 	type Placement,
+	placeOf,
 	type Records,
 	RUNNING,
 	sayLately,
@@ -53,6 +64,8 @@ import { addDays, dayIn, span as days, written as date } from "./time.ts";
 
 /** The longest form it reads, in bytes. */
 const MOST_FORM = 20000;
+/** The same with a picture. It is more than a picture may be, so that most who send a large one are told so with their answers still there. */
+const MOST_UPLOAD = 6_000_000;
 
 const esc = (value: string | number): string => String(value).replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`);
 
@@ -79,66 +92,124 @@ export async function sponsorPage(
 	sender: () => Promise<string>,
 	tooMany: () => Promise<boolean>,
 	now: number,
+	bucket: R2Bucket,
 ): Promise<Response> {
 	try {
 		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
-		return link ? await status(request, db, key, link, now) : await offers(request, db, key, sender, now);
+		return link ? await status(request, db, key, link, now, bucket) : await offers(request, db, key, sender, now, bucket);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
 	}
 }
 
-/** The form's answers, or null when they are too long. It stops reading there, whatever length was claimed. */
-async function readForm(request: Request): Promise<URLSearchParams | null> {
+/** What was sent, or null when it is too long. It stops reading there, whatever length was claimed. */
+async function readBody(request: Request, most: number): Promise<Uint8Array<ArrayBuffer> | null> {
 	const reader = request.body?.getReader();
-	const decoder = new TextDecoder();
-	let [text, size] = ["", 0];
+	const read: Uint8Array[] = [];
+	let size = 0;
 	while (reader) {
 		const { done, value } = await reader.read();
 		if (done) break;
 		size += value.byteLength;
-		if (size > MOST_FORM) {
+		if (size > most) {
 			await reader.cancel();
 			return null;
 		}
-		text += decoder.decode(value, { stream: true });
+		read.push(value);
 	}
-	return new URLSearchParams(text + decoder.decode());
+	const all = new Uint8Array(size);
+	let at = 0;
+	for (const one of read) {
+		all.set(one, at);
+		at += one.byteLength;
+	}
+	return all;
 }
 
-/** A form one of these pages sent, or null. One on another website can't send its readers' answers here. */
+/** Whether one of these pages sent it. A form on another website can't send its readers' answers here. */
+const isOwn = (request: Request): boolean => request.headers.get("Origin") === new URL(request.url).origin;
+const isForm = (request: Request, kind: string): boolean => (request.headers.get("Content-Type") ?? "").startsWith(kind);
+
+/** A form one of these pages sent, or null. */
 async function ownForm(request: Request): Promise<URLSearchParams | null> {
-	const own = request.headers.get("Origin") === new URL(request.url).origin;
-	return own && (request.headers.get("Content-Type") ?? "").startsWith("application/x-www-form-urlencoded") ? readForm(request) : null;
+	const body = isOwn(request) && isForm(request, "application/x-www-form-urlencoded") ? await readBody(request, MOST_FORM) : null;
+	return body && new URLSearchParams(new TextDecoder().decode(body));
 }
 
-async function offers(request: Request, db: D1Database, key: string, sender: () => Promise<string>, now: number): Promise<Response> {
+interface Upload {
+	sent: URLSearchParams;
+	/** The file that came with it, read when it is a picture. */
+	picture: Picture | Uint8Array | null;
+}
+
+/** The same for the form that can have a picture. "large" is one that was too long to read. */
+async function ownUpload(request: Request): Promise<Upload | "large" | null> {
+	if (!isOwn(request) || !isForm(request, "multipart/form-data")) {
+		const sent = await ownForm(request);
+		return sent && { sent, picture: null };
+	}
+	const body = Number(request.headers.get("Content-Length") ?? 0) > MOST_UPLOAD ? null : await readBody(request, MOST_UPLOAD);
+	if (!body) return "large";
+	const form = await new Response(body, { headers: { "Content-Type": request.headers.get("Content-Type") as string } }).formData().catch(() => null);
+	if (!form) return null;
+	const sent = new URLSearchParams();
+	let [file, size]: [Uint8Array | null, number] = [null, 0];
+	for (const [name, value] of form as unknown as Iterable<[string, string | File]>) {
+		if (typeof value === "string") {
+			sent.append(name, value);
+			size += value.length;
+		} else if (name === "picture" && value.size > 0) file = new Uint8Array(await value.arrayBuffer());
+	}
+	if (size > MOST_FORM) return null;
+	return { sent, picture: file && (readPicture(file) ?? file) };
+}
+
+async function offers(request: Request, db: D1Database, key: string, sender: () => Promise<string>, now: number, bucket: R2Bucket): Promise<Response> {
 	await ready(db);
 	const its = "(SELECT id FROM sites WHERE key = ?)";
 	// The bookings that aren't over yet. A day's slack covers every time zone.
 	const since = addDays(new Date(now * 1000).toISOString().slice(0, 10), -1);
-	const [sites, placements, packages, booked] = await db.batch([
+	const [sites, placements, packages, booked, letters, planned, taken] = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
 		db.prepare(`SELECT * FROM placements WHERE site_id = ${its} ORDER BY name`).bind(key),
 		db.prepare(`SELECT * FROM packages WHERE enabled = 1 AND site_id = ${its} ORDER BY id`).bind(key),
 		db
 			.prepare(
-				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.status, o.held_until, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices, f.weekdays, f.hours
+				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.status, o.held_until, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours
 				FROM flights f JOIN orders o ON o.id = f.order_id
 				WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) AND f.enabled = 1 AND f.tier <> 'house' AND o.status IN (${HOLDS.map((one) => `'${one}'`).join(", ")})
 					AND (f.ends = '' OR f.ends >= ?2) AND (o.ends = '' OR o.ends >= ?2)`,
+			)
+			.bind(key, since),
+		db.prepare(`SELECT * FROM newsletters WHERE site_id = ${its} ORDER BY name`).bind(key),
+		db
+			.prepare(
+				`SELECT * FROM issues WHERE day >= ?2 AND newsletter_id IN (SELECT id FROM newsletters WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) ORDER BY day LIMIT 500`,
+			)
+			.bind(key, since),
+		db
+			.prepare(
+				`SELECT m.issue_id, o.status, o.held_until FROM issues i JOIN mentions m ON m.issue_id = i.id JOIN orders o ON o.id = m.order_id
+				WHERE i.day >= ?2 AND i.newsletter_id IN (SELECT id FROM newsletters WHERE site_id = (SELECT id FROM sites WHERE key = ?1))`,
 			)
 			.bind(key, since),
 	]);
 	const site = (sites.results as SiteRow[]).map(toSite)[0];
 	if (!site?.enabled || !site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
 	const spots = placements.results as Placement[];
-	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots).length === 0);
+	const newsletters = letters.results as Newsletter[];
+	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots, newsletters).length === 0);
 	const today = dayIn(now, site.time_zone);
 	const bookings: Held[] = holding(booked.results as Sold[], today);
-	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today);
+	const issues = openIssues(newsletters, planned.results as Issue[], taken.results as Taker[], today);
+	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today, issues);
+	const when = (one: Package, pages: string[]) => {
+		const free = open(one, pages);
+		if (free.length === 0 && one.newsletter_id && one.placements === "") return "no issues with a free spot right now";
+		return sayOpenings(free, today, heldUntil(one, pages, spots, bookings, today, issues));
+	};
 	const url = new URL(request.url);
 	const terms = await termsMark(site.terms);
 	const shows = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
@@ -146,36 +217,36 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 		page(
 			code,
 			`Sponsor ${site.name}`,
-			offerForm(
-				site,
-				spots,
-				sold,
-				today,
-				(one, pages) => sayOpenings(open(one, pages), today, heldUntil(one, pages, spots, bookings, today)),
-				shows,
-				filled,
-				problems,
-				form,
-				wrong,
-				terms,
-			),
+			offerForm(site, spots, sold, today, when, { newsletters, open: issues }, shows, filled, problems, form, wrong, terms),
 			site,
 		);
 
 	if (request.method !== "POST") return show(200, { package: url.searchParams.get("package") ?? "" }, {}, newKey());
 
-	const sent = await ownForm(request);
-	if (!sent) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
-	const { answers, problems } = readAnswers(sent, sold, today, open, terms);
+	// Where no package takes a picture, none is read.
+	const upload = sold.some((one) => pictured(one, spots)) ? await ownUpload(request) : await ownForm(request).then((sent) => sent && { sent, picture: null });
+	if (upload === "large")
+		return say(
+			413,
+			"That picture is too large",
+			`Nothing was sent. Go back and choose one of up to ${MOST_PICTURE / 1_000_000} MB. Your answers are still there.`,
+		);
+	if (!upload) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+	const { sent, picture } = upload;
+	const { answers, problems } = readAnswers(sent, sold, spots, today, open, terms, picture);
 	const form = sent.get("form") ?? "";
 	if (Object.keys(problems).length > 0) return show(422, answers, problems, /^[a-f0-9]{32}$/.test(form) ? form : newKey());
 	// People never see this field, and programs fill in everything.
 	if (sent.get("fax")) return show(422, answers, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
 	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
-	const made = await ask(db, site, chosen, answers, form, await sender(), url.origin, now, spots);
+	const file = answers.format !== "text" && picture && !(picture instanceof Uint8Array) ? { bucket, picture } : undefined;
+	const made = await ask(db, site, chosen, answers, form, await sender(), url.origin, now, spots, file, { newsletters, open: issues });
 	if (!made) return show(429, answers, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
+
+/** Whether a sponsor can send a picture for a package. */
+const pictured = (one: Package, spots: Placement[]): boolean => kindsOf(one, spots).formats.some((format) => format !== "text");
 
 function offerForm(
 	site: Site,
@@ -183,6 +254,7 @@ function offerForm(
 	sold: Package[],
 	today: string,
 	when: (one: Package, pages: string[]) => string,
+	letters: { newsletters: Newsletter[]; open: Issue[] },
 	did: Map<number, Lately>,
 	filled: Partial<Answers>,
 	problems: Partial<Answers>,
@@ -193,27 +265,64 @@ function offerForm(
 	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
 	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
 
+	const kinds = sold.map((one) => kindsOf(one, spots));
+	const offered = Object.keys(FORMATS).filter((format) => kinds.some((one) => one.formats.includes(format)));
+	const pictures = offered.some((format) => format !== "text");
+	const banners = [...new Set(kinds.flatMap((one) => one.sizes))];
+	const format = filled.format && offered.includes(filled.format) ? filled.format : offered[0];
+	// What only some kinds of ad have. The page hides the others, and the server says when one is missing.
+	const some = (name: string) => offered.length > 1 && ["title", "desc", "ctatext", "alt", "picture"].includes(name);
 	const value = (name: keyof Answers) => esc(filled[name] ?? "");
 	const marks = (name: keyof Answers, hint: string) => {
 		const said = [hint && `${name}-hint`, problems[name] && `${name}-problem`].filter(Boolean).join(" ");
 		return `${said ? ` aria-describedby="${said}"` : ""}${problems[name] ? ' aria-invalid="true"' : ""}`;
 	};
 	const problem = (name: keyof Answers) => (problems[name] ? `<p class="problem" id="${name}-problem">${esc(problems[name])}</p>` : "");
-	const field = (name: Exclude<keyof Answers, "package" | "page" | "agree">, label: string, hint = "", more = 'type="text"') => `<div class="field">
+	const field = (
+		name: Exclude<keyof Answers, "package" | "page" | "agree" | "format" | "picture">,
+		label: string,
+		hint = "",
+		more = 'type="text"',
+	) => `<div class="field ${name}">
 			<label for="${name}">${label}</label>
 			${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ""}${problem(name)}
-			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)} required>`}
+			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || some(name) || format !== "text" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) ? "" : " required"}>`}
 		</div>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
+	// With the whole page, nobody else is on it. The share says how often that is.
+	const part = ({ voice, whole }: Package) =>
+		voice === 100
+			? `with no other sponsor ${whole ? "anywhere on the page" : "beside you"}`
+			: `${voice > 0 ? `in ${voice}% of the views` : "taking turns with other sponsors"}${whole ? ", each time with the whole page to yourself" : ""}`;
 	const choice = (one: Package) => {
 		const where = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
 		const names = pageNames(site, parts(one.pages)).map((each) => each.name);
 		const on = one.choose ? `, on one page you pick` : names.length > 0 ? `, on ${esc(names.join(", "))}` : "";
 		const said = one.choose ? "" : when(one, parts(one.pages));
+		const { formats, sizes } = kindsOf(one, spots);
+		const placed = where.length > 0 ? `${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}, ${esc(part(one))}` : "";
+		const newsletter = letters.newsletters.find((each) => each.id === one.newsletter_id);
+		const mailed = newsletter ? `a spot in ${one.issues === 1 ? "one issue" : `${one.issues} issues`} of ${esc(newsletter.name)}` : "";
+		const next = newsletter ? issuesFrom(one, today, letters.open) : [];
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(one))}</b></span>
-				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}, ${one.voice === 100 ? "with no other sponsor beside you" : one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}</span>${
+				<span class="hint">${placed ? `${placed}${mailed && `, and ${mailed}`}` : `A${mailed.slice(1)}`}</span>${
+					next.length > 0
+						? `
+				<span class="hint">Next with a free spot: ${esc(
+					next
+						.slice(0, 6)
+						.map((issue) => date(issue.day))
+						.join("; "),
+				)}</span>`
+						: ""
+				}${
+					pictures
+						? `
+				<span class="hint">Takes ${esc(sayKinds(formats, sizes))}</span>`
+						: ""
+				}${
 					said
 						? `
 				<span class="hint">${esc(`${said.charAt(0).toUpperCase()}${said.slice(1)}`)}</span>`
@@ -221,7 +330,7 @@ function offerForm(
 				}
 				${one.about ? `<span>${esc(one.about).replaceAll("\n", "<br>")}</span>` : ""}
 				${
-					one.history
+					one.history && where.length > 0
 						? `<span class="hint">${esc(
 								sayLately(
 									parts(one.placements).map((id) => did.get(Number(id))),
@@ -251,18 +360,49 @@ function offerForm(
 				</select>
 			</div>`;
 	};
+	const uploading = (offered: string[], sizes: string[]) => `<div class="field picture">
+					<label for="picture">Picture</label>
+					<p class="hint" id="picture-hint">${[
+						"A PNG, JPEG, GIF or WebP of up to 2 MB.",
+						...(offered.includes("image")
+							? [
+									`<span class="for-image">For an image ad, 1200 × 628 is best: at least ${LEAST.width} × ${LEAST.height}, and what isn’t ${SHAPE} times as wide as it is high is cut off.</span>`,
+								]
+							: []),
+						...(sizes.length > 0
+							? [
+									`<span class="for-banner">For a banner, exactly ${esc(saySizes(sizes))}${sizes.length > 1 ? ", as its package says" : ""}, or twice that for sharp screens.</span>`,
+								]
+							: []),
+						`Only ${esc(site.name)} sees it until your request is accepted.`,
+					].join(" ")}</p>${problem("picture") || (count > 0 || wrong ? `<p class="problem">Choose your picture again. Browsers don’t keep it.</p>` : "")}
+					<input id="picture" name="picture" type="file" accept="${ACCEPTED}"${marks("picture", "yes")}${some("picture") ? "" : " required"}>
+				</div>
+				${field("alt", "What the picture shows", "For people who can’t see it. Say any words that are in it")}`;
 	const count = Object.keys(problems).length;
 	return `${intro}
 		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? "One answer needs a change. Nothing was sent yet." : `${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
-		<form method="post" action="/${site.key}/sponsor">
+		<form method="post" action="/${site.key}/sponsor"${pictures ? ' enctype="multipart/form-data"' : ""}>
 			<input type="hidden" name="form" value="${esc(form)}">
 			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "")).join("")}</fieldset>
-			${field("starts", "First day", "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
+			${field("starts", "First day", sold.some((one) => one.newsletter_id) ? "In a newsletter, you get the next issues with a free spot from this day on" : "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
 			<fieldset><legend>Your ad</legend>
 				<p class="hint">Readers see it under the word “${esc(site.label)}”.</p>
+				${
+					offered.length > 1
+						? `<div class="field" role="radiogroup" aria-label="Kind of ad"${marks("format", "")}>${problem("format")}${offered
+								.map(
+									(one) =>
+										`<label class="agree"><input type="radio" name="format" value="${one}"${one === format ? " checked" : ""}> <span><b>${esc(FORMATS[one])}</b>: ${KINDS[one]}</span></label>`,
+								)
+								.join("")}</div>`
+						: `<input type="hidden" name="format" value="${format}">${problem("format")}`
+				}
 				${field("sponsored", "Business name, as readers see it", `Up to ${LIMITS.sponsored} characters`, 'type="text" autocomplete="organization"')}
-				${field("desc", "Message", `Up to ${LIMITS.desc} characters`)}
-				${field("ctatext", "Link text", `Up to ${LIMITS.ctatext} characters, such as “Start a free trial”`)}
+				${pictures ? uploading(offered, banners) : ""}
+				${offered.includes("image") ? field("title", "Headline", `Up to ${LIMITS.title} characters`) : ""}
+				${offered.some((one) => one !== "banner") ? field("desc", offered.includes("text") ? `Message${offered.includes("image") ? ' <span class="for-image">(optional)</span>' : ""}` : "Message (optional)", `Up to ${LIMITS.desc} characters`) : ""}
+				${offered.some((one) => one !== "banner") ? field("ctatext", "Link text", `Up to ${LIMITS.ctatext} characters, such as “Start a free trial”`) : ""}
 				${field("url", "Address it opens", "", 'type="url" placeholder="https://" inputmode="url"')}
 			</fieldset>
 			<fieldset><legend>About you</legend>
@@ -286,6 +426,13 @@ function offerForm(
 		</form>`;
 }
 
+/** The kinds of ad, in a sponsor's words. */
+const KINDS: Record<string, string> = {
+	text: "a message and a link",
+	image: "a picture with a headline, a message and a link",
+	banner: "one picture that is the whole ad",
+};
+
 /** Some page keys with the names the site gave them. */
 const pageNames = (site: Site, keys: string[]): Page[] => keys.map((key) => site.pages.find((one) => one.key === key) ?? { key, name: key });
 
@@ -295,7 +442,7 @@ interface Stage {
 	means: string;
 }
 
-async function status(request: Request, db: D1Database, key: string, link: string, now: number): Promise<Response> {
+async function status(request: Request, db: D1Database, key: string, link: string, now: number, bucket: R2Bucket): Promise<Response> {
 	await ready(db);
 	const url = new URL(request.url);
 	const [requests, sites, links] = await db.batch([
@@ -309,6 +456,7 @@ async function status(request: Request, db: D1Database, key: string, link: strin
 	const replaced = (links.results as { key: string | null }[]).some((each) => each.key !== link);
 	if (!one || !site || one.site_id !== site.id || replaced)
 		return say(404, "There is no request here", "Check that you have the whole link. It may have been turned off, or the request deleted.");
+	if (url.searchParams.has("picture")) return showPicture(bucket, one.img);
 	if (url.searchParams.has("summary")) return summaryPage(one, site);
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
 	return bookingPage(request, db, booked, one, site, now);
@@ -338,7 +486,7 @@ export async function orderPage(
 			return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await bookingPage(request, db, booked, one, undefined, now);
 		const { sponsor, where } = names(booked);
 		const stage = stageOf(booked, where, now);
-		const results = await resultsOf(db, booked);
+		const results = await resultsOf(db, booked, now);
 		return page(
 			200,
 			`Results: ${sponsor} on ${where}`,
@@ -410,24 +558,45 @@ function stageOf(booked: Records | null, name: string, now: number): Stage {
 	const states = booked.flights.map((flight) => standing(flight, booked, now).state);
 	if (states.some((state) => RUNNING.includes(state))) return { is: "Running", means: "Your ad is showing." };
 	if (states.includes("Scheduled")) return { is: "Booked", means: "Your ad starts on its first day." };
-	if (order.status === "completed" || (states.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached")))
+	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
+	const [next, later] =
+		order.status === "completed"
+			? []
+			: booked.mentions
+					.map((one) => ({ ...one, day: placeOf(one, booked).day }))
+					.filter((one) => one.day >= today)
+					.sort((a, b) => a.day.localeCompare(b.day));
+	if (next) {
+		const what = { issue: "Your ad is in the issue of", post: "Your sponsored post is for", episode: "Your podcast episode is for" }[next.kind];
+		return { is: "Booked", means: `${what} ${date(next.day)}${later ? (next.kind === "issue" ? ", and in later ones" : ", with more after it") : ""}.` };
+	}
+	if (order.status === "completed" || (states.length + booked.mentions.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached")))
 		return { is: "Finished", means: "Your ad has run." };
 	return { is: "Not showing right now", means: `Your booking stands, but the ad isn’t showing at the moment. Ask ${name} about it.` };
 }
 
 function box(words: (string | undefined)[], url: string, img = "", alt = ""): string {
-	return `<div class="ad">${img ? `<img src="/v1/image/${esc(img)}" alt="${esc(alt)}">` : ""}<p>${words
+	return `<div class="ad">${img ? `<img src="${esc(img)}" alt="${esc(alt)}">` : ""}<p>${words
 		.filter(Boolean)
 		.map((word) => esc(word as string))
 		.join("<br>")}</p><p class="hint">Opens ${esc(url)}</p></div>`;
 }
 
+/** A request's own ad, with its picture from its private page until it is booked. */
+function askedAd(one: SponsorRequest, site: Site | undefined): string {
+	const { sponsored, title, desc, ctatext, alt } = served({ ...one, icon: "" });
+	const img = ASKED_KEY.test(one.img) && site ? `/${site.key}/sponsor/${one.key}?picture` : IMAGE_KEY.test(one.img) ? libraryPicture(one.img) : "";
+	return box([sponsored, title, desc, ctatext], one.url, img, alt);
+}
+
+const libraryPicture = (key: string | undefined): string => (key ? `/v1/image/${key}` : "");
+
 /** An order's ads, each with the link its readers open. */
 const adsOf = (booked: Records): string[] =>
 	booked.creatives.map((creative) => {
 		const { sponsored, title, desc, ctatext, img, alt } = served(creative);
-		const flight = booked.flights.find((one) => one.creative_id === creative.id);
-		return box([sponsored, title, desc, ctatext], flight ? linkOf(flight, booked) : creative.url, img, alt);
+		const flight = booked.flights.find((one) => holds(one, creative.id));
+		return box([sponsored, title, desc, ctatext], flight ? linkOf(flight, booked, creative.id) : creative.url, libraryPicture(img), alt);
 	});
 
 /** The most days, and the most weeks, a printed page lists. */
@@ -445,12 +614,53 @@ function grouped(days: [string, Omit<Day, "day">][]): [string, [string, Omit<Day
 	return ["Month", group((day) => `${day.slice(0, 8)}01`, month)];
 }
 
-/** What an order's ads did, by day, and by placement when there are more. Empty while it is a draft. */
-async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise<string> {
+/** What an order did. Empty while it is a draft. */
+async function resultsOf(db: D1Database, booked: Records, now: number, heading = ""): Promise<string> {
 	const order = booked.orders[0];
 	if (order.status === "draft") return "";
+	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
+	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today), booked) : "";
+	// One that isn't on the website has nothing served, and that isn't bad news.
+	if (booked.flights.length === 0 && links) return heading + links;
+	const placed = await onSite(db, booked);
+	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed);
+}
+
+/** What newsletters, posts and episodes did. They are counted their own way, so nothing here is added to what the website did. */
+function linked(some: Tracked[], booked: Records): string {
+	const said = (many: number) => (many > 0 ? many.toLocaleString("en-US") : "Not given");
+	const grid = (title: string, heads: string[], lines: string[][]) =>
+		lines.length === 0
+			? ""
+			: `<h3>${title}</h3><div class="wide" tabindex="0" role="region" aria-label="${title}"><table><thead><tr>${heads.map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead>
+				<tbody>${lines.map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((one) => `<td>${one}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+	const counts = (one: Tracked) => [one.clicks.toLocaleString("en-US"), one.automatic.toLocaleString("en-US")];
+	const its = (kind: string) => some.filter((one) => one.kind === kind);
+	const titled = (one: Tracked) => (isWebAddress(one.url) ? `<a href="${esc(one.url)}" rel="noreferrer">${esc(one.name)}</a>` : esc(one.name));
+	const own = (kind: string) => its(kind).map((one) => [`${titled(one)}, ${esc(date(one.day))}`, said(one.reach), ...counts(one)]);
+	const CLICKS = ["Clicks (estimate)", "Look automatic"];
+	const all = [
+		grid(
+			"In the newsletter",
+			["Issue", "Sent to", "Opened", ...CLICKS],
+			its("issue").map((one) => [
+				`${booked.newsletters.length > 1 ? `${esc(one.name)}, ` : ""}${esc(date(one.day))}`,
+				said(one.sends),
+				said(one.opens),
+				...counts(one),
+			]),
+		),
+		grid("Sponsored posts", ["Post", "Read by", ...CLICKS], own("post")),
+		grid("Podcast episodes", ["Episode", "Heard by", ...CLICKS], own("episode")),
+	].join("");
+	return all && `${all}<p class="hint">${esc(CLICKS_NOTE)}</p>`;
+}
+
+/** What an order's ads did on the website, by day, and by placement when there are more. */
+async function onSite(db: D1Database, booked: Records): Promise<string> {
+	const order = booked.orders[0];
 	const its = "flight_id IN (SELECT id FROM flights WHERE order_id = ?1)";
-	const [counted, left] = await db.batch([
+	const [counted, left, each] = await db.batch([
 		db
 			.prepare(
 				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
@@ -460,7 +670,9 @@ async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise
 		db
 			.prepare(`SELECT reason, SUM(refused) AS refused FROM refused WHERE day >= ?2 AND ${its} GROUP BY reason ORDER BY refused DESC`)
 			.bind(order.id, addDays(order.starts, -1)),
+		adsDid(db, "order", order.id),
 	]);
+	const ads = each.results as AdDid[];
 	const rows = counted.results as (Day & { placement_id: number })[];
 	const all = sum(rows);
 	const cells = (one: Omit<Day, "day">) => [one.served, one.seen, one.clicks].map((many) => `<td>${many.toLocaleString("en-US")}</td>`).join("");
@@ -486,7 +698,7 @@ async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise
 	);
 	// Many days would fill pages of paper, so those hold weeks or months.
 	const short = daily.length > FEW_DAYS ? table(...grouped(daily)) : "";
-	return `${heading}${
+	return `${
 		rows.length === 0
 			? "<p>Nothing has been counted yet.</p>"
 			: `<p>Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.</p>
@@ -495,6 +707,17 @@ async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise
 					? grid(
 							"Placement",
 							spots.map(([id, one]) => [spot(id as number), one]),
+						)
+					: ""
+			}
+			${
+				ads.length > 1
+					? grid(
+							"Ad",
+							ads.map((one) => {
+								const ad = booked.creatives.find((creative) => creative.id === one.creative_id);
+								return [(ad && saying(ad)) || "An ad used before", one];
+							}),
 						)
 					: ""
 			}
@@ -610,7 +833,7 @@ async function standingPage(
 			: one?.status === "declined"
 				? { is: "Declined", means: `${name} can’t run this one.` }
 				: stageOf(booked, name, now);
-	const ads = booked?.creatives.length ? adsOf(booked) : one ? [box([one.sponsored, one.desc, one.ctatext], one.url)] : [];
+	const ads = booked?.creatives.length ? adsOf(booked) : one ? [askedAd(one, site)] : [];
 	const today = dayIn(now, booked?.sites[0]?.time_zone ?? "UTC");
 	if (booked && order && answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today)) {
 		const answers = await answersOf(db, order.id);
@@ -621,6 +844,7 @@ async function standingPage(
 	const shared = order && order.status !== "draft" ? (await linksOf(db, order.id)).results : null;
 	// The names a page has are its own site's.
 	const sites = site ? [site] : (booked?.sites ?? []);
+	const issues = booked ? sayIssues(booked.issues, booked.newsletters) : one?.agreed ? ((JSON.parse(one.agreed) as Agreed).issues ?? "") : "";
 	const pages = parts(one?.pages ?? "").map((key) => sites.flatMap((each) => each.pages).find((each) => each.key === key)?.name ?? key);
 	return page(
 		unkept ? 422 : 200,
@@ -631,12 +855,15 @@ async function standingPage(
 			shared ? ` To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a> instead.` : ""
 		}</p>
 		${order && booked ? payingBox(order, name, today) : ""}
-		${booked && order ? await resultsOf(db, booked, "<h2>Results</h2>") : ""}
+		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		<h2>Booking</h2>
-		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${
-			one?.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""
-		}</dl>
+		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${issues ? `<dt>Newsletter</dt><dd>${esc(issues)}</dd>` : ""}${(
+			booked?.mentions ?? []
+		)
+			.filter((each) => each.kind !== "issue")
+			.map((each) => `<dt>${each.kind === "post" ? "Post" : "Podcast"}</dt><dd>${esc(each.name)}, ${esc(date(each.day))}</dd>`)
+			.join("")}${one?.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""}</dl>
 		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
 		sites[0],
 	);
@@ -651,16 +878,25 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 		["Website", it.site],
 		["Package", it.package],
 		["Where", it.where],
-		["Pages", it.pages || "Every page"],
+		["Pages", it.where && (it.pages || "Every page")],
 		["Dates", span(it.starts, it.ends)],
-		["Share", it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"],
+		["On the website until", it.placed_until ? date(it.placed_until) : ""],
+		["Newsletter", it.issues ?? ""],
+		[
+			"Share",
+			it.where && `${it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"}${it.whole ? ", with no other sponsor on the page" : ""}`,
+		],
 		["Price", it.price],
 		["Sponsor", it.sponsored],
+		["Kind of ad", FORMATS[it.format ?? ""] ?? ""],
+		["Picture", it.picture ?? ""],
+		["Headline", it.title ?? ""],
 		["Their website", it.website],
 		["Email", it.email],
 		["Message", it.desc],
 		["Link text", it.ctatext],
 		["Opens", it.url],
+		["Picture shows", it.alt ?? ""],
 		["They added", it.note],
 	];
 	const answer = one.status === "new" ? "Not answered yet" : `${one.status === "booked" ? "Answered" : "Declined"} by ${it.site}`;
@@ -702,7 +938,7 @@ function look(site: Site | undefined): { style: string; icon: string; logo: stri
 	};
 }
 
-const say = (code: number, title: string, words: string): Response => page(code, title, `<h1>${esc(title)}</h1><p>${esc(words)}</p>`);
+export const say = (code: number, title: string, words: string): Response => page(code, title, `<h1>${esc(title)}</h1><p>${esc(words)}</p>`);
 
 /** The body is escaped by whoever wrote it. */
 function page(code: number, title: string, body: string, site?: Site): Response {
@@ -772,6 +1008,9 @@ input[type=date] { max-width: 14rem; }
 .terms { max-height: 16rem; overflow-y: auto; }
 .agree { display: flex; gap: 0.75rem; cursor: pointer; }
 .agree input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.1875rem 0 0; }
+.field .agree { display: flex; font-weight: 400; }
+.agree + .agree { margin-block-start: 0.5rem; }
+form:has([name=format][value=text]:checked) :is(.picture, .alt, .title, .for-image), form:has([name=format][value=banner]:checked) :is(.title, .desc, .ctatext, .for-image), form:has([name=format][value=image]:checked) .for-banner { display: none; }
 .unseen { position: absolute; inset-inline-start: -999rem; }
 button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background: var(--brand); color: var(--over); font: inherit; font-weight: 600; cursor: pointer; }
 .button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.375rem; background: var(--brand); color: var(--over); font-weight: 600; text-decoration: none; }

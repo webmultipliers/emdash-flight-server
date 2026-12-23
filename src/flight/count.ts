@@ -10,14 +10,12 @@
  * all count on the day the showing was decided.
  */
 
+import { dropOldKeys, prove } from "./key.ts";
 import { FORGET } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { allows, type Site, type SiteRow, toSite } from "./sites.ts";
 import { dayIn } from "./time.ts";
-import { hash, LIFE, open, SERVED_WITHIN, type Showing } from "./tokens.ts";
-
-/** The most of one kind a flight counts in a day: far above a real day, so it only stops a flood. */
-export const CEILING = 20000;
+import { hash, LIFE, SERVED_WITHIN, type Showing } from "./tokens.ts";
 
 /** The seconds a message is in view before it counts as seen. A click is no sooner. */
 const SEEN_AFTER = 1;
@@ -47,10 +45,10 @@ export function read(body: unknown): { token: string; seen: boolean; click: bool
 }
 
 /** Count a message, or count why it was refused. */
-export async function count(db: D1Database, body: unknown, origin: string | null, now: number, ceiling = CEILING, bot = false): Promise<void> {
-	const secret = await ready(db);
+export async function count(db: D1Database, body: unknown, origin: string | null, now: number, bot = false): Promise<void> {
+	await ready(db);
 	const message = read(body);
-	const showing = message && (await open(message.token, secret));
+	const showing = message && (await prove(db, message.token));
 	if (!message || !showing) {
 		await refuse(db, now, null, null, message ? "bad-token" : "unreadable");
 		return;
@@ -78,7 +76,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 		seen,
 		click,
 		showing.placement,
-		ceiling,
+		site.ceiling,
 		showing.creative,
 		showing.issued,
 		Number(age <= SERVED_WITHIN),
@@ -100,6 +98,19 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 					FROM ${before}
 				) WHERE reason IS NOT NULL
 				ON CONFLICT DO UPDATE SET refused = refused + 1 WHERE refused < ${REFUSED_TALLY}`,
+			)
+			.bind(...values),
+		// The day's row names the first ad the flight counted. Another one is also counted apart, so results can be told for each.
+		db
+			.prepare(
+				`INSERT INTO ad_totals (day, placement_id, flight_id, creative_id, served, seen, clicks)
+				SELECT ?1, ?7, ?3, ?9,
+					u.hash IS NULL AND t.served < ?8,
+					COALESCE(u.seen, 0) < ?5 AND t.seen < ?8,
+					COALESCE(u.clicks, 0) < ?6 AND t.clicks < ?8
+				FROM ${before}
+				WHERE t.creative_id <> ?9 AND CASE WHEN u.hash IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
+				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks`,
 			)
 			.bind(...values),
 		db
@@ -152,6 +163,7 @@ async function siteOf(db: D1Database, id: number, now: number): Promise<Site | n
 /** Forget tokens too old to come back, a bounded batch at a time. */
 export async function purge(db: D1Database, now: number): Promise<void> {
 	await ready(db);
+	await dropOldKeys(db, now);
 	await db
 		.prepare("DELETE FROM request_senders WHERE day < ?")
 		.bind(new Date(now * 1000).toISOString().slice(0, 10))

@@ -3,14 +3,17 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { type Answer, NAMES, saidOf, wordsOf } from "../approvals.ts";
+import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
+import type { Clicked } from "../clicks.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
+import { issueProblems } from "../newsletters.ts";
 import { fromUnits, lapsed, owing, priceIn } from "../orders.ts";
 import { type Payment, renewsOn } from "../billing.ts";
 import { stoppedWord } from "../sites.ts";
 import { PICK_FRAGMENT, PICK_MINUTES } from "../pick.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
-import { rates } from "../report.ts";
+import { type AdDid, percent, rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
 import {
@@ -18,8 +21,11 @@ import {
 	type Creative,
 	type Flight,
 	LATELY,
+	type Issue,
 	type Lately,
 	linkOf,
+	type Mention,
+	type Newsletter,
 	ONE,
 	type Order,
 	type Package,
@@ -31,8 +37,9 @@ import {
 } from "../store.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
+import { inside, issueTable, issueTables, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
-import { doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
+import { besideWhole, doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
 import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
@@ -40,23 +47,34 @@ const capital = (words: string): string => words.charAt(0).toUpperCase() + words
 /** What each kind of record needs before one can be made. */
 const NEEDS: Partial<Record<Table, Table[]>> = {
 	placements: ["sites"],
-	packages: ["placements"],
 	creatives: ["sponsors"],
 	orders: ["sponsors"],
 	flights: ["orders", "creatives", "placements"],
+	newsletters: ["sites"],
+	issues: ["newsletters"],
+	mentions: ["orders"],
 };
 
-export function list(view: Table, all: Records, stood: Stood[], server: string, day: string, did: Map<number, Lately>): Block[] {
-	const missing = (NEEDS[view] ?? []).find((one) => all[one].length === 0);
+const an = (table: Table): string => `${/^[aeiou]/.test(ONE[table]) ? "an" : "a"} ${ONE[table]}`;
+
+export function list(
+	view: Table,
+	all: Records,
+	stood: Stood[],
+	server: string,
+	day: string,
+	did: Map<number, Lately>,
+	clicked?: Map<number, Clicked>,
+): Block[] {
+	// A package sells either of two things.
+	const needs = view === "packages" && all.newsletters.length === 0 ? (["placements"] as Table[]) : (NEEDS[view] ?? []);
+	const missing = needs.find((one) => all[one].length === 0);
 	const heading: Block = { type: "header", text: capital(view) };
 	const add: Block = missing
-		? { type: "section", text: `Add a ${ONE[missing]} first.`, accessory: go(`Add a ${ONE[missing]}`, { view: missing, id: "new" }, "primary") }
+		? { type: "section", text: `Add ${an(missing)} first.`, accessory: go(`Add ${an(missing)}`, { view: missing, id: "new" }, "primary") }
 		: {
 				type: "actions",
-				elements: [
-					go(`Add ${view === "orders" ? "an" : "a"} ${ONE[view]}`, { view, id: "new" }, "primary"),
-					...(view === "creatives" ? [library(server)] : []),
-				],
+				elements: [go(`Add ${an(view)}`, { view, id: "new" }, "primary"), ...(view === "creatives" ? [library(server)] : [])],
 			};
 	const rows = {
 		orders: () => orderTable(all.orders, all, day),
@@ -64,6 +82,9 @@ export function list(view: Table, all: Records, stood: Stood[], server: string, 
 		creatives: () => creativeTable(all.creatives, all),
 		placements: () => placementTable(all.placements, all, did),
 		packages: () => packageTable(all.packages, all),
+		newsletters: () => newsletterTable(all.newsletters, all, day),
+		issues: () => issueTable(all.issues.filter((one) => one.day >= day).reverse(), all, day, "No issues are planned."),
+		mentions: () => mentionTable(all.mentions, all, day, clicked),
 		sponsors: () =>
 			table(
 				[
@@ -107,6 +128,7 @@ export function list(view: Table, all: Records, stood: Stood[], server: string, 
 				"No sites yet.",
 			),
 	}[view]();
+	if (view === "issues") return [heading, add, ...issueTables(all.issues, all, day)];
 	return view === "orders" ? [heading, add, ...owedTable(all, day), { type: "section", text: "All orders" }, rows] : [heading, add, rows];
 }
 
@@ -564,6 +586,88 @@ function together(sponsor: Sponsor, all: Records, day: string): Block[] {
 }
 
 /** What belongs with a record, under its form. */
+/** A flight's ads: how often each shows, what each did, and the form that changes them. */
+function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
+	const name = named(all);
+	const ad = (id: number) => all.creatives.find((one) => one.id === id);
+	const say = (id: number) => `#${id} ${ad(id) ? name.creative(ad(id) as Creative) : "(gone)"}`;
+	const ads = split(adsOf(flight));
+	const before = did.filter((one) => !ads.some((each) => each.creative === one.creative_id));
+	const sponsor = ad(flight.creative_id)?.sponsor_id;
+	const others = all.creatives.filter((one) => one.sponsor_id === sponsor && !holds(flight, one.id));
+	const line = (id: number, part: string) => ({
+		open: open("creatives", id, ad(id) ? name.creative(ad(id) as Creative) : ""),
+		part,
+		...(did.find((one) => one.creative_id === id) ?? { served: 0, seen: 0, clicks: 0 }),
+		link: ad(id) ? linkOf(flight, all, id) : "",
+	});
+	return [
+		{ type: "section", text: ads.length > 1 ? "Its ads take turns" : "Its ad" },
+		table(
+			[OPEN, { key: "part", label: "Part of this flight" }, ...NUMBERS, { key: "link", label: "Its readers open" }],
+			[...ads.map((one) => line(one.creative, percent(one.part, 1))), ...before.map((one) => line(one.creative_id, "Not in it now"))],
+			"",
+		),
+		...(others.length === 0 && ads.length < MOST_ADS && sponsor
+			? [
+					{ type: "context", text: "To run another ad in turn with it, make that one first. Then come back here." } as Block,
+					{
+						type: "actions",
+						elements: [go("Make another ad", { view: "creatives", id: "new", given: { sponsor_id: String(sponsor), sponsored: name.sponsor(sponsor) } })],
+					} as Block,
+				]
+			: []),
+		...(ads.length > 1 || others.length > 0
+			? [
+					{
+						type: "accordion",
+						label: ads.length > 1 ? "Change its ads" : "Add another ad, to take turns with this one",
+						block_id: `ads-${flight.id}-${all.version}`,
+						default_open: false,
+						blocks: [
+							{
+								type: "form",
+								block_id: `ads-form-${flight.id}-${all.version}`,
+								fields: [
+									...(ads.length > 1
+										? ads.map((one) => ({
+												type: "number_input" as const,
+												action_id: `ad_${one.creative}`,
+												label: `Turns of ${say(one.creative)} (0 takes it out)`,
+												min: 0,
+												max: MOST_TURNS,
+												initial_value: one.turns,
+											}))
+										: []),
+									...(others.length > 0 && ads.length < MOST_ADS
+										? [
+												{
+													type: "select" as const,
+													action_id: "add",
+													label: "Add an ad of the same sponsor",
+													options: [{ value: "", label: "None" }, ...others.map((one) => ({ value: String(one.id), label: say(one.id) }))],
+													initial_value: "",
+												},
+												{
+													type: "number_input" as const,
+													action_id: "add_turns",
+													label: "Its turns: 1 and 1 is half each, 3 and 1 is three quarters and a quarter",
+													min: 1,
+													max: MOST_TURNS,
+													initial_value: 1,
+												},
+											]
+										: []),
+								],
+								submit: { label: "Save its ads", action_id: `ads:flights:${flight.id}` },
+							},
+						],
+					} as Block,
+				]
+			: []),
+	];
+}
+
 function related(view: Table, id: number, all: Records, stood: Stood[], details: Details, server: string, given: Record<string, string>, day: string): Block[] {
 	const flights = (of: (one: Stood) => boolean): Block => flightTable(stood.filter(of), all, "No flights yet.");
 	switch (view) {
@@ -603,6 +707,21 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 							}),
 				},
 				flights((one) => one.order_id === id),
+				{
+					type: "section",
+					text: "In newsletters, posts and episodes",
+					accessory: go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } }),
+				},
+				...(all.mentions.some((one) => one.order_id === id)
+					? [
+							mentionTable(
+								all.mentions.filter((one) => one.order_id === id),
+								all,
+								day,
+								details.clicked,
+							),
+						]
+					: []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
 				...paying(order, details.payments ?? [], all, day),
 				...renewing(order, all, day),
@@ -622,7 +741,18 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				...image,
 				...(words.length > 0 ? [{ type: "fields", fields: [{ label: "How it reads", value: words.filter(Boolean).join(" ") }] } as Block] : []),
 				{ type: "section", text: "Flights" },
-				flights((flight) => flight.creative_id === id),
+				flights((flight) => holds(flight, id)),
+				...(all.mentions.some((each) => each.creative_id === id)
+					? [
+							{ type: "section", text: "In newsletters, posts and episodes" } as Block,
+							mentionTable(
+								all.mentions.filter((each) => each.creative_id === id),
+								all,
+								day,
+								details.clicked,
+							),
+						]
+					: []),
 			];
 		}
 		case "placements": {
@@ -669,12 +799,18 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 		}
 		case "packages":
 			return [];
+		case "mentions":
+			return linking(all.mentions.find((one) => one.id === id) as Mention, all, server, details.clicks ?? []);
+		case "newsletters":
+			return planning(all.newsletters.find((one) => one.id === id) as Newsletter, all, day);
+		case "issues":
+			return inside(all.issues.find((one) => one.id === id) as Issue, all, day, details.clicked);
 		case "flights":
 			return [
-				{ type: "context", text: `Its readers open ${linkOf(all.flights.find((one) => one.id === id) as Flight, all)}` },
+				...turning(all.flights.find((one) => one.id === id) as Flight, all, details.ads ?? []),
 				{
 					type: "accordion",
-					label: `Pages, devices and hours: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
+					label: `Pages, devices, countries and hours: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
 					block_id: `rules-${id}-${all.version}`,
 					default_open: false,
 					blocks: [
@@ -682,7 +818,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 							type: "form",
 							block_id: `rules-form-${id}-${all.version}`,
 							fields: ruleFields(all, { ...all.flights.find((one) => one.id === id), ...given }),
-							submit: { label: "Save pages, devices and hours", action_id: `save:flights:${id}` },
+							submit: { label: "Save pages, devices, countries and hours", action_id: `save:flights:${id}` },
 						},
 					],
 				},
@@ -709,7 +845,10 @@ export function record(
 ): Block[] {
 	const name = named(all);
 	const flight = view === "flights" ? stood.find((one) => one.id === id) : undefined;
-	const order = all.orders.find((one) => one.id === (view === "orders" ? id : flight?.order_id));
+	const mention = view === "mentions" ? all.mentions.find((one) => one.id === id) : undefined;
+	const order = all.orders.find((one) => one.id === (view === "orders" ? id : (flight ?? mention)?.order_id));
+	const issue = all.issues.find((one) => one.id === (view === "issues" ? id : mention?.issue_id));
+	const crowded = issue ? issueProblems(issue, all, day) : [];
 	const title = {
 		sites: () => all.sites.find((one) => one.id === id)?.name,
 		sponsors: () => name.sponsor(id),
@@ -719,23 +858,30 @@ export function record(
 		orders: () => name.order(order as Order),
 		flights: () =>
 			`${name.sponsor((order as Order).sponsor_id)} in ${name.placement(all.placements.find((one) => one.id === flight?.placement_id) as Placement)}`,
+		newsletters: () => all.newsletters.find((one) => one.id === id)?.name,
+		issues: () => name.issue(issue as Issue),
+		mentions: () => `${order ? name.sponsor(order.sponsor_id) : "A sponsor"}: ${name.mention(mention as Mention)}`,
 	}[view]();
 
 	const buttons: ActionElement[] = [go(`All ${view}`, { view })];
 	if (view === "orders" && order?.status === "authorized")
 		buttons.push({ type: "button", action_id: "pause", label: "Pause everywhere", value: id, style: "danger" });
 	if (view === "orders" && order?.status === "paused") buttons.push({ type: "button", action_id: "resume", label: "Resume", value: id, style: "primary" });
-	if (view === "flights" && order) buttons.push(go("Open its order", { view: "orders", id: order.id }));
+	if (view === "mentions" && issue) buttons.push(go("Open its issue", { view: "issues", id: issue.id }));
+	if (view === "issues" && issue) buttons.push(go("Open its newsletter", { view: "newsletters", id: issue.newsletter_id }));
+	if ((view === "flights" || view === "mentions") && order) buttons.push(go("Open its order", { view: "orders", id: order.id }));
 	if (view === "creatives" || view === "sites") buttons.push(library(server));
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
 	const note = creative && shapeNote(creative);
-	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements) : [];
+	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, all.newsletters) : [];
 
 	const problems = flight?.problems ?? (creative ? creativeProblems(creative) : []);
 	return [
 		{ type: "header", text: title ?? "" },
 		{ type: "actions", elements: buttons },
-		...(problems.length > 0 ? [{ type: "banner", variant: "alert", title: "It doesn’t run", description: problems.join(" ") } as Block] : []),
+		...(problems.length > 0
+			? [{ type: "banner", variant: "alert", title: flight?.some ? "Not every ad shows" : "It doesn’t run", description: problems.join(" ") } as Block]
+			: []),
 		...(view === "orders" || view === "flights"
 			? doubled(
 					all.flights.filter((one) => (view === "orders" ? one.order_id : one.id) === id),
@@ -743,6 +889,7 @@ export function record(
 					now,
 				)
 			: []),
+		...(view === "orders" && order ? besideWhole(order, all) : []),
 		...(view === "orders" && order && lapsed(order, day)
 			? [
 					{
@@ -753,6 +900,7 @@ export function record(
 					} as Block,
 				]
 			: []),
+		...(crowded.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at this issue again", description: crowded.join(" ") } as Block] : []),
 		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
 		...(note ? [{ type: "banner", variant: "default", title: "The image is cropped", description: note } as Block] : []),
 		...(flight

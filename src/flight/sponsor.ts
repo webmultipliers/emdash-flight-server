@@ -11,11 +11,12 @@
 import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
 import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
 import { holds } from "./ads.ts";
-import { type Ad, IMAGE_KEY, isWebAddress, LIMITS, saying, served } from "./creative.ts";
+import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
+import { ACCEPTED, ASKED_KEY, MOST_PICTURE, type Picture, readPicture, showPicture } from "./pictures.ts";
 import { FRAGMENT, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
@@ -25,11 +26,15 @@ import {
 	ask,
 	DAILY,
 	heldUntil,
+	kindsOf,
+	LEAST,
 	LONGEST,
 	packageOpenings,
 	packageProblems,
 	readAnswers,
+	sayKinds,
 	sayOpenings,
+	saySizes,
 	termsMark,
 } from "./requests.ts";
 import { ready } from "./schema.ts";
@@ -54,6 +59,8 @@ import { addDays, dayIn, span as days, written as date } from "./time.ts";
 
 /** The longest form it reads, in bytes. */
 const MOST_FORM = 20000;
+/** The same with a picture. It is more than a picture may be, so that most who send a large one are told so with their answers still there. */
+const MOST_UPLOAD = 6_000_000;
 
 const esc = (value: string | number): string => String(value).replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`);
 
@@ -80,42 +87,81 @@ export async function sponsorPage(
 	sender: () => Promise<string>,
 	tooMany: () => Promise<boolean>,
 	now: number,
+	bucket: R2Bucket,
 ): Promise<Response> {
 	try {
 		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
-		return link ? await status(request, db, key, link, now) : await offers(request, db, key, sender, now);
+		return link ? await status(request, db, key, link, now, bucket) : await offers(request, db, key, sender, now, bucket);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
 	}
 }
 
-/** The form's answers, or null when they are too long. It stops reading there, whatever length was claimed. */
-async function readForm(request: Request): Promise<URLSearchParams | null> {
+/** What was sent, or null when it is too long. It stops reading there, whatever length was claimed. */
+async function readBody(request: Request, most: number): Promise<Uint8Array<ArrayBuffer> | null> {
 	const reader = request.body?.getReader();
-	const decoder = new TextDecoder();
-	let [text, size] = ["", 0];
+	const read: Uint8Array[] = [];
+	let size = 0;
 	while (reader) {
 		const { done, value } = await reader.read();
 		if (done) break;
 		size += value.byteLength;
-		if (size > MOST_FORM) {
+		if (size > most) {
 			await reader.cancel();
 			return null;
 		}
-		text += decoder.decode(value, { stream: true });
+		read.push(value);
 	}
-	return new URLSearchParams(text + decoder.decode());
+	const all = new Uint8Array(size);
+	let at = 0;
+	for (const one of read) {
+		all.set(one, at);
+		at += one.byteLength;
+	}
+	return all;
 }
 
-/** A form one of these pages sent, or null. One on another website can't send its readers' answers here. */
+/** Whether one of these pages sent it. A form on another website can't send its readers' answers here. */
+const isOwn = (request: Request): boolean => request.headers.get("Origin") === new URL(request.url).origin;
+const isForm = (request: Request, kind: string): boolean => (request.headers.get("Content-Type") ?? "").startsWith(kind);
+
+/** A form one of these pages sent, or null. */
 async function ownForm(request: Request): Promise<URLSearchParams | null> {
-	const own = request.headers.get("Origin") === new URL(request.url).origin;
-	return own && (request.headers.get("Content-Type") ?? "").startsWith("application/x-www-form-urlencoded") ? readForm(request) : null;
+	const body = isOwn(request) && isForm(request, "application/x-www-form-urlencoded") ? await readBody(request, MOST_FORM) : null;
+	return body && new URLSearchParams(new TextDecoder().decode(body));
 }
 
-async function offers(request: Request, db: D1Database, key: string, sender: () => Promise<string>, now: number): Promise<Response> {
+interface Upload {
+	sent: URLSearchParams;
+	/** The file that came with it, read when it is a picture. */
+	picture: Picture | Uint8Array | null;
+}
+
+/** The same for the form that can have a picture. "large" is one that was too long to read. */
+async function ownUpload(request: Request): Promise<Upload | "large" | null> {
+	if (!isOwn(request) || !isForm(request, "multipart/form-data")) {
+		const sent = await ownForm(request);
+		return sent && { sent, picture: null };
+	}
+	const body = Number(request.headers.get("Content-Length") ?? 0) > MOST_UPLOAD ? null : await readBody(request, MOST_UPLOAD);
+	if (!body) return "large";
+	const form = await new Response(body, { headers: { "Content-Type": request.headers.get("Content-Type") as string } }).formData().catch(() => null);
+	if (!form) return null;
+	const sent = new URLSearchParams();
+	let [file, size]: [Uint8Array | null, number] = [null, 0];
+	for (const [name, value] of form as unknown as Iterable<[string, string | File]>) {
+		if (typeof value === "string") {
+			sent.append(name, value);
+			size += value.length;
+		} else if (name === "picture" && value.size > 0) file = new Uint8Array(await value.arrayBuffer());
+	}
+	if (size > MOST_FORM) return null;
+	return { sent, picture: file && (readPicture(file) ?? file) };
+}
+
+async function offers(request: Request, db: D1Database, key: string, sender: () => Promise<string>, now: number, bucket: R2Bucket): Promise<Response> {
 	await ready(db);
 	const its = "(SELECT id FROM sites WHERE key = ?)";
 	// The bookings that aren't over yet. A day's slack covers every time zone.
@@ -165,18 +211,30 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 
 	if (request.method !== "POST") return show(200, { package: url.searchParams.get("package") ?? "" }, {}, newKey());
 
-	const sent = await ownForm(request);
-	if (!sent) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
-	const { answers, problems } = readAnswers(sent, sold, today, open, terms);
+	// Where no package takes a picture, none is read.
+	const upload = sold.some((one) => pictured(one, spots)) ? await ownUpload(request) : await ownForm(request).then((sent) => sent && { sent, picture: null });
+	if (upload === "large")
+		return say(
+			413,
+			"That picture is too large",
+			`Nothing was sent. Go back and choose one of up to ${MOST_PICTURE / 1_000_000} MB. Your answers are still there.`,
+		);
+	if (!upload) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+	const { sent, picture } = upload;
+	const { answers, problems } = readAnswers(sent, sold, spots, today, open, terms, picture);
 	const form = sent.get("form") ?? "";
 	if (Object.keys(problems).length > 0) return show(422, answers, problems, /^[a-f0-9]{32}$/.test(form) ? form : newKey());
 	// People never see this field, and programs fill in everything.
 	if (sent.get("fax")) return show(422, answers, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
 	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
-	const made = await ask(db, site, chosen, answers, form, await sender(), url.origin, now, spots);
+	const file = answers.format !== "text" && picture && !(picture instanceof Uint8Array) ? { bucket, picture } : undefined;
+	const made = await ask(db, site, chosen, answers, form, await sender(), url.origin, now, spots, file);
 	if (!made) return show(429, answers, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
+
+/** Whether a sponsor can send a picture for a package. */
+const pictured = (one: Package, spots: Placement[]): boolean => kindsOf(one, spots).formats.some((format) => format !== "text");
 
 function offerForm(
 	site: Site,
@@ -194,16 +252,28 @@ function offerForm(
 	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
 	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
 
+	const kinds = sold.map((one) => kindsOf(one, spots));
+	const offered = Object.keys(FORMATS).filter((format) => kinds.some((one) => one.formats.includes(format)));
+	const pictures = offered.some((format) => format !== "text");
+	const banners = [...new Set(kinds.flatMap((one) => one.sizes))];
+	const format = filled.format && offered.includes(filled.format) ? filled.format : offered[0];
+	// What only some kinds of ad have. The page hides the others, and the server says when one is missing.
+	const some = (name: string) => offered.length > 1 && ["title", "desc", "ctatext", "alt", "picture"].includes(name);
 	const value = (name: keyof Answers) => esc(filled[name] ?? "");
 	const marks = (name: keyof Answers, hint: string) => {
 		const said = [hint && `${name}-hint`, problems[name] && `${name}-problem`].filter(Boolean).join(" ");
 		return `${said ? ` aria-describedby="${said}"` : ""}${problems[name] ? ' aria-invalid="true"' : ""}`;
 	};
 	const problem = (name: keyof Answers) => (problems[name] ? `<p class="problem" id="${name}-problem">${esc(problems[name])}</p>` : "");
-	const field = (name: Exclude<keyof Answers, "package" | "page" | "agree">, label: string, hint = "", more = 'type="text"') => `<div class="field">
+	const field = (
+		name: Exclude<keyof Answers, "package" | "page" | "agree" | "format" | "picture">,
+		label: string,
+		hint = "",
+		more = 'type="text"',
+	) => `<div class="field ${name}">
 			<label for="${name}">${label}</label>
 			${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ""}${problem(name)}
-			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)} required>`}
+			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || some(name) || format !== "text" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) ? "" : " required"}>`}
 		</div>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
 	const choice = (one: Package) => {
@@ -211,10 +281,16 @@ function offerForm(
 		const names = pageNames(site, parts(one.pages)).map((each) => each.name);
 		const on = one.choose ? `, on one page you pick` : names.length > 0 ? `, on ${esc(names.join(", "))}` : "";
 		const said = one.choose ? "" : when(one, parts(one.pages));
+		const { formats, sizes } = kindsOf(one, spots);
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(one))}</b></span>
 				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}, ${one.voice === 100 ? "with no other sponsor beside you" : one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}</span>${
+					pictures
+						? `
+				<span class="hint">Takes ${esc(sayKinds(formats, sizes))}</span>`
+						: ""
+				}${
 					said
 						? `
 				<span class="hint">${esc(`${said.charAt(0).toUpperCase()}${said.slice(1)}`)}</span>`
@@ -252,18 +328,49 @@ function offerForm(
 				</select>
 			</div>`;
 	};
+	const uploading = (offered: string[], sizes: string[]) => `<div class="field picture">
+					<label for="picture">Picture</label>
+					<p class="hint" id="picture-hint">${[
+						"A PNG, JPEG, GIF or WebP of up to 2 MB.",
+						...(offered.includes("image")
+							? [
+									`<span class="for-image">For an image ad, 1200 × 628 is best: at least ${LEAST.width} × ${LEAST.height}, and what isn’t ${SHAPE} times as wide as it is high is cut off.</span>`,
+								]
+							: []),
+						...(sizes.length > 0
+							? [
+									`<span class="for-banner">For a banner, exactly ${esc(saySizes(sizes))}${sizes.length > 1 ? ", as its package says" : ""}, or twice that for sharp screens.</span>`,
+								]
+							: []),
+						`Only ${esc(site.name)} sees it until your request is accepted.`,
+					].join(" ")}</p>${problem("picture") || (count > 0 || wrong ? `<p class="problem">Choose your picture again. Browsers don’t keep it.</p>` : "")}
+					<input id="picture" name="picture" type="file" accept="${ACCEPTED}"${marks("picture", "yes")}${some("picture") ? "" : " required"}>
+				</div>
+				${field("alt", "What the picture shows", "For people who can’t see it. Say any words that are in it")}`;
 	const count = Object.keys(problems).length;
 	return `${intro}
 		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? "One answer needs a change. Nothing was sent yet." : `${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
-		<form method="post" action="/${site.key}/sponsor">
+		<form method="post" action="/${site.key}/sponsor"${pictures ? ' enctype="multipart/form-data"' : ""}>
 			<input type="hidden" name="form" value="${esc(form)}">
 			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "")).join("")}</fieldset>
 			${field("starts", "First day", "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
 			<fieldset><legend>Your ad</legend>
 				<p class="hint">Readers see it under the word “${esc(site.label)}”.</p>
+				${
+					offered.length > 1
+						? `<div class="field" role="radiogroup" aria-label="Kind of ad"${marks("format", "")}>${problem("format")}${offered
+								.map(
+									(one) =>
+										`<label class="agree"><input type="radio" name="format" value="${one}"${one === format ? " checked" : ""}> <span><b>${esc(FORMATS[one])}</b>: ${KINDS[one]}</span></label>`,
+								)
+								.join("")}</div>`
+						: `<input type="hidden" name="format" value="${format}">${problem("format")}`
+				}
 				${field("sponsored", "Business name, as readers see it", `Up to ${LIMITS.sponsored} characters`, 'type="text" autocomplete="organization"')}
-				${field("desc", "Message", `Up to ${LIMITS.desc} characters`)}
-				${field("ctatext", "Link text", `Up to ${LIMITS.ctatext} characters, such as “Start a free trial”`)}
+				${pictures ? uploading(offered, banners) : ""}
+				${offered.includes("image") ? field("title", "Headline", `Up to ${LIMITS.title} characters`) : ""}
+				${offered.some((one) => one !== "banner") ? field("desc", offered.includes("text") ? `Message${offered.includes("image") ? ' <span class="for-image">(optional)</span>' : ""}` : "Message (optional)", `Up to ${LIMITS.desc} characters`) : ""}
+				${offered.some((one) => one !== "banner") ? field("ctatext", "Link text", `Up to ${LIMITS.ctatext} characters, such as “Start a free trial”`) : ""}
 				${field("url", "Address it opens", "", 'type="url" placeholder="https://" inputmode="url"')}
 			</fieldset>
 			<fieldset><legend>About you</legend>
@@ -287,6 +394,13 @@ function offerForm(
 		</form>`;
 }
 
+/** The kinds of ad, in a sponsor's words. */
+const KINDS: Record<string, string> = {
+	text: "a message and a link",
+	image: "a picture with a headline, a message and a link",
+	banner: "one picture that is the whole ad",
+};
+
 /** Some page keys with the names the site gave them. */
 const pageNames = (site: Site, keys: string[]): Page[] => keys.map((key) => site.pages.find((one) => one.key === key) ?? { key, name: key });
 
@@ -296,7 +410,7 @@ interface Stage {
 	means: string;
 }
 
-async function status(request: Request, db: D1Database, key: string, link: string, now: number): Promise<Response> {
+async function status(request: Request, db: D1Database, key: string, link: string, now: number, bucket: R2Bucket): Promise<Response> {
 	await ready(db);
 	const url = new URL(request.url);
 	const [requests, sites, links] = await db.batch([
@@ -310,6 +424,7 @@ async function status(request: Request, db: D1Database, key: string, link: strin
 	const replaced = (links.results as { key: string | null }[]).some((each) => each.key !== link);
 	if (!one || !site || one.site_id !== site.id || replaced)
 		return say(404, "There is no request here", "Check that you have the whole link. It may have been turned off, or the request deleted.");
+	if (url.searchParams.has("picture")) return showPicture(bucket, one.img);
 	if (url.searchParams.has("summary")) return summaryPage(one, site);
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
 	return bookingPage(request, db, booked, one, site, now);
@@ -417,18 +532,27 @@ function stageOf(booked: Records | null, name: string, now: number): Stage {
 }
 
 function box(words: (string | undefined)[], url: string, img = "", alt = ""): string {
-	return `<div class="ad">${img ? `<img src="/v1/image/${esc(img)}" alt="${esc(alt)}">` : ""}<p>${words
+	return `<div class="ad">${img ? `<img src="${esc(img)}" alt="${esc(alt)}">` : ""}<p>${words
 		.filter(Boolean)
 		.map((word) => esc(word as string))
 		.join("<br>")}</p><p class="hint">Opens ${esc(url)}</p></div>`;
 }
+
+/** A request's own ad, with its picture from its private page until it is booked. */
+function askedAd(one: SponsorRequest, site: Site | undefined): string {
+	const { sponsored, title, desc, ctatext, alt } = served({ ...one, icon: "" });
+	const img = ASKED_KEY.test(one.img) && site ? `/${site.key}/sponsor/${one.key}?picture` : IMAGE_KEY.test(one.img) ? libraryPicture(one.img) : "";
+	return box([sponsored, title, desc, ctatext], one.url, img, alt);
+}
+
+const libraryPicture = (key: string | undefined): string => (key ? `/v1/image/${key}` : "");
 
 /** An order's ads, each with the link its readers open. */
 const adsOf = (booked: Records): string[] =>
 	booked.creatives.map((creative) => {
 		const { sponsored, title, desc, ctatext, img, alt } = served(creative);
 		const flight = booked.flights.find((one) => holds(one, creative.id));
-		return box([sponsored, title, desc, ctatext], flight ? linkOf(flight, booked, creative.id) : creative.url, img, alt);
+		return box([sponsored, title, desc, ctatext], flight ? linkOf(flight, booked, creative.id) : creative.url, libraryPicture(img), alt);
 	});
 
 /** The most days, and the most weeks, a printed page lists. */
@@ -624,7 +748,7 @@ async function standingPage(
 			: one?.status === "declined"
 				? { is: "Declined", means: `${name} can’t run this one.` }
 				: stageOf(booked, name, now);
-	const ads = booked?.creatives.length ? adsOf(booked) : one ? [box([one.sponsored, one.desc, one.ctatext], one.url)] : [];
+	const ads = booked?.creatives.length ? adsOf(booked) : one ? [askedAd(one, site)] : [];
 	const today = dayIn(now, booked?.sites[0]?.time_zone ?? "UTC");
 	if (booked && order && answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today)) {
 		const answers = await answersOf(db, order.id);
@@ -670,11 +794,15 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 		["Share", it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"],
 		["Price", it.price],
 		["Sponsor", it.sponsored],
+		["Kind of ad", FORMATS[it.format ?? ""] ?? ""],
+		["Picture", it.picture ?? ""],
+		["Headline", it.title ?? ""],
 		["Their website", it.website],
 		["Email", it.email],
 		["Message", it.desc],
 		["Link text", it.ctatext],
 		["Opens", it.url],
+		["Picture shows", it.alt ?? ""],
 		["They added", it.note],
 	];
 	const answer = one.status === "new" ? "Not answered yet" : `${one.status === "booked" ? "Answered" : "Declined"} by ${it.site}`;
@@ -786,6 +914,9 @@ input[type=date] { max-width: 14rem; }
 .terms { max-height: 16rem; overflow-y: auto; }
 .agree { display: flex; gap: 0.75rem; cursor: pointer; }
 .agree input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.1875rem 0 0; }
+.field .agree { display: flex; font-weight: 400; }
+.agree + .agree { margin-block-start: 0.5rem; }
+form:has([name=format][value=text]:checked) :is(.picture, .alt, .title, .for-image), form:has([name=format][value=banner]:checked) :is(.title, .desc, .ctatext, .for-image), form:has([name=format][value=image]:checked) .for-banner { display: none; }
 .unseen { position: absolute; inset-inline-start: -999rem; }
 button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background: var(--brand); color: var(--over); font: inherit; font-weight: 600; cursor: pointer; }
 .button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.375rem; background: var(--brand); color: var(--over); font-weight: 600; text-decoration: none; }

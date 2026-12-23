@@ -73,6 +73,8 @@ export interface Package {
 	enabled: number;
 	/** Whether sponsors see what its placements did lately. */
 	history: number;
+	/** Whether sponsors can send a picture, for an image ad or a banner. */
+	pictures: number;
 }
 
 /** What a sponsor asked for on a site's page (requests.ts). A stranger wrote it. */
@@ -93,9 +95,17 @@ export interface SponsorRequest {
 	sponsored: string;
 	website: string;
 	email: string;
+	/** The kind of ad (creative.ts), and what an image ad or a banner has besides. */
+	format: string;
+	title: string;
 	desc: string;
 	ctatext: string;
 	url: string;
+	alt: string;
+	/** Its picture's private name (pictures.ts), until it is booked. */
+	img: string;
+	img_width: number;
+	img_height: number;
 	note: string;
 	status: "new" | "booked" | "declined";
 	/** What the operator answered, for the sponsor to read. */
@@ -234,7 +244,7 @@ export interface Records {
 
 /** The most of one kind a screen reads. */
 export const MOST = 1000;
-const MOST_REQUESTS = 200;
+const MOST_REQUESTS = 600;
 const MOST_LETTERS = 200;
 
 /** Flights with all they have counted. */
@@ -502,7 +512,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
 	if (table === "sites") values.selling = (record as Site).selling;
-	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history) });
+	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
 	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	return values;
@@ -622,6 +632,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			...price(values),
 			enabled: on(values),
 			history: values.history === true ? 1 : 0,
+			pictures: values.pictures === true ? 1 : 0,
 		};
 	},
 	sponsors(values) {
@@ -805,6 +816,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
+				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
 				if (name === "tags") return `UTM tags on its link ${row.tags ? "turned on" : "turned off"}`;
 				if (name === "enabled") return row.enabled ? "turned on" : "turned off";
 				return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
@@ -1014,6 +1026,9 @@ export async function book(
 	const placements = all.placements.filter((one) => ids.has(one.id));
 	if (placements.length === 0 || placements.length < ids.size) throw new Problem("Choose at least one placement.");
 
+	const ad = { format: text(values, "format") || "text", img: text(values, "img") };
+	if (!Object.hasOwn(FORMATS, ad.format)) throw new Problem("Choose a text ad, an image ad or a banner.");
+	if (ad.img !== "" && !IMAGE_KEY.test(ad.img)) throw new Problem("Choose a picture from the media library.");
 	const named = name || crypto.randomUUID();
 	const SPONSOR = "(SELECT id FROM sponsors WHERE name = ?)";
 	try {
@@ -1025,8 +1040,13 @@ export async function book(
 				? []
 				: [
 						db
-							.prepare(`INSERT INTO creatives (sponsor_id, format, sponsored, desc, ctatext, url) VALUES (${SPONSOR}, 'text', ?, ?, ?, ?)`)
-							.bind(sponsor, text(values, "sponsored") || sponsor, text(values, "desc"), text(values, "ctatext"), text(values, "url")),
+							.prepare(
+								`INSERT INTO creatives (sponsor_id, format, sponsored, title, desc, ctatext, url, alt, img, img_width, img_height) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+							)
+							.bind(
+								...[sponsor, ad.format, text(values, "sponsored") || sponsor, text(values, "title"), text(values, "desc"), text(values, "ctatext")],
+								...[text(values, "url"), text(values, "alt"), ad.img, Number(values.img_width) || 0, Number(values.img_height) || 0],
+							),
 					]),
 			db
 				.prepare(`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?)`)

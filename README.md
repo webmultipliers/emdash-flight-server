@@ -84,8 +84,8 @@ Sign in at `/_emdash/admin`. The menu lists:
 
 A site can have a page for sponsors at `/<site>/sponsor`. It is off until you turn it on in the site's screen, after adding a package. Link to it from your website.
 
-1. A sponsor picks a package and a first day, writes a text ad and sends it. They need no account.
-2. It waits under Requests. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.
+1. A sponsor picks a package and a first day, writes an ad and sends it. A package can take a picture too, for an image ad or a banner. They need no account.
+2. It waits under Requests, and its picture stays private until you book it. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.
 3. The sponsor keeps a private link that shows your answer and, once the ad runs, its results. It becomes the order's own link, which you can replace or turn off on the order's screen.
 4. On that page they approve their ad or ask for a change. A change waits for you on the ad's screen, and never goes live by itself.
 

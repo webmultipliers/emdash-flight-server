@@ -93,7 +93,7 @@ interface Outcome {
 }
 
 /** Do what was asked, and say where that leads. */
-async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockInteraction, actor: Actor, now: number): Promise<Outcome> {
+async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, interaction: BlockInteraction, actor: Actor, now: number): Promise<Outcome> {
 	const page: Place = toPlace({ view: interaction.page?.split("/").filter(Boolean).at(-1) });
 	if (interaction.type === "page_load") return { place: page };
 	const { action_id: action } = interaction;
@@ -160,7 +160,7 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 				await declineRequest(db, Number(which), reply, actor, now);
 				return { place: request, done: "Declined. Their page says so." };
 			}
-			const order = await bookRequest(db, Number(which), sponsor === "new" ? null : Number(sponsor), reply, actor, now, until);
+			const order = await bookRequest(db, Number(which), sponsor === "new" ? null : Number(sponsor), reply, actor, now, until, { library, bucket });
 			return { place: { view: "orders", id: order }, done: "Booked as a draft. Authorize the order to run it." };
 		}
 		if (verb !== "save" || !isTable(table)) return { place: page };
@@ -297,12 +297,13 @@ const toolRoutes = Object.fromEntries(
 			permission: "plugins:manage" as const,
 			methods: ["POST" as const],
 			handler: async (ctx: { input: unknown; request: Request; user?: { email: string } }) => {
-				const { FLIGHT_DB: db, DB: library } = env as unknown as Bindings;
+				const { FLIGHT_DB: db, DB: library, MEDIA: bucket } = env as unknown as Bindings;
 				return run(
 					name,
 					{
 						db,
 						library,
+						bucket,
 						server: new URL(ctx.request.url).origin,
 						actor: { name: ctx.user?.email ?? "unknown", via: "mcp" },
 						now: Math.floor(Date.now() / 1000),

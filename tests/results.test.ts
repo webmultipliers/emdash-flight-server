@@ -16,7 +16,7 @@ import { history, lately, load, remove, sayLately, setPreview, type Values } fro
 import { run } from "../src/flight/tools.ts";
 import { readTags, TAGS, tagged } from "../src/flight/utm.ts";
 import { addDays } from "../src/flight/time.ts";
-import { ACTOR, add, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, NOW, setUp, r2 } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const ORIGIN = "https://shop.example";
@@ -32,7 +32,7 @@ async function serving() {
 		return answer?.placements[0] as { token: string; fields: { url: string } };
 	};
 	const call = async (name: string, input: object): Promise<any> =>
-		run(name, { db, library: db, server: SERVER, actor: { name: "c", via: "mcp" }, now: NOW }, input);
+		run(name, { db, library: db, bucket: r2().bucket, server: SERVER, actor: { name: "c", via: "mcp" }, now: NOW }, input);
 	return { ...records, open, shown, call };
 }
 
@@ -199,7 +199,7 @@ test("the link a sponsor got when they asked is their order's, until it is repla
 	const words = { desc: "Fast.", ctatext: "See", url: "https://c.example/", note: "" };
 	const chosen = all.packages[0];
 	const key = (await ask(db, all.sites[0], chosen, { ...answers, ...words }, "", "me", SERVER, NOW)) as string;
-	const asked = () => sponsorPage(new Request(`${SERVER}/shop/sponsor/${key}`), db, "shop", key, async () => "me", never, NOW);
+	const asked = () => sponsorPage(new Request(`${SERVER}/shop/sponsor/${key}`), db, "shop", key, async () => "me", never, NOW, r2().bucket);
 	const order = await bookRequest(db, 1, null, "Hello Ada.", ACTOR, NOW);
 	assert.equal((await asked()).status, 200, "before anyone looked for the order's links");
 	assert.equal((await linksOf(db, order)).order, key);
@@ -232,7 +232,7 @@ test("what a placement did in 30 days is there to price it, and sponsors see it 
 	await add(db, "sites", { selling: true }, site);
 	const values: Values = { name: "Week", placements: [String(placement)], days: 7 };
 	const pack = await add(db, "packages", values);
-	const page = async () => (await sponsorPage(new Request(`${SERVER}/shop/sponsor`), db, "shop", undefined, async () => "me", never, NOW)).text();
+	const page = async () => (await sponsorPage(new Request(`${SERVER}/shop/sponsor`), db, "shop", undefined, async () => "me", never, NOW, r2().bucket)).text();
 	assert.equal((await page()).includes("1,500"), false);
 	await add(db, "packages", { history: true }, pack);
 	assert.match(await page(), words);

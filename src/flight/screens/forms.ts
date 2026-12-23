@@ -250,6 +250,11 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				input("currency", "Currency", { or: "USD" }),
 				toggle("On", "Off takes it off the page. Requests already sent stay as they are."),
 				toggle(
+					"Let sponsors send a picture",
+					"For an image ad or a banner, when all of its placements take one. Only you and they see it until you book the request.",
+					"pictures",
+				),
+				toggle(
 					"Show sponsors the last 30 days",
 					"How often its placements were asked for an ad, and how many were served and seen. It says that this isn’t a promise.",
 					"history",

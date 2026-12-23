@@ -1,6 +1,6 @@
 # Backing up and moving a server
 
-**Backup**, in the admin's menu, puts the whole server in one file: every site, sponsor, order, ad, payment, request and count, the change log, the private links and the pictures. It is a .zip of plain JSON and pictures, so you can read it without this software. Only administrators can download it.
+**Backup**, in the admin's menu, puts the whole server in one file: every site, sponsor, order, ad, payment, request and count, the change log, the private links and the pictures, also those sponsors sent with requests that wait. It is a .zip of plain JSON and pictures, so you can read it without this software. Only administrators can download it.
 
 Download one now and then, and before anything big, such as an update or a move. Nothing does it for you.
 

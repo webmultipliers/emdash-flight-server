@@ -8,7 +8,7 @@ import { rates } from "../src/flight/report.ts";
 import { screen } from "../src/flight/screens.ts";
 import { load, type Order } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
-import { add, NOW, setUp } from "./helpers.ts";
+import { add, NOW, setUp, r2 } from "./helpers.ts";
 
 const spot = (more: Partial<Spot> = {}): Spot => ({ sponsor: 0, placement: 1, tier: "paid", voice: 0, pages: [], except: [], devices: [], ...more });
 let made = 0;
@@ -164,7 +164,13 @@ test("a tool says which days are taken, and a flight's record says what it is ov
 	const { db, flight, placement, second } = await doubled();
 	const call = async (name: string, input: object): Promise<any> =>
 		JSON.parse(
-			JSON.stringify(await run(name, { db, library: db, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input)),
+			JSON.stringify(
+				await run(
+					name,
+					{ db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW },
+					input,
+				),
+			),
 		);
 	assert.deepEqual((await call("availability", { placement_id: placement })).taken, [{ starts: "2027-01-20", ends: "2027-02-10", sponsors: ["Fabrikam"] }]);
 	assert.match((await call("availability", { placement_id: 99 })).error, /no placement 99/);

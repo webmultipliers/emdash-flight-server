@@ -333,6 +333,13 @@ export const MIGRATIONS: string[][] = [
 		) WITHOUT ROWID`,
 		"CREATE INDEX IF NOT EXISTS ad_totals_flight ON ad_totals (flight_id)",
 	],
+	// 0.18.0: pictures from sponsors. A package says whether they can send one. A request keeps its picture's private name (pictures.ts).
+	[
+		"ALTER TABLE packages ADD COLUMN pictures INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE sponsor_requests ADD COLUMN format TEXT NOT NULL DEFAULT 'text'",
+		...["title", "alt", "img"].map((name) => `ALTER TABLE sponsor_requests ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`),
+		...["img_width", "img_height"].map((name) => `ALTER TABLE sponsor_requests ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`),
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

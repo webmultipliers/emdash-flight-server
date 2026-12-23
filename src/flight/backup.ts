@@ -9,6 +9,7 @@
  */
 
 import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
+import { ASKED_KEY } from "./pictures.ts";
 import { MIGRATIONS, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { type Entry, unzip, zip } from "./zip.ts";
@@ -71,6 +72,7 @@ flight.json     when it was made, and by which version
 data/           every record and count, as JSON, one or more files for each table
 pictures.json   what the media library says about each picture
 pictures/       the pictures themselves
+requests/       pictures sponsors sent with requests you haven't booked, by the names in data/sponsor_requests
 
 Amounts of money are in the currency's smallest unit, such as cents. Times are in seconds since 1970, in UTC.
 
@@ -104,6 +106,11 @@ async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket
 	for (const one of usable) {
 		const file = await bucket.get(String(one.storage_key));
 		if (file) yield { name: `pictures/${one.storage_key}`, data: new Uint8Array(await file.arrayBuffer()) };
+	}
+	const { results: asked } = await db.prepare("SELECT img FROM sponsor_requests WHERE img <> '' ORDER BY id").all<{ img: string }>();
+	for (const { img } of asked) {
+		const file = ASKED_KEY.test(img) ? await bucket.get(img) : null;
+		if (file) yield { name: img, data: new Uint8Array(await file.arrayBuffer()) };
 	}
 }
 
@@ -196,6 +203,12 @@ export async function restore(
 		if (data) await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[key.split(".").at(-1)?.toLowerCase() ?? ""] } });
 		else missing++;
 	}
+	const asked = (tables.find(([table]) => table === "sponsor_requests")?.[1] ?? []).map((one) => String(one.img ?? "")).filter((one) => ASKED_KEY.test(one));
+	for (const key of asked) {
+		const data = files.get(key);
+		if (data) await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[key.split(".").at(-1) ?? ""] } });
+		else missing++;
+	}
 	// What a picture is follows from its name, not from what the file says.
 	const kinds = pictures.map((one) => ({ ...one, mime_type: IMAGE_TYPES[String(one.storage_key).split(".").at(-1)?.toLowerCase() ?? ""] }));
 	const known = await inserts(library, "media", kinds, "ON CONFLICT DO NOTHING");
@@ -229,5 +242,5 @@ export async function restore(
 			.bind(now, `Restored from ${about.made}`),
 	];
 	await db.batch(steps);
-	return { records: tables.reduce((sum, [, rows]) => sum + rows.length, 0), pictures: pictures.length - missing, missing };
+	return { records: tables.reduce((sum, [, rows]) => sum + rows.length, 0), pictures: pictures.length + asked.length - missing, missing };
 }

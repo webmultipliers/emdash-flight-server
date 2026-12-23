@@ -62,6 +62,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 			() => sender(request, env, 3),
 			() => tooMany(request, env, "sponsor"),
 			clock(),
+			env.MEDIA,
 		);
 	const [, kind, key] = /^\/(order|results)\/([a-f0-9]{32})\/?$/.exec(pathname) ?? [];
 	if (isLinkKind(kind)) return orderPage(request, env.FLIGHT_DB, kind, key, () => tooMany(request, env, "sponsor"), clock());

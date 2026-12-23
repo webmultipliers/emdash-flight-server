@@ -7,7 +7,7 @@ import { linksOf } from "../src/flight/links.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
 import { forget, history, load, setPreview } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
-import { ACTOR, add, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, NOW, setUp, r2 } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 
@@ -66,7 +66,7 @@ test("a change waits for the operator while the ad stays as it is", async () => 
 	await assert.rejects(answerChange(db, change.id, true, "", ACTOR, NOW), /was answered/);
 
 	await send({ do: "change", ...words, note: "A <b>new</b> picture please" });
-	const said = (await run("get", { db, library: db, server: SERVER, actor: ACTOR, now: NOW }, { kind: "creatives", id: creative })) as any;
+	const said = (await run("get", { db, library: db, bucket: r2().bucket, server: SERVER, actor: ACTOR, now: NOW }, { kind: "creatives", id: creative })) as any;
 	assert.equal(said.sponsor_said.changes_waiting[0].note, "A <b>new</b> picture please");
 	await answerChange(db, said.sponsor_said.changes_waiting[0].id, false, "Not <this> month.", ACTOR, NOW);
 	assert.match(await read(), /didn’t use your change\.<\/strong> Not &#60;this&#62; month/);

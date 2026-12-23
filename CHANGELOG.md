@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.18.0
+
+- **Sponsors can send pictures.** On your page for sponsors they can ask for an image ad or a banner, not only a text ad. Turn on **Let sponsors send a picture** on a package. It is off on the packages you have and on for a new one, and it works where all of the package’s placements take image ads, or banners of the same size.
+- **A picture stays private until you book it.** Only you and its sender can open it, on the request and on their private page. Booking puts it in your media library and makes the ad. One you decline goes with its request, 90 days later, and one you delete goes within two hours.
+- It takes PNG, JPEG, GIF and WebP up to 2 MB, one to a request, and checks what the file really is. A picture of the wrong size is refused with the size it should be.
+- **A flood of requests keeps real ones out less easily.** With 100 waiting on a site, someone’s first request of the day still gets in, up to 500. Before, everyone had to wait.
+- Backups have the pictures of requests that wait.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
 ## 0.17.0
 
 - **Run several ads in one flight.** Open a flight and add up to five more ads of the same sponsor. They take turns, evenly or as often as you say, such as three times one for each time of the other. The flight gets the same part of the traffic as with one ad, and a page doesn’t show the same ad twice while another remains.

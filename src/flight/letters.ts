@@ -112,7 +112,8 @@ export function wanted(all: Records, answers: Answer[], now: number): Wanted[] {
 				// What they wrote in their own request needs no yes.
 				const own = all.requests.some(
 					(one) =>
-						one.order_id === order.id && ad.format === "text" && (["sponsored", "desc", "ctatext", "url"] as const).every((name) => one[name] === ad[name]),
+						one.order_id === order.id &&
+						(["format", "sponsored", "title", "desc", "ctatext", "url", "alt", "img"] as const).every((name) => one[name] === ad[name]),
 				);
 				if (good || change || own || creativeProblems(ad).length > 0) continue;
 				const said = markOf(JSON.stringify([ad.format, ad.sponsored, ad.title, ad.desc, ad.ctatext, ad.url, ad.alt, ad.img, ad.icon]));

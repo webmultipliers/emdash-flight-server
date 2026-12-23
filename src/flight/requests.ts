@@ -9,18 +9,25 @@
 
 import { alerting } from "./alerts.ts";
 import { type Held, openings, type Span, taken } from "./availability.ts";
-import { isWebAddress, LIMITS } from "./creative.ts";
+import { bannerSize, FORMATS, isWebAddress, LIMITS } from "./creative.ts";
 import { newKey } from "./links.ts";
 import { fromUnits, priceIn } from "./orders.ts";
 import { parts } from "./pages.ts";
+import { fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, samePicture, type Shelf, toLibrary } from "./pictures.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { type Actor, book, load, ORDER, type Package, type Placement, Problem, type SponsorRequest } from "./store.ts";
 import { addDays, isDay, written } from "./time.ts";
 
-/** The most one sender may ask for in a day, and the most that may wait on one site. */
+/** The most one sender may ask for in a day. */
 export const DAILY = 10;
+/**
+ * How many may wait on one site. Past the first number a sender's first
+ * request of the day still gets in, up to the second, so a few who send many
+ * don't keep everyone else out.
+ */
 export const WAITING = 100;
+export const ROOM = 500;
 
 /** How long a draft made from a request holds its days, in days, unless the operator says otherwise. */
 export const HOLD = 14;
@@ -29,7 +36,10 @@ export const HOLD = 14;
 export const AHEAD = 365;
 
 /** The longest each answer may be, in characters. The message's own limits are the ad's. */
-export const LONGEST = { ...LIMITS, website: 300, email: 254, url: 1000, note: 1000 };
+export const LONGEST = { ...LIMITS, website: 300, email: 254, url: 1000, alt: 200, note: 1000 };
+
+/** The smallest picture an image ad can have, in pixels. */
+export const LEAST = { width: 600, height: 314 };
 
 export const REQUEST_KEY = /^[a-f0-9]{32}$/;
 
@@ -37,17 +47,30 @@ export const REQUEST_KEY = /^[a-f0-9]{32}$/;
 export const FORGET = 90;
 
 /** What a sponsor fills in. */
-export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note" | "agree", string>;
+export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note" | "agree", string> &
+	Partial<Record<"format" | "title" | "alt" | "picture", string>>;
 
-/** What keeps a package off its site's page. A sponsor writes a text ad, so every placement has to take one. */
+/** The kinds of ad a sponsor can send for a package, and the sizes of a banner: what all of its placements take, because one ad goes in each. */
+export function kindsOf(one: Package, placements: Placement[]): { formats: string[]; sizes: string[] } {
+	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
+	const sizes = parts(its[0]?.sizes ?? "").filter((size) => its.every((placement) => parts(placement.sizes).includes(size)));
+	const takes = (format: string) => its.every((placement) => parts(placement.formats).includes(format));
+	const formats = Object.keys(FORMATS).filter(
+		(format) => takes(format) && (format === "text" || one.pictures === 1) && (format !== "banner" || sizes.length > 0),
+	);
+	return { formats, sizes: formats.includes("banner") ? sizes : [] };
+}
+
+/** What keeps a package off its site's page. */
 export function packageProblems(one: Package, placements: Placement[]): string[] {
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
 	const problems = its.filter((placement) => !placement.enabled).map((placement) => `${placement.name} is off.`);
+	if (kindsOf(one, placements).formats.length > 0) return problems;
+	if (kindsOf({ ...one, pictures: 1 }, placements).formats.length > 0)
+		return [...problems, "Its placements don’t all take text ads. Turn on “Let sponsors send a picture”, or choose others."];
 	return [
 		...problems,
-		...its
-			.filter((placement) => !parts(placement.formats).includes("text"))
-			.map((placement) => `${placement.name} doesn’t take text ads, the kind a sponsor can write.`),
+		`${its.map((placement) => placement.name).join(" and ")} ${its.length === 1 ? "takes no" : "have no"} kind of ad ${its.length === 1 ? "a sponsor can send" : "in common"}.`,
 	];
 }
 
@@ -106,28 +129,46 @@ const linkable = (words: string): boolean => /[^\s.][.\u3002\uFF0E\uFF61][^\s.]|
 export function readAnswers(
 	sent: URLSearchParams,
 	packages: Package[],
+	placements: Placement[],
 	today: string,
 	open: (one: Package, pages: string[]) => Span[],
 	terms = "",
+	/** The picture that came with it, or its file when that isn't one. */
+	picture: Picture | Uint8Array | null = null,
 ): { answers: Answers; problems: Partial<Answers> } {
-	const names = ["package", "starts", "sponsored", "website", "email", "desc", "ctatext", "url", "note", "agree"] as const;
+	const names = ["package", "starts", "sponsored", "website", "email", "title", "desc", "ctatext", "url", "alt", "note", "agree"] as const;
 	const answers = Object.fromEntries(names.map((name) => [name, clean(sent.get(name) ?? "", name === "note")])) as Answers;
 	answers.sponsored = clean(answers.sponsored.replace(UNSEEN, ""));
 	const chosen = packages.find((one) => String(one.id) === answers.package);
 	// Each package that lets a sponsor pick a page has a list of its own.
 	answers.page = chosen?.choose ? (sent.get(`page-${chosen.id}`) ?? "") : "";
+	const { formats, sizes } = chosen ? kindsOf(chosen, placements) : { formats: Object.keys(FORMATS), sizes: [] };
+	// Where there is only one kind, the form doesn't ask.
+	const asked = sent.get("format") ?? "";
+	const format = asked || (formats.length === 1 ? formats[0] : "text");
+	answers.format = format;
 	const problems: Partial<Answers> = {};
-	const empty = {
+	// What an ad of this kind doesn't show isn't kept.
+	for (const name of ["title", "desc", "ctatext", "alt"] as const) if (!ASKS[format]?.includes(name)) answers[name] = "";
+	const empty: Partial<Answers> = {
 		sponsored: "Enter your business’s name.",
 		email: "Enter your email address.",
-		desc: "Write your message.",
-		ctatext: "Write your link’s text.",
 		url: "Enter the address your ad opens.",
 		website: "Enter your website’s address.",
+		...(ASKS[format]?.includes("title") && { title: "Write your headline." }),
+		// An image ad says the most in its picture and headline.
+		...(format === "text" && { desc: "Write your message." }),
+		...(ASKS[format]?.includes("ctatext") && { ctatext: "Write your link’s text." }),
+		...(ASKS[format]?.includes("alt") && { alt: "Describe the picture for people who can’t see it." }),
 	};
-	for (const [name, problem] of Object.entries(empty) as [keyof typeof empty, string][]) if (answers[name] === "") problems[name] = problem;
+	for (const [name, problem] of Object.entries(empty) as [keyof Answers, string][]) if (answers[name] === "") problems[name] = problem;
 	for (const [name, most] of Object.entries(LONGEST) as [keyof typeof LONGEST, number][]) {
-		if (name !== "title" && [...answers[name]].length > most) problems[name] = `Use ${most} characters or fewer.`;
+		if ([...(answers[name] ?? "")].length > most) problems[name] = `Use ${most} characters or fewer.`;
+	}
+	if (chosen && !formats.includes(format)) problems.format = `${chosen.name} takes ${sayKinds(formats, sizes)}. Choose one of those.`;
+	else if (format !== "text") {
+		const wrong = pictureProblem(format, picture, sizes);
+		if (wrong) problems.picture = wrong;
 	}
 	for (const name of ["website", "url"] as const)
 		if (!problems[name] && !isWebAddress(answers[name])) problems[name] = "Use a full web address, such as https://example.com/.";
@@ -148,6 +189,34 @@ export function readAnswers(
 	return { answers, problems };
 }
 
+/** What a sponsor writes for each kind of ad, besides its sponsor and link. */
+const ASKS: Record<string, string[]> = { text: ["desc", "ctatext"], image: ["title", "desc", "ctatext", "alt"], banner: ["alt"] };
+
+/** Some banner sizes, in words. */
+export const saySizes = (sizes: string[]): string => sizes.map((size) => size.replace("x", " × ")).join(", ");
+
+/** The kinds of ad a package takes, in words. */
+export function sayKinds(formats: string[], sizes: string[]): string {
+	const said = formats.map((format) => ({ text: "text ads", image: "image ads", banner: `banners of ${saySizes(sizes)}` })[format] ?? format);
+	return said.length < 2 ? said.join("") : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`;
+}
+
+/** What is wrong with a picture for a kind of ad, or null. */
+function pictureProblem(format: string, picture: Picture | Uint8Array | null, sizes: string[]): string | null {
+	if (!picture) return "Choose a picture.";
+	const again = "Choose another one.";
+	const data = picture instanceof Uint8Array ? picture : picture.data;
+	if (data.byteLength > MOST_PICTURE) return `That file is over ${MOST_PICTURE / 1_000_000} MB. ${again}`;
+	if (picture instanceof Uint8Array) return `That file isn’t a PNG, JPEG, GIF or WebP picture. ${again}`;
+	const { width, height } = picture;
+	const is = `That picture is ${width} × ${height}`;
+	if (width > MOST_SIDE || height > MOST_SIDE) return `${is}, and ${MOST_SIDE} pixels is the most. ${again}`;
+	if (format === "image") return width < LEAST.width || height < LEAST.height ? `${is}. It needs to be at least ${LEAST.width} × ${LEAST.height}.` : null;
+	return sizes.length > 0 && !bannerSize({ img_width: width, img_height: height }, sizes)
+		? `${is}. It needs to be ${sizes.length === 1 ? "" : "one of these: "}${saySizes(sizes)}, or twice that for sharp screens.`
+		: null;
+}
+
 /** The pages a package is for, or the one that was picked. */
 const pagesOf = (one: Package, page: string): string[] => (one.choose ? [page] : parts(one.pages));
 
@@ -163,9 +232,15 @@ const KEPT = [
 	"sponsored",
 	"website",
 	"email",
+	"format",
+	"title",
 	"desc",
 	"ctatext",
 	"url",
+	"alt",
+	"img",
+	"img_width",
+	"img_height",
 	"note",
 ] as const;
 
@@ -186,6 +261,12 @@ export interface Agreed {
 	ctatext: string;
 	url: string;
 	note: string;
+	/** For an image ad or a banner. Requests from before 0.18.0 have none of these. */
+	format?: string;
+	title?: string;
+	alt?: string;
+	/** The picture's size, such as 300 × 250. */
+	picture?: string;
 	/** The terms they accepted, or empty when there were none. */
 	terms: string;
 	/** When, in seconds. */
@@ -214,9 +295,10 @@ export async function ask(
 	server: string,
 	now: number,
 	placements: Placement[] = [],
+	sent?: { bucket: R2Bucket; picture: Picture },
 ): Promise<string | null> {
 	await ready(db);
-	const { sponsored, website, email, desc, ctatext, url, note, starts } = answers;
+	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", note, starts } = answers;
 	const row = {
 		package: chosen.name,
 		placements: chosen.placements,
@@ -229,9 +311,15 @@ export async function ask(
 		sponsored,
 		website,
 		email,
+		format,
+		title,
 		desc,
 		ctatext,
 		url,
+		alt,
+		img: "",
+		img_width: sent?.picture.width ?? 0,
+		img_height: sent?.picture.height ?? 0,
 		note,
 	};
 	const named = (keys: string[]) => keys.map((key) => site.pages.find((one) => one.key === key)?.name ?? key).join(", ");
@@ -243,13 +331,38 @@ export async function ask(
 			.join(", "),
 		price: row.amount === null ? "Price on request" : priceIn(row.amount, row.currency),
 		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
+		...(sent && { format, title, alt, picture: `${row.img_width} × ${row.img_height}` }),
+	};
+	const day = new Date(now * 1000).toISOString().slice(0, 10);
+	if (sent) {
+		// A look first, so that a flood is turned away before its pictures are kept. What counts is checked again below, as it is written.
+		const room = await db
+			.prepare(
+				`SELECT COALESCE((SELECT sent FROM request_senders WHERE day = ?1 AND sender = ?2), 0) AS sent, (SELECT COUNT(*) FROM sponsor_requests WHERE status = 'new' AND site_id = ?3) AS waiting`,
+			)
+			.bind(day, sender, site.id)
+			.first<{ sent: number; waiting: number }>();
+		if (room && (room.sent >= DAILY || room.waiting >= (room.sent === 0 ? ROOM : WAITING))) return null;
+		row.img = await keepPicture(sent.bucket, sent.picture);
+	}
+	// One whose request isn't kept goes at once. tidyPictures() finds any this misses.
+	const drop = async () => {
+		if (sent) await sent.bucket.delete(row.img).catch((error) => console.error("[flight] A picture wasn't deleted yet:", error));
 	};
 	const same = async () => {
 		const found = REQUEST_KEY.test(form) ? await db.prepare("SELECT * FROM sponsor_requests WHERE form = ?").bind(form).first<SponsorRequest>() : null;
-		return found && { key: found.key, is: found.site_id === site.id && KEPT.every((name) => found[name] === row[name]) };
+		return (
+			found && {
+				key: found.key,
+				is: found.site_id === site.id && KEPT.every((name) => (name === "img" ? samePicture(found.img, row.img) : found[name] === row[name])),
+			}
+		);
 	};
 	const before = await same();
-	if (before?.is) return before.key;
+	if (before?.is) {
+		await drop();
+		return before.key;
+	}
 	const key = newKey();
 	// The same form, filled in again with something else, is another request.
 	const its = before || !REQUEST_KEY.test(form) ? "" : form;
@@ -258,13 +371,14 @@ export async function ask(
 		const [, kept] = await db.batch([
 			db
 				.prepare(`INSERT INTO request_senders (day, sender, sent) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET sent = sent + 1 WHERE sent < ${DAILY}`)
-				.bind(new Date(now * 1000).toISOString().slice(0, 10), sender),
+				.bind(day, sender),
 			db
 				.prepare(
 					`INSERT INTO sponsor_requests (key, site_id, at, agreed, form, ${KEPT.join(", ")}) SELECT ?1, ?2, ?3, ?4, ?5, ${KEPT.map((_, place) => `?${place + 6}`).join(", ")}
-					WHERE changes() > 0 AND (SELECT COUNT(*) FROM sponsor_requests WHERE status = 'new' AND site_id = ?2) < ${WAITING}`,
+					WHERE changes() > 0 AND (SELECT COUNT(*) FROM sponsor_requests WHERE status = 'new' AND site_id = ?2)
+						< (SELECT CASE sent WHEN 1 THEN ${ROOM} ELSE ${WAITING} END FROM request_senders WHERE day = ?${KEPT.length + 6} AND sender = ?${KEPT.length + 7})`,
 				)
-				.bind(key, site.id, now, JSON.stringify(agreed), its, ...KEPT.map((name) => row[name])),
+				.bind(key, site.id, now, JSON.stringify(agreed), its, ...KEPT.map((name) => row[name]), day, sender),
 			alerting(
 				db,
 				{
@@ -274,8 +388,11 @@ export async function ask(
 				now,
 			),
 		]);
-		return kept.meta.changes > 0 ? key : null;
+		if (kept.meta.changes > 0) return key;
+		await drop();
+		return null;
 	} catch (error) {
+		await drop();
 		// Pressed twice at the same moment. The other one was kept.
 		const theirs = String(error).includes("UNIQUE") ? await same() : null;
 		if (theirs?.is) return theirs.key;
@@ -302,14 +419,23 @@ const logged = (db: D1Database, id: number, what: string, actor: Actor, now: num
 		.bind(now, actor.name, actor.via, id, what);
 
 /**
- * Make a request a draft booking: the sponsor, its text ad, its order and a
+ * Make a request a draft booking: the sponsor, its ad, its order and a
  * flight in each placement. Returns the order's ID. One that was declined can
- * still be booked.
+ * still be booked. Its picture goes to the media library.
  *
  * @param sponsor The sponsor it is from, or null for a new one.
  * @param until The last day the draft holds its days, or empty for no end.
  */
-export async function bookRequest(db: D1Database, id: number, sponsor: number | null, words: string, actor: Actor, now: number, until = ""): Promise<number> {
+export async function bookRequest(
+	db: D1Database,
+	id: number,
+	sponsor: number | null,
+	words: string,
+	actor: Actor,
+	now: number,
+	until = "",
+	shelf?: Shelf,
+): Promise<number> {
 	const one = await find(db, id);
 	if (one.status === "booked") throw new Problem("That request is already booked.");
 	const all = await load(db);
@@ -321,9 +447,13 @@ export async function bookRequest(db: D1Database, id: number, sponsor: number | 
 	const ids = parts(one.placements).map(Number);
 	if (ids.some((placement) => !all.placements.some((other) => other.id === placement)))
 		throw new Problem("One of its placements was deleted, so book it by hand.");
-	const { sponsored, website, desc, ctatext, url, starts, ends, currency } = one;
+	const { sponsored, website, format, title, desc, ctatext, url, alt, img_width, img_height, starts, ends, currency } = one;
+	const said = reply(words);
+	const img = one.img === "" ? "" : shelf ? await toLibrary(shelf, one, now) : null;
+	if (img === null) throw new Problem("Its picture is gone. Ask them for it, upload it to the media library and book it by hand.");
 	const values = {
 		...{ booking: `request ${id}`, sponsored, website, contact: one.email, desc, ctatext, url, starts, ends, currency },
+		...{ format, title, alt, img, img_width, img_height },
 		...{
 			name: one.package,
 			kind: "paid",
@@ -336,11 +466,17 @@ export async function bookRequest(db: D1Database, id: number, sponsor: number | 
 		},
 		...(sponsor !== null && { sponsor_id: sponsor }),
 	};
-	const { id: order } = await book(db, values, actor, now, "draft", [
-		db.prepare(`UPDATE sponsor_requests SET status = 'booked', reply = ?, answered = ?, order_id = ${ORDER} WHERE id = ?`).bind(reply(words), now, id),
-		logged(db, id, "Booked as a draft", actor, now),
-	]);
-	return order;
+	let kept = false;
+	try {
+		const { id: order, again } = await book(db, values, actor, now, "draft", [
+			db.prepare(`UPDATE sponsor_requests SET status = 'booked', reply = ?, answered = ?, img = ?, order_id = ${ORDER} WHERE id = ?`).bind(said, now, img, id),
+			logged(db, id, "Booked as a draft", actor, now),
+		]);
+		kept = !again;
+		return order;
+	} finally {
+		if (!kept && img && shelf) await fromLibrary(shelf, img);
+	}
 }
 
 /** Say no to a request. The sponsor's link says so. */

@@ -58,6 +58,8 @@ export interface Desk {
 	db: D1Database;
 	/** EmDash's own database, where the media library is. */
 	library: D1Database;
+	/** The media library's files. */
+	bucket: R2Bucket;
 	/** This server's address, for the links it gives. */
 	server: string;
 	actor: Actor;
@@ -99,7 +101,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 	packages: {
 		name: "as sponsors see it",
 		about: "as sponsors see it",
-		placements: "a list of placement IDs, all of one site and taking text ads",
+		placements: "a list of placement IDs, all of one site, with a kind of ad in common",
 		pages: "a list of keys from its site's pages; empty is every page",
 		choose: "true or false: whether the sponsor picks one of those pages",
 		voice: "the part of the traffic it sells, in percent; 0 splits what is left",
@@ -107,6 +109,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		amount: "such as 750.00; empty is a price to agree on",
 		currency: "",
 		enabled: "true or false",
+		pictures: "true or false: whether sponsors can send a picture, for an image ad or a banner",
 		history: "true or false: whether sponsors see what its placements did in the last 30 days",
 	},
 	sponsors: {
@@ -538,8 +541,9 @@ export const TOOLS: Record<string, Tool> = {
 			const { requests } = await load(db);
 			return {
 				note: UNTRUSTED,
-				requests: requests.map(({ key: _, agreed: __, answered: ___, at, amount, ...one }) => ({
+				requests: requests.map(({ key: _, agreed: __, answered: ___, img, at, amount, ...one }) => ({
 					...one,
+					has_picture: img !== "",
 					sent: new Date(at * 1000).toISOString(),
 					amount: amount === null ? null : fromUnits(amount, one.currency),
 				})),
@@ -548,7 +552,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	answer_request: tool({
 		description:
-			"Answer a sponsor's request: book makes its sponsor, text ad, order and flights as a draft that doesn't run, and decline turns it down. The sponsor sees the answer and the reply on their private page, so ask the operator first.",
+			"Answer a sponsor's request: book makes its sponsor, ad, order and flights as a draft that doesn't run, and decline turns it down. The sponsor sees the answer and the reply on their private page, so ask the operator first.",
 		input: z.object({
 			request_id: id,
 			answer: z.enum(["book", "decline"]),
@@ -557,12 +561,12 @@ export const TOOLS: Record<string, Tool> = {
 			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 		}),
 		destructive: true,
-		async run({ db, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until }) {
+		async run({ db, library, bucket, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until }) {
 			if (answer === "decline") {
 				await declineRequest(db, request, reply, actor, now);
 				return { result: "Declined." };
 			}
-			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until);
+			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until, { library, bucket });
 			const all = await load(db);
 			return {
 				note: UNTRUSTED,

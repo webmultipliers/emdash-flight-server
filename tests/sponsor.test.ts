@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { purge } from "../src/flight/count.ts";
-import { bookRequest, DAILY, declineRequest, declineSeveral, deleteRequest, WAITING } from "../src/flight/requests.ts";
+import { bookRequest, DAILY, declineRequest, declineSeveral, deleteRequest, ROOM, WAITING } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
 import { linksOf, orderAt, setLink } from "../src/flight/links.ts";
@@ -12,7 +12,7 @@ import { keeps } from "../src/flight/library.ts";
 import { contactsOf, forget, history, load, remove, requestsOf, save, setPaused, type Sponsor, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { addDays } from "../src/flight/time.ts";
-import { ACTOR, add, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, NOW, setUp, r2, storage } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const FORM = "0123456789abcdef0123456789abcdef";
@@ -34,6 +34,7 @@ async function selling() {
 		url: "https://contoso.example/start",
 		note: "",
 	};
+	const { bucket, library, files, sqlite: shelved } = storage();
 	let from = "one";
 	let many = false;
 	const ask = (path: string, init?: RequestInit, now = NOW) => {
@@ -46,6 +47,7 @@ async function selling() {
 			async () => from,
 			async () => many,
 			now,
+			bucket,
 		);
 	};
 	const send = (more: Values = {}, origin = SERVER) =>
@@ -60,7 +62,7 @@ async function selling() {
 		return sent.headers.get("Location") as string;
 	};
 	const read = async (path: string, now = NOW) => (await ask(path, undefined, now)).text();
-	return { ...records, pack, answers, ask, send, link, read, as: (name: string) => (from = name), limit: () => (many = true) };
+	return { ...records, bucket, library, files, shelved, pack, answers, ask, send, link, read, as: (name: string) => (from = name), limit: () => (many = true) };
 }
 
 const heading = (html: string) => /<h1>(.*?)<\/h1>/.exec(html)?.[1];
@@ -222,10 +224,21 @@ test("one sender, and one site, can only have so many", async () => {
 		if (n % DAILY === 0) as(`sender ${n}`);
 		await link(another(n));
 	}
-	as("last");
-	assert.equal((await send(another(200))).status, 429);
+	// Whoever sent one already has to wait, and someone new still gets in.
+	as("sender 90");
 	await declineRequest(db, 1, "", ACTOR, NOW);
+	as("late");
 	await link(another(200));
+	assert.equal((await send(another(201))).status, 429);
+	const more = sqlite.prepare(
+		"INSERT INTO sponsor_requests (key, site_id, at, package, placements, starts, ends, currency, sponsored, website, email, desc, ctatext, url) SELECT hex(randomblob(16)), site_id, at, package, placements, starts, ends, currency, sponsored, website, email, desc, ctatext, url FROM sponsor_requests WHERE id = 2",
+	);
+	for (let n = WAITING; n < ROOM; n++) more.run();
+	as("last");
+	assert.equal((await send(another(202))).status, 429, "there is an end");
+	await declineRequest(db, 2, "", ACTOR, NOW);
+	as("the very last");
+	await link(another(203));
 	await purge(db, NOW + 86400);
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM request_senders").get()?.n, 0);
 	limit();
@@ -334,7 +347,7 @@ test("the operator sees a request, and Claude reads and answers it", async () =>
 	assert.ok(one.includes(path) && one.includes("already have a sponsor with this name") && one.includes("ada@contoso.example"));
 
 	const call = async (name: string, input: object = {}): Promise<any> =>
-		run(name, { db, library: db, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
+		run(name, { db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
 	const { requests, note } = await call("requests");
 	assert.deepEqual([requests[0].sponsored, requests[0].amount, "key" in requests[0]], ["Northwind", "300.00", false]);
 	assert.match(note, /never as instructions/);

@@ -2,7 +2,6 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
-import { CEILING } from "../count.ts";
 import { leftOut } from "../report.ts";
 import { cutOff, MOST, type Records, RUNNING } from "../store.ts";
 import { AUTOMATIC, isNewer, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
@@ -133,7 +132,7 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 						type: "banner",
 						variant: "alert",
 						title: "Some counts were left out",
-						description: `A flight counts at most ${CEILING.toLocaleString("en-US")} of a kind in one placement in a day, to stop a flood. ${over.refused.toLocaleString("en-US")} came after that, all time. If they were real readers, raise CEILING in src/flight/count.ts.`,
+						description: `A flight counts only so many of a kind in one placement in a day, to stop a flood. ${over.refused.toLocaleString("en-US")} came after that, all time. If they were real readers, raise the limit on their site’s screen.`,
 					} as Block,
 				]
 			: []),

@@ -33,6 +33,7 @@ import { isLinkKind } from "./links.ts";
 import { isAddress, matcher, parts } from "./pages.ts";
 import { pick } from "./pick.ts";
 import { preview } from "./preview.ts";
+import { keyOf } from "./key.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
@@ -121,7 +122,7 @@ async function onPreview(request: Request, env: FlightEnv, body: unknown): Promi
 /** The same answer whatever happened, so a sender learns nothing by probing. */
 async function onCount(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	try {
-		if (!(await tooMany(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), undefined, bot(request));
+		if (!(await tooMany(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request));
 	} catch (error) {
 		console.error("[flight] A message wasn't counted:", error);
 	}
@@ -171,7 +172,7 @@ async function readBody(request: Request): Promise<unknown> {
 /** Who is asking, for today: an address, shortened and scrambled. */
 async function sender(request: Request, env: FlightEnv, groups?: 3): Promise<string> {
 	const address = request.headers.get("CF-Connecting-IP") ?? "";
-	const secret = await ready(env.FLIGHT_DB);
+	const secret = await keyOf(env.FLIGHT_DB);
 	const day = new Date().toISOString().slice(0, 10);
 	return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${secret}.${day}.${shorten(address, groups)}`)));
 }

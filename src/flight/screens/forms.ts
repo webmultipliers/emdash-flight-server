@@ -11,6 +11,7 @@ import { filled, takers } from "../newsletters.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
 import { type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Records, type Table } from "../store.ts";
+import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
 import { named, options, pageNames } from "./shared.ts";
 
@@ -426,6 +427,14 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					options(SENDING),
 				),
 				input("reply_to", "Address their replies go to. Sponsors see it, and nothing is sent without it", { placeholder: "sponsors@example.com" }),
+				{
+					type: "number_input",
+					action_id: "ceiling",
+					label: "The most an ad counts in a day in one placement, to stop a flood. Raise it for a site with more readers than that",
+					min: CEILING.least,
+					max: CEILING.most,
+					initial_value: Number(given.ceiling ?? site?.ceiling ?? CEILING.usual),
+				},
 				picture("logo", "Logo on the pages sponsors see, from the media library (optional)", "No logo"),
 				input("color", "Color of the buttons on those pages (optional)", { placeholder: "#0a7d4b" }),
 				input("pitch", "What that page says first, such as who reads the site and how to pay (optional)", { multiline: true }),

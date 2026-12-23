@@ -9,10 +9,11 @@
  * can't move an ad.
  */
 
+import { keyOf, ours } from "./key.ts";
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { type Actor, isPosition, Problem, save } from "./store.ts";
-import { sign, signed } from "./tokens.ts";
+import { sign } from "./tokens.ts";
 
 export const PICK_MINUTES = 60;
 export const PICK_FRAGMENT = "flight-pick";
@@ -31,7 +32,7 @@ export interface Pick {
 
 /** Make a link for a placement, in place of any it had. Returns its token. */
 export async function openPick(db: D1Database, placement: number, now: number): Promise<string> {
-	const secret = await ready(db);
+	await ready(db);
 	const ends = now + PICK_MINUTES * 60;
 	await db
 		.prepare(
@@ -39,7 +40,7 @@ export async function openPick(db: D1Database, placement: number, now: number): 
 		)
 		.bind(ends, placement)
 		.run();
-	return token(placement, ends, secret);
+	return token(placement, ends, await keyOf(db));
 }
 
 async function token(placement: number, ends: number, secret: string): Promise<string> {
@@ -48,10 +49,10 @@ async function token(placement: number, ends: number, secret: string): Promise<s
 
 /** What a placement's link brought, and its token while it works. Null when there is nothing to show. */
 export async function pickOf(db: D1Database, placement: number, now: number): Promise<(Pick & { token: string }) | null> {
-	const secret = await ready(db);
+	await ready(db);
 	const pick = await db.prepare("SELECT * FROM picks WHERE placement_id = ?").bind(placement).first<Pick>();
 	if (!pick || (pick.ends <= now && pick.selector === "")) return null;
-	return { ...pick, token: pick.ends > now ? await token(placement, pick.ends, secret) : "" };
+	return { ...pick, token: pick.ends > now ? await token(placement, pick.ends, await keyOf(db)) : "" };
 }
 
 /** Put the placement where the click was. */
@@ -78,7 +79,7 @@ export async function pick(db: D1Database, body: unknown, origin: string | null,
 	const found = typeof sent === "string" ? /^(\d{1,15})\.(\d{1,12})\.([a-f0-9]{64})$/.exec(sent) : null;
 	if (v !== 1 || typeof key !== "string" || !KEY.test(key) || !found) return null;
 	const [placement, ends] = [Number(found[1]), Number(found[2])];
-	if (ends <= now || !(await signed(`pick.${placement}.${ends}`, found[3], await ready(db)))) return null;
+	if (ends <= now || !(await ours(db, `pick.${placement}.${ends}`, found[3]))) return null;
 
 	const [sites, names] = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),

@@ -30,7 +30,7 @@ import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, leftOut, money, rates, readAsked, report, sum } from "./report.ts";
 import { bookRequest, declineRequest } from "./requests.ts";
-import { onSites } from "./sites.ts";
+import { CEILING, onSites } from "./sites.ts";
 import {
 	type Actor,
 	book,
@@ -92,6 +92,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		letters: `whether its sponsors are emailed about their request, ad and payments: ${words(SENDING)}, or empty for no`,
 		reply_to: "the email address sponsors' replies go to; nothing is sent without it",
 		terms: "what a sponsor accepts with a request; each request keeps the words it was sent with",
+		ceiling: `the most of one kind an ad counts in one placement in a day, to stop a flood: ${CEILING.usual} unless changed`,
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
 	placements: {

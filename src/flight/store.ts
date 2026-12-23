@@ -8,7 +8,7 @@ import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
 import { NEW_KEY, ready } from "./schema.ts";
-import { COLOR, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
+import { CEILING, COLOR, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
 
@@ -704,6 +704,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			color,
 			letters,
 			reply_to: reply,
+			ceiling: values.ceiling === undefined || values.ceiling === "" ? CEILING.usual : whole(values, "ceiling", CEILING.least, CEILING.most, "The daily limit"),
 		};
 	},
 	placements(values, all, old) {
@@ -989,6 +990,7 @@ const LABELS: Record<string, string> = {
 	pitch: "words for sponsors",
 	about: "description",
 	utm: "UTM tags",
+	ceiling: "daily limit",
 	campaign: "campaign in its links",
 	held_until: "last day of its hold",
 	pay_url: "payment link",

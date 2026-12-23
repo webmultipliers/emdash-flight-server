@@ -6,7 +6,6 @@
  */
 
 import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
-import { CEILING } from "./count.ts";
 import { type Ad, saying } from "./creative.ts";
 import { fromUnits, KINDS, owing, partOf, shared } from "./orders.ts";
 import { ready } from "./schema.ts";
@@ -67,10 +66,7 @@ const LEFT_OUT: Record<string, [string, string]> = {
 	"another-site": ["came from a website the ad wasn’t sent to", "came from a website the ad wasn’t sent to"],
 	"bad-token": ["had no proof that this server sent the ad", "had no proof that this server sent the ad"],
 	unreadable: ["couldn’t be read", "couldn’t be read"],
-	ceiling: [
-		`was over the ${CEILING.toLocaleString("en-US")} one ad counts in a day`,
-		`were over the ${CEILING.toLocaleString("en-US")} one ad counts in a day`,
-	],
+	ceiling: ["was over the most one ad counts in a day", "were over the most one ad counts in a day"],
 };
 
 /** What wasn't counted and why, the same everywhere it is said. */

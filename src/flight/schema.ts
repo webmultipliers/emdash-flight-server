@@ -413,6 +413,8 @@ export const MIGRATIONS: string[][] = [
 			PRIMARY KEY (mention_id, day)
 		) WITHOUT ROWID`,
 	],
+	// 0.22.0: a site sets its own daily limit.
+	["ALTER TABLE sites ADD COLUMN ceiling INTEGER NOT NULL DEFAULT 20000"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

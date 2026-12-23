@@ -8,12 +8,13 @@
 import { adsOf, EACH_AD } from "./ads.ts";
 import { type Ad, bannerSize, creativeProblems, type Fields, served } from "./creative.ts";
 import { adOf, type Candidate, type Delivery, draw, explain, inOrder, outBy, pick, spentBy, withAd } from "./engine.ts";
+import { keyOf, prove } from "./key.ts";
 import { kindFits } from "./orders.ts";
 import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
-import { issue, open, type Showing } from "./tokens.ts";
+import { issue, type Showing } from "./tokens.ts";
 import { campaignOf, tagged } from "./utm.ts";
 
 export const MOST_PLACEMENTS = 20;
@@ -197,10 +198,10 @@ export async function decide(
 ): Promise<Decision | null> {
 	const asked = read(body);
 	if (!asked) return null;
-	const secret = await ready(db);
+	await ready(db);
 
 	// What the page shows is proven by its tokens: a made-up one is ignored.
-	const there = (await Promise.all(asked.shown.map((token) => open(token, secret)))).filter((one): one is Showing => one !== null);
+	const there = (await Promise.all(asked.shown.map((token) => prove(db, token)))).filter((one): one is Showing => one !== null);
 	const shown = there.map((one) => one.creative);
 	const names = [...new Set(asked.placements.map((one) => one.id))];
 	const [sites, flights, placements, sponsors, owners] = await db.batch([
@@ -246,7 +247,7 @@ export async function decide(
 
 	// What stays comes first, so the rest is chosen around it.
 	for (const [index, one] of asked.placements.entries()) {
-		const showing = one.token === "" ? null : await open(one.token, secret);
+		const showing = one.token === "" ? null : await prove(db, one.token);
 		const flight = showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.placement === showing.placement);
 		const ad = flight?.ads.find((each) => each.creative === showing?.creative);
 		const out = flight && ad && outBy(withAd(flight, ad), today, visit(one));
@@ -283,7 +284,7 @@ export async function decide(
 		until(winner);
 		answers[index] = {
 			keep: false,
-			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative, issued: now }, secret),
+			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative, issued: now }, await keyOf(db)),
 			format: row.format,
 			fields: {
 				...served(row, size),

@@ -12,6 +12,7 @@ import { adsOf, writeMore } from "./ads.ts";
 import { LIMITS } from "./creative.ts";
 import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
 import { inspect } from "./inspect.ts";
+import { replaceKey } from "./key.ts";
 import { images, sized } from "./library.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { dropPayment, payments, recordPayment, renew } from "./billing.ts";
@@ -202,6 +203,9 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			const { change } = value as { change: number };
 			return { place: { view: "creatives", id: await answerChange(db, Number(change), true, "", actor, now) }, done: "Done. The ad reads as they asked." };
 		}
+		case "key-new":
+			await replaceKey(db, now, (value as { keep?: unknown }).keep !== false);
+			return { place: { view: "backup" }, done: "The new key signs from now on." };
 		case "link-new":
 		case "link-off": {
 			const { id, kind } = value as { id: number; kind: unknown };

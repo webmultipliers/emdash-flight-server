@@ -117,7 +117,7 @@ test("a known bot gets an ad, isn't counted, and is reported as left out", async
 	const answer = await decide(db, { v: 1, site: "shop", placements: [{ id: "top" }] }, ORIGIN, NOW, (work) => done.push(work), undefined, true);
 	assert.equal(done.length, 0);
 	const { token } = answer?.placements[0] as { token: string };
-	await count(db, { v: 1, token, events: ["served", "seen"] }, ORIGIN, NOW + 2, undefined, true);
+	await count(db, { v: 1, token, events: ["served", "seen"] }, ORIGIN, NOW + 2, true);
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM totals").get()?.n, 0);
 	const reader = await shown();
 	for (let turn = 0; turn < 3; turn++) await count(db, { v: 1, token: reader.token, events: ["served", "seen"] }, ORIGIN, NOW + 2);

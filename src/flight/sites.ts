@@ -25,9 +25,14 @@ export interface Site {
 	/** Whether its sponsors are emailed (letters.ts): empty, check or auto. And where their replies go. */
 	letters: string;
 	reply_to: string;
+	/** The most of one kind, such as seen, that a flight counts in one placement in a day. */
+	ceiling: number;
 }
 
 export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling"> & { domains: string; enabled: number; pages: string; selling: number };
+
+/** The least, the usual and the most a site's daily limit can be. The usual is far above most sites' days, so it only stops a flood. */
+export const CEILING = { least: 1000, usual: 20000, most: 10_000_000 };
 
 /** A color as a site keeps it. */
 export const COLOR = /^#[0-9a-f]{6}$/;

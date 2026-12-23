@@ -340,6 +340,7 @@ test("addresses are shortened", () => {
 	assert.equal(shorten("203.0.113.9"), "203.0.113");
 	assert.equal(shorten("2001:db8:1:2:3:4:5:6"), "2001:db8:1:2");
 	assert.equal(shorten("2001:db8::1"), "2001:db8:0:0");
+	assert.deepEqual([shorten("2001:db8:1:2::9", 3), shorten("203.0.113.9", 3)], ["2001:db8:1", "203.0.113"], "for a day's requests");
 });
 
 test("days follow the site's clock", () => {

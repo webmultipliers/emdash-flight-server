@@ -6,7 +6,7 @@ import { held, type Spot, taken, within } from "../availability.ts";
 import { voiceOf } from "../engine.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
-import { type Agreed, FORGET, HOLD } from "../requests.ts";
+import { type Agreed, FORGET, HOLD, nameKey } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records, SponsorRequest } from "../store.ts";
 import { addDays, dayIn } from "../time.ts";
@@ -47,6 +47,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 	const site = all.sites.find((each) => each.id === one?.site_id);
 	if (!one || !site) {
 		const open = all.sites.filter((each) => each.enabled && each.selling);
+		const waiting = all.requests.filter((each) => each.status === "new");
 		return [
 			{ type: "header", text: "Requests" },
 			{
@@ -73,9 +74,34 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 					: "New requests aren’t emailed yet, so look here. The README says how to turn emails on.",
 			},
 			requestTable(all.requests, all),
+			...(waiting.length > 1
+				? [
+						{
+							type: "accordion",
+							label: "Decline several",
+							block_id: `several-${all.version}`,
+							default_open: false,
+							blocks: [
+								{
+									type: "form",
+									block_id: `declining-${all.version}`,
+									fields: [
+										{
+											type: "checkbox",
+											action_id: "requests",
+											label: `Their private pages say no, without a note. They delete themselves after ${FORGET} days`,
+											options: waiting.map((each) => ({ value: String(each.id), label: `#${each.id} ${each.sponsored}: ${each.desc}` })),
+										},
+									],
+									submit: { label: "Decline these", action_id: "answer:several:all" },
+								},
+							],
+						} as Block,
+					]
+				: []),
 		];
 	}
-	const known = all.sponsors.find((each) => each.name.toLowerCase() === one.sponsored.toLowerCase());
+	const known = all.sponsors.find((each) => nameKey(each.name) === nameKey(one.sponsored));
 	// Someone else may have been booked since it was sent. Its own sponsor's bookings are in nobody's way.
 	const full = all.placements
 		.filter((placement) => one.status !== "booked" && parts(one.placements).includes(String(placement.id)))
@@ -223,7 +249,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 					value: { view: "requests", id: one.id },
 					confirm: {
 						title: "Delete this request?",
-						text: "What they sent is deleted and their private page stops working. A booking made from it stays.",
+						text: "What they sent is deleted and their private page stops working. A booking made from it stays, and its screen can make a new link.",
 						confirm: "Delete",
 						deny: "Cancel",
 						style: "danger",

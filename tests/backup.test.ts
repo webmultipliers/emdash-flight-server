@@ -5,10 +5,10 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { backup, KEPT, LEFT_OUT, restore } from "../src/flight/backup.ts";
-import { recordPayment } from "../src/flight/billing.ts";
+import { recordPayment, renew } from "../src/flight/billing.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { ready } from "../src/flight/schema.ts";
-import { load } from "../src/flight/store.ts";
+import { load, remove } from "../src/flight/store.ts";
 import { unzip, zip } from "../src/flight/zip.ts";
 import { ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
 
@@ -83,6 +83,31 @@ test("a server is the same again from its backup", async () => {
 	await assert.rejects(restore(next, shelf.library, shelf.bucket, file, NOW), /has records already/);
 });
 
+test("a deleted record's number is never given out again, here or after a restore", async () => {
+	const { db, order, creative, sponsor, library, bucket } = await full();
+	const gone = await renew(db, order, { starts: "2028-01-01" }, ACTOR, NOW);
+	await db
+		.prepare(
+			"INSERT INTO sponsor_requests (key, site_id, at, package, placements, starts, ends, currency, sponsored, website, email, desc, ctatext, url, note, status, order_id) VALUES (?, 1, 1, 'P', '1', '2027-01-12', '2027-01-13', 'USD', 'A', '', 'a@a.example', '', '', '', '', 'booked', ?)",
+		)
+		.bind("c".repeat(32), gone.id)
+		.run();
+	const other = await add(db, "creatives", { sponsor_id: String(sponsor), desc: "Old", sponsored: "A", ctatext: "Go", url: "https://a.example/" });
+	for (const flight of (await load(db)).flights.filter((one) => one.order_id === gone.id)) await remove(db, "flights", flight.id, ACTOR, NOW);
+	await remove(db, "orders", gone.id, ACTOR, NOW);
+	await remove(db, "creatives", other, ACTOR, NOW);
+	const file = await bytes(await backup(db, library, bucket, "0.12.0", NOW));
+
+	const [next, shelf] = [d1(new DatabaseSync(":memory:")), media()];
+	await restore(next, shelf.library, shelf.bucket, file, NOW);
+	assert.equal((await load(next)).requests[0].order_id, null);
+	const made = await renew(next, order, { starts: "2029-01-01" }, ACTOR, NOW);
+	assert.ok(made.id > gone.id);
+	assert.notEqual((await linksOf(next, made.id)).order, "c".repeat(32));
+	assert.ok((await add(next, "creatives", { sponsor_id: String(sponsor), desc: "New", sponsored: "A", ctatext: "Go", url: "https://a.example/" })) > other);
+	assert.ok(other > creative);
+});
+
 test("a file that isn't a whole backup changes nothing", async () => {
 	const { db, library, bucket } = await full();
 	const file = await bytes(await backup(db, library, bucket, "0.12.0", NOW));
@@ -104,6 +129,12 @@ test("a file that isn't a whole backup changes nothing", async () => {
 			),
 		);
 	await assert.rejects(attempt(await change("flight.json", JSON.stringify({ format: 1, schema: 999, version: "9.0.0" }))), /newer version, 9.0.0/);
+	await assert.rejects(attempt(await change("flight.json", "null")), /was changed/);
+	await assert.rejects(
+		attempt(await change("flight.json", JSON.stringify({ format: 1, schema: 1, version: "0.12.0", highest: { orders: "x" } }))),
+		/was changed/,
+	);
+	await assert.rejects(attempt(await change("data/orders-1.json", '[{"id":1,"pay_url":"javascript:alert(1)"}]')), /payment link/);
 	await assert.rejects(attempt(await change("data/sites-1.json", "[{")), /was changed/);
 	await assert.rejects(attempt(await change("data/orders-1.json", '[{"id":1,"sponsor_id":null}]')));
 	assert.equal((await load(fresh)).sites.length, 0, "all of the records, or none");

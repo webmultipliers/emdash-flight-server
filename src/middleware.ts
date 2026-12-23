@@ -127,7 +127,7 @@ async function restoring(request: Request, url: URL): Promise<Response> {
 	} catch (error) {
 		if (error instanceof Problem) return say(422, error.message);
 		console.error("[flight] A backup couldn't be restored:", error);
-		return say(500, "Something went wrong, and no records were kept. Try again.");
+		return say(500, "Something went wrong, and no records were kept. Pictures may be in the media library already. Try again with the same file.");
 	}
 }
 

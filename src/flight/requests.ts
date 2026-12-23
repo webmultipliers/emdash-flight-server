@@ -96,6 +96,15 @@ function clean(value: string, lines = false): string {
 	return (lines ? plain.replace(/[^\P{Cc}\n]/gu, " ") : plain.replace(/[\p{Cc}\s]+/gu, " ")).trim();
 }
 
+/** Characters that take no room or can't be seen. */
+const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu;
+
+/** A name as people tell it from another: however it is typed, and without what can't be seen. */
+export const nameKey = (name: string): string => name.normalize("NFKC").replace(UNSEEN, "").replace(/\s+/g, " ").trim().toLowerCase();
+
+/** Whether a mail app could make a link of it. */
+const linkable = (words: string): boolean => /[^\s.][.\u3002\uFF0E\uFF61][^\s.]|:\/\/|@/u.test(words.normalize("NFKC"));
+
 /** Read a sent form, and say what is wrong with each answer. */
 export function readAnswers(
 	sent: URLSearchParams,
@@ -106,6 +115,7 @@ export function readAnswers(
 ): { answers: Answers; problems: Partial<Answers> } {
 	const names = ["package", "starts", "sponsored", "website", "email", "desc", "ctatext", "url", "note", "agree"] as const;
 	const answers = Object.fromEntries(names.map((name) => [name, clean(sent.get(name) ?? "", name === "note")])) as Answers;
+	answers.sponsored = clean(answers.sponsored.replace(UNSEEN, ""));
 	const chosen = packages.find((one) => String(one.id) === answers.package);
 	// Each package that lets a sponsor pick a page has a list of its own.
 	answers.page = chosen?.choose ? (sent.get(`page-${chosen.id}`) ?? "") : "";
@@ -237,15 +247,16 @@ export async function ask(
 		price: row.amount === null ? "Price on request" : priceIn(row.amount, row.currency),
 		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
 	};
-	const same = async (key: string) => {
-		const found = await db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(key).first<SponsorRequest>();
-		return found && { is: found.site_id === site.id && KEPT.every((name) => found[name] === row[name]) };
+	const same = async () => {
+		const found = REQUEST_KEY.test(form) ? await db.prepare("SELECT * FROM sponsor_requests WHERE form = ?").bind(form).first<SponsorRequest>() : null;
+		return found && { key: found.key, is: found.site_id === site.id && KEPT.every((name) => found[name] === row[name]) };
 	};
-	let key = REQUEST_KEY.test(form) ? form : newKey();
-	const before = await same(key);
-	if (before?.is) return key;
-	// The same form, filled in again with something else.
-	if (before) key = newKey();
+	const before = await same();
+	if (before?.is) return before.key;
+	const key = newKey();
+	// The same form, filled in again with something else, is another request.
+	const its = before || !REQUEST_KEY.test(form) ? "" : form;
+	const who = linkable(sponsored) ? "A sponsor" : sponsored;
 	try {
 		const [, kept] = await db.batch([
 			db
@@ -253,15 +264,15 @@ export async function ask(
 				.bind(new Date(now * 1000).toISOString().slice(0, 10), sender),
 			db
 				.prepare(
-					`INSERT INTO sponsor_requests (key, site_id, at, agreed, ${KEPT.join(", ")}) SELECT ?1, ?2, ?3, ?4, ${KEPT.map((_, place) => `?${place + 5}`).join(", ")}
+					`INSERT INTO sponsor_requests (key, site_id, at, agreed, form, ${KEPT.join(", ")}) SELECT ?1, ?2, ?3, ?4, ?5, ${KEPT.map((_, place) => `?${place + 6}`).join(", ")}
 					WHERE changes() > 0 AND (SELECT COUNT(*) FROM sponsor_requests WHERE status = 'new' AND site_id = ?2) < ${WAITING}`,
 				)
-				.bind(key, site.id, now, JSON.stringify(agreed), ...KEPT.map((name) => row[name])),
+				.bind(key, site.id, now, JSON.stringify(agreed), its, ...KEPT.map((name) => row[name])),
 			alerting(
 				db,
 				{
-					subject: `${sponsored} wants to sponsor ${site.name}`,
-					text: `${sponsored} asked for “${chosen.name}” on ${site.name}, from ${starts} to ${row.ends}.\n\nNothing runs until you answer it: ${server}/_emdash/admin/plugins/flight/requests`,
+					subject: `${who} wants to sponsor ${site.name}`,
+					text: `${who} asked for “${chosen.name}” on ${site.name}, from ${starts} to ${row.ends}.\n\nNothing runs until you answer it: ${server}/_emdash/admin/plugins/flight/requests`,
 				},
 				now,
 			),
@@ -269,7 +280,8 @@ export async function ask(
 		return kept.meta.changes > 0 ? key : null;
 	} catch (error) {
 		// Pressed twice at the same moment. The other one was kept.
-		if (String(error).includes("UNIQUE") && (await same(key))?.is) return key;
+		const theirs = String(error).includes("UNIQUE") ? await same() : null;
+		if (theirs?.is) return theirs.key;
 		throw error;
 	}
 }
@@ -305,7 +317,7 @@ export async function bookRequest(db: D1Database, id: number, sponsor: number | 
 	if (one.status === "booked") throw new Problem("That request is already booked.");
 	const all = await load(db);
 	// Anyone can type any name, so whose it is is for the operator to say.
-	if (sponsor === null && all.sponsors.some((other) => other.name.toLowerCase() === one.sponsored.toLowerCase()))
+	if (sponsor === null && all.sponsors.some((other) => nameKey(other.name) === nameKey(one.sponsored)))
 		throw new Problem(
 			`There already is a sponsor named ${one.sponsored}. If this is from them, choose them. If not, give the other one a different name first.`,
 		);
@@ -344,8 +356,24 @@ export async function declineRequest(db: D1Database, id: number, words: string, 
 	if (declined.meta.changes === 0) throw new Problem("That request was already answered.");
 }
 
-/** Delete a request and what its sender told. Its link stops working. A booking made from it stays. */
+/** Say no to several at once, without a note. One that was answered since is left alone. */
+export async function declineSeveral(db: D1Database, ids: number[], actor: Actor, now: number): Promise<number> {
+	await ready(db);
+	const answers = await db.batch(
+		ids.flatMap((id) => [
+			db.prepare("UPDATE sponsor_requests SET status = 'declined', answered = ? WHERE id = ? AND status = 'new'").bind(now, id),
+			logged(db, id, "Declined", actor, now, "WHERE changes() > 0"),
+		]),
+	);
+	return answers.filter((one, place) => place % 2 === 0 && one.meta.changes > 0).length;
+}
+
+/** Delete a request and what its sender told. Its link stops working, also where it became the order's. A booking made from it stays. */
 export async function deleteRequest(db: D1Database, id: number, actor: Actor, now: number): Promise<void> {
 	await find(db, id);
-	await db.batch([db.prepare("DELETE FROM sponsor_requests WHERE id = ?").bind(id), logged(db, id, "Deleted", actor, now, "WHERE changes() > 0")]);
+	await db.batch([
+		db.prepare("UPDATE order_links SET key = NULL WHERE key = (SELECT key FROM sponsor_requests WHERE id = ?)").bind(id),
+		db.prepare("DELETE FROM sponsor_requests WHERE id = ?").bind(id),
+		logged(db, id, "Deleted", actor, now, "WHERE changes() > 0"),
+	]);
 }

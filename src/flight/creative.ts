@@ -73,6 +73,9 @@ export function served(ad: Ad, size = ""): Fields {
 	return format === "image" ? { sponsored, title, desc, ctatext, url, img, alt, icon } : { sponsored, desc, ctatext, url };
 }
 
+/** Where a sponsor pays: a web address, and only over https. */
+export const isPayLink = (value: string): boolean => value.startsWith("https://") && isWebAddress(value);
+
 export function isWebAddress(value: string): boolean {
 	if (!/^https?:\/\/[^\s"'<>\\`]+$/i.test(value)) return false;
 	try {

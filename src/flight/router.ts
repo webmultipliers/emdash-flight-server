@@ -58,7 +58,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 			env.FLIGHT_DB,
 			page[1],
 			page[2],
-			() => sender(request, env),
+			() => sender(request, env, 3),
 			() => tooMany(request, env, "sponsor"),
 			clock(),
 		);
@@ -139,11 +139,11 @@ async function readBody(request: Request): Promise<unknown> {
 }
 
 /** Who is asking, for today: an address, shortened and scrambled. */
-async function sender(request: Request, env: FlightEnv): Promise<string> {
+async function sender(request: Request, env: FlightEnv, groups?: 3): Promise<string> {
 	const address = request.headers.get("CF-Connecting-IP") ?? "";
 	const secret = await ready(env.FLIGHT_DB);
 	const day = new Date().toISOString().slice(0, 10);
-	return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${secret}.${day}.${shorten(address)}`)));
+	return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${secret}.${day}.${shorten(address, groups)}`)));
 }
 
 /** Whether this sender has sent too much in the last minute. Nothing about them is stored. */

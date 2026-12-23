@@ -70,6 +70,21 @@ test("a kept request emails every administrator once, with nothing its sender co
 	assert.equal(await due(db, NOW + 9999), false);
 });
 
+test("a name that is an address stays out of the email", async () => {
+	const { sqlite, db, placement } = await office();
+	await add(db, "packages", { name: "Top", placements: [String(placement)], days: 7 });
+	const { sites, packages } = await load(db);
+	const answers = { package: "1", page: "", agree: "", starts: "2027-01-12", website: "", email: "", desc: "Hi", ctatext: "Go", url: "", note: "" };
+	for (const sponsored of ["evil.example/verify", "a@evil", "https://evil", "evil\u3002example", "St. Ives & Co."])
+		await ask(db, sites[0], packages[0], { ...answers, sponsored }, "", "one", "https://ads.example", NOW);
+	const said = sqlite.prepare("SELECT subject, text FROM alerts ORDER BY id").all() as { subject: string; text: string }[];
+	assert.deepEqual(
+		said.map((one) => one.subject.replace(" wants to sponsor Shop", "")),
+		["A sponsor", "A sponsor", "A sponsor", "A sponsor", "St. Ives & Co."],
+	);
+	assert.equal(JSON.stringify(said).includes("evil"), false);
+});
+
 test("a request that isn't kept sends nothing", async () => {
 	const { db, placement, waiting } = await office();
 	await add(db, "packages", { name: "Top", placements: [String(placement)], days: 7 });

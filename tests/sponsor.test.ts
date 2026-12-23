@@ -4,9 +4,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { purge } from "../src/flight/count.ts";
-import { bookRequest, DAILY, declineRequest, deleteRequest, WAITING } from "../src/flight/requests.ts";
+import { bookRequest, DAILY, declineRequest, declineSeveral, deleteRequest, WAITING } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
+import { linksOf, orderAt, setLink } from "../src/flight/links.ts";
 import { forget, load, remove, save, setPaused, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { addDays } from "../src/flight/time.ts";
@@ -239,7 +240,49 @@ test("a name that is taken is never booked under without being chosen", async ()
 	const all = await load(db);
 	assert.equal(all.orders.find((one) => one.id === order)?.sponsor_id, sponsor);
 	assert.equal(all.sponsors.length, 1);
+	for (const [n, sponsored] of ["North\u200Bwind", "Northwind\u200E", "N\u00ADorthwind", "\uFF2Eorthwind", "Northwind\u3164"].entries()) {
+		await link({ sponsored, form: String(n).repeat(32) });
+		await assert.rejects(bookRequest(db, n + 2, null, "", ACTOR, NOW), /already is a sponsor/, JSON.stringify(sponsored));
+	}
 	assert.equal(all.creatives.find((one) => one.id === all.flights.find((flight) => flight.order_id === order)?.creative_id)?.sponsored, "northwind");
+});
+
+test("a private link's key is never the sender's to choose, and can always be turned off", async () => {
+	const { db, order, link, ask } = await selling();
+	const { results } = await linksOf(db, order);
+	const path = await link({ form: results as string });
+	assert.equal(path.includes(results as string), false);
+	const booked = await bookRequest(db, 1, null, "", ACTOR, NOW);
+	assert.ok(path.endsWith((await linksOf(db, booked)).order as string));
+	await setLink(db, booked, "order", false, ACTOR, NOW);
+	assert.equal((await ask(path)).status, 404);
+
+	// One from before 0.12.0 could have a key that is another link's.
+	await link({ form: "b".repeat(32) });
+	await db.prepare("UPDATE sponsor_requests SET key = ? WHERE id = 2").bind(results).run();
+	const other = await linksOf(db, await bookRequest(db, 2, (await load(db)).sponsors[1].id, "", ACTOR, NOW));
+	assert.ok(other.order && other.order !== results);
+	assert.equal((await ask(`/shop/sponsor/${results}`)).status, 404);
+});
+
+test("deleting a booked request turns its private page off at both addresses", async () => {
+	const { db, link } = await selling();
+	const key = (await link()).slice(-32);
+	const order = await bookRequest(db, 1, null, "", ACTOR, NOW);
+	await linksOf(db, order);
+	assert.equal(await orderAt(db, "order", key), order);
+	await deleteRequest(db, 1, ACTOR, NOW);
+	assert.equal(await orderAt(db, "order", key), null);
+	assert.notEqual((await setLink(db, order, "order", true, ACTOR, NOW)).order, key);
+});
+
+test("several requests are declined at once, and an answered one is left alone", async () => {
+	const { db, link } = await selling();
+	for (const form of ["1", "2", "3"]) await link({ form: form.repeat(32) });
+	await bookRequest(db, 2, null, "", ACTOR, NOW);
+	assert.match(JSON.stringify(screen({ view: "requests" }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW)), /Decline several/);
+	assert.equal(await declineSeveral(db, [1, 2, 3], ACTOR, NOW), 2);
+	assert.deepEqual((await load(db)).requests.map((one) => one.status).sort(), ["booked", "declined", "declined"]);
 });
 
 test("a request can be declined, booked after all, and deleted", async () => {

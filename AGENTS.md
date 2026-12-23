@@ -98,7 +98,7 @@ Rules that break things:
 - The MCP tools are named `flight__<name>` at `/_emdash/api/mcp`, and an administrator turns them on under Plugins. EmDash keeps that consent by each tool's name, words, route, input and danger: a change to any of them, even a word of a description, turns every tool off until it is switched off and on again. Say so in the pull request.
 - A tool that can put something live, stop it or delete it is `destructive`, so clients ask first. `book` makes only drafts, so it isn't, and its `booking` name makes it safe to call twice.
 - A new field needs its line in `FIELDS` (`tools.ts`) too. A tool's answer that holds words someone typed carries `UNTRUSTED`.
-- Strangers write requests. One stays out of the sponsors, creatives and orders until the operator books it, always as a draft, and never under an existing sponsor unless the operator chose them. The sponsor pages escape everything as it is written (`esc()`), and work without JavaScript.
+- Strangers write requests. One stays out of the sponsors, creatives and orders until the operator books it, always as a draft, and never under an existing sponsor unless the operator chose them (`nameKey()` compares names). A private link's key is made by the server, never taken from a form. The sponsor pages escape everything as it is written (`esc()`), and work without JavaScript.
 - A private page's address is its only key. The page shows one request and its own order (`loadOrder()`), never a problem, tier, share or another sponsor. The results page can be passed on, so it holds no price and no way to change anything, or to reach the order's page.
 - UTM tags are public. They never hold an order's name, which is for the operator's own lists: only its campaign or number.
 - What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
@@ -108,7 +108,7 @@ Rules that break things:
 - Availability has no rules of its own: it asks `explain()`. It only warns and advises, and never changes what a request is answered. Drafts and paused orders hold their days. The page for sponsors says which days are free, never who has the others.
 - A draft holds its days until `held_until`, and `lapsed()` (`orders.ts`) is the one place that says when it no longer does. It never changes what is served.
 - Flight never touches money. An order has a link to where its sponsor pays, and what the operator recorded. `owing()` (`orders.ts`) says what is owed. None of it stops or starts a flight.
-- A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it.
+- A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.
 - What a sponsor agreed to (`agreed`) is written once, in the words they read. Only removing personal details changes it.
 - Something new that is kept about a person needs its line in `docs/privacy.md` and its place in `forget()` (`store.ts`), and an end.
 - `watch.ts` emails once when something starts and once when it is put right, never each hour.

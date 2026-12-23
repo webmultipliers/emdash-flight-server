@@ -14,7 +14,7 @@ import { dropPayment, payments, recordPayment, renew } from "./billing.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { readAsked, report } from "./report.ts";
-import { bookRequest, declineRequest, deleteRequest } from "./requests.ts";
+import { bookRequest, declineRequest, declineSeveral, deleteRequest } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { PAGES, type Place, screen, type View } from "./screens.ts";
 import { type Guide, guided, guiding, testable } from "./screens/guide.ts";
@@ -116,6 +116,11 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			return { place: { view: "orders", id: Number(which) }, done: "Recorded." };
 		}
 		if (verb === "answer") {
+			if (table === "several") {
+				const ids = Array.isArray(interaction.values.requests) ? interaction.values.requests.map(Number) : [];
+				if (ids.length === 0) throw new Problem("Choose the ones to decline.");
+				return { place: { view: "requests" }, done: `Declined: ${await declineSeveral(db, ids, actor, now)}.` };
+			}
 			const { sponsor, reply = "", held_until: until = "" } = typedText(interaction.values);
 			const request: Place = { view: "requests", id: Number(which) };
 			if (table !== "book") {

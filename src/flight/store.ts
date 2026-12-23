@@ -1,6 +1,6 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
-import { type Ad, DEFAULT_FORMATS, bannerSize, creativeProblems, FORMATS, IMAGE_KEY, isWebAddress, SIZE } from "./creative.ts";
+import { type Ad, DEFAULT_FORMATS, bannerSize, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isWebAddress, SIZE } from "./creative.ts";
 import { type Spent, spentBy, TIERS } from "./engine.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, isPageKey, parts, readPages, writePages } from "./pages.ts";
@@ -601,8 +601,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const { amount, currency } = price(values);
 		const until = holdEnd(values);
 		const pay = text(values, "pay_url");
-		if (pay !== "" && !(isWebAddress(pay) && pay.startsWith("https://")))
-			throw new Problem("The payment link must be a full address that starts with https://.");
+		if (pay !== "" && !isPayLink(pay)) throw new Problem("The payment link must be a full address that starts with https://.");
 		const reference = text(values, "reference");
 		if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as an invoice number, not a link.");
 		return {

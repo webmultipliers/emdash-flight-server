@@ -264,6 +264,9 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sites ADD COLUMN terms TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE sponsor_requests ADD COLUMN agreed TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE sponsor_requests ADD COLUMN answered INTEGER NOT NULL DEFAULT 0",
+		// Which form it was sent with, so one sent twice is kept once. Its key is made here, because the sender can choose what a form holds.
+		"ALTER TABLE sponsor_requests ADD COLUMN form TEXT NOT NULL DEFAULT ''",
+		"CREATE UNIQUE INDEX IF NOT EXISTS sponsor_requests_form ON sponsor_requests (form) WHERE form <> ''",
 	],
 ];
 

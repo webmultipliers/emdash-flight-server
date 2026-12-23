@@ -8,7 +8,7 @@
  * server sent an ad, and people's accounts, which are EmDash's.
  */
 
-import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
+import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
 import { MIGRATIONS, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { type Entry, unzip, zip } from "./zip.ts";
@@ -53,6 +53,8 @@ interface About {
 	schema: number;
 	version: string;
 	made: string;
+	/** The highest number each table has given out. A new record never gets the number of a deleted one, here or after a restore. */
+	highest: Record<string, number>;
 }
 
 /** What EmDash's library says about a picture. */
@@ -75,7 +77,9 @@ To make a new server from it, open Backup in the admin of a server that has noth
 
 async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket, version: string, now: number): AsyncGenerator<Entry> {
 	yield { name: "README.txt", data: new TextEncoder().encode(README) };
-	yield json("flight.json", { format: FORMAT, schema: MIGRATIONS.length, version, made: new Date(now * 1000).toISOString() } satisfies About);
+	const { results: given } = await db.prepare("SELECT name, seq FROM sqlite_sequence").all<{ name: string; seq: number }>();
+	const highest = Object.fromEntries(given.filter(({ name }) => Object.hasOwn(KEPT, name)).map(({ name, seq }) => [name, seq]));
+	yield json("flight.json", { format: FORMAT, schema: MIGRATIONS.length, version, made: new Date(now * 1000).toISOString(), highest } satisfies About);
 	for (const [table, keys] of Object.entries(KEPT)) {
 		let last: Rows[number] | undefined;
 		for (let part = 1; ; part++) {
@@ -169,6 +173,12 @@ export async function restore(
 			tables.push([table, rows]);
 		}
 		pictures = read<Rows>(files, "pictures.json").filter((one) => IMAGE_KEY.test(String(one.storage_key)));
+		if (about.format === FORMAT && about.schema <= MIGRATIONS.length && !Object.values(about.highest).every((one) => Number.isSafeInteger(one) && one >= 0))
+			throw new Problem("That file isn’t a backup, or it was changed.");
+		// The one address in it that a sponsor is sent to.
+		const orders = tables.find(([table]) => table === "orders")?.[1] ?? [];
+		if (orders.some((one) => one.pay_url && !isPayLink(String(one.pay_url))))
+			throw new Problem("A payment link in that file isn’t a web address. It was changed.");
 	} catch (error) {
 		if (error instanceof Problem) throw error;
 		throw new Problem("That file isn’t a backup, or it was changed.");
@@ -183,7 +193,9 @@ export async function restore(
 		if (data) await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[key.split(".").at(-1)?.toLowerCase() ?? ""] } });
 		else missing++;
 	}
-	const known = await inserts(library, "media", pictures, "ON CONFLICT DO NOTHING");
+	// What a picture is follows from its name, not from what the file says.
+	const kinds = pictures.map((one) => ({ ...one, mime_type: IMAGE_TYPES[String(one.storage_key).split(".").at(-1)?.toLowerCase() ?? ""] }));
+	const known = await inserts(library, "media", kinds, "ON CONFLICT DO NOTHING");
 	if (known.length > 0) await library.batch(known);
 
 	const steps = [
@@ -195,8 +207,17 @@ export async function restore(
 			.bind(String(now)),
 		// Sites and sponsors before what belongs to them.
 		...(await Promise.all([...tables].reverse().map(([table, rows]) => inserts(db, table, rows)))).flat(),
-		// A deleted order's number can be given out again here, so nothing may still wait for it.
+		// Numbers go on from where they were. One given out again would join a new record to what is left of a deleted one, such as its private link.
+		...Object.entries(about.highest)
+			.filter(([table]) => Object.hasOwn(KEPT, table))
+			.flatMap(([table, highest]) => [
+				db.prepare("UPDATE sqlite_sequence SET seq = MAX(seq, ?) WHERE name = ?").bind(highest, table),
+				db
+					.prepare("INSERT INTO sqlite_sequence (name, seq) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = ?1)")
+					.bind(table, highest),
+			]),
 		...["order_links", "bookings"].map((table) => db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`)),
+		db.prepare("UPDATE sponsor_requests SET order_id = NULL WHERE order_id NOT IN (SELECT id FROM orders)"),
 		// So that a server restored from an empty backup isn't restored again over something.
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, 'Backup', 'screen', 'server', 0, ?)")

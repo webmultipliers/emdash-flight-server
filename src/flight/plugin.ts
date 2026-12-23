@@ -501,7 +501,10 @@ export function createPlugin() {
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today), sites) : undefined;
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
-					const emails = view === "requests" || view === "letters" ? { on: ctx.email !== undefined, error: await alertError(db) } : undefined;
+					const emails =
+						view === "requests" || view === "letters" || (view === "overview" && !person.job)
+							? { on: ctx.email !== undefined, error: await alertError(db) }
+							: undefined;
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const said = one?.view === "creatives" ? await answersOn(db, one.id) : undefined;
 					const newer = view === "overview" && !person.job ? await newerVersion(db) : undefined;

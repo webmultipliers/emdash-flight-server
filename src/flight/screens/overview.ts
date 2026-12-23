@@ -3,6 +3,7 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { leftOut } from "../report.ts";
+import type { Details } from "../screens.ts";
 import { LATELY, type Lately, type Records, RUNNING } from "../store.ts";
 import { AUTOMATIC, isNewer, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
@@ -66,6 +67,7 @@ export function overview(
 	seen: Guide,
 	given: Record<string, string>,
 	did: Map<number, Lately> = new Map(),
+	emails?: Details["emails"],
 ): Block[] {
 	const heading: Block = { type: "header", text: "Overview" };
 	const first = guiding(all) ? guide(all, stood, server, seen, given) : arrived(all);
@@ -96,6 +98,16 @@ export function overview(
 	return [
 		heading,
 		...first,
+		...(emails?.error
+			? [
+					{
+						type: "banner",
+						variant: "alert",
+						title: "Emails to you don’t arrive",
+						description: `So nobody is told when an ad stops or a website goes quiet. Flight tries each one again for two days. The mail service said: ${emails.error}`,
+					} as Block,
+				]
+			: []),
 		...(waiting > 0
 			? [
 					{
@@ -125,6 +137,14 @@ export function overview(
 				{ label: "Clicks", value: sums.clicks },
 			],
 		},
+		...(emails && !emails.on
+			? [
+					{
+						type: "context",
+						text: "Emails are off, so only this screen says when an ad stops, a website goes quiet or an order ends soon. The README says how to turn them on.",
+					} as Block,
+				]
+			: []),
 		...(over
 			? [
 					{

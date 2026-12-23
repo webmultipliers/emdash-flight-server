@@ -168,6 +168,17 @@ test("a preview link is made only for a page on one of the sites, and can be tur
 	assert.equal((await everything(db)).creatives[0].preview_ends, 0);
 });
 
+test("the Overview says when emails to the administrators are off or don't arrive", async () => {
+	const { visit, sqlite } = await admin();
+	const says = async () => JSON.stringify((await visit("/overview")).blocks);
+	assert.match(await says(), /Emails are off, so only this screen says when an ad stops/);
+	assert.doesNotMatch(await says(), /don’t arrive/);
+	sqlite.exec("INSERT INTO alerts (at, next, subject, text, error) VALUES (1, 1, 'An ad stopped', '', 'Sender not allowed')");
+	assert.match(await says(), /Emails to you don’t arrive.*Sender not allowed/);
+	sqlite.exec("DELETE FROM flights");
+	assert.doesNotMatch(await says(), /Emails are off/, "nothing is booked, so nothing can stop");
+});
+
 test("each row's button names its record", async () => {
 	const { visit, db, creative } = await admin();
 	await save(db, "creatives", creative, { name: "A very long name for a leaderboard" }, { name: "ada", via: "screen" }, 1);

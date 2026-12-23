@@ -125,6 +125,8 @@ export interface Sponsor {
 	contact: string;
 	/** The operator's own notes. */
 	notes: string;
+	/** What they sell, comma-separated, in small letters. Two who share one never show on a page together. */
+	categories: string;
 }
 
 /** Someone at a sponsor. */
@@ -641,7 +643,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const website = text(values, "website");
 		if (website !== "" && !isWebAddress(website)) throw new Problem("The website isn’t a full web address, such as https://example.com/.");
 		const [contact, notes] = ["contact", "notes"].map((one) => text(values, one).replace(/\r\n?/g, "\n"));
-		return { name, website, contact, notes };
+		return { name, website, contact, notes, categories: categories(values) };
 	},
 	creatives(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
@@ -755,6 +757,15 @@ function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices
 		weekdays: weekdays.length === 7 ? "" : weekdays.join(","),
 		hours,
 	};
+}
+
+/** What a sponsor sells, written the same way each time, so that two can be compared. */
+function categories(values: Values): string {
+	const said = text(values, "categories").normalize("NFKC").toLowerCase().split(/[,\n]/);
+	const found = [...new Set(said.map((one) => one.replace(/\s+/g, " ").trim()).filter(Boolean))].sort();
+	if (found.length > 10 || found.some((one) => one.length > 40))
+		throw new Problem("A sponsor has up to 10 categories, each of up to 40 characters, with commas between them.");
+	return found.join(",");
 }
 
 const LABELS: Record<string, string> = {

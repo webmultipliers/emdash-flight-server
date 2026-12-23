@@ -10,7 +10,7 @@
  */
 
 import { split, type Turn } from "./ads.ts";
-import { parts, ruledOut, type Rules, type Visit, WEEKDAYS } from "./pages.ts";
+import { type Neighbor, parts, ruledOut, type Rules, type Visit, WEEKDAYS } from "./pages.ts";
 import { addDays, weekday } from "./time.ts";
 
 /** Exclusive is Paid with all of the voice, as it was sold before voices had a number. */
@@ -61,6 +61,8 @@ export interface Contender extends Turn {
 export interface Candidate {
 	id: number;
 	order: number;
+	/** Whose it is, when what else the page shows matters. */
+	owner?: Neighbor;
 	creative: number;
 	/** Its ads, when it has several that take turns. The request picks one after it picks the flight. */
 	ads?: Contender[];
@@ -81,15 +83,34 @@ export interface Candidate {
 }
 
 export type Reason =
-	"invalid" | "not-started" | "ended" | "goal" | "pace" | "except" | "page" | "device" | "hours" | "size" | "full" | "house" | "smaller" | "shown" | "in";
+	| "invalid"
+	| "not-started"
+	| "ended"
+	| "goal"
+	| "pace"
+	| "except"
+	| "page"
+	| "device"
+	| "hours"
+	| "size"
+	| "rival"
+	| "full"
+	| "house"
+	| "smaller"
+	| "shown"
+	| "in";
 
 /** Why a flight is out before the split, or null when it may run today for this visit. */
 export function outBy(flight: Candidate, today: string, visit: Visit): Reason | null {
 	if (!TIERS.includes(flight.tier) || flight.share <= 0 || flight.problems.length > 0) return "invalid";
 	if (flight.starts > today) return "not-started";
 	if (flight.ends !== "" && flight.ends < today) return "ended";
-	return flight.spent ?? ruledOut(flight.rules, visit);
+	return flight.spent ?? ruledOut(flight.rules, visit) ?? (visit.beside?.some((one) => compete(one, flight.owner)) ? "rival" : null);
 }
+
+/** Whether two sponsors have a category in common, so that they are never on one page. */
+export const compete = (one: Neighbor, other?: Neighbor): boolean =>
+	other !== undefined && one.sponsor !== other.sponsor && one.categories.some((each) => other.categories.includes(each));
 
 /** The ads of a flight, whether it has one or several. */
 const contenders = (flight: Candidate): Contender[] => flight.ads ?? [{ creative: flight.creative, turns: 1, size: flight.rules.size, problems: [] }];
@@ -180,6 +201,19 @@ export function explain(all: Candidate[], today: string, visit: Visit, shown: nu
 	for (const flight of rest) chances.set(flight.id, ((100 - voices) / 100) * (flight.share / shares));
 	for (const id of chances.keys()) reasons.set(id, "in");
 	return { reasons, chances };
+}
+
+/**
+ * The order in which a page's placements choose, by their place in the list.
+ * What shows in one keeps competitors out of the next, so the one where someone
+ * was sold the largest share of voice goes first. Alike, they go as they came.
+ */
+export function inOrder(placements: { flights: Candidate[]; visit: Visit }[], today: string): number[] {
+	const most = placements.map(({ flights, visit }) => {
+		const { reasons } = explain(flights, today, visit);
+		return Math.max(0, ...flights.filter((one) => reasons.get(one.id) === "in").map(voiceOf));
+	});
+	return placements.map((_, index) => index).sort((a, b) => most[b] - most[a] || a - b);
 }
 
 /** The ad a flight shows, once it was drawn: each as often as its turns say. */

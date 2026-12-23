@@ -7,9 +7,9 @@
 
 import { adsOf, EACH_AD } from "./ads.ts";
 import { type Ad, bannerSize, creativeProblems, type Fields, served } from "./creative.ts";
-import { adOf, type Candidate, type Delivery, draw, explain, outBy, pick, spentBy, withAd } from "./engine.ts";
+import { adOf, type Candidate, type Delivery, draw, explain, inOrder, outBy, pick, spentBy, withAd } from "./engine.ts";
 import { kindFits } from "./orders.ts";
-import { DEVICES, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
+import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
@@ -69,6 +69,7 @@ export function read(body: unknown): Question | null {
 interface FlightRow extends Ad, Delivery {
 	id: number;
 	order: number;
+	sponsor: number;
 	campaign: string;
 	tags: number;
 	placement: number;
@@ -106,7 +107,7 @@ const AD = ["format", "sponsored", "title", "desc", "ctatext", "url", "img", "im
  * looked for where a flight has none.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, o.id AS "order", o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.weekdays, f.hours, f.goal,
+	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.weekdays, f.hours, f.goal,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id) ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
@@ -141,13 +142,20 @@ function contender(row: FlightRow, turns: number) {
 	};
 }
 
+/** What each sponsor with a category sells. It reads an index that has only those, so it costs nothing where there are none. */
+export const CATEGORIES = "SELECT id, categories FROM sponsors WHERE categories <> ''";
+type Sells = Map<number, string[]>;
+const sellsOf = (rows: unknown[]): Sells => new Map((rows as { id: number; categories: string }[]).map((one) => [one.id, parts(one.categories)]));
+const neighbor = (sponsor: number, sells: Sells): Neighbor => ({ sponsor, categories: sells.get(sponsor) ?? [] });
+
 /** The flights as the rules see them on a day. */
-function candidates(rows: FlightRow[], today: string) {
+function candidates(rows: FlightRow[], today: string, sells: Sells) {
 	return rows.map((flight) => {
 		const others = flight.others === null ? [] : (JSON.parse(flight.others) as Partial<FlightRow>[]);
 		const its = [flight, ...others.map((ad) => ({ ...flight, ...ad }))];
 		return {
 			...flight,
+			owner: neighbor(flight.sponsor, sells),
 			ads: adsOf({ ...flight, creative_id: flight.creative }).flatMap(({ creative, turns }) => {
 				const row = its.find((ad) => ad.creative === creative);
 				return row ? [contender(row, turns)] : [];
@@ -168,8 +176,8 @@ function candidates(rows: FlightRow[], today: string) {
 
 /** The flights that one placement's request is matched against, with the ended ones, to say so. */
 export async function booked(db: D1Database, site: string, placement: string, today: string) {
-	const { results } = await db.prepare(FLIGHTS(1)).bind("", site, placement).all<FlightRow>();
-	return candidates(results, today);
+	const [flights, sponsors] = await db.batch([db.prepare(FLIGHTS(1)).bind("", site, placement), db.prepare(CATEGORIES)]);
+	return candidates(flights.results as FlightRow[], today, sellsOf(sponsors.results));
 }
 
 /** Work that may finish after the answer is sent. */
@@ -190,8 +198,11 @@ export async function decide(
 	if (!asked) return null;
 	const secret = await ready(db);
 
+	// What the page shows is proven by its tokens: a made-up one is ignored.
+	const there = (await Promise.all(asked.shown.map((token) => open(token, secret)))).filter((one): one is Showing => one !== null);
+	const shown = there.map((one) => one.creative);
 	const names = [...new Set(asked.placements.map((one) => one.id))];
-	const [sites, flights, placements] = await db.batch([
+	const [sites, flights, placements, sponsors, owners] = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(asked.site),
 		// The site's time zone isn't known yet. Yesterday in UTC is never later than today anywhere.
 		db.prepare(FLIGHTS(names.length)).bind(dayIn(now - 86400, "UTC"), asked.site, ...names),
@@ -200,6 +211,17 @@ export async function decide(
 				`SELECT id, key FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) AND key IN (${names.map(() => "?").join(", ")})`,
 			)
 			.bind(asked.site, ...names),
+		// Only a page with more than one ad can show competitors.
+		...(asked.placements.length + there.length > 1 ? [db.prepare(CATEGORIES)] : []),
+		...(there.length > 0
+			? [
+					db
+						.prepare(
+							"SELECT DISTINCT sponsor_id AS id FROM creatives WHERE id IN (SELECT value FROM json_each(?)) AND sponsor_id IN (SELECT id FROM sponsors WHERE categories <> '')",
+						)
+						.bind(JSON.stringify(shown)),
+				]
+			: []),
 	]);
 	const row = (sites.results as SiteRow[])[0];
 	const site = row && toSite(row);
@@ -207,9 +229,11 @@ export async function decide(
 
 	const today = dayIn(now, site.time_zone);
 	const hour = weekHourIn(now, site.time_zone);
-	const rows = candidates(flights.results as FlightRow[], today);
+	const sells = sellsOf(sponsors?.results ?? []);
+	const rows = candidates(flights.results as FlightRow[], today, sells);
+	const beside = ((owners?.results ?? []) as { id: number }[]).map((one) => neighbor(one.id, sells));
 	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
-	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, sizes: one.sizes, hour });
+	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, sizes: one.sizes, hour, beside });
 	let again = ASK_AGAIN;
 	// A message whose last day is today, or whose hours end, is asked about again as they do.
 	const until = (flight: Candidate) => {
@@ -217,8 +241,6 @@ export async function decide(
 		if (flight.ends === today) again = Math.min(again, leftToday(now, site.time_zone) + 1);
 	};
 
-	// What the page shows is proven by its tokens: a made-up one is ignored.
-	const shown = (await Promise.all(asked.shown.map((token) => open(token, secret)))).filter((one): one is Showing => one !== null).map((one) => one.creative);
 	const answers: Answer[] = [];
 
 	// What stays comes first, so the rest is chosen around it.
@@ -231,12 +253,21 @@ export async function decide(
 		if (flight && ad && (!out || out === "pace")) {
 			answers[index] = { keep: true };
 			shown.push(ad.creative);
+			beside.push(flight.owner);
 			until(flight);
 		}
 	}
 
-	for (const [index, one] of asked.placements.entries()) {
-		if (answers[index]) continue;
+	const left = [...asked.placements.keys()].filter((index) => !answers[index]);
+	const order =
+		sells.size > 0
+			? inOrder(
+					left.map((index) => ({ flights: inPlacement(asked.placements[index].id), visit: visit(asked.placements[index]) })),
+					today,
+				).map((at) => left[at])
+			: left;
+	for (const index of order) {
+		const one = asked.placements[index];
 		const here = inPlacement(one.id);
 		const drawn = pick(explain(here, today, visit(one), shown).chances, random);
 		const winner = here.find((flight) => flight.id === drawn);
@@ -247,6 +278,7 @@ export async function decide(
 		const creative = adOf(winner, visit(one), shown, random);
 		const { row, size } = winner.ads.find((ad) => ad.creative === creative) ?? winner.ads[0];
 		shown.push(creative);
+		beside.push(winner.owner);
 		until(winner);
 		answers[index] = {
 			keep: false,

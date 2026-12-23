@@ -340,6 +340,11 @@ export const MIGRATIONS: string[][] = [
 		...["title", "alt", "img"].map((name) => `ALTER TABLE sponsor_requests ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`),
 		...["img_width", "img_height"].map((name) => `ALTER TABLE sponsor_requests ADD COLUMN ${name} INTEGER NOT NULL DEFAULT 0`),
 	],
+	// 0.19.0: what a sponsor sells, so that competitors don't share a page. Decisions read only the index.
+	[
+		"ALTER TABLE sponsors ADD COLUMN categories TEXT NOT NULL DEFAULT ''",
+		"CREATE INDEX IF NOT EXISTS sponsors_categories ON sponsors (id, categories) WHERE categories <> ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

@@ -17,6 +17,8 @@ export interface Tested {
 	targeting: string;
 	device: string;
 	width: number;
+	/** The sponsor whose ad another placement of the page shows, or 0. */
+	beside: number;
 	/** What the script would send. */
 	sent: { keys: string[]; sizes: string[] };
 	flights: {
@@ -43,7 +45,9 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const keys = [...keysAt(site.pages, page), ...readKeys(targeting.split(/[\s,]+/))];
 	const sizes = parts(placement.formats).includes("banner") ? parts(placement.sizes).filter((size) => Number.parseInt(size, 10) <= width) : [];
 	const today = dayIn(now, site.time_zone);
-	const visit = { keys, device, sizes, hour: weekHourIn(now, site.time_zone) };
+	const other = all.sponsors.find((one) => one.id === Number(values.beside));
+	const beside = other ? [{ sponsor: other.id, categories: parts(other.categories) }] : [];
+	const visit = { keys, device, sizes, hour: weekHourIn(now, site.time_zone), beside };
 	const candidates = await booked(db, site.key, placement.key, today);
 	const { reasons, chances } = explain(candidates, today, visit);
 	return {
@@ -52,6 +56,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 		targeting,
 		device: device in DEVICES ? device : "phone",
 		width,
+		beside: other?.id ?? 0,
 		sent: { keys, sizes },
 		flights: all.flights
 			.filter((one) => one.placement_id === placement.id)

@@ -140,6 +140,15 @@ export interface Visit {
 	sizes: string[];
 	/** The hour of the week at the site, from 0, midnight on Monday. */
 	hour?: number;
+	/** Whose ads the page shows already, in its other placements. */
+	beside?: Neighbor[];
+}
+
+/** A sponsor with an ad on the page. */
+export interface Neighbor {
+	sponsor: number;
+	/** What they sell, such as hosting. Two who share one compete. */
+	categories: string[];
 }
 
 /** A stored list. */

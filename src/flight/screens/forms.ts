@@ -63,7 +63,8 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 	};
 
 	switch (view) {
-		case "sponsors":
+		case "sponsors": {
+			const known = [...new Set(all.sponsors.flatMap((one) => parts(one.categories)))].sort();
 			return [
 				input("name", "Name"),
 				input("website", "Website", { placeholder: "https://" }),
@@ -71,8 +72,14 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					multiline: true,
 					placeholder: "ada@example.com Ada, marketing",
 				}),
+				input(
+					"categories",
+					`What they sell, with commas between (optional). Two sponsors with one in common never show on a page together${known.length > 0 ? `. So far: ${known.slice(0, 20).join(", ")}` : ""}`,
+					{ placeholder: "web hosting, email", or: "" },
+				),
 				input("notes", "Notes, for you only", { multiline: true }),
 			];
+		}
 		case "creatives": {
 			const image = { field: "format", eq: "image" };
 			const pictured = { field: "format", neq: "text" };

@@ -10,7 +10,7 @@
  * be paid isn't sold again. A draft can have a last day for that (held_until).
  */
 
-import { type Candidate, explain, voiceOf } from "./engine.ts";
+import { type Candidate, compete, explain, voiceOf } from "./engine.ts";
 import { lapsed, shared } from "./orders.ts";
 import { DEVICES, isAddress, keysAt, opens, parts, type Times, type Visit, WEEK } from "./pages.ts";
 import type { Records } from "./store.ts";
@@ -250,6 +250,35 @@ export function clashes(flight: number, all: Records, today: string): Taken[] {
 	const one = held(all, "").find((each) => each.flight === flight);
 	if (!one) return [];
 	return within(taken(one, held(all, today)), { starts: one.starts > today ? one.starts : today, ends: one.ends });
+}
+
+/** A competitor who was sold a share of voice in another placement of the same site, on the same days and perhaps the same pages. */
+export interface Rival extends Span {
+	sponsor: number;
+	placement: number;
+}
+
+/**
+ * The competitors a flight with a share of voice can meet. On a page with both,
+ * one of them steps aside, and gets less than it was sold.
+ */
+export function rivals(flight: number, all: Records, today: string): Rival[] {
+	const one = held(all, "").find((each) => each.flight === flight);
+	if (!one || voiceOf(one) === 0) return [];
+	const site = (placement: number) => all.placements.find((each) => each.id === placement)?.site_id;
+	const owner = (sponsor: number) => ({ sponsor, categories: parts(all.sponsors.find((each) => each.id === sponsor)?.categories ?? "") });
+	const its = owner(one.sponsor);
+	const near = held(all, today).filter(
+		(other) =>
+			other.placement !== one.placement &&
+			voiceOf(other) > 0 &&
+			site(other.placement) === site(one.placement) &&
+			compete(owner(other.sponsor), its) &&
+			(one.pages.length === 0 || other.pages.length === 0 || one.pages.some((key) => other.pages.includes(key))),
+	);
+	return within(near, { starts: one.starts > today ? one.starts : today, ends: one.ends }).map(({ sponsor, placement, starts, ends }) => ({
+		...{ sponsor, placement, starts, ends },
+	}));
 }
 
 /** What a placement has sold on some days, in percent, on the page where most of it is. */

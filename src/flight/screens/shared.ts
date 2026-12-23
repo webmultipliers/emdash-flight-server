@@ -2,7 +2,7 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
-import { clashes, FOREVER, type Taken } from "../availability.ts";
+import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
 import { voiceOf } from "../engine.ts";
 import { fromUnits, KINDS } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
@@ -100,7 +100,33 @@ export function clash(flight: Flight, all: Records, now: number): string {
 /** Bookings that are in each other's way, on the screen of any of them. It is a warning: they all run. */
 export function doubled(flights: Flight[], all: Records, now: number): Block[] {
 	const said = [...new Set(flights.map((one) => clash(one, all, now)).filter(Boolean))];
-	return said.length > 0 ? [{ type: "banner", variant: "alert", title: "Sold more than there is", description: said.join(" ") }] : [];
+	const name = named(all);
+	const met = [
+		...new Set(
+			flights.flatMap((flight) => {
+				const placement = all.placements.find((one) => one.id === flight.placement_id);
+				return placement
+					? rivals(flight.id, all, today(placement, all, now)).map(
+							(one) =>
+								`${name.sponsor(one.sponsor)} in ${name.placement(all.placements.find((each) => each.id === one.placement) as Placement)}, ${until(one)}`,
+						)
+					: [];
+			}),
+		),
+	];
+	return [
+		...(said.length > 0 ? [{ type: "banner", variant: "alert", title: "Sold more than there is", description: said.join(" ") } as Block] : []),
+		...(met.length > 0
+			? [
+					{
+						type: "banner",
+						variant: "alert",
+						title: "A competitor has the same days",
+						description: `${met.slice(0, 3).join("; ")}${met.length > 3 ? "; and more" : ""}. On a page with both placements only one of the two shows, so one gets less than it was sold.`,
+					} as Block,
+				]
+			: []),
+	];
 }
 
 /** A list. Opening a record comes first, so it is in reach on a phone. */

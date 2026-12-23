@@ -11,7 +11,7 @@
 
 import { z } from "zod";
 
-import { clashes, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
+import { clashes, rivals, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { MOST_TURNS } from "./ads.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
@@ -117,6 +117,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		website: "",
 		contact: "who to write to, one on a line: an email address, then who it is; the first is the main one",
 		notes: "for the operator only",
+		categories: "what they sell, with commas between, such as web hosting, email; two sponsors with one in common never show on a page together",
 	},
 	creatives: {
 		sponsor_id: "",
@@ -223,6 +224,12 @@ function told(table: Table, id: number, all: Records, now: number) {
 	const order = all.orders.find((one) => one.id === flight.order_id);
 	const day = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
 	const doubled = clashes(id, all, day);
+	const competitors = rivals(id, all, day).map(({ sponsor, placement: where, starts, ends }) => ({
+		sponsor: all.sponsors.find((one) => one.id === sponsor)?.name,
+		placement: all.placements.find((one) => one.id === where)?.name,
+		starts,
+		ends: ends === FOREVER ? "" : ends,
+	}));
 	return {
 		kind: table,
 		id,
@@ -232,6 +239,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 		state,
 		problems,
 		booked_over: doubled.length > 0 ? spans(doubled, all) : undefined,
+		competitors_then: competitors.length > 0 ? competitors : undefined,
 		served: flight.served,
 		seen: flight.seen,
 		clicks: flight.clicks,
@@ -373,6 +381,7 @@ export const TOOLS: Record<string, Tool> = {
 			targeting: z.string().default("").describe("What the page sets, such as topic:cooking, separated by spaces"),
 			device: z.enum(Object.keys(DEVICES) as [string, ...string[]]).default("desktop"),
 			width: z.number().int().min(0).default(1200).describe("The slot's width in pixels, for banners"),
+			beside: z.number().int().min(0).default(0).describe("The ID of a sponsor whose ad another placement of the page shows, to see who steps aside for them"),
 		}),
 		destructive: false,
 		async run({ db, now }, { placement_id: placement, ...asked }) {
@@ -382,7 +391,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				reasons:
-					"in: it can show, by its chance. page, except, device, hours, size: its rules. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+					"in: it can show, by its chance. page, except, device, hours, size: its rules. rival: a competitor's ad is on the page. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
 				sent: tested?.sent,
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
 			};

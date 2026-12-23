@@ -113,7 +113,7 @@ pnpm proof       # against a running dev server: exact counts, a pause, timing
 
 ## Deploying changes
 
-Connected to GitHub, Cloudflare builds and deploys each merge to your default branch, with `npx cf build` and `npx cf deploy --prebuilt`. Other branches get a build without a database: it shows that a branch builds, and can't be opened. More is in [AGENTS.md](AGENTS.md).
+Connected to GitHub, Cloudflare builds and deploys each merge to your default branch, with `npx cf build` and `npx cf deploy --prebuilt --force`. Check that the deploy command in the Worker's Settings, Build has `--force`: without it, Cloudflare refuses the next deploy after any change in its dashboard, such as adding `SETUP_CODE`. Your databases, storage and secrets stay as they are. Other settings changed in the dashboard go back to what `cloudflare.config.ts` says. Other branches get a build without a database: it shows that a branch builds, and can't be opened. More is in [AGENTS.md](AGENTS.md).
 
 ## Getting later versions
 

@@ -2,6 +2,22 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.26.0
+
+- **Bring your records from another ad server.** Under **Backup**, choose a file from the FreeWP Flight plugin for WordPress, or a copy of Revive Adserver's database. You see every sponsor, ad, order and flight it would become, and what can't come and why, before anything is imported. [docs/importing.md](docs/importing.md) shows how to get the file.
+- Nothing goes live by an import. Orders that were running come as drafts, and a flight that had a limit this server doesn't have comes turned off. No sponsor is emailed about an ad that came that way.
+- **Undo this import** takes all of it back, until an ad of it was counted or something else uses one of its records.
+- What the old server counted stays there, so keep its last reports.
+- An ad costs what it did.
+
+## 0.25.0
+
+- **Connect a spreadsheet, a CRM or your bookkeeping.** The new **Connections** screen, for administrators, has two ways. A tool can get a message when a request arrives or an order changes, or read your results, orders, payments and requests at an address of its own. Neither can change anything. [docs/connections.md](docs/connections.md) shows how, with Google Sheets and Zapier.
+- Messages are signed, so a tool can check that they are yours. One that can't be reached is told later, in order, for about two days. Then you get an email.
+- Contact details stay out of both until you turn them on for a connection. [docs/privacy.md](docs/privacy.md) says what to add to your privacy policy then.
+- Connections aren't in a backup, because their keys are secrets. A new server needs them set up again.
+- An ad costs what it did. Without a connection, the server reads one table more each minute, which is empty.
+
 ## 0.24.0
 
 - **Let someone sell without giving them the server.** The new **People** screen gives each person who signs in one of three jobs: read only, sell and book, or sell, book and manage placements. Each is for every site or for the ones you choose. Sites, the script, backups, Claude's access and People stay with administrators.

@@ -113,16 +113,13 @@ function newId(now: number): string {
 	return time + Array.from(crypto.getRandomValues(new Uint8Array(16)), (byte) => digits[byte % 32]).join("");
 }
 
-/** Copy a request's picture to the media library, and return its key there. Null when it is gone. */
-export async function toLibrary(
+/** Put a picture in the media library, and return its key there. */
+export async function addToLibrary(
 	{ library, bucket }: Shelf,
-	{ id, img, img_width: width, img_height: height, alt }: { id: number; img: string; img_width: number; img_height: number; alt: string },
+	{ data, type, width, height }: Omit<Picture, "data"> & { data: ArrayBuffer | Uint8Array },
+	{ name, alt }: { name: string; alt: string },
 	now: number,
-): Promise<string | null> {
-	const type = ASKED_KEY.exec(img)?.[2];
-	const file = type ? await bucket.get(img) : null;
-	if (!type || !file) return null;
-	const data = await file.arrayBuffer();
+): Promise<string> {
 	const key = `${newId(now)}.${type}`;
 	await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[type] } });
 	try {
@@ -130,13 +127,25 @@ export async function toLibrary(
 			.prepare(
 				"INSERT INTO media (id, filename, mime_type, size, width, height, alt, storage_key, created_at, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'ready')",
 			)
-			.bind(newId(now), `request-${id}.${type}`, IMAGE_TYPES[type], data.byteLength, width, height, alt, key, new Date(now * 1000).toISOString())
+			.bind(newId(now), `${name}.${type}`, IMAGE_TYPES[type], data.byteLength, width, height, alt, key, new Date(now * 1000).toISOString())
 			.run();
 	} catch (error) {
 		await bucket.delete(key);
 		throw error;
 	}
 	return key;
+}
+
+/** Copy a request's picture to the media library, and return its key there. Null when it is gone. */
+export async function toLibrary(
+	shelf: Shelf,
+	{ id, img, img_width: width, img_height: height, alt }: { id: number; img: string; img_width: number; img_height: number; alt: string },
+	now: number,
+): Promise<string | null> {
+	const type = ASKED_KEY.exec(img)?.[2] as Picture["type"] | undefined;
+	const file = type ? await shelf.bucket.get(img) : null;
+	if (!type || !file) return null;
+	return addToLibrary(shelf, { data: await file.arrayBuffer(), type, width, height }, { name: `request-${id}`, alt }, now);
 }
 
 /** Take back a picture that was put in the library for a booking that wasn't made. */

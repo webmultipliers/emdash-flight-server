@@ -40,10 +40,11 @@ export const KEPT: Record<string, string[]> = {
 	placements: ["id"],
 	sponsors: ["id"],
 	sites: ["id"],
+	imports: ["id"],
 };
 
 /** What a backup doesn't need: secrets, what goes within days, and what is worked out again. */
-export const LEFT_OUT = ["meta", "used_tokens", "link_visits", "request_senders", "alerts", "watched", "picks", "pulse", "staff"];
+export const LEFT_OUT = ["meta", "used_tokens", "link_visits", "request_senders", "alerts", "watched", "picks", "pulse", "staff", "connections"];
 
 /** The rows in one file of a backup. */
 const ROWS = 5000;
@@ -146,7 +147,8 @@ function pieces(rows: Rows): string[] {
 	return found.filter((one) => one.length > 0).map((one) => `[${one.join(",")}]`);
 }
 
-async function inserts(db: D1Database, table: string, rows: Rows, conflict = ""): Promise<D1PreparedStatement[]> {
+/** Statements that write rows, each with as many as it can carry. */
+export async function inserts(db: D1Database, table: string, rows: Rows, conflict = ""): Promise<D1PreparedStatement[]> {
 	if (rows.length === 0) return [];
 	const { results } = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
 	// A file from an earlier version has fewer columns, and the rest get what a migration gives them.

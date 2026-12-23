@@ -2,8 +2,10 @@ import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
 import { due, sendAlerts } from "./flight/alerts.ts";
 import { settle } from "./flight/clicks.ts";
+import { deliver } from "./flight/connections.ts";
 import { purge } from "./flight/count.ts";
 import { tidyPictures } from "./flight/pictures.ts";
+import { tidyImports } from "./flight/import.ts";
 import { correspond, letterDue, sendLetters } from "./flight/letters.ts";
 import { handleFlight, type FlightEnv } from "./flight/router.ts";
 import { checkForUpdate, noteVersion } from "./flight/updates.ts";
@@ -44,6 +46,9 @@ export default class extends EmDashWorker {
 				tidyPictures(db, bucket, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Pictures weren't tidied:", error)),
 			);
 			this.ctx.waitUntil(
+				tidyImports(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Old files weren't forgotten:", error)),
+			);
+			this.ctx.waitUntil(
 				summarize(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The weekly summary failed:", error)),
 			);
 			this.ctx.waitUntil(watch(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The hourly check failed:", error)));
@@ -57,6 +62,7 @@ export default class extends EmDashWorker {
 		if (time.getUTCHours() === 9 && time.getUTCMinutes() === 30) {
 			this.ctx.waitUntil(checkForUpdate(db).catch((error) => console.warn("Couldn't look for a newer version.", error)));
 		}
+		this.ctx.waitUntil(deliver(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Other tools weren't told:", error)));
 		this.ctx.waitUntil(this.alert(Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Alerts failed:", error)));
 		return super.scheduled(controller);
 	}

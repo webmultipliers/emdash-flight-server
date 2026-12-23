@@ -360,6 +360,7 @@ test("every list, form and record can be drawn", async () => {
 			view === "reports" ||
 			view === "test" ||
 			view === "claude" ||
+			view === "connections" ||
 			view === "staff";
 		const records = only ? [] : all[view].map((one) => one.id);
 		for (const id of [undefined, "new" as const, ...records]) {

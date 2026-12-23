@@ -2,8 +2,10 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
+import type { Importing } from "../import.ts";
 import type { Records } from "../store.ts";
 import { AUTOMATIC, momentBefore, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
+import { bringing, waiting } from "./import.ts";
 
 /** Where the middleware answers. */
 export const EXPORT = "/_emdash/admin/flight-backup.zip";
@@ -93,8 +95,9 @@ function signing(): Block[] {
 	];
 }
 
-export function backups(all: Records, server: string, ran: Ran[] = []): Block[] {
+export function backups(all: Records, server: string, ran: Ran[] = [], imports: Importing = { finished: [] }): Block[] {
 	return [
+		...waiting(imports),
 		{ type: "header", text: "Backup" },
 		{
 			type: "section",
@@ -125,6 +128,7 @@ export function backups(all: Records, server: string, ran: Ran[] = []): Block[] 
 						text: "Only a server with nothing in it can be made from a backup, so it never writes over anything. Set up a new one, open this page there and choose the file.",
 					} as Block,
 				]),
+		...bringing(imports, server),
 		...updates(ran),
 		...signing(),
 	];

@@ -8,12 +8,15 @@ import { alertError } from "./alerts.ts";
 import { answerChange, answersOn } from "./approvals.ts";
 import { check } from "./check.ts";
 import { clickDays, clicksSoFar } from "./clicks.ts";
+import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } from "./import.ts";
+import { connectionsOf, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "./connections.ts";
 import { adsOf, writeMore } from "./ads.ts";
 import { LIMITS } from "./creative.ts";
 import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
 import { inspect } from "./inspect.ts";
 import { replaceKey } from "./key.ts";
 import { images, sized } from "./library.ts";
+import type { Shelf } from "./pictures.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { dropPayment, payments, recordPayment, renew } from "./billing.ts";
 import { planIssues } from "./newsletters.ts";
@@ -99,6 +102,17 @@ interface Outcome {
 	done?: string;
 }
 
+/** Copy pictures of an import, and say how far that got. The records are here already, so a failure here is only about the pictures. */
+async function copied(db: D1Database, shelf: Shelf, id: number, actor: Actor, now: number): Promise<string> {
+	try {
+		const more = await fetchPictures(db, shelf, id, actor, now);
+		return more > 0 ? `Pictures left to copy: ${more}.` : "";
+	} catch (error) {
+		console.error("[flight] An import's pictures weren't copied:", error);
+		return "Its pictures weren’t copied. Try that again on this screen.";
+	}
+}
+
 /** Do what was asked, and say where that leads. */
 async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, interaction: BlockInteraction, actor: Actor, now: number): Promise<Outcome> {
 	const page: Place = toPlace({ view: interaction.page?.split("/").filter(Boolean).at(-1) });
@@ -116,6 +130,14 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		if (action.startsWith("staff:")) return { place: { view: "staff" }, done: await setJob(db, library, action.slice(6), interaction.values, actor, now) };
 		if (action === "check") return { place: { view: "overview", given: typedText(interaction.values) } };
 		const [verb, table, which] = action.split(":");
+		if (verb === "import") {
+			await chooseFor(db, Number(table), interaction.values);
+			return { place: { view: "backup" }, done: "This is what comes now." };
+		}
+		if (verb === "connect") {
+			const id = which === "new" ? null : Number(which);
+			return { place: { view: "connections" }, done: await saveConnection(db, table, id, interaction.values, actor, now) };
+		}
 		if (verb === "preview") {
 			const { page: address } = typedText(interaction.values);
 			if (!onSites((await load(db, { now, sites: actor.sites })).sites, address ?? ""))
@@ -222,6 +244,32 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			await setLink(db, Number(id), kind, action === "link-new", actor, now);
 			return { place: { view: "orders", id: Number(id) }, done: action === "link-new" ? "The new link is ready to copy." : "That link no longer works." };
 		}
+		case "import-now": {
+			const many = await importNow(db, Number(value), actor, now);
+			return {
+				place: { view: "backup" },
+				done: `Imported: ${many.toLocaleString("en-US")} records. ${await copied(db, { library, bucket }, Number(value), actor, now)}`.trim(),
+			};
+		}
+		case "import-pictures":
+			return { place: { view: "backup" }, done: await copied(db, { library, bucket }, Number(value), actor, now) };
+		case "import-drop":
+			await putAway(db, Number(value));
+			return { place: { view: "backup" }, done: "Nothing was imported." };
+		case "import-undo":
+			return {
+				place: { view: "backup" },
+				done: `Undone. Deleted: ${(await undoImport(db, { library, bucket }, Number(value), actor, now)).toLocaleString("en-US")} records.`,
+			};
+		case "connect-test":
+			return { place: { view: "connections" }, done: await sendTest(db, Number(value), now) };
+		case "connect-on":
+		case "connect-off":
+			return { place: { view: "connections" }, done: await setConnected(db, Number(value), action === "connect-on", actor, now) };
+		case "connect-key":
+			return { place: { view: "connections" }, done: await renewSecret(db, Number(value), actor, now) };
+		case "connect-delete":
+			return { place: { view: "connections" }, done: await dropConnection(db, Number(value), actor, now) };
 		case "archive":
 		case "bring-back": {
 			const { view, id } = toPlace(value);
@@ -327,6 +375,8 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "staff") return { view: "staff" };
+		if (verb === "connect") return { view: "connections" };
+		if (verb === "import") return { view: "backup" };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
 		if (verb === "ads") return { view: "flights", id: Number(id) };
 		if (verb === "plan") return { view: "newsletters", id: Number(id) };
@@ -339,6 +389,8 @@ function same(interaction: BlockInteraction): Place {
 		return { view: "creatives", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("link-"))
 		return { view: "orders", id: Number((interaction.value as { id: number }).id) };
+	if (interaction.type === "block_action" && interaction.action_id.startsWith("import-")) return { view: "backup" };
+	if (interaction.type === "block_action" && interaction.action_id.startsWith("connect-")) return { view: "connections" };
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
 	return { view: "overview" };
 }
@@ -489,6 +541,8 @@ export function createPlugin() {
 							clicked,
 							clicks,
 							staff,
+							imports: view === "backup" ? await importing(db, now) : undefined,
+							connections: view === "connections" ? await connectionsOf(db) : undefined,
 						},
 						server,
 						now,

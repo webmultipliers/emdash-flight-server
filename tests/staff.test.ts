@@ -98,6 +98,7 @@ const VIEWS = [
 	"test",
 	"reports",
 	"backup",
+	"connections",
 	"claude",
 	"staff",
 ];
@@ -135,7 +136,7 @@ test("nobody sees anything of a site they don't work on", async () => {
 		for (const [view, id] of [...Object.entries(theirs), ["requests", 1], ["letters", 1]] as [string, number][])
 			assert.doesNotMatch(JSON.stringify(await sam.visit(view, id)), /SECRET|secret\.example/, `${name}: ${view} ${id}`);
 		for (const view of MINE) assert.match(JSON.stringify(await sam.visit(view, ids[view.slice(0, -1) as keyof typeof ids])), /Shop|Northwind/, view);
-		for (const view of ["backup", "claude", "staff"]) assert.equal((await sam.visit(view)).blocks[0].text, "Overview");
+		for (const view of ["backup", "connections", "claude", "staff"]) assert.equal((await sam.visit(view)).blocks[0].text, "Overview");
 	}
 	assert.match(JSON.stringify(await sam.visit("reports")), /"served":5|"value":5/);
 });
@@ -210,6 +211,10 @@ test("nobody changes anything of a site they don't work on", async () => {
 		...["key-new", "test-ad", "archive-old"].map((verb): [string, () => Promise<Answer>] => [verb, () => sam.press(verb, { keep: false })]),
 		["forget", () => sam.press("forget", sponsor)],
 		["a site", () => sam.submit("save:sites:new", { name: "x", key: "x", domains: "x.example", time_zone: "UTC" })],
+		["a connection", () => sam.submit("connect:read:new", { name: "Mine", covers: ["orders"] })],
+		...["test", "on", "off", "key", "delete"].map((verb): [string, () => Promise<Answer>] => [`connect-${verb}`, () => sam.press(`connect-${verb}`, 1)]),
+		["what a file from another ad server becomes", () => sam.submit("import:1", { time_zone: "UTC" })],
+		...["now", "pictures", "drop", "undo"].map((verb): [string, () => Promise<Answer>] => [`import-${verb}`, () => sam.press(`import-${verb}`, 1)]),
 		["a job", () => sam.submit("staff:sam", { job: "manage", all: true })],
 		["check", () => sam.submit("check", { page: "https://shop.example/" })],
 	];

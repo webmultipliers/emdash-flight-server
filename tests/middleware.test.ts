@@ -107,3 +107,34 @@ test("deleting a picture an ad uses is refused, whoever asks EmDash to", async (
 	await assert.rejects(remove("/_emdash/api/media/one", "DELETE"));
 	assert.deepEqual(deleted, ["other", "other", "one", "other"]);
 });
+
+test("a file from another ad server is taken from an administrator, on this server's own page", async () => {
+	const { db } = await setUp();
+	Object.assign(env, { FLIGHT_DB: db });
+	const path = "/_emdash/admin/flight-import";
+	const send = (body: string, user: object | undefined, headers: Record<string, string> = {}) => {
+		const url = new URL(path, "https://ads.example");
+		const sent = { Origin: url.origin, "X-EmDash-Request": "1", "Content-Length": String(body.length), ...headers };
+		return (onRequest as unknown as Handler)(
+			{ request: new Request(url, { method: "POST", headers: sent, body }), url, locals: { emdash: { db: {} }, user }, redirect: () => new Response() },
+			EMDASH,
+		);
+	};
+	const waits = async () => (await db.prepare("SELECT COUNT(*) AS n FROM imports").first<{ n: number }>())?.n;
+	const ada = { ...person(ADMINISTRATOR), email: "ada@example.com" };
+	const revive = "INSERT INTO rv_clients (clientid, clientname) VALUES (1, 'Boats');\nINSERT INTO rv_campaigns (campaignid, clientid) VALUES (1, 1);";
+	assert.match(await (await visit(path, ada)).text(), /Nothing is imported yet/);
+	assert.equal((await visit(path, person(ADMINISTRATOR - 1))).status, 403);
+	assert.equal((await send(revive, person(ADMINISTRATOR - 1))).status, 403);
+	assert.equal((await send(revive, ada, { Origin: "https://elsewhere.example" })).status, 403);
+	assert.equal((await send(revive, ada, { "X-EmDash-Request": "" })).status, 403);
+	assert.equal((await send(revive, ada, { "Content-Length": "900000000" })).status, 413);
+	assert.equal((await send("x", ada)).status, 422);
+	assert.equal(await waits(), 0);
+	assert.deepEqual(await (await send(revive, ada)).json(), {
+		ok: true,
+		message: "Read. Opening what it would become.",
+		next: "/_emdash/admin/plugins/flight/backup",
+	});
+	assert.equal(await waits(), 1);
+});

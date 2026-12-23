@@ -14,6 +14,8 @@ import type { Block } from "@emdash-cms/blocks/server";
 import type { Answer } from "./approvals.ts";
 import type { Payment } from "./billing.ts";
 import type { ClickDay, Clicked } from "./clicks.ts";
+import type { Connection } from "./connections.ts";
+import type { Importing } from "./import.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
 import type { Links } from "./links.ts";
@@ -22,6 +24,7 @@ import type { AdDid, Report } from "./report.ts";
 import { availability } from "./screens/availability.ts";
 import { backups } from "./screens/backup.ts";
 import { connecting } from "./screens/claude.ts";
+import { connections } from "./screens/connections.ts";
 import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
@@ -37,7 +40,7 @@ import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequ
 import type { Ran } from "./updates.ts";
 import { dayIn } from "./time.ts";
 
-export type View = "backup" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | "staff" | Table;
+export type View = "backup" | "connections" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | "staff" | Table;
 
 /** The pages in the admin's menu, in order. Issues and mentions aren't in it: a newsletter's and an order's screens lead to them. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
@@ -57,6 +60,7 @@ export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "test", label: "Test a request", icon: "search" },
 	{ view: "reports", label: "Reports", icon: "chart" },
 	{ view: "staff", label: "People", icon: "users" },
+	{ view: "connections", label: "Connections", icon: "link" },
 	{ view: "backup", label: "Backup", icon: "database" },
 	{ view: "claude", label: "Claude", icon: "link" },
 ];
@@ -107,6 +111,10 @@ export interface Details {
 	guide?: Guide;
 	/** On the People screen. */
 	staff?: Staff;
+	/** On the Connections screen. */
+	connections?: Connection[];
+	/** On the Backup screen: a file from another ad server, and what came from earlier ones. */
+	imports?: Importing;
 }
 
 export function screen({ view, id, given = {} }: Place, all: Records, details: Details, server: string, now: number): Block[] {
@@ -119,8 +127,9 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (view === "availability") return availability(all, now);
 	if (view === "deals") return dealing(all, today);
 	if (view === "test") return testing(all, stood, details.tested);
-	if (view === "backup") return backups(all, server, details.ran);
+	if (view === "backup") return backups(all, server, details.ran, details.imports);
 	if (view === "claude") return connecting(server);
+	if (view === "connections") return connections(all, details.connections ?? [], server);
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);
 	if (view === "letters") return letters(id, all, details, given);
 	if (view === "requests") return requests(id, all, details, given, server, now);

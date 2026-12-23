@@ -303,11 +303,15 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 		.run();
 	if (!on || !server) return;
 	const all = await load(db, { now, current: true, owed: true });
-	const [answers, known, begun] = await db.batch([
+	const [answers, known, begun, brought] = await db.batch([
 		db.prepare("SELECT * FROM ad_answers ORDER BY id DESC"),
 		db.prepare("SELECT key, kind, order_id, status FROM letters"),
 		db.prepare("SELECT key FROM meta WHERE key LIKE 'letters:%'"),
+		db.prepare("SELECT o.value AS id FROM imports, json_each(NULLIF(imports.made, ''), '$.orders') o WHERE imports.done > 0"),
 	]);
+	const imported = new Set((brought.results as { id: number }[]).map((one) => one.id));
+	// An ad from another ad server has run already, and an order that was over there is nothing new to its sponsor.
+	const old = ({ kind, order }: Wanted) => order !== undefined && imported.has(order.id) && (kind === "approve" || order.status === "completed");
 	const list = wanted(all, answers.results as Answer[], now);
 	const before = known.results as (Pick<Letter, "kind" | "order_id" | "status"> & { key: string })[];
 	const keys = new Set(before.map((one) => one.key));
@@ -329,7 +333,7 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 	}
 	for (const one of list) {
 		if (keys.has(one.key) || !one.fresh) continue;
-		const past = one.kind !== "report" && isNew(one.site);
+		const past = one.kind !== "report" && (isNew(one.site) || old(one));
 		const words = past ? { subject: "", text: "" } : await compose(db, one, all, server, now);
 		if (!words) continue;
 		const address = past ? "" : addressOf(one, all);

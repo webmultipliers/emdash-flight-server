@@ -96,7 +96,7 @@ const counted = (
 	GROUP BY f.id ORDER BY f.id DESC`;
 
 /** Orders with what was recorded for them. */
-const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) AS received,
+export const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) AS received,
 	(SELECT COALESCE(-SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount < 0) AS refunded FROM orders o ${which}`;
 
 /** How each kind is read, given which ones. Its own table is f for a flight, and o for an order. */

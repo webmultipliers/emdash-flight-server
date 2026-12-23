@@ -436,6 +436,39 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE creatives ADD COLUMN made_for INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE orders ADD COLUMN made_for INTEGER NOT NULL DEFAULT 0",
 	],
+	// 0.25.0: other tools, told by a message (kind "send") or let in to read (kind "read"). How far each was told is the newest change and request it had.
+	[
+		`CREATE TABLE IF NOT EXISTS connections (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			kind TEXT NOT NULL,
+			name TEXT NOT NULL,
+			url TEXT NOT NULL DEFAULT '',
+			secret TEXT NOT NULL UNIQUE,
+			covers TEXT NOT NULL,
+			people INTEGER NOT NULL DEFAULT 0,
+			enabled INTEGER NOT NULL DEFAULT 1,
+			last_change INTEGER NOT NULL DEFAULT 0,
+			last_request INTEGER NOT NULL DEFAULT 0,
+			next INTEGER NOT NULL DEFAULT 0,
+			tries INTEGER NOT NULL DEFAULT 0,
+			error TEXT NOT NULL DEFAULT '',
+			used INTEGER NOT NULL DEFAULT 0
+		)`,
+	],
+	[
+		// What was read from another ad server's file, until it is imported, and then what the import made.
+		`CREATE TABLE imports (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			at INTEGER NOT NULL,
+			actor TEXT NOT NULL,
+			origin TEXT NOT NULL,
+			source TEXT NOT NULL,
+			choices TEXT NOT NULL,
+			made TEXT NOT NULL DEFAULT '',
+			done INTEGER NOT NULL DEFAULT 0,
+			undone INTEGER NOT NULL DEFAULT 0
+		)`,
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

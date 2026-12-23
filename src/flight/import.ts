@@ -1,0 +1,353 @@
+/**
+ * Bringing the records of another ad server here. A file is read and kept, and
+ * nothing is imported until the operator has seen what it would become. Then
+ * everything is written at once, or nothing is, and it can be taken back until
+ * something of it is used.
+ */
+
+import { inserts } from "./backup.ts";
+import { type Choices, type Fetching, MADE, type Made, type Plan, plan } from "./imports/plan.ts";
+import { readRevive } from "./imports/revive.ts";
+import type { Remark, Source } from "./imports/source.ts";
+import { readWordPress } from "./imports/wordpress.ts";
+import { load } from "./load.ts";
+import { toUnits } from "./orders.ts";
+import { addToLibrary, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, type Shelf } from "./pictures.ts";
+import { ready } from "./schema.ts";
+import { type Actor, inUse, ONE, Problem, type Sponsor, type Values } from "./store.ts";
+import { isTimeZone } from "./time.ts";
+
+/** The largest file, in bytes. It is read whole, and a Worker has 128 MB of memory for everything. */
+export const MOST_IMPORT = 20_000_000;
+/** The most that is kept of one, in bytes. D1 takes 2 MB in a row. */
+const MOST_KEPT = 1_800_000;
+/** How long a file that isn't imported is kept, in seconds. */
+const WEEK = 7 * 86400;
+/** The pictures one press fetches. A Worker on the free plan can make 50 requests at a time. */
+const AT_ONCE = 20;
+const TIME_LIMIT = 10_000;
+/** The finished imports the screen shows. */
+const LATEST = 5;
+
+/** What the servers that can be read are called. */
+export const ORIGINS: Record<Source["from"], string> = { freewp: "FreeWP Flight for WordPress", revive: "Revive Adserver" };
+
+/** What an import made, by the IDs of its records. */
+export type Kept = Record<Made, number[]> & {
+	left: Remark[];
+	/** The pictures that still have to be fetched, and the library's keys of the ones that were. */
+	pictures: Fetching[];
+	fetched: string[];
+};
+
+interface Stored {
+	id: number;
+	at: number;
+	actor: string;
+	origin: Source["from"];
+	source: string;
+	choices: string;
+	made: string;
+	done: number;
+	undone: number;
+}
+
+export type Finished = Pick<Stored, "id" | "origin" | "done" | "undone"> & { made: Kept };
+
+export interface Importing {
+	/** The file that waits, and what it would become. */
+	waiting?: { id: number; origin: Source["from"]; choices: Choices; plan: Plan };
+	finished: Finished[];
+}
+
+/** Read a file and keep what it says, in place of one that waited. */
+export async function readImport(db: D1Database, file: Uint8Array, actor: Actor, now: number): Promise<void> {
+	await ready(db);
+	if (file[0] === 0x1f && file[1] === 0x8b) throw new Problem("That file is compressed. Unpack it first, and send the .sql or .xml file.");
+	if (file[0] === 0x50 && file[1] === 0x4b) throw new Problem("That file is a .zip. Unpack it first, and send the .sql or .xml file in it.");
+	const text = new TextDecoder()
+		.decode(file)
+		.replace(/^\uFEFF/, "")
+		.trimStart();
+	const source = text.startsWith("<") ? readWordPress(text) : readRevive(text);
+	if (!source)
+		throw new Problem(
+			text.startsWith("<")
+				? "That file has no records of FreeWP Flight in it. In WordPress, open Tools, Export, and choose All content."
+				: "That file isn’t an export this can read. It takes a WordPress export (.xml), or Revive’s database as SQL (.sql).",
+		);
+	const kept = JSON.stringify(source);
+	if (new TextEncoder().encode(kept).length > MOST_KEPT) throw new Problem("That file has more records than can be imported at once.");
+	const { sites } = await load(db, { now });
+	const same = sites.find((one) => source.sites.some((site) => site.domains.some((domain) => one.domains.includes(domain))));
+	const choices: Choices = { time_zone: (same ?? sites[0])?.time_zone ?? "UTC", currency: "USD", pictures: "" };
+	await db.batch([
+		db.prepare("DELETE FROM imports WHERE done = 0"),
+		db
+			.prepare("INSERT INTO imports (at, actor, origin, source, choices) VALUES (?, ?, ?, ?, ?)")
+			.bind(now, actor.name, source.from, kept, JSON.stringify(choices)),
+	]);
+}
+
+async function waitingOne(db: D1Database, id?: number): Promise<Stored | null> {
+	await ready(db);
+	return db
+		.prepare("SELECT * FROM imports WHERE done = 0 AND id = COALESCE(?, id) ORDER BY id DESC")
+		.bind(id ?? null)
+		.first<Stored>();
+}
+
+async function planned(db: D1Database, one: Stored, now: number): Promise<Plan> {
+	const source = JSON.parse(one.source) as Source;
+	const [{ sites, placements }, given, named] = await Promise.all([
+		load(db, { now }),
+		db.prepare("SELECT name, seq FROM sqlite_sequence").all<{ name: string; seq: number }>(),
+		db
+			.prepare("SELECT * FROM sponsors WHERE name IN (SELECT value FROM json_each(?))")
+			.bind(JSON.stringify(source.sponsors.map((each) => each.name.trim())))
+			.all<Sponsor>(),
+	]);
+	const highest = Object.fromEntries(given.results.map(({ name, seq }) => [name, seq]));
+	return plan(source, JSON.parse(one.choices) as Choices, { sites, placements, sponsors: named.results }, highest, now);
+}
+
+/** What the screen shows. */
+export async function importing(db: D1Database, now: number): Promise<Importing> {
+	const one = await waitingOne(db);
+	const { results } = await db.prepare("SELECT id, origin, made, done, undone FROM imports WHERE done > 0 ORDER BY id DESC LIMIT ?").bind(LATEST).all<Stored>();
+	return {
+		waiting: one ? { id: one.id, origin: one.origin, choices: JSON.parse(one.choices) as Choices, plan: await planned(db, one, now) } : undefined,
+		finished: results.map(({ made, ...rest }) => ({ ...rest, made: JSON.parse(made) as Kept })),
+	};
+}
+
+const GONE = "That file was imported or put away already.";
+
+/** Save what the file doesn't say, so that what it becomes is shown again. */
+export async function chooseFor(db: D1Database, id: number, values: Values): Promise<void> {
+	const said = (name: string) => (typeof values[name] === "string" ? values[name].trim() : "");
+	const one = await waitingOne(db, id);
+	if (!one) throw new Problem(GONE);
+	const choices = { ...(JSON.parse(one.choices) as Choices), time_zone: said("time_zone") };
+	if (!isTimeZone(choices.time_zone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
+	if ("currency" in values) choices.currency = said("currency").toUpperCase();
+	if (toUnits("1", choices.currency) === null) throw new Problem("Write the currency as its three letters, such as USD.");
+	if ("pictures" in values) choices.pictures = said("pictures");
+	if (choices.pictures !== "" && !(/^https?:\/\//i.test(choices.pictures) && URL.canParse(choices.pictures)))
+		throw new Problem("Write the address of Revive’s pictures in full, such as https://ads.example.com/www/images.");
+	await db.prepare("UPDATE imports SET choices = ? WHERE id = ? AND done = 0").bind(JSON.stringify(choices), id).run();
+}
+
+/** Forget a file that waits. */
+export async function putAway(db: D1Database, id: number): Promise<void> {
+	await ready(db);
+	await db.prepare("DELETE FROM imports WHERE id = ? AND done = 0").bind(id).run();
+}
+
+/** Forget the files nobody imported. They can hold people's names and addresses. */
+export async function tidyImports(db: D1Database, now: number): Promise<void> {
+	await ready(db);
+	await db
+		.prepare("DELETE FROM imports WHERE done = 0 AND at < ?")
+		.bind(now - WEEK)
+		.run();
+}
+
+/** Import what was shown: all of it, or nothing. */
+export async function importNow(db: D1Database, id: number, actor: Actor, now: number): Promise<number> {
+	const one = await waitingOne(db, id);
+	if (!one) throw new Problem(GONE);
+	const { rows, left, pictures } = await planned(db, one, now);
+	const many = MADE.reduce((sum, table) => sum + rows[table].length, 0);
+	if (many === 0) throw new Problem("Nothing in that file can be imported.");
+	const made: Kept = {
+		...(Object.fromEntries(MADE.map((table) => [table, rows[table].map((row) => row.id)])) as Record<Made, number[]>),
+		left,
+		pictures,
+		fetched: [],
+	};
+	const log = MADE.flatMap((table) =>
+		rows[table].map((row) => ({
+			at: now,
+			actor: actor.name,
+			via: actor.via,
+			record: ONE[table],
+			record_id: row.id,
+			what: `Imported from ${ORIGINS[one.origin]}`,
+		})),
+	);
+	const steps = [
+		// Pressed twice, the second finds it done, and this breaks its whole batch.
+		db
+			.prepare("UPDATE imports SET done = CASE done WHEN 0 THEN ? END, made = ?, source = '', actor = ? WHERE id = ?")
+			.bind(now, JSON.stringify(made), actor.name, id),
+		...(await Promise.all(MADE.map((table) => inserts(db, table, rows[table])))).flat(),
+		...(await inserts(db, "changes", log)),
+	];
+	try {
+		await db.batch(steps);
+	} catch (error) {
+		// Its numbers or names were taken since, or it was pressed twice.
+		if (/UNIQUE|NOT NULL/.test(String(error)))
+			throw new Problem("Something else was saved at the same moment, so nothing was imported. Look at the list again.");
+		throw error;
+	}
+	return many;
+}
+
+async function finishedOne(db: D1Database, id: number): Promise<Kept> {
+	await ready(db);
+	const one = await db.prepare("SELECT made FROM imports WHERE id = ? AND done > 0 AND undone = 0").bind(id).first<Stored>();
+	if (!one) throw new Problem("That import was undone already.");
+	return JSON.parse(one.made) as Kept;
+}
+
+/** A picture from another server, or why there is none. */
+async function fetched(url: string, get: typeof fetch): Promise<Picture | string> {
+	try {
+		const response = await get(url, { headers: { Accept: "image/*" }, signal: AbortSignal.timeout(TIME_LIMIT) });
+		if (!response.ok || !response.body) return `Its server answered with an error (${response.status}).`;
+		const parts: Uint8Array[] = [];
+		let size = 0;
+		// Read as it comes, so that a file without an end is cut off.
+		for (const reader = response.body.getReader(); ; ) {
+			const { done, value } = await reader.read();
+			if (done) break;
+			size += value.length;
+			if (size > MOST_PICTURE) {
+				await reader.cancel();
+				return `It is over ${MOST_PICTURE / 1_000_000} MB.`;
+			}
+			parts.push(value);
+		}
+		const data = new Uint8Array(size);
+		let at = 0;
+		for (const part of parts) {
+			data.set(part, at);
+			at += part.length;
+		}
+		const picture = readPicture(data);
+		if (!picture) return "It isn’t a PNG, JPEG, GIF or WebP.";
+		return Math.max(picture.width, picture.height) > MOST_SIDE ? `It is over ${MOST_SIDE.toLocaleString("en-US")} pixels wide or high.` : picture;
+	} catch {
+		return "Its server didn’t answer in time.";
+	}
+}
+
+/** Copy some of an import's pictures from the old server, and say how many are left. */
+export async function fetchPictures(db: D1Database, shelf: Shelf, id: number, actor: Actor, now: number, get: typeof fetch = fetch): Promise<number> {
+	const made = await finishedOne(db, id);
+	const urls = [...new Set(made.pictures.map((one) => one.url))].slice(0, AT_ONCE);
+	if (urls.length === 0) return 0;
+	const { results: ads } = await db
+		.prepare("SELECT id, name, alt FROM creatives WHERE id IN (SELECT value FROM json_each(?))")
+		.bind(JSON.stringify(made.pictures.map((one) => one.creative)))
+		.all<{ id: number; name: string; alt: string }>();
+	const found = await Promise.all(urls.map((url) => fetched(url, get)));
+	const steps: D1PreparedStatement[] = [];
+	for (const [at, url] of urls.entries()) {
+		const its = made.pictures.filter((one) => one.url === url && ads.some((ad) => ad.id === one.creative));
+		const picture = found[at];
+		if (its.length === 0) continue;
+		if (typeof picture === "string") {
+			for (const one of its)
+				made.left.push({
+					what: `The picture of creative #${one.creative} ${ads.find((ad) => ad.id === one.creative)?.name ?? ""}`.trim(),
+					why: `${picture} Upload it here yourself: ${url}`,
+				});
+			continue;
+		}
+		const name = (new URL(url).pathname.split("/").at(-1) ?? "").replace(/\.\w+$/, "").slice(0, 80) || `import-${id}`;
+		const key = await addToLibrary(shelf, picture, { name, alt: ads.find((ad) => ad.id === its[0].creative)?.alt ?? "" }, now);
+		made.fetched.push(key);
+		for (const one of its) {
+			// One that was chosen by hand in the meantime stays.
+			steps.push(
+				one.name === "img"
+					? db
+							.prepare("UPDATE creatives SET img = ?, img_width = ?, img_height = ? WHERE id = ? AND img = ''")
+							.bind(key, picture.width, picture.height, one.creative)
+					: db.prepare("UPDATE creatives SET icon = ? WHERE id = ? AND icon = ''").bind(key, one.creative),
+				db
+					.prepare(
+						"INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'creative', ?, 'Picture copied from the old server' WHERE changes() > 0",
+					)
+					.bind(now, actor.name, actor.via, one.creative),
+			);
+		}
+	}
+	made.pictures = made.pictures.filter((one) => !urls.includes(one.url));
+	await db.batch([...steps, db.prepare("UPDATE imports SET made = ? WHERE id = ? AND undone = 0").bind(JSON.stringify(made), id)]);
+	return new Set(made.pictures.map((one) => one.url)).size;
+}
+
+const ITS = (table: Made): string => `id IN (SELECT value FROM json_each(?1, '$.${table}'))`;
+
+/** What of an import is used by something it didn't make, or was counted, in words. */
+async function holding(db: D1Database, ids: string): Promise<string[]> {
+	const not = (table: Made, column = "id") => `${column} NOT IN (SELECT value FROM json_each(?1, '$.${table}'))`;
+	const its = (table: Made, column: string) => `${column} IN (SELECT value FROM json_each(?1, '$.${table}'))`;
+	const { results } = await db
+		.prepare(
+			`SELECT DISTINCT * FROM (
+			SELECT 'flight #' || flight_id || ' was counted' AS said FROM totals WHERE ${its("flights", "flight_id")}
+			UNION ALL SELECT 'order #' || order_id || ' has a payment' FROM payments WHERE ${its("orders", "order_id")}
+			UNION ALL SELECT 'order #' || order_id || ' has a mention' FROM mentions WHERE ${its("orders", "order_id")}
+			UNION ALL SELECT 'flight #' || id || ' uses its order, placement or creative' FROM flights WHERE ${not("flights")} AND (${its("orders", "order_id")} OR ${its("placements", "placement_id")} OR ${its("creatives", "creative_id")})
+			UNION ALL SELECT 'order #' || id || ' is its sponsor’s' FROM orders WHERE ${not("orders")} AND ${its("sponsors", "sponsor_id")}
+			UNION ALL SELECT 'creative #' || id || ' is its sponsor’s' FROM creatives WHERE ${not("creatives")} AND ${its("sponsors", "sponsor_id")}
+			UNION ALL SELECT 'placement #' || id || ' is on its site' FROM placements WHERE ${not("placements")} AND ${its("sites", "site_id")}
+			) LIMIT 5`,
+		)
+		.bind(ids)
+		.all<{ said: string }>();
+	return results.map((one) => one.said);
+}
+
+/** Take an import back: every record it made, changed since or not, or none of them when something else needs one. */
+export async function undoImport(db: D1Database, { library, bucket }: Shelf, id: number, actor: Actor, now: number): Promise<number> {
+	const made = await finishedOne(db, id);
+	const ids = JSON.stringify(Object.fromEntries(MADE.map((table) => [table, made[table]])));
+	const backwards = [...MADE].reverse();
+	const steps = backwards.flatMap((table) => [
+		db
+			.prepare(
+				`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?2, ?3, ?4, ?5, id, 'Deleted: its import was undone' FROM ${table} WHERE ${ITS(table)} ORDER BY id`,
+			)
+			.bind(ids, now, actor.name, actor.via, ONE[table]),
+		db.prepare(`DELETE FROM ${table} WHERE ${ITS(table)} AND NOT ${inUse(table)}`).bind(ids),
+	]);
+	const results = await db
+		.batch([
+			...steps,
+			...["letters", "ad_answers", "order_links"].map((table) =>
+				db.prepare(`DELETE FROM ${table} WHERE order_id IN (SELECT value FROM json_each(?1, '$.orders'))`).bind(ids),
+			),
+			// With anything left, this breaks, and all of it stays.
+			db
+				.prepare(
+					`UPDATE imports SET undone = CASE WHEN undone > 0 OR ${MADE.map((table) => `EXISTS (SELECT 1 FROM ${table} WHERE ${ITS(table)})`).join(" OR ")} THEN NULL ELSE ?2 END WHERE id = ?3`,
+				)
+				.bind(ids, now, id),
+		])
+		.catch(async (error) => {
+			if (!String(error).includes("NOT NULL")) throw error;
+			const why = await holding(db, ids);
+			throw new Problem(
+				`This import can’t be undone, because something of it is in use${why.length > 0 ? `: ${why.join(", ")}` : ""}. Archive what you don’t need instead.`,
+			);
+		});
+	// Its pictures go too, but for the ones used elsewhere since.
+	if (made.fetched.length > 0) {
+		const { results: free } = await db
+			.prepare(
+				"SELECT value AS key FROM json_each(?) WHERE value NOT IN (SELECT img FROM creatives UNION SELECT icon FROM creatives UNION SELECT logo FROM sites)",
+			)
+			.bind(JSON.stringify(made.fetched))
+			.all<{ key: string }>();
+		const keys = free.map((one) => one.key);
+		await library.prepare("DELETE FROM media WHERE storage_key IN (SELECT value FROM json_each(?))").bind(JSON.stringify(keys)).run();
+		if (keys.length > 0) await bucket.delete(keys);
+	}
+	return backwards.reduce((sum, _table, at) => sum + results[at * 2 + 1].meta.changes, 0);
+}

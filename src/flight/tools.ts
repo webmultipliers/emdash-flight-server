@@ -179,6 +179,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pages: "a list of keys from its site's pages; empty is everywhere",
 		except_pages: "a list of keys it is never shown on",
 		devices: `a list of ${words(DEVICES)}; empty is all`,
+		countries: "the countries it is for, by their two letters, such as US,CA; empty is everywhere",
 		weekdays: `a list of ${Object.keys(WEEKDAYS).join(", ")}; empty is every day`,
 		hours: "the first hour and the one it stops at, in its site's time zone, such as 9-17; empty is all day",
 	},
@@ -472,6 +473,7 @@ export const TOOLS: Record<string, Tool> = {
 			page: z.string().default("/").describe("The page's address, such as /blog/a-post"),
 			targeting: z.string().default("").describe("What the page sets, such as topic:cooking, separated by spaces"),
 			device: z.enum(Object.keys(DEVICES) as [string, ...string[]]).default("desktop"),
+			country: z.string().default("").describe("Where the reader is, such as US. Empty is not known"),
 			width: z.number().int().min(0).default(1200).describe("The slot's width in pixels, for banners"),
 			beside: z.number().int().min(0).default(0).describe("The ID of a sponsor whose ad another placement of the page shows, to see who steps aside for them"),
 		}),
@@ -483,7 +485,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				reasons:
-					"in: it can show, by its chance. page, except, device, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+					"in: it can show, by its chance. page, except, device, country, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
 				sent: tested?.sent,
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
 			};
@@ -591,6 +593,7 @@ export const TOOLS: Record<string, Tool> = {
 			pages: z.array(z.string()).default([]).describe("Keys from the site's pages, such as /blog/*"),
 			except_pages: z.array(z.string()).default([]),
 			devices: z.array(z.string()).default([]),
+			countries: z.array(z.string()).default([]).describe("Such as US and CA. Empty is everywhere"),
 			weekdays: z.array(z.string()).default([]).describe("Such as mon and tue. Empty is every day"),
 			hours: z.string().default("").describe("Such as 9-17, in the site's time zone. Empty is all day"),
 		}),

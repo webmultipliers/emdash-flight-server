@@ -413,8 +413,12 @@ export const MIGRATIONS: string[][] = [
 			PRIMARY KEY (mention_id, day)
 		) WITHOUT ROWID`,
 	],
-	// 0.22.0: a site sets its own daily limit.
-	["ALTER TABLE sites ADD COLUMN ceiling INTEGER NOT NULL DEFAULT 20000"],
+	// 0.22.0: a site sets its own daily limit, and a flight can be for some countries.
+	[
+		"ALTER TABLE sites ADD COLUMN ceiling INTEGER NOT NULL DEFAULT 20000",
+		// The countries a flight is for: "US,CA". Empty is no limit.
+		"ALTER TABLE flights ADD COLUMN countries TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

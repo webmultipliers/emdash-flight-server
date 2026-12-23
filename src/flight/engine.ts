@@ -91,6 +91,7 @@ export type Reason =
 	| "except"
 	| "page"
 	| "device"
+	| "country"
 	| "hours"
 	| "size"
 	| "alone"

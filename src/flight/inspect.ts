@@ -5,6 +5,7 @@
  */
 
 import { split } from "./ads.ts";
+import { countryOf } from "./countries.ts";
 import { booked } from "./decide.ts";
 import { explain, inTurn, type Reason } from "./engine.ts";
 import { DEVICES, keysAt, parts, readKeys } from "./pages.ts";
@@ -16,6 +17,8 @@ export interface Tested {
 	page: string;
 	targeting: string;
 	device: string;
+	/** Where the reader is, or empty for not known. */
+	country: string;
 	width: number;
 	/** The sponsor whose ad another placement of the page shows, or 0. */
 	beside: number;
@@ -40,6 +43,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	if (!placement || !site) return null;
 	const text = (name: string, or: string) => (typeof values[name] === "string" && values[name] !== "" ? (values[name] as string).trim() : or);
 	const [page, targeting, device] = [text("page", "/"), text("targeting", ""), text("device", "phone")];
+	const country = countryOf(text("country", "")) ?? "";
 	const width = Math.max(0, Math.trunc(Number(values.width ?? 360)) || 0);
 
 	const keys = [...keysAt(site.pages, page), ...readKeys(targeting.split(/[\s,]+/))];
@@ -48,7 +52,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const other = all.sponsors.find((one) => one.id === Number(values.beside));
 	const whole = all.orders.some((one) => one.sponsor_id === other?.id && one.whole === 1 && one.status === "authorized");
 	const beside = other ? [{ sponsor: other.id, categories: parts(other.categories), whole }] : [];
-	const visit = { keys, device, sizes, hour: weekHourIn(now, site.time_zone), beside };
+	const visit = { keys, device, country, sizes, hour: weekHourIn(now, site.time_zone), beside };
 	const candidates = await booked(db, site.key, placement.key, today);
 	const { reasons, chances } = explain(candidates, today, visit);
 	return {
@@ -56,6 +60,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 		page,
 		targeting,
 		device: device in DEVICES ? device : "phone",
+		country,
 		width,
 		beside: other?.id ?? 0,
 		sent: { keys, sizes },

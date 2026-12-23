@@ -473,6 +473,13 @@ export function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {
 	return [
 		{ type: "checkbox", action_id: "devices", label: "Only on these devices (none ticked is every device)", options: options(DEVICES), initial_value: devices },
 		{
+			type: "text_input",
+			action_id: "countries",
+			label: "Only for readers in these countries, by their two letters or names (empty is everywhere)",
+			initial_value: parts(flight.countries ?? "").join(", "),
+			placeholder: "US, Canada",
+		},
+		{
 			type: "checkbox",
 			action_id: "weekdays",
 			label: "Only on these weekdays (none ticked is every day)",

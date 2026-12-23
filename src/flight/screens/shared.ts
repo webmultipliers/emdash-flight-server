@@ -3,6 +3,7 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
+import { countryName } from "../countries.ts";
 import { voiceOf } from "../engine.ts";
 import { fromUnits, KINDS } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
@@ -64,8 +65,10 @@ export function where(flight: Flight, all: Records): string {
 			: `, ${parts(flight.devices)
 					.map((one) => DEVICES[one].toLowerCase())
 					.join(" and ")} only`;
+	const lands = parts(flight.countries).map(countryName);
+	const countries = lands.length === 0 ? "" : `, in ${lands.length > 3 ? `${lands.length} countries` : lands.join(" and ")} only`;
 	const times = timesOf(flight);
-	return pages + except + devices + (times && `, ${times}`);
+	return pages + except + devices + countries + (times && `, ${times}`);
 }
 
 export const NUMBERS = [

@@ -93,6 +93,7 @@ interface FlightRow extends Ad, Delivery {
 	pages: string;
 	except_pages: string;
 	devices: string;
+	countries: string;
 	weekdays: string;
 	hours: string;
 }
@@ -109,7 +110,7 @@ const AD = ["format", "sponsored", "title", "desc", "ctatext", "url", "img", "im
  * looked for where a flight has none.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.weekdays, f.hours, f.goal,
+	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours, f.goal,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id) ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
@@ -166,6 +167,7 @@ function candidates(rows: FlightRow[], today: string, sells: Sells) {
 				pages: parts(flight.pages),
 				except: parts(flight.except_pages),
 				devices: parts(flight.devices),
+				countries: parts(flight.countries),
 				// Each ad has its own.
 				size: "",
 				times: flight,
@@ -195,6 +197,8 @@ export async function decide(
 	random = draw,
 	/** A known bot is answered as anyone is, and its requests aren't counted. */
 	bot = false,
+	/** Where the request comes from, as Cloudflare says. It is used here and kept nowhere. */
+	country = "",
 ): Promise<Decision | null> {
 	const asked = read(body);
 	if (!asked) return null;
@@ -235,7 +239,7 @@ export async function decide(
 	const rows = candidates(flights.results as FlightRow[], today, sells);
 	const beside = ((owners?.results ?? []) as { id: number; whole: number }[]).map((one) => neighbor(one.id, one.whole, sells));
 	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
-	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, sizes: one.sizes, hour, beside });
+	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, country, sizes: one.sizes, hour, beside });
 	let again = ASK_AGAIN;
 	// A message whose last day is today, or whose hours end, is asked about again as they do.
 	const until = (flight: Candidate) => {

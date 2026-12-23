@@ -10,6 +10,7 @@ import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, write
 import { NEW_KEY, ready } from "./schema.ts";
 import { CEILING, COLOR, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
+import { readCountries } from "./countries.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
 
 /** Something the operator has to put right before it can be saved. */
@@ -275,6 +276,8 @@ export interface Flight {
 	pages: string;
 	except_pages: string;
 	devices: string;
+	/** The countries it is for, by their two letters, comma-separated. Empty is no limit. */
+	countries: string;
 	/** The weekdays and hours it is for, in its site's time zone, such as "mon,tue" and "9-17". Empty is no limit. */
 	weekdays: string;
 	hours: string;
@@ -934,10 +937,12 @@ function others(values: Values, first: Creative, all: Records): Pick<Flight, "tu
 	return { turns: more.length === 0 ? 1 : turns, more: writeMore(more) };
 }
 
-function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices" | "weekdays" | "hours"> {
+function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices" | "countries" | "weekdays" | "hours"> {
 	const [pages, except] = ["pages", "except_pages"].map((name) => several(values, name, isPageKey));
 	const both = parts(pages).find((key) => parts(except).includes(key));
 	if (both) throw new Problem(`“${both}” is both chosen and left out.`);
+	const { countries, bad } = readCountries(Array.isArray(values.countries) ? values.countries.join(",") : text(values, "countries"));
+	if (bad) throw new Problem(`“${bad}” isn’t a country this knows. Write its two letters or its name in English, such as US or Canada.`);
 	const hours = readHours(text(values, "hours"));
 	if (hours === null) throw new Problem("Write the hours as the first and the one it stops at, from 0 to 24, such as 9-17.");
 	const days = parts(several(values, "weekdays", (one) => Object.hasOwn(WEEKDAYS, one)));
@@ -946,6 +951,7 @@ function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices
 		pages,
 		except_pages: except,
 		devices: several(values, "devices", (one) => Object.hasOwn(DEVICES, one)),
+		countries,
 		weekdays: weekdays.length === 7 ? "" : weekdays.join(","),
 		hours,
 	};
@@ -979,6 +985,7 @@ const LABELS: Record<string, string> = {
 	selector: "element",
 	due: "payment date",
 	except_pages: "pages left out",
+	countries: "countries",
 	weekdays: "weekdays",
 	hours: "hours",
 	formats: "kinds of ad",
@@ -1294,12 +1301,12 @@ export async function book(
 			...placements.map(({ id }) =>
 				db
 					.prepare(
-						`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, weekdays, hours)
-						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours)
+						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					)
 					.bind(
 						...[creative?.id ?? null, turns, more, id, tier, sold, part, count, starts, placed],
-						...[aimed.pages, aimed.except_pages, aimed.devices, aimed.weekdays, aimed.hours],
+						...[aimed.pages, aimed.except_pages, aimed.devices, aimed.countries, aimed.weekdays, aimed.hours],
 					),
 			),
 			...issues.map(({ id }) =>

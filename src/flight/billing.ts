@@ -69,8 +69,8 @@ export async function renew(
 				.bind(id, later, until, last, Number(alone)),
 			db
 				.prepare(
-					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, weekdays, hours)
-					SELECT ${ORDER}, creative_id, turns, more, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, pages, except_pages, devices, weekdays, hours
+					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours)
+					SELECT ${ORDER}, creative_id, turns, more, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, pages, except_pages, devices, countries, weekdays, hours
 					FROM flights WHERE order_id = ?1 AND enabled = 1 ORDER BY id`,
 				)
 				.bind(id, later),

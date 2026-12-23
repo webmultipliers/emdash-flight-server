@@ -105,11 +105,16 @@ async function answer(request: Request, env: FlightEnv, handler: Handler): Promi
 const refused = () => Response.json({ ok: false });
 
 const bot = (request: Request): boolean => isBot(request.headers.get("User-Agent"));
+/** The country a request comes from, by its address, or empty when Cloudflare can't say. */
+const countryIn = (request: Request): string => {
+	const { country } = (request.cf ?? {}) as { country?: unknown };
+	return typeof country === "string" ? country : "";
+};
 const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error)));
 
 async function onDecide(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await tooMany(request, env, "decide")) return refused();
-	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), later, undefined, bot(request));
+	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), later, undefined, bot(request), countryIn(request));
 	return decision ? Response.json(decision) : refused();
 }
 

@@ -38,6 +38,8 @@ export interface Spot {
 	pages: string[];
 	except: string[];
 	devices: string[];
+	/** The countries it is for, when it is for some. */
+	countries?: string[];
 	/** Its weekdays and hours, when it has some. */
 	times?: Times;
 }
@@ -65,6 +67,7 @@ export interface Sold {
 	pages: string;
 	except_pages: string;
 	devices: string;
+	countries: string;
 	weekdays: string;
 	hours: string;
 }
@@ -87,6 +90,7 @@ export function holding(sold: Sold[], today: string): Held[] {
 				pages: parts(one.pages),
 				except: parts(one.except_pages),
 				devices: parts(one.devices),
+				countries: parts(one.countries),
 				...((one.weekdays || one.hours) && { times: { weekdays: one.weekdays, hours: one.hours } }),
 			};
 		})
@@ -137,7 +141,20 @@ function visits(spot: Spot, others: Held[]): Visit[] {
 			: [[ELSEWHERE], ...named.map((key) => [ELSEWHERE, ...page(key)])];
 	const devices = spot.devices.length > 0 ? spot.devices : others.some((one) => one.devices.length > 0) ? Object.keys(DEVICES) : [""];
 	const hours = moments(spot, others);
-	return places.flatMap((keys) => devices.flatMap((device) => hours.map((hour) => ({ keys, device, sizes: [], hour }))));
+	return places.flatMap((keys) =>
+		devices.flatMap((device) => lands(spot, others).flatMap((country) => hours.map((hour) => ({ keys, device, country, sizes: [], hour })))),
+	);
+}
+
+/** A country for each different set of bookings that are for it, among those a spot is for, and one that none of them names. */
+function lands(spot: Spot, others: Held[]): string[] {
+	const aimed = others.flatMap((one) => (one.countries?.length ? [one.countries] : []));
+	const found = new Map<string, string>();
+	for (const one of spot.countries?.length ? spot.countries : ["", ...aimed.flat()]) {
+		const its = aimed.map((countries) => Number(countries.includes(one))).join("");
+		if (!found.has(its)) found.set(its, one);
+	}
+	return [...found.values()];
 }
 
 /** An hour of the week for each different set of bookings that are for it, among the hours a spot is for. */
@@ -162,7 +179,7 @@ const candidate = (spot: Spot, id: number): Candidate => ({
 	share: 1,
 	starts: "",
 	ends: "",
-	rules: { pages: spot.pages, except: spot.except, devices: spot.devices, size: "", times: spot.times },
+	rules: { pages: spot.pages, except: spot.except, devices: spot.devices, countries: spot.countries, size: "", times: spot.times },
 	spent: null,
 	problems: [],
 });

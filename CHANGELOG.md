@@ -8,7 +8,7 @@ What each version changes for someone who runs a server, and anything to do afte
 - EmDash's Categories and Tags, which Flight doesn't use, no longer show in a new person's menu. Menus people already have stay as they are: hide the two under Settings, Sidebars.
 - The Plugins screen shows the version this server runs. It said 0.4.0 before.
 - The code is tidier for people who change it: each screen has a file of its own, one formatter lays out all of it, and more of it is tested.
-- After updating: nothing to do. If you changed Flight's code in your copy, expect this update to ask you to settle some lines, because nearly every file was laid out again. [Updating](https://github.com/webmultipliers/freewp-flight-emdash/blob/main/docs/updating.md) has a way to make that easier.
+- After updating: nothing to do. If you changed Flight's code in your copy, the update may ask you to settle more lines than usual, because nearly every file was laid out again. `src/flight/screens.ts` is now several files in `src/flight/screens/`, so move changes you made in it by hand.
 
 ## 0.8.0
 

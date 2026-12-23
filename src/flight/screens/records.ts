@@ -33,7 +33,7 @@ import {
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
-import { doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
+import { besideWhole, doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
 import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
@@ -828,6 +828,7 @@ export function record(
 					now,
 				)
 			: []),
+		...(view === "orders" && order ? besideWhole(order, all) : []),
 		...(view === "orders" && order && lapsed(order, day)
 			? [
 					{

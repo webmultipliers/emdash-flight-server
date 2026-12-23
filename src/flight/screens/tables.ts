@@ -230,7 +230,7 @@ export function packageTable(packages: Package[], all: Records): Block {
 										.map((key) => pageNames(all).get(key) ?? key)
 										.join(", ")
 						}`,
-			voice: one.voice > 0 ? `${one.voice}%` : "Splits the rest",
+			voice: `${one.voice > 0 ? `${one.voice}%` : "Splits the rest"}${one.whole ? ", the whole page" : ""}`,
 			problems: packageProblems(one, all.placements).join(" "),
 		})),
 		"No packages yet.",

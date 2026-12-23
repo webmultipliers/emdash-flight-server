@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.19.0
+
+- **Keep competitors apart.** On a sponsor’s screen, say what they sell, such as web hosting. Two sponsors with a category in common never show on one page together. The placement where someone was sold the largest share of voice chooses first, and in the others their competitors step aside. A booking says when a competitor has the same days, because then one of the two gets less than it was sold.
+- **Sell a whole page to one sponsor.** Turn on **The whole page** on a package or an order, and no other sponsor shows on a page with its ad, in any placement. With a share of voice, it has the whole page that often, and none of it the rest of the time. Sponsors can only pick days when all of the package’s placements are free, and booking makes all of its flights or none.
+- Give such an order a flight in every placement those pages have. One that is left out stays empty there, house ads too, and the order’s screen names it.
+- **Test a request** can say whose ad the page shows already, to see who steps aside for them.
+- Nothing changes until you use them. After that, a request from a page with several ads reads one row more for each sponsor with a category. It writes nothing more.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
 ## 0.18.0
 
 - **Sponsors can send pictures.** On your page for sponsors they can ask for an image ad or a banner, not only a text ad. Turn on **Let sponsors send a picture** on a package. It is off on the packages you have and on for a new one, and it works where all of the package’s placements take image ads, or banners of the same size.

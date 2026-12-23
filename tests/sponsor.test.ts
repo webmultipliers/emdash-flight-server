@@ -441,6 +441,30 @@ test("the operator is told when a request's days were booked since", async () =>
 	assert.ok(said.includes("Its days are no longer free") && said.includes("Northwind"));
 });
 
+test("a package for the whole page says so, and books an order that has it, in every placement or none", async () => {
+	const { db, site, pack, link, read } = await selling();
+	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side", selector: "" });
+	const top = (await load(db)).packages.find((one) => one.id === pack)!.placements;
+	await add(db, "packages", { placements: [top, String(side)], voice: 100, whole: true }, pack);
+	await add(db, "placements", { enabled: false }, side);
+	assert.ok(!(await read("/shop/sponsor")).includes("Top for a week"), "with one of its placements off, it can't be bought");
+	await add(db, "placements", { enabled: true }, side);
+	assert.ok((await read("/shop/sponsor")).includes("with no other sponsor anywhere on the page"));
+	await add(db, "packages", { voice: 25 }, pack);
+	assert.ok((await read("/shop/sponsor")).includes("in 25% of the views, each time with the whole page to yourself"));
+	const path = await link({ starts: "2027-02-12" });
+	assert.ok((await read(`${path}?summary`)).includes("25% of the views, with no other sponsor on the page"));
+	const [request] = (await load(db)).requests;
+	// What was asked for stays, whatever becomes of the package.
+	await add(db, "packages", { whole: false }, pack);
+	const order = await bookRequest(db, request.id, null, "", ACTOR, NOW);
+	const all = await load(db);
+	assert.equal(all.orders.find((one) => one.id === order)?.whole, 1);
+	assert.equal(all.flights.filter((one) => one.order_id === order).length, 2);
+	await add(db, "orders", { whole: false }, order);
+	assert.ok((await history(db, "orders", order)).some((one) => /no longer the whole page/i.test(one.what)));
+});
+
 test("a sponsor accepts the terms they were shown, and the summary never changes", async () => {
 	const { db, site, send, link, read } = await selling();
 	const plain = await link({ form: FORM.replace("0", "7") });

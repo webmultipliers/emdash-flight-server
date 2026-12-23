@@ -1,15 +1,16 @@
-/** Competitors: sponsors with a category in common, who never show on one page together. */
+/** Who is never beside whom: competitors, and an order that has the whole page. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { rivals } from "../src/flight/availability.ts";
+import { held, rivals } from "../src/flight/availability.ts";
+import { renew } from "../src/flight/billing.ts";
 import { CATEGORIES, decide } from "../src/flight/decide.ts";
 import { inspect } from "../src/flight/inspect.ts";
+import { packageOpenings } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
-import { load, type Values } from "../src/flight/store.ts";
+import { book, load, type Values } from "../src/flight/store.ts";
 import { ACTOR, add, NOW, setUp } from "./helpers.ts";
-import { book } from "../src/flight/store.ts";
 
 const ORIGIN = "https://shop.example";
 type Shown = { keep: boolean; token?: string; fields?: { sponsored: string } };
@@ -94,6 +95,8 @@ test("a sponsor doesn't compete with themselves, and the categories cost nothing
 		tier: "paid",
 		voice: 100,
 		share: 1,
+		starts: "2027-01-01",
+		ends: "2027-01-31",
 		enabled: true,
 	});
 	assert.deepEqual(names(await ask(["top", "side"], 0)), ["Northwind", "Northwind"]);
@@ -133,4 +136,95 @@ test("competitors who were both sold a share of voice are named on their booking
 	await add(db, "flights", { pages: ["/a/*"] }, flight);
 	await add(db, "flights", { pages: ["/b/*"] }, contoso.flight);
 	assert.equal((await met(flight)).length, 0, "on other pages they never meet");
+});
+
+/** Contoso has the whole page, with a flight in both placements, and the others are as they were. */
+async function whole(voice: number, side = 0) {
+	const its = await page({ side });
+	const all = await load(its.db);
+	await add(its.db, "sponsors", { categories: "" }, its.contoso.sponsor);
+	await add(its.db, "orders", { status: "paused" }, its.contoso.order);
+	const { id } = await book(
+		its.db,
+		{
+			...{ sponsored: "Adventure", desc: "Hello.", ctatext: "See it", url: "https://example.com/", kind: "paid", starts: "2027-01-01", ends: "2027-01-31" },
+			...{ share: 1, voice, whole: true, placements: all.placements.map((one) => one.id) },
+		},
+		ACTOR,
+		NOW,
+	);
+	return { ...its, whole: id };
+}
+
+test("an order with the whole page is in every placement, or in none", async () => {
+	const all = await whole(100);
+	for (const random of [0, 0.5, 0.99]) assert.deepEqual(names(await all.ask(["side", "top"], random)), ["Adventure", "Adventure"]);
+	const half = await whole(50);
+	for (const [random, shown] of [
+		[0, ["Adventure", "Adventure"]],
+		[0.49, ["Adventure", "Adventure"]],
+		[0.51, ["Northwind", "Fabrikam"]],
+		[0.99, ["Northwind", "Fabrikam"]],
+	] as const)
+		assert.deepEqual(names(await half.ask(["top", "side"], random)), shown, `at ${random}`);
+
+	// Splitting the rest, it is a page out of two, and never half of one.
+	const some = await whole(0);
+	for (let step = 0; step < 20; step++) {
+		const shown = names(await some.ask(["top", "side"], step / 20));
+		assert.equal(new Set(shown.map((one) => one === "Adventure")).size, 1, shown.join());
+	}
+});
+
+test("nobody shows beside a whole page's order, even where it has no flight or asks later", async () => {
+	const { db, site, order, sponsor, creative, ask } = await whole(100);
+	const third = await add(db, "placements", { site_id: String(site), name: "Foot", key: "foot", selector: "" });
+	await add(db, "flights", {
+		...{ order_id: String(order), creative_id: String(creative), placement_id: String(third), tier: "paid", voice: 0, share: 1, enabled: true },
+		...{ starts: "2027-01-01", ends: "2027-01-31" },
+	});
+	assert.deepEqual(names(await ask(["foot", "side", "top"])), ["nothing", "Adventure", "Adventure"]);
+	const [foot] = await ask(["foot"]);
+	assert.deepEqual(names([foot]), ["Northwind"]);
+	const token = foot.token as string;
+	assert.deepEqual(names(await ask(["top", "side"], 0, [token])), ["Northwind", "Fabrikam"], "what a reader sees isn't taken away for it");
+	const [top] = await ask(["top"]);
+	assert.deepEqual(names(await ask(["foot", "side"], 0, [top.token as string])), ["nothing", "Adventure"]);
+
+	const tested = (await inspect(
+		db,
+		await load(db),
+		{ placement: third, beside: String((await load(db)).sponsors.find((one) => one.name === "Adventure")?.id) },
+		NOW,
+	))!;
+	assert.equal(tested.flights[0].reason, "alone");
+	assert.equal((await inspect(db, await load(db), { placement: third, beside: String(sponsor) }, NOW))?.flights[0].chance, 1, "its own ads can be together");
+});
+
+test("a whole page is only free when all of its placements are", async () => {
+	const { db, side, placement, flight } = await page({ side: 60 });
+	await add(db, "flights", { voice: 60, ends: "2027-01-20" }, flight);
+	const pack = await add(db, "packages", { name: "Takeover", placements: [String(placement), String(side)], days: 7, voice: 50, whole: true });
+	const all = await load(db);
+	const one = all.packages.find((each) => each.id === pack)!;
+	assert.equal(one.whole, 1);
+	const free = packageOpenings(one, [], all.placements, held(all, "2027-01-10"), "2027-01-10");
+	assert.equal(free[0].starts, "2027-02-01", "the header is free from the 21st, and the sidebar isn't");
+	const alone = packageOpenings({ ...one, placements: String(placement) }, [], all.placements, held(all, "2027-01-10"), "2027-01-10");
+	assert.equal(alone[0].starts, "2027-01-21");
+});
+
+test("the bookings a whole page keeps out are named on both, and so is a placement it isn't in", async () => {
+	const { db, site, order, creative, whole: id } = await whole(100);
+	const third = await add(db, "placements", { site_id: String(site), name: "Foot", key: "foot", selector: "" });
+	const sold = await add(db, "flights", {
+		...{ order_id: String(order), creative_id: String(creative), placement_id: String(third), tier: "paid", voice: 40, share: 1, enabled: true },
+		...{ starts: "2027-01-01", ends: "2027-01-31" },
+	});
+	const all = await load(db);
+	assert.deepEqual([...new Set(rivals(sold, all, "2027-01-10").map((one) => one.whole))], [true]);
+	const drawn = JSON.stringify(screen({ view: "orders", id }, all, { changes: [], days: [], images: [] }, "https://ads.example", NOW));
+	assert.ok(drawn.includes("Someone else is on the same pages") && drawn.includes("no flight in Foot"));
+	const { id: next } = await renew(db, id, { starts: "2027-02-01", until: "", free: false }, ACTOR, NOW);
+	assert.equal((await load(db)).orders.find((one) => one.id === next)?.whole, 1, "a renewal has the whole page too");
 });

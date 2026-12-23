@@ -141,6 +141,7 @@ If Test a request shows an ad and the page doesn't, check these:
 
 - **The domain.** The page's address has to be one of the site's domains. `example.com` covers `www.example.com` too, but no other subdomain. A port counts, so a local page needs `localhost:3000` on the list. A page on another domain gets no ads, and the browser's console says that the server refused it.
 - **The script's age.** Browsers keep it for up to five minutes, so a new placement can take that long to appear.
+- **Who else is on the page.** Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. In Test a request, choose whose ad the page shows already.
 - **The size.** A banner needs a slot at least as wide as it is.
 - **An ad blocker.** Try a window without one.
 

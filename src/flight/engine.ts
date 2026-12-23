@@ -93,6 +93,7 @@ export type Reason =
 	| "device"
 	| "hours"
 	| "size"
+	| "alone"
 	| "rival"
 	| "full"
 	| "house"
@@ -105,7 +106,14 @@ export function outBy(flight: Candidate, today: string, visit: Visit): Reason | 
 	if (!TIERS.includes(flight.tier) || flight.share <= 0 || flight.problems.length > 0) return "invalid";
 	if (flight.starts > today) return "not-started";
 	if (flight.ends !== "" && flight.ends < today) return "ended";
-	return flight.spent ?? ruledOut(flight.rules, visit) ?? (visit.beside?.some((one) => compete(one, flight.owner)) ? "rival" : null);
+	return flight.spent ?? ruledOut(flight.rules, visit) ?? apart(flight.owner, visit.beside);
+}
+
+/** Why a sponsor can't be on a page with the ones who are: one of them has it to themselves, or they compete. */
+function apart(owner?: Neighbor, beside: Neighbor[] = []): Reason | null {
+	const others = beside.filter((one) => owner !== undefined && one.sponsor !== owner.sponsor);
+	if (others.some((one) => one.whole || owner?.whole)) return "alone";
+	return others.some((one) => compete(one, owner)) ? "rival" : null;
 }
 
 /** Whether two sponsors have a category in common, so that they are never on one page. */
@@ -205,13 +213,18 @@ export function explain(all: Candidate[], today: string, visit: Visit, shown: nu
 
 /**
  * The order in which a page's placements choose, by their place in the list.
- * What shows in one keeps competitors out of the next, so the one where someone
- * was sold the largest share of voice goes first. Alike, they go as they came.
+ * What shows in one keeps others out of the next, so the one where someone has
+ * the whole page goes first, and then the one where someone was sold the largest
+ * share of voice. Alike, they go as they came.
+ *
+ * So a whole page is drawn once: its order wins the first placement as often as
+ * its share says, and then has the others, or loses it and is out of them all.
  */
 export function inOrder(placements: { flights: Candidate[]; visit: Visit }[], today: string): number[] {
 	const most = placements.map(({ flights, visit }) => {
 		const { reasons } = explain(flights, today, visit);
-		return Math.max(0, ...flights.filter((one) => reasons.get(one.id) === "in").map(voiceOf));
+		// More than any share of voice is.
+		return Math.max(0, ...flights.filter((one) => reasons.get(one.id) === "in").map((one) => (one.owner?.whole ? 1000 : 0) + voiceOf(one)));
 	});
 	return placements.map((_, index) => index).sort((a, b) => most[b] - most[a] || a - b);
 }

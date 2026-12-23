@@ -46,7 +46,8 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const sizes = parts(placement.formats).includes("banner") ? parts(placement.sizes).filter((size) => Number.parseInt(size, 10) <= width) : [];
 	const today = dayIn(now, site.time_zone);
 	const other = all.sponsors.find((one) => one.id === Number(values.beside));
-	const beside = other ? [{ sponsor: other.id, categories: parts(other.categories) }] : [];
+	const whole = all.orders.some((one) => one.sponsor_id === other?.id && one.whole === 1 && one.status === "authorized");
+	const beside = other ? [{ sponsor: other.id, categories: parts(other.categories), whole }] : [];
 	const visit = { keys, device, sizes, hour: weekHourIn(now, site.time_zone), beside };
 	const candidates = await booked(db, site.key, placement.key, today);
 	const { reasons, chances } = explain(candidates, today, visit);

@@ -105,6 +105,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pages: "a list of keys from its site's pages; empty is every page",
 		choose: "true or false: whether the sponsor picks one of those pages",
 		voice: "the part of the traffic it sells, in percent; 0 splits what is left",
+		whole:
+			"true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. Its placements should be all the ones those pages have",
 		days: "how many it runs, 1 to 366",
 		amount: "such as 750.00; empty is a price to agree on",
 		currency: "",
@@ -149,6 +151,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
 		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
 		reports: `emails the sponsor their results: ${words(REPORTS)}, or empty for no`,
+		whole: "true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. It needs a flight in each",
 	},
 	flights: {
 		order_id: "",
@@ -224,11 +227,12 @@ function told(table: Table, id: number, all: Records, now: number) {
 	const order = all.orders.find((one) => one.id === flight.order_id);
 	const day = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
 	const doubled = clashes(id, all, day);
-	const competitors = rivals(id, all, day).map(({ sponsor, placement: where, starts, ends }) => ({
+	const never = rivals(id, all, day).map(({ sponsor, placement: where, starts, ends, whole }) => ({
 		sponsor: all.sponsors.find((one) => one.id === sponsor)?.name,
 		placement: all.placements.find((one) => one.id === where)?.name,
 		starts,
 		ends: ends === FOREVER ? "" : ends,
+		why: whole ? "one of the two has the whole page" : "they compete",
 	}));
 	return {
 		kind: table,
@@ -239,7 +243,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 		state,
 		problems,
 		booked_over: doubled.length > 0 ? spans(doubled, all) : undefined,
-		competitors_then: competitors.length > 0 ? competitors : undefined,
+		never_beside: never.length > 0 ? never : undefined,
 		served: flight.served,
 		seen: flight.seen,
 		clicks: flight.clicks,
@@ -391,7 +395,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				reasons:
-					"in: it can show, by its chance. page, except, device, hours, size: its rules. rival: a competitor's ad is on the page. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+					"in: it can show, by its chance. page, except, device, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
 				sent: tested?.sent,
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
 			};
@@ -479,6 +483,7 @@ export const TOOLS: Record<string, Tool> = {
 			currency: z.string().optional(),
 			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 			voice: z.number().int().min(0).max(100).default(0).describe("The part of the available traffic that was sold, in percent. 0 splits what is left"),
+			whole: z.boolean().default(false).describe("Whether it has the whole page: no other sponsor shows beside it. Give every placement those pages have"),
 			share: z.number().int().min(1).max(100).default(1).describe("Its weight against the others that split what is left"),
 			goal: z.number().int().min(0).default(0).describe("Times each flight is to be served"),
 			pages: z.array(z.string()).default([]).describe("Keys from the site's pages, such as /blog/*"),

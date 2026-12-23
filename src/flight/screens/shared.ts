@@ -101,31 +101,44 @@ export function clash(flight: Flight, all: Records, now: number): string {
 export function doubled(flights: Flight[], all: Records, now: number): Block[] {
 	const said = [...new Set(flights.map((one) => clash(one, all, now)).filter(Boolean))];
 	const name = named(all);
-	const met = [
-		...new Set(
-			flights.flatMap((flight) => {
-				const placement = all.placements.find((one) => one.id === flight.placement_id);
-				return placement
-					? rivals(flight.id, all, today(placement, all, now)).map(
-							(one) =>
-								`${name.sponsor(one.sponsor)} in ${name.placement(all.placements.find((each) => each.id === one.placement) as Placement)}, ${until(one)}`,
-						)
-					: [];
-			}),
-		),
-	];
+	const found = flights.flatMap((flight) => {
+		const placement = all.placements.find((one) => one.id === flight.placement_id);
+		return placement ? rivals(flight.id, all, today(placement, all, now)) : [];
+	});
+	const met = (whole: boolean): Block[] => {
+		const its = found
+			.filter((one) => one.whole === whole)
+			.map((one) => `${name.sponsor(one.sponsor)} in ${name.placement(all.placements.find((each) => each.id === one.placement) as Placement)}, ${until(one)}`);
+		const each = [...new Set(its)];
+		if (each.length === 0) return [];
+		return [
+			{
+				type: "banner",
+				variant: "alert",
+				title: whole ? "Someone else is on the same pages" : "A competitor has the same days",
+				description: `${each.slice(0, 3).join("; ")}${each.length > 3 ? "; and more" : ""}. ${whole ? "One of the two was sold the whole page, so on" : "On"} a page with both placements only one of the two shows, so one gets less than it was sold.`,
+			},
+		];
+	};
 	return [
 		...(said.length > 0 ? [{ type: "banner", variant: "alert", title: "Sold more than there is", description: said.join(" ") } as Block] : []),
-		...(met.length > 0
-			? [
-					{
-						type: "banner",
-						variant: "alert",
-						title: "A competitor has the same days",
-						description: `${met.slice(0, 3).join("; ")}${met.length > 3 ? "; and more" : ""}. On a page with both placements only one of the two shows, so one gets less than it was sold.`,
-					} as Block,
-				]
-			: []),
+		...met(true),
+		...met(false),
+	];
+}
+
+/** The placements a whole page's order has nothing in. They stay empty wherever it shows. */
+export function besideWhole(order: Order, all: Records): Block[] {
+	if (!order.whole) return [];
+	const its = all.placements.filter((one) => all.flights.some((flight) => flight.order_id === order.id && flight.placement_id === one.id));
+	const left = all.placements.filter((one) => one.enabled && !its.includes(one) && its.some((other) => other.site_id === one.site_id));
+	if (left.length === 0) return [];
+	return [
+		{
+			type: "banner",
+			title: "It isn’t in every placement",
+			description: `It has the whole page, and no flight in ${listed(left.map((one) => one.name))}. That stays empty on the pages where this order shows.`,
+		},
 	];
 }
 

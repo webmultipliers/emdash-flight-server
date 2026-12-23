@@ -124,6 +124,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				input("campaign", "Campaign, as the UTM tags in its links name it. Readers can see it (left empty, it is the order’s number)", {
 					placeholder: "spring-sale",
 				}),
+				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
 			];
 		case "flights": {
 			const sponsored = <T extends { sponsor_id: number }>(one: T, said: string) => `${name.sponsor(one.sponsor_id)}: ${said}`;
@@ -267,6 +268,12 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					"history",
 					"0",
 				),
+				toggle(
+					"The whole page: no other sponsor shows on it, in any placement. Tick every placement those pages have",
+					"One that isn’t ticked stays empty.",
+					"whole",
+					"0",
+				),
 			];
 		}
 		case "sites": {
@@ -402,6 +409,13 @@ export function booking(all: Records, today: string): Block {
 						initial_value: 0,
 					},
 					{ type: "number_input", action_id: "share", label: "Weight, against others that split what is left", min: 1, max: 100, initial_value: 1 },
+					{
+						type: "toggle",
+						action_id: "whole",
+						label: "The whole page: no other sponsor shows on it. Tick every placement those pages have",
+						description: "One that isn’t ticked stays empty.",
+						initial_value: false,
+					},
 				],
 				submit: { label: "Book", action_id: "book" },
 			},

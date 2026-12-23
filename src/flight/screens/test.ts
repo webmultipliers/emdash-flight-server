@@ -22,6 +22,7 @@ const WHY: Record<Reason, string> = {
 	device: "It is for other devices",
 	hours: "It is for other days or hours",
 	size: "There is no room for its banner",
+	alone: "Another sponsor is on the page, and one of the two has the whole page",
 	rival: "A competitor’s ad is on the page: they have a category in common",
 	full: "Sponsors with a share of voice have all of this traffic",
 	house: "House ads show when no sponsor splits the traffic",
@@ -50,7 +51,9 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 		initial_value: value,
 		placeholder,
 	});
-	const rivals = all.sponsors.filter((one) => one.categories !== "");
+	// Anyone can meet an order that has the whole page.
+	const whole = all.orders.some((one) => one.whole === 1);
+	const rivals = all.sponsors.filter((one) => whole || one.categories !== "");
 	return [
 		heading,
 		{ type: "context", text: "Ask for an ad as a page would, and see why each flight wins or loses. Nothing is counted." },
@@ -77,7 +80,10 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 								label: "Whose ad another placement of the page shows already",
 								options: [
 									{ value: "0", label: "Nobody’s" },
-									...rivals.map((one) => ({ value: String(one.id), label: `${one.name} (${parts(one.categories).join(", ")})` })),
+									...rivals.map((one) => ({
+										value: String(one.id),
+										label: one.categories === "" ? one.name : `${one.name} (${parts(one.categories).join(", ")})`,
+									})),
 								],
 								initial_value: String(tested.beside),
 							} as FormField,
@@ -125,7 +131,7 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 			? [
 					{
 						type: "context",
-						text: "Two sponsors with a category in common never show on one page together. The placement where someone has the largest share of voice chooses first, and in the others their competitors step aside.",
+						text: "Two sponsors with a category in common never show on one page together, and nobody shows beside an order that has the whole page. The placement with such an order chooses first, then the one where someone has the largest share of voice.",
 					} as Block,
 				]
 			: []),

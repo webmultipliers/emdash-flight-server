@@ -225,6 +225,7 @@ const KEPT = [
 	"placements",
 	"pages",
 	"voice",
+	"whole",
 	"starts",
 	"ends",
 	"amount",
@@ -253,6 +254,8 @@ export interface Agreed {
 	starts: string;
 	ends: string;
 	voice: number;
+	/** Whether it is the whole page. Requests from before 0.19.0 don't say. */
+	whole?: boolean;
 	price: string;
 	sponsored: string;
 	website: string;
@@ -304,6 +307,7 @@ export async function ask(
 		placements: chosen.placements,
 		pages: pagesOf(chosen, answers.page).join(","),
 		voice: chosen.voice,
+		whole: chosen.whole,
 		starts,
 		ends: addDays(starts, chosen.days - 1),
 		amount: chosen.amount,
@@ -324,7 +328,7 @@ export async function ask(
 	};
 	const named = (keys: string[]) => keys.map((key) => site.pages.find((one) => one.key === key)?.name ?? key).join(", ");
 	const agreed: Agreed = {
-		...{ site: site.name, package: row.package, pages: named(parts(row.pages)), starts, ends: row.ends, voice: row.voice },
+		...{ site: site.name, package: row.package, pages: named(parts(row.pages)), starts, ends: row.ends, voice: row.voice, ...(row.whole && { whole: true }) },
 		where: placements
 			.filter((one) => parts(chosen.placements).includes(String(one.id)))
 			.map((one) => one.name)
@@ -459,6 +463,7 @@ export async function bookRequest(
 			kind: "paid",
 			amount: one.amount === null ? "" : fromUnits(one.amount, currency),
 			voice: one.voice,
+			whole: one.whole === 1,
 			share: 1,
 			placements: ids,
 			pages: parts(one.pages),

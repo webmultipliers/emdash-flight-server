@@ -252,32 +252,43 @@ export function clashes(flight: number, all: Records, today: string): Taken[] {
 	return within(taken(one, held(all, today)), { starts: one.starts > today ? one.starts : today, ends: one.ends });
 }
 
-/** A competitor who was sold a share of voice in another placement of the same site, on the same days and perhaps the same pages. */
+/** A sponsor who was sold a share of voice in another placement of the same site, on the same days and perhaps the same pages, and can't be beside one. */
 export interface Rival extends Span {
 	sponsor: number;
 	placement: number;
+	/** Whether that is because one of them has the whole page. If not, they compete. */
+	whole: boolean;
 }
 
 /**
- * The competitors a flight with a share of voice can meet. On a page with both,
- * one of them steps aside, and gets less than it was sold.
+ * The sponsors a flight with a share of voice can meet and never be beside. On a
+ * page with both, one of them steps aside, and gets less than it was sold. Where
+ * a whole page's order has a flight of its own, clashes() finds them already.
  */
 export function rivals(flight: number, all: Records, today: string): Rival[] {
 	const one = held(all, "").find((each) => each.flight === flight);
 	if (!one || voiceOf(one) === 0) return [];
 	const site = (placement: number) => all.placements.find((each) => each.id === placement)?.site_id;
-	const owner = (sponsor: number) => ({ sponsor, categories: parts(all.sponsors.find((each) => each.id === sponsor)?.categories ?? "") });
+	const owner = (sponsor: number) => ({ sponsor, whole: false, categories: parts(all.sponsors.find((each) => each.id === sponsor)?.categories ?? "") });
 	const its = owner(one.sponsor);
+	const orderOf = (id: number) => all.orders.find((each) => each.id === all.flights.find((other) => other.id === id)?.order_id);
+	/** Whether the order of one has the whole page, and nothing in the other's placement. */
+	const alone = (its: Held, other: Held) => {
+		const order = orderOf(its.flight);
+		return order?.whole === 1 && !all.flights.some((each) => each.order_id === order.id && each.placement_id === other.placement);
+	};
+	const whole = (other: Held) => alone(one, other) || alone(other, one);
 	const near = held(all, today).filter(
 		(other) =>
 			other.placement !== one.placement &&
 			voiceOf(other) > 0 &&
 			site(other.placement) === site(one.placement) &&
-			compete(owner(other.sponsor), its) &&
+			other.sponsor !== one.sponsor &&
+			(compete(owner(other.sponsor), its) || whole(other)) &&
 			(one.pages.length === 0 || other.pages.length === 0 || one.pages.some((key) => other.pages.includes(key))),
 	);
-	return within(near, { starts: one.starts > today ? one.starts : today, ends: one.ends }).map(({ sponsor, placement, starts, ends }) => ({
-		...{ sponsor, placement, starts, ends },
+	return within(near, { starts: one.starts > today ? one.starts : today, ends: one.ends }).map((other) => ({
+		...{ sponsor: other.sponsor, placement: other.placement, starts: other.starts, ends: other.ends, whole: whole(other) },
 	}));
 }
 

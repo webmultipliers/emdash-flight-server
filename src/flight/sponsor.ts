@@ -276,6 +276,11 @@ function offerForm(
 			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || some(name) || format !== "text" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) ? "" : " required"}>`}
 		</div>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
+	// With the whole page, nobody else is on it. The share says how often that is.
+	const part = ({ voice, whole }: Package) =>
+		voice === 100
+			? `with no other sponsor ${whole ? "anywhere on the page" : "beside you"}`
+			: `${voice > 0 ? `in ${voice}% of the views` : "taking turns with other sponsors"}${whole ? ", each time with the whole page to yourself" : ""}`;
 	const choice = (one: Package) => {
 		const where = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
 		const names = pageNames(site, parts(one.pages)).map((each) => each.name);
@@ -285,7 +290,7 @@ function offerForm(
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(one))}</b></span>
-				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}, ${one.voice === 100 ? "with no other sponsor beside you" : one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}</span>${
+				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}, ${esc(part(one))}</span>${
 					pictures
 						? `
 				<span class="hint">Takes ${esc(sayKinds(formats, sizes))}</span>`
@@ -791,7 +796,7 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 		["Where", it.where],
 		["Pages", it.pages || "Every page"],
 		["Dates", span(it.starts, it.ends)],
-		["Share", it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"],
+		["Share", `${it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"}${it.whole ? ", with no other sponsor on the page" : ""}`],
 		["Price", it.price],
 		["Sponsor", it.sponsored],
 		["Kind of ad", FORMATS[it.format ?? ""] ?? ""],

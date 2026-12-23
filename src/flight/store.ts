@@ -66,6 +66,8 @@ export interface Package {
 	choose: number;
 	/** The part of the traffic it sells, in percent, or 0 to split what is left. */
 	voice: number;
+	/** Whether it is the whole page: no other sponsor shows in any placement of a page with its ad. */
+	whole: number;
 	days: number;
 	/** Empty is a price to agree on. */
 	amount: number | null;
@@ -88,6 +90,7 @@ export interface SponsorRequest {
 	placements: string;
 	pages: string;
 	voice: number;
+	whole: number;
 	starts: string;
 	ends: string;
 	amount: number | null;
@@ -191,6 +194,8 @@ export interface Order {
 	/** What was recorded as paid and given back (billing.ts), in the currency's smallest unit. */
 	received: number;
 	refunded: number;
+	/** Whether it has the pages it shows on to itself. */
+	whole: number;
 }
 
 export interface Flight {
@@ -515,6 +520,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
 	if (table === "sites") values.selling = (record as Site).selling;
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
+	if ("whole" in record) values.whole = Boolean(record.whole);
 	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	return values;
@@ -630,6 +636,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			pages,
 			choose: Number(choose),
 			voice: voice(values),
+			whole: values.whole === true ? 1 : 0,
 			days,
 			...price(values),
 			enabled: on(values),
@@ -700,6 +707,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			held_until: until,
 			pay_url: pay,
 			reports,
+			whole: values.whole === true ? 1 : 0,
 		};
 	},
 	flights(values, all) {
@@ -828,6 +836,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
 				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
+				if (name === "whole") return row.whole ? "the whole page, with no other sponsor beside it" : "no longer the whole page";
 				if (name === "tags") return `UTM tags on its link ${row.tags ? "turned on" : "turned off"}`;
 				if (name === "enabled") return row.enabled ? "turned on" : "turned off";
 				return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
@@ -1060,8 +1069,10 @@ export async function book(
 							),
 					]),
 			db
-				.prepare(`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?)`)
-				.bind(sponsor, text(values, "name"), kind, status, starts, ends, amount, currency, until),
+				.prepare(
+					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until, whole) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+				)
+				.bind(sponsor, text(values, "name"), kind, status, starts, ends, amount, currency, until, values.whole === true ? 1 : 0),
 			...placements.map(({ id }) =>
 				db
 					.prepare(

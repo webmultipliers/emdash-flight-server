@@ -70,6 +70,7 @@ interface FlightRow extends Ad, Delivery {
 	id: number;
 	order: number;
 	sponsor: number;
+	whole: number;
 	campaign: string;
 	tags: number;
 	placement: number;
@@ -107,7 +108,7 @@ const AD = ["format", "sponsored", "title", "desc", "ctatext", "url", "img", "im
  * looked for where a flight has none.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.weekdays, f.hours, f.goal,
+	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.weekdays, f.hours, f.goal,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id) ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
@@ -146,7 +147,7 @@ function contender(row: FlightRow, turns: number) {
 export const CATEGORIES = "SELECT id, categories FROM sponsors WHERE categories <> ''";
 type Sells = Map<number, string[]>;
 const sellsOf = (rows: unknown[]): Sells => new Map((rows as { id: number; categories: string }[]).map((one) => [one.id, parts(one.categories)]));
-const neighbor = (sponsor: number, sells: Sells): Neighbor => ({ sponsor, categories: sells.get(sponsor) ?? [] });
+const neighbor = (sponsor: number, whole: number, sells: Sells): Neighbor => ({ sponsor, categories: sells.get(sponsor) ?? [], whole: whole === 1 });
 
 /** The flights as the rules see them on a day. */
 function candidates(rows: FlightRow[], today: string, sells: Sells) {
@@ -155,7 +156,7 @@ function candidates(rows: FlightRow[], today: string, sells: Sells) {
 		const its = [flight, ...others.map((ad) => ({ ...flight, ...ad }))];
 		return {
 			...flight,
-			owner: neighbor(flight.sponsor, sells),
+			owner: neighbor(flight.sponsor, flight.whole, sells),
 			ads: adsOf({ ...flight, creative_id: flight.creative }).flatMap(({ creative, turns }) => {
 				const row = its.find((ad) => ad.creative === creative);
 				return row ? [contender(row, turns)] : [];
@@ -217,9 +218,9 @@ export async function decide(
 			? [
 					db
 						.prepare(
-							"SELECT DISTINCT sponsor_id AS id FROM creatives WHERE id IN (SELECT value FROM json_each(?)) AND sponsor_id IN (SELECT id FROM sponsors WHERE categories <> '')",
+							"SELECT DISTINCT o.sponsor_id AS id, o.whole FROM flights f JOIN orders o ON o.id = f.order_id WHERE f.id IN (SELECT value FROM json_each(?))",
 						)
-						.bind(JSON.stringify(shown)),
+						.bind(JSON.stringify(there.map((one) => one.flight))),
 				]
 			: []),
 	]);
@@ -231,7 +232,7 @@ export async function decide(
 	const hour = weekHourIn(now, site.time_zone);
 	const sells = sellsOf(sponsors?.results ?? []);
 	const rows = candidates(flights.results as FlightRow[], today, sells);
-	const beside = ((owners?.results ?? []) as { id: number }[]).map((one) => neighbor(one.id, sells));
+	const beside = ((owners?.results ?? []) as { id: number; whole: number }[]).map((one) => neighbor(one.id, one.whole, sells));
 	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
 	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, sizes: one.sizes, hour, beside });
 	let again = ASK_AGAIN;
@@ -260,7 +261,7 @@ export async function decide(
 
 	const left = [...asked.placements.keys()].filter((index) => !answers[index]);
 	const order =
-		sells.size > 0
+		sells.size > 0 || rows.some((flight) => flight.whole === 1)
 			? inOrder(
 					left.map((index) => ({ flights: inPlacement(asked.placements[index].id), visit: visit(asked.placements[index]) })),
 					today,

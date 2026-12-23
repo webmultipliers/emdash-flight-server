@@ -149,6 +149,8 @@ export interface Neighbor {
 	sponsor: number;
 	/** What they sell, such as hosting. Two who share one compete. */
 	categories: string[];
+	/** Whether their order has the whole page, with no other sponsor beside it. */
+	whole: boolean;
 }
 
 /** A stored list. */

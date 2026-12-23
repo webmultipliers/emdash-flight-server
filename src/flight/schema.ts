@@ -345,6 +345,8 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sponsors ADD COLUMN categories TEXT NOT NULL DEFAULT ''",
 		"CREATE INDEX IF NOT EXISTS sponsors_categories ON sponsors (id, categories) WHERE categories <> ''",
 	],
+	// Whether an order has the pages it shows on to itself, with no other sponsor in any placement.
+	["packages", "sponsor_requests", "orders"].map((table) => `ALTER TABLE ${table} ADD COLUMN whole INTEGER NOT NULL DEFAULT 0`),
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

@@ -194,7 +194,7 @@ test("a workflow offers an update once, with what it can't do itself", async () 
 		assert.match(String(sent("/issues")[0].body), /compare\/main\.\.\.flight-update-v1\.1\.0\?expand=1/);
 
 		// The next day: the issue is there, so nothing new.
-		answers["GET /issues"] = [200, [{ title: "Update FreeWP Flight to 1.1.0", html_url: "issue" }]];
+		answers["GET /issues"] = [200, [{ title: "Update EmDash Flight Server to 1.1.0", html_url: "issue" }]];
 		assert.deepEqual(await propose(update, options), { url: "issue", isNew: false });
 		assert.equal(sent("/issues").length, 1);
 		assert.equal(sent("/actions/workflows/checks.yml/dispatches").length, 1);

@@ -2,12 +2,12 @@
 	"$schema": "https://emdashcms.com/seed.schema.json",
 	"version": "1",
 	"meta": {
-		"name": "FreeWP Flight",
+		"name": "EmDash Flight Server",
 		"description": "An ad server. It has no content of its own.",
-		"author": "FreeWP"
+		"author": "Web Multipliers"
 	},
 	"settings": {
-		"title": "FreeWP Flight",
+		"title": "EmDash Flight Server",
 		"tagline": "An ad server for any website"
 	}
 }

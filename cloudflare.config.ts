@@ -2,7 +2,9 @@ import { bindings, defineConfig, exports, triggers } from "cf/config";
 
 export default defineConfig(({ isPreview }) => ({
 	worker: {
-		// Workers Builds deploys under the name of its own project, whatever this says.
+		// The Worker a deploy goes to, so a server that is running keeps the name it
+		// has: another name here makes a new Worker, with empty databases. This one is
+		// from before EmDash Flight Server had its own name, and a live server uses it.
 		name: "freewp-flight-emdash",
 		compatibilityDate: "2026-02-24",
 		compatibilityFlags: ["nodejs_compat"],

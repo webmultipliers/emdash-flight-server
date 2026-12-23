@@ -23,7 +23,7 @@ export default defineConfig({
 			storage: r2({ binding: "MEDIA" }),
 			toolbar: false,
 			admin: {
-				siteName: "FreeWP Flight",
+				siteName: "EmDash Flight Server",
 				// EmDash's own content features. This server has no content, only the pictures its ads show.
 				hiddenNavItems: ["calendar", "comments", "menus", "redirects", "widgets", "sections", "bylines", "import"],
 			},
@@ -38,7 +38,7 @@ export default defineConfig({
 					adminPages: PAGES.map(({ view, label, icon }) => ({ path: `/${view}`, label, icon })),
 					adminWidgets: [{ id: "overview", title: "Flight", size: "full" }],
 				},
-				...(from ? [cloudflareEmail({ from: { email: from, name: "FreeWP Flight" } })] : []),
+				...(from ? [cloudflareEmail({ from: { email: from, name: "EmDash Flight Server" } })] : []),
 			],
 		}),
 	],

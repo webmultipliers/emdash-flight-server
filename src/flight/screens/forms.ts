@@ -6,9 +6,10 @@ import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
 import { TIERS } from "../engine.ts";
 import { REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
+import { filled, takers } from "../newsletters.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
-import type { Flight, Order, Package, Records, Table } from "../store.ts";
+import { type Flight, type Issue, MOST_SPOTS, type Order, type Package, type Records, type Table } from "../store.ts";
 import { TAGS } from "../utm.ts";
 import { named, options, pageNames } from "./shared.ts";
 
@@ -220,6 +221,52 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				toggle("On", "Off shows nothing here."),
 			];
 		}
+		case "newsletters":
+			return [
+				...(record ? [] : [records("site_id", "Site it belongs to. Its page for sponsors can sell it", all.sites, (one) => one.name)]),
+				input("name", "Name, as sponsors see it", { placeholder: "The Weekly Letter" }),
+				{
+					type: "number_input",
+					action_id: "spots",
+					label: "Sponsor spots in each new issue",
+					min: 1,
+					max: MOST_SPOTS,
+					initial_value: Number(value("spots", "1")),
+				},
+				toggle("On. Turned off, sponsors can’t ask for it", ""),
+			];
+		case "issues":
+			return [
+				...(record ? [] : [records("newsletter_id", "Newsletter", all.newsletters, (one) => one.name)]),
+				date("day", "Day it goes out", today),
+				input("name", "Subject or number, for your own lists (optional)"),
+				{
+					type: "number_input",
+					action_id: "spots",
+					label: "Sponsor spots",
+					min: 1,
+					max: MOST_SPOTS,
+					initial_value: Number(value("spots", String(all.newsletters.find((one) => String(one.id) === given.newsletter_id)?.spots ?? 1))),
+				},
+			];
+		case "mentions": {
+			const some = takers(all);
+			const order = all.orders.find((one) => String(one.id) === value("order_id"));
+			const creatives = order ? all.creatives.filter((one) => one.sponsor_id === order.sponsor_id) : all.creatives;
+			const issues = all.issues.filter((one) => one.day >= today || String(one.id) === value("issue_id")).reverse();
+			const room = (one: Issue) => {
+				const { open } = filled(one, some, today);
+				return `${name.issue(one)} (${open === 0 ? "no spot open" : `${open} open`})`;
+			};
+			return [
+				...(record ? [] : [records("order_id", "Order", all.orders, (one) => `${name.sponsor(one.sponsor_id)}: ${name.order(one)}`)]),
+				records("issue_id", "Issue", issues, room),
+				select("creative_id", "Ad, from the same sponsor", [
+					{ value: "", label: "None yet" },
+					...creatives.map((one) => ({ value: String(one.id), label: `${name.sponsor(one.sponsor_id)}: ${name.creative(one)}` })),
+				]),
+			];
+		}
 		case "packages": {
 			const names = pageNames(all);
 			const chosen = parts(value("pages"));
@@ -253,7 +300,23 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					max: 100,
 					initial_value: Number(value("voice", "0")),
 				},
-				{ type: "number_input", action_id: "days", label: "Days it runs", min: 1, max: 366, initial_value: Number(value("days", "30")) },
+				...(all.newsletters.length > 0
+					? [
+							select("newsletter_id", "Newsletter it has a spot in, of the same site (optional). Without placements, that is all it sells", [
+								{ value: "", label: "None" },
+								...all.newsletters.map((one) => ({ value: String(one.id), label: one.name })),
+							]),
+							{
+								type: "number_input",
+								action_id: "issues",
+								label: "In how many of its issues. A sponsor gets the next ones with a free spot",
+								min: 1,
+								max: 52,
+								initial_value: Number(value("issues", "1")) || 1,
+							} as FormField,
+						]
+					: []),
+				{ type: "number_input", action_id: "days", label: "Days it runs in its placements", min: 1, max: 366, initial_value: Number(value("days", "30")) },
 				amount("Price (leave empty to agree on one)", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
 				toggle("On", "Off takes it off the page. Requests already sent stay as they are."),

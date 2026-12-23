@@ -37,7 +37,7 @@ import { dayIn } from "./time.ts";
 
 export type View = "backup" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | Table;
 
-/** The pages in the admin's menu, in order. */
+/** The pages in the admin's menu, in order. Issues and mentions aren't in it: a newsletter's and an order's screens lead to them. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "overview", label: "Overview", icon: "chart" },
 	{ view: "requests", label: "Requests", icon: "bell" },
@@ -48,6 +48,7 @@ export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "flights", label: "Flights", icon: "send" },
 	{ view: "creatives", label: "Creatives", icon: "image" },
 	{ view: "sponsors", label: "Sponsors", icon: "users" },
+	{ view: "newsletters", label: "Newsletters", icon: "envelope" },
 	{ view: "placements", label: "Placements", icon: "grid" },
 	{ view: "packages", label: "Packages", icon: "tag" },
 	{ view: "sites", label: "Sites", icon: "globe" },

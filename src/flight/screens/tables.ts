@@ -205,6 +205,7 @@ export function packageTable(packages: Package[], all: Records): Block {
 			{ key: "days", label: "Days", format: "number" },
 			{ key: "amount", label: "Price" },
 			{ key: "placements", label: "Placements" },
+			{ key: "newsletter", label: "Newsletter" },
 			{ key: "pages", label: "Pages" },
 			{ key: "voice", label: "Share of voice" },
 			{ key: "problems", label: "Problems" },
@@ -214,24 +215,29 @@ export function packageTable(packages: Package[], all: Records): Block {
 			name: one.name,
 			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
 			state: one.enabled ? "On" : "Off",
-			days: one.days,
+			...(one.placements !== "" && { days: one.days }),
 			amount: money(one) || "On request",
 			placements: all.placements
 				.filter((placement) => parts(one.placements).includes(String(placement.id)))
 				.map((placement) => placement.name)
 				.join(", "),
+			newsletter: one.newsletter_id
+				? `${one.issues === 1 ? "1 issue" : `${one.issues} issues`} of ${all.newsletters.find((each) => each.id === one.newsletter_id)?.name ?? "one that is gone"}`
+				: "",
 			pages:
-				one.pages === ""
-					? "Every page"
-					: `${one.choose ? "One of " : ""}${
-							parts(one.pages).length > 3
-								? `${parts(one.pages).length} pages`
-								: parts(one.pages)
-										.map((key) => pageNames(all).get(key) ?? key)
-										.join(", ")
-						}`,
-			voice: `${one.voice > 0 ? `${one.voice}%` : "Splits the rest"}${one.whole ? ", the whole page" : ""}`,
-			problems: packageProblems(one, all.placements).join(" "),
+				one.placements === ""
+					? ""
+					: one.pages === ""
+						? "Every page"
+						: `${one.choose ? "One of " : ""}${
+								parts(one.pages).length > 3
+									? `${parts(one.pages).length} pages`
+									: parts(one.pages)
+											.map((key) => pageNames(all).get(key) ?? key)
+											.join(", ")
+							}`,
+			voice: one.placements === "" ? "" : `${one.voice > 0 ? `${one.voice}%` : "Splits the rest"}${one.whole ? ", the whole page" : ""}`,
+			problems: packageProblems(one, all.placements, all.newsletters).join(" "),
 		})),
 		"No packages yet.",
 	);

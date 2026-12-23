@@ -1,15 +1,35 @@
 /** What the operator does with an order there already: renew it, and record its payments. Flight itself never touches money. */
 
 import { fromUnits, toUnits } from "./orders.ts";
-import { type Actor, load, type Order, ORDER, Problem } from "./store.ts";
-import { addDays, isDay } from "./time.ts";
+import { openIssues, takers } from "./newsletters.ts";
+import { type Actor, type Issue, load, type Mention, type Order, ORDER, Problem, type Records, siteOf } from "./store.ts";
+import { addDays, dayIn, isDay } from "./time.ts";
 
 /** The first day a renewal would have: right after the order it follows, or today when that is over. */
 export const renewsOn = (order: Order, today: string): string => (order.ends !== "" && order.ends >= today ? addDays(order.ends, 1) : today);
 
+/** An order's mentions again, each in the next issue of its newsletter with a free spot. */
+function again(order: Order, all: Records, starts: string, now: number): { mention: Mention; issue: Issue }[] {
+	const today = dayIn(now, siteOf(order, all)?.time_zone ?? "UTC");
+	const left = openIssues(all.newsletters, all.issues, takers(all), today).filter((one) => one.day >= starts);
+	const issueOf = (mention: Mention) => all.issues.find((one) => one.id === mention.issue_id);
+	return all.mentions
+		.filter((one) => one.order_id === order.id)
+		.sort((a, b) => (issueOf(a)?.day ?? "").localeCompare(issueOf(b)?.day ?? ""))
+		.map((mention) => {
+			const newsletter = issueOf(mention)?.newsletter_id;
+			const at = left.findIndex((one) => one.newsletter_id === newsletter);
+			if (at < 0) {
+				const name = all.newsletters.find((one) => one.id === newsletter)?.name ?? "Its newsletter";
+				throw new Problem(`${name} has too few issues with a free spot from that day on. Plan more of them on its screen first.`);
+			}
+			return { mention, issue: left.splice(at, 1)[0] };
+		});
+}
+
 /**
- * Copy an order to new dates, as a draft: its terms, and every flight that is on,
- * each as many days after the first as it was. A free one makes up for a problem.
+ * Copy an order to new dates, as a draft: its terms, every flight that is on,
+ * each as many days after the first as it was, and a spot in as many issues. A free one makes up for a problem.
  * Asked for twice with the same first day, it is made once.
  */
 export async function renew(
@@ -21,14 +41,21 @@ export async function renew(
 ): Promise<{ id: number; again: boolean }> {
 	if (!isDay(starts)) throw new Problem("Choose the first day.");
 	if (until !== "" && !isDay(until)) throw new Problem("The last day of the hold isn’t a date.");
-	const { orders } = await load(db);
-	const order = orders.find((one) => one.id === id);
+	const all = await load(db);
+	const order = all.orders.find((one) => one.id === id);
 	if (!order) throw new Problem("That order is gone.");
 	const name = `${free ? "make-good" : "renewal"} ${id} ${starts}`;
 	const find = () => db.prepare("SELECT o.id FROM bookings b JOIN orders o ON o.id = b.order_id WHERE b.name = ?").bind(name).first<{ id: number }>();
 	const made = await find();
 	if (made) return { id: made.id, again: true };
 
+	const mentions = again(order, all, starts, now);
+	const last =
+		mentions
+			.map(({ issue }) => issue.day)
+			.sort()
+			.at(-1) ?? "";
+	const alone = !all.flights.some((one) => one.order_id === id);
 	const later = `${Math.round((Date.parse(starts) - Date.parse(order.starts)) / 86400000)} days`;
 	const moved = (column: string) => `CASE ${column} WHEN '' THEN '' ELSE date(${column}, ?2) END`;
 	try {
@@ -36,9 +63,9 @@ export async function renew(
 			db
 				.prepare(
 					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, campaign, reports, whole, held_until, follows)
-					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, ${moved("ends")}, ${free ? "NULL" : "amount"}, currency, campaign, reports, whole, ?3, id FROM orders WHERE id = ?1`,
+					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, CASE WHEN ends = '' OR ?4 = '' THEN ${moved("ends")} WHEN ?5 = 1 THEN ?4 ELSE MAX(date(ends, ?2), ?4) END, ${free ? "NULL" : "amount"}, currency, campaign, reports, whole, ?3, id FROM orders WHERE id = ?1`,
 				)
-				.bind(id, later, until),
+				.bind(id, later, until, last, Number(alone)),
 			db
 				.prepare(
 					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, weekdays, hours)
@@ -46,6 +73,9 @@ export async function renew(
 					FROM flights WHERE order_id = ?1 AND enabled = 1 ORDER BY id`,
 				)
 				.bind(id, later),
+			...mentions.map(({ mention, issue }) =>
+				db.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id) VALUES (${ORDER}, ?, ?)`).bind(mention.creative_id, issue.id),
+			),
 			db
 				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`)
 				.bind(now, actor.name, actor.via, free ? `Made as a draft, to make up for order #${id}` : `Made as a draft, to renew order #${id}`),

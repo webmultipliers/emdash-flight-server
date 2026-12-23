@@ -138,7 +138,7 @@ test("records that would break each other are refused, and nothing is saved", as
 	const other = await add(db, "sponsors", { name: "Contoso" });
 	const before = await load(db);
 	const refused: [Table, Values, number | null, RegExp][] = [
-		["orders", { ...orderValues, sponsor_id: String(other) }, order, /has flights/],
+		["orders", { ...orderValues, sponsor_id: String(other) }, order, /has flights or mentions/],
 		["orders", { ...orderValues, reference: "https://pay.example/1" }, null, /not a link/],
 		["orders", { ...orderValues, amount: "lots" }, null, /as a number/],
 		["orders", { ...orderValues, ends: "2026-12-31" }, null, /before the first/],

@@ -347,6 +347,36 @@ export const MIGRATIONS: string[][] = [
 	],
 	// Whether an order has the pages it shows on to itself, with no other sponsor in any placement.
 	["packages", "sponsor_requests", "orders"].map((table) => `ALTER TABLE ${table} ADD COLUMN whole INTEGER NOT NULL DEFAULT 0`),
+	// 0.20.0: newsletters, sold by the issue. A mention is one sponsor's spot in one issue. A request keeps the issues it asked for, and the last day of its part on the website.
+	[
+		`CREATE TABLE IF NOT EXISTS newsletters (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL REFERENCES sites(id),
+			name TEXT NOT NULL,
+			spots INTEGER NOT NULL DEFAULT 1,
+			enabled INTEGER NOT NULL DEFAULT 1
+		)`,
+		`CREATE TABLE IF NOT EXISTS issues (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			newsletter_id INTEGER NOT NULL REFERENCES newsletters(id),
+			day TEXT NOT NULL,
+			name TEXT NOT NULL DEFAULT '',
+			spots INTEGER NOT NULL DEFAULT 1
+		)`,
+		"CREATE INDEX IF NOT EXISTS issues_newsletter ON issues (newsletter_id, day)",
+		`CREATE TABLE IF NOT EXISTS mentions (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			order_id INTEGER NOT NULL REFERENCES orders(id),
+			creative_id INTEGER NOT NULL DEFAULT 0,
+			issue_id INTEGER NOT NULL DEFAULT 0
+		)`,
+		"CREATE INDEX IF NOT EXISTS mentions_order ON mentions (order_id)",
+		"CREATE INDEX IF NOT EXISTS mentions_issue ON mentions (issue_id)",
+		"ALTER TABLE packages ADD COLUMN newsletter_id INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE packages ADD COLUMN issues INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE sponsor_requests ADD COLUMN issues TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN placed_until TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

@@ -36,8 +36,10 @@ import {
 	type Creative,
 	type Flight,
 	history,
+	type Issue,
 	lately,
 	load,
+	type Mention,
 	ONE,
 	type Order,
 	Problem,
@@ -52,6 +54,7 @@ import {
 	typed,
 	type Values,
 } from "./store.ts";
+import { filled, issueProblems, takers } from "./newsletters.ts";
 import { dayIn } from "./time.ts";
 
 export interface Desk {
@@ -113,6 +116,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		enabled: "true or false",
 		pictures: "true or false: whether sponsors can send a picture, for an image ad or a banner",
 		history: "true or false: whether sponsors see what its placements did in the last 30 days",
+		newsletter_id: "a newsletter of the same site it has a spot in, or 0; without placements, that is all it sells",
+		issues: "in how many of the newsletter's issues, 1 to 52; a sponsor gets the next ones with a free spot",
 	},
 	sponsors: {
 		name: "",
@@ -172,6 +177,23 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		weekdays: `a list of ${Object.keys(WEEKDAYS).join(", ")}; empty is every day`,
 		hours: "the first hour and the one it stops at, in its site's time zone, such as 9-17; empty is all day",
 	},
+	newsletters: {
+		site_id: "only when it is made",
+		name: "as sponsors see it",
+		spots: "how many sponsors a new issue has room for, 1 to 50",
+		enabled: "true or false: whether sponsors can ask for it",
+	},
+	issues: {
+		newsletter_id: "only when it is made",
+		day: "when it goes out, YYYY-MM-DD",
+		name: "its subject or number, for the operator",
+		spots: "how many sponsors it has room for, 1 to 50; left out when it is made, as many as its newsletter says",
+	},
+	mentions: {
+		order_id: "only when it is made; a mention is that order's spot in one issue",
+		issue_id: "",
+		creative_id: "what it says, of the order's own sponsor; 0 is none yet",
+	},
 };
 
 const TABLES = Object.keys(FIELDS) as [Table, ...Table[]];
@@ -218,6 +240,32 @@ function told(table: Table, id: number, all: Records, now: number) {
 			effective_rates: come
 				? { per_day: price(come.day), per_1000_served: price(come.served), per_1000_seen: price(come.seen), per_click: price(come.click) }
 				: undefined,
+		};
+	}
+	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
+	if (table === "issues") {
+		const { over: _, ...spots } = filled(record as Issue, takers(all), today);
+		return {
+			kind: table,
+			id,
+			newsletter: all.newsletters.find((one) => one.id === (record as Issue).newsletter_id)?.name,
+			...spots,
+			problems: issueProblems(record as Issue, all, today),
+			fields,
+		};
+	}
+	if (table === "mentions") {
+		const { order_id: which, issue_id: where } = record as Mention;
+		const order = all.orders.find((one) => one.id === which);
+		const issue = all.issues.find((one) => one.id === where);
+		return {
+			kind: table,
+			id,
+			sponsor: all.sponsors.find((one) => one.id === order?.sponsor_id)?.name,
+			order_status: order?.status,
+			newsletter: all.newsletters.find((one) => one.id === issue?.newsletter_id)?.name,
+			day: issue?.day,
+			fields,
 		};
 	}
 	if (table !== "flights") return { kind: table, id, fields };
@@ -282,6 +330,10 @@ function flightsOf(all: Records, now: number, of: (order: number, sponsor: numbe
 		.filter((one) => of(one.order_id, all.orders.find((order) => order.id === one.order_id)?.sponsor_id ?? 0))
 		.map((one) => told("flights", one.id, all, now));
 }
+
+/** The mentions of some order. */
+const mentionsOf = (all: Records, now: number, order: number) =>
+	all.mentions.filter((one) => one.order_id === order).map((one) => told("mentions", one.id, all, now));
 
 /** What was just saved, and exactly what changed. */
 async function saved(desk: Desk, table: Table, id: number, since: number) {
@@ -354,7 +406,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and its two private links for the sponsor, a flight's results by day and by ad, what a sponsor said about a creative, or what a placement did in the last 30 days.",
+			"One record: its fields, its latest changes and who made them, an order's flights and mentions and its two private links for the sponsor, a flight's results by day and by ad, what a sponsor said about a creative, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
@@ -363,7 +415,11 @@ export const TOOLS: Record<string, Tool> = {
 				note: UNTRUSTED,
 				record: told(table, which, all, now),
 				changes: (await history(db, table, which)).map((one) => ({ ...one, at: new Date(one.at * 1000).toISOString() })),
-				...(table === "orders" && { flights: flightsOf(all, now, (order) => order === which), links: shared(server, await linksOf(db, which)) }),
+				...(table === "orders" && {
+					flights: flightsOf(all, now, (order) => order === which),
+					mentions: mentionsOf(all, now, which),
+					links: shared(server, await linksOf(db, which)),
+				}),
 				...(table === "creatives" && { sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which)) }),
 				...(table === "placements" && { last_30_days: sayLately([(await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))).get(which)]) }),
 				...(table === "flights" && { days: await days(db, which), ads: (await adsDid(db, "flight", which).all<AdDid>()).results }),
@@ -421,17 +477,29 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	inventory: tool({
 		description:
-			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. Look here first for what can be sold next month.",
+			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. For newsletters, the sponsor spots of each issue that is planned. Look here first for what can be sold next month.",
 		input: z.object({}),
 		destructive: false,
 		async run({ db, now }) {
 			const all = await load(db);
+			const some = takers(all);
 			return {
 				note: UNTRUSTED,
 				placements: all.placements.map((one) => {
 					const site = all.sites.find((each) => each.id === one.site_id);
 					const { placement: _, ...rest } = stock(one.id, all, dayIn(now, site?.time_zone ?? "UTC"));
 					return { placement_id: one.id, placement: one.name, site: site?.name, on: Boolean(one.enabled && site?.enabled), ...rest };
+				}),
+				newsletters: all.newsletters.map((one) => {
+					const day = dayIn(now, all.sites.find((each) => each.id === one.site_id)?.time_zone ?? "UTC");
+					const ahead = all.issues.filter((issue) => issue.newsletter_id === one.id && issue.day >= day).reverse();
+					return {
+						...{ newsletter_id: one.id, newsletter: one.name, on: one.enabled === 1 },
+						issues: ahead.slice(0, MOST).map((issue) => {
+							const { over: _, ...spots } = filled(issue, some, day);
+							return { issue_id: issue.id, day: issue.day, name: issue.name || undefined, spots: issue.spots, ...spots };
+						}),
+					};
 				}),
 			};
 		},
@@ -464,7 +532,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	book: tool({
 		description:
-			"Book an ad in one or more placements: makes the order and a flight for each placement, as a draft that doesn't run. Use a creative there already, or give the words of a new text ad. To put it live, change the order's status to authorized with save, once the operator has agreed. The same booking name always gives the same order, so it is safe to try again.",
+			"Book an ad in placements, in issues of a newsletter, or both: makes the order, a flight for each placement and a mention for each issue, as a draft that doesn't run. Use a creative there already, or give the words of a new text ad. To put it live, change the order's status to authorized with save, once the operator has agreed. The same booking name always gives the same order, so it is safe to try again.",
 		input: z.object({
 			booking: z.string().min(1).max(100).describe("A name for this booking, such as northwind-march-2027"),
 			creative_id: id.optional(),
@@ -474,7 +542,8 @@ export const TOOLS: Record<string, Tool> = {
 			desc: z.string().optional().describe(`For a new text ad: its message, ${LIMITS.desc} characters`),
 			ctatext: z.string().optional().describe(`For a new text ad: its link's text, ${LIMITS.ctatext} characters`),
 			url: z.string().optional().describe("For a new text ad: its link"),
-			placements: z.array(id).min(1),
+			placements: z.array(id).default([]),
+			issues: z.array(id).default([]).describe("IDs of issues to give it a spot in. The inventory tool says which have one open"),
 			kind: z.enum(Object.keys(KINDS) as [string, ...string[]]),
 			name: z.string().optional().describe("The order's name"),
 			starts: day,
@@ -503,12 +572,13 @@ export const TOOLS: Record<string, Tool> = {
 				result: again ? "It was booked before, so nothing was made." : "Booked as a draft. It runs once its order is authorized.",
 				order: told("orders", order, all, desk.now),
 				flights: flightsOf(all, desk.now, (one) => one === order),
+				mentions: mentionsOf(all, desk.now, order),
 			};
 		},
 	}),
 	renew: tool({
 		description:
-			"Copy an order to new dates, with its ads and placements, as a draft that doesn't run. It runs for as many days as the old one, and the two are linked. free makes one without a price, to make up for a problem. The same order and first day always give the same draft, so it is safe to try again.",
+			"Copy an order to new dates, with its ads and placements and a spot in as many of a newsletter's next issues, as a draft that doesn't run. It runs for as many days as the old one, and the two are linked. free makes one without a price, to make up for a problem. The same order and first day always give the same draft, so it is safe to try again.",
 		input: z.object({
 			order_id: id,
 			starts: day.optional().describe("The first day. Without it, the day after the old one ends, or today"),
@@ -528,6 +598,7 @@ export const TOOLS: Record<string, Tool> = {
 				result: again ? "It was made before, so nothing was made." : "Made as a draft. It runs once its order is authorized.",
 				order: told("orders", made, all, now),
 				flights: flightsOf(all, now, (one) => one === made),
+				mentions: mentionsOf(all, now, made),
 			};
 		},
 	}),
@@ -587,6 +658,7 @@ export const TOOLS: Record<string, Tool> = {
 				result: "Booked as a draft. It runs once its order is authorized.",
 				order: told("orders", order, all, now),
 				flights: flightsOf(all, now, (one) => one === order),
+				mentions: mentionsOf(all, now, order),
 			};
 		},
 	}),

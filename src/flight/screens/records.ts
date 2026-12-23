@@ -6,6 +6,7 @@ import { type Answer, NAMES, saidOf, wordsOf } from "../approvals.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
+import { issueProblems } from "../newsletters.ts";
 import { fromUnits, lapsed, owing, priceIn } from "../orders.ts";
 import { type Payment, renewsOn } from "../billing.ts";
 import { stoppedWord } from "../sites.ts";
@@ -19,8 +20,11 @@ import {
 	type Creative,
 	type Flight,
 	LATELY,
+	type Issue,
 	type Lately,
 	linkOf,
+	type Mention,
+	type Newsletter,
 	ONE,
 	type Order,
 	type Package,
@@ -32,6 +36,7 @@ import {
 } from "../store.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
+import { inside, issueTable, issueTables, mentionTable, newsletterTable, planning } from "./newsletters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
 import { besideWhole, doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
 import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
@@ -41,23 +46,26 @@ const capital = (words: string): string => words.charAt(0).toUpperCase() + words
 /** What each kind of record needs before one can be made. */
 const NEEDS: Partial<Record<Table, Table[]>> = {
 	placements: ["sites"],
-	packages: ["placements"],
 	creatives: ["sponsors"],
 	orders: ["sponsors"],
 	flights: ["orders", "creatives", "placements"],
+	newsletters: ["sites"],
+	issues: ["newsletters"],
+	mentions: ["orders", "issues"],
 };
 
+const an = (table: Table): string => `${/^[aeiou]/.test(ONE[table]) ? "an" : "a"} ${ONE[table]}`;
+
 export function list(view: Table, all: Records, stood: Stood[], server: string, day: string, did: Map<number, Lately>): Block[] {
-	const missing = (NEEDS[view] ?? []).find((one) => all[one].length === 0);
+	// A package sells either of two things.
+	const needs = view === "packages" && all.newsletters.length === 0 ? (["placements"] as Table[]) : (NEEDS[view] ?? []);
+	const missing = needs.find((one) => all[one].length === 0);
 	const heading: Block = { type: "header", text: capital(view) };
 	const add: Block = missing
-		? { type: "section", text: `Add a ${ONE[missing]} first.`, accessory: go(`Add a ${ONE[missing]}`, { view: missing, id: "new" }, "primary") }
+		? { type: "section", text: `Add ${an(missing)} first.`, accessory: go(`Add ${an(missing)}`, { view: missing, id: "new" }, "primary") }
 		: {
 				type: "actions",
-				elements: [
-					go(`Add ${view === "orders" ? "an" : "a"} ${ONE[view]}`, { view, id: "new" }, "primary"),
-					...(view === "creatives" ? [library(server)] : []),
-				],
+				elements: [go(`Add ${an(view)}`, { view, id: "new" }, "primary"), ...(view === "creatives" ? [library(server)] : [])],
 			};
 	const rows = {
 		orders: () => orderTable(all.orders, all, day),
@@ -65,6 +73,9 @@ export function list(view: Table, all: Records, stood: Stood[], server: string, 
 		creatives: () => creativeTable(all.creatives, all),
 		placements: () => placementTable(all.placements, all, did),
 		packages: () => packageTable(all.packages, all),
+		newsletters: () => newsletterTable(all.newsletters, all, day),
+		issues: () => issueTable(all.issues.filter((one) => one.day >= day).reverse(), all, day, "No issues are planned."),
+		mentions: () => mentionTable(all.mentions, all, day),
 		sponsors: () =>
 			table(
 				[
@@ -108,6 +119,7 @@ export function list(view: Table, all: Records, stood: Stood[], server: string, 
 				"No sites yet.",
 			),
 	}[view]();
+	if (view === "issues") return [heading, add, ...issueTables(all.issues, all, day)];
 	return view === "orders" ? [heading, add, ...owedTable(all, day), { type: "section", text: "All orders" }, rows] : [heading, add, rows];
 }
 
@@ -686,6 +698,22 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 							}),
 				},
 				flights((one) => one.order_id === id),
+				...(all.issues.length > 0 || all.mentions.some((one) => one.order_id === id)
+					? [
+							{
+								type: "section",
+								text: "In newsletters",
+								...(all.issues.some((one) => one.day >= day) && {
+									accessory: go("Add it to an issue", { view: "mentions", id: "new", given: { order_id: String(id) } }),
+								}),
+							} as Block,
+							mentionTable(
+								all.mentions.filter((one) => one.order_id === id),
+								all,
+								day,
+							),
+						]
+					: []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
 				...paying(order, details.payments ?? [], all, day),
 				...renewing(order, all, day),
@@ -706,6 +734,16 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				...(words.length > 0 ? [{ type: "fields", fields: [{ label: "How it reads", value: words.filter(Boolean).join(" ") }] } as Block] : []),
 				{ type: "section", text: "Flights" },
 				flights((flight) => holds(flight, id)),
+				...(all.mentions.some((each) => each.creative_id === id)
+					? [
+							{ type: "section", text: "In newsletters" } as Block,
+							mentionTable(
+								all.mentions.filter((each) => each.creative_id === id),
+								all,
+								day,
+							),
+						]
+					: []),
 			];
 		}
 		case "placements": {
@@ -751,7 +789,12 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			];
 		}
 		case "packages":
+		case "mentions":
 			return [];
+		case "newsletters":
+			return planning(all.newsletters.find((one) => one.id === id) as Newsletter, all, day);
+		case "issues":
+			return inside(all.issues.find((one) => one.id === id) as Issue, all, day);
 		case "flights":
 			return [
 				...turning(all.flights.find((one) => one.id === id) as Flight, all, details.ads ?? []),
@@ -792,7 +835,10 @@ export function record(
 ): Block[] {
 	const name = named(all);
 	const flight = view === "flights" ? stood.find((one) => one.id === id) : undefined;
-	const order = all.orders.find((one) => one.id === (view === "orders" ? id : flight?.order_id));
+	const mention = view === "mentions" ? all.mentions.find((one) => one.id === id) : undefined;
+	const order = all.orders.find((one) => one.id === (view === "orders" ? id : (flight ?? mention)?.order_id));
+	const issue = all.issues.find((one) => one.id === (view === "issues" ? id : mention?.issue_id));
+	const crowded = issue ? issueProblems(issue, all, day) : [];
 	const title = {
 		sites: () => all.sites.find((one) => one.id === id)?.name,
 		sponsors: () => name.sponsor(id),
@@ -802,17 +848,22 @@ export function record(
 		orders: () => name.order(order as Order),
 		flights: () =>
 			`${name.sponsor((order as Order).sponsor_id)} in ${name.placement(all.placements.find((one) => one.id === flight?.placement_id) as Placement)}`,
+		newsletters: () => all.newsletters.find((one) => one.id === id)?.name,
+		issues: () => name.issue(issue as Issue),
+		mentions: () => `${order ? name.sponsor(order.sponsor_id) : "A sponsor"} in ${name.mention(mention as Mention)}`,
 	}[view]();
 
 	const buttons: ActionElement[] = [go(`All ${view}`, { view })];
 	if (view === "orders" && order?.status === "authorized")
 		buttons.push({ type: "button", action_id: "pause", label: "Pause everywhere", value: id, style: "danger" });
 	if (view === "orders" && order?.status === "paused") buttons.push({ type: "button", action_id: "resume", label: "Resume", value: id, style: "primary" });
-	if (view === "flights" && order) buttons.push(go("Open its order", { view: "orders", id: order.id }));
+	if (view === "mentions" && issue) buttons.push(go("Open its issue", { view: "issues", id: issue.id }));
+	if (view === "issues" && issue) buttons.push(go("Open its newsletter", { view: "newsletters", id: issue.newsletter_id }));
+	if ((view === "flights" || view === "mentions") && order) buttons.push(go("Open its order", { view: "orders", id: order.id }));
 	if (view === "creatives" || view === "sites") buttons.push(library(server));
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
 	const note = creative && shapeNote(creative);
-	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements) : [];
+	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, all.newsletters) : [];
 
 	const problems = flight?.problems ?? (creative ? creativeProblems(creative) : []);
 	return [
@@ -839,6 +890,7 @@ export function record(
 					} as Block,
 				]
 			: []),
+		...(crowded.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at this issue again", description: crowded.join(" ") } as Block] : []),
 		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
 		...(note ? [{ type: "banner", variant: "default", title: "The image is cropped", description: note } as Block] : []),
 		...(flight

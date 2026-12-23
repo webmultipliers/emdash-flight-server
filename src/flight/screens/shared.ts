@@ -7,7 +7,7 @@ import { voiceOf } from "../engine.ts";
 import { fromUnits, KINDS } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
 import type { Place } from "../screens.ts";
-import type { Creative, Flight, Order, Placement, Records, Standing } from "../store.ts";
+import type { Creative, Flight, Issue, Mention, Order, Placement, Records, Standing } from "../store.ts";
 import { dayIn } from "../time.ts";
 
 export const go = (label: string, place: Place, style: "primary" | "secondary" = "secondary"): ActionElement => ({
@@ -25,7 +25,13 @@ export function named(all: Records) {
 	const order = (one: Order) => `#${one.id} ${one.name || `${sponsor(one.sponsor_id)}, ${KINDS[one.kind] ?? one.kind}`}`;
 	const creative = (one: Creative) => one.name || one.title || one.desc || one.alt || `Creative ${one.id}`;
 	const placement = (one: Placement) => `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
-	return { sponsor, order, creative, placement };
+	const issue = (one: Issue) =>
+		`${all.newsletters.find((each) => each.id === one.newsletter_id)?.name ?? "Newsletter"}, ${one.day}${one.name ? `: ${one.name}` : ""}`;
+	const mention = (one: Mention) => {
+		const its = all.issues.find((each) => each.id === one.issue_id);
+		return its ? issue(its) : `Issue ${one.issue_id}`;
+	};
+	return { sponsor, order, creative, placement, issue, mention };
 }
 
 export function money({ amount, currency }: Pick<Order, "amount" | "currency">): string {

@@ -11,12 +11,13 @@ import { alerting } from "./alerts.ts";
 import { type Held, openings, type Span, taken } from "./availability.ts";
 import { bannerSize, FORMATS, isWebAddress, LIMITS } from "./creative.ts";
 import { newKey } from "./links.ts";
+import { issuesFrom, lastStart, sayIssues } from "./newsletters.ts";
 import { fromUnits, priceIn } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, samePicture, type Shelf, toLibrary } from "./pictures.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
-import { type Actor, book, load, ORDER, type Package, type Placement, Problem, type SponsorRequest } from "./store.ts";
+import { type Actor, book, type Issue, load, type Newsletter, ORDER, type Package, type Placement, Problem, type SponsorRequest } from "./store.ts";
 import { addDays, isDay, written } from "./time.ts";
 
 /** The most one sender may ask for in a day. */
@@ -62,9 +63,10 @@ export function kindsOf(one: Package, placements: Placement[]): { formats: strin
 }
 
 /** What keeps a package off its site's page. */
-export function packageProblems(one: Package, placements: Placement[]): string[] {
+export function packageProblems(one: Package, placements: Placement[], newsletters: Newsletter[]): string[] {
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
-	const problems = its.filter((placement) => !placement.enabled).map((placement) => `${placement.name} is off.`);
+	const newsletter = newsletters.find((each) => each.id === one.newsletter_id);
+	const problems = [...its, ...(newsletter ? [newsletter] : [])].filter((each) => !each.enabled).map((each) => `${each.name} is off.`);
 	if (kindsOf(one, placements).formats.length > 0) return problems;
 	if (kindsOf({ ...one, pictures: 1 }, placements).formats.length > 0)
 		return [...problems, "Its placements don’t all take text ads. Turn on “Let sponsors send a picture”, or choose others."];
@@ -74,20 +76,23 @@ export function packageProblems(one: Package, placements: Placement[]): string[]
 	];
 }
 
-/** The first days a package can start, on the pages it would be for. */
-export function packageOpenings(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string): Span[] {
+/** The first days a package can start, on the pages it would be for. The issues are those with a free spot (openIssues()). */
+export function packageOpenings(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string, issues: Issue[] = []): Span[] {
 	const busy = placements
 		.filter((placement) => parts(one.placements).includes(String(placement.id)))
 		.flatMap((placement) => taken({ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice, pages, except: [], devices: [] }, bookings));
-	return openings(busy, one.days, { starts: addDays(today, 1), ends: addDays(today, AHEAD) });
+	const last = lastStart(one, issues);
+	return openings(busy, one.days, { starts: addDays(today, 1), ends: addDays(today, AHEAD) }).flatMap(({ starts, ends }) =>
+		last === null ? [{ starts, ends }] : starts <= last ? [{ starts, ends: ends < last ? ends : last }] : [],
+	);
 }
 
 /**
  * The day after which a package could start on more days than now, because a
  * booking someone is still deciding about is only held until then. Or empty.
  */
-export function heldUntil(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string): string {
-	const open = (some: Held[]) => JSON.stringify(packageOpenings(one, pages, placements, some, today));
+export function heldUntil(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string, issues: Issue[] = []): string {
+	const open = (some: Held[]) => JSON.stringify(packageOpenings(one, pages, placements, some, today, issues));
 	const now = open(bookings);
 	const ends = [...new Set(bookings.map((each) => each.until).filter(Boolean))].sort();
 	return ends.find((end) => open(bookings.filter((each) => each.until === "" || each.until > end)) !== now) ?? "";
@@ -184,7 +189,7 @@ export function readAnswers(
 	if (chosen && !problems.starts && !problems.page) {
 		const free = open(chosen, pagesOf(chosen, answers.page));
 		if (!free.some((one) => one.starts <= answers.starts && answers.starts <= one.ends))
-			problems.starts = `Those days are taken. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
+			problems.starts = `${chosen.newsletter_id ? "It can’t start then" : "Those days are taken"}. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
 	}
 	return { answers, problems };
 }
@@ -228,6 +233,8 @@ const KEPT = [
 	"whole",
 	"starts",
 	"ends",
+	"issues",
+	"placed_until",
 	"amount",
 	"currency",
 	"sponsored",
@@ -256,6 +263,10 @@ export interface Agreed {
 	voice: number;
 	/** Whether it is the whole page. Requests from before 0.19.0 don't say. */
 	whole?: boolean;
+	/** The newsletter and the days of its issues. Requests from before 0.20.0, and those without any, don't say. */
+	issues?: string;
+	/** The last day on the website, when an issue comes after it. */
+	placed_until?: string;
 	price: string;
 	sponsored: string;
 	website: string;
@@ -299,9 +310,15 @@ export async function ask(
 	now: number,
 	placements: Placement[] = [],
 	sent?: { bucket: R2Bucket; picture: Picture },
+	letters: { newsletters: Newsletter[]; open: Issue[] } = { newsletters: [], open: [] },
 ): Promise<string | null> {
 	await ready(db);
-	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", note, starts } = answers;
+	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", note } = answers;
+	const issues = issuesFrom(chosen, answers.starts, letters.open);
+	const last = issues.at(-1)?.day ?? "";
+	// One for issues alone lasts from the first to the last of them.
+	const placed = chosen.placements === "" ? "" : addDays(answers.starts, chosen.days - 1);
+	const starts = placed ? answers.starts : (issues[0]?.day ?? answers.starts);
 	const row = {
 		package: chosen.name,
 		placements: chosen.placements,
@@ -309,7 +326,9 @@ export async function ask(
 		voice: chosen.voice,
 		whole: chosen.whole,
 		starts,
-		ends: addDays(starts, chosen.days - 1),
+		ends: last > placed ? last : placed,
+		issues: issues.map((one) => one.id).join(","),
+		placed_until: placed && last > placed ? placed : "",
 		amount: chosen.amount,
 		currency: chosen.currency,
 		sponsored,
@@ -329,6 +348,7 @@ export async function ask(
 	const named = (keys: string[]) => keys.map((key) => site.pages.find((one) => one.key === key)?.name ?? key).join(", ");
 	const agreed: Agreed = {
 		...{ site: site.name, package: row.package, pages: named(parts(row.pages)), starts, ends: row.ends, voice: row.voice, ...(row.whole && { whole: true }) },
+		...(issues.length > 0 && { issues: sayIssues(issues, letters.newsletters), ...(row.placed_until && { placed_until: row.placed_until }) }),
 		where: placements
 			.filter((one) => parts(chosen.placements).includes(String(one.id)))
 			.map((one) => one.name)
@@ -451,6 +471,8 @@ export async function bookRequest(
 	const ids = parts(one.placements).map(Number);
 	if (ids.some((placement) => !all.placements.some((other) => other.id === placement)))
 		throw new Problem("One of its placements was deleted, so book it by hand.");
+	const issues = parts(one.issues).map(Number);
+	if (issues.some((issue) => !all.issues.some((other) => other.id === issue))) throw new Problem("One of its issues was deleted, so book it by hand.");
 	const { sponsored, website, format, title, desc, ctatext, url, alt, img_width, img_height, starts, ends, currency } = one;
 	const said = reply(words);
 	const img = one.img === "" ? "" : shelf ? await toLibrary(shelf, one, now) : null;
@@ -466,6 +488,8 @@ export async function bookRequest(
 			whole: one.whole === 1,
 			share: 1,
 			placements: ids,
+			issues,
+			placed_until: one.placed_until,
 			pages: parts(one.pages),
 			held_until: until,
 		},

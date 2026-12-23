@@ -21,7 +21,7 @@ import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
 import { ready } from "./schema.ts";
 import { EMAIL, type Kind, type Letter, LETTERS } from "./sending.ts";
 import type { Site } from "./sites.ts";
-import { contactsOf, load, type Order, Problem, type Records, type SponsorRequest, standing } from "./store.ts";
+import { contactsOf, load, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
 import { addDays, dayIn, hourIn, span, written } from "./time.ts";
 
 /** The hour results go out, where the site is. */
@@ -58,13 +58,6 @@ interface Wanted {
 	creative?: number;
 }
 
-/** The site an order is on: the one of its first flight. */
-function siteOf(order: Order, all: Records): Site | undefined {
-	const its = all.flights.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id)[0];
-	const placement = all.placements.find((one) => one.id === its?.placement_id);
-	return all.sites.find((one) => one.id === placement?.site_id);
-}
-
 /** A short mark of what an ad says, so each wording is asked about once. */
 const markOf = (ad: string): string => {
 	let mark = 5381;
@@ -98,7 +91,7 @@ export function wanted(all: Records, answers: Answer[], now: number): Wanted[] {
 		const site = siteOf(order, all);
 		if (!site || order.kind === "house" || order.status === "cancelled") continue;
 		const today = dayIn(now, site.time_zone);
-		if (order.reports && order.status !== "draft" && hourIn(now, site.time_zone) >= HOUR) {
+		if (order.reports && all.flights.some((one) => one.order_id === order.id) && order.status !== "draft" && hourIn(now, site.time_zone) >= HOUR) {
 			const days = reportDays(order, today);
 			if (days) list.push({ key: `report:${order.id}:${order.reports}:${days.ends}`, kind: "report", site, order, days, fresh: true });
 		}
@@ -106,7 +99,9 @@ export function wanted(all: Records, answers: Answer[], now: number): Wanted[] {
 		const flights = all.flights.filter((one) => one.order_id === order.id && one.enabled);
 		// Once it shows, it is late to ask.
 		if ((order.status === "draft" && !lapsed(order, today)) || (order.status === "authorized" && order.starts > today)) {
-			for (const ad of all.creatives.filter((one) => flights.some((flight) => holds(flight, one.id)))) {
+			for (const ad of all.creatives.filter(
+				(one) => flights.some((flight) => holds(flight, one.id)) || all.mentions.some((each) => each.order_id === order.id && each.creative_id === one.id),
+			)) {
 				// A renewal of an ad they approved needs no second yes.
 				const { good, change } = saidOf(ad, answers);
 				// What they wrote in their own request needs no yes.

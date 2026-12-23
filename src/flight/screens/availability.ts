@@ -5,10 +5,13 @@ import type { Block } from "@emdash-cms/blocks/server";
 import { held, type Shares, stock } from "../availability.ts";
 import { voiceOf } from "../engine.ts";
 import type { Placement, Records } from "../store.ts";
-import { addDays } from "../time.ts";
+import { addDays, dayIn } from "../time.ts";
+import { issueTable } from "./newsletters.ts";
 import { go, named, OPEN, open, sells, table, today } from "./shared.ts";
 
 const ENDS_SOON = 30;
+/** How many issues of newsletters it lists. */
+const ISSUES = 12;
 
 /** The part that is left over some days: one number, or each with its days. */
 const left = (days: Shares[]): string => {
@@ -26,6 +29,7 @@ export function availability(all: Records, now: number): Block[] {
 	const name = named(all);
 	const on = all.placements.filter((one) => one.enabled && all.sites.some((site) => site.id === one.site_id && site.enabled));
 	const day = (placement: number) => today(all.placements.find((one) => one.id === placement) as Placement, all, now);
+	const first = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 	const orders = new Map(all.orders.map((one) => [one.id, one]));
 	const running = all.flights.flatMap((flight) => {
 		const order = orders.get(flight.order_id);
@@ -76,6 +80,20 @@ export function availability(all: Records, now: number): Block[] {
 			}),
 			"No placement is on.",
 		),
+		...(all.newsletters.length > 0
+			? [
+					{ type: "section", text: "Newsletters: the next issues", accessory: go("All issues", { view: "issues" }) } as Block,
+					issueTable(
+						all.issues
+							.filter((one) => one.day >= first && all.newsletters.some((each) => each.id === one.newsletter_id && each.enabled))
+							.reverse()
+							.slice(0, ISSUES),
+						all,
+						first,
+						"No issues are planned.",
+					),
+				]
+			: []),
 		{ type: "section", text: `Ends within ${ENDS_SOON} days` },
 		table(
 			[...columns, { key: "ends", label: "Last day" }],

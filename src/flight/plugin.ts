@@ -14,6 +14,7 @@ import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { dropPayment, payments, recordPayment, renew } from "./billing.ts";
+import { planIssues } from "./newsletters.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, readAsked, report } from "./report.ts";
@@ -47,8 +48,8 @@ import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
 import { newerVersion, VERSION, versionsRun } from "./updates.ts";
 
-const isView = (value: unknown): value is View => PAGES.some((page) => page.view === value);
 const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
+const isView = (value: unknown): value is View => isTable(value) || PAGES.some((page) => page.view === value);
 
 /** A place named by a button, or by the page's address. The dashboard's widget is the overview. */
 function toPlace(value: unknown): Place {
@@ -126,6 +127,11 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			const { starts = "", held_until: until = "" } = typedText(interaction.values);
 			const { id, again } = await renew(db, Number(which), { starts, until, free: interaction.values.free === true }, actor, now);
 			return { place: { view: "orders", id }, done: again ? "It was made before. This is it." : "A draft. Authorize the order to run it." };
+		}
+		if (verb === "plan") {
+			const { starts = "", every = "" } = typedText(interaction.values);
+			const many = await planIssues(db, Number(which), { starts, every, many: Number(interaction.values.many) }, actor, now);
+			return { place: { view: "newsletters", id: Number(which) }, done: many === 0 ? "Each of those days has an issue already." : `Planned: ${many}.` };
 		}
 		if (verb === "ads") {
 			const flight = (await load(db)).flights.find((one) => one.id === Number(which));
@@ -276,6 +282,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
 		if (verb === "ads") return { view: "flights", id: Number(id) };
+		if (verb === "plan") return { view: "newsletters", id: Number(id) };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);

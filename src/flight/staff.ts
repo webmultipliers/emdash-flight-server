@@ -46,11 +46,14 @@ const CHANGES: Partial<Record<Listed, Job>> = {
 	...{ sponsors: "sell", creatives: "sell", orders: "sell", flights: "sell", mentions: "sell", requests: "sell", letters: "sell" },
 	...{ placements: "manage", packages: "manage", newsletters: "manage", issues: "manage" },
 };
-/** The screens about the server itself. */
-const SERVER: View[] = ["backup", "claude", "staff"];
+/** The screens everyone with a job opens. Any other is about the server itself, and takes an administrator. */
+const OPEN: View[] = [
+	...(["overview", "requests", "deals", "letters", "availability", "test", "reports"] as const),
+	...(["orders", "flights", "creatives", "sponsors", "newsletters", "issues", "mentions", "placements", "packages", "sites"] as const),
+];
 
 const enough = (job: Job, least: Job | undefined): boolean => least !== undefined && RANK.indexOf(job) >= RANK.indexOf(least);
-export const canSee = ({ job }: Person, view: View): boolean => job === undefined || !SERVER.includes(view);
+export const canSee = ({ job }: Person, view: View): boolean => job === undefined || OPEN.includes(view);
 
 /** A press or a form: what it does, and the record it is about, if there is one. */
 interface Asked {

@@ -30,7 +30,7 @@ async function page(answer: object, inView = { width: 300, height: 100 }) {
 			return { json: async () => ({ ok: true, again: 300, placements: [answer] }) };
 		},
 	});
-	Object.defineProperty(window.document, "visibilityState", { value: "visible" });
+	Object.defineProperty(window.document, "visibilityState", { value: "visible", configurable: true });
 	for (const step of ["render", "empty", "seen", "click"]) window.document.addEventListener(`flight:${step}`, () => told.push(step));
 	const config = { server: "https://ads.example", site: "shop", label: "Sponsored", pages: [], placements: [{ id: "top", selector: "", position: "", sizes: ["300x250"], onlyBanners: false }] };
 	window.eval(SCRIPT.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)));
@@ -39,13 +39,13 @@ async function page(answer: object, inView = { width: 300, height: 100 }) {
 	return { window, counted, told, slot, ad: () => slot.querySelector("flight-message")?.shadowRoot, close: () => window.close() };
 }
 
-test("a text ad is drawn as text, and counts as served, then seen", async () => {
+test("a text ad is drawn as text, and counts as served and seen in one request", async () => {
 	const { counted, told, slot, ad, close } = await page({ keep: false, token: "t", format: "text", fields: WORDS });
 	assert.equal(ad()?.querySelector(".desc")?.textContent, WORDS.desc);
 	assert.equal(ad()?.querySelector("b"), null);
-	assert.deepEqual([slot.hidden, counted, told], [false, [["served"]], ["render"]]);
+	assert.deepEqual([slot.hidden, counted, told], [false, [], ["render"]]);
 	await rest(1100);
-	assert.deepEqual([counted, told], [[["served"], ["served", "seen"]], ["render", "seen"]]);
+	assert.deepEqual([counted, told], [[["served", "seen"]], ["render", "seen"]]);
 	close();
 });
 
@@ -65,10 +65,10 @@ test("after a click the server may have refused as too soon, seen and a later cl
 	const click = () => link.dispatchEvent(new window.MouseEvent("click", { cancelable: true }));
 	click();
 	await rest(1100);
-	assert.deepEqual(counted.slice(2), [["served", "seen"]]);
+	assert.deepEqual(counted.slice(1), [["served", "seen"]]);
 	click();
 	click();
-	assert.deepEqual(counted.slice(3), [["served", "seen", "click"]]);
+	assert.deepEqual(counted.slice(2), [["served", "seen", "click"]]);
 	assert.deepEqual(told, ["render", "click", "seen"]);
 	close();
 });
@@ -86,8 +86,29 @@ test("a banner counts once its picture has loaded", async () => {
 	const { window, counted, told, ad, close } = await page({ keep: false, token: "t", format: "banner", fields: BANNER });
 	assert.deepEqual([counted, told], [[], []]);
 	ad()?.querySelector("img")?.dispatchEvent(new window.Event("load"));
-	assert.deepEqual([counted, told], [[["served"]], ["render"]]);
+	assert.deepEqual([counted, told], [[], ["render"]]);
+	window.dispatchEvent(new window.Event("pagehide"));
+	assert.deepEqual(counted, [["served"]]);
 	close();
+});
+
+test("an ad that was never in view counts as served when the page or the ad goes, once", async () => {
+	const ways: ((window: { [name: string]: any }) => void)[] = [
+		(window) => window.dispatchEvent(new window.Event("pagehide")),
+		(window) => {
+			Object.defineProperty(window.document, "visibilityState", { value: "hidden" });
+			window.document.dispatchEvent(new window.Event("visibilitychange"));
+		},
+		(window) => window.flight.destroySlots(),
+	];
+	for (const leave of ways) {
+		const { window, counted, close } = await page({ keep: false, token: "t", format: "text", fields: WORDS }, { width: 0, height: 0 });
+		assert.deepEqual(counted, []);
+		leave(window);
+		leave(window);
+		assert.deepEqual(counted, [["served"]]);
+		close();
+	}
 });
 
 test("a banner whose picture can't be loaded counts nothing, and its slot closes", async () => {

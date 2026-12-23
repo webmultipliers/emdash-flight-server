@@ -1,6 +1,9 @@
 /**
  * Count: served, seen and clicked, each once for each token.
  *
+ * Each row written is billed, and a free Cloudflare plan stops at 100,000 a
+ * day. A message writes two: the token's and the day's total.
+ *
  * A message lists every event so far for its token, and only the ones not yet
  * counted are added. The token's row and the totals change in one D1
  * transaction, so copies arriving together, or out of order, count once. They
@@ -19,10 +22,13 @@ export const CEILING = 20000;
 const SEEN_AFTER = 1;
 
 /** The most refusals tallied in a day for one reason and flight. */
-const REFUSED_TALLY = 100000;
+const REFUSED_TALLY = 10000;
 
 /** How long a token's row is kept: longer than any token can count. */
 const REMEMBER = LIFE + 3600;
+
+/** How a token's key starts: with its time, so old ones are found by their key alone. Before 0.7.0 a key was only a hash, which sorts before "t". */
+const remembered = (issued: number): string => `t${String(issued).padStart(12, "0")}.`;
 
 const EVENTS = ["served", "seen", "click"];
 
@@ -56,47 +62,51 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 
 	// The day it was decided on, so what is seen or clicked after midnight stays with its showing.
 	const day = dayIn(showing.issued, site.time_zone);
-	const token = await hash(message.token);
+	const token = remembered(showing.issued) + (await hash(message.token));
 	// Sooner than any reader could: only the showing itself counts.
 	const early = message.seen && age < SEEN_AFTER;
 	if (early) await refuse(db, now, site, showing, "too-soon");
 	const seen = Number(message.seen && !early);
 	const click = Number(message.click && !early);
-	const today = [day, showing.placement, showing.flight] as const;
+	const values = [day, site.id, showing.flight, token, seen, click, showing.placement, ceiling, showing.creative, showing.issued, Number(age <= SERVED_WITHIN)] as const;
 
+	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 ceiling, ?9 creative, ?10 issued, ?11 in time to be served.
+	// A token without a row has counted nothing yet. Too late to be served, it never will.
+	const before = `(SELECT 1) LEFT JOIN used_tokens u ON u.hash = ?4 LEFT JOIN totals t ON t.day = ?1 AND t.placement_id = ?7 AND t.flight_id = ?3`;
 	await db.batch([
-		// Too late to be served, a token without a row counts nothing.
-		db.prepare("INSERT INTO used_tokens (hash, issued) SELECT ?, ? WHERE ? ON CONFLICT DO NOTHING").bind(token, showing.issued, Number(age <= SERVED_WITHIN)),
 		db
 			.prepare(
 				`INSERT INTO refused (day, site_id, flight_id, reason, refused)
 				SELECT ?1, ?2, ?3, reason, 1 FROM (
 					SELECT CASE
-						WHEN u.hash IS NULL THEN 'expired'
-						WHEN u.served = 1 AND u.seen >= ?5 AND u.clicks >= ?6 THEN 'repeat'
-						WHEN (u.served = 0 AND t.served >= ?8) OR (u.seen < ?5 AND t.seen >= ?8) OR (u.clicks < ?6 AND t.clicks >= ?8) THEN 'ceiling'
+						WHEN u.hash IS NULL AND NOT ?11 THEN 'expired'
+						WHEN u.seen >= ?5 AND u.clicks >= ?6 THEN 'repeat'
+						WHEN (u.hash IS NULL AND t.served >= ?8) OR (COALESCE(u.seen, 0) < ?5 AND t.seen >= ?8) OR (COALESCE(u.clicks, 0) < ?6 AND t.clicks >= ?8) THEN 'ceiling'
 					END AS reason
-					FROM (SELECT 1) LEFT JOIN used_tokens u ON u.hash = ?4
-					LEFT JOIN totals t ON t.day = ?1 AND t.placement_id = ?7 AND t.flight_id = ?3
+					FROM ${before}
 				) WHERE reason IS NOT NULL
 				ON CONFLICT DO UPDATE SET refused = refused + 1 WHERE refused < ${REFUSED_TALLY}`,
 			)
-			.bind(day, site.id, showing.flight, token, seen, click, showing.placement, ceiling),
+			.bind(...values),
 		db
 			.prepare(
 				`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks)
-				SELECT ?1, ?2, ?3, ?4, ?5,
-					u.served = 0 AND COALESCE(t.served, 0) < ?9,
-					u.seen < ?7 AND COALESCE(t.seen, 0) < ?9,
-					u.clicks < ?8 AND COALESCE(t.clicks, 0) < ?9
-				FROM used_tokens u LEFT JOIN totals t ON t.day = ?1 AND t.placement_id = ?2 AND t.flight_id = ?3
-				WHERE u.hash = ?6 AND (u.served = 0 OR u.seen < ?7 OR u.clicks < ?8)
+				SELECT ?1, ?7, ?3, ?2, ?9,
+					u.hash IS NULL AND COALESCE(t.served, 0) < ?8,
+					COALESCE(u.seen, 0) < ?5 AND COALESCE(t.seen, 0) < ?8,
+					COALESCE(u.clicks, 0) < ?6 AND COALESCE(t.clicks, 0) < ?8
+				FROM ${before}
+				WHERE CASE WHEN u.hash IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
 				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks`,
 			)
-			.bind(...today, site.id, showing.creative, token, seen, click, ceiling),
+			.bind(...values),
 		db
-			.prepare("UPDATE used_tokens SET served = 1, seen = MAX(seen, ?2), clicks = MAX(clicks, ?3) WHERE hash = ?1 AND (served = 0 OR seen < ?2 OR clicks < ?3)")
-			.bind(token, seen, click),
+			.prepare(
+				`INSERT INTO used_tokens (hash, issued, served, seen, clicks)
+				SELECT ?4, ?10, 1, ?5, ?6 WHERE ?11 OR EXISTS (SELECT 1 FROM used_tokens WHERE hash = ?4)
+				ON CONFLICT DO UPDATE SET seen = MAX(seen, excluded.seen), clicks = MAX(clicks, excluded.clicks) WHERE seen < excluded.seen OR clicks < excluded.clicks`,
+			)
+			.bind(...values),
 	]);
 }
 
@@ -129,10 +139,12 @@ async function siteOf(db: D1Database, id: number, now: number): Promise<Site | n
 export async function purge(db: D1Database, now: number): Promise<void> {
 	await ready(db);
 	await db.prepare("DELETE FROM request_senders WHERE day < ?").bind(new Date(now * 1000).toISOString().slice(0, 10)).run();
+	// Keys from before 0.7.0. A day after the update there are none, and this reads nothing.
+	await db.prepare("DELETE FROM used_tokens WHERE hash < 't' AND issued < ?").bind(now - REMEMBER).run();
 	for (let turn = 0; turn < 20; turn++) {
 		const { meta } = await db
-			.prepare("DELETE FROM used_tokens WHERE hash IN (SELECT hash FROM used_tokens WHERE issued < ? LIMIT 5000)")
-			.bind(now - REMEMBER)
+			.prepare("DELETE FROM used_tokens WHERE hash IN (SELECT hash FROM used_tokens WHERE hash >= 't' AND hash < ? LIMIT 5000)")
+			.bind(remembered(now - REMEMBER))
 			.run();
 		if (meta.changes < 5000) return;
 	}

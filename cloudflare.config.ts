@@ -12,6 +12,9 @@ export default defineConfig(({ isPreview }) => ({
 		// limits: {
 		// 	cpuMs: 300000,
 		// },
+		// What the Worker logs itself, such as errors, is kept. A log of every
+		// request is not: Cloudflare bills logs by size, and it would hold details of readers' requests.
+		observability: { logs: { enabled: true, invocationLogs: false } },
 		// Cloudflare refuses a preview that has a trigger, and would never run it.
 		triggers: isPreview
 			? undefined

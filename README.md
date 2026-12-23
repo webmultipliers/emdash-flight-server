@@ -32,6 +32,29 @@ Things to know:
 - One flight counts at most 20,000 of each event in one placement in a day, to stop a flood. The Overview says when any were left out.
 - The admin, the sponsor pages and their messages are in English.
 
+## What it costs
+
+Cloudflare bills your account, not this project. What an ad uses, measured with version 0.7.0:
+
+| One text ad, shown and seen | Uses | Free plan holds | $5 plan includes |
+| --- | --- | --- | --- |
+| Requests: the script, the decision and the count | 3 | 100,000 a day: 33,000 ads | 10 million a month: 3.3 million ads |
+| Database rows written | 4 | 100,000 a day: 25,000 ads | 50 million a month: 12.5 million ads |
+| Database rows read | About 25 with 3 flights in the placement | 5 million a day | 25 billion a month |
+
+So the free plan runs out at about 25,000 ads a day, and the $5 plan's included use at about 3.3 million a month. These are [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) of December 2026, and every Worker in your account shares them. After that:
+
+- **On the free plan**, Cloudflare refuses more until midnight UTC. No ad shows or counts until then, and slots stay closed.
+- **On the $5 plan**, another million requests cost $0.30, so another million ads cost about $0.90.
+
+What uses more:
+
+- A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
+- A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
+- A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.
+
+**Set a spending limit on the $5 plan**, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter an amount such as $5. It counts what comes on top of the subscription. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, and Cloudflare says it isn't an exact maximum.
+
 ## Using it
 
 Sign in at `/_emdash/admin`. The menu lists:

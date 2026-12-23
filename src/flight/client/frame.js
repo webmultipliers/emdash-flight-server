@@ -12,6 +12,8 @@
 	const everywhere = __FLIGHT_EVERYWHERE__;
 	/** What the server wrote where the ad had another ad server's click macro. */
 	const PLACE = "https://flight-click.invalid/";
+	/** How long the ad waits for the last of its files, in milliseconds. */
+	const PATIENCE = 5000;
 	const NAMES = ["clickTag", "clickTAG", "ClickTag", "clicktag"];
 
 	const given = new URLSearchParams(window.location.hash.slice(2)).get("clickTag") ?? "";
@@ -58,7 +60,32 @@
 	window.addEventListener("click", follow, true);
 	window.addEventListener("auxclick", follow, true);
 
+	/**
+	 * A click in another company's frame isn't heard here. It takes the focus
+	 * there, though, together with the reader's first press. The keyboard brings
+	 * the focus alone: then it is a click if a press follows and the page is left.
+	 */
+	let within = false;
+	const look = () => {
+		const now = document.activeElement?.localName === "iframe";
+		if (now && navigator.userActivation?.hasBeenActive && (!within || document.visibilityState === "hidden")) {
+			tell("click");
+		}
+		within = now;
+	};
+	setInterval(look, 100);
+	document.addEventListener("visibilitychange", look);
+
+	/** It is there once all of it has loaded, or most of it: a tracker can take its time. */
+	let there = false;
+	const arrive = () => {
+		if (!there) {
+			there = true;
+			tell("ready");
+		}
+	};
 	document.addEventListener("DOMContentLoaded", () => {
+		setTimeout(arrive, PATIENCE);
 		document.querySelectorAll("a[href]").forEach(lead);
 		if (everywhere && url) {
 			const link = document.createElement("a");
@@ -73,6 +100,6 @@
 		const measure = () => tell("height", { height: Math.ceil(page.getBoundingClientRect().height) });
 		measure();
 		new ResizeObserver(measure).observe(page);
-		tell("ready");
+		arrive();
 	});
 })();

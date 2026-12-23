@@ -6,7 +6,8 @@ What each version changes for someone who runs a server, and anything to do afte
 
 - **HTML ads: ads with their own HTML, CSS and scripts**, as other ad servers take them. Add a creative, choose **HTML ad**, and paste its code or upload the .zip an agency, Google Web Designer or Adobe Animate made. Then tick **HTML ad** in the placements that may show one. [docs/implementation.md](docs/implementation.md#html-ads) says what an ad can do.
 - The usual ways to write the link work: `clickTag`, Ad Manager's and Revive's macros, several links in one ad, or none, and then the whole ad is the link. The size comes from the ad if it says one. An ad without a size fits the slot's width.
-- An HTML ad runs apart from your website, in a frame of its own. It can't touch the page, set cookies, or load anything from other companies, so trackers and tags that fetch an ad from elsewhere don't work.
+- An HTML ad runs apart from your website, in a frame of its own. It can't read or change the page, or move it without a click.
+- **Third-party tags and trackers work** as they do on other ad servers. Their companies learn the IP addresses of readers who get such an ad. The creative's screen names them, and [docs/privacy.md](docs/privacy.md#your-readers) says what to tell readers. Your other ads still load nothing from anyone else.
 - It counts as served once it has loaded, and clicks count as for any ad. You can give it a picture for where it can't load, and for newsletters. Preview links, sponsors' pages and approvals show it, and backups hold it.
 - Sponsors can't send HTML ads with a request. Only people who can change creatives add them.
 - **After this update, switch Agent access off and on again** under Plugins, if Claude works with your server: its tools can save HTML ads now.

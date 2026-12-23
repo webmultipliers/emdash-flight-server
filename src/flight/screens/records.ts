@@ -1022,7 +1022,7 @@ export function record(
 		...(crowded.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at this issue again", description: crowded.join(" ") } as Block] : []),
 		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
 		...(note ? [{ type: "banner", variant: "default", title: "The image is cropped", description: note } as Block] : []),
-		...(missing.length > 0 ? [{ type: "banner", variant: "default", title: "Part of it won’t show", description: missing.join(" ") } as Block] : []),
+		...(missing.length > 0 ? [{ type: "banner", variant: "default", title: "What this ad loads", description: missing.join(" ") } as Block] : []),
 		...(creative?.format === "html" && !put?.on ? made(creative, details.code, server) : []),
 		...(flight
 			? [

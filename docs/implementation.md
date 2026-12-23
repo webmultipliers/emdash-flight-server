@@ -137,7 +137,9 @@ A link with an address of its own opens that address, so an ad can have several.
 
 **The size.** Choose one, or let the ad say it: `<meta name="ad.size" content="width=300,height=250">` sets it when the ad is saved. Without a size, the ad is as wide as its slot and as tall as what is in it, up to 1,200 pixels. Use CSS media queries for phones: they see the frame's width.
 
-**What it can't do.** An ad runs in a sandboxed frame. It can't read or change your page, send readers anywhere without a click, or use cookies or the browser's storage, which throws an error in a script that tries. It loads nothing from other addresses: put fonts, libraries and pictures in the zip, and leave out trackers. The creative's screen names the addresses it asks for. Tags that load an ad from another company don't work for the same reason. An ad that opens another page in its own frame is taken down.
+**Tags of other companies.** Paste a third-party tag as it is. Scripts, pictures, frames and trackers load from any `https://` address. Where the tag wants a click macro, such as `click=%%CLICK_URL_ESC%%`, it is left empty, so the tag's link goes straight to where it leads, and the click is still counted here. `%%CACHEBUSTER%%`, `={random}` and `=[timestamp]` become a new number each time. Whoever's tag it is learns your readers' IP addresses: [privacy.md](privacy.md#your-readers) says what that means for you.
+
+**What it can't do.** An ad runs in a sandboxed frame. It can't read or change your page, or send readers anywhere without a click. It has no cookies or browser storage of its own, and a script that needs them stops with an error. So a tag that only works with cookies doesn't here. An ad that opens another page in its own frame by itself is taken down.
 
 **A picture for when it can't load.** Choose an image for the creative, and it shows, with the link, where the ad doesn't arrive within ten seconds. Newsletters show it too, because mail programs run no HTML ads. Without one, the slot closes.
 
@@ -228,7 +230,7 @@ What `fields` holds depends on `format`:
 | `size` | | | yes | yes | The size to show it in, such as `300x250`. A banner's picture may be twice as large. Empty for an HTML ad that is as wide as its slot |
 | `code` | | | | yes | The ad's page, at `/v1/html/<code>#?clickTag=<url, encoded>` |
 
-Show an HTML ad only in a frame with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"`. It sends your page messages, each `{ "flight": 1, "step": "..." }`: `ready` once it has loaded, which is when it counts as served, `height` with its `height` in pixels, and `click`. Take them only from that frame's own window.
+Show an HTML ad only in a frame with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"`. It sends your page messages, each `{ "flight": 1, "step": "..." }`: `ready` once it has loaded, which is when it counts as served, `height` with its `height` in pixels, and `click`. Take them only from that frame's own window.
 
 Put a label such as "Sponsored" over every ad. The answer doesn't hold the site's label. Write the words as text, never as HTML, and give the link `rel="sponsored"`.
 

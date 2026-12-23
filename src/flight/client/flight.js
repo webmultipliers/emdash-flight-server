@@ -350,14 +350,14 @@
 
 	/**
 	 * An ad with its own HTML, in a frame it can't leave: it has no cookies, can't
-	 * reach the page, and loads only its own files. The link is after the #, so
+	 * reach the page, and moves it only when a reader clicks. The link is after the #, so
 	 * it is sent to no server. run() waits for it.
 	 */
 	function htmlAd({ code, alt, url, size }) {
 		const frame = document.createElement("iframe");
 		frame.className = "frame";
 		frame.setAttribute("part", "frame");
-		frame.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox");
+		frame.setAttribute("sandbox", "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation");
 		frame.setAttribute("scrolling", "no");
 		frame.referrerPolicy = "no-referrer";
 		frame.title = alt || config.label;

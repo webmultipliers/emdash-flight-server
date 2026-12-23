@@ -383,7 +383,7 @@ async function framedAd(fields: object = HTML) {
 test("an HTML ad runs in a sandboxed frame, and counts once it says it is there", async () => {
 	const { window, counted, told, frame, say, close } = await framedAd();
 	assert.equal(frame.src, `https://ads.example/v1/html/${HTML.code}#?clickTag=${encodeURIComponent(HTML.url)}`);
-	assert.equal(frame.getAttribute("sandbox"), "allow-scripts allow-popups allow-popups-to-escape-sandbox");
+	assert.equal(frame.getAttribute("sandbox"), "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation");
 	assert.equal(frame.title, "Hosting");
 	say({ step: "ready" }, window);
 	say({ step: "click" });

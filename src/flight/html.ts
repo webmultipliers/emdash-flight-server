@@ -4,7 +4,8 @@
  *
  * It is someone else's program, so it only ever runs in a sandboxed frame. It
  * can't reach the page it is on, or the admin although its address is this
- * server's, and it can load nothing but its own files. The sandbox is in the
+ * server's. Like on other ad servers, it can load what it needs from anywhere,
+ * so a tag of another ad server or a tracker works. The sandbox is in the
  * answer itself (`POLICY`), so it also holds where someone opens the address.
  *
  * An ad's code never changes: other code has another name. So browsers can
@@ -87,16 +88,25 @@ const MACRO = "(?:%%(?:CLICK_URL_(?:UNESC|ESC(?:_ESC)?)|DEST_URL(?:_ESC(?:_ESC)?
 const PLACE = "https://flight-click.invalid/";
 const TAG = "clickTag|clickTAG|ClickTag|clicktag";
 
+/** Where they write a number that is new each time, so that a tracker counts each showing. */
+const FRESH = /%%CACHEBUSTER%%|(?<==)(?:\{(?:random|cachebuster)\}|\[(?:timestamp|cachebuster|random)\])/gi;
+/** What draws an ad of another company, which has links of its own. */
+const TAKES_OVER = /<(?:iframe|ins|object|embed)\b|<script\b[^>]*\bsrc\s*=\s*["']?\s*(?:https?:)?\/\/|document\.write/i;
+
 /** Whether code has a way to open a link. Without one, the whole ad is the link. */
 const canOpen = (code: string): boolean => new RegExp(`<a\\b[^>]*\\bhref|xlink:href|\\b(?:${TAG})\\b|window\\.open|${MACRO}`).test(code);
 
 /** An ad's page as its frame gets it: Flight's script first, and other ad servers' macros filled in. */
 export function framed({ html, opens }: Pick<Code, "html" | "opens">, script: string): string {
-	const everywhere = !opens && !canOpen(html);
+	const everywhere = !opens && !canOpen(html) && !TAKES_OVER.test(html);
 	const own = html
 		// In front of a whole address, a macro stands for a detour through the server that counts. There is none here.
 		.replace(new RegExp(`(?:${MACRO})+(?=https?(?::|%3A))`, "gi"), "")
-		.replace(new RegExp(`(?:${MACRO})+`, "gi"), PLACE)
+		// As a whole address, it is the link.
+		.replace(new RegExp(`(?<!\\bdata-[\\w-]+\\s*=\\s*["'])(?<=["'\`]|\\bhref\\s*=\\s*)(?:${MACRO})+`, "gi"), PLACE)
+		// Anywhere else it hands another ad server that detour, to put in front of its own link. Empty, its link is direct.
+		.replace(new RegExp(MACRO, "gi"), "")
+		.replace(FRESH, () => String(crypto.getRandomValues(new Uint32Array(1))[0]))
 		// A stand-in declared like this would hide the link. One made with var doesn't.
 		.replace(new RegExp(`\\b(let|const)\\s+(${TAG})\\s*=\\s*(["'\`])[^"'\`]*\\3`, "g"), "$1 $2 = window.clickTag");
 	const [start] = /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i.exec(own) ?? [""];
@@ -105,7 +115,7 @@ export function framed({ html, opens }: Pick<Code, "html" | "opens">, script: st
 	return `${start || "<!doctype html>"}<meta charset="utf-8"><style>html,body{margin:0}</style><script>${run}</script>${own.slice(start.length)}`;
 }
 
-/** The other websites an ad's page would load something from. Nothing of that arrives. */
+/** The other websites an ad's page loads something from, as far as its HTML says. */
 export function outside(html: string): string[] {
 	const code = html.replace(/<!--[\s\S]*?-->/g, "");
 	const found = [
@@ -225,20 +235,22 @@ export async function coded(db: D1Database, id: number | null, { code: _, html, 
 export const frameAddress = (server: string, code: string, url: string): string => `${server}/v1/html/${code}#?clickTag=${encodeURIComponent(url)}`;
 
 /** What a frame may do: run scripts and open new tabs. */
-export const SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox";
+export const SANDBOX = "allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation";
 
-/** What an ad's page may load: its own files, the media library's pictures, and what is written in the page itself. */
+/** What an ad's page may load: anything over HTTPS, and its own files. */
 function policy(server: string, bundle: string): string {
 	const own = `${server}/v1/html/${bundle}/`;
 	return [
 		"default-src 'none'",
-		`script-src 'unsafe-inline' 'unsafe-eval' ${own}`,
-		`style-src 'unsafe-inline' ${own}`,
-		`img-src data: blob: ${own} ${server}/v1/image/`,
-		`font-src data: ${own}`,
-		`media-src data: blob: ${own}`,
-		`connect-src data: blob: ${own}`,
-		"form-action 'none'",
+		`script-src 'unsafe-inline' 'unsafe-eval' https: blob: ${own}`,
+		`style-src 'unsafe-inline' https: ${own}`,
+		`img-src https: data: blob: ${own} ${server}/v1/image/`,
+		`font-src https: data: ${own}`,
+		`media-src https: data: blob: ${own}`,
+		`connect-src https: wss: data: blob: ${own}`,
+		"frame-src https: data: blob:",
+		"worker-src blob:",
+		"form-action https:",
 		"base-uri 'none'",
 		`sandbox ${SANDBOX}`,
 	].join("; ");
@@ -264,7 +276,7 @@ export async function serveHtml(db: D1Database, bucket: R2Bucket, path: string, 
 				"Content-Type": "text/html; charset=utf-8",
 				"Content-Security-Policy": policy(server, found.bundle),
 				// Not for good, because a new version can change the script in it.
-				"Cache-Control": "public, max-age=86400",
+				"Cache-Control": found.html.search(FRESH) >= 0 ? "no-store" : "public, max-age=86400",
 			},
 		});
 	}
@@ -292,11 +304,15 @@ export async function serveHtml(db: D1Database, bucket: R2Bucket, path: string, 
 /** What to know about an ad's code that still runs. */
 export function codeNotes(html: string): string[] {
 	const hosts = outside(html);
-	return hosts.length === 0
-		? []
-		: [
-				`It asks for files from ${hosts.slice(0, 5).join(", ")}${hosts.length > 5 ? " and others" : ""}. An ad loads only its own files, so those are missing. Put them in its zip file.`,
-			];
+	const insecure = /<(?!a\b)[a-z][^>]*?\s(?:src|data)\s*=\s*["']?\s*http:\/\//i.test(html);
+	return [
+		...(hosts.length === 0
+			? []
+			: [
+					`It loads from ${hosts.slice(0, 5).join(", ")}${hosts.length > 5 ? " and others" : ""}, so those companies learn the IP address and browser of readers who get it. Your privacy policy may have to say so.`,
+				]),
+		...(insecure ? ["Addresses that start with http:// don’t load. Use https:// in their place."] : []),
+	];
 }
 
 /** Whether an ad has a place in a frame of its own. */

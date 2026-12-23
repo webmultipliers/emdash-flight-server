@@ -89,6 +89,21 @@ test("other ad servers' macros lead to the sponsor's link", () => {
 	assert.ok(framed({ html: PAGE, opens: 0 }, "").startsWith('<!DOCTYPE html><meta charset="utf-8">'), "a page keeps its doctype first");
 });
 
+test("a third-party tag keeps its own link, and gets a new number each time", async () => {
+	const tag = `<ins class="dcmads" data-dcm-click-tracker='%%CLICK_URL_ESC%%'></ins><script src="https://tags.example/a.js?click=%%CLICK_URL_UNESC%%;ord=%%CACHEBUSTER%%&r=[timestamp]"></script><script>const a = list[timestamp], {random} = Math</script>`;
+	const page = framed({ html: tag, opens: 0 }, "RUN __FLIGHT_EVERYWHERE__");
+	assert.match(page, /RUN false/);
+	assert.match(page, /data-dcm-click-tracker=''/);
+	assert.match(page, /a\.js\?click=;ord=\d+&r=\d+"/);
+	assert.match(page, /list\[timestamp\], \{random\} = Math/);
+	const { db } = await setUp();
+	const kept = async (html: string) => {
+		const { code } = await coded(db, null, { html }, NOW);
+		return (await serveHtml(db, storage().bucket, code as string, "https://ads.example", FRAME)).headers.get("Cache-Control");
+	};
+	assert.deepEqual([await kept(tag), await kept(tag), await kept("<p>Ad")], ["no-store", "no-store", "public, max-age=86400"]);
+});
+
 test("the ad gets the link, and the page hears about clicks", async () => {
 	const { window } = new JSDOM('<iframe src="about:blank"></iframe>', { runScripts: "dangerously", url: "https://shop.example/" });
 	const told: string[] = [];
@@ -107,7 +122,7 @@ test("the ad gets the link, and the page hears about clicks", async () => {
 	window.close();
 });
 
-test("an ad's page can't be the server's own page, and loads only its own files", async () => {
+test("an ad's page can't be the server's own page, whatever it loads", async () => {
 	const { db, creative } = await setUp();
 	const { bucket } = storage();
 	const { values, left } = await upload(db, bucket, packed({ "index.html": PAGE, "js/ad.js": SCRIPT, "pic.svg": "<svg/>" }), NOW);
@@ -119,9 +134,9 @@ test("an ad's page can't be the server's own page, and loads only its own files"
 	const page = await get(code);
 	const policy = page.headers.get("Content-Security-Policy") ?? "";
 	assert.match(policy, /default-src 'none'/);
-	assert.match(policy, /sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox$/);
-	assert.doesNotMatch(policy, /allow-same-origin|allow-top-navigation|\*/);
-	assert.match(policy, new RegExp(`script-src 'unsafe-inline' 'unsafe-eval' https://ads\\.example/v1/html/${bundle}/;`));
+	assert.match(policy, /sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation$/);
+	assert.doesNotMatch(policy, /allow-same-origin|allow-top-navigation(?!-by-user-activation)|\*/);
+	assert.match(policy, new RegExp(`script-src 'unsafe-inline' 'unsafe-eval' https: blob: https://ads\\.example/v1/html/${bundle}/;`));
 	assert.match(await page.text(), /clickTag/);
 
 	const script = await get(`${bundle}/js/ad.js`);
@@ -166,7 +181,7 @@ test("pasted HTML is kept beside its creative, and a name for code is never take
 	assert.equal((await coded(db, creative, { html: "" }, NOW)).code, "");
 	assert.equal((await coded(db, creative, { html: PAGE.replace("Ad", "New"), size: "728x90" }, NOW)).size, "728x90", "a chosen size stays");
 	await assert.rejects(coded(db, creative, { html: "x".repeat(500_001) }, NOW), /over 500,000/);
-	assert.match(codeNotes('<img src="https://pixel.example/a.gif"><a href="https://own.example/">')[0], /pixel\.example\./);
+	assert.match(codeNotes('<img src="https://pixel.example/a.gif"><a href="https://own.example/">')[0], /pixel\.example, so/);
 	assert.deepEqual(codeNotes('<a href="https://own.example/">'), []);
 	const words = JSON.stringify(
 		screen(
@@ -239,6 +254,9 @@ test("only who can change an ad uploads its files", async () => {
 	assert.equal((await send(ADMINISTRATOR, body)).status, 200);
 	assert.match((await everything(db)).creatives[0].code ?? "", /^[a-f0-9]{32}\//);
 	const page = await (await send(ADMINISTRATOR)).text();
-	assert.match(page, /<iframe title="Hosting" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox"/);
+	assert.match(
+		page,
+		/<iframe title="Hosting" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"/,
+	);
 	assert.match(await (await send(ADMINISTRATOR, bytes("no"))).text(), /isn’t a zip/);
 });

@@ -145,7 +145,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		img: "an image's key, from the images tool",
 		alt: "what the image or the HTML ad shows",
 		icon: "a square image's key",
-		html: "an HTML ad's own page, with its CSS in <style>. It runs in a sandboxed frame and loads only its own files, data: addresses and /v1/image/ of this server. {{click}} as a link's href is the url field; clickTag works too",
+		html: "an HTML ad's own page, with its CSS in <style>. It runs in a sandboxed frame and can load from any https address, so a third-party tag works. {{click}} as a link's href is the url field; clickTag works too",
 		size: "an HTML ad's size, such as 300x250; empty is as wide as its slot and as tall as it needs",
 		tags: "true or false: whether its link gets the site's UTM tags",
 	},

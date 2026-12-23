@@ -43,6 +43,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
 | `src/flight/inspect.ts`       | Test a request: why each flight wins or loses, by the rules a real one runs                     |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
+| `src/flight/body.ts`          | Reads what a stranger sent, and stops where it is too long                                      |
 | `src/flight/bots.ts`          | Which bots say what they are, so they aren't counted. Pure                                      |
 | `src/flight/links.ts`         | An order's two private links: results only, and where the booking stands                        |
 | `src/flight/utm.ts`           | The UTM tags a link gets, and what they are filled in with. Pure                                |

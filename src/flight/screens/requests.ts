@@ -8,13 +8,13 @@ import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { type Agreed, FORGET, HOLD, nameKey } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
-import type { Records, SponsorRequest } from "../store.ts";
+import { contactsOf, type Records, type SponsorRequest } from "../store.ts";
 import { addDays, dayIn } from "../time.ts";
 import { clashing, go, OPEN, open, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
-function requestTable(requests: SponsorRequest[], all: Records): Block {
+export function requestTable(requests: SponsorRequest[], all: Records): Block {
 	return table(
 		[
 			OPEN,
@@ -129,7 +129,11 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 						type: "banner",
 						variant: "default",
 						title: "You already have a sponsor with this name",
-						description: `Anyone can type any name. Before you book it under ${known.name}, compare the email with the contact you have: ${known.contact || "none"}.`,
+						description: `Anyone can type any name. Before you book it under ${known.name}, compare the email with the contact you have: ${
+							contactsOf(known.contact)
+								.map((each) => each.email || each.who)
+								.join(", ") || "none"
+						}.`,
 					} as Block,
 				]
 			: []),

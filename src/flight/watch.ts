@@ -5,13 +5,11 @@
  */
 
 import { alerting, type Alert } from "./alerts.ts";
+import { endsSoon, renewed } from "./orders.ts";
 import { ready } from "./schema.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import { type Creative, type Flight, type Order, type Placement, type Records, type Sponsor, standing } from "./store.ts";
 import { addDays, dayIn } from "./time.ts";
-
-/** How long before its last day an order is worth an email, in days. A short one gets it halfway. */
-const ENDS_SOON = 14;
 
 /** The orders that run, and what they show. The counts aren't read: a goal that was reached is no problem. */
 async function running(db: D1Database, today: string): Promise<Records> {
@@ -81,13 +79,11 @@ async function problems(db: D1Database, all: Records, now: number): Promise<{ fo
 			});
 	}
 	for (const order of all.orders) {
-		if (order.status !== "authorized" || order.ends === "" || order.kind === "house" || all.orders.some((one) => one.follows === order.id)) continue;
+		if (order.status !== "authorized" || order.kind === "house" || renewed(order, all.orders)) continue;
 		const its = all.flights.find((one) => one.order_id === order.id);
 		const site = all.sites.find((one) => one.id === all.placements.find((each) => each.id === its?.placement_id)?.site_id);
 		if (!site) continue;
-		const today = dayIn(now, site.time_zone);
-		const long = Math.round((Date.parse(order.ends) - Date.parse(order.starts)) / 86400000);
-		if (order.starts > today || order.ends < today || order.ends > addDays(today, Math.min(ENDS_SOON, Math.floor(long / 2)))) continue;
+		if (!endsSoon(order, dayIn(now, site.time_zone))) continue;
 		found.set(`ending:${order.id}:${order.ends}`, {
 			subject: `${sponsor(order)}’s order ends on ${order.ends}`,
 			text: `Order #${order.id} on ${site.name} ends on ${order.ends}. If they want to go on, its screen under Orders renews it in one step.`,

@@ -268,6 +268,13 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sponsor_requests ADD COLUMN form TEXT NOT NULL DEFAULT ''",
 		"CREATE UNIQUE INDEX IF NOT EXISTS sponsor_requests_form ON sponsor_requests (form) WHERE form <> ''",
 	],
+	[
+		// What the operator wrote down about a sponsor, for themselves. Their contacts are lines in the column there was.
+		"ALTER TABLE sponsors ADD COLUMN notes TEXT NOT NULL DEFAULT ''",
+		// How a site's pages for sponsors look: a picture's key, and a color such as #0a7d4b.
+		"ALTER TABLE sites ADD COLUMN logo TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sites ADD COLUMN color TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

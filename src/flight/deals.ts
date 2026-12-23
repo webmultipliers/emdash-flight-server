@@ -1,0 +1,70 @@
+/**
+ * Where each deal stands, worked out from requests and orders, so nobody has to
+ * keep it up to date. A deal is one order for a sponsor, or a request that isn't
+ * an order yet. The site's own (house) orders are no deal. Pure.
+ */
+
+import { endsSoon, lapsed, renewed } from "./orders.ts";
+import type { Order, Records, SponsorRequest } from "./store.ts";
+import { addDays } from "./time.ts";
+
+export type Stage = "Asked" | "Held" | "Booked" | "Running" | "Ended" | "Renewed" | "Lost";
+
+export interface Deal {
+	stage: Stage;
+	/** What waits for the operator, or empty. */
+	waits: string;
+	/** Whether something can still come of it. */
+	open: boolean;
+	order?: Order;
+	request?: SponsorRequest;
+}
+
+/** How long a deal that ended, or whose hold did, is still worth a word, in days. */
+const AFTER = 30;
+
+function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> {
+	const since = addDays(today, -AFTER);
+	const closed = (stage: Stage) => ({ stage, waits: "", open: false });
+	if (order.status === "cancelled") return closed("Lost");
+	if (order.status === "draft") {
+		if (!lapsed(order, today))
+			return { stage: "Held", waits: `Authorize it once it is agreed.${order.held_until ? ` Its days are held until ${order.held_until}.` : ""}`, open: true };
+		return order.held_until < since
+			? closed("Lost")
+			: { stage: "Held", waits: `Its hold ended on ${order.held_until}. Hold its days again, authorize it or cancel it.`, open: true };
+	}
+	const next = renewed(order, all.orders);
+	if (order.status === "completed" || (order.ends !== "" && order.ends < today)) {
+		if (next) return closed("Renewed");
+		// A free one that made up for a problem has nothing to renew.
+		if (order.follows !== 0 && order.kind === "comp") return closed("Ended");
+		return order.ends !== "" && order.ends >= since
+			? { stage: "Ended", waits: `It ended${order.ends <= today ? ` on ${order.ends}` : ""}. Ask whether they go on, then renew it.`, open: true }
+			: closed("Ended");
+	}
+	const stage = order.starts > today ? "Booked" : "Running";
+	if (order.status === "paused") return { stage, waits: "It is paused. Resume it, or cancel it.", open: true };
+	if (!all.flights.some((one) => one.order_id === order.id && one.enabled))
+		return { stage, waits: "It has no flight that is on, so nothing shows.", open: true };
+	if (!next && endsSoon(order, today)) return { stage, waits: `It ends on ${order.ends}. Ask whether they go on, then renew it.`, open: true };
+	return { stage, waits: "", open: true };
+}
+
+/** Every deal: the ones that wait for the operator first, then the other open ones, then the ones that are over. */
+export function deals(all: Records, today: string): Deal[] {
+	const rank = (one: Deal) => (one.waits ? 0 : one.open ? 1 : 2);
+	return [
+		...all.requests
+			.filter((one) => one.status !== "booked")
+			.map(
+				(request): Deal => ({
+					request,
+					stage: request.status === "new" ? "Asked" : "Lost",
+					waits: request.status === "new" ? "Answer it." : "",
+					open: request.status === "new",
+				}),
+			),
+		...all.orders.filter((one) => one.kind !== "house").map((order): Deal => ({ order, ...dealOf(order, all, today) })),
+	].sort((a, b) => rank(a) - rank(b));
+}

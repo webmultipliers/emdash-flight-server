@@ -15,6 +15,7 @@ import { orderPage, sponsorPage } from "../src/flight/sponsor.ts";
 import { history, lately, load, remove, sayLately, setPreview, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { readTags, TAGS, tagged } from "../src/flight/utm.ts";
+import { addDays } from "../src/flight/time.ts";
 import { ACTOR, add, NOW, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
@@ -238,4 +239,27 @@ test("what a placement did in 30 days is there to price it, and sponsors see it 
 	const details = { changes: [], days: [], images: [], lately: did };
 	for (const place of [{ view: "packages", id: "new" }, { view: "packages", id: pack }, { view: "placements" }, { view: "placements", id: spare }] as const)
 		assert.match(JSON.stringify(screen(place, await load(db), details, SERVER, NOW)), /No history yet/);
+});
+
+test("a long order's results print by week, then by month, with the same total", async () => {
+	const { db, sqlite, order, flight, open } = await serving();
+	const { results: key } = await linksOf(db, order);
+	const page = async () => (await open("results", key)).text();
+	const fill = (from: string, days: number) => {
+		for (let day = 0; day < days; day++)
+			sqlite
+				.prepare("INSERT OR REPLACE INTO totals (day, site_id, placement_id, flight_id, creative_id, served, seen, clicks) VALUES (?, 1, 1, ?, 1, 10, 5, 1)")
+				.run(addDays(from, day), flight);
+	};
+	fill("2026-12-20", 20);
+	assert.doesNotMatch(await page(), /aria-label="Results by (week|month)"/);
+	fill("2026-10-05", 90);
+	const weeks = await page();
+	assert.match(weeks, /<div class="printed">.*Results by week/s);
+	assert.match(weeks, /October 5, 2026 to October 11, 2026<\/th><td>70</);
+	assert.match(weeks, /print the page/);
+	assert.equal(weeks.match(/<tr class="total"><th scope="row">All days<\/th><td>960</g)?.length, 2, "the same total on screen and paper");
+	fill("2026-03-01", 300);
+	assert.match(await page(), /October 2026<\/th><td>310</);
+	assert.doesNotMatch(weeks, /USD|\$/);
 });

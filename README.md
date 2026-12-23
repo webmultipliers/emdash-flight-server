@@ -94,7 +94,7 @@ Flight takes no payment. An order can have a link to where you do, such as Strip
 
 ### Emails to you
 
-The Overview always shows what needs you. To have the administrators emailed too, about a new request, an ad that should run and doesn't, a website that stopped asking for ads, and an order that ends soon:
+The Overview always shows what needs you. To have the administrators emailed too, about a new request, an ad that should run and doesn't, a website that stopped asking for ads, an order that ends soon, and on Mondays a summary of what waits for you:
 
 1. In Cloudflare, open Compute, Email Service, Email Sending, and choose **Onboard Domain**. The domain has to use Cloudflare's DNS. Look at the records before you agree: if the domain has no DMARC record, Cloudflare adds one that tells mail servers to reject any mail from it that isn't authenticated. Other services that send from that domain need to be authenticated first.
 2. In the Worker, open Settings, Build, Variables and secrets, and add `EMAIL_FROM` with an address on that domain, such as `ads@example.com`. It is a build variable, not a runtime one.

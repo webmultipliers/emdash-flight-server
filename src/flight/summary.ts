@@ -1,0 +1,79 @@
+/**
+ * The weekly summary: one email on Monday morning with what waits for the
+ * operator, and none when nothing does.
+ */
+
+import { type Alert, alerting } from "./alerts.ts";
+import { deals } from "./deals.ts";
+import { fromUnits, owing, PAYMENTS } from "./orders.ts";
+import { ready } from "./schema.ts";
+import { load, type Records, standing } from "./store.ts";
+import { addDays, dayIn, hourIn } from "./time.ts";
+
+/** When it is sent, where the first site is. */
+const HOUR = 8;
+const MONDAY = 1;
+/** The most lines under one heading. */
+const MOST = 20;
+
+/** What waits, in words, or null when nothing does. A request's own words stay out of it: a stranger wrote them. */
+export function summary(all: Records, today: string, now: number): Alert | null {
+	const sponsor = (id: number | undefined) => all.sponsors.find((one) => one.id === id)?.name ?? "A sponsor";
+	const waiting = deals(all, today).filter((one) => one.waits !== "");
+	const parts: [string, string[]][] = [
+		[
+			"Requests to answer",
+			waiting.flatMap(({ request }) => (request ? [`Request #${request.id} on ${all.sites.find((one) => one.id === request.site_id)?.name ?? "a site"}`] : [])),
+		],
+		[
+			"Ads that should run and don’t",
+			all.flights.flatMap((flight) => {
+				const { state, problems } = standing(flight, all, now);
+				return state === "Not running"
+					? [`${sponsor(all.orders.find((one) => one.id === flight.order_id)?.sponsor_id)}, flight #${flight.id}: ${problems.join(" ")}`]
+					: [];
+			}),
+		],
+		["Deals that wait for you", waiting.flatMap(({ order, waits }) => (order ? [`${sponsor(order.sponsor_id)}, order #${order.id}: ${waits}`] : []))],
+		[
+			"To be paid",
+			all.orders.flatMap((order) => {
+				const { owed, late, state } = owing(order, today);
+				// One that is due later needs nothing yet.
+				if (owed === 0 || state === PAYMENTS[""] || (!late && order.due > addDays(today, 7))) return [];
+				return [
+					`${sponsor(order.sponsor_id)}, order #${order.id}: ${fromUnits(owed, order.currency)} ${order.currency}, ${late ? "overdue" : "not paid yet"}${order.due ? `, due ${order.due}` : ""}`,
+				];
+			}),
+		],
+	];
+	const said = parts.filter(([, lines]) => lines.length > 0);
+	const many = said.reduce((sum, [, lines]) => sum + lines.length, 0);
+	if (many === 0) return null;
+	return {
+		subject: many === 1 ? "This week: one thing waits for you on your ad server" : `This week: ${many} things wait for you on your ad server`,
+		text: `${said
+			.map(
+				([heading, lines]) =>
+					`${heading}\n${[...lines.slice(0, MOST), ...(lines.length > MOST ? [`And ${lines.length - MOST} more`] : [])].map((line) => `- ${line}`).join("\n")}`,
+			)
+			.join("\n\n")}\n\nThis comes on Mondays, and only when something waits.`,
+	};
+}
+
+/** Send this week's summary when it is time. Asked every hour, it adds one email at most. */
+export async function summarize(db: D1Database, now: number): Promise<void> {
+	await ready(db);
+	const zone = (await db.prepare("SELECT time_zone FROM sites ORDER BY name LIMIT 1").first<{ time_zone: string }>())?.time_zone;
+	if (!zone || hourIn(now, zone) !== HOUR) return;
+	const today = dayIn(now, zone);
+	if (new Date(`${today}T00:00:00Z`).getUTCDay() !== MONDAY) return;
+	const alert = summary(await load(db), today, now);
+	if (!alert) return;
+	await db.batch([
+		db
+			.prepare("INSERT INTO meta (key, value) VALUES ('summary', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value")
+			.bind(today),
+		alerting(db, alert, now),
+	]);
+}

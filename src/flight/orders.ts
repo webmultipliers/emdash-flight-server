@@ -23,6 +23,21 @@ export function lapsed(order: { status: string; held_until: string }, today: str
 	return order.status === "draft" && order.held_until !== "" && order.held_until < today;
 }
 
+/** How long before its last day an order is worth a word, in days. A short one gets it halfway. */
+const ENDS_SOON = 14;
+
+/** Whether an order that runs is near its last day. */
+export function endsSoon(order: { starts: string; ends: string }, today: string): boolean {
+	const day = (value: string) => Date.parse(value) / 86400000;
+	if (order.ends === "" || order.starts > today || order.ends < today) return false;
+	return day(order.ends) - day(today) <= Math.min(ENDS_SOON, Math.floor((day(order.ends) - day(order.starts)) / 2));
+}
+
+/** Whether another order goes on from this one. A free one that makes up for a problem with it doesn't. */
+export function renewed<T extends { id: number; follows: number; status: string; kind: string }>(order: T, orders: T[]): boolean {
+	return orders.some((one) => one.follows === order.id && one.status !== "cancelled" && (one.kind !== "comp" || order.kind === "comp"));
+}
+
 /** How many decimals a currency has, or null when it isn't one. */
 function decimals(currency: string): number | null {
 	if (!/^[A-Z]{3}$/.test(currency)) return null;

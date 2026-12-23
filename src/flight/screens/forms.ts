@@ -54,19 +54,28 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 		};
 	};
 
+	const picture = (field: string, label: string, none: string): FormField => {
+		const chosen = value(field);
+		// One that was taken out of the library stays on the list, so saving never drops it.
+		const gone = chosen !== "" && !images.some((one) => one.key === chosen) ? [{ value: chosen, label: "No longer in the media library" }] : [];
+		return select(field, label, [{ value: "", label: none }, ...gone, ...images.map((one) => ({ value: one.key, label: one.name }))]);
+	};
+
 	switch (view) {
 		case "sponsors":
-			return [input("name", "Name"), input("website", "Website", { placeholder: "https://" }), input("contact", "Contact", { placeholder: "Who to write to" })];
+			return [
+				input("name", "Name"),
+				input("website", "Website", { placeholder: "https://" }),
+				input("contact", "Contacts, one on a line: an email address, then who it is. The first is the one to write to", {
+					multiline: true,
+					placeholder: "ada@example.com Ada, marketing",
+				}),
+				input("notes", "Notes, for you only", { multiline: true }),
+			];
 		case "creatives": {
 			const image = { field: "format", eq: "image" };
 			const pictured = { field: "format", neq: "text" };
 			const worded = { field: "format", neq: "banner" };
-			const picture = (field: string, label: string, none: string, condition: FormField["condition"]): FormField => {
-				const chosen = value(field);
-				// One that was taken out of the library stays on the list, so saving never drops it.
-				const gone = chosen !== "" && !images.some((one) => one.key === chosen) ? [{ value: chosen, label: "No longer in the media library" }] : [];
-				return { ...select(field, label, [{ value: "", label: none }, ...gone, ...images.map((one) => ({ value: one.key, label: one.name }))]), condition };
-			};
 			return [
 				select("format", "Kind", options(FORMATS)),
 				records("sponsor_id", "Sponsor", all.sponsors, (one) => one.name),
@@ -76,9 +85,9 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				{ ...input("desc", `Message (${LIMITS.desc} characters, optional on an image ad)`, { multiline: true }), condition: worded },
 				{ ...input("ctatext", `Link text (${LIMITS.ctatext} characters)`), condition: worded },
 				input("url", "Link", { placeholder: "https://" }),
-				picture("img", "Image: 1200 by 628 for an image ad, or a banner at its own size or twice that", "No image yet", pictured),
+				{ ...picture("img", "Image: 1200 by 628 for an image ad, or a banner at its own size or twice that", "No image yet"), condition: pictured },
 				{ ...input("alt", "What the image shows, for people who can’t see it"), condition: pictured },
-				picture("icon", "Sponsor’s icon, square (optional)", "No icon", image),
+				{ ...picture("icon", "Sponsor’s icon, square (optional)", "No icon"), condition: image },
 				toggle(
 					"UTM tags on its link",
 					"Adds the site’s tags, so the sponsor finds the visits in their analytics. A link with UTM tags of its own keeps those.",
@@ -276,6 +285,8 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					"0",
 				),
 				input("utm", "UTM tags for its ads’ links. {site}, {placement} and {order} are filled in (leave empty for none)", { or: record ? "" : TAGS }),
+				picture("logo", "Logo on the pages sponsors see, from the media library (optional)", "No logo"),
+				input("color", "Color of the buttons on those pages (optional)", { placeholder: "#0a7d4b" }),
 				input("pitch", "What that page says first, such as who reads the site and how to pay (optional)", { multiline: true }),
 				input("terms", "Terms a sponsor accepts with a request (optional). Each request keeps the words it was sent with", { multiline: true }),
 			];

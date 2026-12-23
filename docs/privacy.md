@@ -15,7 +15,7 @@ A reader's IP address and browser name come with every request, as on any websit
 | What | Where from | Kept until |
 | --- | --- | --- |
 | Name, website, ads and orders | The form or you | You delete them. An order that counted anything stays, for your books |
-| How to reach them | The form or you | You press **Remove personal details** on the sponsor's screen |
+| Who to write to, and your notes about them | The form or you | You press **Remove personal details** on the sponsor's screen |
 | Email address and message in a request | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
 | What they agreed to: the package, the days, the price, the terms and when | The form | As long as the request. Removing personal details takes out the email address and message, and keeps the rest |
 | The start of the IP address that sent a request, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
@@ -35,7 +35,7 @@ The change log says who changed what, by name, for as long as the server exists.
 
 ## When someone asks to be removed
 
-1. Under **Sponsors**, open them and press **Remove personal details**. It clears how to reach them, and the email address and messages in their requests. Their ads, orders and totals stay.
+1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, your notes, and the email address and messages in their requests. Their ads, orders and totals stay.
 2. If they never became a sponsor, open their request under **Requests** and delete it.
 3. If the sponsor's name is a person's name, change the name too.
 4. Delete backups and emails that still hold it.

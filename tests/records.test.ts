@@ -351,7 +351,14 @@ test("every list, form and record can be drawn", async () => {
 	const tested = await inspect(db, all, {}, NOW);
 	for (const { view } of PAGES) {
 		const only =
-			view === "overview" || view === "availability" || view === "backup" || view === "requests" || view === "reports" || view === "test" || view === "claude";
+			view === "overview" ||
+			view === "deals" ||
+			view === "availability" ||
+			view === "backup" ||
+			view === "requests" ||
+			view === "reports" ||
+			view === "test" ||
+			view === "claude";
 		const records = only ? [] : all[view].map((one) => one.id);
 		for (const id of [undefined, "new" as const, ...records]) {
 			const blocks = screen({ view, id }, all, { changes: [], days: [], images: [], report: shown, tested }, "https://flight.example", NOW);

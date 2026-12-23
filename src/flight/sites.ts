@@ -19,9 +19,15 @@ export interface Site {
 	utm: string;
 	/** What a sponsor accepts with a request, or empty. */
 	terms: string;
+	/** What its pages for sponsors show: a picture's key and a color, or empty. */
+	logo: string;
+	color: string;
 }
 
 export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling"> & { domains: string; enabled: number; pages: string; selling: number };
+
+/** A color as a site keeps it. */
+export const COLOR = /^#[0-9a-f]{6}$/;
 
 export const KEY = /^[a-z][a-z0-9-]{0,39}$/;
 

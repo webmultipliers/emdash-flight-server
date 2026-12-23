@@ -13,6 +13,7 @@ import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
 import {
+	contactsOf,
 	type Creative,
 	type Flight,
 	LATELY,
@@ -24,10 +25,11 @@ import {
 	type Placement,
 	type Records,
 	sayLately,
+	type Sponsor,
 	type Table,
 } from "../store.ts";
 import { fields, ruleFields, WHERE } from "./forms.ts";
-import { sponsorAddress } from "./requests.ts";
+import { requestTable, sponsorAddress } from "./requests.ts";
 import { doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
 import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
 
@@ -448,6 +450,50 @@ flight.cmd.push(() => {
 	};
 }
 
+/** What was done with a sponsor so far, and who to write to. */
+function together(sponsor: Sponsor, all: Records, day: string): Block[] {
+	const orders = all.orders.filter((one) => one.sponsor_id === sponsor.id);
+	const sums = total(all.flights.filter((one) => orders.some((order) => order.id === one.order_id)));
+	const people = contactsOf(sponsor.contact);
+	const adds = (many: (one: Order) => number) => {
+		const sum = new Map<string, number>();
+		for (const one of orders) if (many(one) > 0) sum.set(one.currency, (sum.get(one.currency) ?? 0) + many(one));
+		return [...sum].map(([currency, units]) => `${fromUnits(units, currency)} ${currency}`).join(", ") || "Nothing";
+	};
+	const first = orders.map((one) => one.starts).sort()[0];
+	return [
+		people.length > 0
+			? table(
+					[
+						{ key: "email", label: "Write to" },
+						{ key: "who", label: "Who" },
+					],
+					people.map((one) => ({ ...one })),
+					"",
+				)
+			: { type: "context", text: "Nobody to write to yet. Add their contacts below." },
+		{
+			type: "stats",
+			items: [
+				{ label: "Orders", value: orders.length },
+				{ label: "Paid", value: adds((one) => owing(one, day).paid) },
+				{ label: "Still owed", value: adds((one) => owing(one, day).owed) },
+				{ label: "Served", value: sums.served },
+				{ label: "Seen", value: sums.seen },
+				{ label: "Clicks", value: sums.clicks },
+			],
+		},
+		...(first && first <= day
+			? [
+					{
+						type: "actions",
+						elements: [go("Results by day, and a file to send", { view: "reports", given: { sponsor: String(sponsor.id), from: first, to: day } })],
+					} as Block,
+				]
+			: []),
+	];
+}
+
 /** What belongs with a record, under its form. */
 function related(view: Table, id: number, all: Records, stood: Stood[], details: Details, server: string, given: Record<string, string>, day: string): Block[] {
 	const flights = (of: (one: Stood) => boolean): Block => flightTable(stood.filter(of), all, "No flights yet.");
@@ -469,6 +515,8 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					all.creatives.filter((one) => one.sponsor_id === id),
 					all,
 				),
+				{ type: "section", text: "Requests, booked for them or sent from the same email address" },
+				requestTable(details.asked ?? [], all),
 			];
 		case "orders": {
 			const order = all.orders.find((one) => one.id === id) as Order;
@@ -606,7 +654,7 @@ export function record(
 		buttons.push({ type: "button", action_id: "pause", label: "Pause everywhere", value: id, style: "danger" });
 	if (view === "orders" && order?.status === "paused") buttons.push({ type: "button", action_id: "resume", label: "Resume", value: id, style: "primary" });
 	if (view === "flights" && order) buttons.push(go("Open its order", { view: "orders", id: order.id }));
-	if (view === "creatives") buttons.push(library(server));
+	if (view === "creatives" || view === "sites") buttons.push(library(server));
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
 	const note = creative && shapeNote(creative);
 	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements) : [];
@@ -648,6 +696,7 @@ export function record(
 					} as Block,
 				]
 			: []),
+		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
 		...(view === "packages" ? history(all, details.lately) : []),
 		// Above the long form, where someone who doesn't write selectors finds it.
 		...(view === "placements" ? picking(all.placements.find((one) => one.id === id) as Placement, all, details.pick, given) : []),
@@ -685,7 +734,7 @@ export function record(
 								value: id,
 								confirm: {
 									title: "Remove their personal details?",
-									text: "Their contact, and the email and notes in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
+									text: "Their contacts, your notes, and the email and message in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
 									confirm: "Remove",
 									deny: "Cancel",
 									style: "danger",

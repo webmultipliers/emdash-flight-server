@@ -32,6 +32,7 @@ import {
 	Problem,
 	type Records,
 	remove,
+	requestsOf,
 	save,
 	setPaused,
 	setPreview,
@@ -310,7 +311,7 @@ export function createPlugin() {
 						load(db),
 						one ? history(db, one.view, one.id) : [],
 						one?.view === "flights" ? days(db, one.id) : [],
-						view === "creatives" && id !== undefined ? images(bindings.DB) : [],
+						(view === "creatives" || view === "sites") && id !== undefined ? images(bindings.DB) : [],
 					]);
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;
@@ -323,6 +324,8 @@ export function createPlugin() {
 					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
 					const spot = one?.view === "placements" ? await pickOf(db, one.id, now) : undefined;
 					const links = one?.view === "orders" && all.orders.some((each) => each.id === one.id) ? await linksOf(db, one.id) : undefined;
+					const sponsor = one?.view === "sponsors" ? all.sponsors.find((each) => each.id === one.id) : undefined;
+					const asked = sponsor ? await requestsOf(db, sponsor) : undefined;
 					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
 					const did = ["placements", "packages", "sites"].includes(view) ? await lately(db, today) : undefined;
 					return {
@@ -339,6 +342,7 @@ export function createPlugin() {
 								newer,
 								emails,
 								guide,
+								asked,
 								pick: spot,
 								links,
 								payments: paid,

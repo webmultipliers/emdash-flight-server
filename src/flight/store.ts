@@ -5,7 +5,7 @@ import { type Spent, spentBy, TIERS } from "./engine.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, isPageKey, parts, readPages, writePages } from "./pages.ts";
 import { ready } from "./schema.ts";
-import { KEY, type Site, type SiteRow, toSite } from "./sites.ts";
+import { COLOR, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
 import { addDays, dayIn, isDay, isTimeZone } from "./time.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
 
@@ -109,7 +109,34 @@ export interface Sponsor {
 	id: number;
 	name: string;
 	website: string;
+	/** Who to write to, one on a line: an email address, then who it is. */
 	contact: string;
+	/** The operator's own notes. */
+	notes: string;
+}
+
+/** Someone at a sponsor. */
+export interface Contact {
+	email: string;
+	/** Their name or job, or whatever else is on the line. */
+	who: string;
+}
+
+/** The people in a sponsor's contacts, the first one first. */
+export function contactsOf(contact: string): Contact[] {
+	return contact
+		.split("\n")
+		.map((line) => {
+			const email = /[^\s@<>"',;:()]+@[^\s@<>"',;:()]+\.[^\s@<>"',;:()]+/.exec(line)?.[0] ?? "";
+			return {
+				email,
+				who: line
+					.replace(email, "")
+					.replace(/\s*(<>|\(\))/g, "")
+					.replace(/^[\s,;:]+|[\s,;:]+$/g, ""),
+			};
+		})
+		.filter((one) => one.email !== "" || one.who !== "");
 }
 
 export interface Creative extends Ad {
@@ -485,6 +512,13 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 				`The UTM tag “${odd}” can’t be used. Write a name and a value, such as utm_source={site}. Only {site}, {placement} and {order} are filled in.`,
 			);
 		const terms = text(values, "terms").replace(/\r\n?/g, "\n");
+		const logo = text(values, "logo");
+		if (logo !== "" && !IMAGE_KEY.test(logo)) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library as the logo.");
+		const color = text(values, "color")
+			.toLowerCase()
+			.replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/, "#$1$1$2$2$3$3")
+			.replace(/^(?=[0-9a-f]{6}$)/, "#");
+		if (color !== "" && !COLOR.test(color)) throw new Problem("Write the color as # and six letters or numbers, such as #0a7d4b.");
 		if (terms.length > MOST_TERMS) throw new Problem(`The terms are over ${MOST_TERMS.toLocaleString("en-US")} characters.`);
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
@@ -500,6 +534,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			pitch: text(values, "pitch"),
 			utm: tags,
 			terms,
+			logo,
+			color,
 		};
 	},
 	placements(values, all, old) {
@@ -564,7 +600,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (name === "") throw new Problem("The sponsor needs a name.");
 		const website = text(values, "website");
 		if (website !== "" && !isWebAddress(website)) throw new Problem("The website isn’t a full web address, such as https://example.com/.");
-		return { name, website, contact: text(values, "contact") };
+		const [contact, notes] = ["contact", "notes"].map((one) => text(values, one).replace(/\r\n?/g, "\n"));
+		return { name, website, contact, notes };
 	},
 	creatives(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
@@ -694,6 +731,10 @@ function difference(old: Row, row: Row): string {
 				// A site's list of pages is long, and only what can be chosen.
 				if (name === "pages" && "domains" in row) return "the list of pages";
 				if (name === "terms") return "the terms for sponsors";
+				// What is personal isn't repeated in the log.
+				if (name === "contact") return "the contacts";
+				if (name === "notes") return "the notes";
+				if (name === "logo") return row.logo ? "the logo" : "the logo taken away";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
@@ -809,19 +850,32 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 	}
 }
 
+/** What a sponsor asked for: the requests that were booked for them, and any others from the same people. */
+export async function requestsOf(db: D1Database, { id, contact }: Sponsor): Promise<SponsorRequest[]> {
+	await ready(db);
+	const emails = JSON.stringify(contactsOf(contact.toLowerCase()).map((one) => one.email));
+	const { results } = await db
+		.prepare(
+			`SELECT * FROM sponsor_requests WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1) OR (email <> '' AND (
+				lower(email) IN (SELECT value FROM json_each(?2)) OR
+				lower(email) IN (SELECT lower(email) FROM sponsor_requests WHERE email <> '' AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1))
+			)) ORDER BY id DESC`,
+		)
+		.bind(id, emails)
+		.all<SponsorRequest>();
+	return results;
+}
+
 /**
- * Remove what is personal about a sponsor: how to reach them, here, in their
- * requests and in the change log. Their orders, ads and totals stay.
+ * Remove what is personal about a sponsor: how to reach them and the notes, here,
+ * in their requests and in the change log. Their orders, ads and totals stay.
  */
 export async function forget(db: D1Database, id: number, actor: Actor, now: number): Promise<void> {
 	await ready(db);
 	const sponsor = await db.prepare("SELECT * FROM sponsors WHERE id = ?").bind(id).first<Sponsor>();
 	if (!sponsor) throw new Problem("That sponsor is gone.");
 	// Theirs are the ones that were booked, and any others from the same address.
-	const theirs = `order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1) OR (email <> '' AND (lower(email) = lower(?2) OR
-		lower(email) IN (SELECT lower(email) FROM sponsor_requests WHERE email <> '' AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1))))`;
-	const { results } = await db.prepare(`SELECT id FROM sponsor_requests WHERE ${theirs}`).bind(id, sponsor.contact).all<{ id: number }>();
-	const ids = JSON.stringify(results.map((one) => one.id));
+	const ids = JSON.stringify((await requestsOf(db, sponsor)).map((one) => one.id));
 	await db.batch([
 		db
 			.prepare(
@@ -831,7 +885,7 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 			.bind(ids),
 		// The log says what each field was before.
 		db.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%contact from%'").bind(id),
-		db.prepare("UPDATE sponsors SET contact = '' WHERE id = ?").bind(id),
+		db.prepare("UPDATE sponsors SET contact = '', notes = '' WHERE id = ?").bind(id),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'sponsor', ?, 'Personal details removed')")
 			.bind(now, actor.name, actor.via, id),

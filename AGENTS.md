@@ -52,7 +52,9 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/availability.ts`  | Which days are sold and which bookings clash, by putting them through `engine.ts`. Pure          |
 | `src/flight/billing.ts`       | Renews an order, and records its payments                                                       |
+| `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
+| `src/flight/summary.ts`       | The weekly email with what waits for the operator                                               |
 | `src/flight/backup.ts`        | Everything in one file, and an empty server made from one                                       |
 | `src/flight/zip.ts`           | Writes and reads that file. Pure                                                                |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
@@ -111,6 +113,9 @@ Rules that break things:
 - A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.
 - What a sponsor agreed to (`agreed`) is written once, in the words they read. Only removing personal details changes it.
 - Something new that is kept about a person needs its line in `docs/privacy.md` and its place in `forget()` (`store.ts`), and an end.
+- A deal's stage is never stored or set by hand: `deals()` works it out. The weekly email holds only what waits for the operator, and isn't sent when nothing does.
+- The pages sponsors see carry the site's name, logo and color, and never this product's. Both are checked again where they are written (`look()` in `sponsor.ts`), because a backup can bring any value.
+- A sponsor's contacts are lines of text (`contactsOf()`). The change log says that they or the notes changed, never what they say.
 - `watch.ts` emails once when something starts and once when it is put right, never each hour.
 - A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.

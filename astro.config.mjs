@@ -12,6 +12,8 @@ import { VERSION } from "./src/flight/updates.ts";
 
 // The address emails come from, when Cloudflare sends them (README.md). cloudflare.config.ts reads it too.
 const from = process.env.EMAIL_FROM;
+// Who they are from, as whoever gets one sees it. Sponsors get them too.
+const sender = process.env.EMAIL_NAME || "EmDash Flight Server";
 
 export default defineConfig({
 	output: "server",
@@ -38,7 +40,7 @@ export default defineConfig({
 					adminPages: PAGES.map(({ view, label, icon }) => ({ path: `/${view}`, label, icon })),
 					adminWidgets: [{ id: "overview", title: "Flight", size: "full" }],
 				},
-				...(from ? [cloudflareEmail({ from: { email: from, name: "EmDash Flight Server" } })] : []),
+				...(from ? [cloudflareEmail({ from: { email: from, name: sender } })] : []),
 			],
 		}),
 	],

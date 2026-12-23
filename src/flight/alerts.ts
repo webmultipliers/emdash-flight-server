@@ -21,7 +21,7 @@ export interface Alert {
 /** What EmDash's email does, as far as alerts need it. */
 export interface Mailer {
 	isAvailable(): boolean;
-	send(message: { to: string; cc?: string[]; subject: string; text: string }, source: string): Promise<void>;
+	send(message: { to: string; cc?: string[]; replyTo?: string; subject: string; text: string }, source: string): Promise<void>;
 }
 
 /** How long an alert is worth sending, and the least time between two tries, in seconds. */

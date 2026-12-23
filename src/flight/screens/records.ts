@@ -30,6 +30,7 @@ import {
 	type Table,
 } from "../store.ts";
 import { fields, ruleFields, WHERE } from "./forms.ts";
+import { letterTable } from "./letters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
 import { doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
 import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
@@ -605,6 +606,9 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
 				...paying(order, details.payments ?? [], all, day),
 				...renewing(order, all, day),
+				...(all.letters.some((one) => one.order_id === id)
+					? [{ type: "section", text: "Emails to its sponsor" } as Block, letterTable(all.letters.filter((one) => one.order_id === id))]
+					: []),
 				...earning(order, all, day),
 			];
 		}
@@ -803,7 +807,7 @@ export function record(
 								value: id,
 								confirm: {
 									title: "Remove their personal details?",
-									text: "Their contacts, your notes, and the email and message in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
+									text: "Their contacts, your notes, the emails they were sent, and the email and message in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
 									confirm: "Remove",
 									deny: "Cancel",
 									style: "danger",

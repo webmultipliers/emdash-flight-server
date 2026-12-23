@@ -353,6 +353,7 @@ test("every list, form and record can be drawn", async () => {
 		const only =
 			view === "overview" ||
 			view === "deals" ||
+			view === "letters" ||
 			view === "availability" ||
 			view === "backup" ||
 			view === "requests" ||

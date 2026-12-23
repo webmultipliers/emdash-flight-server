@@ -1,7 +1,7 @@
 /**
  * The pages a sponsor opens: what a site offers and the form to ask for it,
- * the private page that says where a request or a booking stands, and the one
- * with results only, to pass on. They need no account and no JavaScript.
+ * the private page that says where a request or a booking stands, the one
+ * with results only, to pass on, and the one that stops emails. They need no account and no JavaScript.
  *
  * Everything is escaped as it is written. A private page shows one request
  * and its own order, never another sponsor, a tier, a share or a problem in
@@ -12,6 +12,7 @@ import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
 import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
 import { type Ad, IMAGE_KEY, isWebAddress, LIMITS, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
+import { stoppable, stopReports } from "./letters.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
 import { FRAGMENT, previewToken } from "./preview.ts";
@@ -47,7 +48,7 @@ import {
 	type SponsorRequest,
 	standing,
 } from "./store.ts";
-import { addDays, dayIn } from "./time.ts";
+import { addDays, dayIn, span as days, written as date } from "./time.ts";
 
 /** The longest form it reads, in bytes. */
 const MOST_FORM = 20000;
@@ -62,10 +63,11 @@ const paragraphs = (words: string): string =>
 		.map((one) => `<p>${esc(one.trim()).replaceAll("\n", "<br>")}</p>`)
 		.join("");
 
-const date = (day: string): string =>
-	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
-const span = (starts: string, ends: string): string =>
-	ends === "" ? `From ${date(starts)}` : starts === ends ? date(starts) : `${date(starts)} to ${date(ends)}`;
+/** Some days, where a sentence starts with them. */
+const span = (starts: string, ends: string): string => {
+	const said = days(starts, ends);
+	return said.charAt(0).toUpperCase() + said.slice(1);
+};
 const price = (one: { amount: number | null; currency: string }): string => (one.amount === null ? "Price on request" : priceIn(one.amount, one.currency));
 
 export async function sponsorPage(
@@ -344,6 +346,34 @@ export async function orderPage(
 			<h2>The ad</h2>${adsOf(booked).join("")}
 			${results ? `<p class="hint shown">To keep this or send it on, print the page, or save it as a PDF from your browser’s print screen.</p><p class="hint printed">From ${esc(where)}, ${esc(date(dayIn(now, booked.sites[0]?.time_zone ?? "UTC")))}.</p>` : ""}`,
 			booked.sites[0],
+		);
+	} catch (error) {
+		console.error("[flight]", error);
+		return say(503, "Something went wrong", "Try again in a few minutes.");
+	}
+}
+
+/** Where the link in an email with results leads. Mail services open links by themselves, so only the button stops them. */
+export async function stopPage(request: Request, db: D1Database, key: string, tooMany: () => Promise<boolean>, now: number): Promise<Response> {
+	try {
+		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
+		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		const found = await stoppable(db, key);
+		if (!found) return say(404, "There is nothing here", "Check that you have the whole link.");
+		const row = await db.prepare("SELECT * FROM sites WHERE id = ?").bind(found.site).first<SiteRow>();
+		const site = row ? toSite(row) : undefined;
+		if (request.method === "POST") {
+			if (!(await ownForm(request))) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+			await stopReports(db, found.order, now);
+		}
+		const on = found.on && request.method !== "POST";
+		return page(
+			200,
+			on ? "Stop these emails?" : "Stopped",
+			on
+				? `<h1>Stop these emails?</h1><p>You get the results of your ad${site ? ` on ${esc(site.name)}` : ""} by email. Your ad goes on as it is.</p><form method="post"><button>Stop the emails</button></form>`
+				: "<h1>Stopped</h1><p>You get no more results by email. Your ad goes on as it is.</p>",
+			site,
 		);
 	} catch (error) {
 		console.error("[flight]", error);

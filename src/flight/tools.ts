@@ -17,6 +17,8 @@ import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
 import { deals } from "./deals.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
+import { sendLetter, skipLetter } from "./letters.ts";
+import { LETTERS, REPORTS, SENDING } from "./sending.ts";
 import { images, sized } from "./library.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
@@ -77,6 +79,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pitch: "what that page says first",
 		logo: "an image's key, from the images tool, for the pages sponsors see",
 		color: "of the buttons on those pages, such as #0a7d4b",
+		letters: `whether its sponsors are emailed about their request, ad and payments: ${words(SENDING)}, or empty for no`,
+		reply_to: "the email address sponsors' replies go to; nothing is sent without it",
 		terms: "what a sponsor accepts with a request; each request keeps the words it was sent with",
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
@@ -139,6 +143,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pay_url: "where the sponsor pays, https only; they see it on their private page until it is paid",
 		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
 		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
+		reports: `emails the sponsor their results: ${words(REPORTS)}, or empty for no`,
 	},
 	flights: {
 		order_id: "",
@@ -613,6 +618,43 @@ export const TOOLS: Record<string, Tool> = {
 		async run({ db, actor, now }, { change_id: change, answer, reply }) {
 			const creative = await answerChange(db, change, answer === "use", reply, actor, now);
 			return { note: UNTRUSTED, result: answer === "use" ? "Used." : "The ad stays as it is.", record: told("creatives", creative, await load(db), now) };
+		},
+	}),
+	emails: tool({
+		description: `Emails to sponsors: the ones that wait for the operator or couldn't be sent first, then the latest. At most ${MOST}.`,
+		input: z.object({}),
+		destructive: false,
+		async run({ db }) {
+			const { letters } = await load(db);
+			return {
+				note: UNTRUSTED,
+				emails: letters.slice(0, MOST).map(({ id: which, kind: about, order_id, request_id, address: to, subject, text, status, error, sent }) => ({
+					...{ id: which, about: LETTERS[about], order_id: order_id || null, request_id: request_id || null, to, subject, text, status, error },
+					sent: sent ? new Date(sent * 1000).toISOString() : null,
+				})),
+			};
+		},
+	}),
+	answer_email: tool({
+		description:
+			"Send an email that waits for the operator, or leave it out. It goes to a real person outside, so show the operator its words and address first. What isn't given stays as it is written.",
+		input: z.object({
+			email_id: id,
+			action: z.enum(["send", "leave"]),
+			to: z.string().optional(),
+			subject: z.string().optional(),
+			text: z.string().optional(),
+		}),
+		destructive: true,
+		async run({ db, now }, { email_id: which, action, to, subject, text }) {
+			const one = (await load(db)).letters.find((each) => each.id === which);
+			if (!one) throw new Problem(`There is no email ${which}.`);
+			if (action === "leave") {
+				await skipLetter(db, which);
+				return { result: "It isn’t sent." };
+			}
+			await sendLetter(db, which, { address: to ?? one.address, subject: subject ?? one.subject, text: text ?? one.text }, now);
+			return { result: "It goes out within a minute. If it can’t be sent, the emails tool says why." };
 		},
 	}),
 	order_link: tool({

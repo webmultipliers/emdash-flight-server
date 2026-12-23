@@ -54,3 +54,11 @@ export function isDay(value: string): boolean {
 export function addDays(day: string, days: number): string {
 	return new Date(Date.parse(`${day}T00:00:00Z`) + days * 86400000).toISOString().slice(0, 10);
 }
+
+/** A day as people read it, such as January 5, 2027. */
+export const written = (day: string): string =>
+	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
+
+/** Some days as people read them. */
+export const span = (starts: string, ends: string): string =>
+	ends === "" ? `from ${written(starts)}` : starts === ends ? written(starts) : `${written(starts)} to ${written(ends)}`;

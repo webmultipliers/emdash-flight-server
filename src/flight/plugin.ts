@@ -8,6 +8,7 @@ import { alertError } from "./alerts.ts";
 import { answerChange, answersOn } from "./approvals.ts";
 import { check } from "./check.ts";
 import { LIMITS } from "./creative.ts";
+import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
@@ -122,6 +123,11 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			const creative = await answerChange(db, Number(which), false, reply, actor, now);
 			return { place: { view: "creatives", id: creative }, done: "The ad stays as it is. Their page says so." };
 		}
+		if (verb === "letter") {
+			const { address = "", subject = "", text = "" } = typedText(interaction.values);
+			await sendLetter(db, Number(which), { address, subject, text }, now);
+			return { place: { view: "letters", id: Number(which) }, done: "It goes out within a minute." };
+		}
 		if (verb === "answer") {
 			if (table === "several") {
 				const ids = Array.isArray(interaction.values.requests) ? interaction.values.requests.map(Number) : [];
@@ -162,6 +168,9 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 		case "pick-drop":
 			await dropPick(db, Number(value));
 			return { place: { view: "placements", id: Number(value) }, done: "Nothing was changed." };
+		case "letter-skip":
+			await skipLetter(db, Number(value));
+			return { place: { view: "letters" }, done: "It isn’t sent." };
 		case "change-use": {
 			const { change } = value as { change: number };
 			return { place: { view: "creatives", id: await answerChange(db, Number(change), true, "", actor, now) }, done: "Done. The ad reads as they asked." };
@@ -245,6 +254,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
+		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
@@ -309,6 +319,9 @@ export function createPlugin() {
 						const outcome = await act(bindings, interaction, { name: ctx.user?.email ?? "unknown", via: "screen" }, now);
 						place = outcome.place;
 						if (outcome.done) toast = { type: "success", message: outcome.done };
+						await rememberServer(db, new URL(ctx.request.url).origin);
+						// What was just answered or booked can be told to its sponsor right away.
+						if (outcome.done) await correspond(db, now, true).catch((error) => console.error("[flight] Emails to sponsors failed:", error));
 					} catch (error) {
 						if (!(error instanceof Problem)) throw error;
 						place = same(interaction);
@@ -328,7 +341,7 @@ export function createPlugin() {
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
-					const emails = view === "requests" ? { on: ctx.email !== undefined, error: await alertError(db) } : undefined;
+					const emails = view === "requests" || view === "letters" ? { on: ctx.email !== undefined, error: await alertError(db) } : undefined;
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const said = one?.view === "creatives" ? await answersOn(db, one.id) : undefined;
 					const newer = view === "overview" ? await newerVersion(db) : undefined;

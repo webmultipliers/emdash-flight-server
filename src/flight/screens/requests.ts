@@ -227,7 +227,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 					} as Block,
 				]
 			: ([
-					{ type: "section", text: "Their private page. Nothing is emailed to them, so send it again if they lose it:" },
+					{ type: "section", text: site.letters ? "Their private page:" : "Their private page. Nothing is emailed to them, so send it again if they lose it:" },
 					{ type: "code", language: "jsonc", code: `${sponsorAddress(site, server)}/${one.key}` },
 				] as Block[])),
 		...(changes.length > 0

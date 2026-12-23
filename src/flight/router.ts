@@ -10,12 +10,13 @@
  * - GET  /v1/pick.js        what a page opened to choose a spot runs
  * - POST /v1/pick           the spot that was clicked there
  *
- * And four for sponsors, not for websites (sponsor.ts):
+ * And five for sponsors, not for websites (sponsor.ts):
  *
  * - /<site>/sponsor         what the site offers, and the form to ask for it
  * - /<site>/sponsor/<key>   where one request stands, for who sent it
  * - /order/<key>            where one booking stands, for its sponsor
  * - /results/<key>          how its ads are doing, for anyone the sponsor shows
+ * - /stop/<key>             stops the results a sponsor gets by email
  */
 
 import { waitUntil } from "cloudflare:workers";
@@ -33,7 +34,7 @@ import { preview } from "./preview.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
-import { orderPage, sponsorPage } from "./sponsor.ts";
+import { orderPage, sponsorPage, stopPage } from "./sponsor.ts";
 import { hex } from "./tokens.ts";
 
 export interface FlightEnv {
@@ -64,6 +65,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 		);
 	const [, kind, key] = /^\/(order|results)\/([a-f0-9]{32})\/?$/.exec(pathname) ?? [];
 	if (isLinkKind(kind)) return orderPage(request, env.FLIGHT_DB, kind, key, () => tooMany(request, env, "sponsor"), clock());
+	const stop = /^\/stop\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
+	if (stop) return stopPage(request, env.FLIGHT_DB, stop, () => tooMany(request, env, "sponsor"), clock());
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);

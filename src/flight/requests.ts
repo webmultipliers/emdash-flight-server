@@ -16,7 +16,7 @@ import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { type Actor, book, load, ORDER, type Package, type Placement, Problem, type SponsorRequest } from "./store.ts";
-import { addDays, isDay } from "./time.ts";
+import { addDays, isDay, written } from "./time.ts";
 
 /** The most one sender may ask for in a day, and the most that may wait on one site. */
 export const DAILY = 10;
@@ -58,9 +58,6 @@ export function packageOpenings(one: Package, pages: string[], placements: Place
 		.flatMap((placement) => taken({ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice, pages, except: [], devices: [] }, bookings));
 	return openings(busy, one.days, { starts: addDays(today, 1), ends: addDays(today, AHEAD) });
 }
-
-const written = (day: string): string =>
-	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
 
 /**
  * The day after which a package could start on more days than now, because a
@@ -375,5 +372,6 @@ export async function deleteRequest(db: D1Database, id: number, actor: Actor, no
 		db.prepare("UPDATE order_links SET key = NULL WHERE key = (SELECT key FROM sponsor_requests WHERE id = ?)").bind(id),
 		db.prepare("DELETE FROM sponsor_requests WHERE id = ?").bind(id),
 		logged(db, id, "Deleted", actor, now, "WHERE changes() > 0"),
+		db.prepare("DELETE FROM letters WHERE request_id = ?").bind(id),
 	]);
 }

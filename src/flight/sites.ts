@@ -22,6 +22,9 @@ export interface Site {
 	/** What its pages for sponsors show: a picture's key and a color, or empty. */
 	logo: string;
 	color: string;
+	/** Whether its sponsors are emailed (letters.ts): empty, check or auto. And where their replies go. */
+	letters: string;
+	reply_to: string;
 }
 
 export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling"> & { domains: string; enabled: number; pages: string; selling: number };

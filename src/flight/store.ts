@@ -2,11 +2,12 @@
 
 import { type Ad, DEFAULT_FORMATS, bannerSize, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isWebAddress, SIZE } from "./creative.ts";
 import { type Spent, spentBy, TIERS } from "./engine.ts";
+import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, isPageKey, parts, readPages, writePages } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { COLOR, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
-import { addDays, dayIn, isDay, isTimeZone } from "./time.ts";
+import { addDays, dayIn, isDay, isTimeZone, written } from "./time.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
 
 /** Something the operator has to put right before it can be saved. */
@@ -172,6 +173,8 @@ export interface Order {
 	follows: number;
 	/** Where its sponsor pays, or empty. */
 	pay_url: string;
+	/** How often its sponsor is emailed its results (letters.ts), or empty. */
+	reports: string;
 	/** What was recorded as paid and given back (billing.ts), in the currency's smallest unit. */
 	received: number;
 	refunded: number;
@@ -216,6 +219,8 @@ export interface Records {
 	refused: { reason: string; refused: number }[];
 	/** The changes sponsors asked for that wait for an answer (approvals.ts). */
 	proposed: { order_id: number; creative_id: number }[];
+	/** Emails to sponsors: the ones that need the operator first, then the latest. */
+	letters: Letter[];
 	/** The newest change's ID. It is different after every save. */
 	version: number;
 }
@@ -223,6 +228,7 @@ export interface Records {
 /** The most of one kind a screen reads. */
 export const MOST = 1000;
 const MOST_REQUESTS = 200;
+const MOST_LETTERS = 200;
 
 /** Flights with all they have counted. */
 const counted = (
@@ -239,7 +245,7 @@ const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) 
 /** Everything the screens show. */
 export async function load(db: D1Database): Promise<Records> {
 	await ready(db);
-	const [sites, placements, packages, sponsors, creatives, orders, flights, requests, refused, version, proposed] = await db.batch([
+	const [sites, placements, packages, sponsors, creatives, orders, flights, requests, refused, version, proposed, letters] = await db.batch([
 		db.prepare(`SELECT * FROM sites ORDER BY name LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM placements ORDER BY site_id, name LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM packages ORDER BY site_id, id LIMIT ${MOST}`),
@@ -251,6 +257,9 @@ export async function load(db: D1Database): Promise<Records> {
 		db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
 		db.prepare("SELECT COALESCE(MAX(id), 0) AS version FROM changes"),
 		db.prepare("SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' ORDER BY id"),
+		db.prepare(
+			`SELECT id, kind, order_id, request_id, site_id, at, address, subject, text, status, next, error, sent FROM letters WHERE status <> 'skipped' ORDER BY status IN ('draft', 'failed') DESC, id DESC LIMIT ${MOST_LETTERS}`,
+		),
 	]);
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),
@@ -263,6 +272,7 @@ export async function load(db: D1Database): Promise<Records> {
 		requests: requests.results as SponsorRequest[],
 		refused: refused.results as Records["refused"],
 		proposed: proposed.results as Records["proposed"],
+		letters: letters.results as Letter[],
 		version: (version.results as { version: number }[])[0].version,
 	};
 }
@@ -292,6 +302,7 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 		requests: [],
 		refused: [],
 		proposed: [],
+		letters: [],
 		version: 0,
 	};
 }
@@ -357,16 +368,13 @@ export async function lately(db: D1Database, today: string, site = 0): Promise<M
 	return new Map(results.map(({ id, ...one }) => [id, one]));
 }
 
-const said = (day: string): string =>
-	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
-
 /** What some placements did lately, added up, in words for whoever buys or prices them. It is history, never a promise. */
 export function sayLately(did: (Lately | undefined)[], somePages = false): string {
 	const some = did.filter((one) => one !== undefined);
 	if (some.length === 0) return `No history yet: nothing asked for an ad here in the last ${LATELY} days.`;
 	const sum = (name: "requests" | "served" | "seen") => some.reduce((so, one) => so + one[name], 0).toLocaleString("en-US");
 	const since = some.map((one) => one.since).sort()[0];
-	return `In the last ${LATELY} days: asked for an ad ${sum("requests")}, served ${sum("served")}, seen ${sum("seen")}. The first was on ${said(since)}.${
+	return `In the last ${LATELY} days: asked for an ad ${sum("requests")}, served ${sum("served")}, seen ${sum("seen")}. The first was on ${written(since)}.${
 		somePages ? " This is for every page, not only the ones chosen." : ""
 	} It is what happened, not a promise.`;
 }
@@ -526,6 +534,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			.replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/, "#$1$1$2$2$3$3")
 			.replace(/^(?=[0-9a-f]{6}$)/, "#");
 		if (color !== "" && !COLOR.test(color)) throw new Problem("Write the color as # and six letters or numbers, such as #0a7d4b.");
+		const [letters, reply] = [text(values, "letters"), text(values, "reply_to")];
+		if (!Object.hasOwn(SENDING, letters)) throw new Problem("Choose whether this site’s sponsors are emailed.");
+		if (reply !== "" && !EMAIL.test(reply)) throw new Problem("The address for replies isn’t an email address, such as name@example.com.");
 		if (terms.length > MOST_TERMS) throw new Problem(`The terms are over ${MOST_TERMS.toLocaleString("en-US")} characters.`);
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
@@ -543,6 +554,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			terms,
 			logo,
 			color,
+			letters,
+			reply_to: reply,
 		};
 	},
 	placements(values, all, old) {
@@ -646,6 +659,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const until = holdEnd(values);
 		const pay = text(values, "pay_url");
 		if (pay !== "" && !isPayLink(pay)) throw new Problem("The payment link must be a full address that starts with https://.");
+		const reports = text(values, "reports");
+		if (!Object.hasOwn(REPORTS, reports)) throw new Problem("Choose how often the sponsor gets their results.");
 		const reference = text(values, "reference");
 		if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as an invoice number, not a link.");
 		return {
@@ -662,6 +677,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			campaign: text(values, "campaign"),
 			held_until: until,
 			pay_url: pay,
+			reports,
 		};
 	},
 	flights(values, all) {
@@ -722,6 +738,9 @@ const LABELS: Record<string, string> = {
 	campaign: "campaign in its links",
 	held_until: "last day of its hold",
 	pay_url: "payment link",
+	letters: "emails to sponsors",
+	reply_to: "address for replies",
+	reports: "results by email",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -849,6 +868,7 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, 'Deleted' WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, ONE[table], id),
+		...(table === "orders" ? [db.prepare("DELETE FROM letters WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" || table === "creatives"
 			? [db.prepare(`DELETE FROM ad_answers WHERE ${ONE[table]}_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id)]
 			: []),
@@ -894,6 +914,14 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 			)
 			.bind(ids),
 		db.prepare("UPDATE ad_answers SET note = '', reply = '' WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?)").bind(id),
+		db
+			.prepare(
+				`UPDATE letters SET address = '', subject = '', text = '', status = CASE status WHEN 'sent' THEN status ELSE 'skipped' END
+				WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1) OR (request_id <> 0 AND request_id IN (SELECT value FROM json_each(?2)))`,
+			)
+			.bind(id, ids),
+		// There is nobody left to write to.
+		db.prepare("UPDATE orders SET reports = '' WHERE sponsor_id = ?").bind(id),
 		// The log says what each field was before.
 		db.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%contact from%'").bind(id),
 		db.prepare("UPDATE sponsors SET contact = '', notes = '' WHERE id = ?").bind(id),

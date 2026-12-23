@@ -8,6 +8,7 @@ import { cutOff, MOST, type Records } from "../store.ts";
 import { UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
 import { arrived, type Guide, guide, guiding } from "./guide.ts";
+import { unread } from "./letters.ts";
 import { clash, go, named, OPEN, open, type Stood, table, total } from "./shared.ts";
 import { flightTable } from "./tables.ts";
 
@@ -59,6 +60,7 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 	const cut = cutOff(all);
 	const over = all.refused.find((one) => one.reason === "ceiling");
 	const waiting = all.requests.filter((one) => one.status === "new").length;
+	const mail = unread(all).length;
 	return [
 		heading,
 		...first,
@@ -68,6 +70,15 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 						type: "section",
 						text: waiting === 1 ? "A sponsor’s request waits for your answer." : `${waiting} sponsors’ requests wait for your answer.`,
 						accessory: go("Open requests", { view: "requests" }, "primary"),
+					} as Block,
+				]
+			: []),
+		...(mail > 0
+			? [
+					{
+						type: "section",
+						text: mail === 1 ? "An email to a sponsor waits for you." : `${mail} emails to sponsors wait for you.`,
+						accessory: go("Open emails", { view: "letters" }, "primary"),
 					} as Block,
 				]
 			: []),

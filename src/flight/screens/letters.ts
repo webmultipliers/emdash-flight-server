@@ -1,0 +1,115 @@
+/** The Emails screen: what sponsors are sent, and each one to read, change and send. */
+
+import type { Block } from "@emdash-cms/blocks/server";
+
+import { type Letter, LETTERS } from "../sending.ts";
+import type { Details, Place } from "../screens.ts";
+import type { Records } from "../store.ts";
+import { go, OPEN, open, table } from "./shared.ts";
+
+const STATES: Record<Letter["status"], string> = { draft: "Waits for you", waiting: "In line", sent: "Sent", failed: "Not sent", skipped: "Left out" };
+
+/** The emails that need the operator. */
+export const unread = (all: Records): Letter[] => all.letters.filter((one) => one.status === "draft" || one.status === "failed");
+
+export function letterTable(list: Letter[]): Block {
+	return table(
+		[
+			OPEN,
+			{ key: "status", label: "Status", format: "badge" },
+			{ key: "kind", label: "About" },
+			{ key: "address", label: "To" },
+			{ key: "at", label: "When", format: "relative_time" },
+		],
+		list.map((one) => ({
+			open: open("letters", one.id, one.subject || "Its words are deleted"),
+			status: STATES[one.status],
+			kind: LETTERS[one.kind] ?? one.kind,
+			address: one.address || "Nobody yet",
+			at: new Date((one.sent || one.at) * 1000).toISOString(),
+		})),
+		"No emails yet.",
+	);
+}
+
+const NONE = "Emails can’t be sent yet. The README says how to turn them on.";
+
+export function letters(id: Place["id"], all: Records, { emails }: Details, given: Record<string, string>): Block[] {
+	const one = all.letters.find((each) => each.id === id);
+	const off: Block[] = emails?.on ? [] : [{ type: "banner", variant: "alert", title: "No mail service", description: NONE }];
+	if (!one) {
+		const [on, silent] = [all.sites.filter((site) => site.letters), all.sites.filter((site) => site.letters && !site.reply_to)];
+		return [
+			{ type: "header", text: "Emails" },
+			{
+				type: "context",
+				text:
+					on.length > 0
+						? `Sponsors of ${on.map((site) => site.name).join(", ")} are emailed when you answer their request, when an ad waits for their yes, when a payment is due or late, and when their ad goes live. Results are chosen on each order.`
+						: "No site emails its sponsors yet. Turn it on in the site’s own screen, under Emails to sponsors.",
+			},
+			...(on.length > 0 || all.letters.length > 0 ? off : []),
+			...(silent.length > 0
+				? [
+						{
+							type: "banner",
+							variant: "alert",
+							title: "There is no address for replies",
+							description: `Nothing is sent for ${silent.map((site) => site.name).join(", ")} until its screen has one.`,
+						} as Block,
+					]
+				: []),
+			letterTable(all.letters),
+		];
+	}
+	const order = all.orders.find((each) => each.id === one.order_id);
+	const buttons = [
+		go("All emails", { view: "letters" }),
+		...(order ? [go("Open its order", { view: "orders", id: order.id })] : []),
+		...(all.requests.some((each) => each.id === one.request_id) ? [go("Open its request", { view: "requests", id: one.request_id })] : []),
+	];
+	const said = (label: string, action_id: "address" | "subject" | "text", multiline = false) => ({
+		type: "text_input" as const,
+		action_id,
+		label,
+		multiline,
+		initial_value: given[action_id] ?? one[action_id],
+	});
+	return [
+		{ type: "header", text: LETTERS[one.kind] ?? "Email" },
+		{ type: "actions", elements: buttons },
+		...(one.status === "sent"
+			? [
+					{
+						type: "context",
+						text: `Sent on ${new Date(one.sent * 1000).toISOString().slice(0, 10)} to ${one.address || "an address that is deleted by now"}.`,
+					} as Block,
+					{ type: "section", text: one.subject || "Its words are deleted. They are kept for 90 days." } as Block,
+					...(one.text ? [{ type: "code", language: "jsonc", code: one.text } as Block] : []),
+				]
+			: [
+					...off,
+					...(one.error
+						? [
+								{
+									type: "banner",
+									variant: "alert",
+									title: one.status === "failed" ? "It wasn’t sent" : "It couldn’t be sent yet",
+									description: one.error,
+								} as Block,
+							]
+						: []),
+					...(one.status === "waiting" ? [{ type: "context", text: "It is in line and goes by itself. Send it from here to change it first." } as Block] : []),
+					{
+						type: "form",
+						block_id: `letter-${one.id}-${one.at}-${one.status}`,
+						fields: [said("To", "address"), said("Subject", "subject"), said("Email", "text", true)],
+						submit: { label: "Send it", action_id: `letter:send:${one.id}` },
+					} as Block,
+					{
+						type: "actions",
+						elements: [{ type: "button", action_id: "letter-skip", label: "Don’t send it", value: one.id, style: "danger" }],
+					} as Block,
+				]),
+	];
+}

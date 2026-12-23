@@ -23,6 +23,7 @@ export const KEPT: Record<string, string[]> = {
 	creative_words: ["creative_id", "ended"],
 	payments: ["id"],
 	ad_answers: ["id"],
+	letters: ["id"],
 	order_links: ["order_id", "kind"],
 	bookings: ["name"],
 	flights: ["id"],
@@ -219,6 +220,8 @@ export async function restore(
 			]),
 		...["order_links", "bookings", "ad_answers"].map((table) => db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`)),
 		db.prepare("UPDATE sponsor_requests SET order_id = NULL WHERE order_id NOT IN (SELECT id FROM orders)"),
+		// What waited may have been sent since by the server the backup is from.
+		db.prepare("UPDATE letters SET status = 'draft' WHERE status = 'waiting'"),
 		// So that a server restored from an empty backup isn't restored again over something.
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, 'Backup', 'screen', 'server', 0, ?)")

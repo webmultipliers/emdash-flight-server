@@ -1,0 +1,470 @@
+/**
+ * Emails to sponsors: their request was answered, their ad waits for a yes, a
+ * payment is due, the ad is live, and their results.
+ *
+ * Which ones there should be follows from the records, looked at every hour and
+ * after each change on a screen. Each has a key, so it is written once. One
+ * whose reason is gone before it was sent goes too.
+ *
+ * A site chooses whether they are written at all, and whether the operator
+ * sends each one or they go by themselves. Results are chosen for each order.
+ * EmDash does the sending, as it does for alerts.ts.
+ */
+
+import { alerting, type Mailer } from "./alerts.ts";
+import { type Answer, saidOf } from "./approvals.ts";
+import { creativeProblems } from "./creative.ts";
+import { linkAddress, linksOf, newKey } from "./links.ts";
+import { lapsed, owing, priceIn, shared } from "./orders.ts";
+import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
+import { ready } from "./schema.ts";
+import { EMAIL, type Kind, type Letter, LETTERS } from "./sending.ts";
+import type { Site } from "./sites.ts";
+import { contactsOf, load, type Order, Problem, type Records, type SponsorRequest, standing } from "./store.ts";
+import { addDays, dayIn, hourIn, span, written } from "./time.ts";
+
+/** The hour results go out, where the site is. */
+const HOUR = 8;
+/** How long one that goes by itself waits, so that it can still be stopped, in seconds. */
+const PAUSE = 1800;
+/** How long before its due date a payment gets one, in days. */
+const BEFORE = 7;
+/** How long after a request was answered an email about it is still news, in seconds. */
+const NEWS = 2 * 86400;
+/** How many times one is tried, and the least time between two, in seconds. */
+const TRIES = 5;
+const RETRY = 300;
+/** How long one may wait for a mail service, and how long its words and address are kept, in seconds. */
+const STALE = 3 * 86400;
+const KEEP = 90 * 86400;
+/** The most that are sent in one go. The trigger runs every minute. */
+const TOGETHER = 10;
+export const LONGEST_SUBJECT = 200;
+export const LONGEST_TEXT = 10000;
+
+/** An email there should be. */
+interface Wanted {
+	key: string;
+	kind: Kind;
+	site: Site;
+	order?: Order;
+	request?: SponsorRequest;
+	/** Whether it is still worth writing when there is none yet. */
+	fresh: boolean;
+	/** The days a report is for. */
+	days?: { starts: string; ends: string };
+	/** What it is about, when an order has several. */
+	creative?: number;
+}
+
+/** The site an order is on: the one of its first flight. */
+function siteOf(order: Order, all: Records): Site | undefined {
+	const its = all.flights.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id)[0];
+	const placement = all.placements.find((one) => one.id === its?.placement_id);
+	return all.sites.find((one) => one.id === placement?.site_id);
+}
+
+/** A short mark of what an ad says, so each wording is asked about once. */
+const markOf = (ad: string): string => {
+	let mark = 5381;
+	for (let at = 0; at < ad.length; at++) mark = (Math.imul(mark, 33) ^ ad.charCodeAt(at)) >>> 0;
+	return mark.toString(36);
+};
+
+/** The days an order's next report is for, on the day it is sent. */
+export function reportDays(order: Order, today: string): { starts: string; ends: string } | null {
+	const yesterday = addDays(today, -1);
+	const from = {
+		weekly: new Date(`${today}T00:00:00Z`).getUTCDay() === 1 ? addDays(today, -7) : "",
+		monthly: today.endsWith("-01") ? `${yesterday.slice(0, 8)}01` : "",
+		end: order.ends === yesterday ? order.starts : "",
+	}[order.reports];
+	if (!from) return null;
+	const days = shared(order, { starts: from, ends: yesterday });
+	return days.starts > days.ends ? null : days;
+}
+
+/** Every email there should be now. Pure. */
+export function wanted(all: Records, answers: Answer[], now: number): Wanted[] {
+	const list: Wanted[] = [];
+	for (const request of all.requests) {
+		const site = all.sites.find((one) => one.id === request.site_id);
+		if (!site?.letters || request.status === "new" || request.email === "") continue;
+		if (request.status === "booked" && !all.orders.some((one) => one.id === request.order_id)) continue;
+		list.push({ key: `answer:${request.id}:${request.status}`, kind: request.status, site, request, fresh: request.answered > now - NEWS });
+	}
+	for (const order of all.orders) {
+		const site = siteOf(order, all);
+		if (!site || order.kind === "house" || order.status === "cancelled") continue;
+		const today = dayIn(now, site.time_zone);
+		if (order.reports && order.status !== "draft" && hourIn(now, site.time_zone) >= HOUR) {
+			const days = reportDays(order, today);
+			if (days) list.push({ key: `report:${order.id}:${order.reports}:${days.ends}`, kind: "report", site, order, days, fresh: true });
+		}
+		if (!site.letters) continue;
+		const flights = all.flights.filter((one) => one.order_id === order.id && one.enabled);
+		// Once it shows, it is late to ask.
+		if ((order.status === "draft" && !lapsed(order, today)) || (order.status === "authorized" && order.starts > today)) {
+			for (const ad of all.creatives.filter((one) => flights.some((flight) => flight.creative_id === one.id))) {
+				// A renewal of an ad they approved needs no second yes.
+				const { good, change } = saidOf(ad, answers);
+				// What they wrote in their own request needs no yes.
+				const own = all.requests.some(
+					(one) =>
+						one.order_id === order.id && ad.format === "text" && (["sponsored", "desc", "ctatext", "url"] as const).every((name) => one[name] === ad[name]),
+				);
+				if (good || change || own || creativeProblems(ad).length > 0) continue;
+				const said = markOf(JSON.stringify([ad.format, ad.sponsored, ad.title, ad.desc, ad.ctatext, ad.url, ad.alt, ad.img, ad.icon]));
+				list.push({ key: `approve:${order.id}:${ad.id}:${said}`, kind: "approve", site, order, creative: ad.id, fresh: true });
+			}
+		}
+		if (order.status === "draft") continue;
+		if (order.due !== "" && owing(order, today).owed > 0) {
+			if (today > order.due) list.push({ key: `late:${order.id}:${order.due}`, kind: "late", site, order, fresh: today <= addDays(order.due, 3) });
+			else if (today >= addDays(order.due, -BEFORE)) list.push({ key: `pay:${order.id}:${order.due}`, kind: "pay", site, order, fresh: true });
+		}
+		if (flights.some((one) => ["Live", "Done for today"].includes(standing(one, all, now).state)))
+			list.push({ key: `live:${order.id}`, kind: "live", site, order, fresh: true });
+	}
+	return list;
+}
+
+/** Who an email goes to: the sponsor's first contact, or whoever sent the request. */
+function addressOf({ order, request }: Wanted, all: Records): string {
+	if (request) return request.email;
+	const contact = all.sponsors.find((one) => one.id === order?.sponsor_id)?.contact ?? "";
+	return contactsOf(contact).find((one) => EMAIL.test(one.email))?.email ?? all.requests.find((one) => one.order_id === order?.id)?.email ?? "";
+}
+
+interface Words {
+	subject: string;
+	text: string;
+	/** The key of the link that stops them. */
+	stop?: string;
+}
+
+/** Write one. Null when it can't be: a link it needs was turned off. */
+async function compose(db: D1Database, one: Wanted, all: Records, server: string): Promise<Words | null> {
+	const { kind, site, order, request } = one;
+	const name = site.name;
+	const letter = (subject: string, parts: string[]): Words => ({
+		subject,
+		text: ["Hello,", ...parts.filter(Boolean), `To answer, reply to this email.\n${name}`].join("\n\n"),
+	});
+	if (request) {
+		const what = `“${request.package}”, ${span(request.starts, request.ends)}`;
+		const booked = all.orders.find((each) => each.id === request.order_id);
+		const held =
+			booked?.status === "draft" ? `Your ad doesn’t run yet.${booked.held_until ? ` Your days are held until ${written(booked.held_until)}.` : ""}` : "";
+		const own = `${server}/${site.key}/sponsor/${request.key}`;
+		const said = request.reply ? `They wrote:\n${request.reply}` : "";
+		return kind === "booked"
+			? letter(`${name} accepted your request`, [
+					`${name} accepted your request to sponsor them: ${what}.${held ? ` ${held}` : ""}`,
+					said,
+					`This page always says where your booking stands. It is for you alone, because anyone who has its address can see it:\n${own}`,
+				])
+			: letter(`Your request to sponsor ${name}`, [`${name} can’t run this one: ${what}.`, said, `Your request, for as long as it is kept:\n${own}`]);
+	}
+	if (!order) return null;
+	const links = await linksOf(db, order.id);
+	const page = links.order ? linkAddress(server, "order", links.order) : "";
+	const results = links.results ? linkAddress(server, "results", links.results) : "";
+	const dates = span(order.starts, order.ends);
+	if (kind === "approve") {
+		const ad = all.creatives.find((each) => each.id === one.creative);
+		// They can only answer on their page.
+		if (!page || !ad) return null;
+		return letter(`Please look at your ad on ${name}`, [
+			`Your ad on ${name} is ready for you to look at. It is booked for ${dates}.`,
+			[ad.sponsored, ad.format === "image" ? ad.title : "", ad.format === "banner" ? "" : ad.desc, ad.format === "banner" ? "" : ad.ctatext, ad.url]
+				.filter(Boolean)
+				.join("\n"),
+			`Approve it, or ask for a change, on your private page:\n${page}#ad-${ad.id}`,
+		]);
+	}
+	if (kind === "pay" || kind === "late") {
+		const owed = priceIn(owing(order, order.due).owed, order.currency);
+		return letter(
+			kind === "pay" ? `Payment for your ad on ${name}, due ${written(order.due)}` : `Payment for your ad on ${name} was due ${written(order.due)}`,
+			[
+				`${owed} for your ad on ${name} (${dates}) ${kind === "pay" ? "is" : "was"} due on ${written(order.due)}.${order.reference ? ` The reference is ${order.reference}.` : ""}`,
+				page && order.pay_url ? `You can pay from your private page:\n${page}` : "",
+				kind === "late" ? "If you have paid it already, reply and say so." : "",
+			],
+		);
+	}
+	if (kind === "live")
+		return letter(`Your ad on ${name} is live`, [
+			`Your ad is showing on ${name}: ${dates}.`,
+			results ? `How it is doing, day by day. You can pass this link on:\n${results}` : "",
+			page ? `Where your booking stands, for you alone:\n${page}` : "",
+		]);
+	return report(db, one, order, results, server, letter);
+}
+
+/** An order's results for some days, and since it started. */
+async function report(
+	db: D1Database,
+	{ site, days }: Wanted,
+	order: Order,
+	results: string,
+	server: string,
+	letter: (subject: string, parts: string[]) => Words,
+): Promise<Words | null> {
+	if (!days) return null;
+	const its = "flight_id IN (SELECT id FROM flights WHERE order_id = ?1)";
+	const read = (what: string) => db.prepare(what).bind(order.id, days.starts, days.ends);
+	const [some, whole, left] = await db.batch([
+		read(
+			`SELECT COALESCE(SUM(served), 0) AS served, COALESCE(SUM(seen), 0) AS seen, COALESCE(SUM(clicks), 0) AS clicks FROM totals WHERE day BETWEEN ?2 AND ?3 AND ${its}`,
+		),
+		read(
+			`SELECT COALESCE(SUM(served), 0) AS served, COALESCE(SUM(seen), 0) AS seen, COALESCE(SUM(clicks), 0) AS clicks FROM totals WHERE ?2 <> '' AND day <= ?3 AND ${its}`,
+		),
+		read(`SELECT reason, SUM(refused) AS refused FROM refused WHERE day BETWEEN ?2 AND ?3 AND ${its} GROUP BY reason ORDER BY refused DESC`),
+	]);
+	const say = (row: unknown) => {
+		const { served, seen, clicks } = sum([row as { served: number; seen: number; clicks: number }]);
+		const line = (label: string, many: number) => `${label}: ${many.toLocaleString("en-US")}${served > 0 ? ` (${percent(many, served)})` : ""}`;
+		return `Served: ${served.toLocaleString("en-US")}\n${line("Seen", seen)}\n${line("Clicks", clicks)}`;
+	};
+	const stop = newKey();
+	const first = days.starts === order.starts;
+	const words = letter(`Your ad on ${site.name}: ${span(days.starts, days.ends)}`, [
+		`How your ad did on ${site.name}, ${span(days.starts, days.ends)}:`,
+		say(some.results[0]),
+		first ? "" : `Since it started on ${written(order.starts)}:\n${say(whole.results[0])}`,
+		results ? `Day by day. You can pass this link on:\n${results}` : "",
+		`${NOTE} ${leftOut(left.results as Report["refused"])}`,
+	]);
+	if (order.reports === "end") return words;
+	return {
+		...words,
+		stop,
+		text: `${words.text}\n\nYou get this every ${order.reports === "weekly" ? "week" : "month"} while your ad runs. To stop it:\n${server}/stop/${stop}`,
+	};
+}
+
+/** Where this server is, as the admin was last opened. The trigger has no address of its own. */
+export async function rememberServer(db: D1Database, server: string): Promise<void> {
+	await ready(db);
+	await db
+		.prepare("INSERT INTO meta (key, value) VALUES ('server', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value")
+		.bind(server)
+		.run();
+}
+
+/**
+ * Write what should be written, and drop what no longer should be.
+ *
+ * When a site turns its emails on, whatever already happened stays without
+ * one: a sponsor isn't told today what they have known for weeks.
+ *
+ * @param told Whether the operator is looking, so needs no email that one waits.
+ */
+export async function correspond(db: D1Database, now: number, told = false): Promise<void> {
+	await ready(db);
+	const { on, server } = (await db
+		.prepare(
+			`SELECT EXISTS (SELECT 1 FROM sites WHERE letters <> '') OR EXISTS (SELECT 1 FROM orders WHERE reports <> '') OR EXISTS (SELECT 1 FROM letters WHERE status IN ('draft', 'waiting')) AS "on",
+			(SELECT value FROM meta WHERE key = 'server') AS server`,
+		)
+		.first<{ on: number; server: string | null }>()) as { on: number; server: string | null };
+	// Kept for the privacy policy's sake, whether or not emails are still on.
+	await db
+		.prepare(
+			"UPDATE letters SET address = '', subject = '', text = '' WHERE at < ? AND status IN ('sent', 'failed', 'skipped') AND (address <> '' OR text <> '')",
+		)
+		.bind(now - KEEP)
+		.run();
+	if (!on || !server) return;
+	const all = await load(db);
+	const [answers, known, begun] = await db.batch([
+		db.prepare("SELECT * FROM ad_answers ORDER BY id DESC"),
+		db.prepare("SELECT key, kind, order_id, status FROM letters"),
+		db.prepare("SELECT key FROM meta WHERE key LIKE 'letters:%'"),
+	]);
+	const list = wanted(all, answers.results as Answer[], now);
+	const before = known.results as (Pick<Letter, "kind" | "order_id" | "status"> & { key: string })[];
+	const keys = new Set(before.map((one) => one.key));
+	const started = new Set((begun.results as { key: string }[]).map((one) => one.key));
+	const isNew = (site: Site) => !started.has(`letters:${site.id}`);
+
+	const steps: D1PreparedStatement[] = [];
+	for (const site of all.sites) {
+		const key = `letters:${site.id}`;
+		if (site.letters && isNew(site)) steps.push(db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT DO NOTHING").bind(key, String(now)));
+		if (!site.letters && started.has(key)) steps.push(db.prepare("DELETE FROM meta WHERE key = ?").bind(key));
+	}
+	const still = new Set(list.map((one) => one.key));
+	for (const one of before) {
+		if (one.status !== "draft" && one.status !== "waiting") continue;
+		// A report's day passes while it waits, and the report is still good.
+		const good = one.kind === "report" ? all.orders.some((order) => order.id === one.order_id && order.reports) : still.has(one.key);
+		if (!good) steps.push(db.prepare("DELETE FROM letters WHERE key = ? AND status IN ('draft', 'waiting')").bind(one.key));
+	}
+	for (const one of list) {
+		if (keys.has(one.key) || !one.fresh) continue;
+		const past = one.kind !== "report" && isNew(one.site);
+		const words = past ? { subject: "", text: "" } : await compose(db, one, all, server);
+		if (!words) continue;
+		const address = past ? "" : addressOf(one, all);
+		const itself = one.kind === "report" || one.site.letters === "auto";
+		const status = past ? "skipped" : !itself ? "draft" : address ? "waiting" : "failed";
+		steps.push(
+			db
+				.prepare(
+					"INSERT INTO letters (key, kind, order_id, request_id, site_id, at, address, subject, text, status, next, error, stop) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING",
+				)
+				.bind(
+					...[
+						one.key,
+						one.kind,
+						one.order?.id ?? one.request?.order_id ?? 0,
+						one.request?.id ?? 0,
+						one.site.id,
+						now,
+						address,
+						words.subject,
+						words.text,
+						status,
+					],
+					...[one.kind === "report" ? now : now + PAUSE, past || address ? "" : NOBODY, ("stop" in words && words.stop) || ""],
+				),
+		);
+		if (!told && (status === "draft" || status === "failed"))
+			steps.push(
+				alerting(
+					db,
+					{
+						subject: status === "draft" ? "An email to a sponsor waits for you" : "An email to a sponsor couldn’t be sent",
+						text: `${LETTERS[one.kind]}${one.order ? `, order #${one.order.id}` : ""}. ${status === "draft" ? "Read it, then send it or leave it" : NOBODY}: ${server}/_emdash/admin/plugins/flight/letters`,
+					},
+					now,
+				),
+			);
+	}
+	if (steps.length > 0) await db.batch(steps);
+}
+
+const NOBODY = "There is no email address to write to. Fill it in here, and add it to the sponsor’s contacts for the next one.";
+
+/** Whether an email to a sponsor is due. */
+export async function letterDue(db: D1Database, now: number): Promise<boolean> {
+	await ready(db);
+	return (await db.prepare("SELECT 1 FROM letters WHERE status = 'waiting' AND next <= ? LIMIT 1").bind(now).first()) !== null;
+}
+
+/** What a mail service said, in words where they are known, and whether trying again can help. */
+function whyNot(error: unknown): { said: string; final: boolean } {
+	const all: string[] = [];
+	for (let one = error; one && all.length < 6; one = (one as { cause?: unknown }).cause)
+		all.push(`${(one as { code?: unknown }).code ?? ""} ${one instanceof Error ? one.message : String(one)}`.trim());
+	const said = all.join(" ");
+	if (/E_RECIPIENT_SUPPRESSED/.test(said))
+		return {
+			said: "An earlier email to this address came back, or was marked as spam, so Cloudflare no longer sends to it. Ask the sponsor for another one.",
+			final: true,
+		};
+	if (/E_RECIPIENT_(PLAN_RESTRICTED|NOT_ALLOWED)/.test(said))
+		return { said: "Cloudflare only sends to people outside your account on its Workers Paid plan, or once your domain is set up for sending.", final: true };
+	return { said: said.slice(0, 300) || "The mail service gave no reason.", final: /E_VALIDATION_ERROR|E_DELIVERY_FAILED/.test(said) };
+}
+
+/** Send what is due. What can't be sent is tried again, less and less often, and then the operator is told. */
+export async function sendLetters(db: D1Database, mailer: Mailer, now: number): Promise<void> {
+	await ready(db);
+	const failed = (id: number, why: string) => [
+		db.prepare("UPDATE letters SET status = 'failed', error = ? WHERE id = ? AND status = 'waiting'").bind(why, id),
+		alerting(
+			db,
+			{ subject: "An email to a sponsor couldn’t be sent", text: `${why}\n\nIt is under Emails in the admin, where you can change it and try again.` },
+			now,
+		),
+	];
+	const { results: old } = await db
+		.prepare("SELECT id FROM letters WHERE status = 'waiting' AND at < ? LIMIT 50")
+		.bind(now - STALE)
+		.all<{ id: number }>();
+	if (old.length > 0) await db.batch(old.flatMap(({ id }) => failed(id, "It waited for three days and couldn’t be sent, so it may be out of date.")));
+	if (!mailer.isAvailable()) return;
+	// Taken before they are sent, so a second trigger at the same time finds none.
+	const { results } = await db
+		.prepare(
+			`UPDATE letters SET tries = tries + 1, next = ?1 + ${RETRY} * (1 << MIN(tries, 6)) WHERE id IN (SELECT id FROM letters WHERE status = 'waiting' AND next <= ?1 ORDER BY next LIMIT ${TOGETHER})
+			RETURNING id, address, subject, text, tries, (SELECT reply_to FROM sites WHERE id = site_id) AS reply_to`,
+		)
+		.bind(now)
+		.all<Pick<Letter, "id" | "address" | "subject" | "text"> & { tries: number; reply_to: string | null }>();
+	for (const { id, address, subject, text, tries, reply_to: replyTo } of results) {
+		if (!replyTo) {
+			await db.batch(failed(id, "The site has no address for replies. Add it on the site’s screen."));
+			continue;
+		}
+		try {
+			await mailer.send({ to: address, replyTo, subject, text }, "flight");
+		} catch (error) {
+			console.error("[flight] An email to a sponsor couldn't be sent:", error);
+			const { said, final } = whyNot(error);
+			if (final || tries >= TRIES) await db.batch(failed(id, said));
+			else await db.prepare("UPDATE letters SET error = ? WHERE id = ?").bind(said, id).run();
+			continue;
+		}
+		await db.prepare("UPDATE letters SET status = 'sent', sent = ?, error = '' WHERE id = ?").bind(now, id).run();
+	}
+}
+
+const OPEN = "status IN ('draft', 'waiting', 'failed')";
+const GONE = "That email was sent, or isn’t needed any more.";
+
+/** Send one as the operator wants it to read. The trigger does it within a minute. */
+export async function sendLetter(db: D1Database, id: number, words: { address: string; subject: string; text: string }, now: number): Promise<void> {
+	await ready(db);
+	const [address, subject, text] = [words.address.trim(), words.subject.replace(/\s+/g, " ").trim(), words.text.replace(/\r\n?/g, "\n").trim()];
+	if (!EMAIL.test(address)) throw new Problem("Use one email address, such as name@example.com.");
+	if (subject === "" || text === "") throw new Problem("The email needs a subject and some words.");
+	if (subject.length > LONGEST_SUBJECT || text.length > LONGEST_TEXT)
+		throw new Problem(`Use ${LONGEST_SUBJECT} characters or fewer in the subject, and ${LONGEST_TEXT.toLocaleString("en-US")} in the email.`);
+	const { meta } = await db
+		.prepare(`UPDATE letters SET address = ?, subject = ?, text = ?, status = 'waiting', at = ?, next = ?, tries = 0, error = '' WHERE id = ? AND ${OPEN}`)
+		.bind(address, subject, text, now, now, id)
+		.run();
+	if (meta.changes === 0) throw new Problem(GONE);
+}
+
+/** Leave one unsent. */
+export async function skipLetter(db: D1Database, id: number): Promise<void> {
+	await ready(db);
+	const { meta } = await db.prepare(`UPDATE letters SET status = 'skipped', address = '', subject = '', text = '' WHERE id = ? AND ${OPEN}`).bind(id).run();
+	if (meta.changes === 0) throw new Problem(GONE);
+}
+
+/** The order whose reports a link stops, and whether it still gets them. */
+export async function stoppable(db: D1Database, key: string): Promise<{ order: number; on: boolean; site: number } | null> {
+	await ready(db);
+	const found = await db
+		.prepare("SELECT o.id, o.reports, l.site_id FROM letters l JOIN orders o ON o.id = l.order_id WHERE l.stop = ? AND l.stop <> ''")
+		.bind(key)
+		.first<{ id: number; reports: string; site_id: number }>();
+	return found && { order: found.id, on: found.reports !== "", site: found.site_id };
+}
+
+/** Stop an order's reports, as its sponsor asked. */
+export async function stopReports(db: D1Database, order: number, now: number): Promise<void> {
+	await ready(db);
+	await db.batch([
+		db.prepare("UPDATE orders SET reports = '' WHERE id = ? AND reports <> ''").bind(order),
+		db
+			.prepare(
+				"INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, 'The sponsor', 'link', 'order', ?, 'Results by email stopped' WHERE changes() > 0",
+			)
+			.bind(now, order),
+		alerting(
+			db,
+			{ subject: `A sponsor stopped their results by email (order #${order})`, text: "They used the link in the email. Everything else goes on as it was." },
+			now,
+		),
+		db.prepare("DELETE FROM letters WHERE order_id = ? AND kind = 'report' AND status = 'waiting'").bind(order),
+	]);
+}

@@ -28,7 +28,7 @@ import { VERSION } from "./flight/updates.ts";
 
 const ADMIN = "/_emdash/admin";
 /** What only an administrator can open. */
-const THEIRS = ["/plugins/flight/staff", "/plugins/flight/backup", "/plugins/flight/claude"];
+const THEIRS = ["/plugins/flight/staff", "/plugins/flight/backup", "/plugins/flight/connections", "/plugins/flight/claude"];
 
 /** The menu each person starts with. They can change their own under Settings, Sidebars. */
 const MENU = {

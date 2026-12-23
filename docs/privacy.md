@@ -26,6 +26,8 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 | The start of the IP address that sent a request, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
 | Payments you record: amount, day and a reference | You | You remove the payment |
 
+A tool you connect under **Connections** can get orders, payments and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
+
 The server never sees a card or bank detail. A payment link opens the service you chose, under its own policy.
 
 ## The people who run it
@@ -42,8 +44,9 @@ The change log says who changed what, by name, for as long as the server exists.
 
 1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, your notes, the email address and messages in their requests, their notes on ads and the emails to them, and stops their results by email. Their ads, orders and totals stay.
 2. If they never became a sponsor, open their request under **Requests** and delete it.
-3. If the sponsor's name is a person's name, change the name too.
-4. Delete backups and emails that still hold it.
+3. If you turned on contact details for a connection, remove them in that tool too.
+4. If the sponsor's name is a person's name, change the name too.
+5. Delete backups and emails that still hold it.
 
 ## Words you can use
 
@@ -51,4 +54,4 @@ Change what doesn't fit, and have someone who knows your law read it.
 
 > **Sponsored messages.** Our site shows messages from sponsors. We count how often each is shown, seen and clicked. The counts are totals and say nothing about you. We set no cookies for this and store nothing on your device. Your IP address and browser name are used for a moment to stop abuse, and so is the country you are in, to choose a message. None of them is kept. The messages come from a server we run at Cloudflare. Sponsors' links in our newsletter and podcast pass through it too: it keeps a scrambled form of your address and browser name for about two hours at most, to tell people from programs, and then only the total.
 >
-> **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship, email you about it and keep our books. You can stop regular emails with your results from any of them. If we turn a request down, it is deleted within 90 days. Write to us to see, correct or remove your details.
+> **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship, email you about it and keep our books. You can stop regular emails with your results from any of them. If we turn a request down, it is deleted within 90 days. [If you connected a tool with contact details: We also keep them in the tools we use for customers and books.] Write to us to see, correct or remove your details.

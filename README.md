@@ -62,6 +62,7 @@ What uses more:
 - A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
 - With several ads on a page, each request also reads one row for each sponsor who has a category.
 - A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
+- A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
 - A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.
 
 **Set a spending limit on the $5 plan**, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter an amount such as $5. It counts what comes on top of the subscription. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, and Cloudflare says it isn't an exact maximum.
@@ -99,6 +100,7 @@ Sign in at `/_emdash/admin`. The menu lists:
 - **Packages**: what a site offers sponsors: some placements for some days, a spot in some issues of a newsletter, or both, on every page, some, or one the sponsor picks, at a price or on request. One can be the whole page, in every placement at once.
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.
+- **Connections**: tell a CRM or your bookkeeping when a request arrives or an order changes, or let a spreadsheet read your results, orders and payments. See [docs/connections.md](docs/connections.md).
 - **Backup**: everything in one file, how to make a new server from it, and how this one gets updates and goes back. See [docs/backup.md](docs/backup.md).
 - **Claude**: how to let Claude run the ad server with you.
 

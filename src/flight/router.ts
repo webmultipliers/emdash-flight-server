@@ -10,6 +10,7 @@
  * - GET  /v1/pick.js        what a page opened to choose a spot runs
  * - POST /v1/pick           the spot that was clicked there
  * - GET  /go/<key>          a tracked link, such as one in a newsletter
+ * - GET  /data/<key>/<file>  what another program reads (feeds.ts)
  *
  * And five for sponsors, not for websites (sponsor.ts):
  *
@@ -29,6 +30,7 @@ import { count } from "./count.ts";
 import { follow, TRAP } from "./clicks.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
 import { decide } from "./decide.ts";
+import { feed } from "./feeds.ts";
 import { isLinkKind } from "./links.ts";
 import { isAddress, matcher, parts } from "./pages.ts";
 import { pick } from "./pick.ts";
@@ -75,6 +77,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (stop) return stopPage(request, env.FLIGHT_DB, stop, () => tooMany(request, env, "sponsor"), clock());
 	const link = /^\/go\/([a-z0-9-]{3,40})(\/[a-z]+)?\/?$/i.exec(pathname);
 	if (link && (link[2] === undefined || link[2] === `/${TRAP}`)) return go(request, env, link[1].toLowerCase(), link[2] !== undefined);
+	const read = /^\/data\/([a-f0-9]{32})\/([a-z]{1,20})\.(csv|json)$/.exec(pathname);
+	if (read) return feed(request, env.FLIGHT_DB, read[1], read[2], read[3], () => tooMany(request, env, "data"), clock());
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);

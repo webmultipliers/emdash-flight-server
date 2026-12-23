@@ -8,6 +8,7 @@ import { alertError } from "./alerts.ts";
 import { answerChange, answersOn } from "./approvals.ts";
 import { check } from "./check.ts";
 import { clickDays, clicksSoFar } from "./clicks.ts";
+import { connectionsOf, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "./connections.ts";
 import { adsOf, writeMore } from "./ads.ts";
 import { LIMITS } from "./creative.ts";
 import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
@@ -116,6 +117,10 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		if (action.startsWith("staff:")) return { place: { view: "staff" }, done: await setJob(db, library, action.slice(6), interaction.values, actor, now) };
 		if (action === "check") return { place: { view: "overview", given: typedText(interaction.values) } };
 		const [verb, table, which] = action.split(":");
+		if (verb === "connect") {
+			const id = which === "new" ? null : Number(which);
+			return { place: { view: "connections" }, done: await saveConnection(db, table, id, interaction.values, actor, now) };
+		}
 		if (verb === "preview") {
 			const { page: address } = typedText(interaction.values);
 			if (!onSites((await load(db, { now, sites: actor.sites })).sites, address ?? ""))
@@ -222,6 +227,15 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			await setLink(db, Number(id), kind, action === "link-new", actor, now);
 			return { place: { view: "orders", id: Number(id) }, done: action === "link-new" ? "The new link is ready to copy." : "That link no longer works." };
 		}
+		case "connect-test":
+			return { place: { view: "connections" }, done: await sendTest(db, Number(value), now) };
+		case "connect-on":
+		case "connect-off":
+			return { place: { view: "connections" }, done: await setConnected(db, Number(value), action === "connect-on", actor, now) };
+		case "connect-key":
+			return { place: { view: "connections" }, done: await renewSecret(db, Number(value), actor, now) };
+		case "connect-delete":
+			return { place: { view: "connections" }, done: await dropConnection(db, Number(value), actor, now) };
 		case "archive":
 		case "bring-back": {
 			const { view, id } = toPlace(value);
@@ -327,6 +341,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "staff") return { view: "staff" };
+		if (verb === "connect") return { view: "connections" };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
 		if (verb === "ads") return { view: "flights", id: Number(id) };
 		if (verb === "plan") return { view: "newsletters", id: Number(id) };
@@ -339,6 +354,7 @@ function same(interaction: BlockInteraction): Place {
 		return { view: "creatives", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("link-"))
 		return { view: "orders", id: Number((interaction.value as { id: number }).id) };
+	if (interaction.type === "block_action" && interaction.action_id.startsWith("connect-")) return { view: "connections" };
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
 	return { view: "overview" };
 }
@@ -489,6 +505,7 @@ export function createPlugin() {
 							clicked,
 							clicks,
 							staff,
+							connections: view === "connections" ? await connectionsOf(db) : undefined,
 						},
 						server,
 						now,

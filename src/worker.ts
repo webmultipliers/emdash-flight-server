@@ -2,6 +2,7 @@ import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
 import { due, sendAlerts } from "./flight/alerts.ts";
 import { settle } from "./flight/clicks.ts";
+import { deliver } from "./flight/connections.ts";
 import { purge } from "./flight/count.ts";
 import { tidyPictures } from "./flight/pictures.ts";
 import { correspond, letterDue, sendLetters } from "./flight/letters.ts";
@@ -57,6 +58,7 @@ export default class extends EmDashWorker {
 		if (time.getUTCHours() === 9 && time.getUTCMinutes() === 30) {
 			this.ctx.waitUntil(checkForUpdate(db).catch((error) => console.warn("Couldn't look for a newer version.", error)));
 		}
+		this.ctx.waitUntil(deliver(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Other tools weren't told:", error)));
 		this.ctx.waitUntil(this.alert(Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Alerts failed:", error)));
 		return super.scheduled(controller);
 	}

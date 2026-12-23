@@ -53,7 +53,7 @@ export interface Path {
 	clicks: number;
 }
 
-const MOST_ROWS = 5000;
+export const MOST_ROWS = 5000;
 
 export const NOTE =
 	"Served: the message was drawn. Seen: at least half of it was in view for one second. Repeats, known bots and reports that couldn't be verified are left out. Only a bot that says what it is can be known. Readers who block ads aren't counted. The numbers are a guide and aren't independently accredited.";
@@ -188,7 +188,7 @@ export function sum(rows: Pick<Row, "served" | "seen" | "clicks">[]): { served: 
 }
 
 /** One cell. A spreadsheet reads it as text, never as a formula. */
-function cell(value: string | number): string {
+export function cell(value: string | number): string {
 	const text = typeof value === "string" && /^[=+\-@\t\r]/.test(value) ? `'${value}` : String(value);
 	return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }

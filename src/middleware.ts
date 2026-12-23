@@ -119,8 +119,11 @@ async function restoring(request: Request, url: URL): Promise<Response> {
 	if (Number(request.headers.get("Content-Length") ?? Infinity) > MOST_FILE) return say(413, "That file is too large.");
 	try {
 		const { records, pictures, missing } = await restore(db, library, bucket, new Uint8Array(await request.arrayBuffer()), Math.floor(Date.now() / 1000));
-		const [rows, files] = [records, pictures].map((many) => many.toLocaleString("en-US"));
-		return say(200, `Restored: ${rows} records and counts, and ${files} pictures.${missing > 0 ? ` ${missing} pictures weren’t in the file.` : ""}`);
+		const count = (many: number) => `${many.toLocaleString("en-US")} ${many === 1 ? "picture" : "pictures"}`;
+		return say(
+			200,
+			`Restored: ${records.toLocaleString("en-US")} records and counts, and ${count(pictures)}.${missing > 0 ? ` Not in the file: ${count(missing)}.` : ""}`,
+		);
 	} catch (error) {
 		if (error instanceof Problem) return say(422, error.message);
 		console.error("[flight] A backup couldn't be restored:", error);

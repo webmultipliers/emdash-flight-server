@@ -408,7 +408,7 @@ test("a sponsor accepts the terms they were shown, and the summary never changes
 	await add(db, "sites", { terms: "Something else.", name: "New name" }, site);
 	await add(db, "orders", { amount: "999", starts: "2027-02-01", ends: "2027-02-07" }, order);
 	const after = await read(`${path}?summary`);
-	assert.equal(after.replace("Accepted by Shop on 2027-01-10 17:00 UTC", "Not answered yet"), before);
+	assert.equal(after.replace("Answered by Shop on 2027-01-10 17:00 UTC", "Not answered yet"), before);
 });
 
 test("a declined request deletes itself, and a sponsor's details can be removed while the rest stays", async () => {

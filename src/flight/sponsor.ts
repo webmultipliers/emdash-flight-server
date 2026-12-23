@@ -511,7 +511,7 @@ function summaryPage(one: SponsorRequest | null): Response {
 		["Opens", it.url],
 		["They added", it.note],
 	];
-	const answer = one.status === "new" ? "Not answered yet" : `${one.status === "booked" ? "Accepted" : "Declined"} by ${it.site}`;
+	const answer = one.status === "new" ? "Not answered yet" : `${one.status === "booked" ? "Answered" : "Declined"} by ${it.site}`;
 	return page(
 		200,
 		`Summary: ${it.sponsored} on ${it.site}`,

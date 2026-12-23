@@ -83,12 +83,17 @@ function signing(): Block[] {
 		{
 			type: "actions",
 			elements: [
-				replace("Replace the key", true, "Replace the key?", "Ads on pages that are open now still count, for a day. Nothing else changes."),
+				replace(
+					"Replace the key",
+					true,
+					"Replace the key?",
+					"Ads on pages that are open now still count, for a day. Preview links you sent before stop working after about a day. Copy them again from the creative’s screen.",
+				),
 				replace(
 					"Replace it and drop the old one now",
 					false,
 					"Drop the old key now?",
-					"Use this when someone has the old key. What readers do with ads on pages that are open now isn’t counted, for up to five minutes after this.",
+					"Use this when someone has the old key. What readers do with ads on pages that are open now isn’t counted, for up to five minutes after this. Preview links you sent before stop working. Copy them again from the creative’s screen.",
 				),
 			],
 		},

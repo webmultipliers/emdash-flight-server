@@ -233,6 +233,10 @@ export const MIGRATIONS: string[][] = [
 		// What an ad said before each change to it, as JSON, and when that ended, in seconds. Reports of earlier days read it.
 		"CREATE TABLE IF NOT EXISTS creative_words (creative_id INTEGER NOT NULL, ended INTEGER NOT NULL, ad TEXT NOT NULL, PRIMARY KEY (creative_id, ended)) WITHOUT ROWID",
 	],
+	// The spot someone clicked for a placement on its website, until it is approved (pick.ts). One link at a time.
+	[
+		"CREATE TABLE IF NOT EXISTS picks (placement_id INTEGER PRIMARY KEY, ends INTEGER NOT NULL, selector TEXT NOT NULL DEFAULT '', position TEXT NOT NULL DEFAULT '', page TEXT NOT NULL DEFAULT '')",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

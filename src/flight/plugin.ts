@@ -9,6 +9,7 @@ import { check } from "./check.ts";
 import { LIMITS } from "./creative.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
+import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { readAsked, report } from "./report.ts";
 import { bookRequest, declineRequest, deleteRequest } from "./requests.ts";
@@ -89,6 +90,17 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now);
 			return { place: { view: "creatives", id: Number(table), given: { page: address } }, done: "The link is ready to copy." };
 		}
+		if (verb === "pick") {
+			const { page: address = "" } = typedText(interaction.values);
+			const all = await load(db);
+			const spot = all.placements.find((one) => one.id === Number(table));
+			const site = all.sites.filter((one) => one.id === spot?.site_id);
+			if (!spot) throw new Problem("That placement is gone.");
+			if (!onSites(site, address.trim())) throw new Problem(`Use the full address of a page on ${site[0]?.name}, such as https://${site[0]?.domains[0]}/.`);
+			if (!spot.enabled || !site[0].enabled) throw new Problem("Turn the placement and its site on first.");
+			await openPick(db, spot.id, now);
+			return { place: { view: "placements", id: spot.id, given: { page: address.trim() } }, done: "The link is ready to open." };
+		}
 		if (verb === "answer") {
 			const { sponsor, reply = "" } = typedText(interaction.values);
 			const request: Place = { view: "requests", id: Number(which) };
@@ -116,6 +128,14 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			await bookTest(db, actor, now);
 			return { place: { view: "overview" }, done: "The test ad is live until midnight." };
 		}
+		case "pick-use": {
+			const { id, seen } = value as { id: number; seen: string };
+			await approvePick(db, Number(id), String(seen), actor, now);
+			return { place: { view: "placements", id: Number(id) }, done: "The ad goes there now. Pages show it within five minutes." };
+		}
+		case "pick-drop":
+			await dropPick(db, Number(value));
+			return { place: { view: "placements", id: Number(value) }, done: "Nothing was changed." };
 		case "preview-off":
 			await setPreview(db, Number(value), 0, actor, now);
 			return { place: { view: "creatives", id: Number(value) }, done: "The preview link no longer works." };
@@ -178,9 +198,12 @@ function same(interaction: BlockInteraction): Place {
 		const [verb, view, id] = interaction.action_id.split(":");
 		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
+		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
+	if (interaction.type === "block_action" && interaction.action_id === "pick-use")
+		return { view: "placements", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
 	return { view: "overview" };
 }
@@ -251,8 +274,15 @@ export function createPlugin() {
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
 					const server = new URL(ctx.request.url).origin;
 					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
+					const spot = one?.view === "placements" ? await pickOf(db, one.id, now) : undefined;
 					return {
-						blocks: screen(place, all, { changes, days: counted, images: pictures, report: shown, tested, preview: token, newer, emails, guide }, server, now),
+						blocks: screen(
+							place,
+							all,
+							{ changes, days: counted, images: pictures, report: shown, tested, preview: token, newer, emails, guide, pick: spot },
+							server,
+							now,
+						),
 						toast,
 					};
 				},

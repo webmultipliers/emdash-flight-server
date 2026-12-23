@@ -273,7 +273,8 @@ export async function days(db: D1Database, flight: number): Promise<Day[]> {
 	return results;
 }
 
-const POSITIONS = ["beforebegin", "afterbegin", "beforeend", "afterend"];
+/** Where a placement can go, next to its element, as insertAdjacentElement() names them. */
+export const POSITIONS = ["beforebegin", "afterbegin", "beforeend", "afterend"];
 
 function domain(value: string): string {
 	try {

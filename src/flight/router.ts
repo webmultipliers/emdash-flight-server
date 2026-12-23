@@ -7,6 +7,8 @@
  * - POST /v1/count          what happened to it
  * - POST /v1/preview        the creative a preview link shows
  * - GET  /v1/image/<key>    a picture an image ad shows
+ * - GET  /v1/pick.js        what a page opened to choose a spot runs
+ * - POST /v1/pick           the spot that was clicked there
  *
  * And two for sponsors, not for websites (sponsor.ts):
  *
@@ -17,10 +19,12 @@
 import { waitUntil } from "cloudflare:workers";
 
 import script from "./client/flight.js?raw";
+import picker from "./client/pick.js?raw";
 import { count } from "./count.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
 import { decide } from "./decide.ts";
 import { isAddress, matcher, parts } from "./pages.ts";
+import { pick } from "./pick.ts";
 import { preview } from "./preview.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
@@ -57,6 +61,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);
+	if (pathname === "/v1/pick") return answer(request, env, onPick);
+	if (pathname === "/v1/pick.js") return Promise.resolve(new Response(picker, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	if (pathname === "/v1/count") return answer(request, env, onCount);
 	return null;
 }
@@ -105,6 +111,11 @@ async function onCount(request: Request, env: FlightEnv, body: unknown): Promise
 		console.error("[flight] A message wasn't counted:", error);
 	}
 	return Response.json({ ok: true });
+}
+
+async function onPick(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
+	if (await tooMany(request, env, "pick")) return refused();
+	return Response.json((await pick(env.FLIGHT_DB, body, request.headers.get("Origin"), clock())) ?? { ok: false });
 }
 
 const clock = () => Math.floor(Date.now() / 1000);
@@ -158,9 +169,10 @@ interface PlacementRow {
 	height: number;
 }
 
+const SCRIPT = { "Content-Type": "text/javascript; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin" };
+
 /** The script holds the site's placements and its list of addresses, and nothing about sponsors, so it may be cached. */
 async function serveScript(db: D1Database, key: string, server: string): Promise<Response> {
-	const headers = { "Content-Type": "text/javascript; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin" };
 	try {
 		await ready(db);
 		const [sites, placements] = await db.batch([
@@ -172,7 +184,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 				.bind(key),
 		]);
 		const row = (sites.results as SiteRow[])[0];
-		if (!row) return new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...headers, "Cache-Control": "no-store" } });
+		if (!row) return new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...SCRIPT, "Cache-Control": "no-store" } });
 		const site = toSite(row);
 		const config = {
 			server,
@@ -195,10 +207,10 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 		};
 		return new Response(
 			script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)),
-			{ headers: { ...headers, "Cache-Control": "public, max-age=300" } },
+			{ headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } },
 		);
 	} catch (error) {
 		console.error("[flight]", error);
-		return new Response("// Flight isn’t available.\n", { status: 503, headers: { ...headers, "Cache-Control": "no-store" } });
+		return new Response("// Flight isn’t available.\n", { status: 503, headers: { ...SCRIPT, "Cache-Control": "no-store" } });
 	}
 }

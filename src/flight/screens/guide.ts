@@ -57,7 +57,10 @@ function finding({ asked, filled, checked }: Guide, site: Records["sites"][numbe
 /** The steps, one screen: the script, an ad to test with, and whether it shows. */
 export function guide(all: Records, stood: Stood[], server: string, seen: Guide, given: Record<string, string>): Block[] {
 	const site = guided(all);
-	const step = (words: string, label: string, place: Place): Block[] => [text(words), { type: "actions", elements: [go(label, place, "primary")] }];
+	const step = (words: string, label: string, place: Place, style: "primary" | "secondary" = "primary"): Block[] => [
+		text(words),
+		{ type: "actions", elements: [go(label, place, style)] },
+	];
 	if (!site)
 		return step("Start with the website that will show ads. It can be made with anything: all it needs is one script.", "Add a site", {
 			view: "sites",
@@ -80,6 +83,17 @@ export function guide(all: Records, stood: Stood[], server: string, seen: Guide,
 		text(`Get a first ad showing on ${site.name}, in three steps.`),
 		{ type: "header", text: "1. Connect your website" },
 		...implementation(site, all, server, false),
+		...its
+			.filter((one) => one.enabled && one.selector === "")
+			.slice(0, 1)
+			.flatMap((one) =>
+				step(
+					"Or paste only the script, and choose the ad’s spot by clicking on your page:",
+					"Choose the spot",
+					{ view: "placements", id: one.id },
+					"secondary",
+				),
+			),
 		{ type: "header", text: "2. Have an ad to show" },
 		...(live
 			? [text("Done: an ad is live.")]

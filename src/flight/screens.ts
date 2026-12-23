@@ -13,6 +13,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
+import type { Pick } from "./pick.ts";
 import type { Report } from "./report.ts";
 import { connecting } from "./screens/claude.ts";
 import { fields } from "./screens/forms.ts";
@@ -65,6 +66,8 @@ export interface Details {
 	emails?: { on: boolean; error: string };
 	/** The creative's preview token, while its link works. */
 	preview?: string;
+	/** On a placement's screen: the link to choose its spot, and what was chosen. */
+	pick?: (Pick & { token: string }) | null;
 	/** The version there is, on the Overview, when it is newer than this one. */
 	newer?: string;
 	/** On the Overview, until the first ad was served. */

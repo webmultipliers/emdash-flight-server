@@ -212,6 +212,34 @@ test("what can't be sent says why, and the administrators are told", async () =>
 	assert.match(String([list()[1].status, list()[1].error]), /^failed,There is no email address/);
 });
 
+test("the hourly look reads the emails and answers that matter, not all there ever were", async () => {
+	const { db, sqlite, change, creative, order } = await office();
+	await change({ status: "draft", held_until: "" });
+	sqlite.exec(`INSERT INTO ad_answers (order_id, creative_id, at, ad, status) VALUES (${order}, ${creative}, 1, '{}', 'dropped')`);
+	const asked: string[] = [];
+	const watched = new Proxy(db, {
+		get: (on, name) => {
+			const one = Reflect.get(on, name);
+			if (name !== "prepare") return typeof one === "function" ? one.bind(on) : one;
+			return (sql: string) => {
+				asked.push(sql);
+				return on.prepare(sql);
+			};
+		},
+	});
+	await correspond(watched, NOW + 3600);
+	const its = asked.filter((sql) => /\b(letters|ad_answers)\b/.test(sql));
+	const scans = its.flatMap((sql) =>
+		(sqlite.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as { detail: string }[])
+			.map((one) => one.detail)
+			.filter((one) => /^SCAN (letters|ad_answers)/.test(one)),
+	);
+	assert.ok(its.length > 3);
+	assert.deepEqual(scans, []);
+	const old = its.find((sql) => sql.startsWith("UPDATE letters")) as string;
+	assert.match(JSON.stringify(sqlite.prepare(`EXPLAIN QUERY PLAN ${old}`).all()), /letters_words/, "most are sent, so their status finds nothing");
+});
+
 test("a report's days are the week, the month or the whole of it, within the order", () => {
 	const order = (reports: string, starts = "2027-01-06", ends = "2027-03-03") => ({ reports, starts, ends }) as Order;
 	const days = (one: Order, today: string) => {

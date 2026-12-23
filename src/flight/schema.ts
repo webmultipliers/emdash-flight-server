@@ -469,6 +469,12 @@ export const MIGRATIONS: string[][] = [
 			undone INTEGER NOT NULL DEFAULT 0
 		)`,
 	],
+	// 0.26.2: the hourly look at the emails to sponsors and at what sponsors said finds what waits, and the words that are to go, without reading the rest.
+	[
+		"CREATE INDEX IF NOT EXISTS letters_status ON letters (status)",
+		"CREATE INDEX IF NOT EXISTS ad_answers_status ON ad_answers (status)",
+		"CREATE INDEX IF NOT EXISTS letters_words ON letters (at) WHERE address <> '' OR text <> ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

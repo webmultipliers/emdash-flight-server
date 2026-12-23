@@ -87,23 +87,34 @@ The limits that are there on purpose:
 
 ## Using it
 
-Sign in at `/_emdash/admin`. The menu lists:
+Sign in at `/_emdash/admin`. The menu has four folders, and a page of its own for what you open most:
 
 - **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
-- **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
-- **Emails**: what is written to your sponsors, to send, change or leave, once a site has emails on.
-- **Availability**: how much of each placement is sold, on hold and left, this month and next, and what ends soon.
-- **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site. A draft can hold its days until a date. An order takes a payment link, keeps the payments you record and says what is owed, and is renewed in one step. It can have the whole page, so that no other sponsor shows beside it. Each has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
-- **Flights**: a creative of an order in one placement, or a few that take turns, for some days, with a share of voice or splitting what others leave, on every page or only some, on every device or only some, everywhere or only in some countries, and at all hours or only on some weekdays and hours.
-- **Creatives** and **Sponsors**: the messages, and who they are for. Two sponsors who sell the same kind of thing are never on one page together, once you say what they sell.
-- **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, the pages and targeting its flights can be for, and the UTM tags its ads' links get. A placement says how often it was asked for an ad in the last 30 days, and how many were served and seen.
-- **Newsletters**: their issues, how many sponsors each takes, and who is in it. You send the newsletter with your own tool; this keeps what is sold, makes the ad to paste in, and counts clicks on its link. An order can have sponsored posts and podcast episodes too, each with a tracked link of its own.
-- **Packages**: what a site offers sponsors: some placements for some days, a spot in some issues of a newsletter, or both, on every page, some, or one the sponsor picks, at a price or on request. One can be the whole page, in every placement at once.
-- **Test a request**: ask as a page would, and see why each flight wins or loses.
+- **Sales**
+  - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
+  - **Deals**: where each one stands, from a request to its last payment, and what waits for you.
+  - **Sponsors**: who they are for. Two sponsors who sell the same kind of thing are never on one page together, once you say what they sell.
+  - **Packages**: what a site offers sponsors: some placements for some days, a spot in some issues of a newsletter, or both, on every page, some, or one the sponsor picks, at a price or on request. One can be the whole page, in every placement at once.
+  - **Emails**: what is written to your sponsors, to send, change or leave, once a site has emails on.
+- **Delivery**
+  - **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site. A draft can hold its days until a date. An order takes a payment link, keeps the payments you record and says what is owed, and is renewed in one step. It can have the whole page, so that no other sponsor shows beside it. Each has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
+  - **Flights**: a creative of an order in one placement, or a few that take turns, for some days, with a share of voice or splitting what others leave, on every page or only some, on every device or only some, everywhere or only in some countries, and at all hours or only on some weekdays and hours.
+  - **Creatives**: the messages readers see.
+  - **Test a request**: ask as a page would, and see why each flight wins or loses.
+- **Inventory**
+  - **Sites**: your websites. A site's page has the script and slots to put on the website, the pages and targeting its flights can be for, and the UTM tags its ads' links get.
+  - **Placements**: where ads can go. A placement says how often it was asked for an ad in the last 30 days, and how many were served and seen.
+  - **Newsletters**: their issues, how many sponsors each takes, and who is in it. You send the newsletter with your own tool; this keeps what is sold, makes the ad to paste in, and counts clicks on its link. An order can have sponsored posts and podcast episodes too, each with a tracked link of its own.
+  - **Availability**: how much of each placement is sold, on hold and left, this month and next, and what ends soon.
 - **Reports**: each placement from request to click, and a file for each sponsor.
-- **Connections**: tell a CRM or your bookkeeping when a request arrives or an order changes, or let a spreadsheet read your results, orders and payments. See [docs/connections.md](docs/connections.md).
-- **Backup**: everything in one file, how to make a new server from it, and how this one gets updates and goes back. See [docs/backup.md](docs/backup.md). It also brings your records from the FreeWP Flight plugin or Revive Adserver. See [docs/importing.md](docs/importing.md).
-- **Claude**: how to let Claude run the ad server with you.
+- **Server**
+  - **People**: who else can sign in, and what each can do on which sites.
+  - **Connections**: tell a CRM or your bookkeeping when a request arrives or an order changes, or let a spreadsheet read your results, orders and payments. See [docs/connections.md](docs/connections.md).
+  - **Claude**: how to let Claude run the ad server with you.
+  - **Backup**: everything in one file, how to make a new server from it, and how this one gets updates and goes back. See [docs/backup.md](docs/backup.md). It also brings your records from the FreeWP Flight plugin or Revive Adserver. See [docs/importing.md](docs/importing.md).
+- **Settings**: EmDash's own, such as the email test and how you sign in.
+
+The pencil below the menu hides pages you don't use, and changes their order.
 
 [docs/implementation.md](docs/implementation.md) is the guide for the website's side: slots, targeting, the JavaScript API and its events.
 

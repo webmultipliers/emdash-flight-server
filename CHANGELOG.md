@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.28.0
+
+- **The admin's menu is in order.** Its 19 pages are in four folders now: **Sales** (requests, deals, sponsors, packages, emails), **Delivery** (orders, flights, creatives, testing a request), **Inventory** (sites, placements, newsletters, availability) and **Server** (people, connections, Claude, backup). Overview and Reports are on their own. The folder you work in is open.
+- The ad server comes first in the menu, no longer below EmDash's own pages under "Plugins". EmDash's dashboard isn't listed any more: the Overview takes its place, also when you click the name above the menu.
+- **Users** isn't in the menu either. **Server**, **People** has a button that opens it.
+- Every page keeps its address, so your bookmarks work. If you had changed the order of the menu yourself, yours stays inside the new folders. The pencil below the menu changes it.
+
 ## 0.27.0
 
 - **HTML ads: ads with their own HTML, CSS and scripts**, as other ad servers take them. Add a creative, choose **HTML ad**, and paste its code or upload the .zip an agency, Google Web Designer or Adobe Animate made. Then tick **HTML ad** in the placements that may show one. [docs/implementation.md](docs/implementation.md#html-ads) says what an ad can do.

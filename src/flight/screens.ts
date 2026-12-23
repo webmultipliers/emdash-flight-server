@@ -43,28 +43,52 @@ import { dayIn } from "./time.ts";
 
 export type View = "backup" | "connections" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | "staff" | Table;
 
-/** The pages in the admin's menu, in order. Issues and mentions aren't in it: a newsletter's and an order's screens lead to them. */
-export const PAGES: { view: View; label: string; icon: string }[] = [
-	{ view: "overview", label: "Overview", icon: "chart" },
-	{ view: "requests", label: "Requests", icon: "bell" },
-	{ view: "deals", label: "Deals", icon: "list" },
-	{ view: "letters", label: "Emails", icon: "envelope" },
-	{ view: "availability", label: "Availability", icon: "calendar" },
-	{ view: "orders", label: "Orders", icon: "file" },
-	{ view: "flights", label: "Flights", icon: "send" },
-	{ view: "creatives", label: "Creatives", icon: "image" },
-	{ view: "sponsors", label: "Sponsors", icon: "users" },
-	{ view: "newsletters", label: "Newsletters", icon: "envelope" },
-	{ view: "placements", label: "Placements", icon: "grid" },
-	{ view: "packages", label: "Packages", icon: "tag" },
-	{ view: "sites", label: "Sites", icon: "globe" },
-	{ view: "test", label: "Test a request", icon: "search" },
+/** A page in the admin's menu, in a folder or on its own. */
+interface MenuPage {
+	view: View;
+	label: string;
+	icon: string;
+	group?: string;
+}
+
+const folder = (group: string, pages: MenuPage[]): MenuPage[] => pages.map((page) => ({ ...page, group }));
+
+/**
+ * The pages in the admin's menu, in order. A folder has the icon of its first page. Issues and mentions
+ * aren't in it: a newsletter's and an order's screens lead to them.
+ */
+export const PAGES: MenuPage[] = [
+	{ view: "overview", label: "Overview", icon: "house" },
+	...folder("Sales", [
+		{ view: "requests", label: "Requests", icon: "handshake" },
+		{ view: "deals", label: "Deals", icon: "list" },
+		{ view: "sponsors", label: "Sponsors", icon: "users" },
+		{ view: "packages", label: "Packages", icon: "tag" },
+		{ view: "letters", label: "Emails", icon: "envelope" },
+	]),
+	...folder("Delivery", [
+		{ view: "orders", label: "Orders", icon: "megaphone" },
+		{ view: "flights", label: "Flights", icon: "paper-plane-tilt" },
+		{ view: "creatives", label: "Creatives", icon: "image" },
+		{ view: "test", label: "Test a request", icon: "search" },
+	]),
+	...folder("Inventory", [
+		{ view: "sites", label: "Sites", icon: "globe" },
+		{ view: "placements", label: "Placements", icon: "grid" },
+		{ view: "newsletters", label: "Newsletters", icon: "newspaper" },
+		{ view: "availability", label: "Availability", icon: "calendar" },
+	]),
 	{ view: "reports", label: "Reports", icon: "chart" },
-	{ view: "staff", label: "People", icon: "users" },
-	{ view: "connections", label: "Connections", icon: "link" },
-	{ view: "backup", label: "Backup", icon: "database" },
-	{ view: "claude", label: "Claude", icon: "link" },
+	...folder("Server", [
+		{ view: "staff", label: "People", icon: "user-gear" },
+		{ view: "connections", label: "Connections", icon: "link" },
+		{ view: "claude", label: "Claude", icon: "robot" },
+		{ view: "backup", label: "Backup", icon: "download" },
+	]),
 ];
+
+/** The same, as EmDash takes them. */
+export const adminPages = () => PAGES.map(({ view, label, icon, group }) => ({ path: `/${view}`, label, icon, ...(group && { group }) }));
 
 /** What a screen shows: a page, one record on it, or a new one with some fields filled in. */
 export interface Place {

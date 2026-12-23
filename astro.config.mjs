@@ -8,8 +8,9 @@ import { cloudflareEmail } from "@emdash-cms/cloudflare/plugins/cloudflare-email
 import { defineConfig } from "astro/config";
 import emdash from "emdash/astro";
 
+import { flightFirst } from "./scripts/menu.mjs";
 import { smallerScripts } from "./scripts/smaller.mjs";
-import { PAGES } from "./src/flight/screens.ts";
+import { adminPages } from "./src/flight/screens.ts";
 import { VERSION } from "./src/flight/updates.ts";
 
 // The address emails come from, when Cloudflare sends them (README.md). cloudflare.config.ts reads it too.
@@ -49,13 +50,13 @@ export default defineConfig({
 					// To say on the Requests screen whether emails can be sent.
 					capabilities: ["email:send"],
 					entrypoint: fileURLToPath(new URL("./src/flight/plugin.ts", import.meta.url)),
-					adminPages: PAGES.map(({ view, label, icon }) => ({ path: `/${view}`, label, icon })),
+					adminPages: adminPages(),
 					adminWidgets: [{ id: "overview", title: "Flight", size: "full" }],
 				},
 				...(from ? [cloudflareEmail({ from: { email: from, name: sender } })] : []),
 			],
 		}),
 	],
-	vite: { plugins: [smallerScripts], define: { __FLIGHT_REPOSITORY__: JSON.stringify(repository) } },
+	vite: { plugins: [smallerScripts, flightFirst], define: { __FLIGHT_REPOSITORY__: JSON.stringify(repository) } },
 	devToolbar: { enabled: false },
 });

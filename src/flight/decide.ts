@@ -14,7 +14,7 @@ import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
-import { issue, type Showing } from "./tokens.ts";
+import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, tagged } from "./utm.ts";
 
 export const MOST_PLACEMENTS = 20;
@@ -255,8 +255,8 @@ export async function decide(
 		const flight = showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.placement === showing.placement);
 		const ad = flight?.ads.find((each) => each.creative === showing?.creative);
 		const out = flight && ad && outBy(withAd(flight, ad), today, visit(one));
-		// Past today's part of its goal, one already drawn stays.
-		if (flight && ad && (!out || out === "pace")) {
+		// Past today's part of its goal, one already drawn stays. After a day nothing it does counts any more, so a page left open that long gets a new one.
+		if (flight && ad && now - showing.issued <= LIFE && (!out || out === "pace")) {
 			answers[index] = { keep: true };
 			shown.push(ad.creative);
 			beside.push(flight.owner);

@@ -13,6 +13,7 @@ import { type AdDid, adsDid, report } from "../src/flight/report.ts";
 import { linksOf, setLink } from "../src/flight/links.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
 import { loadOrder } from "../src/flight/load.ts";
+import { LIFE } from "../src/flight/tokens.ts";
 import { remove, standing } from "../src/flight/store.ts";
 import { everything, ACTOR, add, NOW, setUp } from "./helpers.ts";
 
@@ -142,6 +143,16 @@ test("each ad's results are told apart, and add up to the flight's", async () =>
 	// Only what wasn't the day's first ad is written twice.
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM ad_totals").get()?.n, 1);
 	await assert.rejects(remove(db, "creatives", creative, ACTOR, NOW), /in use/);
+});
+
+test("a page left open for more than a day gets an ad that counts again", async () => {
+	const { db } = await two();
+	const ask = (now: number, token = "") => decide(db, { v: 1, site: "shop", placements: [{ id: "top", token }] }, ORIGIN, now, undefined, () => 0);
+	const { token } = first(await ask(NOW));
+	assert.equal(first(await ask(NOW + LIFE, token)).keep, true);
+	const next = first(await ask(NOW + LIFE + 1, token));
+	assert.equal(next.keep, false);
+	assert.ok(next.token && next.token !== token);
 });
 
 test("one ad that can't show is named, and the flight stays live", async () => {

@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.13.0
+
+- **A sponsor's screen shows everything done together**: who to write to, your notes, what they paid and owe, and every request, order and ad, with a button to their results by day. A sponsor can have several contacts, one on a line, and the first is the main one.
+- **A new Deals screen** says where each one stands: asked, held, booked, running, ended, renewed or lost. It is worked out from your requests and orders, so there is nothing to keep up to date. What waits for you comes first.
+- **A weekly email** on Monday at 8 in the morning, in the time zone of your first site by name, with requests to answer, ads that should run and don't, deals that wait for you, and money still to come. None is sent when nothing waits. It goes where the other emails go.
+- **Your logo and color on the pages sponsors see.** Upload a logo to the media library, then choose it on the site's screen with a color for the buttons. Without them, the pages stay plain.
+- **Results print well.** Print a sponsor's results page, or save it as a PDF: a long order is added up by week or month to stay short.
+- The change log no longer repeats a sponsor's contacts, only that they changed. **Remove personal details** also clears your notes about them.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
 ## 0.12.0
 
 - **A new Availability screen** says how much of each placement is sold, on hold and left, this month and next, and what ends within 30 days.

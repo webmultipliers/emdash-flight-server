@@ -26,6 +26,9 @@ export function dayIn(now: number, timeZone: string): string {
 	return `${year}-${month}-${day}`;
 }
 
+/** The hour of the day it is there, from 0 to 23. */
+export const hourIn = (now: number, timeZone: string): number => Number(parts(now, timeZone).hour);
+
 /** Seconds until that day ends. */
 export function leftToday(now: number, timeZone: string): number {
 	const { hour, minute, second } = parts(now, timeZone);

@@ -8,7 +8,8 @@ import { bookRequest, DAILY, declineRequest, declineSeveral, deleteRequest, WAIT
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
 import { linksOf, orderAt, setLink } from "../src/flight/links.ts";
-import { forget, load, remove, save, setPaused, type Values } from "../src/flight/store.ts";
+import { keeps } from "../src/flight/library.ts";
+import { contactsOf, forget, history, load, remove, requestsOf, save, setPaused, type Sponsor, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { addDays } from "../src/flight/time.ts";
 import { ACTOR, add, NOW, setUp } from "./helpers.ts";
@@ -478,4 +479,42 @@ test("a declined request deletes itself, and a sponsor's details can be removed 
 	for (const personal of ["ada@contoso", "ADA@contoso", "555-0100"]) assert.equal(kept.includes(personal), false, personal);
 	assert.ok((await load(db)).orders.some((one) => one.id === order) && (await read(`${theirs}?summary`)).includes("Contoso"));
 	await assert.rejects(forget(db, 99, ACTOR, NOW), /gone/);
+});
+
+test("a sponsor has several contacts, and what they asked for is found by any of them", async () => {
+	const { db, sponsor, link } = await selling();
+	assert.deepEqual(contactsOf("ada@contoso.example Ada, marketing\n\nBo <bo@contoso.example>, billing\n555-0100"), [
+		{ email: "ada@contoso.example", who: "Ada, marketing" },
+		{ email: "bo@contoso.example", who: "Bo, billing" },
+		{ email: "", who: "555-0100" },
+	]);
+	await link();
+	await add(db, "sponsors", { contact: "bo@contoso.example Bo\nADA@contoso.example Ada", notes: "Likes January." }, sponsor);
+	const of = async () => (await load(db)).sponsors.find((one) => one.id === sponsor) as Sponsor;
+	assert.deepEqual(
+		(await requestsOf(db, await of())).map((one) => one.sponsored),
+		["Contoso"],
+	);
+	const [change] = await history(db, "sponsors", sponsor);
+	assert.equal(change.what, "The contacts, the notes", "the log doesn't repeat them");
+	await forget(db, sponsor, ACTOR, NOW);
+	const { contact, notes } = await of();
+	assert.deepEqual([contact, notes], ["", ""]);
+	assert.equal((await load(db)).requests[0].email, "");
+});
+
+test("a site's pages carry its own logo and color, and only good ones", async () => {
+	const { db, sqlite, site, read } = await selling();
+	assert.doesNotMatch(await read("/shop/sponsor"), /<img|rel="icon"|EmDash|Flight/);
+	await assert.rejects(add(db, "sites", { color: "red;}" }, site), /color/);
+	await assert.rejects(add(db, "sites", { logo: "../x.svg" }, site), /logo/);
+	await add(db, "sites", { color: "0A7", logo: "01ARZ3NDEKTSV4RRFFQ69G5FAV.png" }, site);
+	assert.equal((await load(db)).sites[0].color, "#00aa77");
+	const page = await read("/shop/sponsor");
+	assert.match(page, /--brand: #00aa77; --over: #000;/);
+	assert.match(page, /<img src="\/v1\/image\/01ARZ3NDEKTSV4RRFFQ69G5FAV\.png" alt="Shop">/);
+	assert.match((await keeps(db, "01ARZ3NDEKTSV4RRFFQ69G5FAV.png")) ?? "", /logo on Shop/);
+	// A backup can bring any value.
+	sqlite.prepare("UPDATE sites SET color = '#fff;} body { display: none', logo = '\"><script>'").run();
+	assert.doesNotMatch(await read("/shop/sponsor"), /display: none; *}<|<script|--brand: #fff/);
 });

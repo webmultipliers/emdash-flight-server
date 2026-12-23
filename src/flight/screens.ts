@@ -20,6 +20,7 @@ import type { Report } from "./report.ts";
 import { availability } from "./screens/availability.ts";
 import { backups } from "./screens/backup.ts";
 import { connecting } from "./screens/claude.ts";
+import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
 import { overview, update } from "./screens/overview.ts";
@@ -28,15 +29,16 @@ import { reports } from "./screens/reports.ts";
 import { requests } from "./screens/requests.ts";
 import { go } from "./screens/shared.ts";
 import { testing } from "./screens/test.ts";
-import { type Change, type Day, type Lately, ONE, type Records, standing, type Table } from "./store.ts";
+import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing, type Table } from "./store.ts";
 import { dayIn } from "./time.ts";
 
-export type View = "backup" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | Table;
+export type View = "backup" | "deals" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | Table;
 
 /** The pages in the admin's menu, in order. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "overview", label: "Overview", icon: "chart" },
 	{ view: "requests", label: "Requests", icon: "bell" },
+	{ view: "deals", label: "Deals", icon: "list" },
 	{ view: "availability", label: "Availability", icon: "calendar" },
 	{ view: "orders", label: "Orders", icon: "file" },
 	{ view: "flights", label: "Flights", icon: "send" },
@@ -82,6 +84,8 @@ export interface Details {
 	payments?: Payment[];
 	/** Where placements are listed or priced: what each did in the last 30 days. */
 	lately?: Map<number, Lately>;
+	/** On a sponsor's screen: what they asked for. */
+	asked?: SponsorRequest[];
 	/** On the Overview, until the first ad was served. */
 	guide?: Guide;
 }
@@ -94,6 +98,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 		return [heading, ...(details.newer ? update(details.newer) : []), ...rest];
 	}
 	if (view === "availability") return availability(all, now);
+	if (view === "deals") return dealing(all, today);
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "backup") return backups(all, server);
 	if (view === "claude") return connecting(server);
@@ -102,7 +107,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (id === "new") {
 		return [
 			{ type: "header", text: `New ${ONE[view]}` },
-			{ type: "actions", elements: [go(`All ${view}`, { view }), ...(view === "creatives" ? [library(server)] : [])] },
+			{ type: "actions", elements: [go(`All ${view}`, { view }), ...(view === "creatives" || view === "sites" ? [library(server)] : [])] },
 			...(view === "packages" ? history(all, details.lately) : []),
 			{
 				type: "form",

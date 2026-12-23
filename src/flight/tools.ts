@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import { clashes, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
+import { deals } from "./deals.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
@@ -72,6 +73,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		enabled: "true or false",
 		selling: "true or false: whether it has a public page where sponsors ask for its packages",
 		pitch: "what that page says first",
+		logo: "an image's key, from the images tool, for the pages sponsors see",
+		color: "of the buttons on those pages, such as #0a7d4b",
 		terms: "what a sponsor accepts with a request; each request keeps the words it was sent with",
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
@@ -99,7 +102,12 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		enabled: "true or false",
 		history: "true or false: whether sponsors see what its placements did in the last 30 days",
 	},
-	sponsors: { name: "", website: "", contact: "" },
+	sponsors: {
+		name: "",
+		website: "",
+		contact: "who to write to, one on a line: an email address, then who it is; the first is the main one",
+		notes: "for the operator only",
+	},
 	creatives: {
 		sponsor_id: "",
 		format: words(FORMATS),
@@ -286,6 +294,10 @@ export const TOOLS: Record<string, Tool> = {
 				})),
 				live: flights.filter((one) => one.state === "Live").slice(0, MOST),
 				requests_waiting: all.requests.filter((one) => one.status === "new").length,
+				deals_waiting: deals(all, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))
+					.filter((one) => one.waits !== "" && one.order)
+					.slice(0, MOST)
+					.map(({ order, stage, waits }) => ({ order_id: order?.id, sponsor: all.sponsors.find((one) => one.id === order?.sponsor_id)?.name, stage, waits })),
 				attention: flights.filter((one) => one.state === "Not running").slice(0, MOST),
 			};
 		},

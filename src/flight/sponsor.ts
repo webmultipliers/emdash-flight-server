@@ -9,7 +9,7 @@
  */
 
 import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
-import { LIMITS, served } from "./creative.ts";
+import { IMAGE_KEY, LIMITS, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
@@ -29,7 +29,7 @@ import {
 	termsMark,
 } from "./requests.ts";
 import { ready } from "./schema.ts";
-import { type Site, type SiteRow, toSite } from "./sites.ts";
+import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
 import {
 	type Day,
 	type Lately,
@@ -148,6 +148,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 				wrong,
 				terms,
 			),
+			site,
 		);
 
 	if (request.method !== "POST") return show(200, { package: url.searchParams.get("package") ?? "" }, {}, newKey());
@@ -300,7 +301,7 @@ async function status(db: D1Database, key: string, link: string, now: number, ur
 	const replaced = (links.results as { key: string | null }[]).some((each) => each.key !== link);
 	if (!one || !site || one.site_id !== site.id || replaced)
 		return say(404, "There is no request here", "Check that you have the whole link. It may have been turned off, or the request deleted.");
-	if (url.searchParams.has("summary")) return summaryPage(one);
+	if (url.searchParams.has("summary")) return summaryPage(one, site);
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
 	return standingPage(db, booked, one, site, now, url);
 }
@@ -324,15 +325,18 @@ export async function orderPage(
 			db.prepare("SELECT * FROM sponsor_requests WHERE order_id = ?").bind(order).first<SponsorRequest>(),
 		]);
 		const url = new URL(request.url);
-		if (kind === "order") return url.searchParams.has("summary") ? summaryPage(one) : await standingPage(db, booked, one, undefined, now, url);
+		if (kind === "order") return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await standingPage(db, booked, one, undefined, now, url);
 		const { sponsor, where } = names(booked);
 		const stage = stageOf(booked, where, now);
+		const results = await resultsOf(db, booked);
 		return page(
 			200,
 			`Results: ${sponsor} on ${where}`,
 			`<header><p class="hint">${esc(sponsor)} on ${esc(where)}</p><h1>Results</h1><p>${esc(stage.is)}. ${esc(span(booked.orders[0].starts, booked.orders[0].ends))}.</p></header>
-			${(await resultsOf(db, booked)) || "<p>The ad hasn’t started, so there are no results yet.</p>"}
-			<h2>The ad</h2>${adsOf(booked).join("")}`,
+			${results || "<p>The ad hasn’t started, so there are no results yet.</p>"}
+			<h2>The ad</h2>${adsOf(booked).join("")}
+			${results ? `<p class="hint shown">To keep this or send it on, print the page, or save it as a PDF from your browser’s print screen.</p><p class="hint printed">From ${esc(where)}, ${esc(date(dayIn(now, booked.sites[0]?.time_zone ?? "UTC")))}.</p>` : ""}`,
+			booked.sites[0],
 		);
 	} catch (error) {
 		console.error("[flight]", error);
@@ -388,6 +392,21 @@ const adsOf = (booked: Records): string[] =>
 		return box([sponsored, title, desc, ctatext], flight ? linkOf(flight, booked) : creative.url, img, alt);
 	});
 
+/** The most days, and the most weeks, a printed page lists. */
+const FEW_DAYS = 31;
+const FEW_WEEKS = 27;
+
+/** Days added up by week, or by month when there are many, the latest first, as they came. */
+function grouped(days: [string, Omit<Day, "day">][]): [string, [string, Omit<Day, "day">][]] {
+	const monday = (day: string) => addDays(day, -((new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7));
+	const group = (start: (day: string) => string, name: (start: string) => string): [string, Omit<Day, "day">][] =>
+		[...new Set(days.map(([day]) => start(day)))].map((each) => [name(each), sum(days.filter(([day]) => start(day) === each).map(([, one]) => one))]);
+	const weeks = group(monday, (start) => span(start, addDays(start, 6)));
+	if (weeks.length <= FEW_WEEKS) return ["Week", weeks];
+	const month = (start: string) => new Date(`${start}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long" });
+	return ["Month", group((day) => `${day.slice(0, 8)}01`, month)];
+}
+
 /** What an order's ads did, by day, and by placement when there are more. Empty while it is a draft. */
 async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise<string> {
 	const order = booked.orders[0];
@@ -420,6 +439,15 @@ async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise
 		return placement ? site + placement.name : "A placement used before";
 	};
 	const spots = by("placement_id");
+	const daily = by("day").map(([day, one]) => [day as string, one] as [string, typeof one]);
+	const table = (what: string, lines: [string, Omit<Day, "day">][]) =>
+		grid(what, [["All days", all], ...lines]).replace("<tbody><tr>", '<tbody><tr class="total">');
+	const days = table(
+		"Day",
+		daily.map(([day, one]) => [date(day), one]),
+	);
+	// Many days would fill pages of paper, so those hold weeks or months.
+	const short = daily.length > FEW_DAYS ? table(...grouped(daily)) : "";
 	return `${heading}${
 		rows.length === 0
 			? "<p>Nothing has been counted yet.</p>"
@@ -432,7 +460,7 @@ async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise
 						)
 					: ""
 			}
-			${grid("Day", [["All days", all], ...by("day").map(([day, one]) => [date(day as string), one] as [string, typeof one])]).replace("<tbody><tr>", '<tbody><tr class="total">')}`
+			${short ? `<div class="shown">${days}</div><div class="printed">${short}</div>` : days}`
 	}
 	<p class="hint">${esc(NOTE)} ${esc(leftOut(left.results as { reason: string; refused: number }[]))}</p>`;
 }
@@ -487,11 +515,12 @@ async function standingPage(
 			one?.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""
 		}</dl>
 		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
+		sites[0],
 	);
 }
 
 /** What was agreed, exactly as it was on that day, to print or keep. */
-function summaryPage(one: SponsorRequest | null): Response {
+function summaryPage(one: SponsorRequest | null, site: Site | undefined): Response {
 	if (!one?.agreed) return say(404, "There is no summary here", "This booking wasn’t made from a request, or it is from before summaries were kept.");
 	const it = JSON.parse(one.agreed) as Agreed;
 	const at = (seconds: number) => `${new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -525,13 +554,36 @@ function summaryPage(one: SponsorRequest | null): Response {
 		<p>${esc(it.sponsored)}${it.email ? ` (${esc(it.email)})` : ""} ${it.terms ? "accepted the terms below and sent this" : "sent this"} on ${at(it.at)}.</p>
 		<p>${esc(answer)}${one.answered ? ` on ${at(one.answered)}` : ""}.</p>
 		${it.terms ? `<h2>Terms</h2>${paragraphs(it.terms)}` : ""}`,
+		site,
 	);
+}
+
+/** The color a button's words are read best in, on another one. */
+function over(color: string): string {
+	const [red, green, blue] = [1, 3, 5].map((at) => {
+		const part = Number.parseInt(color.slice(at, at + 2), 16) / 255;
+		return part <= 0.04045 ? part / 12.92 : ((part + 0.055) / 1.055) ** 2.4;
+	});
+	// Where black and white are as easy to read as each other.
+	return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? "#000" : "#fff";
+}
+
+/** A site's own look. Its values are checked again here, because a backup can bring any. */
+function look(site: Site | undefined): { style: string; icon: string; logo: string } {
+	const color = site && COLOR.test(site.color) ? site.color : "";
+	const file = site && IMAGE_KEY.test(site.logo) ? `/v1/image/${esc(site.logo)}` : "";
+	return {
+		style: color ? `:root { --brand: ${color}; --over: ${over(color)}; } @media screen { body { border-block-start: 0.375rem solid var(--brand); } }` : "",
+		icon: file ? `<link rel="icon" href="${file}">` : "",
+		logo: file ? `<p class="logo"><img src="${file}" alt="${esc(site?.name ?? "")}"></p>` : "",
+	};
 }
 
 const say = (code: number, title: string, words: string): Response => page(code, title, `<h1>${esc(title)}</h1><p>${esc(words)}</p>`);
 
 /** The body is escaped by whoever wrote it. */
-function page(code: number, title: string, body: string): Response {
+function page(code: number, title: string, body: string, site?: Site): Response {
+	const { style, icon, logo } = look(site);
 	return new Response(
 		`<!doctype html>
 <html lang="en">
@@ -540,10 +592,11 @@ function page(code: number, title: string, body: string): Response {
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<meta name="robots" content="noindex">
 		<title>${esc(title)}</title>
-		<style>${STYLE}</style>
+		${icon}
+		<style>${STYLE}${style}</style>
 	</head>
 	<body>
-		<main>${body}</main>
+		<main>${logo}${body}</main>
 	</body>
 </html>
 `,
@@ -562,7 +615,7 @@ function page(code: number, title: string, body: string): Response {
 }
 
 const STYLE = `
-:root { color-scheme: light dark; --line: light-dark(#c9c9c9, #555); --quiet: light-dark(#595959, #b3b3b3); --wrong: light-dark(#b3261e, #ffb4ab); }
+:root { color-scheme: light dark; --brand: CanvasText; --over: Canvas; --line: light-dark(#c9c9c9, #555); --quiet: light-dark(#595959, #b3b3b3); --wrong: light-dark(#b3261e, #ffb4ab); }
 * { box-sizing: border-box; }
 body { margin: 0; background: Canvas; color: CanvasText; font: 1rem/1.5 system-ui, sans-serif; overflow-wrap: anywhere; }
 main { max-width: 40rem; margin-inline: auto; padding: 3rem 1.25rem 4rem; }
@@ -596,10 +649,9 @@ input[type=date] { max-width: 14rem; }
 .terms { max-height: 16rem; overflow-y: auto; }
 .agree { display: flex; gap: 0.75rem; cursor: pointer; }
 .agree input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.1875rem 0 0; }
-@media print { main { max-width: none; padding: 0; } a { color: inherit; } }
 .unseen { position: absolute; inset-inline-start: -999rem; }
-button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background: CanvasText; color: Canvas; font: inherit; font-weight: 600; cursor: pointer; }
-.button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.375rem; background: CanvasText; color: Canvas; font-weight: 600; text-decoration: none; }
+button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background: var(--brand); color: var(--over); font: inherit; font-weight: 600; cursor: pointer; }
+.button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.375rem; background: var(--brand); color: var(--over); font-weight: 600; text-decoration: none; }
 :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
 .wide { overflow-x: auto; margin-block-end: 0.75rem; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -610,4 +662,25 @@ thead th, .total > * { font-weight: 600; }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1.5rem; margin: 0; }
 dt { color: var(--quiet); }
 dd { margin: 0; }
+.logo { margin-block-end: 1.5rem; }
+.logo img { display: block; max-width: 14rem; max-height: 4rem; }
+@media (prefers-color-scheme: dark) { .logo img { padding: 0.5rem; border-radius: 0.375rem; background: #fff; } }
+.printed { display: none; }
+@media print {
+	:root { color-scheme: light; }
+	body { font-size: 0.8125rem; }
+	main { max-width: none; padding: 0; }
+	header { margin-block-end: 1rem; }
+	h1 { font-size: 1.5rem; }
+	h2 { margin-block-start: 1rem; break-after: avoid; }
+	a { color: inherit; }
+	th, td { padding-block: 0.1875rem; }
+	tr, .ad, .box { break-inside: avoid; }
+	.ad img { max-height: 10rem; }
+	.wide { overflow: visible; }
+	.logo img { padding: 0; }
+	.hint { font-size: 0.75rem; }
+	.shown { display: none; }
+	.printed { display: block; }
+}
 `;

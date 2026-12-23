@@ -103,13 +103,12 @@ test("double bookings are named on the screens of both, and still run", async ()
 	const all = await load(db);
 	assert.deepEqual(days(clashes(flight, all, "2027-01-10")), ["2027-01-20 2027-01-31"]);
 	assert.deepEqual(days(clashes(second.flight, all, "2027-01-25")), ["2027-01-25 2027-01-31"], "days gone by don't matter");
-	const said = async (view: "orders" | "flights" | "calendar" | "overview", id?: number) => JSON.stringify(screen({ view, id }, await load(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW));
+	const said = async (view: "orders" | "flights" | "overview", id?: number) => JSON.stringify(screen({ view, id }, await load(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW));
 	for (const [view, id, other] of [["orders", order, "Fabrikam"], ["flights", second.flight, "Northwind"]] as const) {
 		const shown = await said(view, id);
 		assert.ok(shown.includes("Booked over another sponsor") && shown.includes(`also booked by ${other}`), view);
 	}
 	assert.ok((await said("overview")).includes("Booked over another sponsor"));
-	assert.ok((await said("calendar")).includes("2027-01-20 to 2027-01-31"));
 	assert.ok((await shows())?.token, "a warning stops nothing");
 
 	const clear: [Parameters<typeof add>[1], Record<string, unknown>, Record<string, unknown>, number][] = [
@@ -125,14 +124,6 @@ test("double bookings are named on the screens of both, and still run", async ()
 		await add(db, table, back as never, id);
 	}
 	assert.ok((await said("overview")).includes("Booked over another sponsor"));
-});
-
-test("the calendar says how much of each month is free", async () => {
-	const { db } = await doubled();
-	const blocks = screen({ view: "calendar" }, await load(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW) as unknown as { rows?: Record<string, string>[] }[];
-	const [row] = blocks.find((one) => one.rows)!.rows!;
-	assert.deepEqual([row.m0, row.m1, row.m2], ["Full", "18 days free", "Free"]);
-	assert.ok(JSON.stringify(screen({ view: "calendar" }, { ...(await load(db)), placements: [] }, { changes: [], days: [], images: [] }, "https://ads.example", NOW)).includes("Add a placement first"));
 });
 
 test("a tool says which days are taken, and a flight's record says what it is over", async () => {

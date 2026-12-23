@@ -10,7 +10,7 @@
 
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 
-import { clashes, FOREVER, type Held, held, type Spot, type Taken, taken, within } from "./availability.ts";
+import { clashes, FOREVER, held, type Spot, type Taken, taken, within } from "./availability.ts";
 import { DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, LIMITS, shapeNote, SIZES } from "./creative.ts";
 import { CEILING } from "./count.ts";
 import { type Reason, TIERS } from "./engine.ts";
@@ -26,13 +26,12 @@ import { cutOff, MOST, standing } from "./store.ts";
 import { addDays, dayIn } from "./time.ts";
 import { UPSTREAM, VERSION } from "./updates.ts";
 
-export type View = "overview" | "calendar" | "requests" | "reports" | "test" | "claude" | Table;
+export type View = "overview" | "requests" | "reports" | "test" | "claude" | Table;
 
 /** The pages in the admin's menu, in order. */
 export const PAGES: { view: View; label: string; icon: string }[] = [
 	{ view: "overview", label: "Overview", icon: "chart" },
 	{ view: "requests", label: "Requests", icon: "bell" },
-	{ view: "calendar", label: "Calendar", icon: "calendar" },
 	{ view: "orders", label: "Orders", icon: "file" },
 	{ view: "flights", label: "Flights", icon: "send" },
 	{ view: "creatives", label: "Creatives", icon: "image" },
@@ -129,7 +128,6 @@ function total(flights: Flight[]) {
 const listed = (names: string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 const today = (placement: Placement | undefined, all: Records, now: number): string => dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
 const until = ({ starts, ends }: { starts: string; ends: string }): string => when(starts, ends === FOREVER ? "" : ends);
-const atOnce = (room: number): string => (room === 0 ? "Any number of sponsors at once" : room === 1 ? "One sponsor at a time" : `${room} sponsors at once`);
 
 /** Why some days are taken, and by whom. */
 function clashing(spans: Taken[], tier: string, placement: Placement, all: Records): string {
@@ -464,7 +462,7 @@ function fields(view: Table, all: Records, id: number | "new", given: Record<str
 				{ type: "checkbox", action_id: "formats", label: "Kinds of ad it takes", options: options(FORMATS), initial_value: parts(value("formats", DEFAULT_FORMATS.join(","))) },
 				{ type: "checkbox", action_id: "sizes", label: "Banner sizes: each page shows only those it has room for", options: options(SIZES), initial_value: sizes.filter((one) => one in SIZES) },
 				{ type: "text_input", action_id: "other_sizes", label: "Other banner sizes, separated by commas", placeholder: "600x120", initial_value: given.other_sizes ?? sizes.filter((one) => !(one in SIZES)).join(", ") },
-				{ type: "number_input", action_id: "room", label: "Sponsors at once: the calendar and the page for sponsors call a day full at this many (0 is any number). House ads don’t count", min: 0, max: 100, initial_value: Number(value("room", "1")) },
+				{ type: "number_input", action_id: "room", label: "Sponsors at once: a day with this many is full (0 is any number). House ads don’t count", min: 0, max: 100, initial_value: Number(value("room", "1")) },
 				toggle("On", "Off shows nothing here."),
 			];
 		}
@@ -797,7 +795,7 @@ function overview(all: Records, stood: Stood[], today: string, now: number): Blo
 		...(attention.length > 0 ? [{ type: "section", text: "Needs attention" } as Block, flightTable(attention, all, "")] : []),
 		...(doubles.length > 0
 			? [
-					{ type: "section", text: "Booked over another sponsor", accessory: go("Open the calendar", { view: "calendar" }) } as Block,
+					{ type: "section", text: "Booked over another sponsor" } as Block,
 					table([OPEN, { key: "sponsor", label: "Sponsor" }, { key: "said", label: "What to know" }], doubles, ""),
 				]
 			: []),
@@ -806,65 +804,6 @@ function overview(all: Records, stood: Stood[], today: string, now: number): Blo
 		...(ending.length > 0 ? [{ type: "section", text: `Ends within ${ENDS_SOON} days` } as Block, flightTable(ending, all, "")] : []),
 		booking(all, today),
 		...(all.refused.length > 0 ? [{ type: "context", text: `Not counted: ${all.refused.map((one) => `${one.reason} ${one.refused}`).join(", ")}.` } as Block] : []),
-	];
-}
-
-/** How many months the calendar shows. */
-const MONTHS = 6;
-
-/** The first days of this month and the next ones. */
-function months(day: string): { key: string; label: string; starts: string; ends: string }[] {
-	const [year, month] = day.split("-").map(Number);
-	const first = (after: number) => new Date(Date.UTC(year, month - 1 + after, 1));
-	return Array.from({ length: MONTHS }, (_, after) => {
-		const starts = first(after).toISOString().slice(0, 10);
-		return { key: `m${after}`, label: first(after).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", year: "numeric" }), starts, ends: addDays(first(after + 1).toISOString().slice(0, 10), -1) };
-	});
-}
-
-const length = ({ starts, ends }: { starts: string; ends: string }): number => Math.round((Date.parse(ends) - Date.parse(starts)) / 86400000) + 1;
-
-/** What is sold and what is free, by placement. */
-function calendar(all: Records, now: number): Block[] {
-	const heading: Block = { type: "header", text: "Calendar" };
-	if (all.placements.length === 0) return [heading, { type: "section", text: "Add a placement first.", accessory: go("Add a placement", { view: all.sites.length > 0 ? "placements" : "sites", id: "new" }, "primary") }];
-	const name = named(all);
-	const shown = all.placements.filter((one) => one.enabled);
-	const columns = months(today(shown[0], all, now));
-	const free = shown.map((placement) => {
-		const day = today(placement, all, now);
-		const busy = taken({ sponsor: 0, placement: placement.id, tier: "paid", pages: [], except: [], devices: [] }, held(all), placement.room);
-		const cells = columns.map((month) => {
-			const left = { starts: month.starts > day ? month.starts : day, ends: month.ends };
-			const days = left.starts > left.ends ? 0 : length(left) - within(busy, left).reduce((sum, one) => sum + length(one), 0);
-			return [month.key, days <= 0 ? "Full" : days === length(left) ? "Free" : `${days} ${days === 1 ? "day" : "days"} free`];
-		});
-		return { open: go("Open", { view: "placements", id: placement.id }), placement: name.placement(placement), ...Object.fromEntries(cells) };
-	});
-	const booked = (placement: Placement): Held[] => held(all).filter((one) => one.placement === placement.id && one.ends >= today(placement, all, now)).sort((a, b) => a.starts.localeCompare(b.starts));
-	return [
-		heading,
-		{ type: "context", text: "Days that one more sponsor could have on every page. A booking for some pages takes its days here too, though the other pages may be free: the page for sponsors looks at each. Drafts hold their days, and house ads don’t." },
-		table([OPEN, { key: "placement", label: "Placement" }, ...columns.map(({ key, label }) => ({ key, label }))], free, "Every placement is off."),
-		...shown.flatMap((placement): Block[] => [
-			{ type: "section", text: `${name.placement(placement)}. ${atOnce(placement.room)}.` },
-			table(
-				[OPEN, { key: "dates", label: "Dates" }, { key: "sponsor", label: "Sponsor" }, { key: "state", label: "Booking", format: "badge" }, { key: "tier", label: "Tier" }, { key: "where", label: "Pages" }, { key: "over", label: "Double booked" }],
-				booked(placement).map((one) => {
-					const flight = all.flights.find((each) => each.id === one.flight) as Flight;
-					return {
-						open: go("Open", { view: "orders", id: one.order }),
-						dates: until(one),
-						sponsor: name.sponsor(one.sponsor),
-						state: STATUSES[all.orders.find((order) => order.id === one.order)?.status ?? ""],
-						tier: TIER_NAMES[one.tier] ?? one.tier,
-						where: where(flight, all),
-						over: clashes(one.flight, all, today(placement, all, now)).map(until).join(", "),
-					};
-				}),
-				"No sponsor is booked here.",
-			),
-		]),
 	];
 }
 
@@ -1005,7 +944,6 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "claude") return connecting(server);
 	if (view === "requests") return requests(id, all, details, given, server, now);
-	if (view === "calendar") return calendar(all, now);
 	if (view === "reports") return details.report ? reports(all, details.report, server) : [];
 	if (id === "new") {
 		return [

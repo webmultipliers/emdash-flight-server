@@ -4,8 +4,7 @@ What each version changes for someone who runs a server, and anything to do afte
 
 ## 0.7.0
 
-- **A calendar of what is sold.** It shows the free days of each placement for six months, and who has the others. Drafts hold their days. House ads don't.
-- **A warning when two sponsors are booked over each other**, on the Overview, the calendar, and the order's and flight's own screens. It is only a warning: both still run, as before. An Exclusive flight counts as needing the whole placement on its pages.
+- **A warning when two sponsors are booked over each other**, on the Overview and the order's and flight's own screens. It is only a warning: both still run, as before. An Exclusive flight counts as needing the whole placement on its pages. Drafts hold their days. House ads don't.
 - **Placements say how many sponsors they take at once.** A new one takes one. Those you already have take any number, as before, so nothing is called full until you set it, unless an Exclusive flight has the days.
 - **Sponsors are offered only free days.** The page for sponsors says when each package can start and refuses days that are taken, without saying who has them. If someone else is booked while a request waits, its screen says so.
 - **Packages can be for some pages only**, or let the sponsor pick one page, such as one category for a month. Booking the request aims the ad at those pages.

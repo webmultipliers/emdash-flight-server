@@ -38,7 +38,6 @@ Sign in at `/_emdash/admin`. The menu lists:
 
 - **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
-- **Calendar**: which days of each placement are free, who has the others, and where two sponsors are booked over each other.
 - **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site.
 - **Flights**: one creative of an order in one placement, for some days, on every page or only some, and on every device or only some.
 - **Creatives** and **Sponsors**: the messages, and who they are for.

@@ -1,6 +1,6 @@
 This is EmDash Flight Server, an ad server for any website. It runs on Cloudflare Workers and uses EmDash, a CMS built on Astro, for its admin. It has no content of its own: the only public page says what it is and links to the admin.
 
-The product is "EmDash Flight Server" and its slug is `emdash-flight-server`. "Flight" is the short name, for its part of the admin and in running text. It was called FreeWP Flight before 0.8.3; the Worker's name in `cloudflare.config.ts` still says so, because changing it deploys to a new, empty Worker.
+The product is "EmDash Flight Server" and its slug is `emdash-flight-server`. "Flight" is the short name, for its part of the admin and in running text. It was called FreeWP Flight before 0.8.3. Never change the Worker's name in `cloudflare.config.ts` on a server that is running: a deploy would go to a new, empty Worker.
 
 ## Commands
 

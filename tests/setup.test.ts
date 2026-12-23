@@ -61,7 +61,9 @@ test("without a code, or with one that can be guessed, it stays closed", async (
 		const { DB } = emdash();
 		const answer = (await guardSetup(get(), { DB, SETUP_CODE, SETUP_LIMIT }))!;
 		assert.equal(answer.status, 403);
-		assert.match(await answer.text(), /choose a setup code/);
+		const text = await answer.text();
+		assert.match(text, /choose a setup code/);
+		assert.equal(text.includes("is too short"), SETUP_CODE === "short");
 		assert.equal((await guardSetup(enter(SETUP_CODE ?? ""), { DB, SETUP_CODE, SETUP_LIMIT }))?.headers.get("Set-Cookie"), null);
 		assert.equal((await guardSetup(claim(), { DB, SETUP_CODE, SETUP_LIMIT }))?.status, 403);
 	}

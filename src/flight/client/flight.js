@@ -19,6 +19,8 @@
 	const TIME_LIMIT = 3000;
 	/** How long half a message must stay in view to count as seen. */
 	const SEEN_AFTER = 1000;
+	/** How long what was served waits for seen, so that both are one request, in milliseconds. */
+	const TOGETHER = 30000;
 	/** The most placements one request asks about. */
 	const MOST = 20;
 
@@ -45,7 +47,7 @@
 		.banner img { display: block; max-width: 100%; height: auto; }
 	`;
 
-	/** What each placement shows: {token, creative's element, when it was drawn, events counted, steps told, due}. */
+	/** What each placement shows: {token, creative's element, when it was drawn, events counted, steps told, whether served is still to be sent, due}. */
 	const showings = new Map();
 	const waiting = new Set();
 	/** Each placement found, and what it is: its name and the keys it was asked about with. */
@@ -160,6 +162,8 @@
 		if ( ! showing.token ) {
 			return;
 		}
+		clearTimeout( showing.owed );
+		showing.owed = 0;
 		// A click before the second in view is up was still seen.
 		const events = EVENTS.slice( 0, EVENTS.indexOf( event ) + 1 );
 		if ( events.every( ( one ) => showing.events.has( one ) ) ) {
@@ -176,6 +180,13 @@
 			body: JSON.stringify( { v: 1, token: showing.token, events: [ ...new Set( [ ...showing.events, ...events ] ) ] } ),
 		} ).catch( () => {} );
 	}
+
+	/** Count that a message was served: with what comes next, or alone after a while, or when it or the page goes. */
+	function owe( showing ) {
+		showing.owed = setTimeout( () => count( showing, 'served' ), TOGETHER );
+	}
+	const settle = ( showing ) => showing?.owed && count( showing, 'served' );
+	const settleAll = () => showings.forEach( settle );
 
 	/** Tell the page about a step: request, render, empty, seen or click. */
 	function tell( element, step, detail ) {
@@ -315,7 +326,7 @@
 		}
 
 		const about = { format, sponsor: fields.sponsored ?? '', size: fields.size };
-		const showing = { token, message, element, about, drawn: Date.now(), events: new Set(), told: new Set(), due: 0, unwatch() {} };
+		const showing = { token, message, element, about, drawn: Date.now(), events: new Set(), told: new Set(), owed: 0, due: 0, unwatch() {} };
 		// A click, the keyboard, or the middle button, on the words or the picture.
 		for ( const one of root.querySelectorAll( 'a' ) ) {
 			one.addEventListener( 'click', () => happened( showing, 'click' ) );
@@ -326,7 +337,7 @@
 		element.hidden = false;
 		showings.set( element, showing );
 		const drawn = () => {
-			count( showing, 'served' );
+			owe( showing );
 			tell( element, 'render', about );
 			watch( showing );
 		};
@@ -349,6 +360,7 @@
 
 	function takeDown( element ) {
 		const showing = showings.get( element );
+		settle( showing );
 		showing?.unwatch();
 		showing?.message.remove();
 		showings.delete( element );
@@ -576,6 +588,9 @@
 		look();
 		// Lists that change without a page load, and sites that move between pages in place.
 		window.addEventListener( 'popstate', later );
+		// The last moments a page can be sure to send from.
+		window.addEventListener( 'pagehide', settleAll );
+		document.addEventListener( 'visibilitychange', () => document.visibilityState === 'hidden' && settleAll() );
 		window.navigation?.addEventListener( 'currententrychange', later );
 		new MutationObserver( later ).observe( document.documentElement, { childList: true, subtree: true, attributes: true, attributeFilter: [ 'data-flight', 'data-flight-targeting', 'data-flight-sizes', 'content' ] } );
 	}

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { count } from "../src/flight/count.ts";
+import { count, purge } from "../src/flight/count.ts";
 import { decide } from "../src/flight/decide.ts";
 import { NOW, setUp } from "./helpers.ts";
 
@@ -17,7 +17,7 @@ async function counting() {
 	const totals = () => ({ ...(sqlite.prepare("SELECT SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals").get() as object) });
 	const refused = () => Object.fromEntries((sqlite.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason").all() as { reason: string; refused: number }[]).map((one) => [one.reason, one.refused]));
 	const days = () => sqlite.prepare("SELECT day, served, seen, clicks FROM totals ORDER BY day").all().map((one) => ({ ...one }));
-	return { db, send, totals, refused, shows, days };
+	return { db, sqlite, send, totals, refused, shows, days };
 }
 
 test("repeats and events out of order count once", async () => {
@@ -71,4 +71,29 @@ test("a click after midnight counts on the day of its showing", async () => {
 	await count(db, { v: 1, token, events: ["served"] }, ORIGIN, late + 2);
 	await count(db, { v: 1, token, events: ["served", "seen", "click"] }, ORIGIN, late + 60);
 	assert.deepEqual(days(), [{ day: "2027-01-10", served: 1, seen: 1, clicks: 1 }]);
+});
+
+test("a token is remembered for as long as it can count, then forgotten, whatever its key looks like", async () => {
+	const { db, sqlite, send } = await counting();
+	await send(["served"]);
+	// As a version before 0.7.0 kept them.
+	sqlite.prepare("INSERT INTO used_tokens (hash, issued, served) VALUES ('0a', ?, 1), ('ff', ?, 1)").run(NOW - 100000, NOW);
+	const kept = () => (sqlite.prepare("SELECT COUNT(*) AS n FROM used_tokens").get() as { n: number }).n;
+	await purge(db, NOW + 86400);
+	assert.equal(kept(), 2);
+	await purge(db, NOW + 86400 + 3601);
+	assert.equal(kept(), 0);
+});
+
+test("a flight that ended is no longer read for a request, and one that ends today is", async () => {
+	const { db, sqlite, shows } = await setUp();
+	const ends = (day: string) => sqlite.prepare("UPDATE flights SET ends = ?").run(day);
+	ends("2027-01-10");
+	assert.ok("token" in (await shows() as object));
+	ends("2027-01-09");
+	assert.ok(!("token" in (await shows() as object)));
+	// In a time zone behind UTC, it can still be the day before there.
+	ends("2027-01-10");
+	const late = Date.parse("2027-01-11T04:00:00Z") / 1000;
+	assert.ok("token" in ((await decide(db, { v: 1, site: "shop", placements: [{ id: "top" }] }, ORIGIN, late))?.placements[0] ?? {}));
 });

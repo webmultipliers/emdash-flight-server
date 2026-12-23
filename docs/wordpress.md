@@ -18,22 +18,29 @@ If you only need the script, [From nothing to a sold ad](start.md#2-connect-your
 // Your website's script address. It is on your website's screen, under Sites.
 const FLIGHT_SCRIPT = 'https://sponsors.example.com/example-magazine/flight.js';
 
-// The script on every page, and what the page is about: its categories and tags.
+// What is sent about a page: a taxonomy in WordPress, and the word for it in the ad server.
+const FLIGHT_TERMS = array(
+	'category' => 'category',
+	'post_tag' => 'tag',
+);
+
+// The script on every page, and what the page is about.
 add_action( 'wp_head', function () {
 	$terms = array();
 	if ( is_singular() ) {
-		foreach ( array( 'category', 'post_tag' ) as $taxonomy ) {
+		foreach ( array_keys( FLIGHT_TERMS ) as $taxonomy ) {
 			$found = get_the_terms( get_queried_object_id(), $taxonomy );
 			$terms = array_merge( $terms, is_array( $found ) ? $found : array() );
 		}
-	} elseif ( is_category() || is_tag() ) {
+	} elseif ( is_category() || is_tag() || is_tax() ) {
 		$terms = array( get_queried_object() );
 	}
 
 	$about = array();
 	foreach ( $terms as $term ) {
-		if ( preg_match( '/^[a-z0-9][a-z0-9_-]{0,79}$/', $term->slug ) ) {
-			$about[] = ( 'category' === $term->taxonomy ? 'category:' : 'tag:' ) . $term->slug;
+		$word = FLIGHT_TERMS[ $term->taxonomy ] ?? '';
+		if ( $word && preg_match( '/^[a-z0-9][a-z0-9_-]{0,79}$/', $term->slug ) ) {
+			$about[] = $word . ':' . $term->slug;
 		}
 	}
 
@@ -49,6 +56,8 @@ add_shortcode( 'flight', function ( $given ) {
 	return $given['placement'] && ! is_feed() ? sprintf( '<div data-flight="%s"></div>', esc_attr( $given['placement'] ) ) : '';
 } );
 ```
+
+   If your posts or products are sorted by something else, add a line to `FLIGHT_TERMS`. For WooCommerce's product categories it is `'product_cat' => 'category',`. The word on the right is yours: lowercase letters, digits and dashes, at most 20, starting with a letter.
 
 4. Have it run everywhere, turn it on and save.
 5. If you use a caching plugin, clear its cache.

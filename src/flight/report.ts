@@ -7,7 +7,7 @@
 
 import { CEILING } from "./count.ts";
 import { type Ad, saying } from "./creative.ts";
-import { fromUnits, KINDS, shared } from "./orders.ts";
+import { fromUnits, KINDS, owing, partOf, shared } from "./orders.ts";
 import { ready } from "./schema.ts";
 import type { Order } from "./store.ts";
 import { dayIn, isDay } from "./time.ts";
@@ -196,9 +196,13 @@ export function csv(name: string, { from, to, rows, more, refused }: Report): st
 	return `\uFEFF${lines.map((line) => line.map(cell).join(",")).join("\r\n")}\r\n`;
 }
 
-/** What the orders that run in these days are worth, each kind and currency apart. A draft or a cancelled order isn't worth anything yet. */
-export function money(orders: Order[], { sponsor, from, to }: Asked): { kind: string; orders: number; amount: string; paid: string }[] {
-	const groups = new Map<string, { kind: string; currency: string; orders: number; amount: number; paid: number }>();
+/**
+ * What the orders that run in these days are worth, each kind and currency apart:
+ * in full, and the part that falls in these days. One without a last day has no
+ * part. A draft or a cancelled order isn't worth anything yet.
+ */
+export function money(orders: Order[], { sponsor, from, to }: Asked): { kind: string; orders: number; amount: string; part: string; paid: string }[] {
+	const groups = new Map<string, { kind: string; currency: string; orders: number; amount: number; part: number; paid: number }>();
 	for (const one of orders) {
 		const days = shared(one, { starts: from, ends: to });
 		if (
@@ -208,18 +212,20 @@ export function money(orders: Order[], { sponsor, from, to }: Asked): { kind: st
 			days.starts > days.ends
 		)
 			continue;
-		const group = groups.get(`${one.kind} ${one.currency}`) ?? { kind: one.kind, currency: one.currency, orders: 0, amount: 0, paid: 0 };
+		const group = groups.get(`${one.kind} ${one.currency}`) ?? { kind: one.kind, currency: one.currency, orders: 0, amount: 0, part: 0, paid: 0 };
 		groups.set(`${one.kind} ${one.currency}`, {
 			...group,
 			orders: group.orders + 1,
 			amount: group.amount + one.amount,
-			paid: group.paid + (one.payment === "paid" ? one.amount : 0),
+			part: group.part + (partOf(one, { starts: from, ends: to }) ?? 0),
+			paid: group.paid + owing(one, to).paid,
 		});
 	}
-	return [...groups.values()].map(({ kind, currency, orders: count, amount, paid }) => ({
+	return [...groups.values()].map(({ kind, currency, orders: count, amount, part, paid }) => ({
 		kind: KINDS[kind] ?? kind,
 		orders: count,
 		amount: `${fromUnits(amount, currency)} ${currency}`,
+		part: `${fromUnits(part, currency)} ${currency}`,
 		paid: kind === "paid" ? `${fromUnits(paid, currency)} ${currency}` : "",
 	}));
 }

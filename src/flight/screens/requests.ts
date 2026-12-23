@@ -6,8 +6,10 @@ import { held, type Spot, taken, within } from "../availability.ts";
 import { voiceOf } from "../engine.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
+import { type Agreed, FORGET, HOLD, nameKey } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records, SponsorRequest } from "../store.ts";
+import { addDays, dayIn } from "../time.ts";
 import { clashing, go, OPEN, open, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
@@ -45,6 +47,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 	const site = all.sites.find((each) => each.id === one?.site_id);
 	if (!one || !site) {
 		const open = all.sites.filter((each) => each.enabled && each.selling);
+		const waiting = all.requests.filter((each) => each.status === "new");
 		return [
 			{ type: "header", text: "Requests" },
 			{
@@ -71,16 +74,42 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 					: "New requests aren’t emailed yet, so look here. The README says how to turn emails on.",
 			},
 			requestTable(all.requests, all),
+			...(waiting.length > 1
+				? [
+						{
+							type: "accordion",
+							label: "Decline several",
+							block_id: `several-${all.version}`,
+							default_open: false,
+							blocks: [
+								{
+									type: "form",
+									block_id: `declining-${all.version}`,
+									fields: [
+										{
+											type: "checkbox",
+											action_id: "requests",
+											label: `Their private pages say no, without a note. They delete themselves after ${FORGET} days`,
+											options: waiting.map((each) => ({ value: String(each.id), label: `#${each.id} ${each.sponsored}: ${each.desc}` })),
+										},
+									],
+									submit: { label: "Decline these", action_id: "answer:several:all" },
+								},
+							],
+						} as Block,
+					]
+				: []),
 		];
 	}
-	const known = all.sponsors.find((each) => each.name.toLowerCase() === one.sponsored.toLowerCase());
+	const known = all.sponsors.find((each) => nameKey(each.name) === nameKey(one.sponsored));
 	// Someone else may have been booked since it was sent. Its own sponsor's bookings are in nobody's way.
 	const full = all.placements
 		.filter((placement) => one.status !== "booked" && parts(one.placements).includes(String(placement.id)))
 		.flatMap((placement) => {
 			const spot: Spot = { sponsor: known?.id ?? 0, placement: placement.id, tier: "paid", voice: one.voice, pages: parts(one.pages), except: [], devices: [] };
-			const spans = within(taken(spot, held(all)), {
-				starts: one.starts > today(placement, all, now) ? one.starts : today(placement, all, now),
+			const day = today(placement, all, now);
+			const spans = within(taken(spot, held(all, day)), {
+				starts: one.starts > day ? one.starts : day,
 				ends: one.ends,
 			});
 			return spans.length > 0 ? [clashing(spans, voiceOf(spot), placement, all)] : [];
@@ -115,6 +144,12 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 					options: [{ value: "new", label: `A new sponsor: ${one.sponsored}` }, ...all.sponsors.map((each) => ({ value: String(each.id), label: each.name }))],
 					initial_value: given.sponsor ?? "new",
 				},
+				{
+					type: "date_input",
+					action_id: "held_until",
+					label: "Hold its days until, while it is a draft (leave empty for no end)",
+					initial_value: given.held_until ?? addDays(dayIn(now, site.time_zone), HOLD),
+				},
 				note,
 			],
 			submit: { label: "Make it a draft booking", action_id: `answer:book:${one.id}` },
@@ -130,7 +165,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 							{
 								type: "form",
 								block_id: `decline-${one.id}-${all.version}`,
-								fields: [note],
+								fields: [{ ...note, label: `${note.label}. A declined request deletes itself after ${FORGET} days` }],
 								submit: { label: "Decline", action_id: `answer:decline:${one.id}` },
 							},
 						],
@@ -172,6 +207,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 				["Email", one.email],
 				["Website", one.website],
 				["They added", one.note],
+				["Terms", one.agreed && (JSON.parse(one.agreed) as Agreed).terms ? "Accepted. The summary has the exact words" : ""],
 				["You answered", one.reply],
 			]
 				.filter(([, said]) => said !== "")
@@ -180,7 +216,12 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 		),
 		...(one.status === "booked" ? [] : answer),
 		...(one.status === "booked"
-			? [{ type: "context", text: "Its order’s screen has the links for the sponsor." } as Block]
+			? [
+					{
+						type: "context",
+						text: "Its order’s screen has the links for the sponsor. The order link’s page has a summary of what was agreed, to print.",
+					} as Block,
+				]
 			: ([
 					{ type: "section", text: "Their private page. Nothing is emailed to them, so send it again if they lose it:" },
 					{ type: "code", language: "jsonc", code: `${sponsorAddress(site, server)}/${one.key}` },
@@ -208,7 +249,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 					value: { view: "requests", id: one.id },
 					confirm: {
 						title: "Delete this request?",
-						text: "What they sent is deleted and their private page stops working. A booking made from it stays.",
+						text: "What they sent is deleted and their private page stops working. A booking made from it stays, and its screen can make a new link.",
 						confirm: "Delete",
 						deny: "Cancel",
 						style: "danger",

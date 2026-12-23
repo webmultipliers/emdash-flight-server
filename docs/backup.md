@@ -1,0 +1,34 @@
+# Backing up and moving a server
+
+**Backup**, in the admin's menu, puts the whole server in one file: every site, sponsor, order, ad, payment, request and count, the change log, the private links and the pictures. It is a .zip of plain JSON and pictures, so you can read it without this software. Only administrators can download it.
+
+Download one now and then, and before anything big, such as an update or a move. Nothing does it for you.
+
+**Keep the file to yourself.** It holds your sponsors' contact details, and the addresses of their private pages open without a password.
+
+## What isn't in it
+
+- **People's accounts**, their sign-ins and their connected apps. Invite them again on the new server.
+- **Settings in Cloudflare**, such as the domain, `EMAIL_FROM` and the setup code.
+- **The secret that proves an ad came from your server.** The new server makes its own. An ad that is open on someone's page while you move isn't counted.
+- Emails that wait to be sent, and links to choose an ad's spot that haven't been approved.
+
+## Making a server from a backup
+
+A backup can only become a server that has nothing in it, so it never writes over anything.
+
+1. Set up a new server, as [the guide](start.md#1-make-your-server) says, with the same version as the backup or a newer one. Make your sign-in, and add nothing.
+2. Open **Backup**, then **Choose a backup**. Pick the file and press **Restore it**. It is all of the records or none: if something goes wrong, try again.
+3. Look at Orders and Reports.
+4. If the address is a new one, copy each site's script to your website again. Until then your website still asks the old server. Sponsors' private links have the new address too, so send them again, unless you move your domain to the new server.
+5. Turn the old server off only when the new one counts. While both run, the old one keeps counts the new one won't have.
+
+Restore only a file you downloaded yourself. It decides what your websites show.
+
+## Limits
+
+A new server takes a file of up to 50 MB, because Cloudflare gives it little memory. A year of ads is usually a few MB, and pictures are most of the rest. If yours is larger, delete pictures no ad uses from the media library and download it again. If it is still too large, [open an issue](https://github.com/webmultipliers/emdash-flight-server/issues).
+
+## Going back a few hours
+
+For a mistake on a server that still runs, a backup isn't the way. Cloudflare keeps every change to your databases for 30 days on the Workers Paid plan and 7 days on the free plan: see [Going back](updating.md#going-back). It doesn't keep pictures you deleted, or a server you deleted. For those you need a file.

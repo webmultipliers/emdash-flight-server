@@ -186,7 +186,15 @@ test("the link a sponsor got when they asked is their order's, until it is repla
 	await add(db, "sites", { selling: true }, site);
 	const pack = await add(db, "packages", { name: "Week", placements: [String(placement)], days: 7 });
 	const all = await load(db);
-	const answers = { package: String(pack), page: "", starts: "2027-01-12", sponsored: "Contoso", website: "https://c.example/", email: "a@c.example" };
+	const answers = {
+		package: String(pack),
+		page: "",
+		agree: "",
+		starts: "2027-01-12",
+		sponsored: "Contoso",
+		website: "https://c.example/",
+		email: "a@c.example",
+	};
 	const words = { desc: "Fast.", ctatext: "See", url: "https://c.example/", note: "" };
 	const chosen = all.packages[0];
 	const key = (await ask(db, all.sites[0], chosen, { ...answers, ...words }, "", "me", SERVER, NOW)) as string;

@@ -17,6 +17,8 @@ export interface Site {
 	pitch: string;
 	/** The UTM tags its ads' links get, or empty. */
 	utm: string;
+	/** What a sponsor accepts with a request, or empty. */
+	terms: string;
 }
 
 export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling"> & { domains: string; enabled: number; pages: string; selling: number };

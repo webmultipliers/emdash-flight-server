@@ -4,7 +4,8 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
-import { priceIn } from "../orders.ts";
+import { fromUnits, lapsed, owing, priceIn } from "../orders.ts";
+import { type Payment, renewsOn } from "../billing.ts";
 import { stoppedWord } from "../sites.ts";
 import { PICK_FRAGMENT, PICK_MINUTES } from "../pick.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
@@ -28,7 +29,7 @@ import {
 import { fields, ruleFields, WHERE } from "./forms.ts";
 import { sponsorAddress } from "./requests.ts";
 import { doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
-import { creativeTable, flightTable, orderTable, packageTable, placementTable } from "./tables.ts";
+import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
@@ -102,7 +103,7 @@ export function list(view: Table, all: Records, stood: Stood[], server: string, 
 				"No sites yet.",
 			),
 	}[view]();
-	return [heading, add, rows];
+	return view === "orders" ? [heading, add, ...owedTable(all, day), { type: "section", text: "All orders" }, rows] : [heading, add, rows];
 }
 
 /** Where pictures are uploaded, before a creative can use them. */
@@ -130,6 +131,95 @@ function earning(order: Order, all: Records, day: string): Block[] {
 			],
 		},
 		{ type: "context", text: `Its price is spread evenly over its days: ${price(come.earned)} so far. Only you see this.` },
+	];
+}
+
+/** What came in for an order, and the form to record more. */
+function paying(order: Order, recorded: Payment[], all: Records, day: string): Block[] {
+	if (order.kind !== "paid") return [];
+	const { state, owed } = owing(order, day);
+	const said = (units: number) => `${fromUnits(units, order.currency)} ${order.currency}`;
+	return [
+		{
+			type: "accordion",
+			label: `Payments: ${state.toLowerCase()}${owed > 0 && order.amount !== null ? `, ${said(owed)} to come` : ""}`,
+			block_id: `payments-${order.id}-${all.version}`,
+			default_open: recorded.length > 0,
+			blocks: [
+				...recorded.map(
+					(one): Block => ({
+						type: "section",
+						text: `${one.day}: ${one.amount < 0 ? `${said(-one.amount)} given back` : `${said(one.amount)} paid`}${one.reference ? ` (${one.reference})` : ""}`,
+						accessory: {
+							type: "button",
+							action_id: "payment-off",
+							label: "Remove",
+							value: { id: order.id, payment: one.id },
+							style: "danger",
+							confirm: {
+								title: "Remove this payment?",
+								text: "Do this only when it was recorded by mistake.",
+								confirm: "Remove",
+								deny: "Cancel",
+								style: "danger",
+							},
+						},
+					}),
+				),
+				{
+					type: "form",
+					block_id: `payment-${order.id}-${all.version}`,
+					fields: [
+						{ type: "text_input", action_id: "amount", label: `Amount, in ${order.currency}`, initial_value: owed > 0 ? fromUnits(owed, order.currency) : "" },
+						{ type: "date_input", action_id: "day", label: "Day", initial_value: day },
+						{ type: "text_input", action_id: "reference", label: "Reference, such as a receipt number (optional)", initial_value: "" },
+						{ type: "toggle", action_id: "back", label: "It was a refund", description: "Money you gave back.", initial_value: false },
+					],
+					submit: { label: "Record it", action_id: `payment:orders:${order.id}` },
+				},
+				{ type: "context", text: "Flight only keeps the record. It never takes or sends money." },
+			],
+		},
+	];
+}
+
+/** The orders before and after one, and the form to copy it to new dates. */
+function renewing(order: Order, all: Records, day: string): Block[] {
+	const name = named(all);
+	const link = (one: Order, label: string): Block => ({
+		type: "section",
+		text: `${label} ${name.order(one)}.`,
+		accessory: go("Open it", { view: "orders", id: one.id }),
+	});
+	const before = all.orders.find((one) => one.id === order.follows);
+	const makesUp = order.kind === "comp" && before !== undefined && before.kind !== "comp";
+	return [
+		...(before ? [link(before, makesUp ? "It makes up for" : "It renews")] : []),
+		...all.orders
+			.filter((one) => one.follows === order.id)
+			.map((one) => link(one, one.kind === "comp" && order.kind !== "comp" ? "Made up for by" : "Renewed by")),
+		...(order.status === "draft"
+			? []
+			: [
+					{
+						type: "accordion",
+						label: "Renew it, or make up for a problem",
+						block_id: `renew-box-${order.id}-${all.version}`,
+						default_open: false,
+						blocks: [
+							{
+								type: "form",
+								block_id: `renew-${order.id}-${all.version}`,
+								fields: [
+									{ type: "date_input", action_id: "starts", label: "First day. It runs for as many days as this one", initial_value: renewsOn(order, day) },
+									{ type: "date_input", action_id: "held_until", label: "Hold its days until (leave empty for no end)", initial_value: "" },
+									{ type: "toggle", action_id: "free", label: "Make it free", description: "To make up for a problem with this one.", initial_value: false },
+								],
+								submit: { label: "Make the draft", action_id: `renew:orders:${order.id}` },
+							},
+						],
+					} as Block,
+				]),
 	];
 }
 
@@ -397,6 +487,8 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				},
 				flights((one) => one.order_id === id),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
+				...paying(order, details.payments ?? [], all, day),
+				...renewing(order, all, day),
 				...earning(order, all, day),
 			];
 		}
@@ -531,6 +623,16 @@ export function record(
 					now,
 				)
 			: []),
+		...(view === "orders" && order && lapsed(order, day)
+			? [
+					{
+						type: "banner",
+						variant: "alert",
+						title: "Its hold has ended",
+						description: `It held its days until ${order.held_until}, so they are free for others. Choose a later day to hold them again, or authorize it.`,
+					} as Block,
+				]
+			: []),
 		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
 		...(note ? [{ type: "banner", variant: "default", title: "The image is cropped", description: note } as Block] : []),
 		...(flight
@@ -573,6 +675,24 @@ export function record(
 		{
 			type: "actions",
 			elements: [
+				...(view === "sponsors"
+					? [
+							{
+								type: "button",
+								action_id: "forget",
+								label: "Remove personal details",
+								style: "danger",
+								value: id,
+								confirm: {
+									title: "Remove their personal details?",
+									text: "Their contact, and the email and notes in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
+									confirm: "Remove",
+									deny: "Cancel",
+									style: "danger",
+								},
+							} as ActionElement,
+						]
+					: []),
 				{
 					type: "button",
 					action_id: "delete",

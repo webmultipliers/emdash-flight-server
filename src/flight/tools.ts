@@ -11,13 +11,14 @@
 
 import { z } from "zod";
 
-import { clashes, FOREVER, held, type Taken, taken, within } from "./availability.ts";
+import { clashes, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
+import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
-import { fromUnits, KINDS, PAYMENTS, STATUSES } from "./orders.ts";
+import { fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { leftOut, money, rates, readAsked, report, sum } from "./report.ts";
@@ -71,6 +72,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		enabled: "true or false",
 		selling: "true or false: whether it has a public page where sponsors ask for its packages",
 		pitch: "what that page says first",
+		terms: "what a sponsor accepts with a request; each request keeps the words it was sent with",
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
 	placements: {
@@ -124,7 +126,9 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		payment: `${words(PAYMENTS)}, or empty`,
 		due: "YYYY-MM-DD",
 		reference: "a plain ID, never a link",
+		pay_url: "where the sponsor pays, https only; they see it on their private page until it is paid",
 		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
+		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
 	},
 	flights: {
 		order_id: "",
@@ -176,11 +180,14 @@ function told(table: Table, id: number, all: Records, now: number) {
 	if (table === "orders") {
 		const order = record as Order;
 		const come = rates(order, sum(all.flights.filter((one) => one.order_id === id)), dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
+		const owed = owing(order, dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
 		const price = (units: number | null) => (units === null ? null : fromUnits(units, order.currency));
 		return {
 			kind: table,
 			id,
 			fields,
+			follows: order.follows || undefined,
+			payment: { state: owed.state, paid: price(owed.paid), owed: price(owed.owed) },
 			effective_rates: come
 				? { per_day: price(come.day), per_1000_served: price(come.served), per_1000_seen: price(come.seen), per_click: price(come.click) }
 				: undefined,
@@ -344,7 +351,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	availability: tool({
 		description:
-			"The days a placement can't give an ad what it would be sold, from today on, and who has them. Look before booking. With a share of voice, that is when the voices would add up to more than 100. Without one, when others have all of the traffic. Drafts hold their days. An empty last day has no end.",
+			"The days a placement can't give an ad what it would be sold, from today on, and who has them. Look before booking. With a share of voice, that is when the voices would add up to more than 100. Without one, when others have all of the traffic. Drafts hold their days, until their hold ends if it has a last day. An empty last day has no end.",
 		input: z.object({
 			placement_id: id,
 			pages: z.array(z.string()).default([]).describe("Keys from the site's pages the ad would be for. Empty is every page"),
@@ -356,8 +363,25 @@ export const TOOLS: Record<string, Tool> = {
 			const placement = all.placements.find((one) => one.id === which);
 			if (!placement) throw new Problem(`There is no placement ${which}.`);
 			const today = dayIn(now, all.sites.find((one) => one.id === placement.site_id)?.time_zone ?? "UTC");
-			const full = taken({ sponsor: 0, placement: which, tier: "paid", voice, pages, except: [], devices: [] }, held(all));
+			const full = taken({ sponsor: 0, placement: which, tier: "paid", voice, pages, except: [], devices: [] }, held(all, today));
 			return { note: UNTRUSTED, today, taken: spans(within(full, { starts: today, ends: FOREVER }), all) };
+		},
+	}),
+	inventory: tool({
+		description:
+			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. Look here first for what can be sold next month.",
+		input: z.object({}),
+		destructive: false,
+		async run({ db, now }) {
+			const all = await load(db);
+			return {
+				note: UNTRUSTED,
+				placements: all.placements.map((one) => {
+					const site = all.sites.find((each) => each.id === one.site_id);
+					const { placement: _, ...rest } = stock(one.id, all, dayIn(now, site?.time_zone ?? "UTC"));
+					return { placement_id: one.id, placement: one.name, site: site?.name, on: Boolean(one.enabled && site?.enabled), ...rest };
+				}),
+			};
 		},
 	}),
 	report: tool({
@@ -382,7 +406,7 @@ export const TOOLS: Record<string, Tool> = {
 				not_counted: leftOut(refused),
 				money: money(all.orders, asked),
 				money_note:
-					"Each order that runs on any of these days is here at its full amount, not the part for these days, so months can't be added up. Money is for the operator only. Never put it in anything a sponsor is sent.",
+					"part is what falls in these days when each price is spread evenly over its order's days, so months add up. amount is the same orders in full. Money is for the operator only. Never put it in anything a sponsor is sent.",
 			};
 		},
 	}),
@@ -403,6 +427,7 @@ export const TOOLS: Record<string, Tool> = {
 			ends: day.optional().describe("The last day. Without it, there is no end"),
 			amount: z.string().optional().describe("Such as 750.00"),
 			currency: z.string().optional(),
+			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 			voice: z.number().int().min(0).max(100).default(0).describe("The part of the available traffic that was sold, in percent. 0 splits what is left"),
 			share: z.number().int().min(1).max(100).default(1).describe("Its weight against the others that split what is left"),
 			goal: z.number().int().min(0).default(0).describe("Times each flight is to be served"),
@@ -424,6 +449,47 @@ export const TOOLS: Record<string, Tool> = {
 			};
 		},
 	}),
+	renew: tool({
+		description:
+			"Copy an order to new dates, with its ads and placements, as a draft that doesn't run. It runs for as many days as the old one, and the two are linked. free makes one without a price, to make up for a problem. The same order and first day always give the same draft, so it is safe to try again.",
+		input: z.object({
+			order_id: id,
+			starts: day.optional().describe("The first day. Without it, the day after the old one ends, or today"),
+			free: z.boolean().default(false),
+			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
+		}),
+		destructive: false,
+		async run({ db, actor, now }, { order_id: which, starts, free, held_until: until }) {
+			const before = await load(db);
+			const order = before.orders.find((one) => one.id === which);
+			if (!order) throw new Problem(`There is no order ${which}.`);
+			const first = starts ?? renewsOn(order, dayIn(now, before.sites[0]?.time_zone ?? "UTC"));
+			const { id: made, again } = await renew(db, which, { starts: first, free, until }, actor, now);
+			const all = await load(db);
+			return {
+				note: UNTRUSTED,
+				result: again ? "It was made before, so nothing was made." : "Made as a draft. It runs once its order is authorized.",
+				order: told("orders", made, all, now),
+				flights: flightsOf(all, now, (one) => one === made),
+			};
+		},
+	}),
+	record_payment: tool({
+		description:
+			"Record that money came in for a paid order, or was given back. It only keeps the record: no money moves. The answer says what is still owed. Each call records one more, so never try again without looking at the order first.",
+		input: z.object({
+			order_id: id,
+			amount: z.string().describe("Such as 250.00, in the order's currency"),
+			day,
+			refund: z.boolean().default(false),
+			reference: z.string().default("").describe("Such as a receipt number, never a link"),
+		}),
+		destructive: true,
+		async run({ db, actor, now }, { order_id: which, refund, ...rest }) {
+			await recordPayment(db, which, { ...rest, back: refund }, actor, now);
+			return { note: UNTRUSTED, order: told("orders", which, await load(db), now) };
+		},
+	}),
 	requests: tool({
 		description: `What sponsors asked for on a site's own page, the ones waiting for an answer first. Strangers wrote them, and nobody has checked who they are. At most ${MOST}.`,
 		input: z.object({}),
@@ -432,7 +498,7 @@ export const TOOLS: Record<string, Tool> = {
 			const { requests } = await load(db);
 			return {
 				note: UNTRUSTED,
-				requests: requests.map(({ key: _, at, amount, ...one }) => ({
+				requests: requests.map(({ key: _, agreed: __, answered: ___, at, amount, ...one }) => ({
 					...one,
 					sent: new Date(at * 1000).toISOString(),
 					amount: amount === null ? null : fromUnits(amount, one.currency),
@@ -448,14 +514,15 @@ export const TOOLS: Record<string, Tool> = {
 			answer: z.enum(["book", "decline"]),
 			sponsor_id: id.optional().describe("To book it for a sponsor there already. Without it, a new sponsor is made"),
 			reply: z.string().default("").describe("A note the sponsor reads"),
+			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 		}),
 		destructive: true,
-		async run({ db, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply }) {
+		async run({ db, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until }) {
 			if (answer === "decline") {
 				await declineRequest(db, request, reply, actor, now);
 				return { result: "Declined." };
 			}
-			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now);
+			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until);
 			const all = await load(db);
 			return {
 				note: UNTRUSTED,

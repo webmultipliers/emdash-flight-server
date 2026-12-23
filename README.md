@@ -54,6 +54,7 @@ What uses more:
 
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
 - A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
+- Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day.
 - A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.
 
 **Set a spending limit on the $5 plan**, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter an amount such as $5. It counts what comes on top of the subscription. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, and Cloudflare says it isn't an exact maximum.
@@ -64,13 +65,15 @@ Sign in at `/_emdash/admin`. The menu lists:
 
 - **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
-- **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site. Each has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
+- **Availability**: how much of each placement is sold, on hold and left, this month and next, and what ends soon.
+- **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site. A draft can hold its days until a date. An order takes a payment link, keeps the payments you record and says what is owed, and is renewed in one step. Each has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
 - **Flights**: one creative of an order in one placement, for some days, with a share of voice or splitting what others leave, on every page or only some, and on every device or only some.
 - **Creatives** and **Sponsors**: the messages, and who they are for.
 - **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, the pages and targeting its flights can be for, and the UTM tags its ads' links get. A placement says how often it was asked for an ad in the last 30 days, and how many were served and seen.
 - **Packages**: what a site offers sponsors: some placements for some days, on every page, some, or one the sponsor picks, at a price or on request.
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.
+- **Backup**: everything in one file, and how to make a new server from it. See [docs/backup.md](docs/backup.md).
 - **Claude**: how to let Claude run the ad server with you.
 
 [docs/implementation.md](docs/implementation.md) is the guide for the website's side: slots, targeting, the JavaScript API and its events.
@@ -83,11 +86,15 @@ A site can have a page for sponsors at `/<site>/sponsor`. It is off until you tu
 2. It waits under Requests. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.
 3. The sponsor keeps a private link that shows your answer and, once the ad runs, its results. It becomes the order's own link, which you can replace or turn off on the order's screen.
 
-Flight takes no payment and never writes to sponsors: write to them at the address they gave. A sponsor can't ask for days when the package's share of voice is already sold. A request holds no days until you book it. A request holds a person's email address until you delete it, so mention that in your privacy policy.
+A site can have terms that a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
 
-### Emails about new requests
+Flight takes no payment. An order can have a link to where you do, such as Stripe or PayPal, and its sponsor sees it until the order is paid. Flight never writes to sponsors: write to them at the address they gave. A sponsor can't ask for days when the package's share of voice is already sold. A request holds no days until you book it, and then for 14 days unless you choose otherwise.
 
-New requests always show on the Overview. To have them emailed to every administrator too:
+[docs/privacy.md](docs/privacy.md) says what the server keeps about sponsors and readers and for how long, with words for your privacy policy.
+
+### Emails to you
+
+The Overview always shows what needs you. To have the administrators emailed too, about a new request, an ad that should run and doesn't, a website that stopped asking for ads, and an order that ends soon:
 
 1. In Cloudflare, open Compute, Email Service, Email Sending, and choose **Onboard Domain**. The domain has to use Cloudflare's DNS. Look at the records before you agree: if the domain has no DMARC record, Cloudflare adds one that tells mail servers to reject any mail from it that isn't authenticated. Other services that send from that domain need to be authenticated first.
 2. In the Worker, open Settings, Build, Variables and secrets, and add `EMAIL_FROM` with an address on that domain, such as `ads@example.com`. It is a build variable, not a runtime one.
@@ -97,7 +104,7 @@ Sending to people outside your Cloudflare account needs the Workers Paid plan. A
 
 ## With Claude
 
-Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request, book, save, pause, delete, make a preview link, and read, replace or turn off an order's private links. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, except a picture that an ad uses. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
+Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request, see what is free, book, renew, record a payment, save, pause, delete, make a preview link, and read, replace or turn off an order's private links. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, except a picture that an ad uses. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
 
 ## Local development
 

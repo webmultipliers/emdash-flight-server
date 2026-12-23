@@ -36,7 +36,8 @@ async function screen(interaction) {
 	assert.notEqual(data.toast?.type, "error", data.toast?.message);
 	return data.blocks;
 }
-const list = (page) => screen({ type: "page_load", page }).then((blocks) => blocks.find((block) => block.type === "table").rows);
+// Orders has a table of what is owed before its list.
+const list = (page) => screen({ type: "page_load", page }).then((blocks) => blocks.findLast((block) => block.type === "table").rows);
 const submit = (action_id, values) => screen({ type: "form_submit", action_id, values });
 // Each sender has an address of its own, as readers do, so the rate limiter sees many.
 let sender = 0;

@@ -10,6 +10,7 @@
  * all count on the day the showing was decided.
  */
 
+import { FORGET } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { allows, type Site, type SiteRow, toSite } from "./sites.ts";
 import { dayIn } from "./time.ts";
@@ -154,6 +155,11 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 	await db
 		.prepare("DELETE FROM request_senders WHERE day < ?")
 		.bind(new Date(now * 1000).toISOString().slice(0, 10))
+		.run();
+	// Someone who was turned down isn't kept for good. One declined before 0.12.0 has only the day it was sent.
+	await db
+		.prepare("DELETE FROM sponsor_requests WHERE status = 'declined' AND MAX(answered, at) < ?")
+		.bind(now - FORGET * 86400)
 		.run();
 	// Keys from before 0.7.0. A day after the update there are none, and this reads nothing.
 	await db

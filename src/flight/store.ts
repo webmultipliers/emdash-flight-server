@@ -1,6 +1,6 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
-import { type Ad, DEFAULT_FORMATS, bannerSize, creativeProblems, FORMATS, IMAGE_KEY, isWebAddress, SIZE } from "./creative.ts";
+import { type Ad, DEFAULT_FORMATS, bannerSize, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isWebAddress, SIZE } from "./creative.ts";
 import { type Spent, spentBy, TIERS } from "./engine.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, isPageKey, parts, readPages, writePages } from "./pages.ts";
@@ -99,6 +99,10 @@ export interface SponsorRequest {
 	/** What the operator answered, for the sponsor to read. */
 	reply: string;
 	order_id: number | null;
+	/** What was asked for and agreed to, as JSON (requests.ts), or empty before 0.12.0. */
+	agreed: string;
+	/** When it was booked or declined, in seconds, or 0. */
+	answered: number;
 }
 
 export interface Sponsor {
@@ -133,6 +137,15 @@ export interface Order {
 	reference: string;
 	/** Its name in its links' UTM tags, or empty for its number. */
 	campaign: string;
+	/** The last day it holds its days as a draft, or empty for no end. */
+	held_until: string;
+	/** The order it renews or makes up for, or 0. */
+	follows: number;
+	/** Where its sponsor pays, or empty. */
+	pay_url: string;
+	/** What was recorded as paid and given back (billing.ts), in the currency's smallest unit. */
+	received: number;
+	refunded: number;
 }
 
 export interface Flight {
@@ -188,6 +201,10 @@ const counted = (
 	FROM flights f LEFT JOIN totals t ON t.flight_id = f.id ${which}
 	GROUP BY f.id ORDER BY f.id DESC LIMIT ${MOST}`;
 
+/** Orders with what was recorded for them. */
+const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) AS received,
+	(SELECT COALESCE(-SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount < 0) AS refunded FROM orders o ${which}`;
+
 /** Everything the screens show. */
 export async function load(db: D1Database): Promise<Records> {
 	await ready(db);
@@ -197,7 +214,7 @@ export async function load(db: D1Database): Promise<Records> {
 		db.prepare(`SELECT * FROM packages ORDER BY site_id, id LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM sponsors ORDER BY name LIMIT ${MOST}`),
 		db.prepare(`SELECT * FROM creatives ORDER BY id DESC LIMIT ${MOST}`),
-		db.prepare(`SELECT * FROM orders ORDER BY id DESC LIMIT ${MOST}`),
+		db.prepare(billed(`ORDER BY id DESC LIMIT ${MOST}`)),
 		db.prepare(counted()),
 		db.prepare(`SELECT * FROM sponsor_requests ORDER BY status = 'new' DESC, id DESC LIMIT ${MOST_REQUESTS}`),
 		db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
@@ -225,7 +242,7 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 	await ready(db);
 	const its = (column: string) => `(SELECT ${column} FROM flights WHERE order_id = ?1)`;
 	const [orders, flights, creatives, placements, sites] = await db.batch([
-		db.prepare("SELECT * FROM orders WHERE id = ?1").bind(id),
+		db.prepare(billed("WHERE id = ?1")).bind(id),
 		db.prepare(counted("WHERE f.order_id = ?1")).bind(id),
 		db.prepare(`SELECT * FROM creatives WHERE id IN ${its("creative_id")}`).bind(id),
 		db.prepare(`SELECT * FROM placements WHERE id IN ${its("placement_id")}`).bind(id),
@@ -347,6 +364,9 @@ function domain(value: string): string {
 export type Values = Record<string, unknown>;
 type Row = Record<string, string | number | null>;
 
+/** The longest terms a site can have, in characters. Every request keeps a copy. */
+const MOST_TERMS = 20000;
+
 const text = (values: Values, name: string): string => (typeof values[name] === "string" ? values[name].trim() : "");
 
 function term(values: Values): { starts: string; ends: string } {
@@ -355,6 +375,13 @@ function term(values: Values): { starts: string; ends: string } {
 	if (ends !== "" && !isDay(ends)) throw new Problem("The last day isn’t a date.");
 	if (ends !== "" && ends < starts) throw new Problem("The last day is before the first.");
 	return { starts, ends };
+}
+
+/** The last day a draft holds its days, or empty. */
+function holdEnd(values: Values): string {
+	const until = text(values, "held_until");
+	if (until !== "" && !isDay(until)) throw new Problem("The last day of the hold isn’t a date.");
+	return until;
 }
 
 function key(values: Values, what: string): string {
@@ -457,6 +484,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			throw new Problem(
 				`The UTM tag “${odd}” can’t be used. Write a name and a value, such as utm_source={site}. Only {site}, {placement} and {order} are filled in.`,
 			);
+		const terms = text(values, "terms").replace(/\r\n?/g, "\n");
+		if (terms.length > MOST_TERMS) throw new Problem(`The terms are over ${MOST_TERMS.toLocaleString("en-US")} characters.`);
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
 		return {
@@ -470,6 +499,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			selling: values.selling === true ? 1 : 0,
 			pitch: text(values, "pitch"),
 			utm: tags,
+			terms,
 		};
 	},
 	placements(values, all, old) {
@@ -569,6 +599,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!Object.hasOwn(PAYMENTS, payment)) throw new Problem("That payment state isn’t known.");
 		if (due !== "" && !isDay(due)) throw new Problem("The payment date isn’t a date.");
 		const { amount, currency } = price(values);
+		const until = holdEnd(values);
+		const pay = text(values, "pay_url");
+		if (pay !== "" && !isPayLink(pay)) throw new Problem("The payment link must be a full address that starts with https://.");
 		const reference = text(values, "reference");
 		if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as an invoice number, not a link.");
 		return {
@@ -583,6 +616,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			due,
 			reference,
 			campaign: text(values, "campaign"),
+			held_until: until,
+			pay_url: pay,
 		};
 	},
 	flights(values, all) {
@@ -641,6 +676,8 @@ const LABELS: Record<string, string> = {
 	about: "description",
 	utm: "UTM tags",
 	campaign: "campaign in its links",
+	held_until: "last day of its hold",
+	pay_url: "payment link",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -656,6 +693,7 @@ function difference(old: Row, row: Row): string {
 			.map((name) => {
 				// A site's list of pages is long, and only what can be chosen.
 				if (name === "pages" && "domains" in row) return "the list of pages";
+				if (name === "terms") return "the terms for sponsors";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
@@ -751,7 +789,7 @@ const USED: Record<Table, string> = {
 	packages: "SELECT 1 WHERE 0",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
 	creatives: "SELECT 1 FROM flights WHERE creative_id = ?1 UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1",
-	orders: "SELECT 1 FROM flights WHERE order_id = ?1",
+	orders: "SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1",
 	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
 };
 
@@ -769,6 +807,35 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 			table === "flights" ? "This flight has counts, so it can’t be deleted. Turn it off instead." : `This ${ONE[table]} is in use, so it can’t be deleted.`,
 		);
 	}
+}
+
+/**
+ * Remove what is personal about a sponsor: how to reach them, here, in their
+ * requests and in the change log. Their orders, ads and totals stay.
+ */
+export async function forget(db: D1Database, id: number, actor: Actor, now: number): Promise<void> {
+	await ready(db);
+	const sponsor = await db.prepare("SELECT * FROM sponsors WHERE id = ?").bind(id).first<Sponsor>();
+	if (!sponsor) throw new Problem("That sponsor is gone.");
+	// Theirs are the ones that were booked, and any others from the same address.
+	const theirs = `order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1) OR (email <> '' AND (lower(email) = lower(?2) OR
+		lower(email) IN (SELECT lower(email) FROM sponsor_requests WHERE email <> '' AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1))))`;
+	const { results } = await db.prepare(`SELECT id FROM sponsor_requests WHERE ${theirs}`).bind(id, sponsor.contact).all<{ id: number }>();
+	const ids = JSON.stringify(results.map((one) => one.id));
+	await db.batch([
+		db
+			.prepare(
+				`UPDATE sponsor_requests SET email = '', note = '', reply = '', agreed = CASE agreed WHEN '' THEN '' ELSE json_set(agreed, '$.email', '', '$.note', '') END
+				WHERE id IN (SELECT value FROM json_each(?))`,
+			)
+			.bind(ids),
+		// The log says what each field was before.
+		db.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%contact from%'").bind(id),
+		db.prepare("UPDATE sponsors SET contact = '' WHERE id = ?").bind(id),
+		db
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'sponsor', ?, 'Personal details removed')")
+			.bind(now, actor.name, actor.via, id),
+	]);
 }
 
 /** The newest order's ID, in the transaction that made it. */
@@ -806,6 +873,7 @@ export async function book(
 	if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
 	const { starts, ends } = term(values);
 	const { amount, currency } = price(values);
+	const until = holdEnd(values);
 	const [part, sold, count, aimed, tier] = [share(values), voice(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];
 	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
 	const placements = all.placements.filter((one) => ids.has(one.id));
@@ -826,8 +894,8 @@ export async function book(
 							.bind(sponsor, text(values, "sponsored") || sponsor, text(values, "desc"), text(values, "ctatext"), text(values, "url")),
 					]),
 			db
-				.prepare(`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?)`)
-				.bind(sponsor, text(values, "name"), kind, status, starts, ends, amount, currency),
+				.prepare(`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?)`)
+				.bind(sponsor, text(values, "name"), kind, status, starts, ends, amount, currency, until),
 			...placements.map(({ id }) =>
 				db
 					.prepare(

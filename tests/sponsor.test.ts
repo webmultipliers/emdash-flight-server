@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { purge } from "../src/flight/count.ts";
-import { bookRequest, DAILY, declineRequest, deleteRequest, WAITING } from "../src/flight/requests.ts";
+import { bookRequest, DAILY, declineRequest, declineSeveral, deleteRequest, WAITING } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
-import { load, remove, save, setPaused, type Values } from "../src/flight/store.ts";
+import { linksOf, orderAt, setLink } from "../src/flight/links.ts";
+import { forget, load, remove, save, setPaused, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { addDays } from "../src/flight/time.ts";
 import { ACTOR, add, NOW, setUp } from "./helpers.ts";
@@ -239,7 +240,49 @@ test("a name that is taken is never booked under without being chosen", async ()
 	const all = await load(db);
 	assert.equal(all.orders.find((one) => one.id === order)?.sponsor_id, sponsor);
 	assert.equal(all.sponsors.length, 1);
+	for (const [n, sponsored] of ["North\u200Bwind", "Northwind\u200E", "N\u00ADorthwind", "\uFF2Eorthwind", "Northwind\u3164"].entries()) {
+		await link({ sponsored, form: String(n).repeat(32) });
+		await assert.rejects(bookRequest(db, n + 2, null, "", ACTOR, NOW), /already is a sponsor/, JSON.stringify(sponsored));
+	}
 	assert.equal(all.creatives.find((one) => one.id === all.flights.find((flight) => flight.order_id === order)?.creative_id)?.sponsored, "northwind");
+});
+
+test("a private link's key is never the sender's to choose, and can always be turned off", async () => {
+	const { db, order, link, ask } = await selling();
+	const { results } = await linksOf(db, order);
+	const path = await link({ form: results as string });
+	assert.equal(path.includes(results as string), false);
+	const booked = await bookRequest(db, 1, null, "", ACTOR, NOW);
+	assert.ok(path.endsWith((await linksOf(db, booked)).order as string));
+	await setLink(db, booked, "order", false, ACTOR, NOW);
+	assert.equal((await ask(path)).status, 404);
+
+	// One from before 0.12.0 could have a key that is another link's.
+	await link({ form: "b".repeat(32) });
+	await db.prepare("UPDATE sponsor_requests SET key = ? WHERE id = 2").bind(results).run();
+	const other = await linksOf(db, await bookRequest(db, 2, (await load(db)).sponsors[1].id, "", ACTOR, NOW));
+	assert.ok(other.order && other.order !== results);
+	assert.equal((await ask(`/shop/sponsor/${results}`)).status, 404);
+});
+
+test("deleting a booked request turns its private page off at both addresses", async () => {
+	const { db, link } = await selling();
+	const key = (await link()).slice(-32);
+	const order = await bookRequest(db, 1, null, "", ACTOR, NOW);
+	await linksOf(db, order);
+	assert.equal(await orderAt(db, "order", key), order);
+	await deleteRequest(db, 1, ACTOR, NOW);
+	assert.equal(await orderAt(db, "order", key), null);
+	assert.notEqual((await setLink(db, order, "order", true, ACTOR, NOW)).order, key);
+});
+
+test("several requests are declined at once, and an answered one is left alone", async () => {
+	const { db, link } = await selling();
+	for (const form of ["1", "2", "3"]) await link({ form: form.repeat(32) });
+	await bookRequest(db, 2, null, "", ACTOR, NOW);
+	assert.match(JSON.stringify(screen({ view: "requests" }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW)), /Decline several/);
+	assert.equal(await declineSeveral(db, [1, 2, 3], ACTOR, NOW), 2);
+	assert.deepEqual((await load(db)).requests.map((one) => one.status).sort(), ["booked", "declined", "declined"]);
 });
 
 test("a request can be declined, booked after all, and deleted", async () => {
@@ -329,6 +372,26 @@ test("a sponsor is offered only days that are free, without a word on who has th
 	assert.match(await (await send({ form: FORM.replace("0", "4") })).text(), /This package is fully booked/);
 });
 
+test("days on hold are named without saying for whom, and come free by themselves", async () => {
+	const { db, order, flight, link, read, send } = await selling();
+	await add(db, "flights", { voice: 100 }, flight);
+	await add(db, "orders", { status: "draft", held_until: "2027-01-15" }, order);
+	const page = await read("/shop/sponsor");
+	assert.ok(page.includes("Other days are on hold until January 15, 2027, and may come free after that"), page);
+	assert.equal(page.includes("Northwind"), false);
+	assert.equal((await send()).status, 422);
+	const after = NOW + 30 * 86400;
+	assert.equal((await read("/shop/sponsor", after)).includes("on hold"), false);
+
+	// A booked request says so to its own sponsor, until the hold is over.
+	const theirs = await link({ starts: "2027-02-01" });
+	const [asked] = (await load(db)).requests;
+	const booked = await bookRequest(db, asked.id, null, "", ACTOR, NOW, "2027-01-20");
+	assert.equal((await load(db)).orders.find((one) => one.id === booked)?.held_until, "2027-01-20");
+	assert.ok((await read(theirs)).includes("On hold for you"));
+	assert.ok((await read(theirs, after)).includes("Hold ended"));
+});
+
 test("a sponsor picks one page of a package, and the booking is for that page", async () => {
 	const { db, site, flight, pack, send, link, read } = await selling();
 	await add(db, "sites", { pages: "topic:cooking Cooking\ntopic:travel Travel" }, site);
@@ -362,4 +425,57 @@ test("the operator is told when a request's days were booked since", async () =>
 	await add(db, "flights", { voice: 100 }, flight);
 	const said = await shown();
 	assert.ok(said.includes("Its days are no longer free") && said.includes("Northwind"));
+});
+
+test("a sponsor accepts the terms they were shown, and the summary never changes", async () => {
+	const { db, site, send, link, read } = await selling();
+	const plain = await link({ form: FORM.replace("0", "7") });
+	assert.ok((await read(`${plain}?summary`)).includes("sent this on"), "without terms there is a summary too");
+
+	await add(db, "sites", { terms: "Pay in 14 days.\n\nNo <b>refunds</b>." }, site);
+	const mark = /name="agree" value="([a-f0-9]{24})"/;
+	const shown = mark.exec(await read("/shop/sponsor"))![1];
+	assert.match(await (await send()).text(), /Accept the terms/);
+	await add(db, "sites", { terms: "Pay in 7 days." }, site);
+	const refused = await send({ agree: shown });
+	assert.equal(refused.status, 422);
+	const again = await refused.text();
+	assert.ok(again.includes("The terms changed since you opened this page") && again.includes("Pay in 7 days."));
+	const path = await link({ agree: mark.exec(again)![1] });
+	const before = await read(`${path}?summary`);
+	for (const said of ["Pay in 7 days.", "accepted the terms", "2027-01-10 17:00 UTC", "ada@contoso.example", "$300.00", "Not answered yet"])
+		assert.ok(before.includes(said), said);
+
+	const asked = (await load(db)).requests.find((one) => path.endsWith(one.key))!;
+	const order = await bookRequest(db, asked.id, null, "", ACTOR, NOW);
+	await add(db, "sites", { terms: "Something else.", name: "New name" }, site);
+	await add(db, "orders", { amount: "999", starts: "2027-02-01", ends: "2027-02-07" }, order);
+	const after = await read(`${path}?summary`);
+	assert.equal(after.replace("Answered by Shop on 2027-01-10 17:00 UTC", "Not answered yet"), before);
+});
+
+test("a declined request deletes itself, and a sponsor's details can be removed while the rest stays", async () => {
+	const { db, sqlite, link, read } = await selling();
+	const path = await link();
+	const [asked] = (await load(db)).requests;
+	await declineRequest(db, asked.id, "Sorry.", ACTOR, NOW);
+	await purge(db, NOW + 89 * 86400);
+	assert.equal((await load(db)).requests.length, 1);
+	await purge(db, NOW + 91 * 86400);
+	assert.equal((await load(db)).requests.length, 0);
+	assert.ok((await read(path)).includes("There is no request here"));
+
+	const theirs = await link({ note: "Call 555-0100" });
+	await link({ form: FORM.replace("0", "8"), email: "ADA@contoso.example", starts: "2027-02-12" });
+	const order = await bookRequest(db, (await load(db)).requests.find((one) => theirs.endsWith(one.key))!.id, null, "", ACTOR, NOW);
+	const sponsor = (await load(db)).orders.find((one) => one.id === order)!.sponsor_id;
+	await add(db, "sponsors", { contact: "ada@contoso.example, 555-0100" }, sponsor);
+	await add(db, "sponsors", { contact: "ada@contoso.example" }, sponsor);
+	await forget(db, sponsor, ACTOR, NOW);
+	const kept = ["sponsors", "sponsor_requests", "changes", "orders", "alerts"]
+		.map((table) => JSON.stringify(sqlite.prepare(`SELECT * FROM ${table}`).all()))
+		.join();
+	for (const personal of ["ada@contoso", "ADA@contoso", "555-0100"]) assert.equal(kept.includes(personal), false, personal);
+	assert.ok((await load(db)).orders.some((one) => one.id === order) && (await read(`${theirs}?summary`)).includes("Contoso"));
+	await assert.rejects(forget(db, 99, ACTOR, NOW), /gone/);
 });

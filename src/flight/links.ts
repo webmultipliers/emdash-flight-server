@@ -42,7 +42,7 @@ export async function linksOf(db: D1Database, order: number): Promise<Links> {
 			db.prepare("INSERT INTO order_links (order_id, kind, key) VALUES (?, 'results', ?) ON CONFLICT DO NOTHING").bind(order, newKey()),
 			db
 				.prepare(
-					"INSERT INTO order_links (order_id, kind, key) VALUES (?1, 'order', COALESCE((SELECT key FROM sponsor_requests WHERE order_id = ?1), ?2)) ON CONFLICT DO NOTHING",
+					"INSERT INTO order_links (order_id, kind, key) VALUES (?1, 'order', COALESCE((SELECT key FROM sponsor_requests WHERE order_id = ?1 AND key NOT IN (SELECT key FROM order_links WHERE key IS NOT NULL)), ?2)) ON CONFLICT DO NOTHING",
 				)
 				.bind(order, newKey()),
 		]);

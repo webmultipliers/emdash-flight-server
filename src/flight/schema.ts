@@ -247,6 +247,27 @@ export const MIGRATIONS: string[][] = [
 		// Whether sponsors see what a package's placements did in the last 30 days.
 		"ALTER TABLE packages ADD COLUMN history INTEGER NOT NULL DEFAULT 0",
 	],
+	// The last day a draft order holds its days. Empty holds them until it is decided, as every draft did.
+	["ALTER TABLE orders ADD COLUMN held_until TEXT NOT NULL DEFAULT ''"],
+	[
+		// The order this one renews or makes up for, or 0, and where its sponsor pays.
+		"ALTER TABLE orders ADD COLUMN follows INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN pay_url TEXT NOT NULL DEFAULT ''",
+		// Money that came in for an order, or went back when the amount is below 0, in its currency's smallest unit.
+		"CREATE TABLE IF NOT EXISTS payments (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, day TEXT NOT NULL, amount INTEGER NOT NULL, reference TEXT NOT NULL DEFAULT '')",
+		"CREATE INDEX IF NOT EXISTS payments_order ON payments (order_id)",
+	],
+	// What the administrators were emailed about and is still so (watch.ts).
+	["CREATE TABLE IF NOT EXISTS watched (key TEXT PRIMARY KEY, subject TEXT NOT NULL) WITHOUT ROWID"],
+	[
+		// The terms a site's sponsors accept. A request keeps what was agreed, as JSON in the words it was read in, and when it was answered.
+		"ALTER TABLE sites ADD COLUMN terms TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN agreed TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN answered INTEGER NOT NULL DEFAULT 0",
+		// Which form it was sent with, so one sent twice is kept once. Its key is made here, because the sender can choose what a form holds.
+		"ALTER TABLE sponsor_requests ADD COLUMN form TEXT NOT NULL DEFAULT ''",
+		"CREATE UNIQUE INDEX IF NOT EXISTS sponsor_requests_form ON sponsor_requests (form) WHERE form <> ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

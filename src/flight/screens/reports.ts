@@ -85,17 +85,22 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 			grouped(rows, (row) => ({ day: row.day })).sort((a, b) => String(b.day).localeCompare(String(a.day))),
 			"Nothing was counted on these days.",
 		),
-		{ type: "section", text: "Money: orders that run on these days, each at its full amount. Only you see this." },
+		{ type: "section", text: "Money: orders that run on these days. Only you see this." },
 		table(
 			[
 				{ key: "kind", label: "Kind" },
 				{ key: "orders", label: "Orders", format: "number" },
-				{ key: "amount", label: "Amount" },
+				{ key: "part", label: "Part for these days" },
+				{ key: "amount", label: "Their full amounts" },
 				{ key: "paid", label: "Paid so far" },
 			],
 			worth(all.orders, shown),
 			"No orders with an amount.",
 		),
+		{
+			type: "context",
+			text: "The part for these days spreads each price evenly over its order’s days, so months add up. An order without a last day has no part.",
+		},
 		{
 			type: "context",
 			text: `${NOTE} ${leftOut(shown.refused)}${shown.more ? " There was more than one report holds: choose fewer days." : ""}`,

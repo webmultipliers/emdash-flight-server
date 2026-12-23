@@ -39,12 +39,14 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
 | `src/flight/creative.ts`      | The formats (text ad, image ad, banner), their limits, and what is wrong with a message                 |
 | `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
+| `src/flight/countries.ts`     | Countries, as they are typed and as Cloudflare says them. Pure                                  |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
 | `src/flight/inspect.ts`       | Test a request: why each flight wins or loses, by the rules a real one runs                     |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
 | `src/flight/bots.ts`          | Which bots say what they are, so they aren't counted. Pure                                      |
 | `src/flight/links.ts`         | An order's two private links: results only, and where the booking stands                        |
 | `src/flight/utm.ts`           | The UTM tags a link gets, and what they are filled in with. Pure                                |
+| `src/flight/key.ts`           | The key those are signed with, and replacing it                                                 |
 | `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
 | `src/flight/sites.ts`         | A site as it is read from its row, and whether a page's domain is one of its own                |
 | `src/flight/time.ts`          | Days and clocks in a site's time zone                                                           |
@@ -81,7 +83,9 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/updates.ts`       | Which version this is, and the daily look for a newer one                                       |
 | `scripts/update.mjs`          | Merges a newer version into a copy, as a branch or a pull request, or by itself (`docs/updating.md`) |
 | `updates.json`                | Whether a copy installs updates by itself. Off here, and always                                 |
-| `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, served as it is                           |
+| `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, sent without its comments and spaces      |
+| `scripts/smaller.mjs`         | Takes those out when the server is built. The tests run what it makes                           |
+| `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |
 
 A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
 
@@ -143,6 +147,9 @@ Rules that break things:
 - A sponsor's contacts are lines of text (`contactsOf()`). The change log says that they or the notes changed, never what they say.
 - `watch.ts` emails once when something starts and once when it is put right, never each hour.
 - A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
+- Sign with `keyOf()` and check with `prove()` or `ours()` (`key.ts`), never with a key kept somewhere else: each started Worker holds a copy, and the key can be replaced at any time.
+- A reader's country comes from Cloudflare with each request (`countryIn()` in `router.ts`). It is used to choose an ad, and is never stored, logged or sent back. A flight for some countries doesn't show where the country isn't known.
+- Don't turn on Cloudflare's cache in front of the Worker (`cache` in its settings): it keeps pages that don't forbid it, and the admin's don't all say so. A started Worker keeps a site's script for a minute instead (`serveScript()`).
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. One of a flight's later ads costs a fifth. `README.md` (What it costs) promises what that adds up to: change it with them, and say in the pull request what a change adds.
 - A link to choose a spot only proposes one, and the page shows no ads while it is open, so nothing is counted. Approving goes through `save()`, for exactly the spot the administrator saw.

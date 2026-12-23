@@ -2,6 +2,17 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.22.0
+
+- **Aim an ad at countries.** On a flight, under its pages and devices, write the countries it is for. **Test a request** can try one, and booking warnings and free days take them into account. Cloudflare says which country a request comes from. The server uses it to choose the ad and never keeps it. [docs/privacy.md](docs/privacy.md) has new words for your privacy policy.
+- **Set the daily limit yourself.** The most an ad counts in one placement in a day, to stop a flood, is on each site’s screen. It is 20,000 until you change it, as before.
+- **Replace the key that signs your ads**, under Backup, if someone else may have seen your database. Ads on pages that are open still count, unless you choose to drop the old key at once.
+- **A smaller script**: 5 KB for a reader to load instead of 10. A busy site’s readers also wait less for it.
+- **Offices and mobile networks no longer share one limit.** Each browser can ask 300 times a minute, and one network 3,000 times. It was 300 for a whole network.
+- The README says how busy a website the server kept up with in a test.
+- An ad costs what it did.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
 ## 0.21.0
 
 - **Get the ad for your newsletter, ready to paste.** Open a sponsor in an issue and copy their ad as HTML that mail programs can show, or as plain words.

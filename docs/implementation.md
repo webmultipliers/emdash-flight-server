@@ -174,6 +174,8 @@ POST /v1/decide
 | `placements[].token` | When asking again about a slot that shows an ad: that ad's token |
 | `shown` | The tokens of ads in the page's other slots, so the same creative isn't chosen twice while there is another |
 
+The reader's country isn't sent: the server knows it from where the request comes from. So ask from the reader's browser. A request from your own server gets ads for the country that is in.
+
 The answer lists the placements in the order asked:
 
 ```json

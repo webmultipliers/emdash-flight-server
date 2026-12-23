@@ -87,7 +87,7 @@ export interface Details {
 	report?: Report;
 	/** On the screen that tests a request. Null when there is no placement to test. */
 	tested?: Tested | null;
-	/** On the Requests and Emails screens: whether emails can be sent, and why the latest to the administrators wasn't. */
+	/** On the Requests and Emails screens, and on an administrator’s Overview: whether emails can be sent, and why the latest to the administrators wasn't. */
 	emails?: { on: boolean; error: string };
 	/** The creative's preview token, while its link works. */
 	preview?: string;
@@ -121,7 +121,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
 	if (view === "overview") {
-		const [heading, ...rest] = overview(all, stood, today, now, server, details.guide ?? { asked: 0, filled: 0 }, given, details.lately);
+		const [heading, ...rest] = overview(all, stood, today, now, server, details.guide ?? { asked: 0, filled: 0 }, given, details.lately, details.emails);
 		return [heading, ...(details.newer ? update(details.newer) : updated(details.ran ?? [], now)), ...rest];
 	}
 	if (view === "availability") return availability(all, now);

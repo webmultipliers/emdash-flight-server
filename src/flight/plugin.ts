@@ -85,6 +85,10 @@ const typedText = (values: Values): Record<string, string> =>
 const typedBack = (values: Values): Record<string, string> =>
 	Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "boolean" ? String(Number(value)) : String(value ?? "")]));
 
+/** The same for one of the smaller forms on a record's screen, which reads it with `typed()`: the record's own form has fields of the same names. */
+const typedIn = (action: string, values: Values): Record<string, string> =>
+	Object.fromEntries(Object.entries(typedBack(values)).map(([name, value]) => [`${action}.${name}`, value]));
+
 /** A flight's ads as its form says: the turns of each, and one more. */
 function readTurns(flight: Flight, values: Values): Values {
 	const added = Number(values.add) || 0;
@@ -370,7 +374,9 @@ async function look(db: D1Database, all: Records, page: string | undefined, serv
 /** Where to stay when something couldn't be done: the form or the record it was about. */
 function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
-		const [verb, view, id] = interaction.action_id.split(":");
+		const [verb, view, id, on] = interaction.action_id.split(":");
+		if (verb === "payment" || verb === "renew") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "change") return { view: "creatives", id: Number(on), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
@@ -382,12 +388,16 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "plan") return { view: "newsletters", id: Number(id) };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
-	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
+	if (interaction.type === "block_action" && ["delete", "archive", "bring-back"].includes(interaction.action_id)) return toPlace(interaction.value);
 	if (interaction.type === "block_action" && interaction.action_id === "pick-use")
 		return { view: "placements", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id === "change-use")
 		return { view: "creatives", id: Number((interaction.value as { id: number }).id) };
-	if (interaction.type === "block_action" && interaction.action_id.startsWith("link-"))
+	if (interaction.type === "block_action" && interaction.action_id === "preview-off") return { view: "creatives", id: Number(interaction.value) };
+	if (interaction.type === "block_action" && interaction.action_id === "pick-drop") return { view: "placements", id: Number(interaction.value) };
+	if (interaction.type === "block_action" && interaction.action_id === "forget") return { view: "sponsors", id: Number(interaction.value) };
+	if (interaction.type === "block_action" && interaction.action_id === "letter-skip") return { view: "letters", id: Number(interaction.value) };
+	if (interaction.type === "block_action" && (interaction.action_id.startsWith("link-") || interaction.action_id === "payment-off"))
 		return { view: "orders", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("import-")) return { view: "backup" };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("connect-")) return { view: "connections" };
@@ -491,7 +501,10 @@ export function createPlugin() {
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today), sites) : undefined;
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
-					const emails = view === "requests" || view === "letters" ? { on: ctx.email !== undefined, error: await alertError(db) } : undefined;
+					const emails =
+						view === "requests" || view === "letters" || (view === "overview" && !person.job)
+							? { on: ctx.email !== undefined, error: await alertError(db) }
+							: undefined;
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const said = one?.view === "creatives" ? await answersOn(db, one.id) : undefined;
 					const newer = view === "overview" && !person.job ? await newerVersion(db) : undefined;

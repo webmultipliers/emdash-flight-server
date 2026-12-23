@@ -557,11 +557,11 @@ export const TOOLS: Record<string, Tool> = {
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
 			const all = await load(db, { now, during: asked });
-			const { rows, more, refused, path, links } = await report(db, asked);
+			const { rows, total, more, refused, path, links } = await report(db, asked);
 			return {
 				note: UNTRUSTED,
 				...asked,
-				total: sum(rows),
+				total,
 				rows: rows.slice(0, 500),
 				more: more || rows.length > 500,
 				...(asked.sponsor === 0 && { placements: path }),

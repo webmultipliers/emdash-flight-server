@@ -54,6 +54,21 @@ test("a site's script holds its placements and nothing about sponsors", async ()
 	assert.equal(((await ask("/nobody/flight.js")) as Response).status, 404);
 });
 
+test("a question that never ends is read only as far as one may be", async () => {
+	const { ask } = await server();
+	let sent = 0;
+	const endless = new ReadableStream<Uint8Array>({
+		pull: (controller) => {
+			sent += 1000;
+			controller.enqueue(new Uint8Array(1000).fill(32));
+		},
+	});
+	const init = { method: "POST", headers: { Origin: "https://shop.example" }, body: endless, duplex: "half" } as RequestInit;
+	const answer = (await ask("/v1/decide", init)) as Response;
+	assert.deepEqual(await answer.json(), { ok: false });
+	assert.ok(sent < 30000, `${sent} bytes were read`);
+});
+
 test("only a site's own pages are answered, and nothing is cached", async () => {
 	const { post } = await server();
 	const question = { v: 1, site: "shop", placements: [{ id: "top" }] };

@@ -43,6 +43,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
 | `src/flight/inspect.ts`       | Test a request: why each flight wins or loses, by the rules a real one runs                     |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
+| `src/flight/body.ts`          | Reads what a stranger sent, and stops where it is too long                                      |
 | `src/flight/bots.ts`          | Which bots say what they are, so they aren't counted. Pure                                      |
 | `src/flight/links.ts`         | An order's two private links: results only, and where the booking stands                        |
 | `src/flight/utm.ts`           | The UTM tags a link gets, and what they are filled in with. Pure                                |
@@ -80,6 +81,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private pages of one request or order |
 | `src/flight/check.ts`         | Looks at one page of a website for its script and slots, for the guide to a first ad (`screens/guide.ts`) |
+| `src/flight/bare.ts`          | Takes out what a camera wrote in a picture, such as where it was taken. Pure                     |
 | `src/flight/pictures.ts`      | The pictures sponsors send: reading one, keeping it private, and its way to the media library   |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
 | `src/flight/alerts.ts`        | Emails to the administrators: added with what they are about, sent by the trigger                |
@@ -104,6 +106,7 @@ Rules that break things:
 - A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
 - A flight's first ad is its `creative_id` and the others are in `more` (`ads.ts`): ask `adsOf()` or `holds()`, never `creative_id` alone. The traffic is split between flights first, then `adOf()` draws one of the winner's ads, so more ads never get a sponsor more.
 - `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
+- A form that can't be saved stays filled in: `same()` (`plugin.ts`) says where, and a smaller form on a record's screen reads what was typed with `typed()` (`screens/shared.ts`), because the record's own form can have a field of the same name.
 - A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
 - Nothing reads all records. `load()` takes what is wanted (`Want`, `wantOf()` in `load.ts`), and a screen that needs more asks for it there, or it silently misses records. `tests/scale.test.ts` compares screens with ones that read everything, and opens them with 10,000 of each. A list of records is drawn from `onPage()`, never from everything that was read: the others are only there because something names them.
 - Whoever can sign in reaches the admin's route, and `staff.ts` decides what they get. An action or a screen that isn't named there takes an administrator. A new one that others need goes in `TAKES` (and `read()`, which says whose record it changes), and in the tests in `tests/staff.test.ts`, which try every action against another site.
@@ -131,6 +134,7 @@ Rules that break things:
 - Strangers write requests. One stays out of the sponsors, creatives and orders until the operator books it, always as a draft, and never under an existing sponsor unless the operator chose them (`nameKey()` compares names). A private link's key is made by the server, never taken from a form. The sponsor pages escape everything as it is written (`esc()`), and work without JavaScript.
 - A private page's address is its only key. The page shows one request and its own order (`loadOrder()`), never a problem, tier, share or another sponsor. The results page can be passed on, so it holds no price and no way to change anything, or to reach the order's page.
 - A picture a stranger sent is private until its request is booked. Its key in `MEDIA` starts with `requests/`, which `IMAGE_KEY` never matches, and is told to nobody: no page, tool or email holds it, because EmDash serves any key someone knows. What it is follows from its bytes (`readPicture()`), never from what the sender says. `tidyPictures()` deletes every one no request names, so nothing else has to.
+- What a camera wrote in a sponsor's picture is taken out as it is kept (`bare()`), but for its colors and which way up it is. A new kind of picture needs its own part there.
 - UTM tags are public. They never hold an order's name, which is for the operator's own lists: only its campaign or number.
 - What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
 - A site's page is off until `selling` is on.

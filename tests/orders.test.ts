@@ -9,7 +9,7 @@ import { money } from "../src/flight/report.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
-import { remove, setPaused } from "../src/flight/store.ts";
+import { remove, save, setPaused } from "../src/flight/store.ts";
 import { everything, ACTOR, add, NOW, setUp } from "./helpers.ts";
 
 const TODAY = "2027-01-10";
@@ -86,6 +86,17 @@ test("an order is late by itself, and part payments and refunds are kept", async
 	const another = await add(db, "orders", { sponsor_id: "1", kind: "paid", status: "authorized", payment: "", starts: "2027-01-01", ends: "", amount: "5" });
 	await recordPayment(db, another, { amount: "5", day: TODAY }, ACTOR, NOW);
 	await assert.rejects(remove(db, "orders", another, ACTOR, NOW), /in use/);
+});
+
+test("an order with payments keeps its currency", async () => {
+	const { db, order, orderValues } = await setUp();
+	await recordPayment(db, order, { amount: "250.50", day: TODAY }, ACTOR, NOW);
+	await assert.rejects(save(db, "orders", order, { ...orderValues, currency: "JPY", amount: "900" }, ACTOR, NOW), /in USD were recorded/);
+	await save(db, "orders", order, { ...orderValues, amount: "900" }, ACTOR, NOW);
+	const [one] = await payments(db, order);
+	await dropPayment(db, order, one.id, ACTOR, NOW);
+	await save(db, "orders", order, { ...orderValues, currency: "JPY", amount: "900" }, ACTOR, NOW);
+	assert.equal((await everything(db)).orders[0].currency, "JPY");
 });
 
 test("the orders that are owed have a list, the late ones first", async () => {

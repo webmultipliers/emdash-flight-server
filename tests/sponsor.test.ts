@@ -518,6 +518,20 @@ test("a declined request deletes itself, and a sponsor's details can be removed 
 	await assert.rejects(forget(db, 99, ACTOR, NOW), /gone/);
 });
 
+test("removing one sponsor's details leaves a request that was booked for another from the same address", async () => {
+	const { db, link } = await selling();
+	const asked = async (sponsored: string, starts: string) => {
+		const path = await link({ form: FORM.replace("0", starts.at(-1) as string), sponsored, starts, email: "desk@agency.example", note: `For ${sponsored}` });
+		return (await everything(db)).requests.find((one) => path.endsWith(one.key))!.id;
+	};
+	const [one, two, waiting] = [await asked("Contoso", "2027-01-12"), await asked("Fabrikam", "2027-02-13"), await asked("Tailspin", "2027-03-14")];
+	const order = await bookRequest(db, one, null, "", ACTOR, NOW);
+	await bookRequest(db, two, null, "", ACTOR, NOW);
+	await forget(db, (await everything(db)).orders.find((each) => each.id === order)!.sponsor_id, ACTOR, NOW);
+	const emails = new Map((await everything(db)).requests.map((each) => [each.id, each.email]));
+	assert.deepEqual([emails.get(one), emails.get(two), emails.get(waiting)], ["", "desk@agency.example", ""]);
+});
+
 test("a sponsor has several contacts, and what they asked for is found by any of them", async () => {
 	const { db, sponsor, link } = await selling();
 	assert.deepEqual(contactsOf("ada@contoso.example Ada, marketing\n\nBo <bo@contoso.example>, billing\n555-0100"), [

@@ -4,6 +4,7 @@
  * books it. Then it goes to EmDash's media library like any other.
  */
 
+import { bare } from "./bare.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
 import { newKey } from "./links.ts";
 import { ready } from "./schema.ts";
@@ -72,12 +73,13 @@ export function readPicture(data: Uint8Array): Picture | null {
 	}
 }
 
-/** Keep a picture, and return the name it has. Its end is the picture's own, so the same one sent twice can be told. */
+/** Keep a picture, without what its camera wrote beside it, and return the name it has. Its end is the picture's own, so the same one sent twice can be told. */
 export async function keepPicture(bucket: R2Bucket, picture: Picture): Promise<string> {
-	const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", picture.data as Uint8Array<ArrayBuffer>));
+	const data = bare(picture.data, picture.type);
+	const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data as Uint8Array<ArrayBuffer>));
 	const mark = Array.from(hash.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
 	const key = `${ASKED}${newKey()}-${mark}.${picture.type}`;
-	await bucket.put(key, picture.data, { httpMetadata: { contentType: IMAGE_TYPES[picture.type] } });
+	await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[picture.type] } });
 	return key;
 }
 
@@ -145,7 +147,9 @@ export async function toLibrary(
 	const type = ASKED_KEY.exec(img)?.[2] as Picture["type"] | undefined;
 	const file = type ? await shelf.bucket.get(img) : null;
 	if (!type || !file) return null;
-	return addToLibrary(shelf, { data: await file.arrayBuffer(), type, width, height }, { name: `request-${id}`, alt }, now);
+	// One that was sent before 0.26.2 still has all that came with it.
+	const data = bare(new Uint8Array(await file.arrayBuffer()), type);
+	return addToLibrary(shelf, { data, type, width, height }, { name: `request-${id}`, alt }, now);
 }
 
 /** Take back a picture that was put in the library for a booking that wasn't made. */

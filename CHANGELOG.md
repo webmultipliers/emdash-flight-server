@@ -2,6 +2,20 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.26.2
+
+- **Pictures sponsors send lose what their camera wrote in them**, such as where and when a photo was taken. The picture itself stays as it was. That holds for one that waits now too, when you book its request. One that is in your media library already keeps it.
+- The Overview says when emails to you are off or don't arrive, because then nobody is told that an ad stopped.
+- Preview links work after you replace the key behind your counts. The ones you sent before stop after about a day, and the Backup screen says so.
+- A payment or a renewal that can't be saved stays on its order's screen, with what you typed.
+- A website that has a sponsored post or a podcast episode can't be deleted any more. Before, the post was left without a website.
+- An order's currency can't change once a payment was recorded. Before, 250.50 dollars could turn into 25,050 yen.
+- Removing one sponsor's personal details leaves a request alone that was booked for another sponsor from the same email address, such as an agency's.
+- A report's total counts every row, also when there are more than it can show.
+- A page that is left open for more than a day gets a new ad. What readers did with the old one wasn't counted any more.
+- A request to the server that is too long is no longer read to its end, and the hourly look at the emails to sponsors reads only what it needs.
+- An ad costs what it did.
+
 ## 0.26.1
 
 - Claude can add a flight without giving its weight. It was refused before, although the weight is optional. It is 1, as on the Flights screen.

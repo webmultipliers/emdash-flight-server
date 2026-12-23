@@ -25,6 +25,7 @@ import { waitUntil } from "cloudflare:workers";
 
 import script from "./client/flight.js?raw";
 import picker from "./client/pick.js?raw";
+import { readBody } from "./body.ts";
 import { isBot } from "./bots.ts";
 import { count } from "./count.ts";
 import { follow, TRAP } from "./clicks.ts";
@@ -51,7 +52,7 @@ export interface FlightEnv {
 	MEDIA: R2Bucket;
 }
 
-/** The longest body either address reads, in characters. */
+/** The longest body either address reads, in bytes. */
 const MOST_BODY = 20000;
 
 /** Answer one of Flight's addresses, or return null for anything else. */
@@ -99,7 +100,7 @@ async function answer(request: Request, env: FlightEnv, handler: Handler): Promi
 	};
 	let response: Response;
 	try {
-		response = await handler(request, env, await readBody(request));
+		response = await handler(request, env, await readQuestion(request));
 	} catch (error) {
 		console.error("[flight]", error);
 		response = refused();
@@ -170,11 +171,11 @@ async function onPick(request: Request, env: FlightEnv, body: unknown): Promise<
 const clock = () => Math.floor(Date.now() / 1000);
 
 /** A JSON body sent as text/plain, or null. */
-async function readBody(request: Request): Promise<unknown> {
+async function readQuestion(request: Request): Promise<unknown> {
 	if (Number(request.headers.get("Content-Length") ?? 0) > MOST_BODY) return null;
 	try {
-		const text = await request.text();
-		return text.length > MOST_BODY ? null : JSON.parse(text);
+		const body = await readBody(request, MOST_BODY);
+		return body && JSON.parse(new TextDecoder().decode(body));
 	} catch {
 		return null;
 	}

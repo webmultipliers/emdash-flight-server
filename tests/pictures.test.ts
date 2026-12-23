@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { bare } from "../src/flight/bare.ts";
 import { backup, restore } from "../src/flight/backup.ts";
 import { ASKED_KEY, MOST_PICTURE, readPicture, samePicture, tidyPictures } from "../src/flight/pictures.ts";
 import { bookRequest, declineRequest, deleteRequest, kindsOf, WAITING } from "../src/flight/requests.ts";
@@ -91,6 +92,56 @@ test("a file is what its own bytes say", () => {
 	const not = [bytes(), bytes("<svg xmlns='http://www.w3.org/2000/svg'></svg>"), bytes("<!doctype html><script>"), png().slice(0, 20), png(0, 10)];
 	for (const one of [...not, bytes(0xff, 0xd8, 0xff), bytes(0xff, 0xd8, ...Array<number>(50).fill(0xff)), bytes("GIF89a")])
 		assert.equal(readPicture(one), null);
+});
+
+test("what a camera wrote in a picture is taken out, and the picture stays as it was", () => {
+	const text = (words: string) => [...words].map((one) => one.charCodeAt(0));
+	/** A part of a JPEG, with its length. */
+	const part = (marker: number, ...some: number[]) => [0xff, marker, (some.length + 2) >> 8, (some.length + 2) & 255, ...some];
+	const secret = text("51.5 N, SECRET");
+	const exif = (way: number) =>
+		part(
+			0xe1,
+			...text("Exif\0\0II*\0"),
+			8,
+			0,
+			0,
+			0,
+			2,
+			0,
+			...[0x0f, 1, 2, 0, 14, 0, 0, 0, 38, 0, 0, 0],
+			...[0x12, 1, 3, 0, 1, 0, 0, 0, way, 0, 0, 0],
+			...secret,
+		);
+	const colors = [...part(0xe2, ...text("ICC_PROFILE\0"), 1, 1, 9), ...part(0xee, ...text("Adobe"), 0)];
+	const drawn = [...part(0xc0, 8, 0, 250, 1, 0x2c), ...part(0xda, 1), 5, 0xff, 0, 6, 0xff, 0xd0, 7, ...part(0xda, 2), 8, 0xff, 0xd9];
+	const jpg = (...before: number[]) => Uint8Array.from([0xff, 0xd8, ...before, ...drawn]);
+	const seen = bare(Uint8Array.from([...jpg(...exif(6), ...part(0xe2, ...text("MPF\0"), ...secret), ...colors, ...part(0xfe, ...secret)), ...secret]), "jpg");
+	assert.equal(new TextDecoder("latin1").decode(seen).includes("SECRET"), false);
+	const way = seen.length - jpg(...colors).length;
+	assert.deepEqual([way, seen[2 + way - 7]], [36, 6], "only which way up it is stays");
+	assert.deepEqual(seen.slice(2 + way), jpg(...colors).slice(2));
+	assert.deepEqual(bare(jpg(...exif(1)), "jpg"), jpg());
+
+	const chunk = (kind: string, ...some: number[]) => [0, 0, 0, some.length, ...text(kind), ...some, 1, 2, 3, 4];
+	const image = (...some: number[]) => Uint8Array.from([...png().slice(0, 8), ...chunk("IHDR", 1, 2), ...some, ...chunk("IDAT", 9), ...chunk("IEND")]);
+	assert.deepEqual(
+		bare(Uint8Array.from([...image(...chunk("eXIf", ...secret), ...chunk("tEXt", ...secret), ...chunk("iCCP", 5)), ...secret]), "png"),
+		image(...chunk("iCCP", 5)),
+	);
+
+	const piece = (kind: string, ...some: number[]) => [...text(kind), some.length, 0, 0, 0, ...some, ...(some.length % 2 ? [0] : [])];
+	const webp = (...some: number[]) => Uint8Array.from([...text("RIFF"), some.length + 4, 0, 0, 0, ...text("WEBP"), ...some]);
+	const start = (flags: number) => piece("VP8X", flags, 0, 0, 0, 0x2b, 1, 0, 249, 0, 0);
+	const picture = piece("VP8 ", 1, 2, 3);
+	assert.deepEqual(
+		bare(webp(...start(0x2c), ...picture, ...piece("EXIF", ...secret, 1), ...piece("XMP ", ...secret)), "webp"),
+		webp(...start(0x20), ...picture),
+	);
+
+	// One that is cut short or odd is still a file, and nothing breaks.
+	for (const type of ["jpg", "png", "webp", "gif"] as const)
+		for (const size of [13, 20, 30, 45]) assert.ok(bare(jpg(...exif(6)).slice(0, size), type) instanceof Uint8Array);
 });
 
 test("a sponsor sends the kinds of ad that all of a package's placements take", async () => {

@@ -11,6 +11,7 @@
 import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
 import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
 import { holds } from "./ads.ts";
+import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
@@ -102,30 +103,6 @@ export async function sponsorPage(
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
 	}
-}
-
-/** What was sent, or null when it is too long. It stops reading there, whatever length was claimed. */
-async function readBody(request: Request, most: number): Promise<Uint8Array<ArrayBuffer> | null> {
-	const reader = request.body?.getReader();
-	const read: Uint8Array[] = [];
-	let size = 0;
-	while (reader) {
-		const { done, value } = await reader.read();
-		if (done) break;
-		size += value.byteLength;
-		if (size > most) {
-			await reader.cancel();
-			return null;
-		}
-		read.push(value);
-	}
-	const all = new Uint8Array(size);
-	let at = 0;
-	for (const one of read) {
-		all.set(one, at);
-		at += one.byteLength;
-	}
-	return all;
 }
 
 /** Whether one of these pages sent it. A form on another website can't send its readers' answers here. */

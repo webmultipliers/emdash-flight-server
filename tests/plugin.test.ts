@@ -89,6 +89,55 @@ test("a form that can't be saved stays filled in", async () => {
 	assert.deepEqual([added.toast?.message, heading(added)], ["Added.", "Contoso"]);
 });
 
+test("a payment, a renewal or an answer that can't be kept stays on its record, filled in", async () => {
+	const { submit, press, db, sqlite, order, creative } = await admin();
+	/** A form's fields, wherever on the screen it is, and whether what it is folded into is open. */
+	const inside = (answer: Answer, action: string) => {
+		type Any = {
+			type: string;
+			default_open?: boolean;
+			blocks?: Any[];
+			submit?: { action_id: string };
+			fields?: { action_id: string; initial_value?: unknown }[];
+		};
+		for (const box of answer.blocks as Any[]) {
+			const found = box.blocks?.find((one) => one.submit?.action_id === action);
+			if (found) return { open: box.default_open, ...Object.fromEntries((found.fields ?? []).map((one) => [one.action_id, one.initial_value])) };
+		}
+		assert.fail(`No form for ${action}`);
+	};
+	const name = heading(await press("go:orders", { view: "orders", id: order }));
+
+	const payment = `payment:orders:${order}`;
+	const typed = { amount: "a lot", day: "2027-01-09", reference: "r-7", back: true };
+	const unpaid = await submit(payment, typed);
+	assert.deepEqual([unpaid.toast?.type, heading(unpaid), inside(unpaid, payment)], ["error", name, { open: true, ...typed }]);
+	// The order's own form has a reference too, and keeps its own.
+	assert.equal(form(unpaid, "orders")?.fields?.find((one) => one.action_id === "reference")?.initial_value, "");
+	assert.equal((await submit(payment, { ...typed, amount: "5", back: false })).toast?.message, "Recorded.");
+
+	const renewal = `renew:orders:${order}`;
+	const dates = { starts: "soon", held_until: "2027-02-01", free: true };
+	const kept = await submit(renewal, dates);
+	assert.deepEqual([kept.toast?.type, heading(kept), inside(kept, renewal)], ["error", name, { open: true, ...dates }]);
+	assert.equal((await everything(db)).orders.length, 1);
+
+	sqlite.exec(`INSERT INTO ad_answers (order_id, creative_id, at, ad, status) VALUES (${order}, ${creative}, 1, '{"desc":"Other words"}', 'new')`);
+	const change = `change:leave:1:${creative}`;
+	const reply = "x".repeat(5000);
+	const long = await submit(change, { reply });
+	assert.deepEqual([long.toast?.type, heading(long), inside(long, change)], ["error", "Managed hosting.", { open: true, reply }]);
+});
+
+test("what can't be done leaves you on the record it was about", async () => {
+	const { press, order } = await admin();
+	const name = heading(await press("go:orders", { view: "orders", id: order }));
+	const running = await press("archive", { view: "orders", id: order });
+	assert.deepEqual([running.toast?.type, heading(running)], ["error", name]);
+	const gone = await press("payment-off", { id: order, payment: 99 });
+	assert.equal(heading(gone), name);
+});
+
 test("a form that names no kind of record saves nothing", async () => {
 	const { submit } = await admin();
 	for (const action of ["save:constructor:new", "save:changes:1", "other"]) {
@@ -117,6 +166,17 @@ test("a preview link is made only for a page on one of the sites, and can be tur
 	assert.match(JSON.stringify(made.blocks), /https:\/\/shop\.example\/about#flight-preview=/);
 	await press("preview-off", creative);
 	assert.equal((await everything(db)).creatives[0].preview_ends, 0);
+});
+
+test("the Overview says when emails to the administrators are off or don't arrive", async () => {
+	const { visit, sqlite } = await admin();
+	const says = async () => JSON.stringify((await visit("/overview")).blocks);
+	assert.match(await says(), /Emails are off, so only this screen says when an ad stops/);
+	assert.doesNotMatch(await says(), /don’t arrive/);
+	sqlite.exec("INSERT INTO alerts (at, next, subject, text, error) VALUES (1, 1, 'An ad stopped', '', 'Sender not allowed')");
+	assert.match(await says(), /Emails to you don’t arrive.*Sender not allowed/);
+	sqlite.exec("DELETE FROM flights");
+	assert.doesNotMatch(await says(), /Emails are off/, "nothing is booked, so nothing can stop");
 });
 
 test("each row's button names its record", async () => {

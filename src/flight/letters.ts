@@ -294,18 +294,19 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 			(SELECT value FROM meta WHERE key = 'server') AS server`,
 		)
 		.first<{ on: number; server: string | null }>()) as { on: number; server: string | null };
-	// Kept for the privacy policy's sake, whether or not emails are still on.
+	// Kept for the privacy policy's sake, whether or not emails are still on. The plus keeps SQLite from finding them by status, which is nearly all of them.
 	await db
 		.prepare(
-			"UPDATE letters SET address = '', subject = '', text = '' WHERE at < ? AND status IN ('sent', 'failed', 'skipped') AND (address <> '' OR text <> '')",
+			"UPDATE letters SET address = '', subject = '', text = '' WHERE at < ? AND +status IN ('sent', 'failed', 'skipped') AND (address <> '' OR text <> '')",
 		)
 		.bind(now - KEEP)
 		.run();
 	if (!on || !server) return;
 	const all = await load(db, { now, current: true, owed: true });
-	const [answers, known, begun, brought] = await db.batch([
-		db.prepare("SELECT * FROM ad_answers ORDER BY id DESC"),
-		db.prepare("SELECT key, kind, order_id, status FROM letters"),
+	const [answers, begun, brought] = await db.batch([
+		db
+			.prepare("SELECT * FROM ad_answers WHERE creative_id IN (SELECT value FROM json_each(?)) ORDER BY id DESC")
+			.bind(JSON.stringify(all.creatives.map((one) => one.id))),
 		db.prepare("SELECT key FROM meta WHERE key LIKE 'letters:%'"),
 		db.prepare("SELECT o.value AS id FROM imports, json_each(NULLIF(imports.made, ''), '$.orders') o WHERE imports.done > 0"),
 	]);
@@ -313,7 +314,14 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 	// An ad from another ad server has run already, and an order that was over there is nothing new to its sponsor.
 	const old = ({ kind, order }: Wanted) => order !== undefined && imported.has(order.id) && (kind === "approve" || order.status === "completed");
 	const list = wanted(all, answers.results as Answer[], now);
-	const before = known.results as (Pick<Letter, "kind" | "order_id" | "status"> & { key: string })[];
+	// Every one ever written has a row, so only those that matter now are read.
+	const { results: before } = await db
+		.prepare(
+			`SELECT key, kind, order_id, status FROM letters WHERE status IN ('draft', 'waiting')
+			UNION SELECT key, kind, order_id, status FROM letters WHERE key IN (SELECT value FROM json_each(?))`,
+		)
+		.bind(JSON.stringify(list.map((one) => one.key)))
+		.all<Pick<Letter, "kind" | "order_id" | "status"> & { key: string }>();
 	const keys = new Set(before.map((one) => one.key));
 	const started = new Set((begun.results as { key: string }[]).map((one) => one.key));
 	const isNew = (site: Site) => !started.has(`letters:${site.id}`);

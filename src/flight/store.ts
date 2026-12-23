@@ -738,6 +738,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!Object.hasOwn(PAYMENTS, payment)) throw new Problem("That payment state isn’t known.");
 		if (due !== "" && !isDay(due)) throw new Problem("The payment date isn’t a date.");
 		const { amount, currency } = price(values);
+		if (old && old.currency !== currency && (old.received > 0 || old.refunded > 0)) {
+			throw new Problem(`Payments in ${old.currency} were recorded for this order, so its currency can’t change. Remove them first.`);
+		}
 		const until = holdEnd(values);
 		const pay = text(values, "pay_url");
 		if (pay !== "" && !isPayLink(pay)) throw new Problem("The payment link must be a full address that starts with https://.");
@@ -1053,7 +1056,7 @@ function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1Prep
 /** What keeps a record from being deleted: anything that uses it, and any count. */
 const USED: Record<Table, string> = {
 	sites:
-		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1",
+		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1",
 	placements:
 		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
 	// A request keeps what its package was.
@@ -1114,8 +1117,14 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 	await ready(db);
 	const sponsor = await db.prepare("SELECT * FROM sponsors WHERE id = ?").bind(id).first<Sponsor>();
 	if (!sponsor) throw new Problem("That sponsor is gone.");
-	// Theirs are the ones that were booked, and any others from the same address.
-	const ids = JSON.stringify((await requestsOf(db, sponsor)).map((one) => one.id));
+	// Theirs are the ones that were booked, and any others from the same address. An agency's can be booked for another sponsor, who keeps it.
+	const { results: theirs } = await db
+		.prepare(
+			"SELECT id FROM sponsor_requests WHERE id IN (SELECT value FROM json_each(?1)) AND NOT EXISTS (SELECT 1 FROM orders WHERE id = sponsor_requests.order_id AND sponsor_id <> ?2)",
+		)
+		.bind(JSON.stringify((await requestsOf(db, sponsor)).map((one) => one.id)), id)
+		.all<{ id: number }>();
+	const ids = JSON.stringify(theirs.map((one) => one.id));
 	await db.batch([
 		db
 			.prepare(

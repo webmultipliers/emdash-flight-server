@@ -19,7 +19,7 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 | Name, website, ads and orders | The form or you | You delete them. An order that counted anything stays, for your books |
 | Who to write to, and your notes about them | The form or you | You press **Remove personal details** on the sponsor's screen |
 | Email address and message in a request | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
-| A picture they sent with a request | The form | Booked: it is in your media library, until you delete it there. Declined: 90 days after your answer. Deleted: within two hours. Until you book it, only you and they can open it. What is hidden in the file, such as where a photo was taken, isn’t removed |
+| A picture they sent with a request | The form | Booked: it is in your media library, until you delete it there. Declined: 90 days after your answer. Deleted: within two hours. Until you book it, only you and they can open it. What a camera writes in the file, such as where and when a photo was taken, is taken out as it arrives |
 | What they said about their ad: a yes, or a change and a note | Their private page | As long as the order or ad. **Remove personal details** clears the notes |
 | Emails to them: the address and the words | The server | 90 days after they were written or sent. The date and what it was about stay as long as the order |
 | What they agreed to: the package, the days, the price, the terms and when | The form | As long as the request. Removing personal details takes out the email address and message, and keeps the rest |

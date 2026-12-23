@@ -5,6 +5,7 @@ import { test } from "node:test";
 
 import { count } from "../src/flight/count.ts";
 import { dropOldKeys, keyOf, replaceKey } from "../src/flight/key.ts";
+import { preview, previewToken } from "../src/flight/preview.ts";
 import { issue, LIFE } from "../src/flight/tokens.ts";
 import { d1, NOW, setUp } from "./helpers.ts";
 
@@ -56,4 +57,22 @@ test("a stolen key signs nothing for later, and nothing at all once it is droppe
 	await replaceKey(db, NOW + 10, false);
 	await seen(await made(NOW + 10), 15);
 	assert.equal(served(), 1);
+});
+
+test("a preview link works across a replaced key, until the old one is dropped", async () => {
+	const { db, sqlite, creative } = await setUp();
+	const ends = NOW + 86400;
+	sqlite.prepare("UPDATE creatives SET preview_ends = ? WHERE id = ?").run(ends, creative);
+	const shown = async (token: string) => (await preview(db, { v: 1, site: "shop", token }, ORIGIN, NOW))?.ok === true;
+	const before = await previewToken(db, creative, ends);
+	assert.ok(await shown(before));
+
+	await replaceKey(db, NOW, true);
+	const after = await previewToken(db, creative, ends);
+	assert.notEqual(after, before, "the new key signs it");
+	assert.deepEqual([await shown(before), await shown(after)], [true, true]);
+
+	await replaceKey(db, NOW + 1, false);
+	assert.deepEqual([await shown(before), await shown(after)], [false, false], "a dropped key opens nothing");
+	assert.ok(await shown(await previewToken(db, creative, ends)));
 });

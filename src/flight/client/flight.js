@@ -36,8 +36,9 @@
 		.preview { display: block; margin-bottom: 0.5em; padding: 0.25em 0.5em; background: #ffe08a; color: #000; }
 		.label { display: block; font-size: 0.8em; color: var(--flight-label-color, inherit); }
 		.ad { display: flex; flex-wrap: wrap; gap: 0.75em 1em; margin-top: 0.25em; }
-		.picture { flex: 1 1 10em; max-width: var(--flight-image-width, 20em); }
+		.picture { position: relative; flex: 1 1 10em; max-width: var(--flight-image-width, 20em); }
 		.picture img { display: block; width: 100%; height: auto; aspect-ratio: 1.91; object-fit: cover; }
+		.picture a { position: absolute; inset: 0; }
 		.words { flex: 2 1 12em; min-width: 0; }
 		.words > * { display: block; }
 		.icon { width: 1.25em; height: 1.25em; margin-right: 0.4em; object-fit: cover; vertical-align: middle; }
@@ -294,12 +295,17 @@
 	/** The picture beside the words, or above them where there is no room. */
 	function imageAd({ sponsored, title, desc, img, alt, icon }, link) {
 		const ad = make("div", "", "ad");
-		// The picture goes where the link does. The keyboard stops only at the link.
-		const frame = link.cloneNode();
-		frame.className = "picture";
-		frame.setAttribute("part", "picture");
-		frame.tabIndex = -1;
-		frame.append(picture(img, alt, () => frame.remove()));
+		const frame = make("div", "", "picture");
+		// The picture goes where the link does, by a second link over it. The keyboard and screen readers have the first one, and the picture's description.
+		const over = document.createElement("a");
+		over.href = link.href;
+		over.rel = link.rel;
+		over.tabIndex = -1;
+		over.setAttribute("aria-hidden", "true");
+		frame.append(
+			picture(img, alt, () => frame.remove()),
+			over,
+		);
 		const by = make("span", sponsored, "sponsor");
 		if (icon) {
 			const mark = picture(icon, "");
@@ -387,8 +393,55 @@
 		return showing;
 	}
 
+	/** Whether the keyboard is on an ad's link. */
+	const inUse = (showing) => showing !== undefined && document.activeElement === showing.message;
+
+	/** Leave an ad that is in use where it is, and ask about it once the keyboard has moved on. */
+	function hold(showing) {
+		showing.due = Infinity;
+		if (showing.held) {
+			return;
+		}
+		showing.held = true;
+		const left = () => {
+			// The window going out of focus isn't the keyboard moving on.
+			if (inUse(showing)) {
+				return;
+			}
+			showing.message.removeEventListener("focusout", soon);
+			showing.held = false;
+			if (showings.get(showing.element) === showing) {
+				waiting.add(showing.element);
+				work();
+			}
+		};
+		const soon = () => setTimeout(left);
+		showing.message.addEventListener("focusout", soon);
+	}
+
+	/** Keep the keyboard's place when the page itself changes an ad that is in use: on the slot, until it moves on. */
+	function keepPlace(element) {
+		const had = element.getAttribute("tabindex");
+		element.tabIndex = -1;
+		element.focus({ preventScroll: true });
+		element.addEventListener(
+			"blur",
+			() => {
+				if (had === null) {
+					element.removeAttribute("tabindex");
+				} else {
+					element.setAttribute("tabindex", had);
+				}
+			},
+			{ once: true },
+		);
+	}
+
 	function takeDown(element) {
 		const showing = showings.get(element);
+		if (inUse(showing) && element.isConnected) {
+			keepPlace(element);
+		}
 		settle(showing);
 		showing?.unwatch();
 		showing?.message.remove();
@@ -397,7 +450,14 @@
 
 	/** Hide a slot that has nothing to show. */
 	function close(element) {
-		element.hidden = true;
+		const hide = () => {
+			element.hidden = !showings.has(element);
+		};
+		if (document.activeElement === element) {
+			element.addEventListener("blur", hide, { once: true });
+		} else {
+			hide();
+		}
 		tell(element, "empty", {});
 	}
 
@@ -405,12 +465,16 @@
 	function put(elements, answer) {
 		const due = Date.now() + (answer ? answer.again : 300) * 1000;
 		elements.forEach((element, index) => {
-			element.style.removeProperty("min-height");
+			release(element);
 			const one = answer?.placements[index];
 			const showing = showings.get(element);
 			// No answer about something already shown says nothing new: it stays.
 			if (showing && (!one || one.keep)) {
 				showing.due = due;
+				return;
+			}
+			if (inUse(showing)) {
+				hold(showing);
 				return;
 			}
 			takeDown(element);
@@ -421,8 +485,9 @@
 			}
 		});
 		clearTimeout(timer);
-		if (showings.size) {
-			timer = setTimeout(again, Math.max(1000, Math.min(...[...showings.values()].map((showing) => showing.due)) - Date.now()));
+		const next = Math.min(...[...showings.values()].map((showing) => showing.due));
+		if (Number.isFinite(next)) {
+			timer = setTimeout(again, Math.max(1000, next - Date.now()));
 		}
 	}
 
@@ -435,8 +500,10 @@
 		if (previewing) {
 			return;
 		}
-		for (const element of showings.keys()) {
-			if (element.isConnected) {
+		for (const [element, showing] of showings) {
+			if (inUse(showing)) {
+				hold(showing);
+			} else if (element.isConnected) {
 				waiting.add(element);
 			} else {
 				// Off the page. If it comes back, it is a new one.
@@ -480,6 +547,28 @@
 		{ rootMargin: "100% 0px" },
 	);
 
+	/** The slots whose height is ours to take away again, once the answer is here. */
+	const reserved = new WeakSet();
+
+	/** Keep room in a slot: its placement's height for good, or a banner's until the answer. A height the page gave it stays the page's. */
+	function reserve(element, height, banner) {
+		if (element.style.minHeight && !reserved.has(element)) {
+			return;
+		}
+		if (banner > height) {
+			reserved.add(element);
+		}
+		if (banner || height) {
+			element.style.minHeight = Math.max(banner, height) + "px";
+		}
+	}
+	function release(element) {
+		if (reserved.delete(element)) {
+			const height = config.placements.find(({ id }) => id === element.dataset.flight)?.height;
+			element.style.minHeight = height ? height + "px" : "";
+		}
+	}
+
 	const signature = (element) => JSON.stringify([element.dataset.flight, element.dataset.flightSizes, keys(element)]);
 
 	/**
@@ -489,7 +578,7 @@
 	 */
 	function look() {
 		looking = 0;
-		for (const { id, selector, position, onlyBanners } of config.placements) {
+		for (const { id, selector, position, onlyBanners, height } of config.placements) {
 			const marked = () => [...document.querySelectorAll(`[data-flight="${id}"]`)];
 			if (selector && !marked().length) {
 				try {
@@ -519,10 +608,8 @@
 				// A copy of a filled placement holds an empty message.
 				element.querySelectorAll("flight-message").forEach((message) => message.remove());
 				element.hidden = false;
-				if (onlyBanners) {
-					// Keep the room a banner takes, so the page doesn't move when it comes.
-					element.style.minHeight = Math.max(0, ...sizes(element).map((size) => Number(size.split("x")[1]))) + "px";
-				}
+				// Keep the room the ad takes, so the page doesn't move when it comes.
+				reserve(element, height, onlyBanners ? Math.max(0, ...sizes(element).map((size) => Number(size.split("x")[1]))) : 0);
 				near.unobserve(element);
 				if (settings.load === "now") {
 					waiting.add(element);

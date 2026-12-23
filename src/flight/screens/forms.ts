@@ -175,6 +175,14 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					placeholder: "600x120",
 					initial_value: given.other_sizes ?? sizes.filter((one) => !(one in SIZES)).join(", "),
 				},
+				{
+					type: "number_input",
+					action_id: "height",
+					label: "Height to keep for the ad, in pixels, so the page doesn’t move when it comes (0 keeps none; banners keep their own)",
+					min: 0,
+					max: 2000,
+					initial_value: Number(value("height", "0")),
+				},
 				toggle("On", "Off shows nothing here."),
 			];
 		}

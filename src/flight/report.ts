@@ -5,10 +5,11 @@
  * added together.
  */
 
+import { type Ad, saying } from "./creative.ts";
 import { fromUnits, KINDS, shared } from "./orders.ts";
 import { ready } from "./schema.ts";
 import type { Order } from "./store.ts";
-import { isDay } from "./time.ts";
+import { dayIn, isDay } from "./time.ts";
 
 /** What a report is about: one sponsor, or 0 for all of them, from one day to another. */
 export interface Asked {
@@ -22,7 +23,7 @@ export interface Row {
 	site: string;
 	placement: string;
 	sponsor: string;
-	/** What readers see, not the name in the operator's own lists. */
+	/** What readers saw that day, not the name in the operator's own lists. On a day it was changed, the later words. */
 	message: string;
 	served: number;
 	seen: number;
@@ -60,12 +61,23 @@ export function readAsked(values: Record<string, unknown>, today: string): Asked
 	return { sponsor: Math.max(0, Math.trunc(Number(values.sponsor)) || 0), from: good ? from : `${today.slice(0, 8)}01`, to: good ? to : today };
 }
 
+type Words = Pick<Ad, "format" | "title" | "alt" | "desc">;
+type Counted = Omit<Row, "message"> & Words & { creative_id: number; time_zone: string };
+type Earlier = { creative_id: number; ended: number; ad: string };
+
+/** What an ad said on a day: the first of its earlier wordings that lasted past that day where the site is, or what it says now. */
+function wording(earlier: Earlier[]): (ad: Words & Pick<Counted, "creative_id" | "time_zone">, day: string) => string {
+	const kept = new Map<number, { ended: number; message: string }[]>();
+	for (const { creative_id: id, ended, ad } of earlier) kept.set(id, [...(kept.get(id) ?? []), { ended, message: saying(JSON.parse(ad) as Ad) }]);
+	return (ad, day) => kept.get(ad.creative_id)?.find((one) => dayIn(one.ended, ad.time_zone) > day)?.message ?? saying(ad);
+}
+
 export async function report(db: D1Database, { sponsor, from, to }: Asked): Promise<Report> {
 	await ready(db);
-	const [rows, refused, path] = await db.batch([
+	const [rows, refused, path, earlier] = await db.batch([
 		db
 			.prepare(
-				`SELECT t.day, s.name AS site, p.name AS placement, o.name AS sponsor, CASE c.format WHEN 'image' THEN c.title WHEN 'banner' THEN c.alt ELSE c.desc END AS message,
+				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc,
 					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks
 				FROM totals t JOIN sites s ON s.id = t.site_id JOIN placements p ON p.id = t.placement_id
 				JOIN creatives c ON c.id = t.creative_id JOIN sponsors o ON o.id = c.sponsor_id
@@ -89,8 +101,24 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked): Prom
 				WHERE r.requests > 0 OR t.served > 0 ORDER BY s.name, p.name`,
 			)
 			.bind(from, to),
+		// A day starts at most 14 hours before it does in UTC.
+		db
+			.prepare(
+				"SELECT creative_id, ended, ad FROM creative_words WHERE ended >= ?1 AND (?2 = 0 OR creative_id IN (SELECT id FROM creatives WHERE sponsor_id = ?2)) ORDER BY creative_id, ended",
+			)
+			.bind(Date.parse(`${from}T00:00:00Z`) / 1000 - 14 * 3600, sponsor),
 	]);
-	const all = rows.results as Row[];
+	const said = wording(earlier.results as Earlier[]);
+	const all = (rows.results as Counted[]).map(({ day, site, placement, sponsor: name, served, seen, clicks, ...ad }) => ({
+		day,
+		site,
+		placement,
+		sponsor: name,
+		message: said(ad, day),
+		served,
+		seen,
+		clicks,
+	}));
 	return {
 		sponsor,
 		from,

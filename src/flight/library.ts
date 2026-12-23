@@ -1,6 +1,7 @@
 /** The pictures in EmDash's media library that ads can show. */
 
 import { IMAGE_KEY } from "./creative.ts";
+import { ready } from "./schema.ts";
 import type { Values } from "./store.ts";
 
 export interface Image {
@@ -9,6 +10,8 @@ export interface Image {
 }
 
 const MOST = 300;
+/** The most ads a refusal names. */
+const MOST_NAMED = 5;
 
 /** The ones a website can be sent, newest first. */
 export async function images(library: D1Database): Promise<Image[]> {
@@ -17,6 +20,26 @@ export async function images(library: D1Database): Promise<Image[]> {
 		.bind(MOST)
 		.all<Image>();
 	return results.filter((one) => IMAGE_KEY.test(one.key));
+}
+
+/** Which ads show a picture, as main image or icon, each by its ID and its name in the operator's lists. */
+export async function usedBy(db: D1Database, key: string): Promise<string[]> {
+	await ready(db);
+	const { results } = await db
+		.prepare(
+			"SELECT c.id, COALESCE(NULLIF(c.name, ''), NULLIF(c.title, ''), NULLIF(c.alt, ''), c.desc) AS name, s.name AS sponsor FROM creatives c JOIN sponsors s ON s.id = c.sponsor_id WHERE ?1 IN (c.img, c.icon) ORDER BY c.id",
+		)
+		.bind(key)
+		.all<{ id: number; name: string; sponsor: string }>();
+	return results.map(({ id, name, sponsor }) => `#${id} ${name || "without a name"} (${sponsor})`);
+}
+
+/** What the media library is told when a picture can't go, or null when no ad uses it. */
+export async function keeps(db: D1Database, key: string): Promise<string | null> {
+	const ads = await usedBy(db, key);
+	if (ads.length === 0) return null;
+	const more = ads.length > MOST_NAMED ? `, and ${ads.length - MOST_NAMED} more` : "";
+	return `This picture can’t be deleted, because ${ads.length === 1 ? "an ad uses" : "ads use"} it: ${ads.slice(0, MOST_NAMED).join(", ")}${more}. Under Creatives, choose another picture there first.`;
 }
 
 /** A creative's fields, with its image's size. */

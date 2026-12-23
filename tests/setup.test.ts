@@ -92,3 +92,12 @@ test("a database that can't be read isn't taken for a new installation", async (
 	} as unknown as D1Database;
 	await assert.rejects(guardSetup(get(), { DB, SETUP_CODE: CODE, SETUP_LIMIT }), /overloaded/);
 });
+
+test("setup warns about an address that ad blockers stop", async () => {
+	const env = { DB: d1(new DatabaseSync(":memory:")), SETUP_CODE: CODE, SETUP_LIMIT: limiter() };
+	const says = async (host: string) =>
+		(await (await guardSetup(get("", `https://${host}/_emdash/admin`), env))!.text()).includes("Ad blockers stop this address");
+	for (const host of ["ads.example.com", "PROMO.example.com", "adserver.example.co.uk"]) assert.equal(await says(host), true, host);
+	for (const host of ["sponsors.example.com", "flight.example.com", "example.com", "ads", "my.ads.example.com", "emdash.someone.workers.dev"])
+		assert.equal(await says(host), false, host);
+});

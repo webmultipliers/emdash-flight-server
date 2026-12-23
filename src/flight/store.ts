@@ -43,6 +43,8 @@ export interface Placement {
 	formats: string;
 	/** The banner sizes it has room for, comma-separated. */
 	sizes: string;
+	/** The room its slot keeps for the ad, in pixels, or 0. */
+	height: number;
 	enabled: number;
 }
 
@@ -343,6 +345,12 @@ function goal(values: Values): number {
 	return value;
 }
 
+function height(values: Values): number {
+	const value = Number(values.height ?? 0);
+	if (!Number.isInteger(value) || value < 0 || value > 2000) throw new Problem("The height must be a whole number of pixels from 0 to 2000.");
+	return value;
+}
+
 /** Some of a list, from checkboxes or as it is stored. */
 function several(values: Values, name: string, known: (one: string) => boolean): string {
 	const value = values[name];
@@ -422,6 +430,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			position: selector === "" ? "" : position,
 			formats,
 			sizes,
+			height: height(values),
 			enabled: on(values),
 		};
 	},
@@ -537,6 +546,7 @@ const LABELS: Record<string, string> = {
 	except_pages: "pages left out",
 	formats: "kinds of ad",
 	sizes: "banner sizes",
+	height: "height kept",
 	title: "headline",
 	img: "image",
 	alt: "image description",
@@ -618,6 +628,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 					`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ${id === null ? "last_insert_rowid()" : "?"}, ? WHERE changes() > 0`,
 				)
 				.bind(...[now, actor.name, actor.via, ONE[table], ...(id === null ? [] : [id]), what]),
+			...(table === "creatives" && before ? keepWords(db, before as unknown as Creative, row, now) : []),
 		]);
 		if (result.meta.changes === 0)
 			throw new Outdated(`This ${ONE[table]} was changed since you opened it, so nothing was saved. This is how it is now. Make your change again.`);
@@ -627,6 +638,16 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 			throw new Problem(table === "sponsors" ? "Another sponsor already has that name." : `Another ${ONE[table]} already has that key.`);
 		throw error;
 	}
+}
+
+/** Keep what an ad said until now, for reports of the days before (report.ts). It follows the change log's row, and is kept only with it. */
+function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1PreparedStatement[] {
+	// Its name in the operator's lists is no part of what readers saw.
+	const { name: _, sponsor_id: __, ...seen } = row;
+	const names = Object.keys(seen) as (keyof Ad)[];
+	if (names.every((name) => old[name] === row[name])) return [];
+	const ad = JSON.stringify(Object.fromEntries(names.map((name) => [name, old[name]])));
+	return [db.prepare("INSERT INTO creative_words (creative_id, ended, ad) SELECT ?, ?, ? WHERE changes() > 0 ON CONFLICT DO NOTHING").bind(old.id, now, ad)];
 }
 
 /** What keeps a record from being deleted: anything that uses it, and any count. */

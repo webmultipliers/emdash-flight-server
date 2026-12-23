@@ -3,6 +3,8 @@
  * person's menu starts with Flight.
  *
  * An app that connects is offered Flight's tools, not the whole server.
+ *
+ * A picture that an ad uses can't be deleted, in the admin or by a tool.
  */
 
 import { defineMiddleware } from "astro:middleware";
@@ -10,6 +12,7 @@ import { env } from "cloudflare:workers";
 import { UserRepository } from "emdash";
 
 import { ADMINISTRATOR } from "./flight/alerts.ts";
+import { keeps } from "./flight/library.ts";
 import { csv, readAsked, report } from "./flight/report.ts";
 import type { FlightEnv } from "./flight/router.ts";
 import { PAGES } from "./flight/screens.ts";
@@ -54,8 +57,24 @@ async function sponsorFile(url: URL): Promise<Response> {
 	});
 }
 
+/**
+ * EmDash has no hook before a picture is deleted, so its own function for it is
+ * wrapped: the admin and the MCP tool both go through it. When Flight's records
+ * can't be read, nothing is deleted.
+ */
+function keepPictures(emdash: NonNullable<App.Locals["emdash"]>): void {
+	const { handleMediaGet, handleMediaDelete } = emdash;
+	if (!handleMediaGet || !handleMediaDelete) return;
+	emdash.handleMediaDelete = async (id) => {
+		const found = await handleMediaGet(id);
+		const kept = found.success ? await keeps((env as unknown as FlightEnv).FLIGHT_DB, found.data.item.storageKey) : null;
+		return kept ? { success: false, error: { code: "CONFLICT", message: kept } } : handleMediaDelete(id);
+	};
+}
+
 export const onRequest = defineMiddleware(async ({ request, url, locals, redirect }, next) => {
 	const path = url.pathname.replace(/\/+$/, "");
+	if (locals.emdash && ["DELETE", "POST"].includes(request.method)) keepPictures(locals.emdash);
 	if (request.method === "GET" && OFFERS.includes(path)) {
 		const offer = await next();
 		return offer.ok ? new Response(JSON.stringify({ ...(await offer.json<object>()), scopes_supported: SCOPES }), offer) : offer;

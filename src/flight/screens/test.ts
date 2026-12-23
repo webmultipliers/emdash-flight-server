@@ -7,7 +7,7 @@ import type { Tested } from "../inspect.ts";
 import { DEVICES } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Records } from "../store.ts";
-import { go, named, OPEN, options, sells, type Stood, table } from "./shared.ts";
+import { go, named, OPEN, open, options, sells, type Stood, table } from "./shared.ts";
 
 /** Why a flight didn't win a request. */
 const WHY: Record<Reason, string> = {
@@ -90,7 +90,7 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 				const order = all.orders.find((one) => one.id === flight.order_id);
 				const creative = all.creatives.find((one) => one.id === flight.creative_id);
 				return {
-					open: go("Open", { view: "flights", id }),
+					open: open("flights", id, order ? name.sponsor(order.sponsor_id) : ""),
 					result: chance > 0 ? (chance === 1 ? "Shows" : `Shows ${percent(chance, 1)} of the time`) : "Out",
 					sponsor: order ? name.sponsor(order.sponsor_id) : "",
 					creative: creative ? name.creative(creative) : "",

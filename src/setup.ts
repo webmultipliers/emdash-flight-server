@@ -15,6 +15,7 @@
  */
 
 import { shorten } from "./flight/sender.ts";
+import { stoppedWord } from "./flight/sites.ts";
 import { hex, sign, signed } from "./flight/tokens.ts";
 
 export interface SetupEnv {
@@ -99,6 +100,11 @@ function page(url: URL, ready: boolean, wrong = "", status = wrong || !ready ? 4
 	const temporary = url.hostname.endsWith(".workers.dev")
 		? `<p><strong>Will this server have its own domain?</strong> Add it in Cloudflare first, under the Worker’s Settings, Domains &amp; Routes, and set up there. Your passkey works only at the address where you make it, and this one is the Worker’s temporary address.</p>`
 		: "";
+	// One of a few words of ours, never the address as it was sent.
+	const word = stoppedWord(url.hostname);
+	const stopped = word
+		? `<p role="alert"><strong>Ad blockers stop this address.</strong> Common lists stop addresses that start with <code>${word}.</code>, so many readers would get no ads. Add another in Cloudflare, such as <code>sponsors.example.com</code>, and set up there: your passkey works only at the address where you make it.</p>`
+		: "";
 	const body = ready
 		? `<p>Enter the setup code saved in Cloudflare as the runtime secret <code>SETUP_CODE</code>.</p>
 			<form method="post" action="${SETUP}">
@@ -138,6 +144,7 @@ function page(url: URL, ready: boolean, wrong = "", status = wrong || !ready ? 4
 			<h1>Set up this ad server</h1>
 			${body}
 			${temporary}
+			${stopped}
 		</main>
 	</body>
 </html>

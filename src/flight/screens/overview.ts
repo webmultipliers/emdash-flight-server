@@ -7,7 +7,7 @@ import type { Place } from "../screens.ts";
 import { cutOff, MOST, type Records } from "../store.ts";
 import { UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
-import { clash, go, named, OPEN, type Stood, table, total } from "./shared.ts";
+import { clash, go, named, OPEN, open, type Stood, table, total } from "./shared.ts";
 import { flightTable } from "./tables.ts";
 
 const ENDS_SOON = 14;
@@ -60,11 +60,12 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 	const ending = live.filter((one) => one.ends !== "" && one.ends <= soon);
 	const doubles = stood.flatMap((one) => {
 		const said = clash(one, all, now);
+		const sponsor = named(all).sponsor(all.orders.find((order) => order.id === one.order_id)?.sponsor_id ?? 0);
 		return said
 			? [
 					{
-						open: go("Open", { view: "flights", id: one.id }),
-						sponsor: named(all).sponsor(all.orders.find((order) => order.id === one.order_id)?.sponsor_id ?? 0),
+						open: open("flights", one.id, sponsor),
+						sponsor,
 						said,
 					},
 				]

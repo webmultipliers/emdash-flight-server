@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { load } from "../src/flight/store.ts";
+import { load, save } from "../src/flight/store.ts";
 import { TOOLS } from "../src/flight/tools.ts";
 import { VERSION } from "../src/flight/updates.ts";
 import { setUp } from "./helpers.ts";
@@ -116,4 +116,24 @@ test("a preview link is made only for a page on one of the sites, and can be tur
 	assert.match(JSON.stringify(made.blocks), /https:\/\/shop\.example\/about#flight-preview=/);
 	await press("preview-off", creative);
 	assert.equal((await load(db)).creatives[0].preview_ends, 0);
+});
+
+test("each row's button names its record", async () => {
+	const { visit, db, creative } = await admin();
+	await save(db, "creatives", creative, { name: "A very long name for a leaderboard" }, { name: "ada", via: "screen" }, 1);
+	const buttons = async (page: string) =>
+		(await visit(page)).blocks.flatMap((one) => (one as { rows?: { open: { label: string } }[] }).rows ?? []).map((row) => row.open.label);
+	assert.deepEqual(await buttons("/creatives"), ["Open #1 A very long name for a…"]);
+	assert.deepEqual(await buttons("/orders"), ["Open #1 Northwind, Paid"]);
+	assert.deepEqual(await buttons("/flights"), ["Open #1 Northwind"]);
+});
+
+test("a slot to copy keeps its placement's height, and an address ad blockers stop is named", async () => {
+	const { press, db, placement, site } = await admin();
+	const shown = async () => JSON.stringify((await press("go:sites", { view: "sites", id: site })).blocks);
+	assert.match(await shown(), /data-flight=\\"top\\"><\/div>/);
+	await save(db, "placements", placement, { height: 120 }, { name: "ada", via: "screen" }, 1);
+	assert.match(await shown(), /style=\\"min-height: 120px\\"/);
+	// These tests' server is at ads.example.
+	assert.match(await shown(), /stop addresses that start with “ads\.”/);
 });

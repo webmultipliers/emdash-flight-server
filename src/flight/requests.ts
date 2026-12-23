@@ -57,8 +57,9 @@ export function kindsOf(one: Package, placements: Placement[]): { formats: strin
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
 	const sizes = parts(its[0]?.sizes ?? "").filter((size) => its.every((placement) => parts(placement.sizes).includes(size)));
 	const takes = (format: string) => its.every((placement) => parts(placement.formats).includes(format));
+	// An HTML ad is a program, so a stranger can't send one.
 	const formats = Object.keys(FORMATS).filter(
-		(format) => takes(format) && (format === "text" || one.pictures === 1) && (format !== "banner" || sizes.length > 0),
+		(format) => format !== "html" && takes(format) && (format === "text" || one.pictures === 1) && (format !== "banner" || sizes.length > 0),
 	);
 	return { formats, sizes: formats.includes("banner") ? sizes : [] };
 }

@@ -15,7 +15,7 @@ import { alerting, type Mailer } from "./alerts.ts";
 import { type Answer, saidOf } from "./approvals.ts";
 import { holds } from "./ads.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
-import { creativeProblems } from "./creative.ts";
+import { creativeProblems, isWorded } from "./creative.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
 import { lapsed, owing, priceIn, shared } from "./orders.ts";
 import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
@@ -185,7 +185,7 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 		if (!page || !ad) return null;
 		return letter(`Please look at your ad on ${name}`, [
 			`Your ad on ${name} is ready for you to look at. It is booked for ${dates}.`,
-			[ad.sponsored, ad.format === "image" ? ad.title : "", ad.format === "banner" ? "" : ad.desc, ad.format === "banner" ? "" : ad.ctatext, ad.url]
+			[ad.sponsored, ad.format === "image" ? ad.title : "", isWorded(ad.format) ? ad.desc : "", isWorded(ad.format) ? ad.ctatext : "", ad.url]
 				.filter(Boolean)
 				.join("\n"),
 			`Approve it, or ask for a change, on your private page:\n${page}#ad-${ad.id}`,

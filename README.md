@@ -59,6 +59,7 @@ What uses more:
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
 - A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
 - Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
+- An HTML ad is one more request, which reads one row, and another for each of its files. A reader's browser keeps the page for a day and the files for a year.
 - A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
 - With several ads on a page, each request also reads one row for each sponsor who has a category.
 - A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.

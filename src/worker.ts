@@ -4,6 +4,7 @@ import { due, sendAlerts } from "./flight/alerts.ts";
 import { settle } from "./flight/clicks.ts";
 import { deliver } from "./flight/connections.ts";
 import { purge } from "./flight/count.ts";
+import { tidyCode } from "./flight/html.ts";
 import { tidyPictures } from "./flight/pictures.ts";
 import { tidyImports } from "./flight/import.ts";
 import { correspond, letterDue, sendLetters } from "./flight/letters.ts";
@@ -44,6 +45,9 @@ export default class extends EmDashWorker {
 			this.ctx.waitUntil(purge(db, Math.floor(controller.scheduledTime / 1000)));
 			this.ctx.waitUntil(
 				tidyPictures(db, bucket, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Pictures weren't tidied:", error)),
+			);
+			this.ctx.waitUntil(
+				tidyCode(db, bucket, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Old HTML ads weren't tidied:", error)),
 			);
 			this.ctx.waitUntil(
 				tidyImports(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Old files weren't forgotten:", error)),

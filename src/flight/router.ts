@@ -7,6 +7,7 @@
  * - POST /v1/count          what happened to it
  * - POST /v1/preview        the creative a preview link shows
  * - GET  /v1/image/<key>    a picture an image ad shows
+ * - GET  /v1/html/<code>   an HTML ad's own page, for its frame, and its files beside it
  * - GET  /v1/pick.js        what a page opened to choose a spot runs
  * - POST /v1/pick           the spot that was clicked there
  * - GET  /go/<key>          a tracked link, such as one in a newsletter
@@ -24,14 +25,16 @@
 import { waitUntil } from "cloudflare:workers";
 
 import script from "./client/flight.js?raw";
+import frame from "./client/frame.js?raw";
 import picker from "./client/pick.js?raw";
 import { readBody } from "./body.ts";
 import { isBot } from "./bots.ts";
 import { count } from "./count.ts";
 import { follow, TRAP } from "./clicks.ts";
-import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
+import { IMAGE_KEY, IMAGE_TYPES, isWorded } from "./creative.ts";
 import { decide } from "./decide.ts";
 import { feed } from "./feeds.ts";
+import { serveHtml } from "./html.ts";
 import { isLinkKind } from "./links.ts";
 import { isAddress, matcher, parts } from "./pages.ts";
 import { pick } from "./pick.ts";
@@ -81,6 +84,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	const read = /^\/data\/([a-f0-9]{32})\/([a-z]{1,20})\.(csv|json)$/.exec(pathname);
 	if (read) return feed(request, env.FLIGHT_DB, read[1], read[2], read[3], () => tooMany(request, env, "data"), clock());
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
+	if (pathname.startsWith("/v1/html/")) return htmlAd(request, env, pathname.slice("/v1/html/".length), origin);
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);
 	if (pathname === "/v1/pick") return answer(request, env, onPick);
@@ -222,6 +226,17 @@ async function serveImage(bucket: R2Bucket, key: string): Promise<Response> {
 	});
 }
 
+/** An HTML ad's page, or a file of it. Only what is known is looked for, and a frame that gets nothing says so to the page by staying silent. */
+async function htmlAd(request: Request, env: FlightEnv, path: string, server: string): Promise<Response> {
+	if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+	try {
+		return await serveHtml(env.FLIGHT_DB, env.MEDIA, path, server, frame);
+	} catch (error) {
+		console.error("[flight]", error);
+		return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+	}
+}
+
 interface PlacementRow {
 	key: string;
 	selector: string;
@@ -275,8 +290,8 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 						id,
 						selector,
 						position,
-						sizes: parts(formats).includes("banner") ? parts(sizes) : [],
-						onlyBanners: formats === "banner",
+						sizes: parts(formats).some((format) => format === "banner" || format === "html") ? parts(sizes) : [],
+						onlyBanners: !parts(formats).some(isWorded),
 						height,
 					}))
 				: [],

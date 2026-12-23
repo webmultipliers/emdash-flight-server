@@ -47,7 +47,9 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const width = Math.max(0, Math.trunc(Number(values.width ?? 360)) || 0);
 
 	const keys = [...keysAt(site.pages, page), ...readKeys(targeting.split(/[\s,]+/))];
-	const sizes = parts(placement.formats).includes("banner") ? parts(placement.sizes).filter((size) => Number.parseInt(size, 10) <= width) : [];
+	const sizes = parts(placement.formats).some((format) => !["text", "image"].includes(format))
+		? parts(placement.sizes).filter((size) => Number.parseInt(size, 10) <= width)
+		: [];
 	const today = dayIn(now, site.time_zone);
 	const other = all.sponsors.find((one) => one.id === Number(values.beside));
 	const whole = all.orders.some((one) => one.sponsor_id === other?.id && one.whole === 1 && one.status === "authorized");

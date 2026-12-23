@@ -15,6 +15,7 @@ import type { Answer } from "./approvals.ts";
 import type { Payment } from "./billing.ts";
 import type { ClickDay, Clicked } from "./clicks.ts";
 import type { Connection } from "./connections.ts";
+import type { Code } from "./html.ts";
 import type { Importing } from "./import.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
@@ -83,6 +84,8 @@ export interface Details {
 	ads?: AdDid[];
 	/** The media library's pictures, newest first, on a creative's screen. */
 	images: Image[];
+	/** On an HTML ad's screen: its code. */
+	code?: Code;
 	/** On the Reports screen. */
 	report?: Report;
 	/** On the screen that tests a request. Null when there is no placement to test. */

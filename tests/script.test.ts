@@ -368,3 +368,64 @@ test("a slot keeps its placement's height, and leaves one the page gave it alone
 	assert.equal(await height(plain, { height: 0, onlyBanners: true, sizes: ["1x250"] }, { keep: false }), "");
 	assert.equal(await height(plain, { height: 60, onlyBanners: true, sizes: ["1x250"] }, { keep: false }), "60px");
 });
+
+const HTML = { sponsored: "Northwind", url: "https://northwind.example/?a=1", code: `0/${"a".repeat(32)}`, size: "", alt: "Hosting", img: "" };
+
+/** A page with an HTML ad, and what its frame says. */
+async function framedAd(fields: object = HTML) {
+	const all = await page({ keep: false, token: "t", format: "html", fields });
+	const frame = all.ad()?.querySelector("iframe") as HTMLIFrameElement;
+	const say = (data: object, source: unknown = frame.contentWindow) =>
+		all.window.dispatchEvent(new all.window.MessageEvent("message", { data: { flight: 1, ...data }, source: source as Window }));
+	return { ...all, frame, say };
+}
+
+test("an HTML ad runs in a sandboxed frame, and counts once it says it is there", async () => {
+	const { window, counted, told, frame, say, close } = await framedAd();
+	assert.equal(frame.src, `https://ads.example/v1/html/${HTML.code}#?clickTag=${encodeURIComponent(HTML.url)}`);
+	assert.equal(frame.getAttribute("sandbox"), "allow-scripts allow-popups allow-popups-to-escape-sandbox");
+	assert.equal(frame.title, "Hosting");
+	say({ step: "ready" }, window);
+	say({ step: "click" });
+	assert.deepEqual(told, [], "only its own frame is heard, and a click only once it shows");
+	say({ step: "height", height: 91.2 });
+	say({ step: "ready" });
+	assert.deepEqual([frame.height, told], ["92", ["render"]]);
+	say({ step: "height", height: 99999 });
+	assert.equal(frame.height, "1200");
+	say({ step: "click" });
+	assert.deepEqual(
+		[counted.at(-1), told],
+		[
+			["served", "seen", "click"],
+			["render", "click"],
+		],
+	);
+	close();
+});
+
+test("an HTML ad that doesn't come shows its picture, or closes", async () => {
+	for (const img of ["A.png", ""]) {
+		const { window, slot, told, ad, frame, close } = await framedAd({ ...HTML, size: "300x250", img });
+		assert.deepEqual([frame.width, frame.height], ["300", "250"]);
+		frame.dispatchEvent(new window.Event("load"));
+		await rest(1600);
+		assert.equal(ad()?.querySelector("iframe") ?? null, null);
+		assert.equal(slot.hidden, img === "");
+		if (img) {
+			assert.equal(ad()?.querySelector("a")?.href, HTML.url);
+			ad()?.querySelector("img")?.dispatchEvent(new window.Event("load"));
+		}
+		assert.deepEqual(told, img ? ["render"] : ["empty"]);
+		close();
+	}
+});
+
+test("an HTML ad that leaves for another page is taken down", async () => {
+	const { window, slot, frame, say, close } = await framedAd({ ...HTML, img: "A.png" });
+	say({ step: "ready" });
+	for (let i = 0; i < 2; i++) frame.dispatchEvent(new window.Event("load"));
+	await rest(1600);
+	assert.deepEqual([slot.hidden, slot.querySelector("flight-message")], [true, null]);
+	close();
+});

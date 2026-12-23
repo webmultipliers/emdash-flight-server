@@ -475,6 +475,13 @@ export const MIGRATIONS: string[][] = [
 		"CREATE INDEX IF NOT EXISTS ad_answers_status ON ad_answers (status)",
 		"CREATE INDEX IF NOT EXISTS letters_words ON letters (at) WHERE address <> '' OR text <> ''",
 	],
+	// 0.27.0: HTML ads. The code is apart from the creatives, so that a decision reads only its name.
+	[
+		"CREATE TABLE IF NOT EXISTS ad_code (key TEXT PRIMARY KEY, bundle TEXT NOT NULL, html TEXT NOT NULL, files TEXT NOT NULL, opens INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)",
+		"ALTER TABLE creatives ADD COLUMN code TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN size TEXT NOT NULL DEFAULT ''",
+		"CREATE INDEX IF NOT EXISTS creatives_code ON creatives (code) WHERE code <> ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

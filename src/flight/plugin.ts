@@ -15,6 +15,7 @@ import { LIMITS } from "./creative.ts";
 import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
 import { inspect } from "./inspect.ts";
 import { replaceKey } from "./key.ts";
+import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
 import type { Shelf } from "./pictures.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
@@ -207,8 +208,9 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			return { place: { view: "orders", id: order }, done: "Booked as a draft. Authorize the order to run it." };
 		}
 		if (verb !== "save" || !isTable(table)) return { place: page };
-		const values = table === "creatives" ? await sized(library, interaction.values) : interaction.values;
-		const id = await save(db, table, which === "new" ? null : Number(which), values, actor, now, drawnAt(interaction.block_id));
+		const known = which === "new" ? null : Number(which);
+		const values = table === "creatives" ? await sized(library, await coded(db, known, interaction.values, now)) : interaction.values;
+		const id = await save(db, table, known, values, actor, now, drawnAt(interaction.block_id));
 		return { place: { view: table, id }, done: which === "new" ? "Added." : "Saved." };
 	}
 
@@ -507,6 +509,7 @@ export function createPlugin() {
 							: undefined;
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const said = one?.view === "creatives" ? await answersOn(db, one.id) : undefined;
+					const code = one?.view === "creatives" ? await codeOf(db, all.creatives.find((each) => each.id === one.id)?.code ?? "") : undefined;
 					const newer = view === "overview" && !person.job ? await newerVersion(db) : undefined;
 					const ran = (view === "overview" && !person.job) || view === "backup" ? await versionsRun(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
@@ -538,6 +541,7 @@ export function createPlugin() {
 							days: counted,
 							ads: ads?.results,
 							images: pictures,
+							code: code ?? undefined,
 							report: shown,
 							tested,
 							preview: token,

@@ -9,6 +9,7 @@
  */
 
 import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
+import { FILE_KEY } from "./html.ts";
 import { ASKED_KEY } from "./pictures.ts";
 import { MIGRATIONS, NEW_KEY, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
@@ -33,6 +34,7 @@ export const KEPT: Record<string, string[]> = {
 	mentions: ["id"],
 	orders: ["id"],
 	creatives: ["id"],
+	ad_code: ["key"],
 	sponsor_requests: ["id"],
 	packages: ["id"],
 	issues: ["id"],
@@ -48,6 +50,8 @@ export const LEFT_OUT = ["meta", "used_tokens", "link_visits", "request_senders"
 
 /** The rows in one file of a backup. */
 const ROWS = 5000;
+/** The same for a table whose rows can be large: up to half a million characters each. */
+const FEW: Record<string, number> = { ad_code: 20 };
 /** The most text one statement carries, in characters. D1 takes 2 MB. */
 const MOST_TEXT = 400_000;
 /** The largest file a server can be made from, in bytes. A Worker has 128 MB of memory for everything. */
@@ -77,6 +81,7 @@ flight.json     when it was made, and by which version
 data/           every record and count, as JSON, one or more files for each table
 pictures.json   what the media library says about each picture
 pictures/       the pictures themselves
+ads/            the files of HTML ads. Their pages are in data/ad_code
 requests/       pictures sponsors sent with requests you haven't booked, by the names in data/sponsor_requests
 
 Amounts of money are in the currency's smallest unit, such as cents. Times are in seconds since 1970, in UTC.
@@ -91,15 +96,16 @@ async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket
 	const highest = Object.fromEntries(given.filter(({ name }) => Object.hasOwn(KEPT, name)).map(({ name, seq }) => [name, seq]));
 	yield json("flight.json", { format: FORMAT, schema: MIGRATIONS.length, version, made: new Date(now * 1000).toISOString(), highest } satisfies About);
 	for (const [table, keys] of Object.entries(KEPT)) {
+		const most = FEW[table] ?? ROWS;
 		let last: Rows[number] | undefined;
 		for (let part = 1; ; part++) {
 			const after = last ? `WHERE (${keys.join(", ")}) > (${keys.map(() => "?").join(", ")})` : "";
 			const { results } = await db
-				.prepare(`SELECT * FROM ${table} ${after} ORDER BY ${keys.join(", ")} LIMIT ${ROWS}`)
+				.prepare(`SELECT * FROM ${table} ${after} ORDER BY ${keys.join(", ")} LIMIT ${most}`)
 				.bind(...(last ? keys.map((key) => last?.[key] ?? null) : []))
 				.all<Rows[number]>();
 			if (results.length > 0 || part === 1) yield json(`data/${table}-${part}.json`, results);
-			if (results.length < ROWS) break;
+			if (results.length < most) break;
 			last = results.at(-1);
 		}
 	}
@@ -111,6 +117,12 @@ async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket
 	for (const one of usable) {
 		const file = await bucket.get(String(one.storage_key));
 		if (file) yield { name: `pictures/${one.storage_key}`, data: new Uint8Array(await file.arrayBuffer()) };
+	}
+	const { results: bundles } = await db.prepare("SELECT DISTINCT bundle, files FROM ad_code WHERE files <> '[]'").all<{ bundle: string; files: string }>();
+	const names = new Set(bundles.flatMap(({ bundle, files }) => (JSON.parse(files) as [string, number][]).map(([name]) => `ads/${bundle}/${name}`)));
+	for (const name of names) {
+		const file = await bucket.get(name);
+		if (file) yield { name, data: new Uint8Array(await file.arrayBuffer()) };
 	}
 	const { results: asked } = await db.prepare("SELECT img FROM sponsor_requests WHERE img <> '' ORDER BY id").all<{ img: string }>();
 	for (const { img } of asked) {
@@ -209,6 +221,7 @@ export async function restore(
 		if (data) await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[key.split(".").at(-1)?.toLowerCase() ?? ""] } });
 		else missing++;
 	}
+	for (const [name, data] of files) if (FILE_KEY.test(name)) await bucket.put(name, data, { httpMetadata: { contentType: "application/octet-stream" } });
 	const asked = (tables.find(([table]) => table === "sponsor_requests")?.[1] ?? []).map((one) => String(one.img ?? "")).filter((one) => ASKED_KEY.test(one));
 	for (const key of asked) {
 		const data = files.get(key);

@@ -181,7 +181,13 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 							? `After paragraph ${one.position.split(":")[1]} of ${one.selector}`
 							: `Next to ${one.selector}`,
 				takes: parts(one.formats)
-					.map((format) => (format === "banner" ? `Banner ${parts(one.sizes).join(", ")}` : FORMATS[format]))
+					.map((format) =>
+						format === "banner"
+							? `Banner ${parts(one.sizes).join(", ")}`
+							: format === "html"
+								? `HTML ad ${parts(one.sizes).join(", ")}`.trim()
+								: FORMATS[format],
+					)
 					.join(", "),
 				state: one.enabled ? "On" : "Off",
 				recent: recent(did.get(one.id)),

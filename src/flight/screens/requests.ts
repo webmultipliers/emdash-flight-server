@@ -6,7 +6,7 @@ import { held, type Spot, taken, within } from "../availability.ts";
 import { voiceOf } from "../engine.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
-import { HOLD } from "../requests.ts";
+import { type Agreed, FORGET, HOLD } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records, SponsorRequest } from "../store.ts";
 import { addDays, dayIn } from "../time.ts";
@@ -139,7 +139,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 							{
 								type: "form",
 								block_id: `decline-${one.id}-${all.version}`,
-								fields: [note],
+								fields: [{ ...note, label: `${note.label}. A declined request deletes itself after ${FORGET} days` }],
 								submit: { label: "Decline", action_id: `answer:decline:${one.id}` },
 							},
 						],
@@ -181,6 +181,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 				["Email", one.email],
 				["Website", one.website],
 				["They added", one.note],
+				["Terms", one.agreed && (JSON.parse(one.agreed) as Agreed).terms ? "Accepted. The summary has the exact words" : ""],
 				["You answered", one.reply],
 			]
 				.filter(([, said]) => said !== "")
@@ -189,7 +190,12 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 		),
 		...(one.status === "booked" ? [] : answer),
 		...(one.status === "booked"
-			? [{ type: "context", text: "Its order’s screen has the links for the sponsor." } as Block]
+			? [
+					{
+						type: "context",
+						text: "Its order’s screen has the links for the sponsor. The order link’s page has a summary of what was agreed, to print.",
+					} as Block,
+				]
 			: ([
 					{ type: "section", text: "Their private page. Nothing is emailed to them, so send it again if they lose it:" },
 					{ type: "code", language: "jsonc", code: `${sponsorAddress(site, server)}/${one.key}` },

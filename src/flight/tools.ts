@@ -72,6 +72,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		enabled: "true or false",
 		selling: "true or false: whether it has a public page where sponsors ask for its packages",
 		pitch: "what that page says first",
+		terms: "what a sponsor accepts with a request; each request keeps the words it was sent with",
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
 	placements: {
@@ -497,7 +498,7 @@ export const TOOLS: Record<string, Tool> = {
 			const { requests } = await load(db);
 			return {
 				note: UNTRUSTED,
-				requests: requests.map(({ key: _, at, amount, ...one }) => ({
+				requests: requests.map(({ key: _, agreed: __, answered: ___, at, amount, ...one }) => ({
 					...one,
 					sent: new Date(at * 1000).toISOString(),
 					amount: amount === null ? null : fromUnits(amount, one.currency),

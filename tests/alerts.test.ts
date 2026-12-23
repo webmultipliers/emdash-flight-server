@@ -47,6 +47,7 @@ test("a kept request emails every administrator once, with nothing its sender co
 	const answers = {
 		package: "1",
 		page: "",
+		agree: "",
 		starts: "2027-01-12",
 		sponsored: "Contoso",
 		website: "https://bad.example/",

@@ -11,7 +11,7 @@ import { alerting } from "./alerts.ts";
 import { type Held, openings, type Span, taken } from "./availability.ts";
 import { isWebAddress, LIMITS } from "./creative.ts";
 import { newKey } from "./links.ts";
-import { fromUnits } from "./orders.ts";
+import { fromUnits, priceIn } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
@@ -33,8 +33,11 @@ export const LONGEST = { ...LIMITS, website: 300, email: 254, url: 1000, note: 1
 
 export const REQUEST_KEY = /^[a-f0-9]{32}$/;
 
+/** How long a declined request is kept, in days. */
+export const FORGET = 90;
+
 /** What a sponsor fills in. */
-export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note", string>;
+export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note" | "agree", string>;
 
 /** What keeps a package off its site's page. A sponsor writes a text ad, so every placement has to take one. */
 export function packageProblems(one: Package, placements: Placement[]): string[] {
@@ -99,8 +102,9 @@ export function readAnswers(
 	packages: Package[],
 	today: string,
 	open: (one: Package, pages: string[]) => Span[],
+	terms = "",
 ): { answers: Answers; problems: Partial<Answers> } {
-	const names = ["package", "starts", "sponsored", "website", "email", "desc", "ctatext", "url", "note"] as const;
+	const names = ["package", "starts", "sponsored", "website", "email", "desc", "ctatext", "url", "note", "agree"] as const;
 	const answers = Object.fromEntries(names.map((name) => [name, clean(sent.get(name) ?? "", name === "note")])) as Answers;
 	const chosen = packages.find((one) => String(one.id) === answers.package);
 	// Each package that lets a sponsor pick a page has a list of its own.
@@ -123,6 +127,9 @@ export function readAnswers(
 	if (!problems.email && !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:.]+$/.test(answers.email))
 		problems.email = "Use an email address such as name@example.com.";
 	if (!chosen) problems.package = "Choose a package.";
+	if (terms !== "" && answers.agree !== terms)
+		problems.agree =
+			answers.agree === "" ? "Accept the terms to send your request." : "The terms changed since you opened this page. Read them again, then accept them.";
 	if (!isDay(answers.starts) || answers.starts <= today || answers.starts > addDays(today, AHEAD))
 		problems.starts = "Choose a day from tomorrow to a year from now.";
 	if (chosen?.choose && !parts(chosen.pages).includes(answers.page)) problems.page = "Choose a page.";
@@ -155,6 +162,36 @@ const KEPT = [
 	"note",
 ] as const;
 
+/** What was asked for and agreed to, in the words the sponsor read. It is written once and never changed by a later edit. */
+export interface Agreed {
+	site: string;
+	package: string;
+	where: string;
+	pages: string;
+	starts: string;
+	ends: string;
+	voice: number;
+	price: string;
+	sponsored: string;
+	website: string;
+	email: string;
+	desc: string;
+	ctatext: string;
+	url: string;
+	note: string;
+	/** The terms they accepted, or empty when there were none. */
+	terms: string;
+	/** When, in seconds. */
+	at: number;
+}
+
+/** Which terms a form was opened with, so nobody accepts words they weren't shown. */
+export async function termsMark(terms: string): Promise<string> {
+	if (terms === "") return "";
+	const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(terms)));
+	return Array.from(hash.slice(0, 12), (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /**
  * Keep a request, and return the key of its private link, or null when this
  * sender or this site has too many. Sent twice by the same form, it is kept
@@ -169,6 +206,7 @@ export async function ask(
 	sender: string,
 	server: string,
 	now: number,
+	placements: Placement[] = [],
 ): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, desc, ctatext, url, note, starts } = answers;
@@ -189,6 +227,16 @@ export async function ask(
 		url,
 		note,
 	};
+	const named = (keys: string[]) => keys.map((key) => site.pages.find((one) => one.key === key)?.name ?? key).join(", ");
+	const agreed: Agreed = {
+		...{ site: site.name, package: row.package, pages: named(parts(row.pages)), starts, ends: row.ends, voice: row.voice },
+		where: placements
+			.filter((one) => parts(chosen.placements).includes(String(one.id)))
+			.map((one) => one.name)
+			.join(", "),
+		price: row.amount === null ? "Price on request" : priceIn(row.amount, row.currency),
+		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
+	};
 	const same = async (key: string) => {
 		const found = await db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(key).first<SponsorRequest>();
 		return found && { is: found.site_id === site.id && KEPT.every((name) => found[name] === row[name]) };
@@ -205,10 +253,10 @@ export async function ask(
 				.bind(new Date(now * 1000).toISOString().slice(0, 10), sender),
 			db
 				.prepare(
-					`INSERT INTO sponsor_requests (key, site_id, at, ${KEPT.join(", ")}) SELECT ?1, ?2, ?3, ${KEPT.map((_, place) => `?${place + 4}`).join(", ")}
+					`INSERT INTO sponsor_requests (key, site_id, at, agreed, ${KEPT.join(", ")}) SELECT ?1, ?2, ?3, ?4, ${KEPT.map((_, place) => `?${place + 5}`).join(", ")}
 					WHERE changes() > 0 AND (SELECT COUNT(*) FROM sponsor_requests WHERE status = 'new' AND site_id = ?2) < ${WAITING}`,
 				)
-				.bind(key, site.id, now, ...KEPT.map((name) => row[name])),
+				.bind(key, site.id, now, JSON.stringify(agreed), ...KEPT.map((name) => row[name])),
 			alerting(
 				db,
 				{
@@ -280,7 +328,7 @@ export async function bookRequest(db: D1Database, id: number, sponsor: number | 
 		...(sponsor !== null && { sponsor_id: sponsor }),
 	};
 	const { id: order } = await book(db, values, actor, now, "draft", [
-		db.prepare(`UPDATE sponsor_requests SET status = 'booked', reply = ?, order_id = ${ORDER} WHERE id = ?`).bind(reply(words), id),
+		db.prepare(`UPDATE sponsor_requests SET status = 'booked', reply = ?, answered = ?, order_id = ${ORDER} WHERE id = ?`).bind(reply(words), now, id),
 		logged(db, id, "Booked as a draft", actor, now),
 	]);
 	return order;
@@ -290,7 +338,7 @@ export async function bookRequest(db: D1Database, id: number, sponsor: number | 
 export async function declineRequest(db: D1Database, id: number, words: string, actor: Actor, now: number): Promise<void> {
 	await find(db, id);
 	const [declined] = await db.batch([
-		db.prepare("UPDATE sponsor_requests SET status = 'declined', reply = ? WHERE id = ? AND status = 'new'").bind(reply(words), id),
+		db.prepare("UPDATE sponsor_requests SET status = 'declined', reply = ?, answered = ? WHERE id = ? AND status = 'new'").bind(reply(words), now, id),
 		logged(db, id, "Declined", actor, now, "WHERE changes() > 0"),
 	]);
 	if (declined.meta.changes === 0) throw new Problem("That request was already answered.");

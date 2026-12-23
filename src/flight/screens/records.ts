@@ -675,6 +675,24 @@ export function record(
 		{
 			type: "actions",
 			elements: [
+				...(view === "sponsors"
+					? [
+							{
+								type: "button",
+								action_id: "forget",
+								label: "Remove personal details",
+								style: "danger",
+								value: id,
+								confirm: {
+									title: "Remove their personal details?",
+									text: "Their contact, and the email and notes in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
+									confirm: "Remove",
+									deny: "Cancel",
+									style: "danger",
+								},
+							} as ActionElement,
+						]
+					: []),
 				{
 					type: "button",
 					action_id: "delete",

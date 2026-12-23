@@ -23,6 +23,7 @@ import {
 	type Actor,
 	book,
 	days,
+	forget,
 	history,
 	lately,
 	load,
@@ -156,6 +157,9 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 			await setLink(db, Number(id), kind, action === "link-new", actor, now);
 			return { place: { view: "orders", id: Number(id) }, done: action === "link-new" ? "The new link is ready to copy." : "That link no longer works." };
 		}
+		case "forget":
+			await forget(db, Number(value), actor, now);
+			return { place: { view: "sponsors", id: Number(value) }, done: "Their personal details are gone." };
 		case "payment-off": {
 			const { id, payment } = value as { id: number; payment: number };
 			await dropPayment(db, Number(id), Number(payment), actor, now);

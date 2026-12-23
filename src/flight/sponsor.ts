@@ -14,7 +14,20 @@ import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts
 import { lapsed, owing, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
 import { leftOut, NOTE, percent, sum } from "./report.ts";
-import { AHEAD, type Answers, ask, DAILY, heldUntil, LONGEST, packageOpenings, packageProblems, readAnswers, sayOpenings } from "./requests.ts";
+import {
+	AHEAD,
+	type Agreed,
+	type Answers,
+	ask,
+	DAILY,
+	heldUntil,
+	LONGEST,
+	packageOpenings,
+	packageProblems,
+	readAnswers,
+	sayOpenings,
+	termsMark,
+} from "./requests.ts";
 import { ready } from "./schema.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
 import {
@@ -65,7 +78,7 @@ export async function sponsorPage(
 		if (request.method !== "GET" && request.method !== "HEAD" && (link || request.method !== "POST"))
 			return new Response(null, { status: 405, headers: { Allow: link ? "GET" : "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
-		return link ? await status(db, key, link, now, new URL(request.url).origin) : await offers(request, db, key, sender, now);
+		return link ? await status(db, key, link, now, new URL(request.url)) : await offers(request, db, key, sender, now);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
@@ -116,6 +129,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 	const bookings: Held[] = holding(booked.results as Sold[], today);
 	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today);
 	const url = new URL(request.url);
+	const terms = await termsMark(site.terms);
 	const shows = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
 	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") =>
 		page(
@@ -132,6 +146,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 				problems,
 				form,
 				wrong,
+				terms,
 			),
 		);
 
@@ -143,13 +158,13 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 			? await readForm(request)
 			: null;
 	if (!sent) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
-	const { answers, problems } = readAnswers(sent, sold, today, open);
+	const { answers, problems } = readAnswers(sent, sold, today, open, terms);
 	const form = sent.get("form") ?? "";
 	if (Object.keys(problems).length > 0) return show(422, answers, problems, /^[a-f0-9]{32}$/.test(form) ? form : newKey());
 	// People never see this field, and programs fill in everything.
 	if (sent.get("fax")) return show(422, answers, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
 	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
-	const made = await ask(db, site, chosen, answers, form, await sender(), url.origin, now);
+	const made = await ask(db, site, chosen, answers, form, await sender(), url.origin, now, spots);
 	if (!made) return show(429, answers, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
@@ -165,6 +180,7 @@ function offerForm(
 	problems: Partial<Answers>,
 	form: string,
 	wrong: string,
+	terms: string,
 ): string {
 	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
 	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
@@ -175,7 +191,7 @@ function offerForm(
 		return `${said ? ` aria-describedby="${said}"` : ""}${problems[name] ? ' aria-invalid="true"' : ""}`;
 	};
 	const problem = (name: keyof Answers) => (problems[name] ? `<p class="problem" id="${name}-problem">${esc(problems[name])}</p>` : "");
-	const field = (name: Exclude<keyof Answers, "package" | "page">, label: string, hint = "", more = 'type="text"') => `<div class="field">
+	const field = (name: Exclude<keyof Answers, "package" | "page" | "agree">, label: string, hint = "", more = 'type="text"') => `<div class="field">
 			<label for="${name}">${label}</label>
 			${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ""}${problem(name)}
 			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)} required>`}
@@ -247,6 +263,15 @@ function offerForm(
 				${field("email", "Email", "", 'type="email" autocomplete="email"')}
 				${field("note", "Anything else? (optional)")}
 			</fieldset>
+			${
+				site.terms
+					? `<fieldset><legend>Terms</legend>
+				<div class="box terms" tabindex="0" role="region" aria-label="Terms">${paragraphs(site.terms)}</div>
+				${problem("agree")}
+				<label class="agree"><input type="checkbox" name="agree" value="${terms}"${filled.agree === terms ? " checked" : ""} required${marks("agree", "")}> <span>I accept these terms for my business.</span></label>
+			</fieldset>`
+					: ""
+			}
 			<div class="unseen" aria-hidden="true"><label>Leave this empty <input name="fax" tabindex="-1" autocomplete="off"></label></div>
 			<p>Sending this isn’t a purchase. ${esc(site.name)} will look at it, and the next page is where you see the answer.</p>
 			<button>Send request</button>
@@ -262,7 +287,7 @@ interface Stage {
 	means: string;
 }
 
-async function status(db: D1Database, key: string, link: string, now: number, server: string): Promise<Response> {
+async function status(db: D1Database, key: string, link: string, now: number, url: URL): Promise<Response> {
 	await ready(db);
 	const [requests, sites, links] = await db.batch([
 		db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(link),
@@ -275,8 +300,9 @@ async function status(db: D1Database, key: string, link: string, now: number, se
 	const replaced = (links.results as { key: string | null }[]).some((each) => each.key !== link);
 	if (!one || !site || one.site_id !== site.id || replaced)
 		return say(404, "There is no request here", "Check that you have the whole link. It may have been turned off, or the request deleted.");
+	if (url.searchParams.has("summary")) return summaryPage(one);
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
-	return standingPage(db, booked, one, site, now, server);
+	return standingPage(db, booked, one, site, now, url);
 }
 
 /** The page of one of an order's links. The one for results holds no more than that. */
@@ -297,7 +323,8 @@ export async function orderPage(
 			loadOrder(db, order),
 			db.prepare("SELECT * FROM sponsor_requests WHERE order_id = ?").bind(order).first<SponsorRequest>(),
 		]);
-		if (kind === "order") return await standingPage(db, booked, one, undefined, now, new URL(request.url).origin);
+		const url = new URL(request.url);
+		if (kind === "order") return url.searchParams.has("summary") ? summaryPage(one) : await standingPage(db, booked, one, undefined, now, url);
 		const { sponsor, where } = names(booked);
 		const stage = stageOf(booked, where, now);
 		return page(
@@ -428,7 +455,7 @@ async function standingPage(
 	one: SponsorRequest | null,
 	site: Site | undefined,
 	now: number,
-	server: string,
+	{ origin: server, pathname }: URL,
 ): Promise<Response> {
 	const order = booked?.orders[0];
 	const name = site?.name ?? (booked ? names(booked).where : "the website");
@@ -458,7 +485,46 @@ async function standingPage(
 		<h2>Booking</h2>
 		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${
 			one?.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""
-		}</dl>`,
+		}</dl>
+		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
+	);
+}
+
+/** What was agreed, exactly as it was on that day, to print or keep. */
+function summaryPage(one: SponsorRequest | null): Response {
+	if (!one?.agreed) return say(404, "There is no summary here", "This booking wasn’t made from a request, or it is from before summaries were kept.");
+	const it = JSON.parse(one.agreed) as Agreed;
+	const at = (seconds: number) => `${new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+	const lines: [string, string][] = [
+		["Website", it.site],
+		["Package", it.package],
+		["Where", it.where],
+		["Pages", it.pages || "Every page"],
+		["Dates", span(it.starts, it.ends)],
+		["Share", it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"],
+		["Price", it.price],
+		["Sponsor", it.sponsored],
+		["Their website", it.website],
+		["Email", it.email],
+		["Message", it.desc],
+		["Link text", it.ctatext],
+		["Opens", it.url],
+		["They added", it.note],
+	];
+	const answer = one.status === "new" ? "Not answered yet" : `${one.status === "booked" ? "Accepted" : "Declined"} by ${it.site}`;
+	return page(
+		200,
+		`Summary: ${it.sponsored} on ${it.site}`,
+		`<header><p class="hint">Request ${one.id}</p><h1>${esc(it.sponsored)} on ${esc(it.site)}</h1>
+			<p>This is what was asked for${it.terms ? " and agreed to" : ""} on that day. It never changes, so changes made to the booking later aren’t in it.</p></header>
+		<dl>${lines
+			.filter(([, said]) => said !== "")
+			.map(([name, said]) => `<dt>${name}</dt><dd>${esc(said)}</dd>`)
+			.join("")}</dl>
+		<h2>${it.terms ? "Accepted" : "Sent"}</h2>
+		<p>${esc(it.sponsored)}${it.email ? ` (${esc(it.email)})` : ""} ${it.terms ? "accepted the terms below and sent this" : "sent this"} on ${at(it.at)}.</p>
+		<p>${esc(answer)}${one.answered ? ` on ${at(one.answered)}` : ""}.</p>
+		${it.terms ? `<h2>Terms</h2>${paragraphs(it.terms)}` : ""}`,
 	);
 }
 
@@ -511,7 +577,7 @@ form > .field { margin-block-end: 2rem; }
 .field label { display: block; font-weight: 600; }
 .hint { color: var(--quiet); font-size: 0.9375rem; }
 .field .hint, .field .problem { margin: 0; }
-input:not([type=radio]), select, textarea { display: block; width: 100%; margin-block-start: 0.25rem; padding: 0.625rem; border: 1px solid var(--quiet); border-radius: 0.375rem; background: Field; color: FieldText; font: inherit; }
+input:not([type=radio], [type=checkbox]), select, textarea { display: block; width: 100%; margin-block-start: 0.25rem; padding: 0.625rem; border: 1px solid var(--quiet); border-radius: 0.375rem; background: Field; color: FieldText; font: inherit; }
 input[type=date] { max-width: 14rem; }
 [aria-invalid=true] { border-color: var(--wrong) !important; }
 .package { display: flex; gap: 0.75rem; padding: 1rem; margin-block-end: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; cursor: pointer; }
@@ -527,6 +593,10 @@ input[type=date] { max-width: 14rem; }
 .box > :last-child, .ad > :last-child { margin-block-end: 0; }
 .ad { margin-block-end: 0.75rem; }
 .ad img { display: block; max-width: 100%; height: auto; margin-block-end: 0.75rem; }
+.terms { max-height: 16rem; overflow-y: auto; }
+.agree { display: flex; gap: 0.75rem; cursor: pointer; }
+.agree input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.1875rem 0 0; }
+@media print { main { max-width: none; padding: 0; } a { color: inherit; } }
 .unseen { position: absolute; inset-inline-start: -999rem; }
 button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background: CanvasText; color: Canvas; font: inherit; font-weight: 600; cursor: pointer; }
 .button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.375rem; background: CanvasText; color: Canvas; font-weight: 600; text-decoration: none; }

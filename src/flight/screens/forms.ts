@@ -277,6 +277,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				),
 				input("utm", "UTM tags for its ads’ links. {site}, {placement} and {order} are filled in (leave empty for none)", { or: record ? "" : TAGS }),
 				input("pitch", "What that page says first, such as who reads the site and how to pay (optional)", { multiline: true }),
+				input("terms", "Terms a sponsor accepts with a request (optional). Each request keeps the words it was sent with", { multiline: true }),
 			];
 		}
 	}

@@ -99,6 +99,10 @@ export interface SponsorRequest {
 	/** What the operator answered, for the sponsor to read. */
 	reply: string;
 	order_id: number | null;
+	/** What was asked for and agreed to, as JSON (requests.ts), or empty before 0.12.0. */
+	agreed: string;
+	/** When it was booked or declined, in seconds, or 0. */
+	answered: number;
 }
 
 export interface Sponsor {
@@ -360,6 +364,9 @@ function domain(value: string): string {
 export type Values = Record<string, unknown>;
 type Row = Record<string, string | number | null>;
 
+/** The longest terms a site can have, in characters. Every request keeps a copy. */
+const MOST_TERMS = 20000;
+
 const text = (values: Values, name: string): string => (typeof values[name] === "string" ? values[name].trim() : "");
 
 function term(values: Values): { starts: string; ends: string } {
@@ -477,6 +484,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			throw new Problem(
 				`The UTM tag “${odd}” can’t be used. Write a name and a value, such as utm_source={site}. Only {site}, {placement} and {order} are filled in.`,
 			);
+		const terms = text(values, "terms").replace(/\r\n?/g, "\n");
+		if (terms.length > MOST_TERMS) throw new Problem(`The terms are over ${MOST_TERMS.toLocaleString("en-US")} characters.`);
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
 		return {
@@ -490,6 +499,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			selling: values.selling === true ? 1 : 0,
 			pitch: text(values, "pitch"),
 			utm: tags,
+			terms,
 		};
 	},
 	placements(values, all, old) {
@@ -684,6 +694,7 @@ function difference(old: Row, row: Row): string {
 			.map((name) => {
 				// A site's list of pages is long, and only what can be chosen.
 				if (name === "pages" && "domains" in row) return "the list of pages";
+				if (name === "terms") return "the terms for sponsors";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
@@ -797,6 +808,35 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 			table === "flights" ? "This flight has counts, so it can’t be deleted. Turn it off instead." : `This ${ONE[table]} is in use, so it can’t be deleted.`,
 		);
 	}
+}
+
+/**
+ * Remove what is personal about a sponsor: how to reach them, here, in their
+ * requests and in the change log. Their orders, ads and totals stay.
+ */
+export async function forget(db: D1Database, id: number, actor: Actor, now: number): Promise<void> {
+	await ready(db);
+	const sponsor = await db.prepare("SELECT * FROM sponsors WHERE id = ?").bind(id).first<Sponsor>();
+	if (!sponsor) throw new Problem("That sponsor is gone.");
+	// Theirs are the ones that were booked, and any others from the same address.
+	const theirs = `order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1) OR (email <> '' AND (lower(email) = lower(?2) OR
+		lower(email) IN (SELECT lower(email) FROM sponsor_requests WHERE email <> '' AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1))))`;
+	const { results } = await db.prepare(`SELECT id FROM sponsor_requests WHERE ${theirs}`).bind(id, sponsor.contact).all<{ id: number }>();
+	const ids = JSON.stringify(results.map((one) => one.id));
+	await db.batch([
+		db
+			.prepare(
+				`UPDATE sponsor_requests SET email = '', note = '', reply = '', agreed = CASE agreed WHEN '' THEN '' ELSE json_set(agreed, '$.email', '', '$.note', '') END
+				WHERE id IN (SELECT value FROM json_each(?))`,
+			)
+			.bind(ids),
+		// The log says what each field was before.
+		db.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%contact from%'").bind(id),
+		db.prepare("UPDATE sponsors SET contact = '' WHERE id = ?").bind(id),
+		db
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'sponsor', ?, 'Personal details removed')")
+			.bind(now, actor.name, actor.via, id),
+	]);
 }
 
 /** The newest order's ID, in the transaction that made it. */

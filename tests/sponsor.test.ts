@@ -7,7 +7,7 @@ import { purge } from "../src/flight/count.ts";
 import { bookRequest, DAILY, declineRequest, deleteRequest, WAITING } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
-import { load, remove, save, setPaused, type Values } from "../src/flight/store.ts";
+import { forget, load, remove, save, setPaused, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { addDays } from "../src/flight/time.ts";
 import { ACTOR, add, NOW, setUp } from "./helpers.ts";
@@ -382,4 +382,57 @@ test("the operator is told when a request's days were booked since", async () =>
 	await add(db, "flights", { voice: 100 }, flight);
 	const said = await shown();
 	assert.ok(said.includes("Its days are no longer free") && said.includes("Northwind"));
+});
+
+test("a sponsor accepts the terms they were shown, and the summary never changes", async () => {
+	const { db, site, send, link, read } = await selling();
+	const plain = await link({ form: FORM.replace("0", "7") });
+	assert.ok((await read(`${plain}?summary`)).includes("sent this on"), "without terms there is a summary too");
+
+	await add(db, "sites", { terms: "Pay in 14 days.\n\nNo <b>refunds</b>." }, site);
+	const mark = /name="agree" value="([a-f0-9]{24})"/;
+	const shown = mark.exec(await read("/shop/sponsor"))![1];
+	assert.match(await (await send()).text(), /Accept the terms/);
+	await add(db, "sites", { terms: "Pay in 7 days." }, site);
+	const refused = await send({ agree: shown });
+	assert.equal(refused.status, 422);
+	const again = await refused.text();
+	assert.ok(again.includes("The terms changed since you opened this page") && again.includes("Pay in 7 days."));
+	const path = await link({ agree: mark.exec(again)![1] });
+	const before = await read(`${path}?summary`);
+	for (const said of ["Pay in 7 days.", "accepted the terms", "2027-01-10 17:00 UTC", "ada@contoso.example", "$300.00", "Not answered yet"])
+		assert.ok(before.includes(said), said);
+
+	const asked = (await load(db)).requests.find((one) => path.endsWith(one.key))!;
+	const order = await bookRequest(db, asked.id, null, "", ACTOR, NOW);
+	await add(db, "sites", { terms: "Something else.", name: "New name" }, site);
+	await add(db, "orders", { amount: "999", starts: "2027-02-01", ends: "2027-02-07" }, order);
+	const after = await read(`${path}?summary`);
+	assert.equal(after.replace("Accepted by Shop on 2027-01-10 17:00 UTC", "Not answered yet"), before);
+});
+
+test("a declined request deletes itself, and a sponsor's details can be removed while the rest stays", async () => {
+	const { db, sqlite, link, read } = await selling();
+	const path = await link();
+	const [asked] = (await load(db)).requests;
+	await declineRequest(db, asked.id, "Sorry.", ACTOR, NOW);
+	await purge(db, NOW + 89 * 86400);
+	assert.equal((await load(db)).requests.length, 1);
+	await purge(db, NOW + 91 * 86400);
+	assert.equal((await load(db)).requests.length, 0);
+	assert.ok((await read(path)).includes("There is no request here"));
+
+	const theirs = await link({ note: "Call 555-0100" });
+	await link({ form: FORM.replace("0", "8"), email: "ADA@contoso.example", starts: "2027-02-12" });
+	const order = await bookRequest(db, (await load(db)).requests.find((one) => theirs.endsWith(one.key))!.id, null, "", ACTOR, NOW);
+	const sponsor = (await load(db)).orders.find((one) => one.id === order)!.sponsor_id;
+	await add(db, "sponsors", { contact: "ada@contoso.example, 555-0100" }, sponsor);
+	await add(db, "sponsors", { contact: "ada@contoso.example" }, sponsor);
+	await forget(db, sponsor, ACTOR, NOW);
+	const kept = ["sponsors", "sponsor_requests", "changes", "orders", "alerts"]
+		.map((table) => JSON.stringify(sqlite.prepare(`SELECT * FROM ${table}`).all()))
+		.join();
+	for (const personal of ["ada@contoso", "ADA@contoso", "555-0100"]) assert.equal(kept.includes(personal), false, personal);
+	assert.ok((await load(db)).orders.some((one) => one.id === order) && (await read(`${theirs}?summary`)).includes("Contoso"));
+	await assert.rejects(forget(db, 99, ACTOR, NOW), /gone/);
 });

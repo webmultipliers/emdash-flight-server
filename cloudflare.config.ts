@@ -37,12 +37,19 @@ export default defineConfig(({ isPreview }) => ({
 			DB: !isPreview && bindings.d1(),
 			// Every sponsorship record, apart from EmDash's own database.
 			FLIGHT_DB: !isPreview && bindings.d1(),
-			// The most one sender may ask or count in a minute.
+			// The most one reader may ask or count in a minute.
 			FLIGHT_LIMIT:
 				!isPreview &&
 				bindings.rateLimit({
 					namespace: "1001",
 					simple: { limit: 300, period: 60 },
+				}),
+			// The same for everyone at one address, such as an office or a mobile network.
+			FLIGHT_CROWD:
+				!isPreview &&
+				bindings.rateLimit({
+					namespace: "1003",
+					simple: { limit: 3000, period: 60 },
 				}),
 			// The setup codes one sender may try in a minute (src/setup.ts).
 			SETUP_LIMIT:

@@ -43,6 +43,8 @@ import { hex } from "./tokens.ts";
 export interface FlightEnv {
 	FLIGHT_DB: D1Database;
 	FLIGHT_LIMIT: RateLimit;
+	/** The same for everyone at one address, such as an office. */
+	FLIGHT_CROWD: RateLimit;
 	/** The media library's files. */
 	MEDIA: R2Bucket;
 }
@@ -113,7 +115,7 @@ const countryIn = (request: Request): string => {
 const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error)));
 
 async function onDecide(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
-	if (await tooMany(request, env, "decide")) return refused();
+	if (await flooding(request, env, "decide")) return refused();
 	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), later, undefined, bot(request), countryIn(request));
 	return decision ? Response.json(decision) : refused();
 }
@@ -127,7 +129,7 @@ async function onPreview(request: Request, env: FlightEnv, body: unknown): Promi
 /** The same answer whatever happened, so a sender learns nothing by probing. */
 async function onCount(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	try {
-		if (!(await tooMany(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request));
+		if (!(await flooding(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request));
 	} catch (error) {
 		console.error("[flight] A message wasn't counted:", error);
 	}
@@ -182,6 +184,18 @@ async function sender(request: Request, env: FlightEnv, groups?: 3): Promise<str
 	return hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${secret}.${day}.${shorten(address, groups)}`)));
 }
 
+/**
+ * Whether a page's requests are too many: more than one reader makes in a
+ * minute, or a large office together. An office shares an address, so its
+ * readers are told apart by their browsers. Nothing about them is stored.
+ */
+async function flooding(request: Request, env: FlightEnv, what: string): Promise<boolean> {
+	const who = await sender(request, env);
+	const browser = (request.headers.get("User-Agent") ?? "").slice(0, 300);
+	const allowed = await Promise.all([env.FLIGHT_LIMIT.limit({ key: `${what}:${who}:${browser}` }), env.FLIGHT_CROWD.limit({ key: `${what}:${who}` })]);
+	return allowed.some((one) => !one.success);
+}
+
 /** Whether this sender has sent too much in the last minute. Nothing about them is stored. */
 async function tooMany(request: Request, env: FlightEnv, what: string): Promise<boolean> {
 	return !(await env.FLIGHT_LIMIT.limit({ key: `${what}:${await sender(request, env)}` })).success;
@@ -214,8 +228,22 @@ interface PlacementRow {
 
 const SCRIPT = { "Content-Type": "text/javascript; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin" };
 
+/** How long the script may be kept, by a browser and by a started Worker together, in seconds. */
+const SCRIPT_KEPT = 300;
+/** Of that, how long a started Worker keeps it: a busy site's readers then don't wait for the database. */
+const SCRIPT_HERE = 60;
+/** The scripts made lately, by site and server. */
+const scripts = new WeakMap<D1Database, Map<string, { text: string; at: number }>>();
+
 /** The script holds the site's placements and its list of addresses, and nothing about sponsors, so it may be cached. */
 async function serveScript(db: D1Database, key: string, server: string): Promise<Response> {
+	const lately = scripts.get(db) ?? new Map<string, { text: string; at: number }>();
+	scripts.set(db, lately);
+	const send = ({ text, at }: { text: string; at: number }) =>
+		new Response(text, { headers: { ...SCRIPT, "Cache-Control": `public, max-age=${SCRIPT_KEPT - (clock() - at)}` } });
+	const which = `${server} ${key}`;
+	const before = lately.get(which);
+	if (before && clock() - before.at < SCRIPT_HERE) return send(before);
 	try {
 		await ready(db);
 		const [sites, placements] = await db.batch([
@@ -248,10 +276,9 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 					}))
 				: [],
 		};
-		return new Response(
-			script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)),
-			{ headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } },
-		);
+		const made = { text: script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)), at: clock() };
+		lately.set(which, made);
+		return send(made);
 	} catch (error) {
 		console.error("[flight]", error);
 		return new Response("// Flight isn’t available.\n", { status: 503, headers: { ...SCRIPT, "Cache-Control": "no-store" } });

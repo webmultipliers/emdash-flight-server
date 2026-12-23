@@ -8,6 +8,7 @@ import { cloudflareEmail } from "@emdash-cms/cloudflare/plugins/cloudflare-email
 import { defineConfig } from "astro/config";
 import emdash from "emdash/astro";
 
+import { smallerScripts } from "./scripts/smaller.mjs";
 import { PAGES } from "./src/flight/screens.ts";
 import { VERSION } from "./src/flight/updates.ts";
 
@@ -55,6 +56,6 @@ export default defineConfig({
 			],
 		}),
 	],
-	vite: { define: { __FLIGHT_REPOSITORY__: JSON.stringify(repository) } },
+	vite: { plugins: [smallerScripts], define: { __FLIGHT_REPOSITORY__: JSON.stringify(repository) } },
 	devToolbar: { enabled: false },
 });

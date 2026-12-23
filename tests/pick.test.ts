@@ -1,10 +1,12 @@
 /** Choosing a placement's spot by clicking on the website: what is clicked, what is sent, and what an administrator approves. */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fileURLToPath } from "node:url";
 
 import { JSDOM } from "jsdom";
+
+import { smaller } from "../scripts/smaller.mjs";
 
 import { approvePick, openPick, PICK_MINUTES, pick, pickOf } from "../src/flight/pick.ts";
 import { load } from "../src/flight/store.ts";
@@ -12,7 +14,7 @@ import { ACTOR, add, NOW, setUp } from "./helpers.ts";
 import { env } from "./platform.ts";
 
 const { createPlugin } = await import("../src/flight/plugin.ts");
-const PICKER = readFileSync(new URL("../src/flight/client/pick.js", import.meta.url), "utf8");
+const PICKER = smaller(fileURLToPath(new URL("../src/flight/client/pick.js", import.meta.url)));
 const HOME = "https://shop.example";
 const SPOT = { selector: "article h2", position: "afterend", page: "/blog/one" };
 

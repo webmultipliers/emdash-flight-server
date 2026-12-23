@@ -188,7 +188,7 @@ The answer lists the placements in the order asked:
 - `again` is how many seconds later to ask about the shown ads again, each with its `token`.
 - `"keep": true` means the ad in that slot stays. Draw and count nothing new.
 - `"keep": false` without `fields` means the slot is empty.
-- `{ "ok": false }` means the request was refused: it can't be read, the site is unknown or off, the `Origin` isn't one of its domains, or there were too many requests. One network can send 300 a minute.
+- `{ "ok": false }` means the request was refused: it can't be read, the site is unknown or off, the `Origin` isn't one of its domains, or there were too many requests. One browser can send 300 a minute, and one network 3,000.
 
 What `fields` holds depends on `format`:
 

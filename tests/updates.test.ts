@@ -30,7 +30,8 @@ test("this version has its notes", () => {
 
 test("the Overview says when there is a newer version", async () => {
 	const db = d1(new DatabaseSync(":memory:"));
-	const answer = (location?: string) => (async () => new Response(null, { status: 302, headers: location ? { location } : {} })) as unknown as typeof fetch;
+	/** Where GitHub's redirects ended. */
+	const answer = (url = "") => (async () => ({ url })) as unknown as typeof fetch;
 	const at = (version: string) => `https://github.com/${UPSTREAM}/releases/tag/v${version}`;
 
 	assert.equal(await newerVersion(db), undefined);

@@ -10,7 +10,7 @@ It runs in your own Cloudflare account, on Workers with D1. [EmDash](https://git
 
 You need a Cloudflare account and a GitHub account. The Workers Paid plan, from $5 a month, is recommended; the free plan is enough to try it.
 
-[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/freewp-flight-emdash)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server)
 
 1. **Deploy.** The button copies this repository to your GitHub account and creates the databases, the image storage and the session store.
 2. **Give it an address.** In Cloudflare, open the Worker, then Settings, Domains & Routes, and add a domain such as `sponsors.example.com`. Do it before the next step: your passkey works only at the address where you make it.

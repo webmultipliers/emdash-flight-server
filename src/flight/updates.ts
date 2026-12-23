@@ -4,7 +4,7 @@ import pkg from "../../package.json" with { type: "json" };
 import { ready } from "./schema.ts";
 
 /** The repository that copies get later versions from. */
-export const UPSTREAM = "webmultipliers/freewp-flight-emdash";
+export const UPSTREAM = "webmultipliers/emdash-flight-server";
 export const VERSION: string = pkg.version;
 
 /** A finished release's number. "1.2.0-beta" isn't one. */
@@ -20,11 +20,12 @@ export function isNewer(version: string, than: string): boolean {
 /**
  * Ask GitHub for the newest release and keep the answer. The page that
  * redirects to it is asked, not GitHub's API: the API's limit is by address,
- * and Workers share theirs. Nothing about this server is sent.
+ * and Workers share theirs. A renamed repository redirects once more. Nothing
+ * about this server is sent.
  */
 export async function checkForUpdate(db: D1Database, ask: typeof fetch = fetch): Promise<void> {
-	const response = await ask(`https://github.com/${UPSTREAM}/releases/latest`, { method: "HEAD", redirect: "manual", signal: AbortSignal.timeout(10_000) });
-	const version = /\/releases\/tag\/v([^/]+)$/.exec(response.headers.get("location") ?? "")?.[1];
+	const response = await ask(`https://github.com/${UPSTREAM}/releases/latest`, { method: "HEAD", signal: AbortSignal.timeout(10_000) });
+	const version = /\/releases\/tag\/v([^/]+)$/.exec(response.url)?.[1];
 	if (!version || !parts(version)) return;
 	await ready(db);
 	await db.prepare("INSERT INTO meta (key, value) VALUES ('latest', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(version).run();

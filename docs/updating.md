@@ -16,7 +16,7 @@ To look right away, open **Actions**, **Update**, and press **Run workflow**.
 
 **If the pull request says it needs a decision**, you and the new version changed the same lines. It lists the files. Edit them on its branch, then merge.
 
-**If nothing comes**, check that the workflow is on under Actions. GitHub turns off daily workflows in a public repository after 60 days without activity. If your copy has no Update workflow, copy the files in [`.github/workflows`](https://github.com/webmultipliers/freewp-flight-emdash/tree/main/.github/workflows) into it.
+**If nothing comes**, check that the workflow is on under Actions. GitHub turns off daily workflows in a public repository after 60 days without activity. If your copy has no Update workflow, copy the files in [`.github/workflows`](https://github.com/webmultipliers/emdash-flight-server/tree/main/.github/workflows) into it.
 
 If you closed an update without merging, you aren't asked about that version again. The next version includes it.
 

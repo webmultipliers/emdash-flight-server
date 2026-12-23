@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report security problems privately, through GitHub's form: [Report a vulnerability](https://github.com/webmultipliers/freewp-flight-emdash/security/advisories/new). Don't open a public issue, pull request or discussion for one.
+Please report security problems privately, through GitHub's form: [Report a vulnerability](https://github.com/webmultipliers/emdash-flight-server/security/advisories/new). Don't open a public issue, pull request or discussion for one.
 
 Say what an attacker can do, on which commit, and how to reproduce it.
 

@@ -51,7 +51,8 @@ test("a flight's state on screen agrees with what a site is told", async () => {
 		assert.equal((await state()).state, "Live", `after ${expected}`);
 		assert.ok((await shows())?.token, `after ${expected}`);
 	}
-	const answer = JSON.stringify(await shows());
+	// A token ends in random text and a signature, which can hold any digits by chance.
+	const answer = JSON.stringify(await shows()).replace(/[a-f0-9]{32}\.[a-f0-9]{64}/, "");
 	for (const secret of ["1250", "USD", "paid", "2027"]) assert.equal(answer.includes(secret), false, secret);
 });
 

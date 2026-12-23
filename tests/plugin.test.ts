@@ -18,7 +18,9 @@ interface Answer {
 
 async function admin() {
 	const records = await setUp();
-	records.sqlite.exec("CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, status TEXT, created_at TEXT)");
+	records.sqlite.exec(
+		"CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, status TEXT, created_at TEXT)",
+	);
 	Object.assign(env, { FLIGHT_DB: records.db, DB: records.db });
 	const route = createPlugin().routes?.admin as unknown as { handler: (ctx: object) => Promise<Answer> };
 	const send = (input: object) => route.handler({ input, user: { email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
@@ -101,7 +103,10 @@ test("what is in use can't be deleted, and what isn't can", async () => {
 	await submit("save:sponsors:new", { name: "Contoso" });
 	const { id } = (await load(db)).sponsors.find((one) => one.name === "Contoso")!;
 	assert.equal((await press("delete", { view: "sponsors", id })).toast?.message, "Deleted.");
-	assert.deepEqual((await load(db)).sponsors.map((one) => one.name), ["Northwind"]);
+	assert.deepEqual(
+		(await load(db)).sponsors.map((one) => one.name),
+		["Northwind"],
+	);
 });
 
 test("a preview link is made only for a page on one of the sites, and can be turned off", async () => {

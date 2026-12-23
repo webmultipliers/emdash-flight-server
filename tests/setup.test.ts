@@ -13,8 +13,10 @@ const limiter = (success = true) => ({ limit: async () => ({ success }) }) as un
 const SETUP_LIMIT = limiter();
 
 const get = (cookie = "", url = HOME) => new Request(url, { headers: { Cookie: cookie } });
-const enter = (code: string) => new Request(HOME, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code }).toString() });
-const claim = (cookie = "") => new Request("https://ads.example/_emdash/api/setup/admin", { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: "{}" });
+const enter = (code: string) =>
+	new Request(HOME, { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ code }).toString() });
+const claim = (cookie = "") =>
+	new Request("https://ads.example/_emdash/api/setup/admin", { method: "POST", headers: { "Content-Type": "application/json", Cookie: cookie }, body: "{}" });
 
 function emdash() {
 	const sqlite = new DatabaseSync(":memory:");
@@ -79,6 +81,12 @@ test("a server with an administrator needs no code, and half a setup isn't one",
 });
 
 test("a database that can't be read isn't taken for a new installation", async () => {
-	const DB = { prepare: () => ({ first: async () => { throw new Error("D1_ERROR: overloaded"); } }) } as unknown as D1Database;
+	const DB = {
+		prepare: () => ({
+			first: async () => {
+				throw new Error("D1_ERROR: overloaded");
+			},
+		}),
+	} as unknown as D1Database;
 	await assert.rejects(guardSetup(get(), { DB, SETUP_CODE: CODE, SETUP_LIMIT }), /overloaded/);
 });

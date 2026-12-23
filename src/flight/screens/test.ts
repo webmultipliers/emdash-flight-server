@@ -7,7 +7,7 @@ import type { Tested } from "../inspect.ts";
 import { DEVICES } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Records } from "../store.ts";
-import { go, named, OPEN, options, sells, type Stood, table, } from "./shared.ts";
+import { go, named, OPEN, options, sells, type Stood, table } from "./shared.ts";
 
 /** Why a flight didn't win a request. */
 const WHY: Record<Reason, string> = {
@@ -30,10 +30,24 @@ const WHY: Record<Reason, string> = {
 /** Ask as a page would, and see what each flight answered. */
 export function testing(all: Records, stood: Stood[], tested: Tested | null | undefined): Block[] {
 	const heading: Block = { type: "header", text: "Test a request" };
-	if (!tested) return [heading, { type: "section", text: "Add a placement first.", accessory: go("Add a placement", { view: all.sites.length > 0 ? "placements" : "sites", id: "new" }, "primary") }];
+	if (!tested)
+		return [
+			heading,
+			{
+				type: "section",
+				text: "Add a placement first.",
+				accessory: go("Add a placement", { view: all.sites.length > 0 ? "placements" : "sites", id: "new" }, "primary"),
+			},
+		];
 	const name = named(all);
 	const { sent } = tested;
-	const text = (id: string, label: string, value: string, placeholder: string): FormField => ({ type: "text_input", action_id: id, label, initial_value: value, placeholder });
+	const text = (id: string, label: string, value: string, placeholder: string): FormField => ({
+		type: "text_input",
+		action_id: id,
+		label,
+		initial_value: value,
+		placeholder,
+	});
 	return [
 		heading,
 		{ type: "context", text: "Ask for an ad as a page would, and see why each flight wins or loses. Nothing is counted." },
@@ -41,7 +55,13 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 			type: "form",
 			block_id: `test-${JSON.stringify([tested.placement, tested.page, tested.targeting, tested.device, tested.width])}`,
 			fields: [
-				{ type: "select", action_id: "placement", label: "Placement", options: all.placements.map((one) => ({ value: String(one.id), label: name.placement(one) })), initial_value: String(tested.placement) },
+				{
+					type: "select",
+					action_id: "placement",
+					label: "Placement",
+					options: all.placements.map((one) => ({ value: String(one.id), label: name.placement(one) })),
+					initial_value: String(tested.placement),
+				},
 				text("page", "Page, by its address", tested.page, "/blog/a-post"),
 				text("targeting", "Targeting the page sets", tested.targeting, "topic:cooking"),
 				{ type: "select", action_id: "device", label: "Device", options: options(DEVICES), initial_value: tested.device },
@@ -57,7 +77,14 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 			],
 		},
 		table(
-			[OPEN, { key: "result", label: "Result", format: "badge" }, { key: "sponsor", label: "Sponsor" }, { key: "creative", label: "Creative" }, { key: "tier", label: "Share of voice" }, { key: "why", label: "Why" }],
+			[
+				OPEN,
+				{ key: "result", label: "Result", format: "badge" },
+				{ key: "sponsor", label: "Sponsor" },
+				{ key: "creative", label: "Creative" },
+				{ key: "tier", label: "Share of voice" },
+				{ key: "why", label: "Why" },
+			],
 			tested.flights.map(({ id, chance, reason, state }) => {
 				const flight = stood.find((one) => one.id === id) as Stood;
 				const order = all.orders.find((one) => one.id === flight.order_id);

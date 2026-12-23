@@ -29,7 +29,13 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 			type: "form",
 			block_id: `report-${sponsor}-${from}-${to}`,
 			fields: [
-				{ type: "select", action_id: "sponsor", label: "Sponsor", options: [{ value: "0", label: "Every sponsor" }, ...all.sponsors.map((one) => ({ value: String(one.id), label: one.name }))], initial_value: String(sponsor) },
+				{
+					type: "select",
+					action_id: "sponsor",
+					label: "Sponsor",
+					options: [{ value: "0", label: "Every sponsor" }, ...all.sponsors.map((one) => ({ value: String(one.id), label: one.name }))],
+					initial_value: String(sponsor),
+				},
 				{ type: "date_input", action_id: "from", label: "First day", initial_value: from },
 				{ type: "date_input", action_id: "to", label: "Last day", initial_value: to },
 			],
@@ -45,11 +51,26 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 		},
 		sponsor === 0
 			? { type: "context", text: "Choose a sponsor to download a file to send them." }
-			: { type: "actions", elements: [{ type: "link", label: "Download the file for this sponsor", appearance: "primary", target: { kind: "external", url: file } }] },
+			: {
+					type: "actions",
+					elements: [{ type: "link", label: "Download the file for this sponsor", appearance: "primary", target: { kind: "external", url: file } }],
+				},
 		{ type: "section", text: "From request to click, for every sponsor" },
 		table(
-			[{ key: "placement", label: "Placement" }, { key: "requests", label: "Requests", format: "number" }, { key: "filled", label: "Filled", format: "number" }, { key: "fill_rate", label: "Fill rate" }, ...RATES],
-			shown.path.map((one) => ({ ...one, placement: `${one.site}: ${one.placement}`, fill_rate: percent(one.filled, one.requests), seen_rate: percent(one.seen, one.served), click_rate: percent(one.clicks, one.served) })),
+			[
+				{ key: "placement", label: "Placement" },
+				{ key: "requests", label: "Requests", format: "number" },
+				{ key: "filled", label: "Filled", format: "number" },
+				{ key: "fill_rate", label: "Fill rate" },
+				...RATES,
+			],
+			shown.path.map((one) => ({
+				...one,
+				placement: `${one.site}: ${one.placement}`,
+				fill_rate: percent(one.filled, one.requests),
+				seen_rate: percent(one.seen, one.served),
+				click_rate: percent(one.clicks, one.served),
+			})),
 			"Nothing was asked for on these days.",
 		),
 		{ type: "section", text: "By message and placement" },
@@ -59,9 +80,25 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 			"Nothing was counted on these days.",
 		),
 		{ type: "section", text: "By day" },
-		table([{ key: "day", label: "Day" }, ...RATES], grouped(rows, (row) => ({ day: row.day })).sort((a, b) => String(b.day).localeCompare(String(a.day))), "Nothing was counted on these days."),
+		table(
+			[{ key: "day", label: "Day" }, ...RATES],
+			grouped(rows, (row) => ({ day: row.day })).sort((a, b) => String(b.day).localeCompare(String(a.day))),
+			"Nothing was counted on these days.",
+		),
 		{ type: "section", text: "Money: orders that run on these days, each at its full amount. Only you see this." },
-		table([{ key: "kind", label: "Kind" }, { key: "orders", label: "Orders", format: "number" }, { key: "amount", label: "Amount" }, { key: "paid", label: "Paid so far" }], worth(all.orders, shown), "No orders with an amount."),
-		{ type: "context", text: `${NOTE}${shown.refused.length > 0 ? ` Left out: ${shown.refused.map((one) => `${one.reason} ${one.refused}`).join(", ")}.` : ""}${shown.more ? " There was more than one report holds: choose fewer days." : ""}` },
+		table(
+			[
+				{ key: "kind", label: "Kind" },
+				{ key: "orders", label: "Orders", format: "number" },
+				{ key: "amount", label: "Amount" },
+				{ key: "paid", label: "Paid so far" },
+			],
+			worth(all.orders, shown),
+			"No orders with an amount.",
+		),
+		{
+			type: "context",
+			text: `${NOTE}${shown.refused.length > 0 ? ` Left out: ${shown.refused.map((one) => `${one.reason} ${one.refused}`).join(", ")}.` : ""}${shown.more ? " There was more than one report holds: choose fewer days." : ""}`,
+		},
 	];
 }

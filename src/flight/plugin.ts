@@ -39,10 +39,12 @@ const drawnAt = (block: string | undefined): number | undefined => {
 };
 
 /** A form's words, without its numbers and switches. */
-const typedText = (values: Values): Record<string, string> => Object.fromEntries(Object.entries(values).filter((one): one is [string, string] => typeof one[1] === "string"));
+const typedText = (values: Values): Record<string, string> =>
+	Object.fromEntries(Object.entries(values).filter((one): one is [string, string] => typeof one[1] === "string"));
 
 /** What was typed, as a form is filled in again with it. */
-const typedBack = (values: Values): Record<string, string> => Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "boolean" ? String(Number(value)) : String(value ?? "")]));
+const typedBack = (values: Values): Record<string, string> =>
+	Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === "boolean" ? String(Number(value)) : String(value ?? "")]));
 
 interface Outcome {
 	place: Place;
@@ -62,7 +64,8 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 		const [verb, table, which] = action.split(":");
 		if (verb === "preview") {
 			const { page: address } = typedText(interaction.values);
-			if (!onSites((await load(db)).sites, address ?? "")) throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
+			if (!onSites((await load(db)).sites, address ?? ""))
+				throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
 			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now);
 			return { place: { view: "creatives", id: Number(table), given: { page: address } }, done: "The link is ready to copy." };
 		}
@@ -141,7 +144,11 @@ export function createPlugin() {
 		version: VERSION,
 		capabilities: ["email:send"],
 		admin: { pages: PAGES.map(({ view, label, icon }) => ({ path: `/${view}`, label, icon })), widgets: [{ id: "overview", title: "Flight", size: "full" }] },
-		mcp: { tools: Object.fromEntries(Object.entries(TOOLS).map(([name, { description, input, destructive }]) => [name, { description, input, destructive, route: `tools/${name}` }])) },
+		mcp: {
+			tools: Object.fromEntries(
+				Object.entries(TOOLS).map(([name, { description, input, destructive }]) => [name, { description, input, destructive, route: `tools/${name}` }]),
+			),
+		},
 		routes: {
 			...toolRoutes,
 			admin: {
@@ -167,7 +174,12 @@ export function createPlugin() {
 
 					const { view, id } = place;
 					const one = (isTable(view) || view === "requests") && typeof id === "number" ? { view, id } : null;
-					const [all, changes, counted, pictures] = await Promise.all([load(db), one ? history(db, one.view, one.id) : [], one?.view === "flights" ? days(db, one.id) : [], view === "creatives" && id !== undefined ? images(bindings.DB) : []]);
+					const [all, changes, counted, pictures] = await Promise.all([
+						load(db),
+						one ? history(db, one.view, one.id) : [],
+						one?.view === "flights" ? days(db, one.id) : [],
+						view === "creatives" && id !== undefined ? images(bindings.DB) : [],
+					]);
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today)) : undefined;
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
@@ -175,7 +187,16 @@ export function createPlugin() {
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const newer = view === "overview" ? await newerVersion(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
-					return { blocks: screen(place, all, { changes, days: counted, images: pictures, report: shown, tested, preview: token, newer, emails }, new URL(ctx.request.url).origin, now), toast };
+					return {
+						blocks: screen(
+							place,
+							all,
+							{ changes, days: counted, images: pictures, report: shown, tested, preview: token, newer, emails },
+							new URL(ctx.request.url).origin,
+							now,
+						),
+						toast,
+					};
 				},
 			},
 		},

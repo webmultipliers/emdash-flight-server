@@ -7,13 +7,25 @@ import { NOW, setUp } from "./helpers.ts";
 
 /** A tool as Claude calls it, and what it answers. */
 function caller(db: D1Database) {
-	return async (name: string, input: object = {}): Promise<any> => JSON.parse(JSON.stringify(await run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input)));
+	return async (name: string, input: object = {}): Promise<any> =>
+		JSON.parse(JSON.stringify(await run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input)));
 }
 
 test("a booking is a draft, is made once, and runs when its order is authorized", async () => {
 	const { db, ids } = await setUp();
 	const call = caller(db);
-	const asked = { booking: "contoso-january", sponsor: "Contoso", desc: "Fast hosting.", ctatext: "See it", url: "https://contoso.example/", placements: [ids.placement], kind: "paid", starts: "2027-01-01", ends: "2027-01-31", amount: "750.00" };
+	const asked = {
+		booking: "contoso-january",
+		sponsor: "Contoso",
+		desc: "Fast hosting.",
+		ctatext: "See it",
+		url: "https://contoso.example/",
+		placements: [ids.placement],
+		kind: "paid",
+		starts: "2027-01-01",
+		ends: "2027-01-31",
+		amount: "750.00",
+	};
 	const first = await call("book", asked);
 	assert.equal(first.order.fields.status, "draft");
 	assert.equal(first.flights[0].state === "Live", false);
@@ -30,7 +42,8 @@ test("a booking is a draft, is made once, and runs when its order is authorized"
 
 test("a booking whose order was deleted can be made again", async () => {
 	const { db, ids } = await setUp();
-	const call = (name: string, input: object) => run(name, { db, library: db, actor: { name: "test@example.com", via: "mcp" }, now: NOW }, input) as Promise<any>;
+	const call = (name: string, input: object) =>
+		run(name, { db, library: db, actor: { name: "test@example.com", via: "mcp" }, now: NOW }, input) as Promise<any>;
 	const asked = { booking: "spring", creative_id: ids.creative, placements: [ids.placement], kind: "paid", starts: "2027-01-01" };
 	const first = await call("book", asked);
 	for (const flight of first.flights) await call("delete", { kind: "flights", id: flight.id });
@@ -68,7 +81,10 @@ test("what a tool can't do is answered in words, and changes nothing", async () 
 	assert.match((await call("save", { kind: "sponsors", fields: { nmae: "X" } })).error, /no field “nmae”/);
 	assert.match((await call("get", { kind: "orders", id: 99 })).error, /no order 99/);
 	assert.match((await call("book", { booking: "x", placements: [ids.placement], kind: "paid", starts: "2027-01-01" })).error, /either/);
-	assert.match((await call("book", { booking: "x", creative_id: ids.creative, placements: [ids.placement, 99], kind: "paid", starts: "2027-01-01" })).error, /placement/);
+	assert.match(
+		(await call("book", { booking: "x", creative_id: ids.creative, placements: [ids.placement, 99], kind: "paid", starts: "2027-01-01" })).error,
+		/placement/,
+	);
 	assert.match((await call("delete", { kind: "sponsors", id: ids.sponsor })).error, /./);
 	assert.match((await call("report", { from: "2027-02-01", to: "2027-01-01" })).error, /can’t be read/);
 	assert.match((await call("preview_link", { creative_id: ids.creative, page: "https://elsewhere.example/" })).error, /one of the sites/);
@@ -80,7 +96,14 @@ test("saving part of a record keeps the rest, and what is read can be sent back"
 	const { sqlite, db, ids } = await setUp();
 	sqlite.exec("CREATE TABLE media (storage_key TEXT, width INTEGER, height INTEGER)");
 	const call = caller(db);
-	for (const [kind, id] of Object.entries({ sites: ids.site, placements: ids.placement, sponsors: ids.sponsor, creatives: ids.creative, orders: ids.order, flights: ids.flight })) {
+	for (const [kind, id] of Object.entries({
+		sites: ids.site,
+		placements: ids.placement,
+		sponsors: ids.sponsor,
+		creatives: ids.creative,
+		orders: ids.order,
+		flights: ids.flight,
+	})) {
 		const { record } = await call("get", { kind, id });
 		const back = Object.fromEntries(Object.entries(record.fields).filter(([, value]) => value !== undefined));
 		const saved = await call("save", { kind, id, fields: back });

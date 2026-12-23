@@ -13,7 +13,18 @@ import { go, money, named, NUMBERS, OPEN, pageNames, sells, type Stood, table, t
 export function flightTable(flights: Stood[], all: Records, empty: string): Block {
 	const name = named(all);
 	return table(
-		[OPEN, { key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, { key: "state", label: "Now", format: "badge" }, { key: "tier", label: "Share of voice" }, { key: "where", label: "Pages" }, { key: "dates", label: "Dates" }, ...NUMBERS, { key: "goal", label: "Goal" }, { key: "problems", label: "Problems" }],
+		[
+			OPEN,
+			{ key: "sponsor", label: "Sponsor" },
+			{ key: "placement", label: "Placement" },
+			{ key: "state", label: "Now", format: "badge" },
+			{ key: "tier", label: "Share of voice" },
+			{ key: "where", label: "Pages" },
+			{ key: "dates", label: "Dates" },
+			...NUMBERS,
+			{ key: "goal", label: "Goal" },
+			{ key: "problems", label: "Problems" },
+		],
 		flights.map((one) => {
 			const order = all.orders.find((each) => each.id === one.order_id);
 			const placement = all.placements.find((each) => each.id === one.placement_id);
@@ -39,7 +50,19 @@ export function flightTable(flights: Stood[], all: Records, empty: string): Bloc
 export function orderTable(orders: Order[], all: Records, day: string): Block {
 	const name = named(all);
 	return table(
-		[OPEN, { key: "order", label: "Order" }, { key: "sponsor", label: "Sponsor" }, { key: "status", label: "Status", format: "badge" }, { key: "kind", label: "Kind" }, { key: "amount", label: "Amount" }, { key: "payment", label: "Payment" }, { key: "dates", label: "Dates" }, { key: "flights", label: "Flights", format: "number" }, ...NUMBERS, { key: "cpm", label: "Per 1,000 served" }],
+		[
+			OPEN,
+			{ key: "order", label: "Order" },
+			{ key: "sponsor", label: "Sponsor" },
+			{ key: "status", label: "Status", format: "badge" },
+			{ key: "kind", label: "Kind" },
+			{ key: "amount", label: "Amount" },
+			{ key: "payment", label: "Payment" },
+			{ key: "dates", label: "Dates" },
+			{ key: "flights", label: "Flights", format: "number" },
+			...NUMBERS,
+			{ key: "cpm", label: "Per 1,000 served" },
+		],
 		orders.map((one) => {
 			const flights = all.flights.filter((flight) => flight.order_id === one.id);
 			const come = rates(one, total(flights), day);
@@ -64,10 +87,28 @@ export function orderTable(orders: Order[], all: Records, day: string): Block {
 export function creativeTable(creatives: Creative[], all: Records): Block {
 	const name = named(all);
 	return table(
-		[OPEN, { key: "creative", label: "Creative" }, { key: "format", label: "Kind" }, { key: "sponsor", label: "Sponsor" }, { key: "link", label: "Link" }, { key: "flights", label: "Flights", format: "number" }, ...NUMBERS, { key: "problems", label: "Problems" }],
+		[
+			OPEN,
+			{ key: "creative", label: "Creative" },
+			{ key: "format", label: "Kind" },
+			{ key: "sponsor", label: "Sponsor" },
+			{ key: "link", label: "Link" },
+			{ key: "flights", label: "Flights", format: "number" },
+			...NUMBERS,
+			{ key: "problems", label: "Problems" },
+		],
 		creatives.map((one) => {
 			const flights = all.flights.filter((flight) => flight.creative_id === one.id);
-			return { open: go("Open", { view: "creatives", id: one.id }), creative: name.creative(one), format: FORMATS[one.format] ?? one.format, sponsor: name.sponsor(one.sponsor_id), link: one.url, flights: flights.length, ...total(flights), problems: creativeProblems(one).join(" ") };
+			return {
+				open: go("Open", { view: "creatives", id: one.id }),
+				creative: name.creative(one),
+				format: FORMATS[one.format] ?? one.format,
+				sponsor: name.sponsor(one.sponsor_id),
+				link: one.url,
+				flights: flights.length,
+				...total(flights),
+				problems: creativeProblems(one).join(" "),
+			};
 		}),
 		"No creatives yet.",
 	);
@@ -76,10 +117,30 @@ export function creativeTable(creatives: Creative[], all: Records): Block {
 export function placementTable(placements: Placement[], all: Records): Block {
 	const name = named(all);
 	return table(
-		[OPEN, { key: "placement", label: "Placement" }, { key: "key", label: "Key" }, { key: "how", label: "Where it goes" }, { key: "takes", label: "Takes" }, { key: "state", label: "State", format: "badge" }, { key: "flights", label: "Flights", format: "number" }, ...NUMBERS],
+		[
+			OPEN,
+			{ key: "placement", label: "Placement" },
+			{ key: "key", label: "Key" },
+			{ key: "how", label: "Where it goes" },
+			{ key: "takes", label: "Takes" },
+			{ key: "state", label: "State", format: "badge" },
+			{ key: "flights", label: "Flights", format: "number" },
+			...NUMBERS,
+		],
 		placements.map((one) => {
 			const flights = all.flights.filter((flight) => flight.placement_id === one.id);
-			return { open: go("Open", { view: "placements", id: one.id }), placement: name.placement(one), key: one.key, how: one.selector === "" ? "Marked by hand" : `Next to ${one.selector}`, takes: parts(one.formats).map((format) => (format === "banner" ? `Banner ${parts(one.sizes).join(", ")}` : FORMATS[format])).join(", "), state: one.enabled ? "On" : "Off", flights: flights.length, ...total(flights) };
+			return {
+				open: go("Open", { view: "placements", id: one.id }),
+				placement: name.placement(one),
+				key: one.key,
+				how: one.selector === "" ? "Marked by hand" : `Next to ${one.selector}`,
+				takes: parts(one.formats)
+					.map((format) => (format === "banner" ? `Banner ${parts(one.sizes).join(", ")}` : FORMATS[format]))
+					.join(", "),
+				state: one.enabled ? "On" : "Off",
+				flights: flights.length,
+				...total(flights),
+			};
 		}),
 		"No placements yet.",
 	);
@@ -87,7 +148,18 @@ export function placementTable(placements: Placement[], all: Records): Block {
 
 export function packageTable(packages: Package[], all: Records): Block {
 	return table(
-		[OPEN, { key: "name", label: "Package" }, { key: "site", label: "Site" }, { key: "state", label: "State", format: "badge" }, { key: "days", label: "Days", format: "number" }, { key: "amount", label: "Price" }, { key: "placements", label: "Placements" }, { key: "pages", label: "Pages" }, { key: "voice", label: "Share of voice" }, { key: "problems", label: "Problems" }],
+		[
+			OPEN,
+			{ key: "name", label: "Package" },
+			{ key: "site", label: "Site" },
+			{ key: "state", label: "State", format: "badge" },
+			{ key: "days", label: "Days", format: "number" },
+			{ key: "amount", label: "Price" },
+			{ key: "placements", label: "Placements" },
+			{ key: "pages", label: "Pages" },
+			{ key: "voice", label: "Share of voice" },
+			{ key: "problems", label: "Problems" },
+		],
 		packages.map((one) => ({
 			open: go("Open", { view: "packages", id: one.id }),
 			name: one.name,
@@ -95,8 +167,20 @@ export function packageTable(packages: Package[], all: Records): Block {
 			state: one.enabled ? "On" : "Off",
 			days: one.days,
 			amount: money(one) || "On request",
-			placements: all.placements.filter((placement) => parts(one.placements).includes(String(placement.id))).map((placement) => placement.name).join(", "),
-			pages: one.pages === "" ? "Every page" : `${one.choose ? "One of " : ""}${parts(one.pages).length > 3 ? `${parts(one.pages).length} pages` : parts(one.pages).map((key) => pageNames(all).get(key) ?? key).join(", ")}`,
+			placements: all.placements
+				.filter((placement) => parts(one.placements).includes(String(placement.id)))
+				.map((placement) => placement.name)
+				.join(", "),
+			pages:
+				one.pages === ""
+					? "Every page"
+					: `${one.choose ? "One of " : ""}${
+							parts(one.pages).length > 3
+								? `${parts(one.pages).length} pages`
+								: parts(one.pages)
+										.map((key) => pageNames(all).get(key) ?? key)
+										.join(", ")
+						}`,
 			voice: one.voice > 0 ? `${one.voice}%` : "Splits the rest",
 			problems: packageProblems(one, all.placements).join(" "),
 		})),

@@ -21,7 +21,8 @@ async function server() {
 		MEDIA: { get: async (key: string) => (key === KEY ? { body: "picture", size: 7 } : null) },
 	} as unknown as FlightEnv;
 	const ask = (path: string, init?: RequestInit) => handleFlight(new Request(SERVER + path, init), env);
-	const post = (path: string, body: unknown, origin = "https://shop.example") => ask(path, { method: "POST", headers: { Origin: origin }, body: typeof body === "string" ? body : JSON.stringify(body) }) as Promise<Response>;
+	const post = (path: string, body: unknown, origin = "https://shop.example") =>
+		ask(path, { method: "POST", headers: { Origin: origin }, body: typeof body === "string" ? body : JSON.stringify(body) }) as Promise<Response>;
 	return { ...records, ask, post, limit: () => (allowed = false) };
 }
 

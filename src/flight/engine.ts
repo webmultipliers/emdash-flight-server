@@ -58,7 +58,8 @@ export interface Candidate {
 	problems: string[];
 }
 
-export type Reason = "invalid" | "not-started" | "ended" | "goal" | "pace" | "except" | "page" | "device" | "size" | "full" | "house" | "smaller" | "shown" | "in";
+export type Reason =
+	"invalid" | "not-started" | "ended" | "goal" | "pace" | "except" | "page" | "device" | "size" | "full" | "house" | "smaller" | "shown" | "in";
 
 /** Why a flight is out before the split, or null when it may run today for this visit. */
 export function outBy(flight: Candidate, today: string, visit: Visit): Reason | null {
@@ -96,7 +97,12 @@ export function explain(flights: Candidate[], today: string, visit: Visit, shown
 		return !reason;
 	});
 	const width = (flight: Candidate) => Number(flight.rules.size.split("x")[0]);
-	const widest = live.filter((flight) => flight.rules.size === "" || !live.some((other) => other.order === flight.order && other.rules.size !== "" && width(other) > width(flight)) || !reasons.set(flight.id, "smaller"));
+	const widest = live.filter(
+		(flight) =>
+			flight.rules.size === "" ||
+			!live.some((other) => other.order === flight.order && other.rules.size !== "" && width(other) > width(flight)) ||
+			!reasons.set(flight.id, "smaller"),
+	);
 
 	const sold = widest.filter((flight) => voiceOf(flight) > 0);
 	const voices = sold.reduce((sum, flight) => sum + voiceOf(flight), 0);

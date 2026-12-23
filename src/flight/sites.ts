@@ -22,7 +22,13 @@ export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling"> & 
 export const KEY = /^[a-z][a-z0-9-]{0,39}$/;
 
 export function toSite(row: SiteRow): Site {
-	return { ...row, domains: JSON.parse(row.domains) as string[], enabled: row.enabled === 1, selling: row.selling === 1, pages: JSON.parse(row.pages) as Page[] };
+	return {
+		...row,
+		domains: JSON.parse(row.domains) as string[],
+		enabled: row.enabled === 1,
+		selling: row.selling === 1,
+		pages: JSON.parse(row.pages) as Page[],
+	};
 }
 
 /** Whether an address is a page on one of the sites. */

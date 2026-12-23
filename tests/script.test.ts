@@ -30,7 +30,11 @@ interface Setting {
 }
 
 /** A page with one slot, always in view (wholly, unless told otherwise), and a server that gives one answer. */
-async function page(answer: object, inView = { width: 300, height: 100 }, { url: address = "https://shop.example/", html = '<div data-flight="top"></div>', before = "", site = {}, whole }: Setting = {}) {
+async function page(
+	answer: object,
+	inView = { width: 300, height: 100 },
+	{ url: address = "https://shop.example/", html = '<div data-flight="top"></div>', before = "", site = {}, whole }: Setting = {},
+) {
 	const { window } = new JSDOM(html, { url: address, runScripts: "outside-only" });
 	const asked: Asked[] = [];
 	const warned: string[] = [];
@@ -40,8 +44,12 @@ async function page(answer: object, inView = { width: 300, height: 100 }, { url:
 	Object.assign(window, {
 		IntersectionObserver: class {
 			tell: (entries: object[]) => void;
-			constructor(tell: (entries: object[]) => void) { this.tell = tell; }
-			observe(target: object) { setTimeout(() => this.tell([{ target, isIntersecting: true, intersectionRect: inView, boundingClientRect: { width: 300, height: 100 } }])); }
+			constructor(tell: (entries: object[]) => void) {
+				this.tell = tell;
+			}
+			observe(target: object) {
+				setTimeout(() => this.tell([{ target, isIntersecting: true, intersectionRect: inView, boundingClientRect: { width: 300, height: 100 } }]));
+			}
 			unobserve() {}
 			disconnect() {}
 		},
@@ -54,7 +62,14 @@ async function page(answer: object, inView = { width: 300, height: 100 }, { url:
 	});
 	Object.defineProperty(window.document, "visibilityState", { value: "visible", configurable: true });
 	for (const step of ["render", "empty", "seen", "click"]) window.document.addEventListener(`flight:${step}`, () => told.push(step));
-	const config = { server: "https://ads.example", site: "shop", label: "Sponsored", pages: [], placements: [{ id: "top", selector: "", position: "", sizes: ["300x250"], onlyBanners: false }], ...site };
+	const config = {
+		server: "https://ads.example",
+		site: "shop",
+		label: "Sponsored",
+		pages: [],
+		placements: [{ id: "top", selector: "", position: "", sizes: ["300x250"], onlyBanners: false }],
+		...site,
+	};
 	if (before) window.eval(before);
 	window.eval(SCRIPT.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)));
 	await rest(50);
@@ -97,7 +112,10 @@ test("after a click the server may have refused as too soon, seen and a later cl
 });
 
 test("half of the area has to be in view, not half of the height", async () => {
-	for (const [width, seen] of [[140, false], [160, true]] as const) {
+	for (const [width, seen] of [
+		[140, false],
+		[160, true],
+	] as const) {
 		const { told, close } = await page({ keep: false, token: "t", format: "text", fields: WORDS }, { width, height: 100 });
 		await rest(1100);
 		assert.equal(told.includes("seen"), seen, `${width} of 300`);
@@ -158,10 +176,16 @@ test("an image ad has its words beside its picture, and keeps them when the pict
 	const { window, ad, close } = await page({ keep: false, token: "t", format: "image", fields });
 	const picture = ad()?.querySelector(".picture img") as HTMLImageElement;
 	assert.deepEqual([picture.src, picture.alt], ["https://ads.example/v1/image/A.png", "A server room"]);
-	assert.deepEqual(["title", "sponsor", "desc"].map((name) => ad()?.querySelector(`.${name}`)?.textContent), [fields.title, fields.sponsored, fields.desc]);
+	assert.deepEqual(
+		["title", "sponsor", "desc"].map((name) => ad()?.querySelector(`.${name}`)?.textContent),
+		[fields.title, fields.sponsored, fields.desc],
+	);
 	assert.equal((ad()?.querySelector(".icon") as HTMLImageElement).src, "https://ads.example/v1/image/B.png");
 	// The keyboard stops at the link, not at the picture too.
-	assert.deepEqual([...(ad()?.querySelectorAll("a") ?? [])].map((one) => one.tabIndex), [-1, 0]);
+	assert.deepEqual(
+		[...(ad()?.querySelectorAll("a") ?? [])].map((one) => one.tabIndex),
+		[-1, 0],
+	);
 	picture.dispatchEvent(new window.Event("error"));
 	assert.deepEqual([ad()?.querySelector(".picture"), ad()?.querySelector(".title")?.textContent], [null, fields.title]);
 	close();
@@ -172,13 +196,21 @@ test("a request says which listed addresses the page is at, and its targeting", 
 		url: "https://shop.example/blog/a-post?utm=1",
 		html: '<meta name="flight-targeting" content="topic:cooking level:new"><div data-flight="top" data-flight-targeting="topic:baking"></div><div data-flight="top"></div>',
 		before: 'window.flight = { cmd: [] }; flight.cmd.push(() => flight.setConfig({ targeting: { Season: ["Late Spring"] } }));',
-		site: { pages: [["/blog/*", "^/blog/", {}], ["/about", "^/about$", {}]] },
+		site: {
+			pages: [
+				["/blog/*", "^/blog/", {}],
+				["/about", "^/about$", {}],
+			],
+		},
 	});
 	// A slot's own value for a key takes the place of the page's. The address itself isn't sent.
-	assert.deepEqual(asked.flatMap((one) => one.placements.map(({ keys }) => keys)), [
-		["/blog/*", "level:new", "season:late-spring", "topic:baking"],
-		["/blog/*", "topic:cooking", "level:new", "season:late-spring"],
-	]);
+	assert.deepEqual(
+		asked.flatMap((one) => one.placements.map(({ keys }) => keys)),
+		[
+			["/blog/*", "level:new", "season:late-spring", "topic:baking"],
+			["/blog/*", "topic:cooking", "level:new", "season:late-spring"],
+		],
+	);
 	assert.equal(JSON.stringify(asked).includes("a-post"), false);
 	close();
 });
@@ -232,7 +264,10 @@ test("a page the server refuses says so in the console, once, and stays without 
 });
 
 test("a preview shows the creative, counts nothing, and leaves the page's address", async () => {
-	const { window, asked, counted, told, ad, close } = await page({}, IN_VIEW, { url: `https://shop.example/about#flight-preview=1.2.${"a".repeat(64)}`, whole: { ok: true, format: "text", fields: WORDS } });
+	const { window, asked, counted, told, ad, close } = await page({}, IN_VIEW, {
+		url: `https://shop.example/about#flight-preview=1.2.${"a".repeat(64)}`,
+		whole: { ok: true, format: "text", fields: WORDS },
+	});
 	assert.equal(window.location.href, "https://shop.example/about");
 	assert.match(ad()?.querySelector(".preview")?.textContent ?? "", /nothing is counted/);
 	await rest(1100);

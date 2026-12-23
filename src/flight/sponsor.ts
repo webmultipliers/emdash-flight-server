@@ -32,13 +32,24 @@ const paragraphs = (words: string): string =>
 		.map((one) => `<p>${esc(one.trim()).replaceAll("\n", "<br>")}</p>`)
 		.join("");
 
-const date = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
-const span = (starts: string, ends: string): string => (ends === "" ? `From ${date(starts)}` : starts === ends ? date(starts) : `${date(starts)} to ${date(ends)}`);
+const date = (day: string): string =>
+	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
+const span = (starts: string, ends: string): string =>
+	ends === "" ? `From ${date(starts)}` : starts === ends ? date(starts) : `${date(starts)} to ${date(ends)}`;
 const price = (one: { amount: number | null; currency: string }): string => (one.amount === null ? "Price on request" : priceIn(one.amount, one.currency));
 
-export async function sponsorPage(request: Request, db: D1Database, key: string, link: string | undefined, sender: () => Promise<string>, tooMany: () => Promise<boolean>, now: number): Promise<Response> {
+export async function sponsorPage(
+	request: Request,
+	db: D1Database,
+	key: string,
+	link: string | undefined,
+	sender: () => Promise<string>,
+	tooMany: () => Promise<boolean>,
+	now: number,
+): Promise<Response> {
 	try {
-		if (request.method !== "GET" && request.method !== "HEAD" && (link || request.method !== "POST")) return new Response(null, { status: 405, headers: { Allow: link ? "GET" : "GET, POST" } });
+		if (request.method !== "GET" && request.method !== "HEAD" && (link || request.method !== "POST"))
+			return new Response(null, { status: 405, headers: { Allow: link ? "GET" : "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
 		return link ? await status(db, key, link, now) : await offers(request, db, key, sender, now);
 	} catch (error) {
@@ -91,12 +102,20 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 	const bookings: Held[] = holding(booked.results as Sold[]);
 	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today);
 	const url = new URL(request.url);
-	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") => page(code, `Sponsor ${site.name}`, offerForm(site, spots, sold, today, (one, pages) => sayOpenings(open(one, pages), today), filled, problems, form, wrong));
+	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") =>
+		page(
+			code,
+			`Sponsor ${site.name}`,
+			offerForm(site, spots, sold, today, (one, pages) => sayOpenings(open(one, pages), today), filled, problems, form, wrong),
+		);
 
 	if (request.method !== "POST") return show(200, { package: url.searchParams.get("package") ?? "" }, {}, newKey());
 
 	// A form on another website can't send its readers' requests here.
-	const sent = request.headers.get("Origin") === url.origin && (request.headers.get("Content-Type") ?? "").startsWith("application/x-www-form-urlencoded") ? await readForm(request) : null;
+	const sent =
+		request.headers.get("Origin") === url.origin && (request.headers.get("Content-Type") ?? "").startsWith("application/x-www-form-urlencoded")
+			? await readForm(request)
+			: null;
 	if (!sent) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
 	const { answers, problems } = readAnswers(sent, sold, today, open);
 	const form = sent.get("form") ?? "";
@@ -109,7 +128,17 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
 
-function offerForm(site: Site, spots: Placement[], sold: Package[], today: string, when: (one: Package, pages: string[]) => string, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong: string): string {
+function offerForm(
+	site: Site,
+	spots: Placement[],
+	sold: Package[],
+	today: string,
+	when: (one: Package, pages: string[]) => string,
+	filled: Partial<Answers>,
+	problems: Partial<Answers>,
+	form: string,
+	wrong: string,
+): string {
 	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
 	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
 
@@ -133,8 +162,12 @@ function offerForm(site: Site, spots: Placement[], sold: Package[], today: strin
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(one))}</b></span>
-				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}, ${one.voice === 100 ? "with no other sponsor beside you" : one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}</span>${said ? `
-				<span class="hint">${esc(`${said.charAt(0).toUpperCase()}${said.slice(1)}`)}</span>` : ""}
+				<span class="hint">${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}, ${one.voice === 100 ? "with no other sponsor beside you" : one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}</span>${
+					said
+						? `
+				<span class="hint">${esc(`${said.charAt(0).toUpperCase()}${said.slice(1)}`)}</span>`
+						: ""
+				}
 				${one.about ? `<span>${esc(one.about).replaceAll("\n", "<br>")}</span>` : ""}</span>
 			</label>`;
 	};
@@ -147,11 +180,13 @@ function offerForm(site: Site, spots: Placement[], sold: Package[], today: strin
 				${wrong ? problem("page") : ""}
 				<select id="page-${one.id}" name="page-${one.id}"${wrong ? ' aria-invalid="true" aria-describedby="page-problem"' : ""}>
 					<option value="">Choose a page</option>
-					${its.map(({ key, name }) => {
-						const said = when(one, [key]);
-						const picked = filled.package === String(one.id) && filled.page === key;
-						return `<option value="${esc(key)}"${picked ? " selected" : ""}>${esc(name)}${said ? ` (${esc(said)})` : ""}</option>`;
-					}).join("")}
+					${its
+						.map(({ key, name }) => {
+							const said = when(one, [key]);
+							const picked = filled.package === String(one.id) && filled.page === key;
+							return `<option value="${esc(key)}"${picked ? " selected" : ""}>${esc(name)}${said ? ` (${esc(said)})` : ""}</option>`;
+						})
+						.join("")}
 				</select>
 			</div>`;
 	};
@@ -192,10 +227,14 @@ interface Stage {
 
 async function status(db: D1Database, key: string, link: string, now: number): Promise<Response> {
 	await ready(db);
-	const [requests, sites] = await db.batch([db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(link), db.prepare("SELECT * FROM sites WHERE key = ?").bind(key)]);
+	const [requests, sites] = await db.batch([
+		db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(link),
+		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
+	]);
 	const one = (requests.results as SponsorRequest[])[0];
 	const site = (sites.results as SiteRow[]).map(toSite)[0];
-	if (!one || !site || one.site_id !== site.id) return say(404, "There is no request here", "Check that you have the whole link. The request may also have been deleted.");
+	if (!one || !site || one.site_id !== site.id)
+		return say(404, "There is no request here", "Check that you have the whole link. The request may also have been deleted.");
 
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
 	const order = booked?.orders[0];
@@ -211,11 +250,16 @@ async function status(db: D1Database, key: string, link: string, now: number): P
 		const states = booked.flights.map((flight) => standing(flight, booked, now).state);
 		if (states.some((state) => state === "Live" || state === "Done for today")) stage = { is: "Running", means: "Your ad is showing." };
 		else if (states.includes("Scheduled")) stage = { is: "Booked", means: "Your ad starts on its first day." };
-		else if (order.status === "completed" || (states.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached"))) stage = { is: "Finished", means: "Your ad has run." };
+		else if (order.status === "completed" || (states.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached")))
+			stage = { is: "Finished", means: "Your ad has run." };
 		else stage = { is: "Not showing right now", means: `Your booking stands, but the ad isn’t showing at the moment. Ask ${name} about it.` };
 	}
 
-	const box = (words: (string | undefined)[], url: string, img = "", alt = "") => `<div class="ad">${img ? `<img src="/v1/image/${esc(img)}" alt="${esc(alt)}">` : ""}<p>${words.filter(Boolean).map((word) => esc(word as string)).join("<br>")}</p><p class="hint">Opens ${esc(url)}</p></div>`;
+	const box = (words: (string | undefined)[], url: string, img = "", alt = "") =>
+		`<div class="ad">${img ? `<img src="/v1/image/${esc(img)}" alt="${esc(alt)}">` : ""}<p>${words
+			.filter(Boolean)
+			.map((word) => esc(word as string))
+			.join("<br>")}</p><p class="hint">Opens ${esc(url)}</p></div>`;
 	const ads = booked?.creatives.length
 		? booked.creatives.map((creative) => {
 				const { sponsored, title, desc, ctatext, url = "", img, alt } = served(creative);
@@ -227,11 +271,14 @@ async function status(db: D1Database, key: string, link: string, now: number): P
 	let results = "";
 	if (order && order.status !== "draft" && booked) {
 		const { results: rows } = await db
-			.prepare("SELECT day, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE flight_id IN (SELECT id FROM flights WHERE order_id = ?) GROUP BY day ORDER BY day DESC LIMIT 366")
+			.prepare(
+				"SELECT day, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE flight_id IN (SELECT id FROM flights WHERE order_id = ?) GROUP BY day ORDER BY day DESC LIMIT 366",
+			)
 			.bind(order.id)
 			.all<Day>();
 		const all = sum(rows);
-		const cells = (day: Omit<Day, "day">) => `<td>${day.served.toLocaleString("en-US")}</td><td>${day.seen.toLocaleString("en-US")}</td><td>${day.clicks.toLocaleString("en-US")}</td>`;
+		const cells = (day: Omit<Day, "day">) =>
+			`<td>${day.served.toLocaleString("en-US")}</td><td>${day.seen.toLocaleString("en-US")}</td><td>${day.clicks.toLocaleString("en-US")}</td>`;
 		results = `<h2>Results</h2>${
 			rows.length === 0
 				? "<p>Nothing has been counted yet.</p>"
@@ -251,7 +298,15 @@ async function status(db: D1Database, key: string, link: string, now: number): P
 		${results}
 		<h2>Your ad</h2>${ads.join("")}
 		<h2>Booking</h2>
-		<dl><dt>Package</dt><dd>${esc(one.package)}</dd>${one.pages ? `<dt>Pages</dt><dd>${esc(pageNames(site, parts(one.pages)).map((each) => each.name).join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(dates.starts, dates.ends))}</dd>${one.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""}</dl>`,
+		<dl><dt>Package</dt><dd>${esc(one.package)}</dd>${
+			one.pages
+				? `<dt>Pages</dt><dd>${esc(
+						pageNames(site, parts(one.pages))
+							.map((each) => each.name)
+							.join(", "),
+					)}</dd>`
+				: ""
+		}<dt>Dates</dt><dd>${esc(span(dates.starts, dates.ends))}</dd>${one.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""}</dl>`,
 	);
 }
 

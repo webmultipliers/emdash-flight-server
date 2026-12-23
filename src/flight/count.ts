@@ -68,7 +68,19 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 	if (early) await refuse(db, now, site, showing, "too-soon");
 	const seen = Number(message.seen && !early);
 	const click = Number(message.click && !early);
-	const values = [day, site.id, showing.flight, token, seen, click, showing.placement, ceiling, showing.creative, showing.issued, Number(age <= SERVED_WITHIN)] as const;
+	const values = [
+		day,
+		site.id,
+		showing.flight,
+		token,
+		seen,
+		click,
+		showing.placement,
+		ceiling,
+		showing.creative,
+		showing.issued,
+		Number(age <= SERVED_WITHIN),
+	] as const;
 
 	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 ceiling, ?9 creative, ?10 issued, ?11 in time to be served.
 	// A token without a row has counted nothing yet. Too late to be served, it never will.
@@ -138,9 +150,15 @@ async function siteOf(db: D1Database, id: number, now: number): Promise<Site | n
 /** Forget tokens too old to come back, a bounded batch at a time. */
 export async function purge(db: D1Database, now: number): Promise<void> {
 	await ready(db);
-	await db.prepare("DELETE FROM request_senders WHERE day < ?").bind(new Date(now * 1000).toISOString().slice(0, 10)).run();
+	await db
+		.prepare("DELETE FROM request_senders WHERE day < ?")
+		.bind(new Date(now * 1000).toISOString().slice(0, 10))
+		.run();
 	// Keys from before 0.7.0. A day after the update there are none, and this reads nothing.
-	await db.prepare("DELETE FROM used_tokens WHERE hash < 't' AND issued < ?").bind(now - REMEMBER).run();
+	await db
+		.prepare("DELETE FROM used_tokens WHERE hash < 't' AND issued < ?")
+		.bind(now - REMEMBER)
+		.run();
 	for (let turn = 0; turn < 20; turn++) {
 		const { meta } = await db
 			.prepare("DELETE FROM used_tokens WHERE hash IN (SELECT hash FROM used_tokens WHERE hash >= 't' AND hash < ? LIMIT 5000)")

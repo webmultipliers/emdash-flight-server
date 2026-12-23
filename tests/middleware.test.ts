@@ -24,7 +24,12 @@ test("the admin opens on Flight, and only its first page does", async () => {
 	for (const path of ["/_emdash/admin", "/_emdash/admin/"]) {
 		assert.equal((await visit(path, person(ADMINISTRATOR))).headers.get("Location"), "/_emdash/admin/plugins/flight/overview");
 	}
-	for (const [path, user] of [["/_emdash/admin", undefined], ["/_emdash/admin/media", person(ADMINISTRATOR)], ["/_emdash/administer", person(ADMINISTRATOR)], ["/", person(ADMINISTRATOR)]] as const) {
+	for (const [path, user] of [
+		["/_emdash/admin", undefined],
+		["/_emdash/admin/media", person(ADMINISTRATOR)],
+		["/_emdash/administer", person(ADMINISTRATOR)],
+		["/", person(ADMINISTRATOR)],
+	] as const) {
 		assert.equal((await visit(path, user)).status, 200, path);
 	}
 });

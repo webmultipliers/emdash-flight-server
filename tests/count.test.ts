@@ -11,12 +11,22 @@ const ORIGIN = "https://shop.example";
 
 async function counting() {
 	const { db, sqlite, shows } = await setUp();
-	const token = (await shows() as { token: string }).token;
+	const token = ((await shows()) as { token: string }).token;
 	const send = (events: string[], after = 2, more: { token?: string; origin?: string; ceiling?: number } = {}) =>
 		count(db, { v: 1, token: more.token ?? token, events }, more.origin ?? ORIGIN, NOW + after, more.ceiling);
 	const totals = () => ({ ...(sqlite.prepare("SELECT SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals").get() as object) });
-	const refused = () => Object.fromEntries((sqlite.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason").all() as { reason: string; refused: number }[]).map((one) => [one.reason, one.refused]));
-	const days = () => sqlite.prepare("SELECT day, served, seen, clicks FROM totals ORDER BY day").all().map((one) => ({ ...one }));
+	const refused = () =>
+		Object.fromEntries(
+			(sqlite.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason").all() as { reason: string; refused: number }[]).map((one) => [
+				one.reason,
+				one.refused,
+			]),
+		);
+	const days = () =>
+		sqlite
+			.prepare("SELECT day, served, seen, clicks FROM totals ORDER BY day")
+			.all()
+			.map((one) => ({ ...one }));
 	return { db, sqlite, send, totals, refused, shows, days };
 }
 
@@ -57,7 +67,7 @@ test("one served in time is still seen and clicked later", async () => {
 
 test("a flood stops at the day's ceiling", async () => {
 	const { send, totals, refused, shows } = await counting();
-	for (let turn = 0; turn < 3; turn++) await send(["served"], 2, { token: (await shows() as { token: string }).token, ceiling: 2 });
+	for (let turn = 0; turn < 3; turn++) await send(["served"], 2, { token: ((await shows()) as { token: string }).token, ceiling: 2 });
 	assert.deepEqual(totals(), { served: 2, seen: 0, clicks: 0 });
 	assert.deepEqual(refused(), { ceiling: 1 });
 });
@@ -89,9 +99,9 @@ test("a flight that ended is no longer read for a request, and one that ends tod
 	const { db, sqlite, shows } = await setUp();
 	const ends = (day: string) => sqlite.prepare("UPDATE flights SET ends = ?").run(day);
 	ends("2027-01-10");
-	assert.ok("token" in (await shows() as object));
+	assert.ok("token" in ((await shows()) as object));
 	ends("2027-01-09");
-	assert.ok(!("token" in (await shows() as object)));
+	assert.ok(!("token" in ((await shows()) as object)));
 	// In a time zone behind UTC, it can still be the day before there.
 	ends("2027-01-10");
 	const late = Date.parse("2027-01-11T04:00:00Z") / 1000;

@@ -49,9 +49,19 @@ export function read(body: unknown): Question | null {
 		if (typeof one !== "object" || one === null) return null;
 		const { id, token = "", keys: own, sizes = [] } = one as Record<string, unknown>;
 		if (typeof id !== "string" || !KEY.test(id) || typeof token !== "string" || !Array.isArray(sizes)) return null;
-		asked.push({ id, token, keys: own === undefined ? page : readKeys(own), sizes: sizes.slice(0, MOST_SIZES).filter((size): size is string => typeof size === "string") });
+		asked.push({
+			id,
+			token,
+			keys: own === undefined ? page : readKeys(own),
+			sizes: sizes.slice(0, MOST_SIZES).filter((size): size is string => typeof size === "string"),
+		});
 	}
-	return { site, placements: asked, device: typeof device === "string" && Object.hasOwn(DEVICES, device) ? device : "", shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN) };
+	return {
+		site,
+		placements: asked,
+		device: typeof device === "string" && Object.hasOwn(DEVICES, device) ? device : "",
+		shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN),
+	};
 }
 
 interface FlightRow extends Ad, Delivery {
@@ -102,7 +112,12 @@ const FLIGHTS = (count: number) => `
 function candidates(rows: FlightRow[], today: string) {
 	return rows.map((flight) => ({
 		...flight,
-		rules: { pages: parts(flight.pages), except: parts(flight.except_pages), devices: parts(flight.devices), size: flight.format === "banner" ? bannerSize(flight, parts(flight.sizes)) : "" },
+		rules: {
+			pages: parts(flight.pages),
+			except: parts(flight.except_pages),
+			devices: parts(flight.devices),
+			size: flight.format === "banner" ? bannerSize(flight, parts(flight.sizes)) : "",
+		},
 		spent: spentBy(flight, flight.ends, today),
 		problems: [
 			...creativeProblems(flight),
@@ -123,7 +138,14 @@ export async function booked(db: D1Database, site: string, placement: string, to
 export type Later = (work: Promise<unknown>) => void;
 
 /** Decide every placement asked about, or null when the question or the asker isn't good. */
-export async function decide(db: D1Database, body: unknown, origin: string | null, now: number, later: Later = () => {}, random = draw): Promise<Decision | null> {
+export async function decide(
+	db: D1Database,
+	body: unknown,
+	origin: string | null,
+	now: number,
+	later: Later = () => {},
+	random = draw,
+): Promise<Decision | null> {
 	const asked = read(body);
 	if (!asked) return null;
 	const secret = await ready(db);
@@ -133,7 +155,11 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(asked.site),
 		// The site's time zone isn't known yet. Yesterday in UTC is never later than today anywhere.
 		db.prepare(FLIGHTS(names.length)).bind(dayIn(now - 86400, "UTC"), asked.site, ...names),
-		db.prepare(`SELECT id, key FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) AND key IN (${names.map(() => "?").join(", ")})`).bind(asked.site, ...names),
+		db
+			.prepare(
+				`SELECT id, key FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) AND key IN (${names.map(() => "?").join(", ")})`,
+			)
+			.bind(asked.site, ...names),
 	]);
 	const row = (sites.results as SiteRow[])[0];
 	const site = row && toSite(row);
@@ -156,7 +182,8 @@ export async function decide(db: D1Database, body: unknown, origin: string | nul
 	// What stays comes first, so the rest is chosen around it.
 	for (const [index, one] of asked.placements.entries()) {
 		const showing = one.token === "" ? null : await open(one.token, secret);
-		const flight = showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.creative === showing.creative && each.placement === showing.placement);
+		const flight =
+			showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.creative === showing.creative && each.placement === showing.placement);
 		const out = flight && outBy(flight, today, visit(one));
 		// Past today's part of its goal, one already drawn stays.
 		if (flight && (!out || out === "pace")) {

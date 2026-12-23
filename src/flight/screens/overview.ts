@@ -15,16 +15,38 @@ const ENDS_SOON = 14;
 /** The way from an empty server to a first ad, one step at a time, for any website. */
 function start(all: Records): Block[] {
 	const [site] = all.sites;
-	const step = (text: string, label: string, place: Place): Block[] => [{ type: "header", text: "Overview" }, { type: "section", text }, { type: "actions", elements: [go(label, place, "primary")] }];
-	if (!site) return step("Start with the website that will show ads. It can be made with anything: all it needs is one script.", "Add a site", { view: "sites", id: "new" });
-	return step(`Next, choose a place for ads on ${site.name}, such as a sidebar or the space under a headline.`, "Add a placement", { view: "placements", id: "new", given: { site_id: String(site.id) } });
+	const step = (text: string, label: string, place: Place): Block[] => [
+		{ type: "header", text: "Overview" },
+		{ type: "section", text },
+		{ type: "actions", elements: [go(label, place, "primary")] },
+	];
+	if (!site)
+		return step("Start with the website that will show ads. It can be made with anything: all it needs is one script.", "Add a site", {
+			view: "sites",
+			id: "new",
+		});
+	return step(`Next, choose a place for ads on ${site.name}, such as a sidebar or the space under a headline.`, "Add a placement", {
+		view: "placements",
+		id: "new",
+		given: { site_id: String(site.id) },
+	});
 }
 
 /** There is a newer version, and where to read about it. The pull request itself is in a repository the server doesn't know. */
 export function update(version: string): Block[] {
-	const link = (label: string, path: string): ActionElement => ({ type: "link", label, target: { kind: "external", url: `https://github.com/${UPSTREAM}/${path}` }, appearance: "secondary" });
+	const link = (label: string, path: string): ActionElement => ({
+		type: "link",
+		label,
+		target: { kind: "external", url: `https://github.com/${UPSTREAM}/${path}` },
+		appearance: "secondary",
+	});
 	return [
-		{ type: "banner", variant: "default", title: `Version ${version} is available`, description: `This server runs ${VERSION}. The update comes to your GitHub repository as a pull request, and nothing changes until you merge it.` },
+		{
+			type: "banner",
+			variant: "default",
+			title: `Version ${version} is available`,
+			description: `This server runs ${VERSION}. The update comes to your GitHub repository as a pull request, and nothing changes until you merge it.`,
+		},
 		{ type: "actions", elements: [link("What changed", `releases/tag/v${version}`), link("How to update", "blob/main/docs/updating.md")] },
 	];
 }
@@ -38,7 +60,15 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 	const ending = live.filter((one) => one.ends !== "" && one.ends <= soon);
 	const doubles = stood.flatMap((one) => {
 		const said = clash(one, all, now);
-		return said ? [{ open: go("Open", { view: "flights", id: one.id }), sponsor: named(all).sponsor(all.orders.find((order) => order.id === one.order_id)?.sponsor_id ?? 0), said }] : [];
+		return said
+			? [
+					{
+						open: go("Open", { view: "flights", id: one.id }),
+						sponsor: named(all).sponsor(all.orders.find((order) => order.id === one.order_id)?.sponsor_id ?? 0),
+						said,
+					},
+				]
+			: [];
 	});
 	const sums = total(stood);
 	const cut = cutOff(all);
@@ -46,7 +76,15 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	return [
 		{ type: "header", text: "Overview" },
-		...(waiting > 0 ? [{ type: "section", text: waiting === 1 ? "A sponsor’s request waits for your answer." : `${waiting} sponsors’ requests wait for your answer.`, accessory: go("Open requests", { view: "requests" }, "primary") } as Block] : []),
+		...(waiting > 0
+			? [
+					{
+						type: "section",
+						text: waiting === 1 ? "A sponsor’s request waits for your answer." : `${waiting} sponsors’ requests wait for your answer.`,
+						accessory: go("Open requests", { view: "requests" }, "primary"),
+					} as Block,
+				]
+			: []),
 		{
 			type: "stats",
 			items: [
@@ -58,8 +96,26 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 				{ label: "Clicks", value: sums.clicks },
 			],
 		},
-		...(cut.length > 0 ? [{ type: "banner", variant: "alert", title: "Some records can’t be reached", description: `Flight reads at most ${MOST.toLocaleString("en-US")} of each kind, and there are that many ${cut.join(" and ")} or more. Ads keep running, but the ones past that can’t be opened, changed or booked.` } as Block] : []),
-		...(over ? [{ type: "banner", variant: "alert", title: "Some counts were left out", description: `A flight counts at most ${CEILING.toLocaleString("en-US")} of a kind in one placement in a day, to stop a flood. ${over.refused.toLocaleString("en-US")} came after that, all time. If they were real readers, raise CEILING in src/flight/count.ts.` } as Block] : []),
+		...(cut.length > 0
+			? [
+					{
+						type: "banner",
+						variant: "alert",
+						title: "Some records can’t be reached",
+						description: `Flight reads at most ${MOST.toLocaleString("en-US")} of each kind, and there are that many ${cut.join(" and ")} or more. Ads keep running, but the ones past that can’t be opened, changed or booked.`,
+					} as Block,
+				]
+			: []),
+		...(over
+			? [
+					{
+						type: "banner",
+						variant: "alert",
+						title: "Some counts were left out",
+						description: `A flight counts at most ${CEILING.toLocaleString("en-US")} of a kind in one placement in a day, to stop a flood. ${over.refused.toLocaleString("en-US")} came after that, all time. If they were real readers, raise CEILING in src/flight/count.ts.`,
+					} as Block,
+				]
+			: []),
 		...(attention.length > 0 ? [{ type: "section", text: "Needs attention" } as Block, flightTable(attention, all, "")] : []),
 		...(doubles.length > 0
 			? [
@@ -71,6 +127,8 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 		flightTable(live, all, "Nothing is live."),
 		...(ending.length > 0 ? [{ type: "section", text: `Ends within ${ENDS_SOON} days` } as Block, flightTable(ending, all, "")] : []),
 		booking(all, today),
-		...(all.refused.length > 0 ? [{ type: "context", text: `Not counted: ${all.refused.map((one) => `${one.reason} ${one.refused}`).join(", ")}.` } as Block] : []),
+		...(all.refused.length > 0
+			? [{ type: "context", text: `Not counted: ${all.refused.map((one) => `${one.reason} ${one.refused}`).join(", ")}.` } as Block]
+			: []),
 	];
 }

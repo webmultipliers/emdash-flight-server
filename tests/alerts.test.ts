@@ -24,16 +24,36 @@ async function office() {
 			sent.push(message);
 		},
 	};
-	const alert = (subject: string, now = NOW) => db.batch([db.prepare("INSERT INTO meta (key, value) VALUES (?, '')").bind(`${subject}${now}`), alerting(db, { subject, text: `About ${subject}` }, now)]);
+	const alert = (subject: string, now = NOW) =>
+		db.batch([db.prepare("INSERT INTO meta (key, value) VALUES (?, '')").bind(`${subject}${now}`), alerting(db, { subject, text: `About ${subject}` }, now)]);
 	const waiting = () => sqlite.prepare("SELECT COUNT(*) AS n FROM alerts").get()?.n;
-	return { ...records, sent, alert, waiting, send: (now: number) => sendAlerts(db, d1(people), mailer, now), turn: (is: boolean) => (on = is), fail: (is: boolean) => (broken = is) };
+	return {
+		...records,
+		sent,
+		alert,
+		waiting,
+		send: (now: number) => sendAlerts(db, d1(people), mailer, now),
+		turn: (is: boolean) => (on = is),
+		fail: (is: boolean) => (broken = is),
+	};
 }
 
 test("a kept request emails every administrator once, with nothing its sender could make a link of", async () => {
 	const { db, placement, sent, send } = await office();
 	await add(db, "packages", { name: "Top for a week", placements: [String(placement)], days: 7 });
 	const { sites, packages } = await load(db);
-	const answers = { package: "1", page: "", starts: "2027-01-12", sponsored: "Contoso", website: "https://bad.example/", email: "x@bad.example", desc: "Go to bad.example", ctatext: "Go", url: "https://bad.example/", note: "bad.example" };
+	const answers = {
+		package: "1",
+		page: "",
+		starts: "2027-01-12",
+		sponsored: "Contoso",
+		website: "https://bad.example/",
+		email: "x@bad.example",
+		desc: "Go to bad.example",
+		ctatext: "Go",
+		url: "https://bad.example/",
+		note: "bad.example",
+	};
 	const form = "a".repeat(32);
 	await ask(db, sites[0], packages[0], answers, form, "one", "https://ads.example", NOW);
 	await ask(db, sites[0], packages[0], answers, form, "one", "https://ads.example", NOW);
@@ -94,5 +114,8 @@ test("without a mail service alerts wait, and old ones aren't sent when there is
 	assert.equal(waiting(), 2);
 	turn(true);
 	await send(NOW + 86400 * 2 + 60);
-	assert.deepEqual(sent.map((one) => one.subject), ["New"]);
+	assert.deepEqual(
+		sent.map((one) => one.subject),
+		["New"],
+	);
 });

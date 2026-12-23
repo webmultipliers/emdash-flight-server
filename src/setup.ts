@@ -38,7 +38,9 @@ const claimed = new WeakSet<D1Database>();
 async function isClaimed(db: D1Database): Promise<boolean> {
 	if (claimed.has(db)) return true;
 	try {
-		const row = await db.prepare("SELECT (SELECT value FROM options WHERE name = 'emdash:setup_complete') AS done, EXISTS (SELECT 1 FROM users) AS someone").first<{ done: string | null; someone: number }>();
+		const row = await db
+			.prepare("SELECT (SELECT value FROM options WHERE name = 'emdash:setup_complete') AS done, EXISTS (SELECT 1 FROM users) AS someone")
+			.first<{ done: string | null; someone: number }>();
 		if (!row?.someone || !["true", '"true"'].includes(row.done ?? "")) return false;
 	} catch (error) {
 		// Before the first setup there are no tables. Anything else is a fault, not a new installation.
@@ -75,10 +77,18 @@ export async function guardSetup(request: Request, env: SetupEnv): Promise<Respo
 		const secure = url.protocol === "https:" ? "; Secure" : "";
 		return new Response(null, {
 			status: 303,
-			headers: { Location: SETUP, "Set-Cookie": `${COOKIE}=${expected}; Path=/; Max-Age=3600; HttpOnly; SameSite=Strict${secure}`, "Cache-Control": "no-store" },
+			headers: {
+				Location: SETUP,
+				"Set-Cookie": `${COOKIE}=${expected}; Path=/; Max-Age=3600; HttpOnly; SameSite=Strict${secure}`,
+				"Cache-Control": "no-store",
+			},
 		});
 	}
-	if (request.method !== "GET" && request.method !== "HEAD" && !isForm) return Response.json({ error: { code: "SETUP_CODE_REQUIRED", message: "Enter the setup code first." } }, { status: 403, headers: { "Cache-Control": "no-store" } });
+	if (request.method !== "GET" && request.method !== "HEAD" && !isForm)
+		return Response.json(
+			{ error: { code: "SETUP_CODE_REQUIRED", message: "Enter the setup code first." } },
+			{ status: 403, headers: { "Cache-Control": "no-store" } },
+		);
 	return page(url, ready);
 }
 

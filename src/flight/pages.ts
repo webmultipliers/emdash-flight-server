@@ -65,7 +65,11 @@ export function keysAt(pages: Page[], address: string): string[] {
 		.map((page) => page.key)
 		.filter(isAddress)
 		.map(matcher)
-		.filter(([, path, query]) => new RegExp(path).test(pathname) && Object.entries(query).every(([name, value]) => searchParams.has(name) && new RegExp(value).test(searchParams.get(name) as string)))
+		.filter(
+			([, path, query]) =>
+				new RegExp(path).test(pathname) &&
+				Object.entries(query).every(([name, value]) => searchParams.has(name) && new RegExp(value).test(searchParams.get(name) as string)),
+		)
 		.map(([key]) => key);
 }
 
@@ -116,7 +120,10 @@ export function ruledOut(rules: Rules, visit: Visit): "except" | "page" | "devic
 /** A site's pages as they are typed: one to a line, `/blog/* Blog`. Bad names the first line that can't be read. */
 export function readPages(typed: string): { pages: Page[]; bad: string | null } {
 	const pages = new Map<string, Page>();
-	for (const line of typed.split("\n").map((one) => one.trim()).filter(Boolean)) {
+	for (const line of typed
+		.split("\n")
+		.map((one) => one.trim())
+		.filter(Boolean)) {
 		const [first, ...words] = line.split(/\s+/);
 		const key = pageKey(first);
 		if (key === null) return { pages: [], bad: line };

@@ -68,7 +68,18 @@ export function holding(sold: Sold[]): Held[] {
 		.filter((one) => one.enabled === 1 && one.tier !== "house" && HOLDS.includes(one.status))
 		.map((one) => {
 			const { starts, ends } = shared(one, { starts: one.order_starts, ends: one.order_ends });
-			return { flight: one.id, sponsor: one.sponsor_id, placement: one.placement_id, tier: one.tier, voice: one.voice, starts, ends: ends || FOREVER, pages: parts(one.pages), except: parts(one.except_pages), devices: parts(one.devices) };
+			return {
+				flight: one.id,
+				sponsor: one.sponsor_id,
+				placement: one.placement_id,
+				tier: one.tier,
+				voice: one.voice,
+				starts,
+				ends: ends || FOREVER,
+				pages: parts(one.pages),
+				except: parts(one.except_pages),
+				devices: parts(one.devices),
+			};
 		})
 		.filter((one) => one.starts <= one.ends);
 }
@@ -106,12 +117,27 @@ function visits(spot: Spot, others: Held[]): Visit[] {
 	const page = (key: string) => (isAddress(key) ? keysAt(pages, key.replaceAll("*", "x")) : [key]);
 	const kind = (key: string) => (isAddress(key) ? "/" : key.split(":")[0]);
 	const kinds = [...new Set(spot.pages.map(kind))].map((each) => spot.pages.filter((key) => kind(key) === each));
-	const places = kinds.length > 0 ? kinds.reduce<string[][]>((so, keys) => so.flatMap((before) => keys.map((key) => [...before, ...page(key)])), [[ELSEWHERE]]) : [[ELSEWHERE], ...named.map((key) => [ELSEWHERE, ...page(key)])];
+	const places =
+		kinds.length > 0
+			? kinds.reduce<string[][]>((so, keys) => so.flatMap((before) => keys.map((key) => [...before, ...page(key)])), [[ELSEWHERE]])
+			: [[ELSEWHERE], ...named.map((key) => [ELSEWHERE, ...page(key)])];
 	const devices = spot.devices.length > 0 ? spot.devices : others.some((one) => one.devices.length > 0) ? Object.keys(DEVICES) : [""];
 	return places.flatMap((keys) => devices.map((device) => ({ keys, device, sizes: [] })));
 }
 
-const candidate = (spot: Spot, id: number): Candidate => ({ id, order: id, creative: id, tier: spot.tier, voice: spot.voice, share: 1, starts: "", ends: "", rules: { pages: spot.pages, except: spot.except, devices: spot.devices, size: "" }, spent: null, problems: [] });
+const candidate = (spot: Spot, id: number): Candidate => ({
+	id,
+	order: id,
+	creative: id,
+	tier: spot.tier,
+	voice: spot.voice,
+	share: 1,
+	starts: "",
+	ends: "",
+	rules: { pages: spot.pages, except: spot.except, devices: spot.devices, size: "" },
+	spent: null,
+	problems: [],
+});
 
 export interface Taken extends Span {
 	/** The sponsors who have it then. */
@@ -135,14 +161,18 @@ export function taken(spot: Spot, bookings: Held[]): Taken[] {
 	/** Whether one that splits what is left has something, before and after the spot is sold. */
 	const shutOut = (one: Held, there: Held[]): boolean => {
 		const places = visits(one, [...voiced, { ...spot, flight: 0, starts: "", ends: "" }]);
-		const left = (flights: Spot[]) => places.some((visit) => explain([candidate(one, 0), ...flights.map((each, index) => candidate(each, index + 1))], "", visit).reasons.get(0) === "in");
+		const left = (flights: Spot[]) =>
+			places.some((visit) => explain([candidate(one, 0), ...flights.map((each, index) => candidate(each, index + 1))], "", visit).reasons.get(0) === "in");
 		return left(there) && !left([...there, spot]);
 	};
 
 	/** Who is in the way when these are booked together. */
 	const inTheWay = (all: Held[]): number[] => {
 		const there = all.filter((one) => voiceOf(one) > 0);
-		const split = wants + there.reduce((sum, one) => sum + voiceOf(one), 0) >= 100 ? all.filter((one) => voiceOf(one) === 0 && shutOut(one, there)).map((one) => one.sponsor) : [];
+		const split =
+			wants + there.reduce((sum, one) => sum + voiceOf(one), 0) >= 100
+				? all.filter((one) => voiceOf(one) === 0 && shutOut(one, there)).map((one) => one.sponsor)
+				: [];
 		const flights = [candidate(spot, 0), ...there.map((one, index) => candidate(one, index + 1))];
 		const answers = asked.map((visit) => explain(flights, "", visit)).filter(({ reasons }) => ["in", "full"].includes(reasons.get(0) as string));
 		const sold = ({ reasons }: (typeof answers)[number]) => flights.reduce((sum, one) => sum + (reasons.get(one.id) === "in" ? voiceOf(one) : 0), 0);
@@ -167,7 +197,9 @@ export function taken(spot: Spot, bookings: Held[]): Taken[] {
 
 /** The part of some days that is inside others. */
 export function within<T extends Span>(spans: T[], { starts, ends }: Span): T[] {
-	return spans.filter((one) => one.starts <= ends && one.ends >= starts).map((one) => ({ ...one, starts: one.starts > starts ? one.starts : starts, ends: one.ends < ends ? one.ends : ends }));
+	return spans
+		.filter((one) => one.starts <= ends && one.ends >= starts)
+		.map((one) => ({ ...one, starts: one.starts > starts ? one.starts : starts, ends: one.ends < ends ? one.ends : ends }));
 }
 
 /** The days from which something that runs this long is free all the way, among the first days that can be chosen. */

@@ -21,7 +21,10 @@ const ADMIN = "/_emdash/admin";
 /** The menu each person starts with. They can change their own under Settings, Sidebars. */
 const MENU = {
 	version: 1,
-	nav: { order: ["/", ...PAGES.map(({ view }) => `/plugins/flight/${view}`)], hidden: ["/content-types", "/taxonomies/category", "/taxonomies/tag", "/byline-schema", "/plugins-manager", "/plugins/registry"] },
+	nav: {
+		order: ["/", ...PAGES.map(({ view }) => `/plugins/flight/${view}`)],
+		hidden: ["/content-types", "/taxonomies/category", "/taxonomies/tag", "/byline-schema", "/plugins-manager", "/plugins/registry"],
+	},
 	editor: { order: [], hidden: [] },
 };
 
@@ -38,9 +41,16 @@ async function sponsorFile(url: URL): Promise<Response> {
 	const asked = readAsked(Object.fromEntries(url.searchParams), dayIn(Math.floor(Date.now() / 1000), sites[0]?.time_zone ?? "UTC"));
 	const sponsor = sponsors.find((one) => one.id === asked.sponsor);
 	if (!sponsor) return new Response("Choose a sponsor.", { status: 404 });
-	const name = sponsor.name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+	const name = sponsor.name
+		.toLowerCase()
+		.replace(/[^a-z0-9]+/g, "-")
+		.replace(/^-|-$/g, "");
 	return new Response(csv(sponsor.name, await report(db, asked)), {
-		headers: { "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": `attachment; filename="flight-${name || asked.sponsor}-${asked.from}-${asked.to}.csv"`, "Cache-Control": "no-store" },
+		headers: {
+			"Content-Type": "text/csv; charset=utf-8",
+			"Content-Disposition": `attachment; filename="flight-${name || asked.sponsor}-${asked.from}-${asked.to}.csv"`,
+			"Cache-Control": "no-store",
+		},
 	});
 }
 

@@ -42,7 +42,8 @@ test("the Overview says when there is a newer version", async () => {
 	await checkForUpdate(db, answer());
 	assert.equal(await newerVersion(db), "99.1.0");
 
-	const draw = (newer?: string) => JSON.stringify(screen({ view: "overview" }, all, { changes: [], days: [], images: [], newer }, "https://flight.example", NOW));
+	const draw = (newer?: string) =>
+		JSON.stringify(screen({ view: "overview" }, all, { changes: [], days: [], images: [], newer }, "https://flight.example", NOW));
 	const all = await load(db);
 	assert.match(draw("99.1.0"), /Version 99\.1\.0 is available/);
 	assert.doesNotMatch(draw(), /is available/);
@@ -54,7 +55,8 @@ test("the Overview says when there is a newer version", async () => {
 /** The template with two releases, and a copy made from the first: one commit, no shared history, its own changes. */
 function repositories(own: Record<string, string>) {
 	const root = mkdtempSync(join(tmpdir(), "flight-update-"));
-	const git = (where: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { cwd: join(root, where), encoding: "utf8" }).trim();
+	const git = (where: string, ...args: string[]) =>
+		execFileSync("git", ["-c", "user.name=Test", "-c", "user.email=test@example.com", ...args], { cwd: join(root, where), encoding: "utf8" }).trim();
 	const commit = (where: string, files: Record<string, string | null>, message: string) => {
 		for (const [name, text] of Object.entries(files)) {
 			const path = join(root, where, name);
@@ -125,7 +127,15 @@ test("an update keeps the copy's own changes", async () => {
 		assert.equal(file("config.ts"), "ONE\ntwo\nthree\nfour\nfive\nSIX");
 		assert.equal(file("ours.ts"), "ours");
 		assert.equal(file(".github/workflows/checks.yml"), "second checks");
-		assert.deepEqual(git("copy", "ls-tree", "-r", "--name-only", update.commit).split("\n").sort(), [".github/workflows/checks.yml", ".github/workflows/more.yml", "CHANGELOG.md", "config.ts", "new.ts", "ours.ts", "package.json"]);
+		assert.deepEqual(git("copy", "ls-tree", "-r", "--name-only", update.commit).split("\n").sort(), [
+			".github/workflows/checks.yml",
+			".github/workflows/more.yml",
+			"CHANGELOG.md",
+			"config.ts",
+			"new.ts",
+			"ours.ts",
+			"package.json",
+		]);
 		// The copy itself is as it was, with none of the template's tags.
 		assert.equal(git("copy", "status", "--porcelain"), "");
 		assert.equal(git("copy", "tag"), "");
@@ -156,7 +166,13 @@ test("a workflow offers an update once, with what it can't do itself", async () 
 		response.writeHead(status).end(status === 204 ? undefined : JSON.stringify(body));
 	}).listen(0);
 	await new Promise((done) => github.once("listening", done));
-	const options = { repository: "someone/ads", token: "test", onto: "main", api: `http://127.0.0.1:${(github.address() as AddressInfo).port}`, site: "https://github.com" };
+	const options = {
+		repository: "someone/ads",
+		token: "test",
+		onto: "main",
+		api: `http://127.0.0.1:${(github.address() as AddressInfo).port}`,
+		site: "https://github.com",
+	};
 	const sent = (path: string) => asked.filter((one) => one.method === "POST" && one.path === path).map((one) => one.body);
 
 	await inside(copy, async () => {

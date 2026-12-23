@@ -18,7 +18,12 @@ export interface Tested {
 	width: number;
 	/** What the script would send. */
 	sent: { keys: string[]; sizes: string[] };
-	flights: { id: number; /** The chance it shows, from 0 to 1. */ chance: number; reason: Reason | null; /** Why it wasn't considered at all. */ state: string }[];
+	flights: {
+		id: number /** The chance it shows, from 0 to 1. */;
+		chance: number;
+		reason: Reason | null /** Why it wasn't considered at all. */;
+		state: string;
+	}[];
 }
 
 /** Test what a form asked for, or a phone on the first placement's front page. Null when there is no placement. */

@@ -10,7 +10,13 @@ import type { Place } from "../screens.ts";
 import type { Creative, Flight, Order, Placement, Records, Standing } from "../store.ts";
 import { dayIn } from "../time.ts";
 
-export const go = (label: string, place: Place, style: "primary" | "secondary" = "secondary"): ActionElement => ({ type: "button", action_id: `go:${place.view}`, label, value: place, style });
+export const go = (label: string, place: Place, style: "primary" | "secondary" = "secondary"): ActionElement => ({
+	type: "button",
+	action_id: `go:${place.view}`,
+	label,
+	value: place,
+	style,
+});
 export const options = (names: Record<string, string>) => Object.entries(names).map(([value, label]) => ({ value, label }));
 export const when = (starts: string, ends: string) => (ends === "" ? `From ${starts}` : `${starts} to ${ends}`);
 
@@ -45,7 +51,12 @@ export function where(flight: Flight, all: Records): string {
 	};
 	const pages = flight.pages === "" ? "Every page" : said(flight.pages);
 	const except = flight.except_pages === "" ? "" : ` except ${said(flight.except_pages)}`;
-	const devices = flight.devices === "" ? "" : `, ${parts(flight.devices).map((one) => DEVICES[one].toLowerCase()).join(" and ")} only`;
+	const devices =
+		flight.devices === ""
+			? ""
+			: `, ${parts(flight.devices)
+					.map((one) => DEVICES[one].toLowerCase())
+					.join(" and ")} only`;
 	return pages + except + devices;
 }
 
@@ -62,14 +73,20 @@ export function total(flights: Flight[]) {
 
 /** Names in a row: Ada, Bo and Cy. */
 const listed = (names: string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
-export const today = (placement: Placement | undefined, all: Records, now: number): string => dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
+export const today = (placement: Placement | undefined, all: Records, now: number): string =>
+	dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
 const until = ({ starts, ends }: { starts: string; ends: string }): string => when(starts, ends === FOREVER ? "" : ends);
 
 /** Why some days are taken, and by whom. */
 export function clashing(spans: Taken[], voice: number, placement: Placement, all: Records): string {
 	const name = named(all);
-	const said = `${spans.slice(0, 3).map((one) => `${listed(one.by.map(name.sponsor))}, ${until(one)}`).join("; ")}${spans.length > 3 ? "; and later" : ""}`;
-	return voice > 0 ? `This has ${voice}% of ${name.placement(placement)}, which doesn’t leave what was sold to ${said}.` : `Nothing is left for this in ${name.placement(placement)}. All of it is sold to ${said}.`;
+	const said = `${spans
+		.slice(0, 3)
+		.map((one) => `${listed(one.by.map(name.sponsor))}, ${until(one)}`)
+		.join("; ")}${spans.length > 3 ? "; and later" : ""}`;
+	return voice > 0
+		? `This has ${voice}% of ${name.placement(placement)}, which doesn’t leave what was sold to ${said}.`
+		: `Nothing is left for this in ${name.placement(placement)}. All of it is sold to ${said}.`;
 }
 
 /** What one flight is in the way of, in words, or empty. */
@@ -86,7 +103,11 @@ export function doubled(flights: Flight[], all: Records, now: number): Block[] {
 }
 
 /** A list. Opening a record comes first, so it is in reach on a phone. */
-export function table(columns: { key: string; label: string; format?: "badge" | "number" | "element" | "relative_time" }[], rows: Record<string, unknown>[], empty: string): Block {
+export function table(
+	columns: { key: string; label: string; format?: "badge" | "number" | "element" | "relative_time" }[],
+	rows: Record<string, unknown>[],
+	empty: string,
+): Block {
 	return { type: "table", page_action_id: "list", empty_text: empty, columns, rows };
 }
 export const OPEN = { key: "open", label: "", format: "element" as const };

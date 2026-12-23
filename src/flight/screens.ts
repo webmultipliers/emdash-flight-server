@@ -20,7 +20,7 @@ import { overview, update } from "./screens/overview.ts";
 import { library, list, record } from "./screens/records.ts";
 import { reports } from "./screens/reports.ts";
 import { requests } from "./screens/requests.ts";
-import { go, } from "./screens/shared.ts";
+import { go } from "./screens/shared.ts";
 import { testing } from "./screens/test.ts";
 import { type Change, type Day, ONE, type Records, standing, type Table } from "./store.ts";
 import { dayIn } from "./time.ts";
@@ -83,7 +83,12 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 		return [
 			{ type: "header", text: `New ${ONE[view]}` },
 			{ type: "actions", elements: [go(`All ${view}`, { view }), ...(view === "creatives" ? [library(server)] : [])] },
-			{ type: "form", block_id: `${view}-new-${all.version}`, fields: fields(view, all, id, given, today, details.images), submit: { label: `Add ${ONE[view]}`, action_id: `save:${view}:new` } },
+			{
+				type: "form",
+				block_id: `${view}-new-${all.version}`,
+				fields: fields(view, all, id, given, today, details.images),
+				submit: { label: `Add ${ONE[view]}`, action_id: `save:${view}:new` },
+			},
 		];
 	}
 	if (id !== undefined && all[view].some((one) => one.id === id)) return record(view, id, all, stood, details, given, server, today, now);

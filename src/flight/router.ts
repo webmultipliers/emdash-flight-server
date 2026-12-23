@@ -10,26 +10,30 @@
  * - GET  /v1/pick.js        what a page opened to choose a spot runs
  * - POST /v1/pick           the spot that was clicked there
  *
- * And two for sponsors, not for websites (sponsor.ts):
+ * And four for sponsors, not for websites (sponsor.ts):
  *
  * - /<site>/sponsor         what the site offers, and the form to ask for it
  * - /<site>/sponsor/<key>   where one request stands, for who sent it
+ * - /order/<key>            where one booking stands, for its sponsor
+ * - /results/<key>          how its ads are doing, for anyone the sponsor shows
  */
 
 import { waitUntil } from "cloudflare:workers";
 
 import script from "./client/flight.js?raw";
 import picker from "./client/pick.js?raw";
+import { isBot } from "./bots.ts";
 import { count } from "./count.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./creative.ts";
 import { decide } from "./decide.ts";
+import { isLinkKind } from "./links.ts";
 import { isAddress, matcher, parts } from "./pages.ts";
 import { pick } from "./pick.ts";
 import { preview } from "./preview.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
-import { sponsorPage } from "./sponsor.ts";
+import { orderPage, sponsorPage } from "./sponsor.ts";
 import { hex } from "./tokens.ts";
 
 export interface FlightEnv {
@@ -58,6 +62,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 			() => tooMany(request, env, "sponsor"),
 			clock(),
 		);
+	const [, kind, key] = /^\/(order|results)\/([a-f0-9]{32})\/?$/.exec(pathname) ?? [];
+	if (isLinkKind(kind)) return orderPage(request, env.FLIGHT_DB, kind, key, () => tooMany(request, env, "sponsor"), clock());
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);
@@ -89,11 +95,12 @@ async function answer(request: Request, env: FlightEnv, handler: Handler): Promi
 
 const refused = () => Response.json({ ok: false });
 
+const bot = (request: Request): boolean => isBot(request.headers.get("User-Agent"));
+const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error)));
+
 async function onDecide(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await tooMany(request, env, "decide")) return refused();
-	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), (work) =>
-		waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error))),
-	);
+	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), later, undefined, bot(request));
 	return decision ? Response.json(decision) : refused();
 }
 
@@ -106,7 +113,7 @@ async function onPreview(request: Request, env: FlightEnv, body: unknown): Promi
 /** The same answer whatever happened, so a sender learns nothing by probing. */
 async function onCount(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	try {
-		if (!(await tooMany(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock());
+		if (!(await tooMany(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), undefined, bot(request));
 	} catch (error) {
 		console.error("[flight] A message wasn't counted:", error);
 	}

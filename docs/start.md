@@ -64,7 +64,7 @@ When the Overview says "Your ad is showing on" your website, everything works. I
 ![The page for sponsors, with a package, its price and the form](start/sponsor-page.png)
 
 4. It waits under **Requests**. Read it, then press **Make it a draft booking**.
-5. Agree on payment with the sponsor yourself: the server takes no money. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page.
+5. Agree on payment with the sponsor yourself: the server takes no money. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page. For a sponsor you book by hand, copy the **Results link** from the order's screen and send it to them.
 
 ## If you get stuck
 

@@ -127,7 +127,11 @@ An ad is a group with the site's label as its name. An image ad has one link for
 
 **Test a request** in the admin asks as a page would. Give it a placement, an address, targeting, a device and a width, and it lists every flight in that placement with the reason it wins or loses. It runs the rules a real request runs, and counts nothing.
 
-**Reports** follow each placement from request to click, so a slot that asks and stays empty is easy to find.
+**Reports** follow each placement from request to click, so a slot that asks and stays empty is easy to find. They say how many counts were left out and why: repeats, known bots, or views sooner than a reader could.
+
+**Known bots** are told by their `User-Agent`, from a list in `src/flight/bots.ts` that comes with each version. They get an ad and aren't counted, so a test with a headless browser counts nothing unless you give it another name. The `User-Agent` isn't stored.
+
+**UTM tags** come from the site's own setting. Each link gets them when the ad is sent, so the page has nothing to do. `{site}` and `{placement}` are their keys, and `{order}` is the order's campaign, or its number, such as `order-12`. A tag the link already has isn't added again, and a link with a UTM tag of its own gets none of the site's.
 
 ### When a slot stays empty
 
@@ -140,7 +144,7 @@ If Test a request shows an ad and the page doesn't, check these:
 
 ## Without the script
 
-The script uses these addresses, and another client can too. Send JSON as `text/plain`, in a `POST` of at most 20,000 characters, with an `Origin` header that names one of the site's domains.
+The script uses these addresses, and another client can too. Send JSON as `text/plain`, in a `POST` of at most 20,000 characters, with an `Origin` header that names one of the site's domains. A client that asks for a reader passes on the reader's `User-Agent`: a program's own name can be a known bot's, and a bot's requests aren't counted.
 
 ### Ask for ads
 

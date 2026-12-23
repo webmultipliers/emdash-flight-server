@@ -2,7 +2,7 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
-import { money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
+import { leftOut, money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
 import type { Records } from "../store.ts";
 import { NUMBERS, table } from "./shared.ts";
 
@@ -98,7 +98,7 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 		),
 		{
 			type: "context",
-			text: `${NOTE}${shown.refused.length > 0 ? ` Left out: ${shown.refused.map((one) => `${one.reason} ${one.refused}`).join(", ")}.` : ""}${shown.more ? " There was more than one report holds: choose fewer days." : ""}`,
+			text: `${NOTE} ${leftOut(shown.refused)}${shown.more ? " There was more than one report holds: choose fewer days." : ""}`,
 		},
 	];
 }

@@ -137,3 +137,15 @@ test("a slot to copy keeps its placement's height, and an address ad blockers st
 	// These tests' server is at ads.example.
 	assert.match(await shown(), /stop addresses that start with “ads\.”/);
 });
+
+test("an order's screen has its links, to replace and turn off", async () => {
+	const { press, ids } = await admin();
+	const shown = async (one: Promise<Answer>) => JSON.stringify((await one).blocks);
+	const key = (page: string) => /ads\.example\/results\/([a-f0-9]{32})/.exec(page)?.[1];
+	const first = key(await shown(press("go:orders", { view: "orders", id: ids.order })));
+	const second = key(await shown(press("link-new", { id: ids.order, kind: "results" })));
+	assert.ok(first && second && first !== second);
+	const off = await shown(press("link-off", { id: ids.order, kind: "results" }));
+	assert.ok(key(off) === undefined && off.includes("Turn the results link on") && off.includes("ads.example/order/"));
+	assert.equal((await press("link-off", { id: ids.order, kind: "results" })).toast?.type, "error");
+});

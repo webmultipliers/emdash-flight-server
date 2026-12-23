@@ -32,6 +32,7 @@ Things to know:
 - It connects to no ad network or exchange. You book every ad yourself.
 - It is made for direct sponsors, not large inventories: the admin reads at most 1,000 records of each kind. Past that, ads keep running, but the ones it doesn't read can't be opened or changed. The Overview says when you get there.
 - One flight counts at most 20,000 of each event in one placement in a day, to stop a flood. The Overview says when any were left out.
+- It leaves out bots that say what they are. One that calls itself a browser is counted as a reader, because Cloudflare tells those apart only in a paid product.
 - The admin, the sponsor pages and their messages are in English.
 
 ## What it costs
@@ -63,10 +64,10 @@ Sign in at `/_emdash/admin`. The menu lists:
 
 - **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
-- **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site.
+- **Orders**: what was agreed with a sponsor. Only an Authorized order runs. Pausing one stops it on every site. Each has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
 - **Flights**: one creative of an order in one placement, for some days, with a share of voice or splitting what others leave, on every page or only some, and on every device or only some.
 - **Creatives** and **Sponsors**: the messages, and who they are for.
-- **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, and the pages and targeting its flights can be for.
+- **Placements** and **Sites**: where ads can go. A site's page has the script and slots to put on the website, the pages and targeting its flights can be for, and the UTM tags its ads' links get. A placement says how often it was asked for an ad in the last 30 days, and how many were served and seen.
 - **Packages**: what a site offers sponsors: some placements for some days, on every page, some, or one the sponsor picks, at a price or on request.
 - **Test a request**: ask as a page would, and see why each flight wins or loses.
 - **Reports**: each placement from request to click, and a file for each sponsor.
@@ -80,7 +81,7 @@ A site can have a page for sponsors at `/<site>/sponsor`. It is off until you tu
 
 1. A sponsor picks a package and a first day, writes a text ad and sends it. They need no account.
 2. It waits under Requests. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.
-3. The sponsor keeps a private link that shows your answer and, once the ad runs, its results.
+3. The sponsor keeps a private link that shows your answer and, once the ad runs, its results. It becomes the order's own link, which you can replace or turn off on the order's screen.
 
 Flight takes no payment and never writes to sponsors: write to them at the address they gave. A sponsor can't ask for days when the package's share of voice is already sold. A request holds no days until you book it. A request holds a person's email address until you delete it, so mention that in your privacy policy.
 
@@ -96,7 +97,7 @@ Sending to people outside your Cloudflare account needs the Workers Paid plan. A
 
 ## With Claude
 
-Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request, book, save, pause, delete, and make a preview link. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, except a picture that an ad uses. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
+Flight adds its tools to EmDash's MCP server at `/_emdash/api/mcp`: read every record and report, find out why an ad isn't showing, answer a sponsor's request, book, save, pause, delete, make a preview link, and read, replace or turn off an order's private links. An administrator turns them on under Plugins, and connects Claude with that address and their own sign-in. Claude gets Flight's tools and the media library, not the rest of the admin. That includes deleting from the library, except a picture that an ad uses. A booking is a draft until its order is authorized, a repeated booking is made once, and every change is logged as made through MCP.
 
 ## Local development
 

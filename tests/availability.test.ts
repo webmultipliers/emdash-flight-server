@@ -162,7 +162,9 @@ test("double bookings are named on the screens of both, and still run", async ()
 test("a tool says which days are taken, and a flight's record says what it is over", async () => {
 	const { db, flight, placement, second } = await doubled();
 	const call = async (name: string, input: object): Promise<any> =>
-		JSON.parse(JSON.stringify(await run(name, { db, library: db, actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input)));
+		JSON.parse(
+			JSON.stringify(await run(name, { db, library: db, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input)),
+		);
 	assert.deepEqual((await call("availability", { placement_id: placement })).taken, [{ starts: "2027-01-20", ends: "2027-02-10", sponsors: ["Fabrikam"] }]);
 	assert.match((await call("availability", { placement_id: 99 })).error, /no placement 99/);
 	assert.deepEqual((await call("get", { kind: "flights", id: flight })).record.booked_over, [

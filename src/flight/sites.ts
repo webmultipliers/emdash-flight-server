@@ -15,6 +15,8 @@ export interface Site {
 	/** Whether it has a page where sponsors can ask for a package, and what that page says first. */
 	selling: boolean;
 	pitch: string;
+	/** The UTM tags its ads' links get, or empty. */
+	utm: string;
 }
 
 export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling"> & { domains: string; enabled: number; pages: string; selling: number };

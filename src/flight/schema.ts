@@ -237,6 +237,16 @@ export const MIGRATIONS: string[][] = [
 	[
 		"CREATE TABLE IF NOT EXISTS picks (placement_id INTEGER PRIMARY KEY, ends INTEGER NOT NULL, selector TEXT NOT NULL DEFAULT '', position TEXT NOT NULL DEFAULT '', page TEXT NOT NULL DEFAULT '')",
 	],
+	// An order's private links (links.ts). One that is off has no key.
+	[
+		"CREATE TABLE IF NOT EXISTS order_links (order_id INTEGER NOT NULL, kind TEXT NOT NULL, key TEXT UNIQUE, PRIMARY KEY (order_id, kind)) WITHOUT ROWID",
+		// The UTM tags a site adds to its ads' links (utm.ts), an order's name in them, and whether a creative's link gets any.
+		"ALTER TABLE sites ADD COLUMN utm TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE orders ADD COLUMN campaign TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN tags INTEGER NOT NULL DEFAULT 1",
+		// Whether sponsors see what a package's placements did in the last 30 days.
+		"ALTER TABLE packages ADD COLUMN history INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

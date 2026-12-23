@@ -16,10 +16,11 @@ import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
+import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
 import { fromUnits, KINDS, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
-import { money, rates, readAsked, report, sum } from "./report.ts";
+import { leftOut, money, rates, readAsked, report, sum } from "./report.ts";
 import { bookRequest, declineRequest } from "./requests.ts";
 import { onSites } from "./sites.ts";
 import {
@@ -28,6 +29,7 @@ import {
 	days,
 	type Flight,
 	history,
+	lately,
 	load,
 	ONE,
 	type Order,
@@ -35,6 +37,7 @@ import {
 	type Records,
 	remove,
 	save,
+	sayLately,
 	setPaused,
 	setPreview,
 	standing,
@@ -48,6 +51,8 @@ export interface Desk {
 	db: D1Database;
 	/** EmDash's own database, where the media library is. */
 	library: D1Database;
+	/** This server's address, for the links it gives. */
+	server: string;
 	actor: Actor;
 	now: number;
 }
@@ -66,6 +71,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		enabled: "true or false",
 		selling: "true or false: whether it has a public page where sponsors ask for its packages",
 		pitch: "what that page says first",
+		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
 	placements: {
 		site_id: "only when it is made",
@@ -89,6 +95,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		amount: "such as 750.00; empty is a price to agree on",
 		currency: "",
 		enabled: "true or false",
+		history: "true or false: whether sponsors see what its placements did in the last 30 days",
 	},
 	sponsors: { name: "", website: "", contact: "" },
 	creatives: {
@@ -103,6 +110,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		img: "an image's key, from the images tool",
 		alt: "what the image shows",
 		icon: "a square image's key",
+		tags: "true or false: whether its link gets the site's UTM tags",
 	},
 	orders: {
 		sponsor_id: "",
@@ -116,6 +124,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		payment: `${words(PAYMENTS)}, or empty`,
 		due: "YYYY-MM-DD",
 		reference: "a plain ID, never a link",
+		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
 	},
 	flights: {
 		order_id: "",
@@ -208,6 +217,12 @@ const spans = (days: Taken[], all: Records) =>
 		sponsors: by.map((one) => all.sponsors.find((each) => each.id === one)?.name ?? `Sponsor ${one}`),
 	}));
 
+/** An order's private links, as the sponsor is sent them. */
+const shared = (server: string, { results, order }: Links) => ({
+	results: results ? linkAddress(server, "results", results) : "off",
+	order: order ? linkAddress(server, "order", order) : "off",
+});
+
 /** The flights an order's or a sponsor's change reaches, so its effect can be seen. */
 function flightsOf(all: Records, now: number, of: (order: number, sponsor: number) => boolean) {
 	return all.flights
@@ -281,16 +296,18 @@ export const TOOLS: Record<string, Tool> = {
 		},
 	}),
 	get: tool({
-		description: "One record: its fields, its latest changes and who made them, and an order's flights or a flight's results by day.",
+		description:
+			"One record: its fields, its latest changes and who made them, an order's flights and its two private links for the sponsor, a flight's results by day, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
-		async run({ db, now }, { kind: table, id: which }) {
+		async run({ db, now, server }, { kind: table, id: which }) {
 			const all = await load(db);
 			return {
 				note: UNTRUSTED,
 				record: told(table, which, all, now),
 				changes: (await history(db, table, which)).map((one) => ({ ...one, at: new Date(one.at * 1000).toISOString() })),
-				...(table === "orders" && { flights: flightsOf(all, now, (order) => order === which) }),
+				...(table === "orders" && { flights: flightsOf(all, now, (order) => order === which), links: shared(server, await linksOf(db, which)) }),
+				...(table === "placements" && { last_30_days: sayLately([(await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))).get(which)]) }),
 				...(table === "flights" && { days: await days(db, which) }),
 			};
 		},
@@ -362,7 +379,7 @@ export const TOOLS: Record<string, Tool> = {
 				rows: rows.slice(0, 500),
 				more: more || rows.length > 500,
 				...(asked.sponsor === 0 && { placements: path }),
-				not_counted: refused,
+				not_counted: leftOut(refused),
 				money: money(all.orders, asked),
 				money_note:
 					"Each order that runs on any of these days is here at its full amount, not the part for these days, so months can't be added up. Money is for the operator only. Never put it in anything a sponsor is sent.",
@@ -494,6 +511,15 @@ export const TOOLS: Record<string, Tool> = {
 			await setPreview(db, creative, ends, actor, now);
 			return { link: `${page.split("#")[0]}#${FRAGMENT}=${await previewToken(db, creative, ends)}`, ends: new Date(ends * 1000).toISOString() };
 		},
+	}),
+	order_link: tool({
+		description:
+			"Replace one of an order's two private links, or turn it off. The one the sponsor has stops working. Get the order to read its links. The results link only shows results, so a sponsor can pass it on. The order link is for the sponsor alone.",
+		input: z.object({ order_id: id, link: z.enum(["results", "order"]), action: z.enum(["replace", "off"]) }),
+		destructive: true,
+		run: async ({ db, actor, now, server }, { order_id: order, link, action }) => ({
+			links: shared(server, await setLink(db, order, link, action === "replace", actor, now)),
+		}),
 	}),
 	delete: tool({
 		description: "Delete a record for good. One that is in use or has counts is kept, and it says so.",

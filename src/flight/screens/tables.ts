@@ -7,7 +7,7 @@ import { KINDS, PAYMENTS, priceIn, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
-import type { Creative, Order, Package, Placement, Records } from "../store.ts";
+import { type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Records } from "../store.ts";
 import { money, named, NUMBERS, OPEN, open, pageNames, sells, type Stood, table, total, when, where } from "./shared.ts";
 
 export function flightTable(flights: Stood[], all: Records, empty: string): Block {
@@ -114,7 +114,11 @@ export function creativeTable(creatives: Creative[], all: Records): Block {
 	);
 }
 
-export function placementTable(placements: Placement[], all: Records): Block {
+export function placementTable(placements: Placement[], all: Records, did: Map<number, Lately>): Block {
+	const recent = (one: Lately | undefined) =>
+		one
+			? `Asked for ${[`${one.requests.toLocaleString("en-US")} times`, `${one.served.toLocaleString("en-US")} served`, `${one.seen.toLocaleString("en-US")} seen`].join(", ")}`
+			: "No history yet";
 	const name = named(all);
 	return table(
 		[
@@ -124,6 +128,7 @@ export function placementTable(placements: Placement[], all: Records): Block {
 			{ key: "how", label: "Where it goes" },
 			{ key: "takes", label: "Takes" },
 			{ key: "state", label: "State", format: "badge" },
+			{ key: "recent", label: `Last ${LATELY} days` },
 			{ key: "flights", label: "Flights", format: "number" },
 			...NUMBERS,
 		],
@@ -138,6 +143,7 @@ export function placementTable(placements: Placement[], all: Records): Block {
 					.map((format) => (format === "banner" ? `Banner ${parts(one.sizes).join(", ")}` : FORMATS[format]))
 					.join(", "),
 				state: one.enabled ? "On" : "Off",
+				recent: recent(did.get(one.id)),
 				flights: flights.length,
 				...total(flights),
 			};

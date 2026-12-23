@@ -5,6 +5,7 @@
  * added together.
  */
 
+import { CEILING } from "./count.ts";
 import { type Ad, saying } from "./creative.ts";
 import { fromUnits, KINDS, shared } from "./orders.ts";
 import { ready } from "./schema.ts";
@@ -52,7 +53,30 @@ export interface Path {
 const MOST_ROWS = 5000;
 
 export const NOTE =
-	"Served: the message was drawn. Seen: at least half of it was in view for one second. Repeats and requests that couldn't be verified are left out. Readers who block ads aren't counted. The numbers are a guide and aren't independently accredited.";
+	"Served: the message was drawn. Seen: at least half of it was in view for one second. Repeats, known bots and reports that couldn't be verified are left out. Only a bot that says what it is can be known. Readers who block ads aren't counted. The numbers are a guide and aren't independently accredited.";
+
+/** Why something wasn't counted, for one of them and for more. */
+const LEFT_OUT: Record<string, [string, string]> = {
+	bot: ["came from a known bot", "came from known bots"],
+	repeat: ["repeated something already counted", "repeated something already counted"],
+	"too-soon": ["was seen or clicked within a second, sooner than a reader could", "were seen or clicked within a second, sooner than a reader could"],
+	expired: ["came too late", "came too late"],
+	"another-site": ["came from a website the ad wasn’t sent to", "came from a website the ad wasn’t sent to"],
+	"bad-token": ["had no proof that this server sent the ad", "had no proof that this server sent the ad"],
+	unreadable: ["couldn’t be read", "couldn’t be read"],
+	ceiling: [
+		`was over the ${CEILING.toLocaleString("en-US")} one ad counts in a day`,
+		`were over the ${CEILING.toLocaleString("en-US")} one ad counts in a day`,
+	],
+};
+
+/** What wasn't counted and why, the same everywhere it is said. */
+export function leftOut(refused: Report["refused"]): string {
+	const said = refused
+		.filter((one) => one.refused > 0)
+		.map(({ reason, refused: many }) => `${many.toLocaleString("en-US")} ${LEFT_OUT[reason]?.[many === 1 ? 0 : 1] ?? reason}`);
+	return `Left out of the counts: ${said.length === 0 ? "nothing" : said.join("; ")}.`;
+}
 
 /** The report asked for. Without good dates, this month so far. */
 export function readAsked(values: Record<string, unknown>, today: string): Asked {
@@ -161,7 +185,7 @@ export function csv(name: string, { from, to, rows, more, refused }: Report): st
 		["Sponsor", name],
 		["Dates", `${from} to ${to}`],
 		["How it is counted", NOTE],
-		["Left out", refused.length === 0 ? "Nothing" : refused.map((one) => `${one.reason} ${one.refused}`).join(", ")],
+		["Left out", leftOut(refused)],
 		...(more ? [["Note", `This file holds the latest ${MOST_ROWS} rows. Choose fewer days to get the rest.`]] : []),
 		[],
 		["Day", "Website", "Placement", "Message", "Served", "Seen", "Seen rate", "Clicks", "Click rate"],

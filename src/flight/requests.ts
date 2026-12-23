@@ -10,6 +10,7 @@
 import { alerting } from "./alerts.ts";
 import { type Held, openings, type Span, taken } from "./availability.ts";
 import { isWebAddress, LIMITS } from "./creative.ts";
+import { newKey } from "./links.ts";
 import { fromUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
@@ -208,10 +209,6 @@ export async function ask(
 		if (String(error).includes("UNIQUE") && (await same(key))?.is) return key;
 		throw error;
 	}
-}
-
-export function newKey(): string {
-	return crypto.randomUUID().replaceAll("-", "");
 }
 
 async function find(db: D1Database, id: number): Promise<SponsorRequest> {

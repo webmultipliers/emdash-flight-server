@@ -11,6 +11,7 @@ import { type Ad, type Fields, served } from "./creative.ts";
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { sign, signed } from "./tokens.ts";
+import { campaignOf, tagged } from "./utm.ts";
 
 export const PREVIEW_DAYS = 14;
 export const FRAGMENT = "flight-preview";
@@ -29,10 +30,21 @@ export async function preview(db: D1Database, body: unknown, origin: string | nu
 	const [creative, ends] = [Number(found[1]), Number(found[2])];
 	if (ends <= now || !(await signed(`preview.${creative}.${ends}`, found[3], await ready(db)))) return null;
 
-	const [sites, ads] = await db.batch([
+	const [sites, ads, flights] = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
 		db.prepare("SELECT * FROM creatives WHERE id = ? AND preview_ends = ?").bind(creative, ends),
+		// Where it is booked on this site, for its link's tags.
+		db
+			.prepare(
+				`SELECT p.key AS placement, o.id, o.campaign FROM flights f JOIN placements p ON p.id = f.placement_id JOIN orders o ON o.id = f.order_id
+				WHERE f.order_id IN (SELECT id FROM orders WHERE sponsor_id = (SELECT sponsor_id FROM creatives WHERE id = ?1)) AND f.creative_id = ?1 AND p.site_id = (SELECT id FROM sites WHERE key = ?2)
+				ORDER BY f.id DESC LIMIT 1`,
+			)
+			.bind(creative, key),
 	]);
-	const [row, ad] = [(sites.results as SiteRow[])[0], (ads.results as Ad[])[0]];
-	return row && ad && allows(toSite(row), origin) ? { ok: true, format: ad.format, fields: served(ad) } : null;
+	const [row, ad] = [(sites.results as SiteRow[])[0], (ads.results as (Ad & { tags: number })[])[0]];
+	const booked = (flights.results as { placement: string; id: number; campaign: string }[])[0];
+	if (!row || !ad || !allows(toSite(row), origin)) return null;
+	const filling = { site: row.key, placement: booked?.placement ?? "preview", order: booked ? campaignOf(booked) : "preview" };
+	return { ok: true, format: ad.format, fields: { ...served(ad), url: tagged(ad.url, ad.tags ? row.utm : "", filling) } };
 }

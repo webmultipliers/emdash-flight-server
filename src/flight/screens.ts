@@ -13,18 +13,19 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
+import type { Links } from "./links.ts";
 import type { Pick } from "./pick.ts";
 import type { Report } from "./report.ts";
 import { connecting } from "./screens/claude.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
 import { overview, update } from "./screens/overview.ts";
-import { library, list, record } from "./screens/records.ts";
+import { history, library, list, record } from "./screens/records.ts";
 import { reports } from "./screens/reports.ts";
 import { requests } from "./screens/requests.ts";
 import { go } from "./screens/shared.ts";
 import { testing } from "./screens/test.ts";
-import { type Change, type Day, ONE, type Records, standing, type Table } from "./store.ts";
+import { type Change, type Day, type Lately, ONE, type Records, standing, type Table } from "./store.ts";
 import { dayIn } from "./time.ts";
 
 export type View = "overview" | "requests" | "reports" | "test" | "claude" | Table;
@@ -70,6 +71,10 @@ export interface Details {
 	pick?: (Pick & { token: string }) | null;
 	/** The version there is, on the Overview, when it is newer than this one. */
 	newer?: string;
+	/** On an order's screen: its private links. */
+	links?: Links;
+	/** Where placements are listed or priced: what each did in the last 30 days. */
+	lately?: Map<number, Lately>;
 	/** On the Overview, until the first ad was served. */
 	guide?: Guide;
 }
@@ -89,6 +94,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 		return [
 			{ type: "header", text: `New ${ONE[view]}` },
 			{ type: "actions", elements: [go(`All ${view}`, { view }), ...(view === "creatives" ? [library(server)] : [])] },
+			...(view === "packages" ? history(all, details.lately) : []),
 			{
 				type: "form",
 				block_id: `${view}-new-${all.version}`,
@@ -98,5 +104,5 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 		];
 	}
 	if (id !== undefined && all[view].some((one) => one.id === id)) return record(view, id, all, stood, details, given, server, today, now);
-	return list(view, all, stood, server, today);
+	return list(view, all, stood, server, today, details.lately ?? new Map());
 }

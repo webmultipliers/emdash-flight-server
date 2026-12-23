@@ -1,7 +1,7 @@
 /**
  * The pages a sponsor opens: what a site offers and the form to ask for it,
- * and the private page that says where a request stands and, once it runs,
- * how it is doing. They need no account and no JavaScript.
+ * the private page that says where a request or a booking stands, and the one
+ * with results only, to pass on. They need no account and no JavaScript.
  *
  * Everything is escaped as it is written. A private page shows one request
  * and its own order, never another sponsor, a tier, a share or a problem in
@@ -10,13 +10,26 @@
 
 import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
 import { LIMITS, served } from "./creative.ts";
+import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
-import { percent, NOTE, sum } from "./report.ts";
-import { AHEAD, type Answers, ask, DAILY, LONGEST, newKey, packageOpenings, packageProblems, readAnswers, sayOpenings } from "./requests.ts";
+import { leftOut, NOTE, percent, sum } from "./report.ts";
+import { AHEAD, type Answers, ask, DAILY, LONGEST, packageOpenings, packageProblems, readAnswers, sayOpenings } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
-import { type Day, loadOrder, type Package, type Placement, type SponsorRequest, standing } from "./store.ts";
+import {
+	type Day,
+	type Lately,
+	lately,
+	linkOf,
+	loadOrder,
+	type Package,
+	type Placement,
+	type Records,
+	sayLately,
+	type SponsorRequest,
+	standing,
+} from "./store.ts";
 import { addDays, dayIn } from "./time.ts";
 
 /** The longest form it reads, in bytes. */
@@ -51,7 +64,7 @@ export async function sponsorPage(
 		if (request.method !== "GET" && request.method !== "HEAD" && (link || request.method !== "POST"))
 			return new Response(null, { status: 405, headers: { Allow: link ? "GET" : "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
-		return link ? await status(db, key, link, now) : await offers(request, db, key, sender, now);
+		return link ? await status(db, key, link, now, new URL(request.url).origin) : await offers(request, db, key, sender, now);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
@@ -102,11 +115,12 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 	const bookings: Held[] = holding(booked.results as Sold[]);
 	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today);
 	const url = new URL(request.url);
+	const shows = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
 	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") =>
 		page(
 			code,
 			`Sponsor ${site.name}`,
-			offerForm(site, spots, sold, today, (one, pages) => sayOpenings(open(one, pages), today), filled, problems, form, wrong),
+			offerForm(site, spots, sold, today, (one, pages) => sayOpenings(open(one, pages), today), shows, filled, problems, form, wrong),
 		);
 
 	if (request.method !== "POST") return show(200, { package: url.searchParams.get("package") ?? "" }, {}, newKey());
@@ -134,6 +148,7 @@ function offerForm(
 	sold: Package[],
 	today: string,
 	when: (one: Package, pages: string[]) => string,
+	did: Map<number, Lately>,
 	filled: Partial<Answers>,
 	problems: Partial<Answers>,
 	form: string,
@@ -168,7 +183,17 @@ function offerForm(
 				<span class="hint">${esc(`${said.charAt(0).toUpperCase()}${said.slice(1)}`)}</span>`
 						: ""
 				}
-				${one.about ? `<span>${esc(one.about).replaceAll("\n", "<br>")}</span>` : ""}</span>
+				${one.about ? `<span>${esc(one.about).replaceAll("\n", "<br>")}</span>` : ""}
+				${
+					one.history
+						? `<span class="hint">${esc(
+								sayLately(
+									parts(one.placements).map((id) => did.get(Number(id))),
+									one.pages !== "",
+								),
+							)}</span>`
+						: ""
+				}</span>
 			</label>`;
 	};
 	/** The pages to pick from, each with when it is free. Its package is chosen above. */
@@ -225,88 +250,182 @@ interface Stage {
 	means: string;
 }
 
-async function status(db: D1Database, key: string, link: string, now: number): Promise<Response> {
+async function status(db: D1Database, key: string, link: string, now: number, server: string): Promise<Response> {
 	await ready(db);
-	const [requests, sites] = await db.batch([
+	const [requests, sites, links] = await db.batch([
 		db.prepare("SELECT * FROM sponsor_requests WHERE key = ?").bind(link),
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
+		db.prepare("SELECT key FROM order_links WHERE kind = 'order' AND order_id = (SELECT order_id FROM sponsor_requests WHERE key = ?)").bind(link),
 	]);
 	const one = (requests.results as SponsorRequest[])[0];
 	const site = (sites.results as SiteRow[]).map(toSite)[0];
-	if (!one || !site || one.site_id !== site.id)
-		return say(404, "There is no request here", "Check that you have the whole link. The request may also have been deleted.");
-
+	// Once it is booked, this is the order's link, which can be replaced or turned off.
+	const replaced = (links.results as { key: string | null }[]).some((each) => each.key !== link);
+	if (!one || !site || one.site_id !== site.id || replaced)
+		return say(404, "There is no request here", "Check that you have the whole link. It may have been turned off, or the request deleted.");
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
+	return standingPage(db, booked, one, site, now, server);
+}
+
+/** The page of one of an order's links. The one for results holds no more than that. */
+export async function orderPage(
+	request: Request,
+	db: D1Database,
+	kind: LinkKind,
+	key: string,
+	tooMany: () => Promise<boolean>,
+	now: number,
+): Promise<Response> {
+	try {
+		if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET" } });
+		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		const order = await orderAt(db, kind, key);
+		if (order === null) return say(404, "There is nothing here", "Check that you have the whole link. It may have been turned off.");
+		const [booked, one] = await Promise.all([
+			loadOrder(db, order),
+			db.prepare("SELECT * FROM sponsor_requests WHERE order_id = ?").bind(order).first<SponsorRequest>(),
+		]);
+		if (kind === "order") return await standingPage(db, booked, one, undefined, now, new URL(request.url).origin);
+		const { sponsor, where } = names(booked);
+		const stage = stageOf(booked, where, now);
+		return page(
+			200,
+			`Results: ${sponsor} on ${where}`,
+			`<header><p class="hint">${esc(sponsor)} on ${esc(where)}</p><h1>Results</h1><p>${esc(stage.is)}. ${esc(span(booked.orders[0].starts, booked.orders[0].ends))}.</p></header>
+			${(await resultsOf(db, booked)) || "<p>The ad hasn’t started, so there are no results yet.</p>"}
+			<h2>The ad</h2>${adsOf(booked).join("")}`,
+		);
+	} catch (error) {
+		console.error("[flight]", error);
+		return say(503, "Something went wrong", "Try again in a few minutes.");
+	}
+}
+
+/** Who an order's ads are from, as readers see it, and the websites they are on. */
+function names({ creatives, sites }: Records): { sponsor: string; where: string } {
+	const list = sites.map((site) => site.name);
+	return {
+		sponsor: creatives.find((one) => one.sponsored)?.sponsored ?? "Your ad",
+		where: list.length === 0 ? "the website" : list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`,
+	};
+}
+
+/** Where a booking stands, in the same words as the operator's screens, without their reasons. */
+function stageOf(booked: Records | null, name: string, now: number): Stage {
 	const order = booked?.orders[0];
-	const name = site.name;
-	let stage: Stage;
-	if (one.status === "new") stage = { is: "Waiting for an answer", means: `${name} has your request and hasn’t answered it yet.` };
-	else if (one.status === "declined") stage = { is: "Declined", means: `${name} can’t run this one.` };
-	else if (!booked || !order || order.status === "cancelled") stage = { is: "Cancelled", means: "This booking was cancelled." };
-	else if (order.status === "draft") stage = { is: "Accepted", means: `${name} is getting your ad ready. It doesn’t run yet.` };
-	else if (order.status === "paused") stage = { is: "Paused", means: `${name} has paused your ad.` };
-	else {
-		// In the same words as the operator's screens, without their reasons.
-		const states = booked.flights.map((flight) => standing(flight, booked, now).state);
-		if (states.some((state) => state === "Live" || state === "Done for today")) stage = { is: "Running", means: "Your ad is showing." };
-		else if (states.includes("Scheduled")) stage = { is: "Booked", means: "Your ad starts on its first day." };
-		else if (order.status === "completed" || (states.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached")))
-			stage = { is: "Finished", means: "Your ad has run." };
-		else stage = { is: "Not showing right now", means: `Your booking stands, but the ad isn’t showing at the moment. Ask ${name} about it.` };
-	}
+	const from = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
+	if (!booked || !order || order.status === "cancelled") return { is: "Cancelled", means: "This booking was cancelled." };
+	if (order.status === "draft") return { is: "Accepted", means: `${from} is getting your ad ready. It doesn’t run yet.` };
+	if (order.status === "paused") return { is: "Paused", means: `${from} has paused your ad.` };
+	const states = booked.flights.map((flight) => standing(flight, booked, now).state);
+	if (states.some((state) => state === "Live" || state === "Done for today")) return { is: "Running", means: "Your ad is showing." };
+	if (states.includes("Scheduled")) return { is: "Booked", means: "Your ad starts on its first day." };
+	if (order.status === "completed" || (states.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached")))
+		return { is: "Finished", means: "Your ad has run." };
+	return { is: "Not showing right now", means: `Your booking stands, but the ad isn’t showing at the moment. Ask ${name} about it.` };
+}
 
-	const box = (words: (string | undefined)[], url: string, img = "", alt = "") =>
-		`<div class="ad">${img ? `<img src="/v1/image/${esc(img)}" alt="${esc(alt)}">` : ""}<p>${words
-			.filter(Boolean)
-			.map((word) => esc(word as string))
-			.join("<br>")}</p><p class="hint">Opens ${esc(url)}</p></div>`;
-	const ads = booked?.creatives.length
-		? booked.creatives.map((creative) => {
-				const { sponsored, title, desc, ctatext, url = "", img, alt } = served(creative);
-				return box([sponsored, title, desc, ctatext], url, img, alt);
-			})
-		: [box([one.sponsored, one.desc, one.ctatext], one.url)];
-	const dates = order ?? one;
+function box(words: (string | undefined)[], url: string, img = "", alt = ""): string {
+	return `<div class="ad">${img ? `<img src="/v1/image/${esc(img)}" alt="${esc(alt)}">` : ""}<p>${words
+		.filter(Boolean)
+		.map((word) => esc(word as string))
+		.join("<br>")}</p><p class="hint">Opens ${esc(url)}</p></div>`;
+}
 
-	let results = "";
-	if (order && order.status !== "draft" && booked) {
-		const { results: rows } = await db
+/** An order's ads, each with the link its readers open. */
+const adsOf = (booked: Records): string[] =>
+	booked.creatives.map((creative) => {
+		const { sponsored, title, desc, ctatext, img, alt } = served(creative);
+		const flight = booked.flights.find((one) => one.creative_id === creative.id);
+		return box([sponsored, title, desc, ctatext], flight ? linkOf(flight, booked) : creative.url, img, alt);
+	});
+
+/** What an order's ads did, by day, and by placement when there are more. Empty while it is a draft. */
+async function resultsOf(db: D1Database, booked: Records, heading = ""): Promise<string> {
+	const order = booked.orders[0];
+	if (order.status === "draft") return "";
+	const its = "flight_id IN (SELECT id FROM flights WHERE order_id = ?1)";
+	const [counted, left] = await db.batch([
+		db
 			.prepare(
-				"SELECT day, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE flight_id IN (SELECT id FROM flights WHERE order_id = ?) GROUP BY day ORDER BY day DESC LIMIT 366",
+				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
 			)
-			.bind(order.id)
-			.all<Day>();
-		const all = sum(rows);
-		const cells = (day: Omit<Day, "day">) =>
-			`<td>${day.served.toLocaleString("en-US")}</td><td>${day.seen.toLocaleString("en-US")}</td><td>${day.clicks.toLocaleString("en-US")}</td>`;
-		results = `<h2>Results</h2>${
-			rows.length === 0
-				? "<p>Nothing has been counted yet.</p>"
-				: `<p>Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.</p>
-				<div class="wide" tabindex="0" role="region" aria-label="Results by day"><table><thead><tr><th scope="col">Day</th><th scope="col">Served</th><th scope="col">Seen</th><th scope="col">Clicks</th></tr></thead>
-				<tbody><tr class="total"><th scope="row">All days</th>${cells(all)}</tr>${rows.map((day) => `<tr><th scope="row">${esc(date(day.day))}</th>${cells(day)}</tr>`).join("")}</tbody></table></div>
-				<p class="hint">${esc(NOTE)}</p>`
-		}`;
+			.bind(order.id),
+		// Nothing is refused before an order starts. A day's slack covers every time zone.
+		db
+			.prepare(`SELECT reason, SUM(refused) AS refused FROM refused WHERE day >= ?2 AND ${its} GROUP BY reason ORDER BY refused DESC`)
+			.bind(order.id, addDays(order.starts, -1)),
+	]);
+	const rows = counted.results as (Day & { placement_id: number })[];
+	const all = sum(rows);
+	const cells = (one: Omit<Day, "day">) => [one.served, one.seen, one.clicks].map((many) => `<td>${many.toLocaleString("en-US")}</td>`).join("");
+	const grid = (
+		what: string,
+		lines: [string, Omit<Day, "day">][],
+	) => `<div class="wide" tabindex="0" role="region" aria-label="Results by ${what.toLowerCase()}"><table><thead><tr><th scope="col">${what}</th><th scope="col">Served</th><th scope="col">Seen</th><th scope="col">Clicks</th></tr></thead>
+		<tbody>${lines.map(([name, one]) => `<tr><th scope="row">${esc(name)}</th>${cells(one)}</tr>`).join("")}</tbody></table></div>`;
+	const by = (key: "day" | "placement_id") =>
+		[...new Set(rows.map((one) => one[key]))].map((each) => [each, sum(rows.filter((one) => one[key] === each))] as const);
+	const spot = (id: number) => {
+		const placement = booked.placements.find((one) => one.id === id);
+		const site = booked.sites.length > 1 ? `${booked.sites.find((one) => one.id === placement?.site_id)?.name}: ` : "";
+		return placement ? site + placement.name : "A placement used before";
+	};
+	const spots = by("placement_id");
+	return `${heading}${
+		rows.length === 0
+			? "<p>Nothing has been counted yet.</p>"
+			: `<p>Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.</p>
+			${
+				spots.length > 1
+					? grid(
+							"Placement",
+							spots.map(([id, one]) => [spot(id as number), one]),
+						)
+					: ""
+			}
+			${grid("Day", [["All days", all], ...by("day").map(([day, one]) => [date(day as string), one] as [string, typeof one])]).replace("<tbody><tr>", '<tbody><tr class="total">')}`
 	}
+	<p class="hint">${esc(NOTE)} ${esc(leftOut(left.results as { reason: string; refused: number }[]))}</p>`;
+}
 
+/** Where a request or a booking stands, for its sponsor. A booking the operator made has no request. */
+async function standingPage(
+	db: D1Database,
+	booked: Records | null,
+	one: SponsorRequest | null,
+	site: Site | undefined,
+	now: number,
+	server: string,
+): Promise<Response> {
+	const order = booked?.orders[0];
+	const name = site?.name ?? (booked ? names(booked).where : "the website");
+	const stage: Stage =
+		one?.status === "new"
+			? { is: "Waiting for an answer", means: `${name} has your request and hasn’t answered it yet.` }
+			: one?.status === "declined"
+				? { is: "Declined", means: `${name} can’t run this one.` }
+				: stageOf(booked, name, now);
+	const ads = booked?.creatives.length ? adsOf(booked) : one ? [box([one.sponsored, one.desc, one.ctatext], one.url)] : [];
+	const { starts, ends } = (order ?? one) as { starts: string; ends: string };
+	const shared = order && order.status !== "draft" ? (await linksOf(db, order.id)).results : null;
+	// The names a page has are its own site's.
+	const sites = site ? [site] : (booked?.sites ?? []);
+	const pages = parts(one?.pages ?? "").map((key) => sites.flatMap((each) => each.pages).find((each) => each.key === key)?.name ?? key);
 	return page(
 		200,
 		`${stage.is}: your ad on ${name}`,
 		`<header><p class="hint">Your ad on ${esc(name)}</p><h1>${esc(stage.is)}</h1><p>${esc(stage.means)}</p></header>
-		${one.reply ? `<div class="box"><h2>From ${esc(name)}</h2>${paragraphs(one.reply)}</div>` : ""}
-		<p class="box"><strong>Keep this page’s address.</strong> It is the only way back here, and anyone who has it can see this page.</p>
-		${results}
-		<h2>Your ad</h2>${ads.join("")}
+		${one?.reply ? `<div class="box"><h2>From ${esc(name)}</h2>${paragraphs(one.reply)}</div>` : ""}
+		<p class="box"><strong>Keep this page’s address to yourself.</strong> It is the only way back here, and anyone who has it can see this page.${
+			shared ? ` To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a> instead.` : ""
+		}</p>
+		${booked && order ? await resultsOf(db, booked, "<h2>Results</h2>") : ""}
+		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		<h2>Booking</h2>
-		<dl><dt>Package</dt><dd>${esc(one.package)}</dd>${
-			one.pages
-				? `<dt>Pages</dt><dd>${esc(
-						pageNames(site, parts(one.pages))
-							.map((each) => each.name)
-							.join(", "),
-					)}</dd>`
-				: ""
-		}<dt>Dates</dt><dd>${esc(span(dates.starts, dates.ends))}</dd>${one.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""}</dl>`,
+		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${
+			one?.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""
+		}</dl>`,
 	);
 }
 

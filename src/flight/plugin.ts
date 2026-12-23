@@ -9,6 +9,7 @@ import { check } from "./check.ts";
 import { LIMITS } from "./creative.ts";
 import { inspect } from "./inspect.ts";
 import { images, sized } from "./library.ts";
+import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { readAsked, report } from "./report.ts";
@@ -22,6 +23,7 @@ import {
 	book,
 	days,
 	history,
+	lately,
 	load,
 	ONE,
 	Outdated,
@@ -136,6 +138,13 @@ async function act({ FLIGHT_DB: db, DB: library }: Bindings, interaction: BlockI
 		case "pick-drop":
 			await dropPick(db, Number(value));
 			return { place: { view: "placements", id: Number(value) }, done: "Nothing was changed." };
+		case "link-new":
+		case "link-off": {
+			const { id, kind } = value as { id: number; kind: unknown };
+			if (!isLinkKind(kind)) return { place: page };
+			await setLink(db, Number(id), kind, action === "link-new", actor, now);
+			return { place: { view: "orders", id: Number(id) }, done: action === "link-new" ? "The new link is ready to copy." : "That link no longer works." };
+		}
 		case "preview-off":
 			await setPreview(db, Number(value), 0, actor, now);
 			return { place: { view: "creatives", id: Number(value) }, done: "The preview link no longer works." };
@@ -205,6 +214,8 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "block_action" && interaction.action_id === "delete") return toPlace(interaction.value);
 	if (interaction.type === "block_action" && interaction.action_id === "pick-use")
 		return { view: "placements", id: Number((interaction.value as { id: number }).id) };
+	if (interaction.type === "block_action" && interaction.action_id.startsWith("link-"))
+		return { view: "orders", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
 	return { view: "overview" };
 }
@@ -216,9 +227,19 @@ const toolRoutes = Object.fromEntries(
 		{
 			permission: "plugins:manage" as const,
 			methods: ["POST" as const],
-			handler: async (ctx: { input: unknown; user?: { email: string } }) => {
+			handler: async (ctx: { input: unknown; request: Request; user?: { email: string } }) => {
 				const { FLIGHT_DB: db, DB: library } = env as unknown as Bindings;
-				return run(name, { db, library, actor: { name: ctx.user?.email ?? "unknown", via: "mcp" }, now: Math.floor(Date.now() / 1000) }, ctx.input);
+				return run(
+					name,
+					{
+						db,
+						library,
+						server: new URL(ctx.request.url).origin,
+						actor: { name: ctx.user?.email ?? "unknown", via: "mcp" },
+						now: Math.floor(Date.now() / 1000),
+					},
+					ctx.input,
+				);
 			},
 		},
 	]),
@@ -276,11 +297,13 @@ export function createPlugin() {
 					const server = new URL(ctx.request.url).origin;
 					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
 					const spot = one?.view === "placements" ? await pickOf(db, one.id, now) : undefined;
+					const links = one?.view === "orders" && all.orders.some((each) => each.id === one.id) ? await linksOf(db, one.id) : undefined;
+					const did = ["placements", "packages", "sites"].includes(view) ? await lately(db, today) : undefined;
 					return {
 						blocks: screen(
 							place,
 							all,
-							{ changes, days: counted, images: pictures, report: shown, tested, preview: token, newer, emails, guide, pick: spot },
+							{ changes, days: counted, images: pictures, report: shown, tested, preview: token, newer, emails, guide, pick: spot, links, lately: did },
 							server,
 							now,
 						),

@@ -41,7 +41,7 @@ import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { inside, issueTables, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
-import { besideWhole, doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where, finding, paging } from "./shared.ts";
+import { besideWhole, doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, typed, where, finding, paging } from "./shared.ts";
 import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
@@ -192,16 +192,18 @@ function earning(order: Order, all: Records, day: string): Block[] {
 }
 
 /** What came in for an order, and the form to record more. */
-function paying(order: Order, recorded: Payment[], all: Records, day: string): Block[] {
+function paying(order: Order, recorded: Payment[], all: Records, given: Record<string, string>, day: string): Block[] {
 	if (order.kind !== "paid") return [];
 	const { state, owed } = owing(order, day);
 	const said = (units: number) => `${fromUnits(units, order.currency)} ${order.currency}`;
+	const action = `payment:orders:${order.id}`;
+	const again = typed(given, action, "amount") !== null;
 	return [
 		{
 			type: "accordion",
 			label: `Payments: ${state.toLowerCase()}${owed > 0 && order.amount !== null ? `, ${said(owed)} to come` : ""}`,
 			block_id: `payments-${order.id}-${all.version}`,
-			default_open: recorded.length > 0,
+			default_open: recorded.length > 0 || again,
 			blocks: [
 				...recorded.map(
 					(one): Block => ({
@@ -227,12 +229,28 @@ function paying(order: Order, recorded: Payment[], all: Records, day: string): B
 					type: "form",
 					block_id: `payment-${order.id}-${all.version}`,
 					fields: [
-						{ type: "text_input", action_id: "amount", label: `Amount, in ${order.currency}`, initial_value: owed > 0 ? fromUnits(owed, order.currency) : "" },
-						{ type: "date_input", action_id: "day", label: "Day", initial_value: day },
-						{ type: "text_input", action_id: "reference", label: "Reference, such as a receipt number (optional)", initial_value: "" },
-						{ type: "toggle", action_id: "back", label: "It was a refund", description: "Money you gave back.", initial_value: false },
+						{
+							type: "text_input",
+							action_id: "amount",
+							label: `Amount, in ${order.currency}`,
+							initial_value: typed(given, action, "amount") ?? (owed > 0 ? fromUnits(owed, order.currency) : ""),
+						},
+						{ type: "date_input", action_id: "day", label: "Day", initial_value: typed(given, action, "day") ?? day },
+						{
+							type: "text_input",
+							action_id: "reference",
+							label: "Reference, such as a receipt number (optional)",
+							initial_value: typed(given, action, "reference") ?? "",
+						},
+						{
+							type: "toggle",
+							action_id: "back",
+							label: "It was a refund",
+							description: "Money you gave back.",
+							initial_value: typed(given, action, "back") === "1",
+						},
 					],
-					submit: { label: "Record it", action_id: `payment:orders:${order.id}` },
+					submit: { label: "Record it", action_id: action },
 				},
 				{ type: "context", text: "Flight only keeps the record. It never takes or sends money." },
 			],
@@ -241,8 +259,10 @@ function paying(order: Order, recorded: Payment[], all: Records, day: string): B
 }
 
 /** The orders before and after one, and the form to copy it to new dates. */
-function renewing(order: Order, all: Records, day: string): Block[] {
+function renewing(order: Order, all: Records, given: Record<string, string>, day: string): Block[] {
 	const name = named(all);
+	const action = `renew:orders:${order.id}`;
+	const again = typed(given, action, "starts") !== null;
 	const link = (one: Order, label: string): Block => ({
 		type: "section",
 		text: `${label} ${name.order(one)}.`,
@@ -262,17 +282,33 @@ function renewing(order: Order, all: Records, day: string): Block[] {
 						type: "accordion",
 						label: "Renew it, or make up for a problem",
 						block_id: `renew-box-${order.id}-${all.version}`,
-						default_open: false,
+						default_open: again,
 						blocks: [
 							{
 								type: "form",
 								block_id: `renew-${order.id}-${all.version}`,
 								fields: [
-									{ type: "date_input", action_id: "starts", label: "First day. It runs for as many days as this one", initial_value: renewsOn(order, day) },
-									{ type: "date_input", action_id: "held_until", label: "Hold its days until (leave empty for no end)", initial_value: "" },
-									{ type: "toggle", action_id: "free", label: "Make it free", description: "To make up for a problem with this one.", initial_value: false },
+									{
+										type: "date_input",
+										action_id: "starts",
+										label: "First day. It runs for as many days as this one",
+										initial_value: typed(given, action, "starts") ?? renewsOn(order, day),
+									},
+									{
+										type: "date_input",
+										action_id: "held_until",
+										label: "Hold its days until (leave empty for no end)",
+										initial_value: typed(given, action, "held_until") ?? "",
+									},
+									{
+										type: "toggle",
+										action_id: "free",
+										label: "Make it free",
+										description: "To make up for a problem with this one.",
+										initial_value: typed(given, action, "free") === "1",
+									},
 								],
-								submit: { label: "Make the draft", action_id: `renew:orders:${order.id}` },
+								submit: { label: "Make the draft", action_id: action },
 							},
 						],
 					} as Block,
@@ -348,13 +384,15 @@ function sharing(order: Order, links: Links, server: string, version: number): B
 }
 
 /** What a sponsor said about an ad: a change that waits, or whether they approved it as it is now. */
-function answered(creative: Creative, answers: Answer[], version: number): Block[] {
+function answered(creative: Creative, answers: Answer[], version: number, given: Record<string, string>): Block[] {
 	const { good, changed } = saidOf(creative, answers);
 	const waiting = answers.filter((one) => one.status === "new");
 	const day = (one: Answer) => new Date(one.at * 1000).toISOString().slice(0, 10);
 	return [
 		...waiting.flatMap((one): Block[] => {
 			const wanted = JSON.parse(one.ad) as Creative;
+			const action = `change:leave:${one.id}:${creative.id}`;
+			const reply = typed(given, action, "reply");
 			const rows = wordsOf(creative)
 				.filter((name) => wanted[name] !== creative[name])
 				.map((name) => ({ what: NAMES[name], now: creative[name], wanted: wanted[name] }));
@@ -394,13 +432,15 @@ function answered(creative: Creative, answers: Answer[], version: number): Block
 					type: "accordion",
 					label: "Leave the ad as it is",
 					block_id: `change-no-${one.id}-${version}`,
-					default_open: false,
+					default_open: reply !== null,
 					blocks: [
 						{
 							type: "form",
 							block_id: `change-no-form-${one.id}-${version}`,
-							fields: [{ type: "text_input", action_id: "reply", label: "Why, for the sponsor to read (optional)", multiline: true, initial_value: "" }],
-							submit: { label: "Don’t use the change", action_id: `change:leave:${one.id}` },
+							fields: [
+								{ type: "text_input", action_id: "reply", label: "Why, for the sponsor to read (optional)", multiline: true, initial_value: reply ?? "" },
+							],
+							submit: { label: "Don’t use the change", action_id: action },
 						},
 					],
 				},
@@ -754,8 +794,8 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 						]
 					: []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
-				...paying(order, details.payments ?? [], all, day),
-				...renewing(order, all, day),
+				...paying(order, details.payments ?? [], all, given, day),
+				...renewing(order, all, given, day),
 				...(all.letters.some((one) => one.order_id === id)
 					? [{ type: "section", text: "Emails to its sponsor" } as Block, letterTable(all.letters.filter((one) => one.order_id === id))]
 					: []),
@@ -962,7 +1002,7 @@ export function record(
 				]
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
-		...(creative ? answered(creative, details.said ?? [], all.version) : []),
+		...(creative ? answered(creative, details.said ?? [], all.version, given) : []),
 		...(view === "packages" ? history(all, details.lately) : []),
 		// Above the long form, where someone who doesn't write selectors finds it.
 		...(view === "placements" ? picking(all.placements.find((one) => one.id === id) as Placement, all, details.pick, given) : []),

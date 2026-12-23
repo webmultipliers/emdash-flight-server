@@ -231,3 +231,6 @@ export function paging(all: Records): Block[] {
 export const sells = (one: Flight): string => (one.tier === "house" ? "House" : voiceOf(one) > 0 ? `${voiceOf(one)}%` : "Splits the rest");
 
 export type Stood = Flight & Standing;
+
+/** What was typed in one of a record's smaller forms, when it couldn't be saved. Null when nothing was. */
+export const typed = (given: Record<string, string>, action: string, name: string): string | null => given[`${action}.${name}`] ?? null;

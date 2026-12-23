@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.16.0
+
+- **Choose days and hours for a flight**, such as weekdays from 9 to 5, in the site’s time zone. It is on the flight’s screen, with its pages and devices. A share of voice is a part of the traffic in those hours only, a goal is spread over those days only, and two sponsors can each have all of a placement at different hours. An ad leaves an open page when its hours end.
+- After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new fields.
+
 ## 0.15.0
 
 - **Updates can install by themselves.** It is off until you turn it on, once, with the button under **Backup**. Then a new version is merged for you when it has been out for three days, its checks passed and it doesn't touch what you changed. A big step such as 2.0, or a version with something to do by hand, still waits for you.

@@ -674,7 +674,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				{ type: "context", text: `Its readers open ${linkOf(all.flights.find((one) => one.id === id) as Flight, all)}` },
 				{
 					type: "accordion",
-					label: `Pages and devices: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
+					label: `Pages, devices and hours: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
 					block_id: `rules-${id}-${all.version}`,
 					default_open: false,
 					blocks: [
@@ -682,7 +682,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 							type: "form",
 							block_id: `rules-form-${id}-${all.version}`,
 							fields: ruleFields(all, { ...all.flights.find((one) => one.id === id), ...given }),
-							submit: { label: "Save pages and devices", action_id: `save:flights:${id}` },
+							submit: { label: "Save pages, devices and hours", action_id: `save:flights:${id}` },
 						},
 					],
 				},

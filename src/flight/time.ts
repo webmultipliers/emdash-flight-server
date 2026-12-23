@@ -29,6 +29,18 @@ export function dayIn(now: number, timeZone: string): string {
 /** The hour of the day it is there, from 0 to 23. */
 export const hourIn = (now: number, timeZone: string): number => Number(parts(now, timeZone).hour);
 
+/** The hour of the week it is there, from 0, midnight on Monday, to 167. */
+export const weekHourIn = (now: number, timeZone: string): number => weekday(dayIn(now, timeZone)) * 24 + hourIn(now, timeZone);
+
+/** A day's place in its week, from 0, Monday, to 6. */
+export const weekday = (day: string): number => (new Date(`${day}T00:00:00Z`).getUTCDay() + 6) % 7;
+
+/** Seconds until that hour ends. */
+export function leftThisHour(now: number, timeZone: string): number {
+	const { minute, second } = parts(now, timeZone);
+	return 3600 - (Number(minute) * 60 + Number(second));
+}
+
 /** Seconds until that day ends. */
 export function leftToday(now: number, timeZone: string): number {
 	const { hour, minute, second } = parts(now, timeZone);

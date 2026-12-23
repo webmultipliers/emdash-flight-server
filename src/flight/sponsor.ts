@@ -44,6 +44,7 @@ import {
 	type Package,
 	type Placement,
 	type Records,
+	RUNNING,
 	sayLately,
 	type SponsorRequest,
 	standing,
@@ -124,7 +125,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 		db.prepare(`SELECT * FROM packages WHERE enabled = 1 AND site_id = ${its} ORDER BY id`).bind(key),
 		db
 			.prepare(
-				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.status, o.held_until, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices
+				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.status, o.held_until, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices, f.weekdays, f.hours
 				FROM flights f JOIN orders o ON o.id = f.order_id
 				WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) AND f.enabled = 1 AND f.tier <> 'house' AND o.status IN (${HOLDS.map((one) => `'${one}'`).join(", ")})
 					AND (f.ends = '' OR f.ends >= ?2) AND (o.ends = '' OR o.ends >= ?2)`,
@@ -407,7 +408,7 @@ function stageOf(booked: Records | null, name: string, now: number): Stage {
 	if (order.status === "draft") return { is: "Accepted", means: `${from} is getting your ad ready. It doesn’t run yet.` };
 	if (order.status === "paused") return { is: "Paused", means: `${from} has paused your ad.` };
 	const states = booked.flights.map((flight) => standing(flight, booked, now).state);
-	if (states.some((state) => state === "Live" || state === "Done for today")) return { is: "Running", means: "Your ad is showing." };
+	if (states.some((state) => RUNNING.includes(state))) return { is: "Running", means: "Your ad is showing." };
 	if (states.includes("Scheduled")) return { is: "Booked", means: "Your ad starts on its first day." };
 	if (order.status === "completed" || (states.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached")))
 		return { is: "Finished", means: "Your ad has run." };

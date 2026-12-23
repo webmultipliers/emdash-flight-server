@@ -12,7 +12,7 @@
 
 import { type Candidate, explain, voiceOf } from "./engine.ts";
 import { lapsed, shared } from "./orders.ts";
-import { DEVICES, isAddress, keysAt, parts, type Visit } from "./pages.ts";
+import { DEVICES, isAddress, keysAt, opens, parts, type Times, type Visit, WEEK } from "./pages.ts";
 import type { Records } from "./store.ts";
 import { addDays } from "./time.ts";
 
@@ -38,6 +38,8 @@ export interface Spot {
 	pages: string[];
 	except: string[];
 	devices: string[];
+	/** Its weekdays and hours, when it has some. */
+	times?: Times;
 }
 
 export interface Held extends Spot, Span {
@@ -63,6 +65,8 @@ export interface Sold {
 	pages: string;
 	except_pages: string;
 	devices: string;
+	weekdays: string;
+	hours: string;
 }
 
 /** The days some flights hold today. House flights hold none: they fill what is free. */
@@ -83,6 +87,7 @@ export function holding(sold: Sold[], today: string): Held[] {
 				pages: parts(one.pages),
 				except: parts(one.except_pages),
 				devices: parts(one.devices),
+				...((one.weekdays || one.hours) && { times: { weekdays: one.weekdays, hours: one.hours } }),
 			};
 		})
 		.filter((one) => one.starts <= one.ends);
@@ -131,7 +136,21 @@ function visits(spot: Spot, others: Held[]): Visit[] {
 			? kinds.reduce<string[][]>((so, keys) => so.flatMap((before) => keys.map((key) => [...before, ...page(key)])), [[ELSEWHERE]])
 			: [[ELSEWHERE], ...named.map((key) => [ELSEWHERE, ...page(key)])];
 	const devices = spot.devices.length > 0 ? spot.devices : others.some((one) => one.devices.length > 0) ? Object.keys(DEVICES) : [""];
-	return places.flatMap((keys) => devices.map((device) => ({ keys, device, sizes: [] })));
+	const hours = moments(spot, others);
+	return places.flatMap((keys) => devices.flatMap((device) => hours.map((hour) => ({ keys, device, sizes: [], hour }))));
+}
+
+/** An hour of the week for each different set of bookings that are for it, among the hours a spot is for. */
+function moments(spot: Spot, others: Held[]): (number | undefined)[] {
+	const timed = [spot, ...others].flatMap((one) => (one.times ? [one.times] : []));
+	if (timed.length === 0) return [undefined];
+	const found = new Map<string, number>();
+	for (let hour = 0; hour < WEEK; hour++) {
+		if (spot.times && !opens(spot.times, hour)) continue;
+		const open = timed.map((one) => Number(opens(one, hour))).join("");
+		if (!found.has(open)) found.set(open, hour);
+	}
+	return [...found.values()];
 }
 
 const candidate = (spot: Spot, id: number): Candidate => ({
@@ -143,7 +162,7 @@ const candidate = (spot: Spot, id: number): Candidate => ({
 	share: 1,
 	starts: "",
 	ends: "",
-	rules: { pages: spot.pages, except: spot.except, devices: spot.devices, size: "" },
+	rules: { pages: spot.pages, except: spot.except, devices: spot.devices, size: "", times: spot.times },
 	spent: null,
 	problems: [],
 });

@@ -4,7 +4,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { CEILING } from "../count.ts";
 import { leftOut } from "../report.ts";
-import { cutOff, MOST, type Records } from "../store.ts";
+import { cutOff, MOST, type Records, RUNNING } from "../store.ts";
 import { AUTOMATIC, isNewer, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
 import { arrived, type Guide, guide, guiding } from "./guide.ts";
@@ -64,7 +64,7 @@ export function overview(all: Records, stood: Stood[], today: string, now: numbe
 	// Until something is booked, the rest would only be empty lists.
 	if (all.flights.length === 0 && all.requests.length === 0) return [heading, ...first, ...(all.placements.length > 0 ? [booking(all, today)] : [])];
 	const soon = new Date(Date.parse(`${today}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
-	const live = stood.filter((one) => one.state === "Live" || one.state === "Done for today");
+	const live = stood.filter((one) => RUNNING.includes(one.state));
 	const attention = stood.filter((one) => one.state === "Not running");
 	const ending = live.filter((one) => one.ends !== "" && one.ends <= soon);
 	const doubles = stood.flatMap((one) => {

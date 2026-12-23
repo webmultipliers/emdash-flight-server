@@ -9,7 +9,8 @@
  * Everything here is pure. tests/fixtures/explain.json has cases for it.
  */
 
-import { ruledOut, type Rules, type Visit } from "./pages.ts";
+import { parts, ruledOut, type Rules, type Visit, WEEKDAYS } from "./pages.ts";
+import { addDays, weekday } from "./time.ts";
 
 /** Exclusive is Paid with all of the voice, as it was sold before voices had a number. */
 export const TIERS = ["exclusive", "paid", "house"];
@@ -26,16 +27,26 @@ export interface Delivery {
 
 /**
  * Whether a flight has served its goal, or today's part of it: what was left
- * when the day began, spread over the days it has left. Without a goal, or
+ * when the day began, spread over the days it has left, of the weekdays it is for. Without a goal, or
  * without a last day to spread it to, there is nothing to pace.
  */
-export function spentBy({ goal, served, last_day, last_served }: Delivery, ends: string, today: string): Spent {
+export function spentBy({ goal, served, last_day, last_served }: Delivery, ends: string, today: string, weekdays = ""): Spent {
 	if (goal <= 0) return null;
 	if (served >= goal) return "goal";
 	if (ends === "" || ends < today) return null;
 	const now = last_day === today ? last_served : 0;
-	const days = Math.round((Date.parse(ends) - Date.parse(today)) / 86400000) + 1;
-	return now >= Math.ceil((goal - served + now) / days) ? "pace" : null;
+	const days = daysOn(weekdays, today, ends);
+	return now >= Math.ceil((goal - served + now) / Math.max(1, days)) ? "pace" : null;
+}
+
+/** How many days there are from one to another, both included, or how many of some weekdays. */
+export function daysOn(weekdays: string, starts: string, ends: string): number {
+	const all = Math.round((Date.parse(ends) - Date.parse(starts)) / 86400000) + 1;
+	if (weekdays === "") return all;
+	const names = Object.keys(WEEKDAYS);
+	const its = parts(weekdays).map((one) => names.indexOf(one));
+	const rest = Array.from({ length: Math.max(0, all % 7) }, (_, index) => weekday(addDays(starts, index)));
+	return Math.floor(Math.max(0, all) / 7) * its.length + rest.filter((one) => its.includes(one)).length;
 }
 
 export interface Candidate {
@@ -59,7 +70,7 @@ export interface Candidate {
 }
 
 export type Reason =
-	"invalid" | "not-started" | "ended" | "goal" | "pace" | "except" | "page" | "device" | "size" | "full" | "house" | "smaller" | "shown" | "in";
+	"invalid" | "not-started" | "ended" | "goal" | "pace" | "except" | "page" | "device" | "hours" | "size" | "full" | "house" | "smaller" | "shown" | "in";
 
 /** Why a flight is out before the split, or null when it may run today for this visit. */
 export function outBy(flight: Candidate, today: string, visit: Visit): Reason | null {

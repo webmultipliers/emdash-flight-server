@@ -23,7 +23,7 @@ import { images, sized } from "./library.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
 import { fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
-import { DEVICES } from "./pages.ts";
+import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { leftOut, money, rates, readAsked, report, sum } from "./report.ts";
 import { bookRequest, declineRequest } from "./requests.ts";
@@ -159,6 +159,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pages: "a list of keys from its site's pages; empty is everywhere",
 		except_pages: "a list of keys it is never shown on",
 		devices: `a list of ${words(DEVICES)}; empty is all`,
+		weekdays: `a list of ${Object.keys(WEEKDAYS).join(", ")}; empty is every day`,
+		hours: "the first hour and the one it stops at, in its site's time zone, such as 9-17; empty is all day",
 	},
 };
 
@@ -374,7 +376,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				reasons:
-					"in: it can show, by its chance. page, except, device, size: its rules. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+					"in: it can show, by its chance. page, except, device, hours, size: its rules. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
 				sent: tested?.sent,
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
 			};
@@ -465,6 +467,8 @@ export const TOOLS: Record<string, Tool> = {
 			pages: z.array(z.string()).default([]).describe("Keys from the site's pages, such as /blog/*"),
 			except_pages: z.array(z.string()).default([]),
 			devices: z.array(z.string()).default([]),
+			weekdays: z.array(z.string()).default([]).describe("Such as mon and tue. Empty is every day"),
+			hours: z.string().default("").describe("Such as 9-17, in the site's time zone. Empty is all day"),
 		}),
 		destructive: false,
 		async run(desk, { sponsor, ...values }) {

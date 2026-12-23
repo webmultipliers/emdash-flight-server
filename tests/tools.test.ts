@@ -126,6 +126,13 @@ test("saving part of a record keeps the rest, and what is read can be sent back"
 	const { record } = await call("save", { kind: "flights", id: ids.flight, fields: { goal: 100, devices: ["phone"] } });
 	assert.equal(record.fields.goal, "100");
 	assert.equal(record.fields.starts, "2027-01-01");
+	// A weight is optional, and a change of something else keeps it.
+	const { order_id, creative_id, placement_id } = record.fields;
+	const added = await call("save", { kind: "flights", fields: { order_id, creative_id, placement_id, tier: "house", starts: "2027-01-01" } });
+	assert.equal(added.error, undefined);
+	assert.equal(added.record.fields.share, "1");
+	await call("save", { kind: "flights", id: added.record.id, fields: { share: 5 } });
+	assert.equal((await call("save", { kind: "flights", id: added.record.id, fields: { goal: 10 } })).record.fields.share, "5");
 });
 
 test("the reading tools say why, and label what others wrote", async () => {

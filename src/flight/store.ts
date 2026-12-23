@@ -511,7 +511,7 @@ function voice(values: Values): number {
 }
 
 function share(values: Values): number {
-	const value = Number(values.share);
+	const value = Number(values.share ?? 1);
 	if (!Number.isInteger(value) || value < 1 || value > 100) throw new Problem("The share must be a whole number from 1 to 100.");
 	return value;
 }

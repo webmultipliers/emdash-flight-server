@@ -81,6 +81,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private pages of one request or order |
 | `src/flight/check.ts`         | Looks at one page of a website for its script and slots, for the guide to a first ad (`screens/guide.ts`) |
+| `src/flight/bare.ts`          | Takes out what a camera wrote in a picture, such as where it was taken. Pure                     |
 | `src/flight/pictures.ts`      | The pictures sponsors send: reading one, keeping it private, and its way to the media library   |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
 | `src/flight/alerts.ts`        | Emails to the administrators: added with what they are about, sent by the trigger                |

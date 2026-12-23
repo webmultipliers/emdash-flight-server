@@ -5,7 +5,8 @@ What each version changes for someone who runs a server, and anything to do afte
 ## 0.8.4
 
 - **The setup page says when the setup code is too short**, instead of asking for one as if there were none. The page and the README also say to add it as a runtime secret, not a build secret, and to press Deploy.
-- After updating: nothing to do. A server that has its administrator never shows this page.
+- The Worker in `cloudflare.config.ts` is now called `emdash-flight-server`.
+- After updating: **check `name` in your `cloudflare.config.ts` before you merge.** It has to stay the name of the Worker you already run. If the update changes it from `freewp-flight-emdash`, change it back, or the deploy makes a new, empty server.
 
 ## 0.8.3
 

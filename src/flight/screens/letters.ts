@@ -2,10 +2,11 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
+import { onPage } from "../load.ts";
 import { type Letter, LETTERS } from "../sending.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records } from "../store.ts";
-import { go, OPEN, open, table } from "./shared.ts";
+import { go, OPEN, open, table, finding, paging } from "./shared.ts";
 
 const STATES: Record<Letter["status"], string> = { draft: "Waits for you", waiting: "In line", sent: "Sent", failed: "Not sent", skipped: "Left out" };
 
@@ -48,7 +49,7 @@ export function letters(id: Place["id"], all: Records, { emails }: Details, give
 						? `Sponsors of ${on.map((site) => site.name).join(", ")} are emailed when you answer their request, when an ad waits for their yes, when a payment is due or late, and when their ad goes live. Results are chosen on each order.`
 						: "No site emails its sponsors yet. Turn it on in the site’s own screen, under Emails to sponsors.",
 			},
-			...(on.length > 0 || all.letters.length > 0 ? off : []),
+			...(on.length > 0 || (all.part?.total ?? 0) > 0 ? off : []),
 			...(silent.length > 0
 				? [
 						{
@@ -59,7 +60,9 @@ export function letters(id: Place["id"], all: Records, { emails }: Details, give
 						} as Block,
 					]
 				: []),
-			letterTable(all.letters),
+			...finding(all),
+			letterTable(onPage(all.letters, all.part)),
+			...paging(all),
 		];
 	}
 	const order = all.orders.find((each) => each.id === one.order_id);

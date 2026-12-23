@@ -20,11 +20,12 @@ import { planIssues } from "./newsletters.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, readAsked, report } from "./report.ts";
-import { bookRequest, declineRequest, declineSeveral, deleteRequest } from "./requests.ts";
+import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { PAGES, type Place, screen, type View } from "./screens.ts";
 import { type Guide, guided, guiding, testable } from "./screens/guide.ts";
 import { onSites } from "./sites.ts";
+import { load, isListed, type Want, wantOf } from "./load.ts";
 import {
 	type Actor,
 	book,
@@ -32,7 +33,6 @@ import {
 	forget,
 	history,
 	lately,
-	load,
 	ONE,
 	Outdated,
 	Problem,
@@ -45,6 +45,9 @@ import {
 	type Table,
 	type Values,
 	type Flight,
+	archiveOld,
+	isArchivable,
+	setArchived,
 } from "./store.ts";
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
@@ -103,20 +106,24 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 
 	if (interaction.type === "form_submit") {
 		if (action === "book") return { place: { view: "orders", id: (await book(db, interaction.values, actor, now)).id }, done: "Booked." };
+		if (action.startsWith("find:")) {
+			const list = toPlace({ view: action.slice(5) }).view;
+			return { place: { view: list, given: typedText(interaction.values) } };
+		}
 		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
 		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
 		if (action === "check") return { place: { view: "overview", given: typedText(interaction.values) } };
 		const [verb, table, which] = action.split(":");
 		if (verb === "preview") {
 			const { page: address } = typedText(interaction.values);
-			if (!onSites((await load(db)).sites, address ?? ""))
+			if (!onSites((await load(db, { now })).sites, address ?? ""))
 				throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
 			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now, address);
 			return { place: { view: "creatives", id: Number(table), given: { page: address } }, done: "The link is ready to copy." };
 		}
 		if (verb === "pick") {
 			const { page: address = "" } = typedText(interaction.values);
-			const all = await load(db);
+			const all = await load(db, { now });
 			const spot = all.placements.find((one) => one.id === Number(table));
 			const site = all.sites.filter((one) => one.id === spot?.site_id);
 			if (!spot) throw new Problem("That placement is gone.");
@@ -136,7 +143,7 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			return { place: { view: "newsletters", id: Number(which) }, done: many === 0 ? "Each of those days has an issue already." : `Planned: ${many}.` };
 		}
 		if (verb === "ads") {
-			const flight = (await load(db)).flights.find((one) => one.id === Number(which));
+			const flight = (await load(db, { now, ids: { flights: [Number(which)] } })).flights.find((one) => one.id === Number(which));
 			if (!flight) throw new Problem("That flight is gone.");
 			await save(db, "flights", flight.id, readTurns(flight, interaction.values), actor, now, drawnAt(interaction.block_id));
 			return { place: { view: "flights", id: flight.id }, done: "Saved." };
@@ -213,6 +220,17 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			await setLink(db, Number(id), kind, action === "link-new", actor, now);
 			return { place: { view: "orders", id: Number(id) }, done: action === "link-new" ? "The new link is ready to copy." : "That link no longer works." };
 		}
+		case "archive":
+		case "bring-back": {
+			const { view, id } = toPlace(value);
+			if (!isArchivable(view) || typeof id !== "number") return { place: page };
+			await setArchived(db, view, id, action === "archive", actor, now);
+			return { place: { view, id }, done: action === "archive" ? "Archived. It stays in the reports." : "It is back." };
+		}
+		case "archive-old": {
+			const many = await archiveOld(db, actor, now);
+			return { place: { view: "orders" }, done: many === 0 ? "No order has been over for a year with nothing left to pay." : `Archived: ${many}.` };
+		}
 		case "forget":
 			await forget(db, Number(value), actor, now);
 			return { place: { view: "sponsors", id: Number(value) }, done: "Their personal details are gone." };
@@ -241,7 +259,7 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 
 /** An ad for the site itself, for today only and behind every sponsor. Pressed twice, it is made once. */
 async function bookTest(db: D1Database, actor: Actor, now: number): Promise<{ again: boolean }> {
-	const all = await load(db);
+	const all = await load(db, { now });
 	const [site, spot] = [guided(all), testable(all)];
 	if (!site || !spot) throw new Problem("Add a placement that takes text ads first.");
 	const today = dayIn(now, site.time_zone);
@@ -260,6 +278,27 @@ async function bookTest(db: D1Database, actor: Actor, now: number): Promise<{ ag
 		placements: [spot.id],
 	};
 	return book(db, values, actor, now);
+}
+
+/** What a screen reads. */
+async function wanting(db: D1Database, { view, id, given = {} }: Place, now: number): Promise<Want> {
+	if (view === "requests" && typeof id === "number") {
+		const want = wantOf({ view, id, given }, now);
+		const asked = await db.prepare("SELECT sponsored FROM sponsor_requests WHERE id = ?").bind(id).first<{ sponsored: string }>();
+		const known = asked ? await sameName(db, asked.sponsored) : null;
+		return known === null ? want : { ...want, ids: { ...want.ids, sponsors: [known] } };
+	}
+	if (isListed(view)) return wantOf({ view, id, given }, now);
+	const sponsor = (name: string) => [Number(given[name]) || 0];
+	if (view === "overview" || view === "deals") return { now, current: true };
+	if (view === "availability") return { now, current: true, ahead: true };
+	if (view === "test") return { now, current: true, choices: ["sponsors"], ids: { sponsors: sponsor("beside") } };
+	if (view === "reports") {
+		const { sites } = await load(db, { now });
+		const { from, to, sponsor: which } = readAsked(given, dayIn(now, sites[0]?.time_zone ?? "UTC"));
+		return { now, choices: ["sponsors"], ids: { sponsors: [which] }, during: { from, to, sponsor: which } };
+	}
+	return { now };
 }
 
 /** What the guide on the Overview says about a website: what its pages asked for, and what one of them holds. */
@@ -364,10 +403,16 @@ export function createPlugin() {
 						toast = { type: "error", message: error.message };
 					}
 
+					let all = await load(db, await wanting(db, place, now));
+					const lost = isListed(place.view) && typeof place.id === "number" && !all[place.view].some((one) => one.id === place.id);
+					// A record that is gone leaves the list it was in.
+					if (lost) {
+						place = { view: place.view };
+						all = await load(db, await wanting(db, place, now));
+					}
 					const { view, id } = place;
 					const one = (isTable(view) || view === "requests") && typeof id === "number" ? { view, id } : null;
-					const [all, changes, counted, pictures, ads] = await Promise.all([
-						load(db),
+					const [changes, counted, pictures, ads] = await Promise.all([
 						one ? history(db, one.view, one.id) : [],
 						one?.view === "flights" ? days(db, one.id) : [],
 						(view === "creatives" || view === "sites") && id !== undefined ? images(bindings.DB) : [],
@@ -389,8 +434,13 @@ export function createPlugin() {
 					const sponsor = one?.view === "sponsors" ? all.sponsors.find((each) => each.id === one.id) : undefined;
 					const asked = sponsor ? await requestsOf(db, sponsor) : undefined;
 					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
-					const did = ["placements", "packages", "sites"].includes(view) ? await lately(db, today) : undefined;
-					const clicked = ["orders", "creatives", "issues", "mentions"].includes(view) ? await clicksSoFar(db) : undefined;
+					const did = ["placements", "packages", "sites", "overview"].includes(view) ? await lately(db, today) : undefined;
+					const clicked = ["orders", "creatives", "issues", "mentions"].includes(view)
+						? await clicksSoFar(
+								db,
+								all.mentions.map((each) => each.id),
+							)
+						: undefined;
 					const clicks = one?.view === "mentions" ? await clickDays(db, one.id) : undefined;
 					return {
 						blocks: screen(

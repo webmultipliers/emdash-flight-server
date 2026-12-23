@@ -2,6 +2,7 @@
 
 import type { Block, FormField } from "@emdash-cms/blocks/server";
 
+import { onPage } from "../load.ts";
 import { held, type Spot, taken, within } from "../availability.ts";
 import { FORMATS, IMAGE_KEY, saying, shapeNote } from "../creative.ts";
 import { voiceOf } from "../engine.ts";
@@ -13,7 +14,7 @@ import { type Agreed, FORGET, HOLD, nameKey } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import { contactsOf, type Records, type SponsorRequest } from "../store.ts";
 import { addDays, dayIn } from "../time.ts";
-import { clashing, go, named, OPEN, open, pageNames, table, today, when } from "./shared.ts";
+import { clashing, go, named, OPEN, open, pageNames, table, today, when, finding, paging } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
@@ -76,7 +77,9 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 					? "New requests are emailed to every administrator."
 					: "New requests aren’t emailed yet, so look here. The README says how to turn emails on.",
 			},
-			requestTable(all.requests, all),
+			...finding(all),
+			requestTable(onPage(all.requests, all.part), all),
+			...paging(all),
 			...(waiting.length > 1
 				? [
 						{

@@ -11,8 +11,8 @@ import { preview, previewToken } from "../src/flight/preview.ts";
 import { csv, money, readAsked, report } from "../src/flight/report.ts";
 import { MIGRATIONS } from "../src/flight/schema.ts";
 import { PAGES, screen } from "../src/flight/screens.ts";
-import { book, days, history, load, Outdated, remove, save, setPaused, setPreview, standing, type Table, type Values } from "../src/flight/store.ts";
-import { ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
+import { book, days, history, Outdated, remove, save, setPaused, setPreview, standing, type Table, type Values } from "../src/flight/store.ts";
+import { everything, ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
 
 test("money is stored in its smallest unit", () => {
 	assert.equal(toUnits("1,250.50", "USD"), 125050);
@@ -60,7 +60,7 @@ test("a flight's state on screen agrees with what a site is told", async () => {
 test("a flight shows only on its pages and devices, and splits them with one for every page", async () => {
 	const { db, flight, order, sponsor, flightValues, site } = await setUp();
 	await add(db, "sites", { pages: "category:hosting Hosting\ncategory:email Email" }, site);
-	assert.equal((await load(db)).sites.find((one) => one.id === site)?.domains.length, 2, "what isn’t sent stays");
+	assert.equal((await everything(db)).sites.find((one) => one.id === site)?.domains.length, 2, "what isn’t sent stays");
 	const shows = async (keys: string[], device = "phone", own?: string[]) =>
 		Boolean(
 			(
@@ -118,11 +118,11 @@ test("an image ad shows its picture, only where a placement takes one", async ()
 		[answer.format, answer.fields.img, answer.fields.alt, Object.keys(answer.fields).some((name) => /width|sponsor_id|name$/.test(name))],
 		["image", key, "A server room", false],
 	);
-	assert.match(shapeNote((await load(db)).creatives.find((one) => one.id === creative)!) ?? "", /800 by 800/);
+	assert.match(shapeNote((await everything(db)).creatives.find((one) => one.id === creative)!) ?? "", /800 by 800/);
 
 	const draw = (images: { key: string; name: string }[]) =>
 		JSON.stringify(screen({ view: "creatives", id: creative }, all, { changes: [], days: [], images }, "https://flight.example", NOW));
-	const all = await load(db);
+	const all = await everything(db);
 	assert.match(draw([]), /No longer in the media library/);
 	assert.doesNotMatch(draw([{ key, name: "server.png" }]), /No longer in the media library/);
 
@@ -136,7 +136,7 @@ test("an image ad shows its picture, only where a placement takes one", async ()
 test("records that would break each other are refused, and nothing is saved", async () => {
 	const { db, sponsor, creative, order, orderValues, flightValues } = await setUp();
 	const other = await add(db, "sponsors", { name: "Contoso" });
-	const before = await load(db);
+	const before = await everything(db);
 	const refused: [Table, Values, number | null, RegExp][] = [
 		["orders", { ...orderValues, sponsor_id: String(other) }, order, /has flights or mentions/],
 		["orders", { ...orderValues, reference: "https://pay.example/1" }, null, /not a link/],
@@ -153,7 +153,7 @@ test("records that would break each other are refused, and nothing is saved", as
 
 	const theirs = await add(db, "creatives", { sponsor_id: String(other), sponsored: "Contoso" });
 	await assert.rejects(add(db, "flights", { ...flightValues, creative_id: String(theirs) }), /different sponsors/);
-	const after = await load(db);
+	const after = await everything(db);
 	assert.deepEqual([after.orders, after.flights, after.sponsors], [before.orders, before.flights, before.sponsors]);
 	assert.equal(sponsor, before.orders[0].sponsor_id);
 });
@@ -172,11 +172,11 @@ test("every change is logged with what it was, and saving nothing logs nothing",
 
 test("a form opened before a change can't undo it", async () => {
 	const { db, order, orderValues, shows } = await setUp();
-	const { version } = await load(db);
+	const { version } = await everything(db);
 	const form = (seen: number) => save(db, "orders", order, { ...orderValues, name: "Spring" }, ACTOR, NOW, seen);
 	await setPaused(db, order, true, ACTOR, NOW);
 	await assert.rejects(form(version), Outdated);
-	const all = await load(db);
+	const all = await everything(db);
 	assert.deepEqual([all.orders[0].status, all.orders[0].name, (await shows())?.token], ["paused", "", undefined]);
 	assert.equal((await history(db, "orders", order))[0].what, "Paused", "a save that was refused isn’t logged");
 
@@ -208,7 +208,7 @@ test("only a record nothing uses and nothing was counted for can be deleted", as
 	sqlite.exec("DELETE FROM totals");
 	await remove(db, "flights", flight, ACTOR, NOW);
 	await remove(db, "orders", order, ACTOR, NOW);
-	const all = await load(db);
+	const all = await everything(db);
 	assert.equal(all.flights.some((one) => one.id === flight) || all.orders.some((one) => one.id === order), false);
 	assert.equal((await history(db, "orders", order))[0].what, "Deleted");
 });
@@ -232,7 +232,7 @@ test("a booking makes every record at once, and pausing its order stops it", asy
 		ACTOR,
 		NOW,
 	);
-	const all = await load(db);
+	const all = await everything(db);
 	const order = all.orders.find((one) => one.id === id)!;
 	assert.equal(all.sponsors.filter((one) => one.name.toLowerCase() === "northwind").length, 1);
 	assert.deepEqual([order.kind, all.flights.find((one) => one.order_id === id)?.tier], ["comp", "paid"]);
@@ -309,7 +309,7 @@ test("a sponsor's file holds their results and nothing else", async () => {
 	assert.equal((await report(db, { ...asked, sponsor: 0 })).rows.length, 3);
 
 	await add(db, "orders", { payment: "paid" }, order);
-	const { orders } = await load(db);
+	const { orders } = await everything(db);
 	assert.deepEqual(
 		money(orders, { ...asked, sponsor: 0 })
 			.map((one) => [one.kind, one.amount, one.paid])
@@ -345,7 +345,7 @@ test("a preview link shows its creative on our own sites until it ends or is tur
 
 test("every list, form and record can be drawn", async () => {
 	const { db } = await setUp();
-	const all = await load(db);
+	const all = await everything(db);
 	const shown = await report(db, readAsked({}, "2027-01-10"));
 	const nothing = { ...all, sites: [], placements: [], packages: [], sponsors: [], creatives: [], orders: [], flights: [] };
 	const tested = await inspect(db, all, {}, NOW);
@@ -376,7 +376,7 @@ test("every list, form and record can be drawn", async () => {
 });
 
 test("a new database holds no records, and one from an earlier version keeps its own", async () => {
-	const empty = await load(d1(new DatabaseSync(":memory:")));
+	const empty = await everything(d1(new DatabaseSync(":memory:")));
 	for (const table of ["sites", "placements", "packages", "sponsors", "creatives", "orders", "flights"] as Table[]) assert.equal(empty[table].length, 0, table);
 
 	const sqlite = new DatabaseSync(":memory:");
@@ -390,7 +390,7 @@ test("a new database holds no records, and one from an earlier version keeps its
 		INSERT INTO orders (sponsor_id, kind, status, starts, ends) VALUES (1, 'house', 'authorized', '2027-01-01', '');
 		INSERT INTO flights (order_id, creative_id, placement_id, tier, starts, ends) VALUES (1, 1, 1, 'house', '2027-01-01', '');`);
 	// Two Workers start at the same moment, and both find the old version.
-	const [all, same] = await Promise.all([load(d1(sqlite)), load(d1(sqlite))]);
+	const [all, same] = await Promise.all([everything(d1(sqlite)), everything(d1(sqlite))]);
 	assert.deepEqual(same, all);
 	assert.deepEqual(
 		[standing(all.flights[0], all, NOW).state, all.orders[0].amount, all.orders[0].currency, all.placements[0].formats],
@@ -412,7 +412,7 @@ test("a banner shows where there is room for it, with its picture and no words",
 	await assert.rejects(add(db, "placements", { formats: ["text", "banner"] }, placement), /at least one size/);
 	await assert.rejects(add(db, "placements", { formats: ["banner"], other_sizes: "wide" }, placement), /can be chosen/);
 	await add(db, "placements", { formats: ["text", "banner"], sizes: ["320x50"], other_sizes: "600x120, 320x50" }, placement);
-	assert.equal((await load(db)).placements[0].sizes, "320x50,600x120");
+	assert.equal((await everything(db)).placements[0].sizes, "320x50,600x120");
 	assert.deepEqual((await state()).problems, ["Its placement has no room for a 1456 by 180 banner."]);
 	await add(db, "placements", { sizes: ["728x90"], other_sizes: "" }, placement);
 	const { format, fields } = await shows(["728x90"]);
@@ -436,7 +436,7 @@ test("a banner shows where there is room for it, with its picture and no words",
 test("a record's key comes from its name when none is typed", async () => {
 	const { db, site } = await setUp();
 	const id = await add(db, "placements", { site_id: String(site), name: "2nd Sidebar, Articles!" });
-	assert.equal((await load(db)).placements.find((one) => one.id === id)?.key, "nd-sidebar-articles");
+	assert.equal((await everything(db)).placements.find((one) => one.id === id)?.key, "nd-sidebar-articles");
 	await assert.rejects(add(db, "placements", { site_id: String(site), name: "東京" }), /must start with a letter/);
 });
 
@@ -446,7 +446,7 @@ test("a test of a request says why each flight wins or loses, as a real request 
 	await add(db, "flights", { pages: ["/blog/*", "topic:cooking", "topic:travel"] }, flight);
 	const paused = await add(db, "flights", { ...flightValues, enabled: false });
 	const anywhere = await add(db, "flights", { ...flightValues, share: 3 });
-	const all = await load(db);
+	const all = await everything(db);
 	const run = async (values: Values) =>
 		Object.fromEntries(
 			(await inspect(db, all, { placement: String(placement), ...values }, NOW))!.flights.map((one) => [one.id, [one.chance, one.reason ?? one.state]]),
@@ -457,7 +457,7 @@ test("a test of a request says why each flight wins or loses, as a real request 
 	assert.deepEqual(await run({ page: "/about", targeting: "topic:cooking" }), { [flight]: [0, "page"], [anywhere]: [1, "in"], [paused]: [0, "Off"] });
 	await setPaused(db, order, true, ACTOR, NOW);
 	assert.equal(
-		(await inspect(db, await load(db), {}, NOW))!.flights.every((one) => one.chance === 0 && one.reason === null),
+		(await inspect(db, await everything(db), {}, NOW))!.flights.every((one) => one.chance === 0 && one.reason === null),
 		true,
 	);
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM requests").get()?.n, 0);
@@ -481,14 +481,13 @@ test("a report follows a placement from request to click", async () => {
 	);
 });
 
-test("the overview says when counts were left out, and when there are more records than it reads", async () => {
+test("the overview says when counts were left out", async () => {
 	const { db, sqlite, flight } = await setUp();
-	const overview = async () => JSON.stringify(screen({ view: "overview" }, await load(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW));
-	assert.doesNotMatch(await overview(), /left out|can’t be reached/);
+	const overview = async () =>
+		JSON.stringify(screen({ view: "overview" }, await everything(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW));
+	assert.doesNotMatch(await overview(), /left out/);
 	sqlite.prepare("INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('2027-01-09', 1, ?, 'ceiling', 1200)").run(flight);
 	assert.match(await overview(), /1,200 came after that/);
-	sqlite.exec("WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 1000) INSERT INTO sponsors (name) SELECT 'Sponsor ' || i FROM n");
-	assert.match(await overview(), /that many sponsors or more/);
 });
 
 test("a value every object has isn't one of the choices", async () => {
@@ -499,7 +498,7 @@ test("a value every object has isn't one of the choices", async () => {
 		["placements", placement, { formats: ["constructor"] }],
 		["flights", flight, { devices: ["constructor"] }],
 	];
-	const { version } = await load(db);
+	const { version } = await everything(db);
 	for (const [table, id, values] of wrong) await assert.rejects(add(db, table, values, id), JSON.stringify(values));
 	await assert.rejects(
 		book(
@@ -510,7 +509,7 @@ test("a value every object has isn't one of the choices", async () => {
 		),
 		/kind of order/,
 	);
-	assert.equal((await load(db)).version, version);
+	assert.equal((await everything(db)).version, version);
 });
 
 test("a report shows what an ad said on each day, where its site is", async () => {
@@ -553,7 +552,7 @@ test("a picture an ad uses is kept, and the refusal names the ads", async () => 
 
 test("a placement's height is a whole number of pixels, and none unless it is given", async () => {
 	const { db, placement } = await setUp();
-	const height = async () => (await load(db)).placements[0].height;
+	const height = async () => (await everything(db)).placements[0].height;
 	assert.equal(await height(), 0);
 	await add(db, "placements", { height: 120 }, placement);
 	await add(db, "placements", { name: "Header" }, placement);

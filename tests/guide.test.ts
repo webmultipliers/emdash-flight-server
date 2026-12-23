@@ -5,8 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { check, faults } from "../src/flight/check.ts";
-import { load } from "../src/flight/store.ts";
-import { add, d1, setUp } from "./helpers.ts";
+import { everything, add, d1, setUp } from "./helpers.ts";
 import { env } from "./platform.ts";
 
 const { createPlugin } = await import("../src/flight/plugin.ts");
@@ -16,7 +15,7 @@ const SLOT = '<div data-flight="top"></div>';
 
 async function shop() {
 	const { db } = await setUp();
-	const all = await load(db);
+	const all = await everything(db);
 	return { db, all, site: all.sites[0] };
 }
 
@@ -78,7 +77,7 @@ test("the Overview leads from nothing to an ad that a page asked for", async (t)
 
 	// Pressed twice, it is made once.
 	for (let press = 0; press < 2; press++) assert.match(await send({ type: "block_action", action_id: "test-ad", value: placement }), /Done: an ad is live/);
-	const { orders, flights } = await load(db);
+	const { orders, flights } = await everything(db);
 	assert.deepEqual([orders.length, orders[0].kind, orders[0].starts === orders[0].ends, flights[0].tier], [1, "house", true, "house"]);
 
 	t.mock.method(globalThis, "fetch", async () => new Response(SLOT));

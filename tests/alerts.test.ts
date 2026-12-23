@@ -6,10 +6,9 @@ import { test } from "node:test";
 
 import { alertError, alerting, due, type Mailer, sendAlerts } from "../src/flight/alerts.ts";
 import { ask } from "../src/flight/requests.ts";
-import { load } from "../src/flight/store.ts";
 import { renew } from "../src/flight/billing.ts";
 import { watch } from "../src/flight/watch.ts";
-import { add, d1, NOW, setUp } from "./helpers.ts";
+import { everything, add, d1, NOW, setUp } from "./helpers.ts";
 
 async function office() {
 	const records = await setUp();
@@ -43,7 +42,7 @@ async function office() {
 test("a kept request emails every administrator once, with nothing its sender could make a link of", async () => {
 	const { db, placement, sent, send } = await office();
 	await add(db, "packages", { name: "Top for a week", placements: [String(placement)], days: 7 });
-	const { sites, packages } = await load(db);
+	const { sites, packages } = await everything(db);
 	const answers = {
 		package: "1",
 		page: "",
@@ -73,7 +72,7 @@ test("a kept request emails every administrator once, with nothing its sender co
 test("a name that is an address stays out of the email", async () => {
 	const { sqlite, db, placement } = await office();
 	await add(db, "packages", { name: "Top", placements: [String(placement)], days: 7 });
-	const { sites, packages } = await load(db);
+	const { sites, packages } = await everything(db);
 	const answers = { package: "1", page: "", agree: "", starts: "2027-01-12", website: "", email: "", desc: "Hi", ctatext: "Go", url: "", note: "" };
 	for (const sponsored of ["evil.example/verify", "a@evil", "https://evil", "evil\u3002example", "St. Ives & Co."])
 		await ask(db, sites[0], packages[0], { ...answers, sponsored }, "", "one", "https://ads.example", NOW);
@@ -88,7 +87,7 @@ test("a name that is an address stays out of the email", async () => {
 test("a request that isn't kept sends nothing", async () => {
 	const { db, placement, waiting } = await office();
 	await add(db, "packages", { name: "Top", placements: [String(placement)], days: 7 });
-	const { sites, packages } = await load(db);
+	const { sites, packages } = await everything(db);
 	const answers = {
 		package: "1",
 		page: "",

@@ -9,9 +9,9 @@ import { filled, issueProblems, plannedDays, planIssues, takers } from "../src/f
 import { bookRequest } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
-import { load, remove, save, siteOf, type Values } from "../src/flight/store.ts";
+import { remove, save, siteOf, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
-import { ACTOR, add, NOW, setUp, storage } from "./helpers.ts";
+import { everything, ACTOR, add, NOW, setUp, storage } from "./helpers.ts";
 
 const TODAY = "2027-01-10";
 const SERVER = "https://ads.example";
@@ -22,11 +22,11 @@ async function mailing(spots = 1) {
 	const { db, site } = records;
 	const newsletter = await add(db, "newsletters", { site_id: String(site), name: "The Letter", spots });
 	assert.equal(await planIssues(db, newsletter, { starts: "2027-01-12", every: "week", many: 4 }, ACTOR, NOW), 4);
-	const issues = async () => (await load(db)).issues.toReversed();
+	const issues = async () => (await everything(db)).issues.toReversed();
 	const [first, second] = await issues();
 	/** Each issue, as sold, on hold and open. */
 	const left = async (today = TODAY) => {
-		const all = await load(db);
+		const all = await everything(db);
 		return all.issues.toReversed().map((one) => {
 			const { sold, held, open } = filled(one, takers(all), today);
 			return `${sold}/${held}/${open}`;
@@ -122,7 +122,7 @@ test("an issue with too many sponsors, or two that compete, is saved and named a
 	await add(db, "sponsors", { categories: "Hosting" }, sponsor);
 	const theirs = await add(db, "orders", { ...orderValues, sponsor_id: String(rival) });
 	for (const one of [order, theirs]) await add(db, "mentions", { order_id: String(one), issue_id: String(first.id) });
-	const all = await load(db);
+	const all = await everything(db);
 	const said = issueProblems(all.issues.find((one) => one.id === first.id)!, all, TODAY);
 	assert.equal(said[0], "It has one sponsor more than spots.");
 	assert.match(said[1], /^(Fabrikam and Northwind|Northwind and Fabrikam) compete\.$/);
@@ -141,7 +141,7 @@ test("a sponsor asks for issues alone, and booking holds the ones they saw", asy
 	const sent = await send("2027-01-11");
 	assert.equal(sent.status, 303, await sent.text());
 	const path = sent.headers.get("Location") as string;
-	const [request] = (await load(db)).requests;
+	const [request] = (await everything(db)).requests;
 	assert.deepEqual([request.starts, request.ends, request.placed_until], ["2027-01-12", "2027-01-26", ""]);
 	assert.ok((await read(path)).includes("The Letter: January 12, 2027; January 26, 2027"));
 	const summary = await read(`${path}?summary`);
@@ -150,7 +150,7 @@ test("a sponsor asks for issues alone, and booking holds the ones they saw", asy
 
 	const booked = await bookRequest(db, request.id, null, "", ACTOR, NOW);
 	assert.deepEqual(await left(), ["0/1/0", "1/0/0", "0/1/0", "0/0/1"]);
-	let all = await load(db);
+	let all = await everything(db);
 	assert.equal(
 		all.flights.some((one) => one.order_id === booked),
 		false,
@@ -161,7 +161,7 @@ test("a sponsor asks for issues alone, and booking holds the ones they saw", asy
 	assert.ok((await read(path)).includes("Fast hosting."));
 
 	await add(db, "orders", { status: "authorized" }, booked);
-	all = await load(db);
+	all = await everything(db);
 	assert.equal(deals(all, TODAY).find((one) => one.order?.id === booked)?.waits, "");
 	const standing = await read(path);
 	assert.ok(standing.includes("<h1>Booked</h1>") && standing.includes("in the issue of January 12, 2027, and in later ones"));
@@ -179,10 +179,10 @@ test("a package can be for the website and the newsletter together", async () =>
 	assert.ok(page.includes("Can start from"));
 	assert.equal((await send("2027-01-20")).status, 422, "only two issues are left from then on");
 	assert.equal((await send("2027-01-14")).status, 303);
-	const [request] = (await load(db)).requests;
+	const [request] = (await everything(db)).requests;
 	assert.deepEqual([request.starts, request.ends, request.placed_until], ["2027-01-14", "2027-02-02", "2027-01-20"]);
 	const order = await bookRequest(db, request.id, null, "", ACTOR, NOW);
-	const all = await load(db);
+	const all = await everything(db);
 	const flight = all.flights.find((one) => one.order_id === order)!;
 	assert.deepEqual([flight.placement_id, flight.starts, flight.ends], [placement, "2027-01-14", "2027-01-20"]);
 	assert.equal(all.orders.find((one) => one.id === order)?.ends, "2027-02-02");
@@ -202,7 +202,7 @@ test("a renewal gets as many of the next issues, or says that too few are planne
 	await add(db, "flights", { enabled: false }, flight);
 	await assert.rejects(renew(db, order, { starts: "2027-01-27" }, ACTOR, NOW), /too few issues/);
 	const { id } = await renew(db, order, { starts: "2027-01-20" }, ACTOR, NOW);
-	const all = await load(db);
+	const all = await everything(db);
 	const days = all.mentions.filter((one) => one.order_id === id).map((one) => all.issues.find((each) => each.id === one.issue_id)?.day);
 	assert.deepEqual(days.sort(), ["2027-01-26", "2027-02-02"]);
 	assert.equal(all.mentions.find((one) => one.order_id === id)?.creative_id, creative);
@@ -228,7 +228,7 @@ test("the screens and the tools show an issue's spots, and the tools book them",
 	const none = await run("book", desk, { booking: "none", creative_id: creative, kind: "paid", starts: "2027-01-10" });
 	assert.match(JSON.stringify(none), /at least one placement/);
 
-	const all = await load(db);
+	const all = await everything(db);
 	const draw = (view: "availability" | "newsletters" | "orders" | "mentions" | "packages", id?: number | "new") =>
 		JSON.stringify(screen({ view, id }, all, { changes: [], days: [], images: [] }, SERVER, NOW));
 	assert.ok(draw("availability").includes("The Letter, 2027-01-12"));

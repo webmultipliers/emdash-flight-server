@@ -4,7 +4,9 @@ import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import type { Fields } from "../src/flight/creative.ts";
 import { decide } from "../src/flight/decide.ts";
-import { load, save, standing, type Table, type Values } from "../src/flight/store.ts";
+import { load, type Want } from "../src/flight/load.ts";
+import { ready } from "../src/flight/schema.ts";
+import { type Records, save, standing, type Table, type Values } from "../src/flight/store.ts";
 
 export const NOW = Date.parse("2027-01-10T17:00:00Z") / 1000;
 /** What a placement answers, whichever of its shapes. */
@@ -90,7 +92,7 @@ export async function setUp() {
 	const shows = async () =>
 		(await decide(db, { v: 1, site: "shop", placements: [{ id: "top" }] }, "https://shop.example", NOW))?.placements[0] as Shown | undefined;
 	const state = async () => {
-		const all = await load(db);
+		const all = await everything(db);
 		return standing(all.flights.find((one) => one.id === flight)!, all, NOW);
 	};
 	return {
@@ -108,6 +110,27 @@ export async function setUp() {
 		shows,
 		state,
 	};
+}
+
+/** Every record there is, which no screen reads at once. */
+export async function everything(db: D1Database): Promise<Records> {
+	await ready(db);
+	const kinds = {
+		sponsors: "sponsors",
+		creatives: "creatives",
+		orders: "orders",
+		flights: "flights",
+		issues: "issues",
+		mentions: "mentions",
+		requests: "sponsor_requests",
+		letters: "letters",
+	};
+	const ids: Want["ids"] = {};
+	for (const [kind, table] of Object.entries(kinds) as [keyof typeof kinds, string][]) {
+		const { results } = await db.prepare(`SELECT id FROM ${table} ${kind === "letters" ? "WHERE status <> 'skipped'" : ""}`).all<{ id: number }>();
+		ids[kind] = results.map((one) => one.id);
+	}
+	return load(db, { now: NOW, ids });
 }
 
 /** The part of R2 that Flight uses, in memory. Each file says when it was put there, in seconds. */

@@ -2,6 +2,7 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
+import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, wordsOf } from "../approvals.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { creativeProblems, IMAGE_KEY, shapeNote } from "../creative.ts";
@@ -26,6 +27,7 @@ import {
 	linkOf,
 	type Mention,
 	type Newsletter,
+	isArchivable,
 	ONE,
 	type Order,
 	type Package,
@@ -37,9 +39,9 @@ import {
 } from "../store.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
-import { inside, issueTable, issueTables, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
+import { inside, issueTables, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
-import { besideWhole, doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where } from "./shared.ts";
+import { besideWhole, doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, where, finding, paging } from "./shared.ts";
 import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
@@ -68,7 +70,7 @@ export function list(
 ): Block[] {
 	// A package sells either of two things.
 	const needs = view === "packages" && all.newsletters.length === 0 ? (["placements"] as Table[]) : (NEEDS[view] ?? []);
-	const missing = needs.find((one) => all[one].length === 0);
+	const missing = needs.find((one) => (one === "sponsors" || one === "orders" || one === "creatives" ? all.has[one] : all[one].length) === 0);
 	const heading: Block = { type: "header", text: capital(view) };
 	const add: Block = missing
 		? { type: "section", text: `Add ${an(missing)} first.`, accessory: go(`Add ${an(missing)}`, { view: missing, id: "new" }, "primary") }
@@ -77,14 +79,14 @@ export function list(
 				elements: [go(`Add ${an(view)}`, { view, id: "new" }, "primary"), ...(view === "creatives" ? [library(server)] : [])],
 			};
 	const rows = {
-		orders: () => orderTable(all.orders, all, day),
-		flights: () => flightTable(stood, all, "No flights yet."),
-		creatives: () => creativeTable(all.creatives, all),
-		placements: () => placementTable(all.placements, all, did),
-		packages: () => packageTable(all.packages, all),
-		newsletters: () => newsletterTable(all.newsletters, all, day),
-		issues: () => issueTable(all.issues.filter((one) => one.day >= day).reverse(), all, day, "No issues are planned."),
-		mentions: () => mentionTable(all.mentions, all, day, clicked),
+		orders: () => orderTable(onPage(all.orders, all.part), all, day),
+		flights: () => flightTable(onPage(stood, all.part), all, "No flights yet."),
+		creatives: () => creativeTable(onPage(all.creatives, all.part), all),
+		placements: () => placementTable(onPage(all.placements, all.part), all, did),
+		packages: () => packageTable(onPage(all.packages, all.part), all),
+		newsletters: () => newsletterTable(onPage(all.newsletters, all.part), all, day),
+		issues: () => ({ type: "divider" }) as Block,
+		mentions: () => mentionTable(onPage(all.mentions, all.part), all, day, clicked),
 		sponsors: () =>
 			table(
 				[
@@ -95,7 +97,7 @@ export function list(
 					{ key: "creatives", label: "Creatives", format: "number" },
 					...NUMBERS,
 				],
-				all.sponsors.map((one) => {
+				onPage(all.sponsors, all.part).map((one) => {
 					const orders = all.orders.filter((order) => order.sponsor_id === one.id);
 					const flights = all.flights.filter((flight) => orders.some((order) => order.id === flight.order_id));
 					return {
@@ -118,7 +120,7 @@ export function list(
 					{ key: "state", label: "State", format: "badge" },
 					{ key: "placements", label: "Placements", format: "number" },
 				],
-				all.sites.map((one) => ({
+				onPage(all.sites, all.part).map((one) => ({
 					open: open("sites", one.id, one.name),
 					name: one.name,
 					domains: one.domains.join(", "),
@@ -128,9 +130,38 @@ export function list(
 				"No sites yet.",
 			),
 	}[view]();
-	if (view === "issues") return [heading, add, ...issueTables(all.issues, all, day)];
-	return view === "orders" ? [heading, add, ...owedTable(all, day), { type: "section", text: "All orders" }, rows] : [heading, add, rows];
+	const plain = !all.part?.archived && !all.part?.search && (all.part?.page ?? 1) === 1;
+	const shown = view === "issues" ? issueTables(onPage(all.issues, all.part), all, day) : [rows];
+	return [
+		heading,
+		add,
+		...(view === "orders" && plain ? [...owedTable(all, day), { type: "section", text: "All orders" } as Block] : []),
+		...(all.part?.archived ? [{ type: "section", text: "Archived. They stay in the reports." } as Block] : []),
+		...finding(all),
+		...shown,
+		...paging(all),
+		...(view === "orders" && plain && (all.part?.total ?? 0) > PAGE ? [putAway] : []),
+	];
 }
+
+/** Archive what is long over, in one go. */
+const putAway: Block = {
+	type: "actions",
+	elements: [
+		{
+			type: "button",
+			action_id: "archive-old",
+			label: "Archive what ended over a year ago",
+			style: "secondary",
+			confirm: {
+				title: "Archive the old orders?",
+				text: "Every order that ended over a year ago with nothing left to pay leaves this list, with the creatives that only those used. They stay in the reports, and each can be brought back.",
+				confirm: "Archive them",
+				deny: "Cancel",
+			},
+		},
+	],
+};
 
 /** Where pictures are uploaded, before a creative can use them. */
 export const library = (server: string): ActionElement => ({
@@ -768,7 +799,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				...by,
 				{ type: "context", text: sayLately([details.lately?.get(id)]) },
 				{ type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] },
-				{ type: "section", text: "Flights" },
+				{ type: "section", text: all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights` },
 				flights((flight) => flight.placement_id === id),
 			];
 		}
@@ -864,7 +895,7 @@ export function record(
 	}[view]();
 
 	const buttons: ActionElement[] = [go(`All ${view}`, { view })];
-	if (view === "orders" && order?.status === "authorized")
+	if (view === "orders" && order?.status === "authorized" && !order.archived)
 		buttons.push({ type: "button", action_id: "pause", label: "Pause everywhere", value: id, style: "danger" });
 	if (view === "orders" && order?.status === "paused") buttons.push({ type: "button", action_id: "resume", label: "Resume", value: id, style: "primary" });
 	if (view === "mentions" && issue) buttons.push(go("Open its issue", { view: "issues", id: issue.id }));
@@ -875,10 +906,24 @@ export function record(
 	const note = creative && shapeNote(creative);
 	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, all.newsletters) : [];
 
+	const put = isArchivable(view)
+		? { view, on: (all[view] as { id: number; archived: number }[]).some((one) => one.id === id && one.archived === 1) }
+		: undefined;
 	const problems = flight?.problems ?? (creative ? creativeProblems(creative) : []);
 	return [
 		{ type: "header", text: title ?? "" },
 		{ type: "actions", elements: buttons },
+		...(put?.on
+			? [
+					{
+						type: "banner",
+						variant: "default",
+						title: "It is archived",
+						description: "It is out of the lists and stays in the reports. Bring it back to change it.",
+					} as Block,
+					{ type: "actions", elements: [{ type: "button", action_id: "bring-back", label: "Bring it back", style: "primary", value: { view, id } }] } as Block,
+				]
+			: []),
 		...(problems.length > 0
 			? [{ type: "banner", variant: "alert", title: flight?.some ? "Not every ad shows" : "It doesn’t run", description: problems.join(" ") } as Block]
 			: []),
@@ -945,6 +990,9 @@ export function record(
 		{
 			type: "actions",
 			elements: [
+				...(put && !put.on
+					? [{ type: "button", action_id: "archive", label: `Archive this ${ONE[view]}`, style: "secondary", value: { view, id } } as ActionElement]
+					: []),
 				...(view === "sponsors"
 					? [
 							{

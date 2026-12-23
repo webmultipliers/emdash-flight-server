@@ -7,8 +7,9 @@ import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
 import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
 import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
+import { load, naming, OWED, type Part } from "./load.ts";
 import { NEW_KEY, ready } from "./schema.ts";
-import { CEILING, COLOR, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
+import { CEILING, COLOR, KEY, type Site } from "./sites.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
@@ -189,6 +190,8 @@ export interface Sponsor {
 	notes: string;
 	/** What they sell, comma-separated, in small letters. Two who share one never show on a page together. */
 	categories: string;
+	/** Whether it is put away: out of the lists, and still in the reports. */
+	archived: number;
 }
 
 /** Someone at a sponsor. */
@@ -225,6 +228,8 @@ export interface Creative extends Ad {
 	preview_page: string;
 	/** Whether its link gets the site's UTM tags. */
 	tags: number;
+	/** Whether it is put away: out of the lists, and still in the reports. */
+	archived: number;
 }
 
 export interface Order {
@@ -255,6 +260,8 @@ export interface Order {
 	refunded: number;
 	/** Whether it has the pages it shows on to itself. */
 	whole: number;
+	/** Whether it is put away: out of the lists, and still in the reports. */
+	archived: number;
 }
 
 export interface Flight {
@@ -310,109 +317,12 @@ export interface Records {
 	proposed: { order_id: number; creative_id: number }[];
 	/** Emails to sponsors: the ones that need the operator first, then the latest. */
 	letters: Letter[];
+	/** What there is at all, wherever it is: how many orders, up to 2, and whether anything was served. */
+	has: { sponsors: number; creatives: number; orders: number; flights: number; requests: number; served: number };
+	/** The page of a list that was asked for. */
+	part?: Part;
 	/** The newest change's ID. It is different after every save. */
 	version: number;
-}
-
-/** The most of one kind a screen reads. */
-export const MOST = 1000;
-const MOST_REQUESTS = 600;
-const MOST_LETTERS = 200;
-
-/** Flights with all they have counted. */
-const counted = (
-	which = "",
-) => `SELECT f.*, COALESCE(SUM(t.served), 0) AS served, COALESCE(SUM(t.seen), 0) AS seen, COALESCE(SUM(t.clicks), 0) AS clicks, COALESCE(MAX(t.day), '') AS last_day,
-	(SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) AS last_served
-	FROM flights f LEFT JOIN totals t ON t.flight_id = f.id ${which}
-	GROUP BY f.id ORDER BY f.id DESC LIMIT ${MOST}`;
-
-/** Orders with what was recorded for them. */
-const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) AS received,
-	(SELECT COALESCE(-SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount < 0) AS refunded FROM orders o ${which}`;
-
-/** Everything the screens show. */
-export async function load(db: D1Database): Promise<Records> {
-	await ready(db);
-	const [sites, placements, packages, sponsors, creatives, orders, flights, requests, refused, version, proposed, letters, newsletters, issues, mentions] =
-		await db.batch([
-			db.prepare(`SELECT * FROM sites ORDER BY name LIMIT ${MOST}`),
-			db.prepare(`SELECT * FROM placements ORDER BY site_id, name LIMIT ${MOST}`),
-			db.prepare(`SELECT * FROM packages ORDER BY site_id, id LIMIT ${MOST}`),
-			db.prepare(`SELECT * FROM sponsors ORDER BY name LIMIT ${MOST}`),
-			db.prepare(`SELECT * FROM creatives ORDER BY id DESC LIMIT ${MOST}`),
-			db.prepare(billed(`ORDER BY id DESC LIMIT ${MOST}`)),
-			db.prepare(counted()),
-			db.prepare(`SELECT * FROM sponsor_requests ORDER BY status = 'new' DESC, id DESC LIMIT ${MOST_REQUESTS}`),
-			db.prepare("SELECT reason, SUM(refused) AS refused FROM refused GROUP BY reason ORDER BY refused DESC"),
-			db.prepare("SELECT COALESCE(MAX(id), 0) AS version FROM changes"),
-			db.prepare("SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' ORDER BY id"),
-			db.prepare(
-				`SELECT id, kind, order_id, request_id, site_id, at, address, subject, text, status, next, error, sent FROM letters WHERE status <> 'skipped' ORDER BY status IN ('draft', 'failed') DESC, id DESC LIMIT ${MOST_LETTERS}`,
-			),
-			db.prepare(`SELECT * FROM newsletters ORDER BY name LIMIT ${MOST}`),
-			db.prepare(`SELECT * FROM issues ORDER BY day DESC, id DESC LIMIT ${MOST}`),
-			db.prepare(`SELECT * FROM mentions ORDER BY id DESC LIMIT ${MOST}`),
-		]);
-	return {
-		sites: (sites.results as SiteRow[]).map(toSite),
-		placements: placements.results as Placement[],
-		packages: packages.results as Package[],
-		sponsors: sponsors.results as Sponsor[],
-		creatives: creatives.results as Creative[],
-		orders: orders.results as Order[],
-		flights: flights.results as Flight[],
-		requests: requests.results as SponsorRequest[],
-		refused: refused.results as Records["refused"],
-		proposed: proposed.results as Records["proposed"],
-		letters: letters.results as Letter[],
-		newsletters: newsletters.results as Newsletter[],
-		issues: issues.results as Issue[],
-		mentions: mentions.results as Mention[],
-		version: (version.results as { version: number }[])[0].version,
-	};
-}
-
-/** The kinds there are too many of to read whole, so the older ones can't be opened, saved or booked. */
-export const cutOff = (all: Records): Table[] => (Object.keys(ONE) as Table[]).filter((table) => all[table].length >= MOST);
-
-/** One order and what it runs, and nothing of anyone else's. */
-export async function loadOrder(db: D1Database, id: number): Promise<Records> {
-	await ready(db);
-	const its = (column: string) => `(SELECT ${column} FROM flights WHERE order_id = ?1)`;
-	const issuesOf = "SELECT issue_id FROM mentions WHERE order_id = ?1";
-	const newslettersOf = `SELECT newsletter_id FROM issues WHERE id IN (${issuesOf})`;
-	const [orders, flights, creatives, placements, sites, newsletters, issues, mentions] = await db.batch([
-		db.prepare(billed("WHERE id = ?1")).bind(id),
-		db.prepare(counted("WHERE f.order_id = ?1")).bind(id),
-		db.prepare(`SELECT * FROM creatives WHERE id IN (${ADS_OF("f.order_id = ?1")}) OR id IN (SELECT creative_id FROM mentions WHERE order_id = ?1)`).bind(id),
-		db.prepare(`SELECT * FROM placements WHERE id IN ${its("placement_id")}`).bind(id),
-		db
-			.prepare(
-				`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")}) OR id IN (SELECT site_id FROM newsletters WHERE id IN (${newslettersOf})) OR id IN (SELECT site_id FROM mentions WHERE order_id = ?1)`,
-			)
-			.bind(id),
-		db.prepare(`SELECT * FROM newsletters WHERE id IN (${newslettersOf})`).bind(id),
-		db.prepare(`SELECT * FROM issues WHERE id IN (${issuesOf}) ORDER BY day`).bind(id),
-		db.prepare("SELECT * FROM mentions WHERE order_id = ?1 ORDER BY id").bind(id),
-	]);
-	return {
-		sites: (sites.results as SiteRow[]).map(toSite),
-		placements: placements.results as Placement[],
-		packages: [],
-		sponsors: [],
-		creatives: creatives.results as Creative[],
-		orders: orders.results as Order[],
-		flights: flights.results as Flight[],
-		requests: [],
-		refused: [],
-		proposed: [],
-		letters: [],
-		newsletters: newsletters.results as Newsletter[],
-		issues: issues.results as Issue[],
-		mentions: mentions.results as Mention[],
-		version: 0,
-	};
 }
 
 /** The site an order is on: the one of its first flight, or of its first mention. */
@@ -486,6 +396,7 @@ export interface Lately {
 	requests: number;
 	served: number;
 	seen: number;
+	clicks: number;
 }
 
 export const LATELY = 30;
@@ -495,9 +406,9 @@ export async function lately(db: D1Database, today: string, site = 0): Promise<M
 	await ready(db);
 	const { results } = await db
 		.prepare(
-			`SELECT placement_id AS id, MIN(day) AS since, SUM(requests) AS requests, SUM(served) AS served, SUM(seen) AS seen FROM (
-				SELECT placement_id, day, requests, 0 AS served, 0 AS seen FROM requests WHERE day > ?1 AND requests > 0
-				UNION ALL SELECT placement_id, day, 0, served, seen FROM totals WHERE day > ?1 AND served > 0
+			`SELECT placement_id AS id, MIN(day) AS since, SUM(requests) AS requests, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM (
+				SELECT placement_id, day, requests, 0 AS served, 0 AS seen, 0 AS clicks FROM requests WHERE day > ?1 AND requests > 0
+				UNION ALL SELECT placement_id, day, 0, served, seen, clicks FROM totals WHERE day > ?1 AND served > 0
 			) WHERE ?2 = 0 OR placement_id IN (SELECT id FROM placements WHERE site_id = ?2) GROUP BY placement_id`,
 		)
 		.bind(addDays(today, -LATELY), site)
@@ -581,6 +492,8 @@ function key(values: Values, what: string): string {
 function chosen<T extends { id: number }>(list: T[], values: Values, name: string, what: string): T {
 	const found = list.find((one) => one.id === Number(values[name]));
 	if (!found) throw new Problem(`Choose ${what}.`);
+	// What is archived is over. Something new under it would run where no list shows it.
+	if ("archived" in found && found.archived) throw new Problem(`That ${what.replace(/^an? /, "")} is archived. Bring it back on its own screen first.`);
 	return found;
 }
 
@@ -1059,9 +972,10 @@ const sentence = (words: string): string => words.charAt(0).toUpperCase() + word
  * @param seen The newest change there was when the form was drawn. Without it, when this save began.
  */
 export async function save(db: D1Database, table: Table, id: number | null, values: Values, actor: Actor, now: number, seen = Infinity): Promise<number> {
-	const all = await load(db);
-	const old = id === null ? undefined : (all[table] as { id: number }[]).find((one) => one.id === id);
+	const all = await load(db, { now, ids: naming(values), ...(id !== null && { whole: { [table]: [id] } }) });
+	const old = id === null ? undefined : (all[table] as { id: number; archived?: number }[]).find((one) => one.id === id);
 	if (id !== null && !old) throw new Problem(`That ${ONE[table]} is gone.`);
+	if (old?.archived) throw new Problem(`This ${ONE[table]} is archived. Bring it back first.`);
 	const row = (CLEAN[table] as (values: Values, all: Records, old: unknown) => Row)(
 		old ? { ...typed(table, old as Records[Table][number]), ...values } : values,
 		all,
@@ -1235,7 +1149,8 @@ export async function book(
 	status: "authorized" | "draft" = "authorized",
 	also: D1PreparedStatement[] = [],
 ): Promise<{ id: number; again: boolean }> {
-	const all = await load(db);
+	const wanted = Array.isArray(values.issues) ? values.issues.map(Number) : [];
+	const all = await load(db, { now, ids: { ...naming(values), issues: wanted } });
 	const name = text(values, "booking");
 	const find = (booking: string) =>
 		db.prepare("SELECT o.id FROM bookings b JOIN orders o ON o.id = b.order_id WHERE b.name = ?").bind(booking).first<{ id: number }>();
@@ -1250,7 +1165,6 @@ export async function book(
 	const kind = text(values, "kind");
 	if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
 	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
-	const wanted = Array.isArray(values.issues) ? values.issues.map(Number) : [];
 	const issues = all.issues.filter((one) => wanted.includes(one.id));
 	if (issues.length < new Set(wanted).size) throw new Problem("One of its issues was deleted. Choose another one.");
 	const days = term(values);
@@ -1281,6 +1195,8 @@ export async function book(
 			db
 				.prepare("INSERT INTO sponsors (name, website, contact) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
 				.bind(sponsor, text(values, "website"), text(values, "contact")),
+			// One that was archived is back in business.
+			db.prepare("UPDATE sponsors SET archived = 0 WHERE name = ? AND archived = 1").bind(sponsor),
 			...(creative
 				? []
 				: [
@@ -1342,6 +1258,82 @@ export async function setPaused(db: D1Database, order: number, paused: boolean, 
 			.bind(now, actor.name, actor.via, order, paused ? "Paused" : "Resumed"),
 	]);
 	if (changed.meta.changes === 0) throw new Problem(paused ? "That order isn’t running." : "That order isn’t paused.");
+}
+
+/** What can be archived. */
+export type Archivable = "sponsors" | "creatives" | "orders";
+export const isArchivable = (table: string): table is Archivable => ["sponsors", "creatives", "orders"].includes(table);
+/** In SQL: an order that isn't over on the day ?1. */
+const GOES_ON = "status NOT IN ('cancelled', 'completed') AND (ends = '' OR ends >= ?1)";
+/** How long an order has to be over for the button that archives them all, in days. */
+const LONG_OVER = 365;
+
+/**
+ * Put a record away, or bring it back. It leaves the lists and the forms, and
+ * stays in the reports, the search of archived ones and wherever else it is
+ * named. A sponsor takes its orders and creatives along, both ways.
+ */
+export async function setArchived(db: D1Database, table: Archivable, id: number, archived: boolean, actor: Actor, now: number): Promise<void> {
+	await ready(db);
+	// The day before, so that it is over in every time zone.
+	const day = addDays(new Date(now * 1000).toISOString().slice(0, 10), -1);
+	const busy = {
+		sponsors: `SELECT 1 FROM orders WHERE sponsor_id = ?2 AND ${GOES_ON}`,
+		orders: `SELECT 1 FROM orders WHERE id = ?2 AND ${GOES_ON}`,
+		creatives: `SELECT 1 FROM orders WHERE ${GOES_ON} AND (id IN (SELECT order_id FROM flights WHERE ${HOLDS("?2")}) OR id IN (SELECT order_id FROM mentions WHERE creative_id = ?2))`,
+	}[table];
+	const on = Number(archived);
+	const [first] = await db.batch([
+		db.prepare(`UPDATE ${table} SET archived = ?3 WHERE id = ?2 AND archived <> ?3 AND (?3 = 0 OR NOT EXISTS (${busy})) AND ?1 = ?1`).bind(day, id, on),
+		db
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, ? WHERE changes() > 0")
+			.bind(now, actor.name, actor.via, ONE[table], id, archived ? "Archived" : "Brought back"),
+		...(table === "sponsors"
+			? (["orders", "creatives"] as const).map((other) =>
+					db
+						.prepare(
+							`UPDATE ${other} SET archived = ?1 WHERE sponsor_id = ?2 AND archived <> ?1 AND EXISTS (SELECT 1 FROM sponsors WHERE id = ?2 AND archived = ?1)`,
+						)
+						.bind(on, id),
+				)
+			: // Its sponsor comes back with it, or it would be under one that no list shows.
+				archived
+				? []
+				: [db.prepare(`UPDATE sponsors SET archived = 0 WHERE archived = 1 AND id = (SELECT sponsor_id FROM ${table} WHERE id = ?)`).bind(id)]),
+	]);
+	if (first.meta.changes > 0) return;
+	const is = await db.prepare(`SELECT archived FROM ${table} WHERE id = ?`).bind(id).first<{ archived: number }>();
+	if (!is) throw new Problem(`That ${ONE[table]} is gone.`);
+	if (is.archived === on) return;
+	throw new Problem(
+		table === "orders"
+			? "This order isn’t over. Cancel or complete it first, or wait until its last day has passed."
+			: `This ${ONE[table]} has an order that isn’t over, so it can’t be archived yet.`,
+	);
+}
+
+/** Archive every order that was over a year ago with nothing left to pay, and the creatives only those used. Returns how many orders. */
+export async function archiveOld(db: D1Database, actor: Actor, now: number): Promise<number> {
+	const before = addDays(new Date(now * 1000).toISOString().slice(0, 10), -LONG_OVER);
+	await ready(db);
+	const { results } = await db
+		.prepare(`SELECT id FROM orders o WHERE archived = 0 AND ends <> '' AND ends < ? AND NOT ${OWED}`)
+		.bind(before)
+		.all<{ id: number }>();
+	if (results.length === 0) return 0;
+	const ids = JSON.stringify(results.map((one) => one.id));
+	const logged = "INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?1, ?2, ?3, ";
+	const usedBy = (archived: number) =>
+		`SELECT order_id FROM mentions m WHERE m.creative_id = c.id AND order_id IN (SELECT id FROM orders WHERE archived = ${archived})`;
+	const showing = (archived: number) => ADS_OF(`f.order_id IN (SELECT id FROM orders WHERE archived = ${archived})`);
+	await db.batch([
+		db.prepare("UPDATE orders SET archived = 1 WHERE id IN (SELECT value FROM json_each(?))").bind(ids),
+		db.prepare(`${logged}'order', value, 'Archived, a year after its last day' FROM json_each(?4)`).bind(now, actor.name, actor.via, ids),
+		db.prepare(
+			`UPDATE creatives AS c SET archived = 1 WHERE archived = 0 AND id NOT IN (${showing(0)}) AND NOT EXISTS (${usedBy(0)}) AND (id IN (${showing(1)}) OR EXISTS (${usedBy(1)}))`,
+		),
+	]);
+	return results.length;
 }
 
 /** Give a creative a preview link until some time, in place of any it had, or take it away with 0. */

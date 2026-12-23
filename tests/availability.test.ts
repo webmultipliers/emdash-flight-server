@@ -6,9 +6,9 @@ import { test } from "node:test";
 import { clashes, FOREVER, type Held, openings, type Spot, taken, held, type Shares, stock } from "../src/flight/availability.ts";
 import { rates } from "../src/flight/report.ts";
 import { screen } from "../src/flight/screens.ts";
-import { load, type Order } from "../src/flight/store.ts";
+import type { Order } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
-import { add, NOW, setUp, r2 } from "./helpers.ts";
+import { everything, add, NOW, setUp, r2 } from "./helpers.ts";
 
 const spot = (more: Partial<Spot> = {}): Spot => ({ sponsor: 0, placement: 1, tier: "paid", voice: 0, pages: [], except: [], devices: [], ...more });
 let made = 0;
@@ -130,11 +130,11 @@ async function doubled() {
 
 test("double bookings are named on the screens of both, and still run", async () => {
 	const { db, flight, order, second, shows } = await doubled();
-	const all = await load(db);
+	const all = await everything(db);
 	assert.deepEqual(days(clashes(flight, all, "2027-01-10")), ["2027-01-20 2027-01-31"]);
 	assert.deepEqual(days(clashes(second.flight, all, "2027-01-25")), ["2027-01-25 2027-01-31"], "days gone by don't matter");
 	const said = async (view: "orders" | "flights" | "overview", id?: number) =>
-		JSON.stringify(screen({ view, id }, await load(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW));
+		JSON.stringify(screen({ view, id }, await everything(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW));
 	for (const [view, id, other] of [
 		["orders", order, "Fabrikam"],
 		["flights", second.flight, "Northwind"],
@@ -194,7 +194,7 @@ test("an order's flat price is read as effective rates, over the days it has run
 test("a hold ends by itself, and frees its days for everyone", async () => {
 	const { db, flight, second, shows } = await doubled();
 	await add(db, "orders", { held_until: "2027-01-12" }, second.order);
-	const all = await load(db);
+	const all = await everything(db);
 	const others = (today: string) => held(all, today).map((one) => one.flight);
 	assert.ok(others("2027-01-12").includes(second.flight), "its last day still counts");
 	assert.ok(!others("2027-01-13").includes(second.flight));
@@ -202,7 +202,7 @@ test("a hold ends by itself, and frees its days for everyone", async () => {
 	assert.deepEqual(days(clashes(second.flight, all, "2027-01-13")), ["2027-01-20 2027-01-31"], "authorizing it now would sell too much");
 	// Only a draft's hold ends.
 	await add(db, "orders", { status: "authorized" }, second.order);
-	assert.ok(held(await load(db), "2027-01-13").some((one) => one.flight === second.flight));
+	assert.ok(held(await everything(db), "2027-01-13").some((one) => one.flight === second.flight));
 	assert.ok((await shows())?.token);
 	await assert.rejects(add(db, "orders", { held_until: "soon" }, second.order), /hold isn’t a date/);
 });
@@ -211,7 +211,7 @@ test("what is left to sell is said for today, this month and the next", async ()
 	const { db, flight, second, placement } = await doubled();
 	await add(db, "flights", { voice: 40 }, flight);
 	await add(db, "flights", { voice: 60 }, second.flight);
-	const all = await load(db);
+	const all = await everything(db);
 	const its = stock(placement, all, "2027-01-10");
 	assert.deepEqual([its.today.sold, its.today.drafts, its.today.free, its.next], [40, 0, 60, "2027-01-10"]);
 	const said = (days: Shares[]) => days.map((one) => `${one.starts} ${one.ends} ${one.sold}+${one.drafts} ${one.free}`);
@@ -223,7 +223,7 @@ test("what is left to sell is said for today, this month and the next", async ()
 	await add(db, "sites", { pages: "topic:a A\ntopic:b B" }, 1);
 	await add(db, "flights", { pages: ["topic:a"] }, flight);
 	await add(db, "flights", { pages: ["topic:b"] }, second.flight);
-	assert.equal(stock(placement, await load(db), "2027-01-25").today.free, 40, "the page with the most sold");
+	assert.equal(stock(placement, await everything(db), "2027-01-25").today.free, 40, "the page with the most sold");
 
 	const shown = JSON.stringify(screen({ view: "availability" }, all, { changes: [], days: [], images: [] }, "https://ads.example", NOW));
 	assert.ok(shown.includes("60% from 2027-01-10 to 2027-01-19, 0% from 2027-01-20 to 2027-01-31"), shown);

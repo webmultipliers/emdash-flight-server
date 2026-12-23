@@ -3,7 +3,8 @@
 import { fromUnits, toUnits } from "./orders.ts";
 import { openIssues, takers } from "./newsletters.ts";
 import { NEW_KEY } from "./schema.ts";
-import { type Actor, type Issue, load, type Mention, type Order, ORDER, Problem, type Records, siteOf } from "./store.ts";
+import { load } from "./load.ts";
+import { type Actor, type Issue, type Mention, type Order, ORDER, Problem, type Records, siteOf } from "./store.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
 
 /** The first day a renewal would have: right after the order it follows, or today when that is over. */
@@ -42,9 +43,11 @@ export async function renew(
 ): Promise<{ id: number; again: boolean }> {
 	if (!isDay(starts)) throw new Problem("Choose the first day.");
 	if (until !== "" && !isDay(until)) throw new Problem("The last day of the hold isn’t a date.");
-	const all = await load(db);
+	const all = await load(db, { now, whole: { orders: [id] }, ahead: true });
 	const order = all.orders.find((one) => one.id === id);
 	if (!order) throw new Problem("That order is gone.");
+	if (all.sponsors.some((one) => one.id === order.sponsor_id && one.archived))
+		throw new Problem("Its sponsor is archived. Bring them back on their own screen first.");
 	const name = `${free ? "make-good" : "renewal"} ${id} ${starts}`;
 	const find = () => db.prepare("SELECT o.id FROM bookings b JOIN orders o ON o.id = b.order_id WHERE b.name = ?").bind(name).first<{ id: number }>();
 	const made = await find();
@@ -124,7 +127,7 @@ export async function recordPayment(
 	actor: Actor,
 	now: number,
 ): Promise<void> {
-	const order = (await load(db)).orders.find((one) => one.id === id);
+	const order = (await load(db, { now, ids: { orders: [id] } })).orders.find((one) => one.id === id);
 	if (!order) throw new Problem("That order is gone.");
 	if (order.kind !== "paid") throw new Problem("Only a paid order has payments.");
 	const amount = toUnits(typed.trim(), order.currency);

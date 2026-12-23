@@ -41,6 +41,7 @@ import {
 } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
+import { loadOrder } from "./load.ts";
 import {
 	type Creative,
 	type Day,
@@ -48,7 +49,6 @@ import {
 	type Lately,
 	lately,
 	linkOf,
-	loadOrder,
 	type Newsletter,
 	type Order,
 	type Package,

@@ -9,10 +9,10 @@ import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
 import { linksOf, orderAt, setLink } from "../src/flight/links.ts";
 import { keeps } from "../src/flight/library.ts";
-import { contactsOf, forget, history, load, remove, requestsOf, save, setPaused, type Sponsor, type Values } from "../src/flight/store.ts";
+import { contactsOf, forget, history, remove, requestsOf, save, setPaused, type Sponsor, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { addDays } from "../src/flight/time.ts";
-import { ACTOR, add, NOW, setUp, r2, storage } from "./helpers.ts";
+import { everything, ACTOR, add, NOW, setUp, r2, storage } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const FORM = "0123456789abcdef0123456789abcdef";
@@ -90,15 +90,15 @@ test("a site has no page for sponsors until it is turned on, and shows only what
 
 test("a request adds nothing to the records until it is booked, and then all of it as a draft", async () => {
 	const { db, link, read } = await selling();
-	const before = await load(db);
+	const before = await everything(db);
 	const path = await link();
-	const after = await load(db);
+	const after = await everything(db);
 	for (const table of ["sponsors", "creatives", "orders", "flights"] as const) assert.equal(after[table].length, before[table].length, table);
 	assert.equal(after.version, before.version);
 	assert.equal(heading(await read(path)), "Waiting for an answer");
 
 	const order = await bookRequest(db, after.requests[0].id, null, "Invoice to follow.", ACTOR, NOW);
-	const all = await load(db);
+	const all = await everything(db);
 	const booked = all.orders.find((one) => one.id === order)!;
 	assert.deepEqual(
 		[booked.status, booked.kind, booked.name, booked.starts, booked.ends, booked.amount, booked.currency],
@@ -118,7 +118,7 @@ test("a private page follows its own order, and holds nothing of another sponsor
 	const { sqlite, db, link, read, ask } = await selling();
 	const path = await link();
 	const order = await bookRequest(db, 1, null, "", ACTOR, NOW);
-	const flight = (await load(db)).flights.find((one) => one.order_id === order)!;
+	const flight = (await everything(db)).flights.find((one) => one.order_id === order)!;
 	sqlite.exec(`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks) VALUES
 		('2027-01-12', 1, ${flight.id}, 1, ${flight.creative_id}, 40, 30, 2), ('2027-01-12', 1, 1, 1, 1, 9999, 8888, 7777)`);
 	const on = (day: string) => Date.parse(`${day}T17:00:00Z`) / 1000;
@@ -151,7 +151,7 @@ test("what a stranger typed is written as text, and what can't be used is said",
 	const page = await read(path);
 	assert.equal(/<script|<i>/.test(page), false);
 	assert.ok(page.includes("&#60;script&#62;alert(1)"));
-	assert.equal((await load(db)).requests[0].note, "one\ntwo three");
+	assert.equal((await everything(db)).requests[0].note, "one\ntwo three");
 
 	const wrong: [Values, RegExp][] = [
 		[{ url: "javascript:alert(1)" }, /full web address/],
@@ -174,7 +174,7 @@ test("what a stranger typed is written as text, and what can't be used is said",
 		assert.ok(text.includes("Contoso") || "sponsored" in more, "what was typed is kept");
 		assert.equal(text.includes("<script"), false);
 	}
-	assert.equal((await load(db)).requests.length, 1);
+	assert.equal((await everything(db)).requests.length, 1);
 });
 
 test("a form is kept once, comes only from its own page, and isn't read past its limit", async () => {
@@ -183,7 +183,7 @@ test("a form is kept once, comes only from its own page, and isn't read past its
 	assert.equal(one, two);
 	assert.equal(await link(), one);
 	assert.notEqual(await link({ desc: "Something else." }), one, "the same form with another message is another request");
-	assert.equal((await load(db)).requests.length, 2);
+	assert.equal((await everything(db)).requests.length, 2);
 
 	assert.equal((await send({}, "https://evil.example")).status, 400);
 	assert.equal(
@@ -249,9 +249,9 @@ test("a name that is taken is never booked under without being chosen", async ()
 	const { db, sponsor, link } = await selling();
 	await link({ sponsored: "northwind" });
 	await assert.rejects(bookRequest(db, 1, null, "", ACTOR, NOW), /already is a sponsor/);
-	assert.equal((await load(db)).requests[0].status, "new");
+	assert.equal((await everything(db)).requests[0].status, "new");
 	const order = await bookRequest(db, 1, sponsor, "", ACTOR, NOW);
-	const all = await load(db);
+	const all = await everything(db);
 	assert.equal(all.orders.find((one) => one.id === order)?.sponsor_id, sponsor);
 	assert.equal(all.sponsors.length, 1);
 	for (const [n, sponsored] of ["North\u200Bwind", "Northwind\u200E", "N\u00ADorthwind", "\uFF2Eorthwind", "Northwind\u3164"].entries()) {
@@ -274,7 +274,7 @@ test("a private link's key is never the sender's to choose, and can always be tu
 	// One from before 0.12.0 could have a key that is another link's.
 	await link({ form: "b".repeat(32) });
 	await db.prepare("UPDATE sponsor_requests SET key = ? WHERE id = 2").bind(results).run();
-	const other = await linksOf(db, await bookRequest(db, 2, (await load(db)).sponsors[1].id, "", ACTOR, NOW));
+	const other = await linksOf(db, await bookRequest(db, 2, (await everything(db)).sponsors[1].id, "", ACTOR, NOW));
 	assert.ok(other.order && other.order !== results);
 	assert.equal((await ask(`/shop/sponsor/${results}`)).status, 404);
 });
@@ -294,9 +294,9 @@ test("several requests are declined at once, and an answered one is left alone",
 	const { db, link } = await selling();
 	for (const form of ["1", "2", "3"]) await link({ form: form.repeat(32) });
 	await bookRequest(db, 2, null, "", ACTOR, NOW);
-	assert.match(JSON.stringify(screen({ view: "requests" }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW)), /Decline several/);
+	assert.match(JSON.stringify(screen({ view: "requests" }, await everything(db), { changes: [], days: [], images: [] }, SERVER, NOW)), /Decline several/);
 	assert.equal(await declineSeveral(db, [1, 2, 3], ACTOR, NOW), 2);
-	assert.deepEqual((await load(db)).requests.map((one) => one.status).sort(), ["booked", "declined", "declined"]);
+	assert.deepEqual((await everything(db)).requests.map((one) => one.status).sort(), ["booked", "declined", "declined"]);
 });
 
 test("a request can be declined, booked after all, and deleted", async () => {
@@ -309,7 +309,7 @@ test("a request can be declined, booked after all, and deleted", async () => {
 	await bookRequest(db, 1, null, "", ACTOR, NOW);
 	await deleteRequest(db, 1, ACTOR, NOW);
 	assert.equal((await ask(path)).status, 404);
-	assert.equal((await load(db)).orders.length, 2);
+	assert.equal((await everything(db)).orders.length, 2);
 	await assert.rejects(deleteRequest(db, 1, ACTOR, NOW), /gone/);
 });
 
@@ -317,7 +317,7 @@ test("a request keeps what its package was, and a package keeps its placements",
 	const { db, site, pack, placement, link } = await selling();
 	await link();
 	await add(db, "packages", { amount: "900", days: 30 }, pack);
-	const [request] = (await load(db)).requests;
+	const [request] = (await everything(db)).requests;
 	assert.deepEqual([request.amount, request.ends], [30000, addDays("2027-01-12", 6)]);
 	const spare = await add(db, "placements", { site_id: String(site), name: "Spare" });
 	const other = await add(db, "packages", { name: "Spare", placements: [String(spare)], days: 1 });
@@ -340,7 +340,7 @@ test("the operator sees a request, and Claude reads and answers it", async () =>
 	const { db, link, sponsor } = await selling();
 	const path = await link({ sponsored: "Northwind" });
 	const draw = async (view: "requests" | "overview", id?: number) =>
-		JSON.stringify(screen({ view, id }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW));
+		JSON.stringify(screen({ view, id }, await everything(db), { changes: [], days: [], images: [] }, SERVER, NOW));
 	assert.match(await draw("overview"), /request waits for your answer/);
 	assert.match(await draw("requests"), /shop\/sponsor/);
 	const one = await draw("requests", 1);
@@ -371,7 +371,7 @@ test("a sponsor is offered only days that are free, without a word on who has th
 	const said = await refused.text();
 	assert.equal(refused.status, 422);
 	assert.ok(said.includes("Those days are taken. This package can start from February 1, 2027 on.") && !said.includes("Northwind"));
-	assert.equal((await load(db)).requests.length, 0);
+	assert.equal((await everything(db)).requests.length, 0);
 	await link({ starts: "2027-02-01" });
 
 	// A draft holds its days, and a cancelled order gives them back.
@@ -399,9 +399,9 @@ test("days on hold are named without saying for whom, and come free by themselve
 
 	// A booked request says so to its own sponsor, until the hold is over.
 	const theirs = await link({ starts: "2027-02-01" });
-	const [asked] = (await load(db)).requests;
+	const [asked] = (await everything(db)).requests;
 	const booked = await bookRequest(db, asked.id, null, "", ACTOR, NOW, "2027-01-20");
-	assert.equal((await load(db)).orders.find((one) => one.id === booked)?.held_until, "2027-01-20");
+	assert.equal((await everything(db)).orders.find((one) => one.id === booked)?.held_until, "2027-01-20");
 	assert.ok((await read(theirs)).includes("On hold for you"));
 	assert.ok((await read(theirs, after)).includes("Hold ended"));
 });
@@ -424,17 +424,17 @@ test("a sponsor picks one page of a package, and the booking is for that page", 
 	assert.match(await (await send({ [`page-${pack}`]: "topic:cooking" })).text(), /Those days are taken/);
 
 	const path = await link({ [`page-${pack}`]: "topic:travel" });
-	const [asked] = (await load(db)).requests;
+	const [asked] = (await everything(db)).requests;
 	assert.equal(asked.pages, "topic:travel");
 	assert.ok((await read(path)).includes("<dt>Pages</dt><dd>Travel</dd>"));
 	const order = await bookRequest(db, asked.id, null, "", ACTOR, NOW);
-	assert.equal((await load(db)).flights.find((one) => one.order_id === order)?.pages, "topic:travel");
+	assert.equal((await everything(db)).flights.find((one) => one.order_id === order)?.pages, "topic:travel");
 });
 
 test("the operator is told when a request's days were booked since", async () => {
 	const { db, flight, link } = await selling();
 	await link();
-	const shown = async () => JSON.stringify(screen({ view: "requests", id: 1 }, await load(db), { changes: [], days: [], images: [] }, SERVER, NOW));
+	const shown = async () => JSON.stringify(screen({ view: "requests", id: 1 }, await everything(db), { changes: [], days: [], images: [] }, SERVER, NOW));
 	assert.equal((await shown()).includes("no longer free"), false);
 	await add(db, "flights", { voice: 100 }, flight);
 	const said = await shown();
@@ -444,7 +444,7 @@ test("the operator is told when a request's days were booked since", async () =>
 test("a package for the whole page says so, and books an order that has it, in every placement or none", async () => {
 	const { db, site, pack, link, read } = await selling();
 	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side", selector: "" });
-	const top = (await load(db)).packages.find((one) => one.id === pack)!.placements;
+	const top = (await everything(db)).packages.find((one) => one.id === pack)!.placements;
 	await add(db, "packages", { placements: [top, String(side)], voice: 100, whole: true }, pack);
 	await add(db, "placements", { enabled: false }, side);
 	assert.ok(!(await read("/shop/sponsor")).includes("Top for a week"), "with one of its placements off, it can't be bought");
@@ -454,11 +454,11 @@ test("a package for the whole page says so, and books an order that has it, in e
 	assert.ok((await read("/shop/sponsor")).includes("in 25% of the views, each time with the whole page to yourself"));
 	const path = await link({ starts: "2027-02-12" });
 	assert.ok((await read(`${path}?summary`)).includes("25% of the views, with no other sponsor on the page"));
-	const [request] = (await load(db)).requests;
+	const [request] = (await everything(db)).requests;
 	// What was asked for stays, whatever becomes of the package.
 	await add(db, "packages", { whole: false }, pack);
 	const order = await bookRequest(db, request.id, null, "", ACTOR, NOW);
-	const all = await load(db);
+	const all = await everything(db);
 	assert.equal(all.orders.find((one) => one.id === order)?.whole, 1);
 	assert.equal(all.flights.filter((one) => one.order_id === order).length, 2);
 	await add(db, "orders", { whole: false }, order);
@@ -484,7 +484,7 @@ test("a sponsor accepts the terms they were shown, and the summary never changes
 	for (const said of ["Pay in 7 days.", "accepted the terms", "2027-01-10 17:00 UTC", "ada@contoso.example", "$300.00", "Not answered yet"])
 		assert.ok(before.includes(said), said);
 
-	const asked = (await load(db)).requests.find((one) => path.endsWith(one.key))!;
+	const asked = (await everything(db)).requests.find((one) => path.endsWith(one.key))!;
 	const order = await bookRequest(db, asked.id, null, "", ACTOR, NOW);
 	await add(db, "sites", { terms: "Something else.", name: "New name" }, site);
 	await add(db, "orders", { amount: "999", starts: "2027-02-01", ends: "2027-02-07" }, order);
@@ -495,18 +495,18 @@ test("a sponsor accepts the terms they were shown, and the summary never changes
 test("a declined request deletes itself, and a sponsor's details can be removed while the rest stays", async () => {
 	const { db, sqlite, link, read } = await selling();
 	const path = await link();
-	const [asked] = (await load(db)).requests;
+	const [asked] = (await everything(db)).requests;
 	await declineRequest(db, asked.id, "Sorry.", ACTOR, NOW);
 	await purge(db, NOW + 89 * 86400);
-	assert.equal((await load(db)).requests.length, 1);
+	assert.equal((await everything(db)).requests.length, 1);
 	await purge(db, NOW + 91 * 86400);
-	assert.equal((await load(db)).requests.length, 0);
+	assert.equal((await everything(db)).requests.length, 0);
 	assert.ok((await read(path)).includes("There is no request here"));
 
 	const theirs = await link({ note: "Call 555-0100" });
 	await link({ form: FORM.replace("0", "8"), email: "ADA@contoso.example", starts: "2027-02-12" });
-	const order = await bookRequest(db, (await load(db)).requests.find((one) => theirs.endsWith(one.key))!.id, null, "", ACTOR, NOW);
-	const sponsor = (await load(db)).orders.find((one) => one.id === order)!.sponsor_id;
+	const order = await bookRequest(db, (await everything(db)).requests.find((one) => theirs.endsWith(one.key))!.id, null, "", ACTOR, NOW);
+	const sponsor = (await everything(db)).orders.find((one) => one.id === order)!.sponsor_id;
 	await add(db, "sponsors", { contact: "ada@contoso.example, 555-0100" }, sponsor);
 	await add(db, "sponsors", { contact: "ada@contoso.example" }, sponsor);
 	await forget(db, sponsor, ACTOR, NOW);
@@ -514,7 +514,7 @@ test("a declined request deletes itself, and a sponsor's details can be removed 
 		.map((table) => JSON.stringify(sqlite.prepare(`SELECT * FROM ${table}`).all()))
 		.join();
 	for (const personal of ["ada@contoso", "ADA@contoso", "555-0100"]) assert.equal(kept.includes(personal), false, personal);
-	assert.ok((await load(db)).orders.some((one) => one.id === order) && (await read(`${theirs}?summary`)).includes("Contoso"));
+	assert.ok((await everything(db)).orders.some((one) => one.id === order) && (await read(`${theirs}?summary`)).includes("Contoso"));
 	await assert.rejects(forget(db, 99, ACTOR, NOW), /gone/);
 });
 
@@ -527,7 +527,7 @@ test("a sponsor has several contacts, and what they asked for is found by any of
 	]);
 	await link();
 	await add(db, "sponsors", { contact: "bo@contoso.example Bo\nADA@contoso.example Ada", notes: "Likes January." }, sponsor);
-	const of = async () => (await load(db)).sponsors.find((one) => one.id === sponsor) as Sponsor;
+	const of = async () => (await everything(db)).sponsors.find((one) => one.id === sponsor) as Sponsor;
 	assert.deepEqual(
 		(await requestsOf(db, await of())).map((one) => one.sponsored),
 		["Contoso"],
@@ -537,7 +537,7 @@ test("a sponsor has several contacts, and what they asked for is found by any of
 	await forget(db, sponsor, ACTOR, NOW);
 	const { contact, notes } = await of();
 	assert.deepEqual([contact, notes], ["", ""]);
-	assert.equal((await load(db)).requests[0].email, "");
+	assert.equal((await everything(db)).requests[0].email, "");
 });
 
 test("a site's pages carry its own logo and color, and only good ones", async () => {
@@ -546,7 +546,7 @@ test("a site's pages carry its own logo and color, and only good ones", async ()
 	await assert.rejects(add(db, "sites", { color: "red;}" }, site), /color/);
 	await assert.rejects(add(db, "sites", { logo: "../x.svg" }, site), /logo/);
 	await add(db, "sites", { color: "0A7", logo: "01ARZ3NDEKTSV4RRFFQ69G5FAV.png" }, site);
-	assert.equal((await load(db)).sites[0].color, "#00aa77");
+	assert.equal((await everything(db)).sites[0].color, "#00aa77");
 	const page = await read("/shop/sponsor");
 	assert.match(page, /--brand: #00aa77; --over: #000;/);
 	assert.match(page, /<img src="\/v1\/image\/01ARZ3NDEKTSV4RRFFQ69G5FAV\.png" alt="Shop">/);

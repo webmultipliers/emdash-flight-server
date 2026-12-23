@@ -30,7 +30,7 @@ Things to know:
 
 - It takes no payment and sends no invoices. An order records what was agreed.
 - It connects to no ad network or exchange. You book every ad yourself.
-- It is made for direct sponsors, not large inventories: the admin reads at most 1,000 records of each kind. Past that, ads keep running, but the ones it doesn't read can't be opened or changed. The Overview says when you get there.
+- It is made for direct sponsors, not large inventories. It was tested with 10,000 sponsors, orders and ads on one server: lists come in pages of 50 with a search, and what is over can be archived.
 - One flight counts at most 20,000 of each event in one placement in a day, to stop a flood. The Overview says when any were left out.
 - It leaves out bots that say what they are. One that calls itself a browser is counted as a reader, because Cloudflare tells those apart only in a paid product.
 - The admin, the sponsor pages and their messages are in English.

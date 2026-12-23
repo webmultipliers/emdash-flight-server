@@ -8,9 +8,9 @@ import { backup, KEPT, LEFT_OUT, restore } from "../src/flight/backup.ts";
 import { recordPayment, renew } from "../src/flight/billing.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { ready } from "../src/flight/schema.ts";
-import { load, remove } from "../src/flight/store.ts";
+import { remove } from "../src/flight/store.ts";
 import { unzip, zip } from "../src/flight/zip.ts";
-import { ACTOR, add, d1, NOW, setUp, storage } from "./helpers.ts";
+import { everything, ACTOR, add, d1, NOW, setUp, storage } from "./helpers.ts";
 
 const KEY = `${"A".repeat(26)}.png`;
 
@@ -64,7 +64,7 @@ test("a server is the same again from its backup", async () => {
 	assert.deepEqual(dump(fresh, "WHERE record <> 'server'"), dump(old));
 	assert.deepEqual(shelf.files.get(KEY)?.data, new Uint8Array([1, 2, 255]));
 	assert.equal(shelf.sqlite.prepare("SELECT filename FROM media").get()?.filename, "sun.png");
-	const all = await load(next);
+	const all = await everything(next);
 	assert.equal(all.orders[0].received, 1000);
 	await add(next, "sponsors", { name: "After" });
 	await assert.rejects(restore(next, shelf.library, shelf.bucket, file, NOW), /has records already/);
@@ -80,14 +80,14 @@ test("a deleted record's number is never given out again, here or after a restor
 		.bind("c".repeat(32), gone.id)
 		.run();
 	const other = await add(db, "creatives", { sponsor_id: String(sponsor), desc: "Old", sponsored: "A", ctatext: "Go", url: "https://a.example/" });
-	for (const flight of (await load(db)).flights.filter((one) => one.order_id === gone.id)) await remove(db, "flights", flight.id, ACTOR, NOW);
+	for (const flight of (await everything(db)).flights.filter((one) => one.order_id === gone.id)) await remove(db, "flights", flight.id, ACTOR, NOW);
 	await remove(db, "orders", gone.id, ACTOR, NOW);
 	await remove(db, "creatives", other, ACTOR, NOW);
 	const file = await bytes(await backup(db, library, bucket, "0.12.0", NOW));
 
 	const [next, shelf] = [d1(new DatabaseSync(":memory:")), storage()];
 	await restore(next, shelf.library, shelf.bucket, file, NOW);
-	assert.equal((await load(next)).requests[0].order_id, null);
+	assert.equal((await everything(next)).requests[0].order_id, null);
 	const made = await renew(next, order, { starts: "2029-01-01" }, ACTOR, NOW);
 	assert.ok(made.id > gone.id);
 	assert.notEqual((await linksOf(next, made.id)).order, "c".repeat(32));
@@ -124,6 +124,6 @@ test("a file that isn't a whole backup changes nothing", async () => {
 	await assert.rejects(attempt(await change("data/orders-1.json", '[{"id":1,"pay_url":"javascript:alert(1)"}]')), /payment link/);
 	await assert.rejects(attempt(await change("data/sites-1.json", "[{")), /was changed/);
 	await assert.rejects(attempt(await change("data/orders-1.json", '[{"id":1,"sponsor_id":null}]')));
-	assert.equal((await load(fresh)).sites.length, 0, "all of the records, or none");
+	assert.equal((await everything(fresh)).sites.length, 0, "all of the records, or none");
 	assert.ok((await attempt(file)).records > 5000, "and then it still works");
 });

@@ -5,9 +5,9 @@ import { answerChange, answersOn } from "../src/flight/approvals.ts";
 import { deals } from "../src/flight/deals.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
-import { forget, history, load, setPreview } from "../src/flight/store.ts";
+import { forget, history, setPreview } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
-import { ACTOR, add, NOW, setUp, r2 } from "./helpers.ts";
+import { everything, ACTOR, add, NOW, setUp, r2 } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 
@@ -30,7 +30,7 @@ async function booked() {
 		const body = { ad: String(creative), mark: mark ?? /name="mark" value="(\w+)"/.exec(page)?.[1] ?? "", ...values };
 		return ask({ method: "POST", headers: { Origin: from, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body).toString() });
 	};
-	const ad = async () => (await load(db)).creatives[0];
+	const ad = async () => (await everything(db)).creatives[0];
 	const words = { sponsored: "Northwind", desc: "Hosting, managed.", ctatext: "Try it", url: "https://northwind.example/new", note: "" };
 	const alerts = () => (sqlite.prepare("SELECT subject FROM alerts").all() as { subject: string }[]).map((one) => one.subject);
 	const latest = async () => (await history(db, "creatives", creative))[0];
@@ -57,7 +57,7 @@ test("a change waits for the operator while the ad stays as it is", async () => 
 	assert.deepEqual(await ad(), before, "nothing changes by itself");
 	assert.match(await read(), /Your change was sent/);
 	assert.deepEqual(alerts(), ["A sponsor asked for a change to their ad (order #1)"]);
-	assert.match(deals(await load(db), "2027-01-10").find((one) => one.order?.id === order)?.waits ?? "", /asked for a change/);
+	assert.match(deals(await everything(db), "2027-01-10").find((one) => one.order?.id === order)?.waits ?? "", /asked for a change/);
 	const [change] = await answersOn(db, creative);
 	await answerChange(db, change.id, true, "", ACTOR, NOW);
 	assert.deepEqual([(await ad()).desc, (await ad()).url], [words.desc, words.url]);

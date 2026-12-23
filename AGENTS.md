@@ -52,6 +52,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/time.ts`          | Days and clocks in a site's time zone                                                           |
 | `src/flight/sender.ts`        | A sender's address, shortened, for the limits                                                   |
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
+| `src/flight/load.ts`          | Reads what one screen, tool or job needs, with whatever those records name, and the pages and search of lists |
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/availability.ts`  | Which days are sold and which bookings clash, by putting them through `engine.ts`. Pure          |
 | `src/flight/newsletters.ts`   | Which issues of a newsletter have a spot left, which ones a booking gets, and planning them     |
@@ -98,6 +99,8 @@ Rules that break things:
 - A flight's first ad is its `creative_id` and the others are in `more` (`ads.ts`): ask `adsOf()` or `holds()`, never `creative_id` alone. The traffic is split between flights first, then `adOf()` draws one of the winner's ads, so more ads never get a sponsor more.
 - `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
 - A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
+- Nothing reads all records. `load()` takes what is wanted (`Want`, `wantOf()` in `load.ts`), and a screen that needs more asks for it there, or it silently misses records. `tests/scale.test.ts` compares screens with ones that read everything, and opens them with 10,000 of each. A list of records is drawn from `onPage()`, never from everything that was read: the others are only there because something names them.
+- Archiving hides a record from lists and forms, and nothing else: reports, results pages and links go on. Only what is over is archived, and nothing under an archived record is saved until it is brought back.
 - Everything about a showing counts on the day it was decided, in its site's time zone, however late it comes.
 - A banner counts once its picture has loaded. A `seen` or `click` within a second of the answer isn't counted (`count.ts`).
 - `standing()` in `store.ts` says in words what `decide.ts` does. Change both; `tests/records.test.ts` holds them together.

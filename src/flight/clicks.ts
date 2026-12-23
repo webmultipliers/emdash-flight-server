@@ -265,10 +265,13 @@ export async function tracked(db: D1Database, of: { order?: number; sponsor?: nu
 }
 
 /** What every mention did so far, for the screens. */
-export async function clicksSoFar(db: D1Database): Promise<Map<number, Clicked>> {
+export async function clicksSoFar(db: D1Database, mentions: number[]): Promise<Map<number, Clicked>> {
 	await ready(db);
 	const { results } = await db
-		.prepare("SELECT mention_id AS id, SUM(clicks) AS clicks, SUM(automatic) AS automatic FROM link_totals GROUP BY mention_id")
+		.prepare(
+			"SELECT mention_id AS id, SUM(clicks) AS clicks, SUM(automatic) AS automatic FROM link_totals WHERE mention_id IN (SELECT value FROM json_each(?)) GROUP BY mention_id",
+		)
+		.bind(JSON.stringify(mentions))
 		.all<Clicked & { id: number }>();
 	return new Map(results.map(({ id, ...one }) => [id, one]));
 }

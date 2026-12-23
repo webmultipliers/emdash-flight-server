@@ -9,8 +9,8 @@ import { money } from "../src/flight/report.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
-import { load, remove, setPaused } from "../src/flight/store.ts";
-import { ACTOR, add, NOW, setUp } from "./helpers.ts";
+import { remove, setPaused } from "../src/flight/store.ts";
+import { everything, ACTOR, add, NOW, setUp } from "./helpers.ts";
 
 const TODAY = "2027-01-10";
 const nothing = { changes: [], days: [], images: [] };
@@ -20,12 +20,12 @@ test("a renewal copies an order and its ads to new dates, as a draft, once", asy
 	await add(db, "flights", { voice: 30, starts: "2027-01-05", ends: "2027-01-20", pages: [] }, flight);
 	const off = await add(db, "flights", { ...flightValues, enabled: false });
 	assert.ok(off);
-	const old = (await load(db)).orders[0];
+	const old = (await everything(db)).orders[0];
 	assert.equal(renewsOn(old, TODAY), "2027-02-01");
 	assert.equal(renewsOn(old, "2027-06-01"), "2027-06-01", "it is long over");
 	const made = await renew(db, order, { starts: "2027-02-01", until: "2027-01-25" }, ACTOR, NOW);
 	assert.equal(made.again, false);
-	const all = await load(db);
+	const all = await everything(db);
 	const next = all.orders.find((one) => one.id === made.id)!;
 	assert.deepEqual(
 		[next.status, next.starts, next.ends, next.amount, next.follows, next.held_until, next.payment],
@@ -40,9 +40,9 @@ test("a renewal copies an order and its ads to new dates, as a draft, once", asy
 	assert.deepEqual(await renew(db, order, { starts: "2027-02-01" }, ACTOR, NOW), { id: made.id, again: true });
 
 	const free = await renew(db, order, { starts: "2027-02-01", free: true }, ACTOR, NOW);
-	const good = (await load(db)).orders.find((one) => one.id === free.id)!;
+	const good = (await everything(db)).orders.find((one) => one.id === free.id)!;
 	assert.deepEqual([good.kind, good.amount, good.follows], ["comp", null, order]);
-	const shown = async (id: number) => JSON.stringify(screen({ view: "orders", id }, await load(db), nothing, "https://ads.example", NOW));
+	const shown = async (id: number) => JSON.stringify(screen({ view: "orders", id }, await everything(db), nothing, "https://ads.example", NOW));
 	assert.ok((await shown(order)).includes("Renewed by") && (await shown(order)).includes("Made up for by"));
 	assert.ok((await shown(made.id)).includes("It renews") && (await shown(free.id)).includes("It makes up for"));
 	await assert.rejects(renew(db, 99, { starts: "2027-02-01" }, ACTOR, NOW), /gone/);
@@ -52,7 +52,7 @@ test("a renewal copies an order and its ads to new dates, as a draft, once", asy
 test("an order is late by itself, and part payments and refunds are kept", async () => {
 	const { db, order } = await setUp();
 	const now = async (day = TODAY) => {
-		const { state, paid, owed, late } = owing((await load(db)).orders[0], day);
+		const { state, paid, owed, late } = owing((await everything(db)).orders[0], day);
 		return [state, paid, owed, late];
 	};
 	assert.deepEqual(await now(), ["Not set", 0, 125050, false]);
@@ -102,7 +102,7 @@ test("the orders that are owed have a list, the late ones first", async () => {
 		ends: "2026-12-31",
 		amount: "100",
 	});
-	const blocks = screen({ view: "orders" }, await load(db), nothing, "https://ads.example", NOW);
+	const blocks = screen({ view: "orders" }, await everything(db), nothing, "https://ads.example", NOW);
 	assert.ok(JSON.stringify(blocks).includes("Owed to you: 1350.50 USD"));
 	const rows = (blocks.filter((one) => one.type === "table")[0] as unknown as { rows: { state: string }[] }).rows;
 	assert.deepEqual(
@@ -127,7 +127,7 @@ test("the parts of an order add up to its price", async () => {
 	assert.equal(partOf(quarter, { starts: "2027-05-01", ends: "2027-05-31" }), 0);
 	assert.equal(partOf({ ...quarter, ends: "" }, { starts: "2027-01-01", ends: "2027-01-31" }), null);
 	const { db } = await setUp();
-	const [paid] = money((await load(db)).orders, { sponsor: 0, from: "2027-01-01", to: "2027-01-10" });
+	const [paid] = money((await everything(db)).orders, { sponsor: 0, from: "2027-01-01", to: "2027-01-10" });
 	assert.deepEqual([paid.amount, paid.part], ["1250.50 USD", "403.39 USD"]);
 });
 

@@ -1,0 +1,191 @@
+/** Ten thousand of each record: all of them can be found, opened and changed, and a screen reads only its own. */
+
+import assert from "node:assert/strict";
+import { DatabaseSync } from "node:sqlite";
+import { test } from "node:test";
+
+import { load, PAGE, wantOf } from "../src/flight/load.ts";
+import { report } from "../src/flight/report.ts";
+import { ready } from "../src/flight/schema.ts";
+import { screen } from "../src/flight/screens.ts";
+import { archiveOld, book, type Records, save, setArchived } from "../src/flight/store.ts";
+import { addDays } from "../src/flight/time.ts";
+import { run } from "../src/flight/tools.ts";
+import { ACTOR, add, d1, everything, NOW, setUp } from "./helpers.ts";
+import { env } from "./platform.ts";
+
+const { createPlugin } = await import("../src/flight/plugin.ts");
+
+const MANY = 10_000;
+/** How many orders still run. */
+const LIVE = 150;
+const REAL = Math.floor(Date.now() / 1000);
+const TODAY = new Date(REAL * 1000).toISOString().slice(0, 10);
+const RECORDS = ["sponsors", "creatives", "orders", "flights", "issues", "mentions", "requests", "letters"] as const;
+
+/** A server with 10,000 sponsors, each with an ad, an order, a flight, a mention, a request and an email. The first ones still run. */
+async function crowded() {
+	const sqlite = new DatabaseSync(":memory:");
+	const db = d1(sqlite);
+	await ready(db);
+	const site = await add(db, "sites", { name: "Shop", key: "shop", domains: "shop.example", time_zone: "UTC" });
+	for (let one = 1; one <= 40; one++) await add(db, "placements", { site_id: String(site), name: `Spot ${one}`, key: `spot-${one}` });
+	const newsletter = await add(db, "newsletters", { site_id: String(site), name: "Weekly", spots: 3 });
+	const n = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${MANY})`;
+	const ends = `CASE WHEN i <= ${LIVE} THEN '${addDays(TODAY, 20)}' ELSE date('${addDays(TODAY, -60)}', '-' || (i / 10) || ' days') END`;
+	sqlite.exec(`
+		${n} INSERT INTO sponsors (id, name, contact) SELECT i, 'Sponsor ' || printf('%05d', i), 'ada' || i || '@example.com' FROM n;
+		${n} INSERT INTO creatives (id, sponsor_id, format, sponsored, "desc", ctatext, url) SELECT i, i, 'text', 'Sponsor ' || i, 'Message ' || i, 'Go', 'https://example.com/' || i FROM n;
+		${n} INSERT INTO orders (id, sponsor_id, name, kind, status, starts, ends, currency) SELECT i, i, 'Campaign ' || i, 'paid', 'authorized', '2020-01-01', ${ends}, 'USD' FROM n;
+		${n} INSERT INTO flights (id, order_id, creative_id, placement_id, tier, starts, ends) SELECT i, i, i, 1 + i % 40, 'paid', '2020-01-01', '' FROM n;
+		${n} INSERT INTO issues (id, newsletter_id, day, spots) SELECT i, ${newsletter}, date('${TODAY}', '-' || i || ' days'), 3 FROM n;
+		${n} INSERT INTO mentions (id, order_id, creative_id, issue_id, key) SELECT i, i, i, i, 'key-' || i FROM n;
+		${n} INSERT INTO sponsor_requests (id, key, site_id, at, package, placements, pages, voice, starts, ends, currency, sponsored, website, email, "desc", ctatext, url, note, status, order_id)
+			SELECT i, 'k' || i, ${site}, 1, 'Week', '1', '', 0, '2020-01-01', '2020-01-07', 'USD', 'Asker ' || i, '', 'a' || i || '@example.com', 'x', 'x', 'https://example.com/', '', CASE WHEN i > ${MANY - 3} THEN 'new' ELSE 'declined' END, NULL FROM n;
+		${n} INSERT INTO letters (id, key, kind, order_id, site_id, at, address, subject, text, status, next) SELECT i, 'l' || i, 'live', i, ${site}, 1, 'ada' || i || '@example.com', 'Subject ' || i, 'x', 'sent', 0 FROM n;
+		INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) SELECT '${addDays(TODAY, -90)}', placement_id, id, ${site}, creative_id, 10 FROM flights;
+	`);
+	return { sqlite, db };
+}
+
+test("with 10,000 of each, every one is found, opened and changed, and no screen reads them all", async () => {
+	const { sqlite, db } = await crowded();
+	sqlite.exec("CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, status TEXT, created_at TEXT)");
+	Object.assign(env, { FLIGHT_DB: db, DB: db });
+	const route = createPlugin().routes?.admin as unknown as {
+		handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string; message: string } }>;
+	};
+	const send = (input: object) => route.handler({ input, user: { email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
+	const visit = async (view: string, id?: number, given?: object) =>
+		JSON.stringify((await send({ type: "block_action", action_id: `go:${view}`, value: { view, id, given } })).blocks);
+
+	const old = MANY - 4000;
+	for (const view of ["sponsors", "creatives", "orders", "flights", "issues", "mentions", "requests", "letters"] as const) {
+		const { [view]: rows, part, ...others } = await load(db, wantOf({ view }, REAL));
+		assert.equal(part?.total, MANY, view);
+		assert.ok(rows.length <= PAGE && RECORDS.every((one) => one === view || (others as unknown as Records)[one].length <= PAGE), view);
+		const found = await load(db, wantOf({ view, given: { search: `#${old}` } }, REAL));
+		assert.ok(found.part?.ids.includes(old), view);
+		assert.match(await visit(view), /Page 1 of 200, 10,000 in all/, view);
+		assert.doesNotMatch(await visit(view, old), /Page 1 of|Overview/, view);
+		const one = await load(db, wantOf({ view, id: old }, REAL));
+		assert.ok(
+			RECORDS.every((each) => one[each].length < 1000),
+			`${view}: ${RECORDS.map((each) => `${each} ${one[each].length}`)}`,
+		);
+	}
+	assert.match(await visit("sponsors", undefined, { search: "sponsor 06000" }), /Open #6000 /);
+	assert.match(await visit("orders", undefined, { page: "200" }), /Open #1 .*Previous page/);
+	for (const view of ["overview", "deals", "availability", "test", "reports"]) {
+		const began = performance.now();
+		const drawn = await visit(view);
+		assert.ok(drawn.length < 400_000, `${view} is ${drawn.length} long`);
+		assert.ok(performance.now() - began < 3000, `${view} took ${performance.now() - began} ms`);
+	}
+	const now = await load(db, { now: REAL, current: true });
+	assert.equal(now.orders.length, LIVE);
+
+	await save(db, "sponsors", old, { website: "https://changed.example/" }, ACTOR, REAL);
+	const { id } = await book(db, { creative_id: String(old), kind: "paid", share: 1, starts: TODAY, placements: ["3"] }, ACTOR, REAL);
+	assert.equal(id, MANY + 1);
+	const listed = (await run("list", { db, now: REAL } as never, { kind: "orders", search: "Campaign 6000" })) as { total: number; records: { id: number }[] };
+	assert.deepEqual([listed.total, listed.records[0].id], [1, old]);
+
+	const many = await archiveOld(db, ACTOR, REAL);
+	const [{ orders, creatives, sponsors }] = sqlite
+		.prepare(
+			"SELECT (SELECT COUNT(*) FROM orders WHERE archived) AS orders, (SELECT COUNT(*) FROM creatives WHERE archived) AS creatives, (SELECT COUNT(*) FROM sponsors WHERE archived) AS sponsors",
+		)
+		.all() as { orders: number; creatives: number; sponsors: number }[];
+	assert.ok(many > 6000 && many < 7500, String(many));
+	// The creative that was booked again stays.
+	assert.deepEqual([orders, creatives, sponsors], [many, many - 1, 0]);
+	const left = await load(db, wantOf({ view: "orders" }, REAL));
+	assert.equal(left.part?.total, MANY + 1 - many);
+	assert.equal((await load(db, wantOf({ view: "orders", given: { archived: "1" } }, REAL))).part?.total, many);
+});
+
+test("a screen says the same from what it reads as from everything", async () => {
+	const { db, order, orderValues, sponsor, flightValues, placement, creative, site } = await setUp();
+	const other = await add(db, "sponsors", { name: "Contoso", categories: "web hosting" });
+	await add(db, "sponsors", { name: "Northwind", categories: "web hosting" }, sponsor);
+	const theirs = await add(db, "creatives", { sponsor_id: String(other), sponsored: "Contoso", desc: "Hi.", ctatext: "Go", url: "https://contoso.example/" });
+	const second = await add(db, "orders", { ...orderValues, sponsor_id: String(other), whole: true });
+	const under = await add(db, "placements", { site_id: String(site), name: "Under", key: "under" });
+	for (const [spot, voice] of [
+		[placement, 100],
+		[under, 40],
+	])
+		await add(db, "flights", { ...flightValues, order_id: String(second), creative_id: String(theirs), placement_id: String(spot), voice });
+	const newsletter = await add(db, "newsletters", { site_id: String(site), name: "Weekly", spots: 1 });
+	const issue = await add(db, "issues", { newsletter_id: String(newsletter), day: "2027-01-15", spots: 1 });
+	for (const [one, ad] of [
+		[order, creative],
+		[second, theirs],
+	])
+		await add(db, "mentions", { order_id: String(one), kind: "issue", issue_id: String(issue), creative_id: String(ad) });
+	await add(db, "orders", { ...orderValues, name: "Later", status: "draft", starts: "2027-02-01", ends: "2027-02-20" });
+
+	const all = await everything(db);
+	const details = { changes: [], days: [], images: [] };
+	const drawn = (place: Parameters<typeof screen>[0], records: Records) => screen(place, records, details, "https://ads.example", NOW);
+	for (const view of ["sponsors", "creatives", "orders", "flights", "placements", "sites", "newsletters", "issues", "mentions"] as const) {
+		for (const { id } of all[view]) assert.deepEqual(drawn({ view, id }, await load(db, wantOf({ view, id }, NOW))), drawn({ view, id }, all), `${view} ${id}`);
+	}
+	for (const view of ["overview", "deals", "availability"] as const)
+		assert.deepEqual(drawn({ view }, await load(db, { now: NOW, current: true, ahead: true })), drawn({ view }, all), view);
+	assert.match(
+		JSON.stringify(drawn({ view: "orders", id: order }, await load(db, wantOf({ view: "orders", id: order }, NOW)))),
+		/Sold more than there is.*Contoso/,
+	);
+});
+
+test("what is over is archived, stays in reports and can be brought back", async () => {
+	const { sqlite, db, sponsor, creative, order, orderValues, flight, flightValues, site, placement } = await setUp();
+	const asked = { sponsor, from: "2027-01-01", to: "2027-01-31" };
+	sqlite.exec(
+		`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) VALUES ('2027-01-09', ${placement}, ${flight}, ${site}, ${creative}, 7)`,
+	);
+	const listed = async (view: "orders" | "sponsors" | "creatives", archived = "") => (await load(db, wantOf({ view, given: { archived } }, NOW))).part?.ids;
+
+	await assert.rejects(setArchived(db, "orders", order, true, ACTOR, NOW), /isn’t over/);
+	await assert.rejects(setArchived(db, "creatives", creative, true, ACTOR, NOW), /has an order that isn’t over/);
+	await assert.rejects(setArchived(db, "sponsors", sponsor, true, ACTOR, NOW), /has an order that isn’t over/);
+	await add(db, "orders", { ...orderValues, status: "completed" }, order);
+	const before = await report(db, asked);
+	await setArchived(db, "sponsors", sponsor, true, ACTOR, NOW);
+	for (const view of ["orders", "sponsors", "creatives"] as const) assert.deepEqual([await listed(view), (await listed(view, "1"))?.length], [[], 1], view);
+	assert.deepEqual(await report(db, asked), before);
+	assert.equal((await load(db, { now: NOW, during: asked })).orders.length, 1, "its money is in the reports");
+
+	await assert.rejects(add(db, "orders", { name: "New name" }, order), /archived/);
+	await assert.rejects(add(db, "orders", orderValues), /sponsor is archived/);
+	await assert.rejects(add(db, "flights", flightValues), /order is archived/);
+
+	await setArchived(db, "orders", order, false, ACTOR, NOW);
+	assert.deepEqual([await listed("orders"), await listed("sponsors"), await listed("creatives")], [[order], [sponsor], []], "with its sponsor");
+	await setArchived(db, "creatives", creative, false, ACTOR, NOW);
+	await setArchived(db, "orders", order, false, ACTOR, NOW);
+	assert.deepEqual(
+		sqlite.prepare("SELECT what FROM changes WHERE record = 'order' ORDER BY id DESC LIMIT 1").get(),
+		Object.assign(Object.create(null), { what: "Brought back" }),
+	);
+
+	await setArchived(db, "sponsors", sponsor, true, ACTOR, NOW);
+	await book(
+		db,
+		{
+			sponsored: "Northwind",
+			desc: "Again",
+			ctatext: "Go",
+			url: "https://northwind.example/",
+			kind: "paid",
+			share: 1,
+			starts: "2027-02-01",
+			placements: [String(placement)],
+		},
+		ACTOR,
+		NOW,
+	);
+	assert.deepEqual(await listed("sponsors"), [sponsor], "a new booking brings its sponsor back");
+});

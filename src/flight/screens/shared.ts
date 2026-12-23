@@ -5,11 +5,15 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
 import { countryName } from "../countries.ts";
 import { voiceOf } from "../engine.ts";
+import { PAGE } from "../load.ts";
 import { fromUnits, KINDS } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
 import type { Place } from "../screens.ts";
 import type { Creative, Flight, Issue, Mention, Order, Placement, Records, Standing } from "../store.ts";
 import { dayIn } from "../time.ts";
+
+/** How long a list can be before it needs a search. */
+const SHORT = 10;
 
 export const go = (label: string, place: Place, style: "primary" | "secondary" = "secondary"): ActionElement => ({
 	type: "button",
@@ -166,6 +170,62 @@ export function open(view: Place["view"], id: number, name: string): ActionEleme
 	return go(`Open #${id} ${letters.length > 24 ? `${letters.slice(0, 23).join("").trimEnd()}…` : letters.join("")}`.trim(), { view, id });
 }
 export const OPEN = { key: "open", label: "", format: "element" as const };
+
+/** The search above a list, and whether it shows the archived ones. A short list needs none. */
+export function finding(all: Records): Block[] {
+	const { part } = all;
+	if (!part) return [];
+	const { table: view, search, archived, total: many, some } = part;
+	const given = { search, archived: archived ? "1" : "" };
+	return [
+		...(many > SHORT || search !== ""
+			? [
+					{
+						type: "form",
+						block_id: `find-${view}-${search}-${given.archived}`,
+						fields: [
+							{ type: "text_input", action_id: "search", label: "Search, by a name or a number", initial_value: search },
+							...(archived || some
+								? [
+										{
+											type: "select",
+											action_id: "archived",
+											label: "Which ones",
+											options: options({ "": "Not archived", 1: "Archived" }),
+											initial_value: given.archived,
+										},
+									]
+								: []),
+						],
+						submit: { label: "Search", action_id: `find:${view}` },
+					} as Block,
+				]
+			: archived || some
+				? [
+						{
+							type: "actions",
+							elements: [go(archived ? "Back to the others" : "Show the archived ones", { view, given: { archived: archived ? "" : "1" } })],
+						} as Block,
+					]
+				: []),
+	];
+}
+
+/** The way to a list's other pages, below it. */
+export function paging(all: Records): Block[] {
+	const { part } = all;
+	if (!part || (part.total <= PAGE && part.page === 1)) return [];
+	const { table: view, search, archived, page, total: many } = part;
+	const to = (at: number): Place => ({ view, given: { search, archived: archived ? "1" : "", page: String(at) } });
+	const last = Math.max(1, Math.ceil(many / PAGE));
+	return [
+		{ type: "context", text: `Page ${page} of ${last}, ${many.toLocaleString("en-US")} in all.` },
+		{
+			type: "actions",
+			elements: [...(page > 1 ? [go("Previous page", to(Math.min(page - 1, last)))] : []), ...(page < last ? [go("Next page", to(page + 1))] : [])],
+		},
+	];
+}
 
 /** What a flight was sold, in a word or two. */
 export const sells = (one: Flight): string => (one.tier === "house" ? "House" : voiceOf(one) > 0 ? `${voiceOf(one)}%` : "Splits the rest");

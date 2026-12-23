@@ -167,11 +167,9 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 			{ key: "takes", label: "Takes" },
 			{ key: "state", label: "State", format: "badge" },
 			{ key: "recent", label: `Last ${LATELY} days` },
-			{ key: "flights", label: "Flights", format: "number" },
-			...NUMBERS,
+			{ key: "flights", label: "Booked now or later", format: "number" },
 		],
 		placements.map((one) => {
-			const flights = all.flights.filter((flight) => flight.placement_id === one.id);
 			return {
 				open: open("placements", one.id, one.name),
 				placement: name.placement(one),
@@ -187,8 +185,7 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 					.join(", "),
 				state: one.enabled ? "On" : "Off",
 				recent: recent(did.get(one.id)),
-				flights: flights.length,
-				...total(flights),
+				flights: all.flights.filter((flight) => flight.placement_id === one.id).length,
 			};
 		}),
 		"No placements yet.",

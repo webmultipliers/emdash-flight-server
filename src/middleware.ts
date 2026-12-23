@@ -20,7 +20,8 @@ import { csv, readAsked, report } from "./flight/report.ts";
 import type { FlightEnv } from "./flight/router.ts";
 import { EXPORT, RESTORE } from "./flight/screens/backup.ts";
 import { PAGES } from "./flight/screens.ts";
-import { load, Problem } from "./flight/store.ts";
+import { load } from "./flight/load.ts";
+import { Problem } from "./flight/store.ts";
 import { dayIn } from "./flight/time.ts";
 import { VERSION } from "./flight/updates.ts";
 
@@ -45,8 +46,9 @@ const SCOPES = ["mcp:tools:flight", "media:read", "media:write"];
 /** The file a sponsor is sent, for the Reports screen's button. */
 async function sponsorFile(url: URL): Promise<Response> {
 	const db = (env as unknown as FlightEnv).FLIGHT_DB;
-	const { sites, sponsors } = await load(db);
-	const asked = readAsked(Object.fromEntries(url.searchParams), dayIn(Math.floor(Date.now() / 1000), sites[0]?.time_zone ?? "UTC"));
+	const now = Math.floor(Date.now() / 1000);
+	const { sites, sponsors } = await load(db, { now, ids: { sponsors: [Number(url.searchParams.get("sponsor")) || 0] } });
+	const asked = readAsked(Object.fromEntries(url.searchParams), dayIn(now, sites[0]?.time_zone ?? "UTC"));
 	const sponsor = sponsors.find((one) => one.id === asked.sponsor);
 	if (!sponsor) return new Response("Choose a sponsor.", { status: 404 });
 	const name = sponsor.name

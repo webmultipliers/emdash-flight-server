@@ -9,8 +9,8 @@ import { CATEGORIES, decide } from "../src/flight/decide.ts";
 import { inspect } from "../src/flight/inspect.ts";
 import { packageOpenings } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
-import { book, load, type Values } from "../src/flight/store.ts";
-import { ACTOR, add, NOW, setUp } from "./helpers.ts";
+import { book, type Values } from "../src/flight/store.ts";
+import { everything, ACTOR, add, NOW, setUp } from "./helpers.ts";
 
 const ORIGIN = "https://shop.example";
 type Shown = { keep: boolean; token?: string; fields?: { sponsored: string } };
@@ -32,7 +32,7 @@ async function page(voices: { top?: number; side?: number } = {}) {
 			ACTOR,
 			NOW,
 		);
-		const all = await load(db);
+		const all = await everything(db);
 		return { order: id, sponsor: all.orders.find((one) => one.id === id)!.sponsor_id, flight: all.flights.find((one) => one.order_id === id)!.id };
 	};
 	const contoso = await deal("Contoso", { voice: voices.side ?? 0 });
@@ -108,7 +108,7 @@ test("a sponsor doesn't compete with themselves, and the categories cost nothing
 
 test("a test of a request says who steps aside, and why", async () => {
 	const { db, side, sponsor, contoso } = await page();
-	const all = await load(db);
+	const all = await everything(db);
 	assert.equal(all.sponsors.find((one) => one.id === sponsor)?.categories, "email,web hosting");
 	const tested = (await inspect(db, all, { placement: side, beside: String(sponsor) }, NOW))!;
 	const [first, last] = tested.flights;
@@ -120,7 +120,7 @@ test("a test of a request says who steps aside, and why", async () => {
 
 test("competitors who were both sold a share of voice are named on their bookings", async () => {
 	const { db, flight, contoso, fabrikam, site } = await page({ top: 50, side: 50 });
-	const met = async (id: number) => rivals(id, await load(db), "2027-01-10");
+	const met = async (id: number) => rivals(id, await everything(db), "2027-01-10");
 	assert.deepEqual(
 		(await met(flight)).map((one) => [one.sponsor, one.starts, one.ends]),
 		[[contoso.sponsor, "2027-01-10", "2027-01-31"]],
@@ -128,7 +128,7 @@ test("competitors who were both sold a share of voice are named on their booking
 	assert.equal((await met(contoso.flight)).length, 1);
 	assert.equal((await met(fabrikam.flight)).length, 0);
 	assert.ok(
-		JSON.stringify(screen({ view: "flights", id: flight }, await load(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW)).includes(
+		JSON.stringify(screen({ view: "flights", id: flight }, await everything(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW)).includes(
 			"A competitor has the same days",
 		),
 	);
@@ -141,7 +141,7 @@ test("competitors who were both sold a share of voice are named on their booking
 /** Contoso has the whole page, with a flight in both placements, and the others are as they were. */
 async function whole(voice: number, side = 0) {
 	const its = await page({ side });
-	const all = await load(its.db);
+	const all = await everything(its.db);
 	await add(its.db, "sponsors", { categories: "" }, its.contoso.sponsor);
 	await add(its.db, "orders", { status: "paused" }, its.contoso.order);
 	const { id } = await book(
@@ -193,19 +193,23 @@ test("nobody shows beside a whole page's order, even where it has no flight or a
 
 	const tested = (await inspect(
 		db,
-		await load(db),
-		{ placement: third, beside: String((await load(db)).sponsors.find((one) => one.name === "Adventure")?.id) },
+		await everything(db),
+		{ placement: third, beside: String((await everything(db)).sponsors.find((one) => one.name === "Adventure")?.id) },
 		NOW,
 	))!;
 	assert.equal(tested.flights[0].reason, "alone");
-	assert.equal((await inspect(db, await load(db), { placement: third, beside: String(sponsor) }, NOW))?.flights[0].chance, 1, "its own ads can be together");
+	assert.equal(
+		(await inspect(db, await everything(db), { placement: third, beside: String(sponsor) }, NOW))?.flights[0].chance,
+		1,
+		"its own ads can be together",
+	);
 });
 
 test("a whole page is only free when all of its placements are", async () => {
 	const { db, side, placement, flight } = await page({ side: 60 });
 	await add(db, "flights", { voice: 60, ends: "2027-01-20" }, flight);
 	const pack = await add(db, "packages", { name: "Takeover", placements: [String(placement), String(side)], days: 7, voice: 50, whole: true });
-	const all = await load(db);
+	const all = await everything(db);
 	const one = all.packages.find((each) => each.id === pack)!;
 	assert.equal(one.whole, 1);
 	const free = packageOpenings(one, [], all.placements, held(all, "2027-01-10"), "2027-01-10");
@@ -221,10 +225,10 @@ test("the bookings a whole page keeps out are named on both, and so is a placeme
 		...{ order_id: String(order), creative_id: String(creative), placement_id: String(third), tier: "paid", voice: 40, share: 1, enabled: true },
 		...{ starts: "2027-01-01", ends: "2027-01-31" },
 	});
-	const all = await load(db);
+	const all = await everything(db);
 	assert.deepEqual([...new Set(rivals(sold, all, "2027-01-10").map((one) => one.whole))], [true]);
 	const drawn = JSON.stringify(screen({ view: "orders", id }, all, { changes: [], days: [], images: [] }, "https://ads.example", NOW));
 	assert.ok(drawn.includes("Someone else is on the same pages") && drawn.includes("no flight in Foot"));
 	const { id: next } = await renew(db, id, { starts: "2027-02-01", until: "", free: false }, ACTOR, NOW);
-	assert.equal((await load(db)).orders.find((one) => one.id === next)?.whole, 1, "a renewal has the whole page too");
+	assert.equal((await everything(db)).orders.find((one) => one.id === next)?.whole, 1, "a renewal has the whole page too");
 });

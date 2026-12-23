@@ -6,7 +6,7 @@ import type { Checked } from "../check.ts";
 import { parts } from "../pages.ts";
 import type { Place } from "../screens.ts";
 import type { Placement, Records } from "../store.ts";
-import { go, type Stood, total } from "./shared.ts";
+import { go, type Stood } from "./shared.ts";
 import { implementation } from "./records.ts";
 
 /** What a site's pages asked for so far, and a page that was looked at. */
@@ -17,7 +17,7 @@ export interface Guide {
 }
 
 /** Whether the first ad is still to come. */
-export const guiding = (all: Records): boolean => total(all.flights).served === 0;
+export const guiding = (all: Records): boolean => all.has.served === 0;
 
 /** The site the guide is about: the first one with a placement. */
 export const guided = (all: Records): Records["sites"][number] | undefined =>
@@ -125,7 +125,7 @@ export function arrived(all: Records): Block[] {
 	const site = all.sites.find((one) =>
 		all.placements.some((placement) => placement.site_id === one.id && all.flights.some((flight) => flight.placement_id === placement.id && flight.served > 0)),
 	);
-	if (!site || all.orders.length > 1) return [];
+	if (!site || all.has.orders > 1) return [];
 	return [
 		banner(
 			`Your ad is showing on ${site.domains.length === 1 ? site.domains[0] : site.name}`,

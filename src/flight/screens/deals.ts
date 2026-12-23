@@ -51,7 +51,7 @@ export function dealing(all: Records, today: string): Block[] {
 			? [
 					{
 						type: "accordion",
-						label: `Renewed, ended or lost: ${over.length}`,
+						label: `Renewed, ended or lost lately: ${over.length}`,
 						block_id: "over",
 						default_open: false,
 						blocks: [

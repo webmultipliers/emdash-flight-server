@@ -11,8 +11,8 @@ import { correspond, letterDue, rememberServer, reportDays, sendLetter, sendLett
 import { ask, bookRequest, declineRequest, deleteRequest } from "../src/flight/requests.ts";
 import type { Letter } from "../src/flight/sending.ts";
 import { stopPage } from "../src/flight/sponsor.ts";
-import { forget, load, type Order, type Values } from "../src/flight/store.ts";
-import { ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
+import { forget, type Order, type Values } from "../src/flight/store.ts";
+import { everything, ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const DAY = 86400;
@@ -45,8 +45,8 @@ async function office(how: string | null = "check") {
 		assert.deepEqual(list(), []);
 	}
 	const request = async (sponsored = "Contoso") => {
-		if ((await load(db)).packages.length === 0) await add(db, "packages", { name: "Top for a week", placements: [String(records.placement)], days: 7 });
-		const { sites, packages } = await load(db);
+		if ((await everything(db)).packages.length === 0) await add(db, "packages", { name: "Top for a week", placements: [String(records.placement)], days: 7 });
+		const { sites, packages } = await everything(db);
 		const ad = { desc: "Hello there", ctatext: "Go", url: "https://contoso.example/" };
 		const answers = { package: "1", page: "", agree: "", starts: "2027-01-12", sponsored, website: "", email: "kim@contoso.example", note: "", ...ad };
 		await ask(db, sites[0], packages[0], answers, "", "one", SERVER, NOW);
@@ -129,7 +129,7 @@ test("an ad is asked about once for each wording, until they answer", async () =
 		[true],
 		"the older wording isn’t sent",
 	);
-	const all = await load(db);
+	const all = await everything(db);
 	await say(db, all.orders.find((one) => one.id === order) as Order, all.creatives[0], null, SERVER, NOW);
 	await correspond(db, NOW);
 	assert.deepEqual(list(), [], "they approved it");
@@ -250,7 +250,7 @@ test("results go out by themselves on a Monday morning, and the sponsor can stop
 	const key = /https:\/\/ads\.example\/stop\/([a-f0-9]{32})/.exec(sent[0].text)?.[1] ?? "";
 	const open = (method: string, headers = {}) =>
 		stopPage(new Request(`${SERVER}/stop/${key}`, { method, headers, ...(method === "POST" && { body: "" }) }), db, key, async () => false, monday);
-	const reports = async () => (await load(db)).orders[0].reports;
+	const reports = async () => (await everything(db)).orders[0].reports;
 	assert.match(await (await open("GET")).text(), /<button>Stop the emails/);
 	const form = { "Content-Type": "application/x-www-form-urlencoded" };
 	assert.equal((await open("POST", { ...form, Origin: "https://evil.example" })).status, 400);

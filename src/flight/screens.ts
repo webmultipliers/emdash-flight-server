@@ -109,7 +109,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
 	if (view === "overview") {
-		const [heading, ...rest] = overview(all, stood, today, now, server, details.guide ?? { asked: 0, filled: 0 }, given);
+		const [heading, ...rest] = overview(all, stood, today, now, server, details.guide ?? { asked: 0, filled: 0 }, given, details.lately);
 		return [heading, ...(details.newer ? update(details.newer) : updated(details.ran ?? [], now)), ...rest];
 	}
 	if (view === "availability") return availability(all, now);

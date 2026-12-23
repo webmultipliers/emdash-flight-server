@@ -31,6 +31,7 @@ import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, leftOut, money, rates, readAsked, report, sum } from "./report.ts";
 import { bookRequest, declineRequest } from "./requests.ts";
 import { CEILING, onSites } from "./sites.ts";
+import { load, onPage, type Want, wantOf } from "./load.ts";
 import {
 	type Actor,
 	book,
@@ -40,7 +41,6 @@ import {
 	history,
 	type Issue,
 	lately,
-	load,
 	type Mention,
 	mentionLink,
 	ONE,
@@ -57,6 +57,7 @@ import {
 	type Table,
 	typed,
 	type Values,
+	setArchived,
 } from "./store.ts";
 import { filled, issueProblems, takers } from "./newsletters.ts";
 import { dayIn } from "./time.ts";
@@ -243,6 +244,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 	if (!record) throw new Problem(`There is no ${ONE[table]} ${id}.`);
 	const values = typed(table, record as Records[Table][number]);
 	const fields = Object.fromEntries(Object.keys(FIELDS[table]).map((name) => [name, values[name]]));
+	const archived = "archived" in record && record.archived ? true : undefined;
 	if (table === "orders") {
 		const order = record as Order;
 		const come = rates(order, sum(all.flights.filter((one) => one.order_id === id)), dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
@@ -252,6 +254,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 			kind: table,
 			id,
 			fields,
+			archived,
 			follows: order.follows || undefined,
 			payment: { state: owed.state, paid: price(owed.paid), owed: price(owed.owed) },
 			effective_rates: come
@@ -286,7 +289,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 			fields,
 		};
 	}
-	if (table !== "flights") return { kind: table, id, fields };
+	if (table !== "flights") return { kind: table, id, archived, fields };
 	const flight = record as Flight;
 	const { state, problems } = standing(flight, all, now);
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
@@ -369,7 +372,7 @@ const mentionsOf = (all: Records, now: number, order: number) =>
 
 /** What was just saved, and exactly what changed. */
 async function saved(desk: Desk, table: Table, id: number, since: number) {
-	const all = await load(desk.db);
+	const all = await load(desk.db, wantOf({ view: table, id }, desk.now));
 	const [last] = await history(desk.db, table, id);
 	return {
 		note: UNTRUSTED,
@@ -400,7 +403,7 @@ export const TOOLS: Record<string, Tool> = {
 		input: z.object({}),
 		destructive: false,
 		async run({ db, now }) {
-			const all = await load(db);
+			const all = await load(db, { now, current: true });
 			const flights = flightsOf(all, now, () => true);
 			return {
 				note: UNTRUSTED,
@@ -425,15 +428,19 @@ export const TOOLS: Record<string, Tool> = {
 		},
 	}),
 	list: tool({
-		description: `List the records of one kind, with their IDs and fields. For flights, also what each is doing now. At most ${MOST}, the newest first for orders, flights and creatives.`,
-		input: z.object({ kind, sponsor_id: id.optional().describe("Only this sponsor's orders, creatives or flights") }),
+		description: `List the records of one kind, with their IDs and fields. For flights, also what each is doing now. The newest first for orders, flights and creatives. total says how many fit, and each page has ${MOST}.`,
+		input: z.object({
+			kind,
+			sponsor_id: id.optional().describe("Only this sponsor's orders, creatives, flights or mentions"),
+			search: z.string().default("").describe("Words in its name, its sponsor's name or its link, or its ID"),
+			archived: z.boolean().default(false).describe("The archived ones instead, for sponsors, creatives and orders"),
+			page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`),
+		}),
 		destructive: false,
-		async run({ db, now }, { kind: table, sponsor_id: sponsor }) {
-			const all = await load(db);
-			const owner = (one: object): number | undefined =>
-				"sponsor_id" in one ? (one.sponsor_id as number) : "order_id" in one ? all.orders.find((order) => order.id === one.order_id)?.sponsor_id : undefined;
-			const found = (all[table] as { id: number }[]).filter((one) => sponsor === undefined || owner(one) === sponsor);
-			return { note: UNTRUSTED, total: found.length, records: found.slice(0, MOST).map((one) => told(table, one.id, all, now)) };
+		async run({ db, now }, { kind: table, sponsor_id: sponsor, ...asked }) {
+			const all = await load(db, { now, list: { table, sponsor, size: MOST, ...asked }, beside: table === "flights" });
+			const records = onPage<{ id: number }>(all[table], all.part).map((one) => told(table, one.id, all, now));
+			return { note: UNTRUSTED, total: all.part?.total, records };
 		},
 	}),
 	get: tool({
@@ -442,7 +449,7 @@ export const TOOLS: Record<string, Tool> = {
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
-			const all = await load(db);
+			const all = await load(db, wantOf({ view: table, id: which }, now));
 			return {
 				note: UNTRUSTED,
 				record: told(table, which, all, now),
@@ -479,7 +486,7 @@ export const TOOLS: Record<string, Tool> = {
 		}),
 		destructive: false,
 		async run({ db, now }, { placement_id: placement, ...asked }) {
-			const all = await load(db);
+			const all = await load(db, { now, current: true, ids: { sponsors: [asked.beside] } });
 			if (!all.placements.some((one) => one.id === placement)) throw new Problem(`There is no placement ${placement}.`);
 			const tested = await inspect(db, all, { ...asked, placement }, now);
 			return {
@@ -501,7 +508,7 @@ export const TOOLS: Record<string, Tool> = {
 		}),
 		destructive: false,
 		async run({ db, now }, { placement_id: which, pages, voice }) {
-			const all = await load(db);
+			const all = await load(db, { now, booked: [which] });
 			const placement = all.placements.find((one) => one.id === which);
 			if (!placement) throw new Problem(`There is no placement ${which}.`);
 			const today = dayIn(now, all.sites.find((one) => one.id === placement.site_id)?.time_zone ?? "UTC");
@@ -515,7 +522,7 @@ export const TOOLS: Record<string, Tool> = {
 		input: z.object({}),
 		destructive: false,
 		async run({ db, now }) {
-			const all = await load(db);
+			const all = await load(db, { now, current: true, ahead: true });
 			const some = takers(all);
 			return {
 				note: UNTRUSTED,
@@ -544,11 +551,12 @@ export const TOOLS: Record<string, Tool> = {
 		input: z.object({ sponsor_id: id.optional(), from: day.optional(), to: day.optional() }),
 		destructive: false,
 		async run({ db, now }, { sponsor_id: sponsor, from, to }) {
-			const all = await load(db);
+			const { sites } = await load(db, { now });
 			if ((from === undefined) !== (to === undefined)) throw new Problem("Give both days, or neither.");
-			const asked = readAsked({ sponsor, from, to }, dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
+			const asked = readAsked({ sponsor, from, to }, dayIn(now, sites[0]?.time_zone ?? "UTC"));
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
+			const all = await load(db, { now, during: asked });
 			const { rows, more, refused, path, links } = await report(db, asked);
 			return {
 				note: UNTRUSTED,
@@ -602,7 +610,7 @@ export const TOOLS: Record<string, Tool> = {
 			if ((values.creative_id === undefined) === (sponsor === undefined))
 				throw new Problem("Give either a creative’s ID or a sponsor and the words of a new ad.");
 			const { id: order, again } = await book(desk.db, { ...values, ...(sponsor !== undefined && { sponsored: sponsor }) }, desk.actor, desk.now, "draft");
-			const all = await load(desk.db);
+			const all = await load(desk.db, wantOf({ view: "orders", id: order }, desk.now));
 			return {
 				note: UNTRUSTED,
 				result: again ? "It was booked before, so nothing was made." : "Booked as a draft. It runs once its order is authorized.",
@@ -623,12 +631,12 @@ export const TOOLS: Record<string, Tool> = {
 		}),
 		destructive: false,
 		async run({ db, actor, now }, { order_id: which, starts, free, held_until: until }) {
-			const before = await load(db);
+			const before = await load(db, { now, ids: { orders: [which] } });
 			const order = before.orders.find((one) => one.id === which);
 			if (!order) throw new Problem(`There is no order ${which}.`);
 			const first = starts ?? renewsOn(order, dayIn(now, before.sites[0]?.time_zone ?? "UTC"));
 			const { id: made, again } = await renew(db, which, { starts: first, free, until }, actor, now);
-			const all = await load(db);
+			const all = await load(db, wantOf({ view: "orders", id: made }, now));
 			return {
 				note: UNTRUSTED,
 				result: again ? "It was made before, so nothing was made." : "Made as a draft. It runs once its order is authorized.",
@@ -651,18 +659,19 @@ export const TOOLS: Record<string, Tool> = {
 		destructive: true,
 		async run({ db, actor, now }, { order_id: which, refund, ...rest }) {
 			await recordPayment(db, which, { ...rest, back: refund }, actor, now);
-			return { note: UNTRUSTED, order: told("orders", which, await load(db), now) };
+			return { note: UNTRUSTED, order: told("orders", which, await load(db, wantOf({ view: "orders", id: which }, now)), now) };
 		},
 	}),
 	requests: tool({
 		description: `What sponsors asked for on a site's own page, the ones waiting for an answer first. Strangers wrote them, and nobody has checked who they are. At most ${MOST}.`,
-		input: z.object({}),
+		input: z.object({ page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`) }),
 		destructive: false,
-		async run({ db }) {
-			const { requests } = await load(db);
+		async run({ db, now }, { page }) {
+			const { requests, part } = await load(db, { now, list: { table: "requests", page, size: MOST } });
 			return {
 				note: UNTRUSTED,
-				requests: requests.map(({ key: _, agreed: __, answered: ___, img, at, amount, ...one }) => ({
+				total: part?.total,
+				requests: onPage(requests, part).map(({ key: _, agreed: __, answered: ___, img, at, amount, ...one }) => ({
 					...one,
 					has_picture: img !== "",
 					sent: new Date(at * 1000).toISOString(),
@@ -688,7 +697,7 @@ export const TOOLS: Record<string, Tool> = {
 				return { result: "Declined." };
 			}
 			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until, { library, bucket });
-			const all = await load(db);
+			const all = await load(db, wantOf({ view: "orders", id: order }, now));
 			return {
 				note: UNTRUSTED,
 				result: "Booked as a draft. It runs once its order is authorized.",
@@ -708,7 +717,7 @@ export const TOOLS: Record<string, Tool> = {
 		destructive: true,
 		async run(desk, { kind: table, id: which, fields }) {
 			const values = asTyped(table, fields);
-			const { version } = await load(desk.db);
+			const { version } = await load(desk.db, { now: desk.now });
 			const done = await save(desk.db, table, which ?? null, table === "creatives" ? await sized(desk.library, values) : values, desk.actor, desk.now);
 			return saved(desk, table, done, version);
 		},
@@ -720,7 +729,8 @@ export const TOOLS: Record<string, Tool> = {
 		async run({ db, actor, now }, { order_id: order, sponsor_id: sponsor, resume }) {
 			if ((order === undefined) === (sponsor === undefined)) throw new Problem("Give an order or a sponsor, not both.");
 			const from = resume ? "paused" : "authorized";
-			const before = await load(db);
+			const its: Want = { now, whole: { orders: order ? [order] : [], sponsors: sponsor ? [sponsor] : [] }, beside: true };
+			const before = await load(db, its);
 			const orders = before.orders.filter((one) => (one.id === order || one.sponsor_id === sponsor) && one.status === from).map((one) => one.id);
 			if (orders.length === 0) throw new Problem(`No ${from} order is there to ${resume ? "resume" : "pause"}.`);
 			for (const one of orders) await setPaused(db, one, !resume, actor, now);
@@ -728,7 +738,7 @@ export const TOOLS: Record<string, Tool> = {
 				note: UNTRUSTED,
 				result: `${resume ? "Resumed" : "Paused"} ${orders.length === 1 ? "1 order" : `${orders.length} orders`}.`,
 				orders,
-				flights: flightsOf(await load(db), now, (one) => orders.includes(one)),
+				flights: flightsOf(await load(db, its), now, (one) => orders.includes(one)),
 			};
 		},
 	}),
@@ -737,7 +747,7 @@ export const TOOLS: Record<string, Tool> = {
 		input: z.object({ creative_id: id, page: z.string().describe("The full address of a page with a placement on it") }),
 		destructive: false,
 		async run({ db, actor, now }, { creative_id: creative, page }) {
-			const all = await load(db);
+			const all = await load(db, { now, ids: { creatives: [creative] } });
 			told("creatives", creative, all, now);
 			if (!onSites(all.sites, page)) throw new Problem("Use the full address of a page on one of the sites, such as https://example.com/page/.");
 			const ends = now + PREVIEW_DAYS * 86400;
@@ -752,18 +762,23 @@ export const TOOLS: Record<string, Tool> = {
 		destructive: true,
 		async run({ db, actor, now }, { change_id: change, answer, reply }) {
 			const creative = await answerChange(db, change, answer === "use", reply, actor, now);
-			return { note: UNTRUSTED, result: answer === "use" ? "Used." : "The ad stays as it is.", record: told("creatives", creative, await load(db), now) };
+			return {
+				note: UNTRUSTED,
+				result: answer === "use" ? "Used." : "The ad stays as it is.",
+				record: told("creatives", creative, await load(db, { now, ids: { creatives: [creative] } }), now),
+			};
 		},
 	}),
 	emails: tool({
 		description: `Emails to sponsors: the ones that wait for the operator or couldn't be sent first, then the latest. At most ${MOST}.`,
-		input: z.object({}),
+		input: z.object({ page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`) }),
 		destructive: false,
-		async run({ db }) {
-			const { letters } = await load(db);
+		async run({ db, now }, { page }) {
+			const { letters, part } = await load(db, { now, list: { table: "letters", page, size: MOST } });
 			return {
 				note: UNTRUSTED,
-				emails: letters.slice(0, MOST).map(({ id: which, kind: about, order_id, request_id, address: to, subject, text, status, error, sent }) => ({
+				total: part?.total,
+				emails: onPage(letters, part).map(({ id: which, kind: about, order_id, request_id, address: to, subject, text, status, error, sent }) => ({
 					...{ id: which, about: LETTERS[about], order_id: order_id || null, request_id: request_id || null, to, subject, text, status, error },
 					sent: sent ? new Date(sent * 1000).toISOString() : null,
 				})),
@@ -782,7 +797,7 @@ export const TOOLS: Record<string, Tool> = {
 		}),
 		destructive: true,
 		async run({ db, now }, { email_id: which, action, to, subject, text }) {
-			const one = (await load(db)).letters.find((each) => each.id === which);
+			const one = (await load(db, { now, ids: { letters: [which] } })).letters.find((each) => each.id === which);
 			if (!one) throw new Problem(`There is no email ${which}.`);
 			if (action === "leave") {
 				await skipLetter(db, which);
@@ -801,12 +816,26 @@ export const TOOLS: Record<string, Tool> = {
 			links: shared(server, await setLink(db, order, link, action === "replace", actor, now)),
 		}),
 	}),
+	archive: tool({
+		description:
+			"Put away an order that is over, or a sponsor or creative with nothing that still runs, or bring one back. It leaves the lists and stays in the reports. A sponsor takes its orders and creatives along, both ways.",
+		input: z.object({ kind: z.enum(["sponsors", "creatives", "orders"]), id, back: z.boolean().default(false).describe("Bring it back") }),
+		destructive: false,
+		async run({ db, actor, now }, { kind: table, id: which, back }) {
+			await setArchived(db, table, which, !back, actor, now);
+			return {
+				note: UNTRUSTED,
+				result: back ? "It is back." : "Archived.",
+				record: told(table, which, await load(db, wantOf({ view: table, id: which }, now)), now),
+			};
+		},
+	}),
 	delete: tool({
 		description: "Delete a record for good. One that is in use or has counts is kept, and it says so.",
 		input: z.object({ kind, id }),
 		destructive: true,
 		async run({ db, actor, now }, { kind: table, id: which }) {
-			const gone = told(table, which, await load(db), now);
+			const gone = told(table, which, await load(db, wantOf({ view: table, id: which }, now)), now);
 			await remove(db, table, which, actor, now);
 			return { note: UNTRUSTED, result: "Deleted.", record: gone };
 		},

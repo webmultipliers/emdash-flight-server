@@ -10,6 +10,8 @@
  * - GET  /v1/html/<code>   an HTML ad's own page, for its frame, and its files beside it
  * - GET  /v1/pick.js        what a page opened to choose a spot runs
  * - POST /v1/pick           the spot that was clicked there
+ * - GET  /v1/why.js         what a pressed label runs, on a site whose readers can ask why they see an ad
+ * - POST /v1/report         what a reader says is wrong with an ad
  * - GET  /go/<key>          a tracked link, such as one in a newsletter
  * - GET  /data/<key>/<file>  what another program reads (feeds.ts)
  *
@@ -31,6 +33,7 @@ import { waitUntil } from "cloudflare:workers";
 import script from "./client/flight.js?raw";
 import frame from "./client/frame.js?raw";
 import picker from "./client/pick.js?raw";
+import why from "./client/why.js?raw";
 import { readBody } from "./body.ts";
 import { isBot } from "./bots.ts";
 import { count } from "./count.ts";
@@ -48,6 +51,7 @@ import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import { namedPage } from "./named.ts";
+import { report } from "./reports.ts";
 import { orderPage, say, sponsorPage, stopPage } from "./sponsor.ts";
 import { hex } from "./tokens.ts";
 
@@ -97,6 +101,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (pathname === "/v1/pick") return answer(request, env, onPick);
 	if (pathname === "/v1/pick.js") return Promise.resolve(new Response(picker, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	if (pathname === "/v1/count") return answer(request, env, onCount);
+	if (pathname === "/v1/report") return answer(request, env, onReport);
+	if (pathname === "/v1/why.js") return Promise.resolve(new Response(why, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	return null;
 }
 
@@ -148,6 +154,17 @@ async function onCount(request: Request, env: FlightEnv, body: unknown): Promise
 		if (!(await flooding(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request));
 	} catch (error) {
 		console.error("[flight] A message wasn't counted:", error);
+	}
+	return Response.json({ ok: true });
+}
+
+/** The same answer whatever happened, as for a count. */
+async function onReport(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
+	try {
+		if (!(await tooMany(request, env, "report")))
+			await report(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), new URL(request.url).origin, bot(request));
+	} catch (error) {
+		console.error("[flight] A report wasn't kept:", error);
 	}
 	return Response.json({ ok: true });
 }
@@ -288,6 +305,8 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			server,
 			site: site.key,
 			label: site.label,
+			// Whether the label can be pressed, and what the site is called there.
+			...(site.why && { why: site.name }),
 			pages: site.pages
 				.map((page) => page.key)
 				.filter(isAddress)

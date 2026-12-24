@@ -429,3 +429,82 @@ test("an HTML ad that leaves for another page is taken down", async () => {
 	assert.deepEqual([slot.hidden, slot.querySelector("flight-message")], [true, null]);
 	close();
 });
+
+const WHY = smaller(fileURLToPath(new URL("../src/flight/client/why.js", import.meta.url)));
+
+test("where a site lets readers ask, the label is a button that says who the ad is from and sends a report", async () => {
+	// Elsewhere it is the words it always was.
+	const plain = await page({ keep: false, token: "t", format: "text", fields: WORDS });
+	assert.equal(plain.ad()?.querySelector(".label")?.tagName, "SPAN");
+	plain.close();
+
+	const { window, ad, close } = await page({ keep: false, token: "t", format: "text", fields: WORDS }, undefined, { site: { why: "Shop <Daily>" } });
+	const sent: { url: string; body: { v: number; token: string; reason: string } }[] = [];
+	const decide = window.fetch;
+	window.fetch = (async (url: string, init: { body: string }) => {
+		if (!url.endsWith("/v1/report")) return decide(url, init);
+		sent.push({ url, body: JSON.parse(init.body) });
+		return {};
+	}) as typeof window.fetch;
+	const label = ad()?.querySelector(".label") as HTMLButtonElement;
+	assert.deepEqual(
+		[label.tagName, label.getAttribute("part"), label.textContent, label.getAttribute("aria-expanded")],
+		["BUTTON", "label", "Sponsored", "false"],
+	);
+	assert.equal(window.document.querySelector("script[src]"), null, "nothing more is loaded until it is pressed");
+
+	label.click();
+	const loaded = window.document.querySelector('script[src="https://ads.example/v1/why.js"]') as HTMLScriptElement;
+	assert.ok(loaded);
+	// What a browser does with that script.
+	Object.defineProperty(window.document, "currentScript", { get: () => loaded, configurable: true });
+	window.eval(WHY);
+	loaded.dispatchEvent(new window.Event("load"));
+	await rest();
+	const panel = ad()?.querySelector(".why") as HTMLElement;
+	assert.equal(panel.getAttribute("part"), "why");
+	assert.equal(label.getAttribute("aria-expanded"), "true");
+	assert.match(panel.textContent ?? "", /^From Northwind, a sponsor of Shop <Daily>\. Chosen for this page, not for you/);
+	assert.match(panel.textContent ?? "", /nothing about you is kept, and no cookie is set/);
+	assert.equal(panel.querySelector("daily"), null, "a name is written as text");
+	assert.doesNotMatch(panel.textContent ?? "", /%|tier|share/i);
+
+	const press = (words: string) => ([...panel.querySelectorAll("button")].find((one) => one.textContent === words) as HTMLButtonElement).click();
+	press("Report");
+	assert.deepEqual(
+		[...panel.querySelectorAll("button")].map((one) => one.textContent),
+		["It is misleading", "It is offensive", "It doesn’t work", "It doesn’t belong here", "Close"],
+	);
+	press("It doesn’t work");
+	await rest();
+	assert.deepEqual(sent, [{ url: "https://ads.example/v1/report", body: { v: 1, token: "t", reason: "broken" } }]);
+	assert.match(panel.querySelector('[role="status"]')?.textContent ?? "", /^Thank you\. Shop <Daily> was told/);
+	assert.deepEqual(
+		[...panel.querySelectorAll("button")].map((one) => one.textContent),
+		["Close"],
+		"one report for a showing",
+	);
+	assert.equal(window.document.cookie, "");
+	assert.equal(window.localStorage.length, 0);
+
+	press("Close");
+	assert.equal(ad()?.querySelector(".why"), null);
+	assert.equal(label.getAttribute("aria-expanded"), "false");
+	// Pressed again, it opens without loading anything, and Escape closes it.
+	label.click();
+	await rest();
+	assert.equal(window.document.querySelectorAll("script[src]").length, 1);
+	(ad()?.querySelector(".why") as HTMLElement).dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+	assert.equal(ad()?.querySelector(".why"), null);
+	close();
+});
+
+test("a preview's label isn't pressed: there is no showing to report", async () => {
+	const { ad, close } = await page({}, IN_VIEW, {
+		site: { why: "Shop" },
+		url: `https://shop.example/about#flight-preview=1.2.${"a".repeat(64)}`,
+		whole: { ok: true, format: "text", fields: WORDS },
+	});
+	assert.equal(ad()?.querySelector(".label")?.tagName, "SPAN");
+	close();
+});

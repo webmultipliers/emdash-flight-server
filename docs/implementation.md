@@ -103,7 +103,7 @@ An ad has styles of its own that the page can't break. Change them with CSS vari
 flight-message::part(box) { border-radius: 8px; }
 ```
 
-The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame` and `preview`. An HTML ad looks as its own code says: from outside you can only style its `frame`.
+The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`. An HTML ad looks as its own code says: from outside you can only style its `frame`.
 
 ### Keep the page from moving
 
@@ -144,6 +144,14 @@ A link with an address of its own opens that address, so an ad can have several.
 **A picture for when it can't load.** Choose an image for the creative, and it shows, with the link, where the ad doesn't arrive within ten seconds. Newsletters show it too, because mail programs run no HTML ads. Without one, the slot closes.
 
 **If your page has a content security policy**, allow the server's address in `frame-src`, beside `script-src`, `connect-src` and `img-src`.
+
+## Readers can ask why they see an ad
+
+Turn on **Readers can ask why they see an ad** on the site's screen, and the label of each ad becomes a button. It is still the part `label`, with the same words, so your styles hold, and it gets a small "i" in a circle after it. Pressed, it opens a small box over the ad, the part `why`, in small print: who the message is from, and that it was chosen for the page and nothing about the reader is kept. **Report** offers four reasons: it is misleading, it is offensive, it doesn't work, it doesn't belong here. There is no box to type in.
+
+A report reaches you by email, once a day for a flight, and is on the Overview and on the flight's screen with how often each reason came. It changes nothing by itself. Each showing can be reported once, and only totals are kept.
+
+Nothing more is loaded until a label is pressed. Then the script loads `/v1/why.js` from the server, about 4 KB, and a report is one request to `/v1/report`. A page with a content security policy needs nothing new for it. A preview's label stays as it was.
 
 ## Accessibility
 
@@ -233,6 +241,15 @@ What `fields` holds depends on `format`:
 Show an HTML ad only in a frame with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"`. It sends your page messages, each `{ "flight": 1, "step": "..." }`: `ready` once it has loaded, which is when it counts as served, `height` with its `height` in pixels, and `click`. Take them only from that frame's own window.
 
 Put a label such as "Sponsored" over every ad. The answer doesn't hold the site's label. Write the words as text, never as HTML, and give the link `rel="sponsored"`.
+
+### Report an ad
+
+```json
+POST /v1/report
+{ "v": 1, "token": "...", "reason": "misleading" }
+```
+
+Only for a site that turned on **Readers can ask why they see an ad**. The reasons are `misleading`, `offensive`, `broken` and `unsuitable`. A token is taken once, within a day of its answer, and the answer is always `{ "ok": true }`.
 
 ### Count what happened
 

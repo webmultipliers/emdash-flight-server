@@ -479,6 +479,12 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					"listing",
 					"0",
 				),
+				toggle(
+					"Readers can ask why they see an ad",
+					"The label on each ad becomes a button. It says who the sponsor is and that nothing about the reader was used or kept, and lets them report the ad to you with one of a few reasons.",
+					"why",
+					"0",
+				),
 				input("utm", "UTM tags for its ads’ links. {site}, {placement} and {order} are filled in (leave empty for none)", { or: record ? "" : TAGS }),
 				select(
 					"letters",

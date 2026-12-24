@@ -3,6 +3,8 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { leftOut } from "../report.ts";
+import { type Reported, REPORTED_DAYS, sayReported } from "../reports.ts";
+import { brief } from "../time.ts";
 import type { Details } from "../screens.ts";
 import { LATELY, type Lately, needsAttention, type Records, RUNNING } from "../store.ts";
 import { isNewer, marked, MODE, type Mode, type Notes, type Ran, UPSTREAM, VERSION } from "../updates.ts";
@@ -68,6 +70,7 @@ export function overview(
 	given: Record<string, string>,
 	did: Map<number, Lately> = new Map(),
 	emails?: Details["emails"],
+	reported: Reported[] = [],
 ): Block[] {
 	const title: Block = { type: "header", text: "Overview" };
 	const first = guiding(all) ? guide(all, stood, server, seen, given) : arrived(all);
@@ -93,7 +96,18 @@ export function overview(
 		const cut = given.all === undefined && rows.length > MOST;
 		return [heading(name, cut ? go(`All ${rows.length}`, { view: "overview", given: { all: key } }) : undefined), draw(cut ? rows.slice(0, MOST) : rows)];
 	};
+	// One row for each flight that readers reported, the latest first.
+	const told = [...Map.groupBy(reported, (one) => one.flight_id)].map(([id, its]) => {
+		const flight = stood.find((one) => one.id === id) ?? all.flights.find((one) => one.id === id);
+		const whose = flight ? name.sponsor(all.orders.find((order) => order.id === flight.order_id)?.sponsor_id ?? 0) : "";
+		return { open: open("flights", id, whose || `Flight #${id}`), said: sayReported(its), last: brief(its[0].last), by: { last: its[0].last } };
+	});
 	const lists = [
+		...(told.length > 0
+			? some("reported", `Reported by readers, last ${REPORTED_DAYS} days`, told, (rows) =>
+					table([opens("Flight"), { key: "said", label: "What they said", long: true }, { key: "last", label: "Last" }], rows, ""),
+				)
+			: []),
 		...(attention.length > 0
 			? some("attention", "Needs attention", attention, (rows) =>
 					table(

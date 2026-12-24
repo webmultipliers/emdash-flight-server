@@ -21,6 +21,7 @@ export const KEPT: Record<string, string[]> = {
 	totals: ["day", "placement_id", "flight_id"],
 	ad_totals: ["day", "placement_id", "flight_id", "creative_id"],
 	refused: ["day", "site_id", "flight_id", "reason"],
+	reader_reports: ["day", "flight_id", "creative_id", "placement_id", "reason"],
 	requests: ["day", "placement_id"],
 	changes: ["id"],
 	creative_words: ["creative_id", "ended"],
@@ -50,6 +51,7 @@ export const KEPT: Record<string, string[]> = {
 export const LEFT_OUT = [
 	"meta",
 	"used_tokens",
+	"reported_tokens",
 	"link_visits",
 	"request_senders",
 	"alerts",

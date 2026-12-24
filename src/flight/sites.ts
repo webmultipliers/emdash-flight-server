@@ -17,6 +17,8 @@ export interface Site {
 	pitch: string;
 	/** Whether it has a page for its readers that names its sponsors (named.ts). */
 	listing: boolean;
+	/** Whether readers can press an ad's label to ask why they see it, and report it (reports.ts). */
+	why: boolean;
 	/** The UTM tags its ads' links get, or empty. */
 	utm: string;
 	/** What a sponsor accepts with a request, or empty. */
@@ -31,12 +33,13 @@ export interface Site {
 	ceiling: number;
 }
 
-export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "listing"> & {
+export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "listing" | "why"> & {
 	domains: string;
 	enabled: number;
 	pages: string;
 	selling: number;
 	listing: number;
+	why: number;
 };
 
 /** The least, the usual and the most a site's daily limit can be. The usual is far above most sites' days, so it only stops a flood. */
@@ -54,6 +57,7 @@ export function toSite(row: SiteRow): Site {
 		enabled: row.enabled === 1,
 		selling: row.selling === 1,
 		listing: row.listing === 1,
+		why: row.why === 1,
 		pages: JSON.parse(row.pages) as Page[],
 	};
 }

@@ -519,6 +519,21 @@ export const MIGRATIONS: string[][] = [
 	["ALTER TABLE orders ADD COLUMN shares INTEGER NOT NULL DEFAULT 0"],
 	// A site's page for its readers that names its sponsors, and the sponsors who are named on such pages.
 	["ALTER TABLE sites ADD COLUMN listing INTEGER NOT NULL DEFAULT 0", "ALTER TABLE sponsors ADD COLUMN listed INTEGER NOT NULL DEFAULT 0"],
+	// What readers report about an ad, as totals for each day, and the showings that were reported, so each is only once (reports.ts).
+	[
+		"ALTER TABLE sites ADD COLUMN why INTEGER NOT NULL DEFAULT 0",
+		`CREATE TABLE IF NOT EXISTS reader_reports (
+			day TEXT NOT NULL,
+			site_id INTEGER NOT NULL,
+			placement_id INTEGER NOT NULL,
+			flight_id INTEGER NOT NULL,
+			creative_id INTEGER NOT NULL,
+			reason TEXT NOT NULL,
+			reports INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (day, flight_id, creative_id, placement_id, reason)
+		) WITHOUT ROWID`,
+		"CREATE TABLE IF NOT EXISTS reported_tokens (hash TEXT PRIMARY KEY, issued INTEGER NOT NULL) WITHOUT ROWID",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

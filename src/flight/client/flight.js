@@ -44,6 +44,8 @@
 		.box { padding: var(--flight-padding, 0.75em 1em); border: var(--flight-border, 1px solid currentColor); background: var(--flight-background, transparent); line-height: 1.5; }
 		.preview { display: block; margin-bottom: 0.5em; padding: 0.25em 0.5em; background: #ffe08a; color: #000; }
 		.label { display: block; font-size: 0.8em; color: var(--flight-label-color, inherit); }
+		button.label { padding: 0; border: 0; background: none; font-family: inherit; text-align: inherit; cursor: pointer; }
+		button.label::after { content: "i"; display: inline-block; box-sizing: border-box; width: 1.25em; height: 1.25em; margin-inline-start: 0.375em; border: 1px solid; border-radius: 50%; font: italic bold 0.75em/1.1 Georgia, serif; text-align: center; vertical-align: 0.1em; }
 		.ad { display: flex; flex-wrap: wrap; gap: 0.75em 1em; margin-top: 0.25em; }
 		.picture { position: relative; flex: 1 1 10em; max-width: var(--flight-image-width, 20em); }
 		.picture img { display: block; width: 100%; height: auto; aspect-ratio: 1.91; object-fit: cover; }
@@ -399,6 +401,26 @@
 		};
 	}
 
+	let explaining;
+	/** Open what is behind a label. What does it is loaded when the first one is pressed (why.js). */
+	function explain(about) {
+		explaining =
+			explaining ??
+			new Promise((loaded, failed) => {
+				const script = document.createElement("script");
+				script.src = config.server + "/v1/why.js";
+				script.addEventListener("load", () => loaded(script.open));
+				script.addEventListener("error", failed);
+				document.head.append(script);
+			});
+		explaining.then(
+			(open) => open({ server: config.server, ...about }),
+			() => {
+				explaining = undefined;
+			},
+		);
+	}
+
 	const DRAWN = { text: textAd, image: imageAd, banner: bannerAd, html: htmlAd };
 
 	/** Draw a message: the label first, every word as text, in styles of its own. */
@@ -422,7 +444,15 @@
 		link.rel = "sponsored nofollow noopener";
 		const box = make("div", "", "box");
 		box.classList.toggle("banner", format === "banner" || format === "html");
-		box.append(make("span", config.label, "label"), DRAWN[format](fields, link));
+		// Where the site lets readers ask why they see it, the label is what they press.
+		const label = make(config.why && token ? "button" : "span", config.label, "label");
+		if (config.why && token) {
+			label.type = "button";
+			label.title = "Why am I seeing this?";
+			label.setAttribute("aria-expanded", "false");
+			label.addEventListener("click", () => explain({ site: config.why, label, box, token, sponsor: fields.sponsored ?? "" }));
+		}
+		box.append(label, DRAWN[format](fields, link));
 		root.append(box);
 		if (!token) {
 			box.prepend(make("span", "Preview: only this link shows it, and nothing is counted.", "preview"));

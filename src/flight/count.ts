@@ -11,6 +11,7 @@
  */
 
 import { dropOldKeys, prove } from "./key.ts";
+import { forgetReported } from "./reports.ts";
 import { FORGET } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { allows, type Site, type SiteRow, toSite } from "./sites.ts";
@@ -164,6 +165,7 @@ async function siteOf(db: D1Database, id: number, now: number): Promise<Site | n
 export async function purge(db: D1Database, now: number): Promise<void> {
 	await ready(db);
 	await dropOldKeys(db, now);
+	await forgetReported(db, now);
 	await db
 		.prepare("DELETE FROM request_senders WHERE day < ?")
 		.bind(new Date(now * 1000).toISOString().slice(0, 10))

@@ -40,7 +40,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person their menu (`menu.ts`), answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one, takes a file to import, and takes and shows an HTML ad |
 | `src/menu.ts`                 | What each person's menu leaves out, and replacing the one a server before 0.28.0 kept. Pure      |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, `GET /v1/html/<code>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, the page that names a site's sponsors, and the five sponsor pages |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `POST /v1/report`, `GET /v1/image/<key>`, `GET /v1/html/<code>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, the page that names a site's sponsors, and the five sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
@@ -90,6 +90,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/audit.ts`         | Whether a booking got the share it was sold, day by day, and why not. Pure, but for reading what it needs |
 | `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
 | `src/flight/pick.ts`          | Choosing a placement's spot by clicking on the website: the link, and the spot until it is approved |
+| `src/flight/reports.ts`       | What readers report about an ad: one of a few reasons for a showing, kept as totals, and telling the operator |
+| `src/flight/client/why.js`    | What a pressed label opens: who the ad is from, and the reasons to report it. `flight.js` loads it only then |
 | `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private pages of one request or order |
 | `src/flight/named.ts`         | The page where a site tells its readers who sponsors it, and how ads are labeled and counted     |
@@ -203,8 +205,9 @@ By subject. Read the ones for what you change.
 - The page's side is public: the `data-flight*` attributes, `window.flight`, the `flight:*` events and the two POST addresses. Websites depend on them, so they only grow. `docs/implementation.md` is their guide: change it with them.
 - The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
 - An ad isn't replaced while the keyboard is on its link (`hold()` in `client/flight.js`).
-- A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview`). Sites depend on those names, so they never change.
+- A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview`, `why`). Sites depend on those names, so they never change.
 - A link to choose a spot only proposes one, and the page shows no ads while it is open, so nothing is counted. Approving goes through `save()`, for exactly the spot the administrator saw.
+- Where a site turns on `why`, an ad's label is a button, still the part `label`, and `client/why.js` is loaded when one is pressed. What it says is true of every ad: it never says a tier, a share or a price. It stays as small as it is: a mark after the label and a few lines of small print over the ad, never a panel that moves the page. A report is one of `REASONS` (`reports.ts`), which only grow, for a token of ours, once: there is no box to type in, because whatever a reader types could be personal. Only totals are kept (`reader_reports`), and the operator is emailed for a flight's first report of a day.
 - `spotAfter()` in `client/flight.js` is the one place that finds a spot in an article. `client/pick.js` gets it from there, so that the box is where the ad will be.
 
 ### Pictures and HTML ads

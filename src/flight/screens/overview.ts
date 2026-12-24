@@ -5,7 +5,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import { leftOut } from "../report.ts";
 import type { Details } from "../screens.ts";
 import { LATELY, type Lately, needsAttention, type Records, RUNNING } from "../store.ts";
-import { AUTOMATIC, isNewer, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
+import { isNewer, marked, MODE, type Mode, type Notes, type Ran, UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
 import { arrived, type Guide, guide, guiding } from "./guide.ts";
 import { unread } from "./letters.ts";
@@ -21,27 +21,25 @@ const UPDATED = 7 * 86400;
 const link = (label: string, url: string): ActionElement => ({ type: "link", label, target: { kind: "external", url }, appearance: "secondary" });
 const whatChanged = (version: string) => link("What changed", `https://github.com/${UPSTREAM}/releases/tag/v${version}`);
 
-/** There is a newer version, where to read about it and how it comes. */
-export function update(version: string): Block[] {
+const COMES: Record<Mode, string> = {
+	automatic: "It installs by itself within a few days, unless it needs something from you.",
+	offer: "Nothing changes until you say so.",
+	stay: "This server stays on its version until you say otherwise.",
+};
+
+/** There is a newer version, and where to read about it. Someone who stays is told only when it closes a security hole. */
+export function update(news: Notes[], mode = MODE): Block[] {
+	const [{ version }] = news;
+	const isSafer = marked(news, "Security").length > 0;
+	if (mode === "stay" && !isSafer) return [];
 	return [
 		{
 			type: "banner",
-			variant: "default",
-			title: `Version ${version} is available`,
-			description: `This server runs ${VERSION}. ${
-				AUTOMATIC
-					? "It installs by itself within a few days, unless it needs something from you. Then it waits in your GitHub repository, and says what."
-					: "The update comes to your GitHub repository as a pull request, and nothing changes until you merge it."
-			}`,
+			variant: isSafer ? "alert" : "default",
+			title: isSafer ? `Version ${version} is available, with a security fix` : `Version ${version} is available`,
+			description: `This server runs ${VERSION}. ${COMES[mode]}`,
 		},
-		{
-			type: "actions",
-			elements: [
-				whatChanged(version),
-				...(REPOSITORY ? [link("Open the updates", `https://github.com/${REPOSITORY}/pulls`)] : []),
-				link("How to update", `https://github.com/${UPSTREAM}/blob/main/docs/updating.md`),
-			],
-		},
+		{ type: "actions", elements: [go("See what is new", { view: "version" }), whatChanged(version)] },
 	];
 }
 
@@ -55,7 +53,7 @@ export function updated([is, was]: Ran[], now: number): Block[] {
 			title: `This server was updated to ${is.version}`,
 			description: `It ran ${was.version} before. If something is wrong since, you can go back.`,
 		},
-		{ type: "actions", elements: [whatChanged(is.version), go("How to go back", { view: "backup" })] },
+		{ type: "actions", elements: [whatChanged(is.version), go("Go back", { view: "version" })] },
 	];
 }
 

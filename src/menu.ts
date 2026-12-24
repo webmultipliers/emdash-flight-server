@@ -5,7 +5,7 @@ import { ADMINISTRATOR } from "./flight/alerts.ts";
 /** EmDash's own pages that aren't listed. The People and Claude screens lead to the users and the plugins. */
 const LEFT_OUT = ["/content-types", "/taxonomies/category", "/taxonomies/tag", "/byline-schema", "/users", "/plugins-manager", "/plugins/registry"];
 /** What only an administrator can open. */
-const THEIRS = ["/plugins/flight/staff", "/plugins/flight/backup", "/plugins/flight/connections", "/plugins/flight/claude"];
+const THEIRS = ["/plugins/flight/staff", "/plugins/flight/backup", "/plugins/flight/connections", "/plugins/flight/claude", "/plugins/flight/version"];
 
 /**
  * The menu to keep for someone, or null when theirs stays. They can change it under Settings, Sidebars.

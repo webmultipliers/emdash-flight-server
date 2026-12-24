@@ -58,7 +58,7 @@ import {
 } from "./store.ts";
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
-import { newerVersion, VERSION, versionsRun } from "./updates.ts";
+import { newsOf, VERSION, versionsRun } from "./updates.ts";
 
 const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
 const isView = (value: unknown): value is View => isTable(value) || PAGES.some((page) => page.view === value);
@@ -519,8 +519,9 @@ export function createPlugin() {
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
 					const said = one?.view === "creatives" ? await answersOn(db, one.id) : undefined;
 					const code = one?.view === "creatives" ? await codeOf(db, all.creatives.find((each) => each.id === one.id)?.code ?? "") : undefined;
-					const newer = view === "overview" && !person.job ? await newerVersion(db) : undefined;
-					const ran = (view === "overview" && !person.job) || view === "backup" ? await versionsRun(db) : undefined;
+					const versions = (view === "overview" && !person.job) || view === "version";
+					const news = versions ? await newsOf(db) : undefined;
+					const ran = versions ? await versionsRun(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
 					const server = new URL(ctx.request.url).origin;
 					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
@@ -556,7 +557,7 @@ export function createPlugin() {
 							report: shown,
 							tested,
 							preview: token,
-							newer,
+							news,
 							ran,
 							emails,
 							guide,

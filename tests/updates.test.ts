@@ -8,9 +8,28 @@ import { dirname, join } from "node:path";
 import { tmpdir } from "node:os";
 import { test } from "node:test";
 
-import { describe, install, isAutomatic, notesBetween, prepare, propose, ripe, waitsFor } from "../scripts/update.mjs";
+import { getCoreMigrationIdentity } from "emdash/migrations";
+
+import { describe, install, mode, notesBetween, prepare, propose, ripe, waitsFor } from "../scripts/update.mjs";
+import { answer } from "../scripts/version.mjs";
 import { screen } from "../src/flight/screens.ts";
-import { checkForUpdate, isNewer, momentBefore, newerVersion, noteVersion, UPSTREAM, VERSION, versionsRun } from "../src/flight/updates.ts";
+import { update } from "../src/flight/screens/overview.ts";
+import { version as versions } from "../src/flight/screens/version.ts";
+import {
+	type Ask,
+	askedIn,
+	BACK_TO,
+	checkForUpdate,
+	isNewer,
+	momentBefore,
+	newerVersion,
+	newsOf,
+	noteVersion,
+	titleFor,
+	UPSTREAM,
+	VERSION,
+	versionsRun,
+} from "../src/flight/updates.ts";
 import { everything, d1, NOW } from "./helpers.ts";
 
 test("versions compare as numbers, and only finished ones", () => {
@@ -30,7 +49,11 @@ test("this version has its notes", () => {
 test("the Overview says when there is a newer version", async () => {
 	const db = d1(new DatabaseSync(":memory:"));
 	/** Where GitHub's redirects ended. */
-	const answer = (url = "") => (async () => ({ url })) as unknown as typeof fetch;
+	const answer = (url = "") =>
+		(async (asked: string) =>
+			asked.endsWith("/v99.1.0/CHANGELOG.md")
+				? new Response(`# Changelog\n\n## 99.1.0\n\n- **Security:** A hole is closed.\n\n## 99.0.0\n\n- Older.\n\n## ${VERSION}\n\n- This one.\n`)
+				: { url }) as unknown as typeof fetch;
 	const at = (version: string) => `https://github.com/${UPSTREAM}/releases/tag/v${version}`;
 
 	assert.equal(await newerVersion(db), undefined);
@@ -42,14 +65,24 @@ test("the Overview says when there is a newer version", async () => {
 	await checkForUpdate(db, answer());
 	assert.equal(await newerVersion(db), "99.1.0");
 
-	const draw = (newer?: string) =>
-		JSON.stringify(screen({ view: "overview" }, all, { changes: [], days: [], images: [], newer }, "https://flight.example", NOW));
+	const news = await newsOf(db);
+	assert.deepEqual(news, [
+		{ version: "99.1.0", text: "- **Security:** A hole is closed." },
+		{ version: "99.0.0", text: "- Older." },
+	]);
+
 	const all = await everything(db);
-	assert.match(draw("99.1.0"), /Version 99\.1\.0 is available/);
-	assert.doesNotMatch(draw(), /is available/);
+	const draw = (news: { version: string; text: string }[]) =>
+		JSON.stringify(screen({ view: "overview" }, all, { changes: [], days: [], images: [], news }, "https://flight.example", NOW));
+	assert.match(draw(news), /Version 99\.1\.0 is available, with a security fix/);
+	assert.match(draw(news.slice(1)), /Version 99\.0\.0 is available"/);
+	assert.doesNotMatch(draw([]), /is available/);
+	assert.equal(update(news.slice(1), "stay").length, 0, "someone who stays isn't told of each version");
+	assert.ok(update(news, "stay").length > 0, "but of a security fix");
 
 	await checkForUpdate(db, answer(at(VERSION)));
 	assert.equal(await newerVersion(db), undefined);
+	assert.deepEqual(await newsOf(db), []);
 });
 
 test("the server remembers when a version first ran, and says how to go back", async () => {
@@ -77,14 +110,14 @@ test("the server remembers when a version first ran, and says how to go back", a
 	assert.equal(Date.parse(momentBefore(ran[0])) / 1000, NOW - 360);
 
 	const all = await everything(db);
-	const draw = (view: "overview" | "backup", now = NOW, list = ran) =>
+	const draw = (view: "overview" | "version", now = NOW, list = ran) =>
 		JSON.stringify(screen({ view }, all, { changes: [], days: [], images: [], ran: list }, "https://flight.example", now));
 	assert.match(draw("overview"), /updated to 0\.3\.0[\s\S]*ran 0\.2\.0 before/);
 	assert.doesNotMatch(draw("overview", NOW + 8 * 86400), /was updated/);
 	assert.doesNotMatch(draw("overview", NOW, [ran[1], ran[0]]), /was updated/, "going back is no update");
-	assert.ok(draw("backup").includes(momentBefore(ran[0])));
-	assert.ok(!draw("backup").includes(momentBefore(ran[2])));
-	assert.doesNotMatch(draw("backup", NOW, [ran[2]]), /To undo it/);
+	assert.ok(draw("version").includes(momentBefore(ran[0])));
+	assert.ok(!draw("version").includes(momentBefore(ran[2])));
+	assert.doesNotMatch(draw("version", NOW, [ran[2]]), /The moment before it/);
 });
 
 /** The template with two releases, and a copy made from the first: one commit, no shared history, its own changes. */
@@ -285,7 +318,7 @@ test("a copy that wants it has an update merged, once its checks passed", async 
 	const merges = () => asked.filter((one) => one.path === "/merges").map((one) => one.body);
 	try {
 		await inside(copy, async () => {
-			assert.equal(isAutomatic(), true);
+			assert.equal(mode(), "automatic");
 			assert.equal(prepare({ source, only: () => false }), null);
 			const update = prepare({ source, keepWorkflows: true, only: (one: string) => one === "1.1.0" });
 			assert.ok(update);
@@ -319,6 +352,182 @@ test("a copy that wants it has an update merged, once its checks passed", async 
 			git("copy", "push", "-qf", "origin", `${git("copy", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Other")}:refs/heads/${update.branch}`);
 			assert.match(await install(update, open, options), /changed after it was proposed/);
 			assert.equal(merges().length, 1);
+		});
+	} finally {
+		github.close();
+		rmSync(root, { recursive: true });
+	}
+});
+
+test("what the Version screen asks for is read back from the title, and nothing else is", () => {
+	for (const ask of [{ run: "0.40.1" }, { mode: "stay" }, { mode: "offer" }, { mode: "automatic" }] as Ask[]) assert.deepEqual(askedIn(titleFor(ask)), ask);
+	for (const title of ["Flight: run version 1.0.0; rm -rf", "Flight: run version v1", "Flight: run version 1.0.0\nmore", "run version 1.0.0", "Flight:", ""])
+		assert.equal(askedIn(title), null, title);
+});
+
+test("the Version screen has a button for each version, and says what one lacks", () => {
+	const past = [
+		{ version: "1.2.0", text: "- **Going back:** Songs don't play in an older version.\n- New." },
+		{ version: "1.1.0", text: "- **Security:** A [hole](x) is closed." },
+		{ version: "1.0.0", text: "- First." },
+		{ version: "0.31.0", text: "- Too old." },
+	];
+	const news = [
+		{ version: "1.4.0", text: "- Newest." },
+		{ version: "1.3.0", text: "- **By hand:** Turn it on." },
+	];
+	const it = { version: "1.2.0", repository: "someone/ads", asks: true, isTemplate: false, past, news, ran: [{ version: "1.2.0", at: NOW }] };
+	const draw = (more = {}) => JSON.stringify(versions({ ...it, ...more }));
+	/** The titles its buttons give to an issue. */
+	const asks = (more = {}) =>
+		[...draw(more).matchAll(/https:\/\/github\.com\/someone\/ads\/issues\/new\?[^"]*/g)].map(([url]) => new URL(url).searchParams.get("title"));
+	assert.deepEqual(asks(), [
+		"Flight: run version 1.4.0",
+		"Flight: run version 1.3.0",
+		"Flight: run version 1.1.0",
+		"Flight: run version 1.0.0",
+		"Flight: install new versions by itself",
+		"Flight: stay on this version",
+	]);
+	assert.ok(asks({ mode: "stay" }).includes("Flight: offer me new versions"));
+	assert.match(draw(), /To do by hand: Turn it on\./);
+	assert.equal(draw().match(/It has a security problem/g)?.length, 1, "only 1.0.0 lacks the fix");
+	assert.match(draw(), /A hole is closed\./);
+	assert.equal(draw().match(/Songs don't play/g)?.length, 2);
+
+	// Without the workflow, a repository or a copy of its own, nothing is offered that wouldn't work.
+	for (const [more, says] of [
+		[{ asks: false }, /new\/main\?filename=\.github\/workflows\/version\.yml/],
+		[{ repository: "" }, /doesn’t know its GitHub repository/],
+		[{ repository: "", isTemplate: true }, /whatever the project merges/],
+	] as const) {
+		assert.deepEqual(asks(more), []);
+		assert.match(draw(more), says);
+	}
+});
+
+test("a server can go back as far as EmDash's own database lets it", async () => {
+	assert.ok(!isNewer(BACK_TO, VERSION));
+	assert.equal(
+		(await getCoreMigrationIdentity()).names.at(-1),
+		"102_comments_content_order_index",
+		"EmDash changes its database in this version. Try the version before it on a database this one has opened. If that works, write the new name here. If not, set BACK_TO (updates.ts) to this version too.",
+	);
+});
+
+test("an issue puts a copy on a version, forward and back, with its own changes", async () => {
+	const own = { "config.ts": "ONE\ntwo\nthree\nfour\nfive\nsix\n", "updates.json": '{\n\t"automatic": true\n}\n' };
+	const { root, git, source, copy } = repositories(own);
+	const { asked, answers, github } = await pretend();
+	const options = {
+		repository: "someone/ads",
+		token: "test",
+		onto: "main",
+		source,
+		api: `http://127.0.0.1:${(github.address() as AddressInfo).port}`,
+		look: 0.01,
+		patience: 0.02,
+	};
+	let number = 0;
+	const ask = (title: string, login = "someone") => answer({ number: ++number, title, user: { login } }, options);
+	const count = (method: string, path: string) => asked.filter((one) => one.method === method && one.path === path).length;
+	const file = (name: string) => git("copy", "show", `HEAD:${name}`);
+	/** As GitHub would: main becomes the merge, and the next run has it. */
+	const merge = () => {
+		const { head } = asked.filter((one) => one.path === "/merges").at(-1)?.body as { head: string };
+		git("copy", "push", "-q", "origin", `${head}:refs/heads/main`);
+		git("copy", "reset", "-q", "--hard", head);
+	};
+	const runs = "GET /actions/workflows/checks.yml/runs";
+	answers["POST /actions/workflows/checks.yml/dispatches"] = [204, null];
+	answers["POST /merges"] = [201, {}];
+	try {
+		await inside(copy, async () => {
+			// A stranger can open an issue in a public repository.
+			answers["GET /collaborators/stranger/permission"] = [200, { permission: "read" }];
+			assert.match(await ask("Flight: run version 1.1.0", "stranger"), /nothing was done/);
+			assert.ok(asked.every((one) => one.method === "GET"));
+			assert.match(await ask("Flight: run version 1.1"), /isn't one the Version screen writes/);
+
+			// Nothing is merged unless its checks passed.
+			answers[runs] = [200, { workflow_runs: [{ conclusion: "failure", html_url: "run" }] }];
+			assert.match(await ask("Flight: run version 1.1.0"), /didn't pass[\s\S]*stays on 1\.0\.0/);
+			answers[runs] = [200, { workflow_runs: [{ conclusion: null, html_url: "run" }] }];
+			assert.match(await ask("Flight: run version 1.1.0"), /took too long/);
+			assert.equal(count("POST", "/merges"), 0);
+
+			answers[runs] = [200, { workflow_runs: [{ conclusion: "success", html_url: "run" }] }];
+			assert.match(await ask("Flight: run version 1.1.0"), /Updated to 1\.1\.0/);
+			merge();
+			assert.equal(JSON.parse(file("package.json")).version, "1.1.0");
+			assert.equal(mode(), "automatic", "the newest one goes on as before");
+			assert.deepEqual(asked.at(-1), { method: "PATCH", path: `/issues/${number}`, body: { state: "closed" } });
+
+			answers["GET /collaborators/friend/permission"] = [200, { permission: "write" }];
+			assert.match(await ask("Flight: run version 1.0.0", "friend"), /Went back to 1\.0\.0[\s\S]*It stays on 1\.0\.0/);
+			merge();
+			assert.equal(JSON.parse(file("package.json")).version, "1.0.0");
+			assert.equal(file("config.ts"), "ONE\ntwo\nthree\nfour\nfive\nsix");
+			assert.equal(file("old.ts"), "goes away");
+			assert.throws(() => file("new.ts"));
+			assert.equal(mode(), "stay", "or it would install the newer one again");
+			assert.deepEqual(JSON.parse(file("updates.json")), { automatic: true, stay: true });
+
+			// And forward again.
+			assert.match(await ask("Flight: run version 1.1.0"), /Updated/);
+			merge();
+			assert.equal(file("config.ts"), "ONE\ntwo\nthree\nfour\nfive\nSIX");
+			assert.equal(file("updates.json"), own["updates.json"].trim());
+
+			// Only what was released, wasn't withdrawn and isn't too old.
+			assert.match(await ask("Flight: run version 1.0.5"), /never released/);
+			assert.match(await ask("Flight: run version 0.31.2"), /oldest version/);
+			assert.match(await ask("Flight: run version 1.1.0"), /already/);
+			const releases = createServer((_, response) => response.end(JSON.stringify([{ tag_name: "v1.0.0", prerelease: true }]))).listen(0);
+			await new Promise((done) => releases.once("listening", done));
+			const merged = count("POST", "/merges");
+			const withdrawn = { ...options, repository: "someone/ads", api: `http://127.0.0.1:${(releases.address() as AddressInfo).port}` };
+			assert.match(await answer({ number: 99, title: "Flight: run version 1.0.0", user: { login: "someone" } }, withdrawn), /withdrawn/);
+			releases.close();
+			assert.equal(count("POST", "/merges"), merged);
+
+			// What was merged meanwhile wasn't checked with it.
+			git("copy", "push", "-q", "origin", `${git("copy", "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "Theirs")}:refs/heads/main`);
+			assert.match(await ask("Flight: run version 1.0.0"), /Something else was merged/);
+			assert.equal(count("POST", "/merges"), merged);
+			git("copy", "push", "-qf", "origin", "HEAD:refs/heads/main");
+
+			for (const [title, is] of [
+				["Flight: stay on this version", "stay"],
+				["Flight: offer me new versions", "offer"],
+				["Flight: install new versions by itself", "automatic"],
+			]) {
+				await ask(title);
+				git("copy", "fetch", "-q", "origin", "main");
+				git("copy", "reset", "-q", "--hard", "FETCH_HEAD");
+				assert.equal(mode(), is);
+			}
+			assert.equal(git("copy", "diff", "--name-only", "HEAD~3", "HEAD"), "", "back to where it was, and nothing else changed");
+		});
+	} finally {
+		github.close();
+		rmSync(root, { recursive: true });
+	}
+});
+
+test("an issue says which files need a decision, and merges nothing", async () => {
+	const { root, git, source, copy } = repositories({ "config.ts": "one\ntwo\nthree\nfour\nfive\n6\n" });
+	const { asked, github } = await pretend();
+	const api = `http://127.0.0.1:${(github.address() as AddressInfo).port}`;
+	try {
+		await inside(copy, async () => {
+			const said = await answer(
+				{ number: 4, title: "Flight: run version 1.1.0", user: { login: "someone" } },
+				{ repository: "someone/ads", token: "test", onto: "main", source, api },
+			);
+			assert.match(said, /needs a decision[\s\S]*- `config\.ts`[\s\S]*compare\/main\.\.\.flight-version-v1\.1\.0-4/);
+			assert.match(git("origin", "show", "flight-version-v1.1.0-4:config.ts"), /<<<<<<< /);
+			assert.ok(!asked.some((one) => one.path === "/merges" || one.method === "PATCH"));
 		});
 	} finally {
 		github.close();

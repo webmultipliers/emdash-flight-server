@@ -1416,7 +1416,7 @@ export function record(
 								value: id,
 								confirm: {
 									title: "Remove their personal details?",
-									text: "Their contacts, their address for invoices, your notes, the proposals to them, the emails they were sent, the names on insertion orders, and the email and message in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
+									text: "Their contacts, their address for invoices, your notes, the proposals to them, the emails they were sent, the names on insertion orders, and the email and message in their requests, are deleted here and in the change log. Their address goes from their invoices too, so save those first if you have to keep them as they were sent. Their name, orders, ads and totals stay. It can’t be undone.",
 									confirm: "Remove",
 									deny: "Cancel",
 									style: "danger",

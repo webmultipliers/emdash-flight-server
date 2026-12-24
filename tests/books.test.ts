@@ -86,7 +86,10 @@ test("with invoices, payments stay out of the journal, and a credit note is name
 	assert.equal(lines.length, 2, "one invoice and no credit note");
 	assert.equal(String(lines[0]).split(",").length, 27);
 	assert.match(String(lines[1]), /^"'=Northwind, Inc\.",{10}SHOP-0001,.*,20 Jan 2027,.*,1,900\.00,,800,GST on Income,,,,,USD,$/);
-	assert.deepEqual((await bookish(db, LATER)).papers, [{ month: "2027-01", currency: "USD", invoices: 1, notes: 1, taxed: 1 }]);
+	assert.deepEqual(
+		(await bookish(db, LATER)).papers.map((one) => ({ ...one })),
+		[{ month: "2027-01", currency: "USD", invoices: 1, notes: 1, taxed: 1 }],
+	);
 	await saveBooks(db, { ...QUICKBOOKS, payments: "invoices", received: "" });
 	assert.match(String((await file({ file: "invoices" }))[1]), /^SHOP-0001,"'=Northwind, Inc\.",01\/20\/2027,.*,Advertising,.*,1,900\.00,900\.00,USD$/);
 });

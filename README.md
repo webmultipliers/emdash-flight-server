@@ -22,6 +22,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Find your way in the admin, and let others in | [The admin](docs/admin.md) |
 | Let sponsors ask by themselves | [Selling to sponsors](docs/selling.md) |
 | Take payments | [Payments with Stripe](docs/payments.md) |
+| Send invoices, share what you earn, and keep your books | [Invoices, shares and your books](docs/accounting.md) |
 | Be emailed, and email sponsors | [Emails](docs/emails.md) |
 | Put ads on a website, with targeting and JavaScript | [For developers](docs/implementation.md) |
 | Put ads on WordPress | [WordPress](docs/wordpress.md) |
@@ -61,7 +62,7 @@ The software is free, and Cloudflare bills you for what it uses. The free plan r
 
 ## What it doesn't do
 
-- **Invoices and tax.** Sponsors can pay through your own Stripe account, and the money never passes through this software.
+- **Your books and your tax.** It writes [invoices](docs/accounting.md) and files for your accounting program, but works out no tax, and doesn't make the official electronic invoices that some countries ask for. Money goes to your own Stripe account and never passes through this software.
 - **Ad networks and exchanges.** It connects to none, and you book every ad yourself. You can paste another company's tag as an HTML ad.
 - **Limits for each reader**, such as three times a day. That needs a cookie.
 - **Very large inventories.** It is made for direct sponsors, and was tested with 10,000 sponsors, orders and ads on one server.
@@ -74,7 +75,8 @@ This is a young project: its first release was in December 2026. Its rules, limi
 
 - setting it up with the Deploy button from brand-new Cloudflare and GitHub accounts ([#27](https://github.com/webmultipliers/emdash-flight-server/issues/27)), and an update arriving in such a copy;
 - sending its emails through Cloudflare;
-- taking a live payment, with real money.
+- taking a live payment, with real money;
+- importing its files into QuickBooks Online or Xero.
 
 Some newer features were looked at only in Chromium, the browser behind Chrome and Edge. If you try one of these, [tell us how it went](https://github.com/webmultipliers/emdash-flight-server/issues).
 

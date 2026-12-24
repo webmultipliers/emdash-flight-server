@@ -26,6 +26,8 @@ A backup can only become a server that has nothing in it, so it never writes ove
 4. If the address is a new one, copy each site's script to your website again. Until then your website still asks the old server. Sponsors' private links have the new address too, so send them again, unless you move your domain to the new server.
 5. Turn the old server off only when the new one counts. While both run, the old one keeps counts the new one won't have.
 
+If you wrote [invoices](accounting.md#invoices) after the backup was made, set **the next number** on the site's form past the last one before you write another, or two would have the same number.
+
 Restore only a file you downloaded yourself. It decides what your websites show.
 
 ## Limits

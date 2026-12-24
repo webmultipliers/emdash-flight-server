@@ -544,6 +544,14 @@ export const MIGRATIONS: string[][] = [
 			PRIMARY KEY (day, site_id, flight_id)
 		) WITHOUT ROWID`,
 	],
+	// How long ads stayed in view once they were seen: the seconds, and how many showings they are of, because not every showing says.
+	[
+		"ALTER TABLE sites ADD COLUMN timing INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE totals ADD COLUMN seconds INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE totals ADD COLUMN timed INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE ad_totals ADD COLUMN seconds INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE ad_totals ADD COLUMN timed INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

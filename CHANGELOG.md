@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.41.0
+
+- **How long ads stay in view.** Under **Inventory**, **Sites**, turn on **Count how long ads stay in view**. Reports, the file for a sponsor and the page with a sponsor's results then say how many seconds an ad stayed in view on average, once it was seen. A showing counts up to 10 seconds, so one tab left open doesn't outweigh a day.
+- **It is a total, as everything else.** The script says a whole number of seconds with the message that says an ad was seen. Nothing is added about the reader, and an ad costs what it did: no request and no row more.
+- **What changes when you turn it on.** An ad that was seen is reported when it leaves view, after 10 seconds in view, on a click or when the page goes, instead of after one second. A browser that is closed at that very moment can lose it, so a site that counts time can count slightly fewer seen ads. That is why it is off until you turn it on: compare a week before and after, and turn it off again if you lose more than you like.
+- The files other tools read have two more columns in `results`: `seconds` and `timed`.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because sites have a new field.
+- **Going back:** An older version shows no time in view, and counts none.
+
 ## 0.40.0
 
 - **A reader can stop seeing a sponsor.** On a site where **Readers can ask why they see an ad** is on, what opens behind an ad's label now has **Hide** with the sponsor's name. The reader gets another sponsor's ad in that place, or none, on every page of that website.

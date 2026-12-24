@@ -31,13 +31,13 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 
 | File | One row for each | Columns |
 | --- | --- | --- |
-| `results` | ad, placement and day | day, site, placement, sponsor, ad, served, seen, clicks |
+| `results` | ad, placement and day | day, site, placement, sponsor, ad, served, seen, clicks, seconds, timed |
 | `links` | spot in a newsletter, post or episode | day, sponsor, kind, name, address, sent, opened, clicks, automatic |
 | `orders` | order | id, name, sponsor_id, sponsor, website, contact\*, site, kind, status, starts, ends, amount, currency, paid, owed, payment, due, reference, renews, archived |
 | `payments` | payment recorded | id, day, order_id, order, sponsor, amount, currency, reference, service, service_id |
 | `requests` | request | id, received, status, answered, order_id, sponsor, website, email\*, note\*, site, package, starts, ends, amount, currency |
 
-\* Only with **Contact details too**. Money is in whole units, such as 250.5 for $250.50, and a payment given back is below zero. Later versions can add columns, so read them by name and not by position.
+\* Only with **Contact details too**. `seconds` is how long an ad's showings stayed in view once they were seen, each up to 10, and `timed` how many showings that is of: both are 0 unless the website counts time in view. Money is in whole units, such as 250.5 for $250.50, and a payment given back is below zero. Later versions can add columns, so read them by name and not by position.
 
 ## Zapier, Make, n8n and others
 

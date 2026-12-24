@@ -90,6 +90,68 @@ test("a text ad is drawn as text, and counts as served and seen in one request",
 	close();
 });
 
+test("where a site counts time in view, seen waits until the ad leaves view, and says how long it stayed", async () => {
+	const sent = (window: { fetch: unknown }) => {
+		const all: { events: string[]; time?: number }[] = [];
+		const before = window.fetch as (url: string, init: { body: string }) => Promise<unknown>;
+		window.fetch = async (url: string, init: { body: string }) => {
+			if (url.endsWith("/v1/count")) all.push(JSON.parse(init.body));
+			return before(url, init);
+		};
+		return all;
+	};
+	const answer = { keep: false, token: "t", format: "text", fields: WORDS };
+
+	// The tab is hidden after two and a half seconds in view.
+	const one = await page(answer, undefined, { site: { time: true } });
+	const first = sent(one.window);
+	await rest(1100);
+	assert.deepEqual([first, one.told], [[], ["render", "seen"]], "the page hears at once, the server when it is over");
+	await rest(1400);
+	Object.defineProperty(one.window.document, "visibilityState", { value: "hidden", configurable: true });
+	one.window.document.dispatchEvent(new one.window.Event("visibilitychange"));
+	assert.deepEqual(
+		first.map(({ events, time }) => ({ events, time })),
+		[{ events: ["served", "seen"], time: 2 }],
+	);
+	await rest(100);
+	assert.equal(first.length, 1, "once");
+	one.close();
+
+	// A click says how long it was until then, and nothing more comes after.
+	const two = await page(answer, undefined, { site: { time: true } });
+	const second = sent(two.window);
+	await rest(1300);
+	const link = two.ad()?.querySelector("a") as HTMLAnchorElement;
+	link.addEventListener("click", (event) => event.preventDefault());
+	link.click();
+	assert.deepEqual(
+		second.map(({ events, time }) => ({ events, time })),
+		[{ events: ["served", "seen", "click"], time: 1 }],
+	);
+	two.window.dispatchEvent(new two.window.Event("pagehide"));
+	assert.equal(second.length, 1);
+	two.close();
+
+	// The page goes while it is still timed.
+	const three = await page(answer, undefined, { site: { time: true } });
+	const third = sent(three.window);
+	await rest(1200);
+	three.window.dispatchEvent(new three.window.Event("pagehide"));
+	assert.deepEqual(
+		third.map(({ events, time }) => ({ events, time })),
+		[{ events: ["served", "seen"], time: 1 }],
+	);
+	three.close();
+
+	// A site that doesn't count it sends what it always did.
+	const off = await page(answer);
+	const plain = sent(off.window);
+	await rest(1100);
+	assert.deepEqual(plain, [{ v: 1, token: "t", events: ["served", "seen"] }]);
+	off.close();
+});
+
 test("a click before the second is up was still seen", async () => {
 	const { window, counted, ad, close } = await page({ keep: false, token: "t", format: "text", fields: WORDS });
 	const link = ad()?.querySelector("a") as HTMLAnchorElement;

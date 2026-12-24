@@ -596,7 +596,8 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	const values: Values = Object.fromEntries(Object.entries(record).map(([name, value]) => [name, value === null ? "" : String(value)]));
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
-	if (table === "sites") Object.assign(values, { selling: (record as Site).selling, listing: (record as Site).listing, why: (record as Site).why });
+	if (table === "sites")
+		Object.assign(values, { selling: (record as Site).selling, listing: (record as Site).listing, why: (record as Site).why, timing: (record as Site).timing });
 	if ("listed" in record) values.listed = Boolean(record.listed);
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
 	if ("whole" in record) values.whole = Boolean(record.whole);
@@ -659,6 +660,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			selling: values.selling === true ? 1 : 0,
 			listing: values.listing === true ? 1 : 0,
 			why: values.why === true ? 1 : 0,
+			timing: values.timing === true ? 1 : 0,
 			pitch: text(values, "pitch"),
 			utm: tags,
 			terms,
@@ -1010,6 +1012,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "listing") return `page that names its sponsors ${row.listing ? "turned on" : "turned off"}`;
 				if (name === "why") return row.why ? "readers can ask why they see an ad" : "readers can no longer ask why they see an ad";
+				if (name === "timing") return row.timing ? "time in view is counted" : "time in view is no longer counted";
 				if (name === "listed") return row.listed ? "named on pages for readers" : "no longer named on pages for readers";
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
@@ -1064,6 +1067,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 					selling: Number((old as unknown as Site).selling),
 					listing: Number((old as unknown as Site).listing),
 					why: Number((old as unknown as Site).why),
+					timing: Number((old as unknown as Site).timing),
 				}
 			: old);
 	const what = before ? sentence(difference(before as unknown as Row, row)) : "Added";

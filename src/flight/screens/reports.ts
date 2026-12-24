@@ -3,7 +3,7 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { CLICKS_NOTE } from "../clicks.ts";
-import { leftOut, money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
+import { inView, leftOut, money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
 import type { Records } from "../store.ts";
 import type { Audited } from "../audit.ts";
 import { brief } from "../time.ts";
@@ -44,6 +44,7 @@ export function reports(all: Records, shown: Report, delivery: { all: Audited[];
 			{ label: "Served", value: totals.served },
 			{ label: "Seen", value: totals.seen, description: percent(totals.seen, totals.served) },
 			{ label: "Clicks", value: totals.clicks, description: percent(totals.clicks, totals.served) },
+			...(totals.timed > 0 ? [{ label: "Time in view", value: inView(totals), description: "on average, once seen, up to 10 s each" }] : []),
 		]),
 		...chart(byDay),
 		sponsor === 0

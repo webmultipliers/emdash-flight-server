@@ -91,6 +91,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		enabled: "true or false",
 		selling: "true or false: whether it has a public page where sponsors ask for its packages",
 		listing: "true or false: whether it has a public page that tells readers who sponsors it; only sponsors with listed are on it",
+		timing: "true or false: whether its ads are timed, so reports say how many seconds an ad stayed in view on average once it was seen, up to 10",
 		why: "true or false: whether readers can press an ad's label to learn why they see it, to report it, and to stop seeing its sponsor, which their own browser remembers",
 		pitch: "what that page says first",
 		logo: "an image's key, from the images tool, for the pages sponsors see",

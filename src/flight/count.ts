@@ -32,18 +32,27 @@ const remembered = (issued: number): string => `t${String(issued).padStart(12, "
 
 const EVENTS = ["served", "seen", "click"];
 
+/** The most seconds in view that one showing counts. What is longer says little more, and one tab left open would outweigh a day. */
+export const MOST_TIME = 10;
+
 /**
  * What a message says happened, or null when it can't be read. A click was
  * seen, and anything seen was served, whatever the message left out. Pure.
  */
-export function read(body: unknown): { token: string; seen: boolean; click: boolean } | null {
+export function read(body: unknown): { token: string; seen: boolean; click: boolean; time: number } | null {
 	if (typeof body !== "object" || body === null) return null;
-	const { v, token, events } = body as Record<string, unknown>;
+	const { v, token, events, time } = body as Record<string, unknown>;
 	if (v !== 1 || typeof token !== "string" || !Array.isArray(events) || events.length === 0 || events.length > EVENTS.length) return null;
 	if (!events.every((event) => EVENTS.includes(event as string))) return null;
 	const click = events.includes("click");
-	return { token, seen: click || events.includes("seen"), click };
+	const seen = click || events.includes("seen");
+	// Whole seconds in view, for what was seen. Anything else says nothing, and the showing counts as before.
+	const timed = seen && typeof time === "number" && Number.isInteger(time) && time >= SEEN_AFTER;
+	return { token, seen, click, time: timed ? Math.min(time, MOST_TIME) : 0 };
 }
+
+/** Whether this message's time counts: it comes with the showing's seen, which counts once, so its time does too. */
+const TIMED = (seen: string) => `(?12 > 0 AND COALESCE(u.seen, 0) < ?5 AND ${seen} < ?8)`;
 
 /** Count a message, or count why it was refused. */
 export async function count(db: D1Database, body: unknown, origin: string | null, now: number, bot = false): Promise<void> {
@@ -69,6 +78,8 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 	if (early) await refuse(db, now, site, showing, "too-soon");
 	const seen = Number(message.seen && !early);
 	const click = Number(message.click && !early);
+	// Only where the site times its ads, and never longer than the showing is old.
+	const time = site.timing && seen ? Math.min(message.time, Math.floor(age)) : 0;
 	const values = [
 		day,
 		site.id,
@@ -81,9 +92,10 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 		showing.creative,
 		showing.issued,
 		Number(age <= SERVED_WITHIN),
+		time,
 	] as const;
 
-	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 ceiling, ?9 creative, ?10 issued, ?11 in time to be served.
+	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 ceiling, ?9 creative, ?10 issued, ?11 in time to be served, ?12 seconds in view.
 	// A token without a row has counted nothing yet. Too late to be served, it never will.
 	const before = `(SELECT 1) LEFT JOIN used_tokens u ON u.hash = ?4 LEFT JOIN totals t ON t.day = ?1 AND t.placement_id = ?7 AND t.flight_id = ?3`;
 	await db.batch([
@@ -100,30 +112,36 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 				) WHERE reason IS NOT NULL
 				ON CONFLICT DO UPDATE SET refused = refused + 1 WHERE refused < ${REFUSED_TALLY}`,
 			)
-			.bind(...values),
+			.bind(...values.slice(0, 11)),
 		// The day's row names the first ad the flight counted. Another one is also counted apart, so results can be told for each.
 		db
 			.prepare(
-				`INSERT INTO ad_totals (day, placement_id, flight_id, creative_id, served, seen, clicks)
+				`INSERT INTO ad_totals (day, placement_id, flight_id, creative_id, served, seen, clicks, seconds, timed)
 				SELECT ?1, ?7, ?3, ?9,
 					u.hash IS NULL AND t.served < ?8,
 					COALESCE(u.seen, 0) < ?5 AND t.seen < ?8,
-					COALESCE(u.clicks, 0) < ?6 AND t.clicks < ?8
+					COALESCE(u.clicks, 0) < ?6 AND t.clicks < ?8,
+					${TIMED("t.seen")} * ?12,
+					${TIMED("t.seen")}
 				FROM ${before}
 				WHERE t.creative_id <> ?9 AND CASE WHEN u.hash IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
-				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks`,
+				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks,
+					seconds = seconds + excluded.seconds, timed = timed + excluded.timed`,
 			)
 			.bind(...values),
 		db
 			.prepare(
-				`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks)
+				`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks, seconds, timed)
 				SELECT ?1, ?7, ?3, ?2, ?9,
 					u.hash IS NULL AND COALESCE(t.served, 0) < ?8,
 					COALESCE(u.seen, 0) < ?5 AND COALESCE(t.seen, 0) < ?8,
-					COALESCE(u.clicks, 0) < ?6 AND COALESCE(t.clicks, 0) < ?8
+					COALESCE(u.clicks, 0) < ?6 AND COALESCE(t.clicks, 0) < ?8,
+					${TIMED("COALESCE(t.seen, 0)")} * ?12,
+					${TIMED("COALESCE(t.seen, 0)")}
 				FROM ${before}
 				WHERE CASE WHEN u.hash IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
-				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks`,
+				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks,
+					seconds = seconds + excluded.seconds, timed = timed + excluded.timed`,
 			)
 			.bind(...values),
 		db
@@ -132,7 +150,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 				SELECT ?4, ?10, 1, ?5, ?6 WHERE ?11 OR EXISTS (SELECT 1 FROM used_tokens WHERE hash = ?4)
 				ON CONFLICT DO UPDATE SET seen = MAX(seen, excluded.seen), clicks = MAX(clicks, excluded.clicks) WHERE seen < excluded.seen OR clicks < excluded.clicks`,
 			)
-			.bind(...values),
+			.bind(...values.slice(0, 11)),
 	]);
 }
 

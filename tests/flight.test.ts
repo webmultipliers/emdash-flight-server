@@ -282,8 +282,12 @@ test("a token opens only as it was made", async () => {
 });
 
 test("a click was seen, and unreadable messages are refused", () => {
-	assert.deepEqual(readCount({ v: 1, token: "t", events: ["click"] }), { token: "t", seen: true, click: true });
-	assert.deepEqual(readCount({ v: 1, token: "t", events: ["served"] }), { token: "t", seen: false, click: false });
+	assert.deepEqual(readCount({ v: 1, token: "t", events: ["click"] }), { token: "t", seen: true, click: true, time: 0 });
+	assert.deepEqual(readCount({ v: 1, token: "t", events: ["served"] }), { token: "t", seen: false, click: false, time: 0 });
+	// Seconds in view come with what was seen, whole, and no more than ten for a showing.
+	const time = (events: string[], given: unknown) => readCount({ v: 1, token: "t", events, time: given })?.time;
+	assert.deepEqual([time(["seen"], 4), time(["click"], 900), time(["served"], 4)], [4, 10, 0]);
+	assert.deepEqual([time(["seen"], 0), time(["seen"], -3), time(["seen"], 2.5), time(["seen"], "4"), time(["seen"], null)], [0, 0, 0, 0, 0]);
 	for (const bad of [null, {}, { v: 1, token: "t", events: [] }, { v: 1, token: "t", events: ["bought"] }, { v: 2, token: "t", events: ["served"] }])
 		assert.equal(readCount(bad), null);
 });

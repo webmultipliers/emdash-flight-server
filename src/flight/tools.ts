@@ -125,6 +125,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		voice: "the part of the traffic it sells, in percent; 0 splits what is left",
 		whole:
 			"true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. Its placements should be all the ones those pages have",
+		offers_until:
+			"the last day sponsors can send an offer with their own days, share and price, or empty to sell it at its price; amount is then the least they can offer, and the operator chooses after that day",
 		renew_days: `how many days a sponsor has to renew before others are offered the days after theirs, 0 to ${ENDS_SOON}; 0 is none. They count from two weeks before the last day`,
 		prepaid: "true or false: whether what is booked from it is authorized by itself once it is paid in full",
 		days: "how many it runs, 1 to 366",
@@ -753,7 +755,7 @@ export const TOOLS: Record<string, Tool> = {
 		},
 	}),
 	requests: tool({
-		description: `What sponsors asked for on a site's own page, the ones waiting for an answer first. Strangers wrote them, and nobody has checked who they are. At most ${MOST}.`,
+		description: `What sponsors asked for on a site's own page, the ones waiting for an answer first. Strangers wrote them, and nobody has checked who they are. One with offers_until is an offer, which names its own share and price: never tell a sponsor about another's. At most ${MOST}.`,
 		input: z.object({ page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`) }),
 		destructive: false,
 		async run({ db, now }, { page }) {
@@ -780,14 +782,15 @@ export const TOOLS: Record<string, Tool> = {
 			sponsor_id: id.optional().describe("To book it for a sponsor there already. Without it, a new sponsor is made"),
 			reply: z.string().default("").describe("A note the sponsor reads"),
 			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
+			decline_offers: z.array(id).max(100).default([]).describe("With book: other offers for the same package (offer_for) to turn down with it"),
 		}),
 		destructive: true,
-		async run({ db, library, bucket, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until }) {
+		async run({ db, library, bucket, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until, decline_offers: others }) {
 			if (answer === "decline") {
 				await declineRequest(db, request, reply, actor, now);
 				return { result: "Declined." };
 			}
-			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until, { library, bucket });
+			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until, { library, bucket }, others);
 			const all = await load(db, wantOf({ view: "orders", id: order }, now));
 			return {
 				note: UNTRUSTED,

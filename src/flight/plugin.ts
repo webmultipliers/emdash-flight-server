@@ -213,7 +213,8 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 				await declineRequest(db, Number(which), reply, actor, now);
 				return { place: request, done: "Declined. Their page says so." };
 			}
-			const order = await bookRequest(db, Number(which), sponsor === "new" ? null : Number(sponsor), reply, actor, now, until, { library, bucket });
+			const others = Array.isArray(interaction.values.others) ? interaction.values.others.map(Number) : [];
+			const order = await bookRequest(db, Number(which), sponsor === "new" ? null : Number(sponsor), reply, actor, now, until, { library, bucket }, others);
 			return {
 				place: { view: "orders", id: order },
 				done: "Booked as a draft. It runs once you authorize the order, or once it is paid if its package says so.",
@@ -493,7 +494,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "ads") return { view: "flights", id: Number(id) };
 		if (verb === "plan") return { view: "newsletters", id: Number(id) };
 		if (verb === "unlist") return { view: "requests" };
-		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
+		if (verb === "answer") return { view: "requests", id: Number(id), given: typedBack(interaction.values) };
 	}
 	if (interaction.type === "block_action" && ["delete", "archive", "bring-back"].includes(interaction.action_id)) return toPlace(interaction.value);
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("proposal-")) return toPlace(interaction.value);

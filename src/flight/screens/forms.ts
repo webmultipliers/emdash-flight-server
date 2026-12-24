@@ -489,6 +489,10 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				{ type: "number_input", action_id: "days", label: "Days it runs in its placements", min: 1, max: 366, initial_value: Number(value("days", "30")) },
 				amount("Price (leave empty to agree on one)", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
+				date(
+					"offers_until",
+					"Take offers until (leave empty to sell it at its price). Sponsors name their share and price, from the price above on, and you choose after that day",
+				),
 				{
 					type: "text_input",
 					action_id: "rate",

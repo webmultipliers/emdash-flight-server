@@ -102,6 +102,8 @@ export interface Package {
 	early_days: number;
 	early_percent: number;
 	bundle: number;
+	/** The last day sponsors can send an offer, or empty for a package whoever asks first can have at its price. */
+	offers_until: string;
 	enabled: number;
 	/** Whether sponsors see what its placements did lately. */
 	history: number;
@@ -243,6 +245,9 @@ export interface SponsorRequest {
 	alt: string;
 	/** The discount code it was asked with, or 0. */
 	code_id: number;
+	/** For an offer: its package's last day for them, and that package. Empty and 0 on any other request. */
+	offers_until: string;
+	offer_for: number;
 	/** Its picture's private name (pictures.ts), until it is booked. */
 	img: string;
 	img_width: number;
@@ -686,6 +691,12 @@ function pricing(values: Values, currency: string): Pick<Package, "rate" | "seas
 	};
 }
 
+function offersUntil(values: Values): string {
+	const day = text(values, "offers_until");
+	if (day !== "" && !isDay(day)) throw new Problem("The last day for offers must be a day, such as 2027-03-31.");
+	return day;
+}
+
 /** The time to renew first starts when an order nears its end, so more days than that would be cut off. */
 const renewDays = (values: Values): number => whole({ days: values.renew_days || 0 }, "days", 0, ENDS_SOON, "The days to renew first");
 
@@ -855,6 +866,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			days,
 			...price(values),
 			...pricing(values, price(values).currency),
+			offers_until: offersUntil(values),
 			enabled: on(values),
 			history: values.history === true ? 1 : 0,
 			pictures: values.pictures === true ? 1 : 0,
@@ -1165,6 +1177,7 @@ const LABELS: Record<string, string> = {
 	early_percent: "percent off for asking early",
 	bundle: "percent off for all of it together",
 	renew_days: "days to renew before others",
+	offers_until: "last day for offers",
 	pay_url: "payment link",
 	letters: "emails to sponsors",
 	reply_to: "address for replies",

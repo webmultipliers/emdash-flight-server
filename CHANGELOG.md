@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.50.0
+
+- **Take offers for a package.** For a place that several sponsors want, set **Take offers until** on its package. Sponsors send their days, their share and their price on the usual form, and you choose after that day. A price in the package is the least they can offer.
+- **Compare them in one list.** Each offer's screen shows the others for the same package, with price, share and days. Choosing one makes the usual draft, and turns down the others you tick in the same step.
+- **They are sealed.** No sponsor learns that there are other offers, how many, from whom or how high.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because it can set this up and answer offers too.
+- **Going back:** An older version sells a package that takes offers at its lowest price, to whoever asks first. Turn such packages off before you go back.
+
 ## 0.49.0
 
 - **Prospects: who you want to pitch.** Under **Sales**, **Prospects**, note a business, who to write to, what you want to offer and when it could start. Search for `March` to see who you were going to ask about that slot.

@@ -664,6 +664,12 @@ export const MIGRATIONS: string[][] = [
 		)`,
 		"CREATE INDEX IF NOT EXISTS prospects_next ON prospects (next)",
 	],
+	// Packages that take offers until a day, and which one an offer is for.
+	[
+		"ALTER TABLE packages ADD COLUMN offers_until TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN offers_until TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN offer_for INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

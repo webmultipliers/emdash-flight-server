@@ -124,7 +124,7 @@ export function list(
 		flights: () => flightTable(onPage(stood, all.part), all, "No flights yet.", day, true, its),
 		creatives: () => creativeTable(onPage(all.creatives, all.part), all, its),
 		placements: () => placementTable(onPage(all.placements, all.part), all, did, its),
-		packages: () => packageTable(onPage(all.packages, all.part), all, its),
+		packages: () => packageTable(onPage(all.packages, all.part), all, day, its),
 		codes: () => codeTable(onPage(all.codes, all.part), all, day, its),
 		prospects: () => prospectTable(onPage(all.prospects, all.part), all, day, its),
 		newsletters: () => newsletterTable(onPage(all.newsletters, all.part), all, day, its),
@@ -1127,6 +1127,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				packageTable(
 					all.packages.filter((each) => each.site_id === id),
 					all,
+					day,
 				),
 				heading("Placements", go("Add a placement", { view: "placements", id: "new", given: { site_id: String(id) } })),
 				placementTable(
@@ -1234,7 +1235,7 @@ export function record(
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
 	const note = creative && shapeNote(creative);
 	const missing = creative?.format === "html" && details.code ? codeNotes(details.code.html) : [];
-	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, all.newsletters) : [];
+	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, all.newsletters, day) : [];
 
 	const put = isArchivable(view)
 		? { view, on: (all[view] as { id: number; archived: number }[]).some((one) => one.id === id && one.archived === 1) }

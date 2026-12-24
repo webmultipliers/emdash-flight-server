@@ -45,6 +45,7 @@ import {
 	packageOpenings,
 	packageProblems,
 	readAnswers,
+	sellsShare,
 	sayKinds,
 	sayOpenings,
 	saySizes,
@@ -223,10 +224,10 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 	]);
 	const site = (sites.results as SiteRow[]).map(toSite)[0];
 	if (!site) return null;
+	const today = dayIn(now, site.time_zone);
 	const spots = placements.results as Placement[];
 	const newsletters = letters.results as Newsletter[];
-	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots, newsletters).length === 0);
-	const today = dayIn(now, site.time_zone);
+	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots, newsletters, today).length === 0);
 	const bookings: Held[] = holding(booked.results as Sold[], today);
 	const issues = openIssues(newsletters, planned.results as Issue[], taken.results as Taker[], today);
 	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today, issues);
@@ -350,7 +351,7 @@ async function offers(
 function quoted(shop: Shop, id: string, starts: string, picked: string, code?: Code): Quote | null {
 	const { sold, issues, today } = shop;
 	const one = sold.find((each) => String(each.id) === id);
-	if (!one || !isDay(starts) || starts <= today || starts > addDays(today, AHEAD)) return null;
+	if (one?.offers_until !== "" || !isDay(starts) || starts <= today || starts > addDays(today, AHEAD)) return null;
 	// How much is free depends on the page, so it waits for that.
 	if (isRising(one) && one.choose && !parts(one.pages).includes(picked)) return null;
 	const its = daysOf(one, starts, issuesFrom(one, starts, issues));
@@ -359,6 +360,13 @@ function quoted(shop: Shop, id: string, starts: string, picked: string, code?: C
 
 /** How much of its days is free, where its price depends on that. */
 const freeOn = ({ left }: Shop, one: Package, picked: string, starts: string): number[] => (isRising(one) ? left(one, pagesOf(one, picked), starts) : []);
+
+/** What a package costs before anyone chose a day, as the page and the media kit say it. */
+export function asking(one: Package): string {
+	const its = askingPrice(one);
+	if (one.offers_until === "") return price(its);
+	return its.amount === null ? "Make an offer" : `Offers from ${price(its)}`;
+}
 
 /** What is wrong with a code, and never why: that would tell which ones there are. */
 const NO_CODE = "This code doesn’t work.";
@@ -401,26 +409,35 @@ function pastOf(one: Package, did: Shop["did"], today: string): string {
 	return [sayShare(one, did, today), sayLately(some, one.pages !== "")].filter(Boolean).join(" ");
 }
 
-/** What a package is, line by line, as HTML: where and how long, the next issues, the kinds of ad, when it is free, when it is paid, and what its placements did. */
+/** What a package is, line by line, as HTML: how an offer goes, where and how long, the next issues, the kinds of ad, when it is free, when it is paid, and what its placements did. */
 export function telling(
 	one: Package,
 	{ site, spots, newsletters, issues, today, when, did }: Shop,
-): Record<"what" | "next" | "takes" | "free" | "rules" | "pays" | "renews" | "about" | "did", string> {
+): Record<"offer" | "what" | "next" | "takes" | "free" | "rules" | "pays" | "renews" | "about" | "did", string> {
 	const where = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
 	const names = pageNames(site, parts(one.pages)).map((each) => each.name);
 	// With the whole page, nobody else is on it. The share says how often that is.
+	const offers = one.offers_until !== "";
 	const part =
-		one.voice === 100
-			? `with no other sponsor ${one.whole ? "anywhere on the page" : "beside you"}`
-			: `${one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}${one.whole ? ", each time with the whole page to yourself" : ""}`;
+		offers && sellsShare(one)
+			? `in up to ${one.voice}% of the views, as you offer${one.whole ? ", each time with the whole page to yourself" : ""}`
+			: one.voice === 100
+				? `with no other sponsor ${one.whole ? "anywhere on the page" : "beside you"}`
+				: `${one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}${one.whole ? ", each time with the whole page to yourself" : ""}`;
 	const on = one.choose ? ", on one page you pick" : names.length > 0 ? `, on ${names.join(", ")}` : "";
 	const placed = where.length > 0 ? `${one.days === 1 ? "1 day" : `${one.days} days`} in ${where.join(", ")}${on}, ${part}` : "";
 	const newsletter = newsletters.find((each) => each.id === one.newsletter_id);
 	const mailed = newsletter ? `a spot in ${one.issues === 1 ? "one issue" : `${one.issues} issues`} of ${newsletter.name}` : "";
 	const next = newsletter ? issuesFrom(one, today, issues) : [];
-	const free = one.choose ? "" : when(one, parts(one.pages));
+	const full = one.choose ? "" : when(one, parts(one.pages));
+	const free = full && offers && sellsShare(one) && one.voice > 1 ? `with ${one.voice}% of the views, ${full}. A smaller share may fit on more days` : full;
 	const { formats, sizes } = kindsOf(one, spots);
 	return {
+		offer: offers
+			? esc(
+					`Send your offer by ${date(one.offers_until)}: your days, ${sellsShare(one) ? "your share of the views and " : ""}your price. ${site.name} chooses after that. Only they see your offer, and nobody is told about anyone else’s.`,
+				)
+			: "",
 		what: esc(placed ? `${placed}${mailed && `, and ${mailed}`}` : `A${mailed.slice(1)}`),
 		next:
 			next.length > 0
@@ -433,7 +450,7 @@ export function telling(
 				: "",
 		takes: esc(`Takes ${sayKinds(formats, sizes)}`),
 		free: esc(free.charAt(0).toUpperCase() + free.slice(1)),
-		rules: esc(sayRules(one)),
+		rules: offers ? "" : esc(sayRules(one)),
 		pays: one.prepaid && one.amount !== null ? "You pay once your request is accepted, and your ad runs once it is paid." : "",
 		renews:
 			one.placements !== "" && renewTime(one.days, one.renew_days) > 0
@@ -499,7 +516,7 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 	};
 	const problem = (name: keyof Answers) => (problems[name] ? `<p class="problem" id="${name}-problem">${esc(problems[name])}</p>` : "");
 	const field = (
-		name: Exclude<keyof Answers, "package" | "page" | "agree" | "format" | "picture">,
+		name: Exclude<keyof Answers, "package" | "page" | "agree" | "format" | "picture" | "price" | "share">,
 		label: string,
 		hint = "",
 		more = 'type="text"',
@@ -510,12 +527,12 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 		</div>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
 	const choice = (one: Package) => {
-		const { what, next, takes, free, rules, pays, renews, about, did } = telling(one, shop);
+		const { offer, what, next, takes, free, rules, pays, renews, about, did } = telling(one, shop);
 		const hint = (words: string) => (words ? `<span class="hint">${words}</span>` : "");
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
-				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(askingPrice(one)))}</b></span>
-				${[hint(what), hint(next), pictures ? hint(takes) : "", hint(free), hint(rules), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
+				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(asking(one))}</b></span>
+				${[hint(what), hint(offer), hint(next), pictures ? hint(takes) : "", hint(free), hint(rules), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
 			</label>`;
 	};
 	/** The pages to pick from, each with when it is free. Its package is chosen above. */
@@ -536,6 +553,20 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 						.join("")}
 				</select>
 			</div>`;
+	};
+	/** What an offer for a package says besides its days. */
+	const offering = (one: Package) => {
+		const { amount, currency } = askingPrice(one);
+		const chosen = (filled.package || only) === String(one.id);
+		const box = (name: "price" | "share", label: string, hint: string, value: string, mode: string) => {
+			const wrong = chosen && problems[name];
+			return `<div class="field">
+				<label for="${name}-${one.id}">${esc(label)}</label>
+				<p class="hint" id="${name}-${one.id}-hint">${esc(hint)}</p>${wrong ? problem(name) : ""}
+				<input id="${name}-${one.id}" name="${name}-${one.id}" type="text" inputmode="${mode}" maxlength="14" value="${esc((chosen && filled[name]) || value)}" aria-describedby="${name}-${one.id}-hint${wrong ? ` ${name}-problem" aria-invalid="true` : ""}"${only ? " required" : ""}>
+			</div>`;
+		};
+		return `${sellsShare(one) ? box("share", `Share of the views, in percent, for ${one.name}`, `From 1 to ${one.voice}`, String(one.voice), "numeric") : ""}${box("price", `Your price in ${one.currency}, for ${one.name}`, `For all of it together${amount === null ? "" : `, from ${priceIn(amount, currency)} on`}`, "", "decimal")}`;
 	};
 	const uploading = (offered: string[], sizes: string[]) => `<div class="field picture">
 					<label for="picture">Picture</label>
@@ -568,7 +599,7 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? "One answer needs a change. Nothing was sent yet." : `${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
 		<form method="post" action="/${site.key}/sponsor"${pictures ? ' enctype="multipart/form-data"' : ""}>
 			<input type="hidden" name="form" value="${esc(form)}">
-			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "")).join("")}</fieldset>
+			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "") + (one.offers_until ? offering(one) : "")).join("")}</fieldset>
 			${field("starts", "First day", sold.some((one) => one.newsletter_id) ? "In a newsletter, you get the next issues with a free spot from this day on" : "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
 			${codes.length > 0 || filled.code ? field("code", "Discount code (optional)", "", 'type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"') : ""}
 			<p class="problem" data-code hidden></p>
@@ -1157,7 +1188,10 @@ async function standingPage(
 	const name = site?.name ?? (booked ? names(booked).where : "the website");
 	const stage: Stage =
 		one?.status === "new"
-			? { is: "Waiting for an answer", means: `${name} has your request and hasn’t answered it yet.` }
+			? {
+					is: "Waiting for an answer",
+					means: `${name} has your ${one.offers_until ? `offer. They take offers until ${date(one.offers_until)}, and choose after that.` : "request and hasn’t answered it yet."}`,
+				}
 			: one?.status === "declined"
 				? { is: "Declined", means: `${name} can’t run this one.` }
 				: stageOf(booked, name, now);
@@ -1195,7 +1229,7 @@ async function standingPage(
 			.map((each) => `<dt>${each.kind === "post" ? "Post" : "Podcast"}</dt><dd>${esc(each.name)}, ${esc(date(each.day))}</dd>`)
 			.join(
 				"",
-			)}${one?.status === "new" ? `<dt>Price</dt><dd>${[price(one), ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join("<br>")}</dd>` : ""}</dl>
+			)}${one?.status === "new" ? `<dt>${one.offers_until ? "Your offer" : "Price"}</dt><dd>${[`${price(one)}${one.offers_until && one.voice > 0 && one.placements ? `, for ${one.voice}% of the views` : ""}`, ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join("<br>")}</dd>` : ""}</dl>
 		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
 		sites[0],
 	);
@@ -1322,7 +1356,7 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 			"Share",
 			it.where && `${it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"}${it.whole ? ", with no other sponsor on the page" : ""}`,
 		],
-		["Price", it.price],
+		[it.offer ? "Price they offered" : "Price", it.price],
 		["How it came about", (it.steps ?? []).join("; ")],
 		["Payment", it.prepaid ? "Before the ad runs" : ""],
 		["Renewing", it.renew_days ? `${count(it.renew_days)} to renew before others are offered the days after these` : ""],
@@ -1343,7 +1377,7 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 	return page(
 		200,
 		`Summary: ${it.sponsored} on ${it.site}`,
-		`<header><p class="hint">Request ${one.id}</p><h1>${esc(it.sponsored)} on ${esc(it.site)}</h1>
+		`<header><p class="hint">${it.offer ? "Offer" : `Request ${one.id}`}</p><h1>${esc(it.sponsored)} on ${esc(it.site)}</h1>
 			<p>This is what was asked for${it.terms ? " and agreed to" : ""} on that day. It never changes, so changes made to the booking later aren’t in it.</p></header>
 		<dl>${lines
 			.filter(([, said]) => said !== "")

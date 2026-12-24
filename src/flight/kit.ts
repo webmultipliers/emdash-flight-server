@@ -13,8 +13,7 @@ import { NOTE } from "./report.ts";
 import { kindsOf, LEAST, saySizes } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
-import { askingPrice } from "./pricing.ts";
-import { esc, KINDS, page, pageNames, paragraphs, price, type Shop, shopOf, telling } from "./sponsor.ts";
+import { asking, esc, KINDS, page, pageNames, paragraphs, type Shop, shopOf, telling } from "./sponsor.ts";
 import type { Person } from "./staff.ts";
 import { LATELY, type Package } from "./store.ts";
 import { addDays, brief, written } from "./time.ts";
@@ -146,7 +145,7 @@ function trying({ site, spots, sold }: Shop): string {
 				<form method="get" action="/${site.key}/sponsor" data-try="${esc(JSON.stringify(about))}">
 					${
 						sold.length > 1
-							? `<div class="field"><label for="try-package">Package</label><select id="try-package" name="package">${sold.map((one) => `<option value="${one.id}">${esc(one.name)}, ${esc(price(askingPrice(one)))}</option>`).join("")}</select></div>`
+							? `<div class="field"><label for="try-package">Package</label><select id="try-package" name="package">${sold.map((one) => `<option value="${one.id}">${esc(one.name)}, ${esc(asking(one))}</option>`).join("")}</select></div>`
 							: `<input type="hidden" name="package" value="${sold[0].id}">`
 					}
 					<div class="field" role="radiogroup" aria-label="Kind of ad">${offered
@@ -181,7 +180,7 @@ function trying({ site, spots, sold }: Shop): string {
 
 function card(one: Package, shop: Shop): string {
 	const { site, when } = shop;
-	const { what, next, takes, free, rules, pays, renews, about, did } = telling(one, shop);
+	const { offer, what, next, takes, free, rules, pays, renews, about, did } = telling(one, shop);
 	const hint = (words: string) => (words ? `<p class="hint">${words}</p>` : "");
 	const pages = one.choose
 		? `<div class="field"><label for="page-${one.id}">Your page</label><select id="page-${one.id}" name="page-${one.id}"><option value="">Choose a page</option>${pageNames(
@@ -195,9 +194,9 @@ function card(one: Package, shop: Shop): string {
 				.join("")}</select></div>`
 		: "";
 	return `<form class="box" method="get" action="/${site.key}/sponsor"><input type="hidden" name="package" value="${one.id}">
-			<h3>${esc(one.name)}</h3><p class="price">${esc(price(askingPrice(one)))}</p>${hint(rules)}<p>${what}.</p>${about && `<p>${about}</p>`}
+			<h3>${esc(one.name)}</h3><p class="price">${esc(asking(one))}</p>${hint(offer)}${hint(rules)}<p>${what}.</p>${about && `<p>${about}</p>`}
 			${hint(free || "Every day of the next year is free.")}${hint(next)}${hint(takes)}${hint(pays)}${hint(renews)}${hint(did)}${pages}
-			<button>Ask for this</button></form>`;
+			<button>${one.offers_until ? "Make an offer" : "Ask for this"}</button></form>`;
 }
 
 /** What each kind of ad needs, how it goes, and where a sponsor finds what is theirs. */

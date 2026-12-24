@@ -42,7 +42,7 @@ The menu has four folders, and Overview and Reports on their own.
 ### Inventory
 
 - **Sites**: your websites. A site's screen has the script and slots to put on it, its pages and targeting, its page for sponsors, and the UTM tags its ads' links get.
-- **Placements**: where ads can go, which kinds each takes, and how often it was asked for an ad in the last 30 days.
+- **Placements**: where ads can go, which kinds each takes, how often it was asked for an ad in the last 30 days, and how that compares with your usual placement.
 - **Newsletters**: their issues, how many sponsors each takes, and who is in it. You send the newsletter with your own tool. This keeps what is sold, makes the ad to paste in, and counts clicks on its link. Sponsored posts and podcast episodes are on their order's screen.
 - **Availability**: a calendar of what is sold, on hold and free in each placement and newsletter, by month or quarter, and what ends before then. [How to read it](selling.md#what-is-free).
 

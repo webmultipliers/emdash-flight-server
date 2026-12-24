@@ -11,6 +11,7 @@
 
 import { z } from "zod";
 
+import { compared } from "./past.ts";
 import { clashes, rivals, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { MOST_TURNS } from "./ads.ts";
 import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, VERDICTS } from "./audit.ts";
@@ -377,6 +378,22 @@ async function linkOfMention(db: D1Database, server: string, all: Records, id: n
 const mentionsOf = (all: Records, now: number, order: number) =>
 	all.mentions.filter((one) => one.order_id === order).map((one) => told("mentions", one.id, all, now));
 
+/** What a placement did in the last 30 days, and beside the usual one of its site. */
+async function latelyOf(db: D1Database, all: Records, id: number, today: string) {
+	const did = await lately(db, today);
+	const placement = all.placements.find((one) => one.id === id);
+	const beside = placement && compared(placement, all.placements, did, today);
+	return {
+		last_30_days: sayLately([did.get(id)]),
+		...(beside && {
+			beside_the_usual_placement: {
+				note: `${beside.days}. usual is the median of this website's ${beside.from} placements in use that long. seen and clicked are percent of what was served.`,
+				...Object.fromEntries(beside.rows.map(({ what, its, usual }) => [what, { its, usual }])),
+			},
+		}),
+	};
+}
+
 /** What was just saved, and exactly what changed. */
 async function saved(desk: Desk, table: Table, id: number, since: number) {
 	const all = await load(desk.db, wantOf({ view: table, id }, desk.now));
@@ -469,7 +486,7 @@ export const TOOLS: Record<string, Tool> = {
 				...(table === "mentions" && (await linkOfMention(db, server, all, which))),
 				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
 				...(table === "creatives" && { sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which)) }),
-				...(table === "placements" && { last_30_days: sayLately([(await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))).get(which)]) }),
+				...(table === "placements" && (await latelyOf(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),
 				...(table === "flights" && { days: await days(db, which), ads: (await adsDid(db, "flight", which).all<AdDid>()).results }),
 			};
 		},

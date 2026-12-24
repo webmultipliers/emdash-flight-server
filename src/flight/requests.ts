@@ -286,6 +286,8 @@ export interface Agreed {
 	alt?: string;
 	/** The picture's size, such as 300 × 250. */
 	picture?: string;
+	/** What its placements did in the 30 days before, where the package says so, as it was when this was sent. Requests from before 0.36.0 don't say. */
+	past?: string;
 	/** The terms they accepted, or empty when there were none. */
 	terms: string;
 	/** When, in seconds. */
@@ -316,6 +318,7 @@ export async function ask(
 	placements: Placement[] = [],
 	sent?: { bucket: R2Bucket; picture: Picture },
 	letters: { newsletters: Newsletter[]; open: Issue[] } = { newsletters: [], open: [] },
+	past = "",
 ): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", note } = answers;
@@ -370,6 +373,7 @@ export async function ask(
 			.join(", "),
 		price: row.amount === null ? "Price on request" : priceIn(row.amount, row.currency),
 		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
+		...(past && { past }),
 		...(sent && { format, title, alt, picture: `${row.img_width} × ${row.img_height}` }),
 	};
 	const day = new Date(now * 1000).toISOString().slice(0, 10);

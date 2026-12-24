@@ -18,6 +18,8 @@ import { isPayableHere } from "../pay.ts";
 import { paymentPage } from "../stripe.ts";
 import { PICK_FRAGMENT, PICK_MINUTES } from "../pick.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
+import { type Beside, compared, sayShare } from "../past.ts";
+import { parts } from "../pages.ts";
 import { type AdDid, percent, rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
@@ -437,8 +439,54 @@ function renewing(order: Order, all: Records, given: Record<string, string>, day
 	];
 }
 
+const FACTS: Record<Beside["what"], string> = {
+	asked: "Times a page asked for an ad",
+	served: "Ads served",
+	seen: "Part of them seen",
+	clicked: "Part of them clicked",
+};
+
+/** What a placement did lately, beside the usual one of its site, and what the packages with it sell of that. */
+function lateness(one: Placement, all: Records, did: Map<number, Lately>, day: string): Block[] {
+	const beside = compared(one, all.placements, did, day);
+	const said = ({ what, its, usual }: Beside) => {
+		const say = (many: number | null) =>
+			many === null ? "" : what === "asked" || what === "served" ? Math.round(many).toLocaleString("en-US") : `${many.toFixed(1)}%`;
+		return { what: FACTS[what], its: say(its), usual: say(usual) };
+	};
+	const sold = all.packages
+		.filter((each) => each.enabled && parts(each.placements).includes(String(one.id)))
+		.flatMap((each) => {
+			const share = sayShare(each, did, day, one.id);
+			return share ? [`${each.name}: ${share.charAt(0).toLowerCase()}${share.slice(1)}`] : [];
+		});
+	return [
+		heading(`The last ${LATELY} days`),
+		{ type: "context", text: sayLately([did.get(one.id)]) },
+		...(beside
+			? [
+					table(
+						[
+							{ key: "what", label: "What" },
+							{ key: "its", label: "This one", format: "number" },
+							{ key: "usual", label: "The usual", format: "number" },
+						],
+						beside.rows.map(said),
+						"",
+					),
+					{
+						type: "context",
+						text: `${beside.days.charAt(0).toUpperCase()}${beside.days.slice(1)}. The usual one is the median of this website’s ${beside.from} placements that have been in use that long, this one too.`,
+					} as Block,
+				]
+			: [{ type: "context", text: "There is nothing to compare it with yet. That takes three placements on this website, each in use for 30 days." } as Block]),
+		...(sold.length > 0 ? [{ type: "section", text: sold.join("\n") } as Block] : []),
+	];
+}
+
 /** What each placement did lately, beside the form where a package is priced. */
-export function history(all: Records, did: Map<number, Lately> = new Map()): Block[] {
+export function history(all: Records, did: Map<number, Lately> = new Map(), one?: Package, day = ""): Block[] {
+	const share = one ? sayShare(one, did, day) : "";
 	return [
 		{
 			type: "accordion",
@@ -466,6 +514,7 @@ export function history(all: Records, did: Map<number, Lately> = new Map()): Blo
 					}),
 					"",
 				),
+				...(share ? [{ type: "section", text: `This package: ${share.charAt(0).toLowerCase()}${share.slice(1)}` } as Block] : []),
 				{ type: "context", text: "Asked for: each time a page wanted an ad there. This is what happened, not a promise." },
 			],
 		},
@@ -537,7 +586,7 @@ function answered(creative: Creative, answers: Answer[], version: number, given:
 					? [
 							table(
 								[
-									{ key: "what", label: "" },
+									{ key: "what", label: "What" },
 									{ key: "now", label: "Now" },
 									{ key: "wanted", label: "What they want" },
 								],
@@ -962,7 +1011,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					: [];
 			return [
 				...by,
-				{ type: "context", text: sayLately([details.lately?.get(id)]) },
+				...lateness(one, all, details.lately ?? new Map(), day),
 				{ type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] },
 				heading(all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights`),
 				flights((flight) => flight.placement_id === id, false),
@@ -1135,7 +1184,14 @@ export function record(
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
 		...(creative ? answered(creative, details.said ?? [], all.version, given) : []),
-		...(view === "packages" ? history(all, details.lately) : []),
+		...(view === "packages"
+			? history(
+					all,
+					details.lately,
+					all.packages.find((one) => one.id === id),
+					day,
+				)
+			: []),
 		// Above the long form, where someone who doesn't write selectors finds it.
 		...(view === "placements" ? picking(all.placements.find((one) => one.id === id) as Placement, all, details.pick, given) : []),
 		{

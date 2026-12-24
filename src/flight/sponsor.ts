@@ -21,6 +21,7 @@ import { stoppable, stopReports } from "./letters.ts";
 import { issuesFrom, openIssues, sayIssues, type Taker } from "./newsletters.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
+import { sayShare } from "./past.ts";
 import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
 import { ACCEPTED, ASKED_KEY, MOST_PICTURE, type Picture, readPicture, showPicture } from "./pictures.ts";
 import { FRAGMENT, previewToken } from "./preview.ts";
@@ -245,7 +246,20 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 	if (sent.get("fax")) return show(422, answers, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
 	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
 	const file = answers.format !== "text" && picture && !(picture instanceof Uint8Array) ? { bucket, picture } : undefined;
-	const made = await ask(db, site, chosen, answers, form, await sender(), url.origin, now, spots, file, { newsletters, open: issues });
+	const made = await ask(
+		db,
+		site,
+		chosen,
+		answers,
+		form,
+		await sender(),
+		url.origin,
+		now,
+		spots,
+		file,
+		{ newsletters, open: issues },
+		pastOf(chosen, shop.did, today),
+	);
 	if (!made) return show(429, answers, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
@@ -259,6 +273,13 @@ function begun(given: URLSearchParams): Partial<Answers> {
 	const filled: Partial<Answers> = { package: its, page: given.get(`page-${its}`) ?? "", format: given.get("format") ?? "" };
 	for (const name of ["sponsored", "title", "desc", "ctatext"] as const) filled[name] = clean(given.get(name) ?? "").slice(0, LONGEST[name]);
 	return filled;
+}
+
+/** What a package's placements did lately, in the words a sponsor reads, or empty where it doesn't say so. */
+function pastOf(one: Package, did: Shop["did"], today: string): string {
+	if (!one.history || one.placements === "") return "";
+	const some = parts(one.placements).map((id) => did.get(Number(id)));
+	return [sayShare(one, did, today), sayLately(some, one.pages !== "")].filter(Boolean).join(" ");
 }
 
 /** What a package is, line by line, as HTML: where and how long, the next issues, the kinds of ad, when it is free, when it is paid, and what its placements did. */
@@ -295,15 +316,7 @@ export function telling(
 		free: esc(free.charAt(0).toUpperCase() + free.slice(1)),
 		pays: one.prepaid && one.amount !== null ? "You pay once your request is accepted, and your ad runs once it is paid." : "",
 		about: esc(one.about).replaceAll("\n", "<br>"),
-		did:
-			one.history && where.length > 0
-				? esc(
-						sayLately(
-							parts(one.placements).map((id) => did.get(Number(id))),
-							one.pages !== "",
-						),
-					)
-				: "",
+		did: esc(pastOf(one, did, today)),
 	};
 }
 
@@ -1022,6 +1035,7 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 		["Link text", it.ctatext],
 		["Opens", it.url],
 		["Picture shows", it.alt ?? ""],
+		["In the 30 days before", it.past ?? ""],
 		["They added", it.note],
 	];
 	const answer = one.status === "new" ? "Not answered yet" : `${one.status === "booked" ? "Answered" : "Declined"} by ${it.site}`;

@@ -29,6 +29,14 @@ With several sites, `/?site=<site>` is the address of each. While you are signed
 
 When ads are for some pages only, a placement's number is for the page where the most is sold, so other pages can have more left. Sponsors without a share of their own share the rest, so they don't take any of the number. House ads aren't on the calendar: they fill what is free. It only looks at bookings and never guesses how many views there will be.
 
+## What the past says about a price
+
+A placement's screen shows its last 30 days beside **the usual one**: the median of the website's placements, each number by itself. It helps when you talk about price. It needs three placements that have each been in use for 30 days.
+
+A package with a share of voice says what that share would have been: "From December 12, 2026 to January 10, 2027, 25% would have been about 2,500 of the 10,000 times a page asked for an ad." When the package is for another number of days, it says that too, so nobody takes 30 days for 7. You see it on the package's screen. Sponsors see it only when you turn on **Show sponsors the last 30 days** in the package, and what it said when they sent their request is kept in their summary.
+
+It never says what is to come, so don't sell it as a promise. The line isn't there when its share can't be known: for a package without a share of its own, for some pages only, because requests are counted by placement, or with a placement in use for less than 30 days.
+
 ## What happens to a request
 
 1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, up to 2 MB, for an image ad or a banner. They can't ask for days when the package's share of voice is already sold.

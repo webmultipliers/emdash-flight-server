@@ -6,11 +6,11 @@ import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
 import { TIERS } from "../engine.ts";
-import { REPORTS, SENDING } from "../sending.ts";
+import { LATEST_STEP, REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
 import { filled, takers } from "../newsletters.ts";
 import { MOST_EARLY, MOST_LESS } from "../pricing.ts";
-import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
+import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, partsOf, STATUSES, TIER_NAMES, writeParts } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
 import { type Code, type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Prospect, type Records, type Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
@@ -23,7 +23,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	orders: [
 		["Days and pages", ["starts", "ends", "held_until", "renew_days", "whole"]],
 		["Price", ["amount", "trade", "trade_value", "currency"]],
-		["Payment", ["payment", "due", "pay_url", "reference", "prepaid"]],
+		["Payment", ["payment", "due", "parts", "pay_url", "reference", "prepaid", "deposit"]],
 		["For the sponsor", ["reports", "shares", "campaign"]],
 	],
 	packages: [
@@ -35,7 +35,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	sites: [
 		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing"]],
 		["Selling", ["selling", "listing", "logo", "color", "pitch", "terms"]],
-		["Emails to sponsors", ["letters", "reply_to"]],
+		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
 	],
 };
 
@@ -234,6 +234,14 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				input("currency", "Currency", { or: "USD" }),
 				select("payment", "Payment: it never stops a flight. A due date makes it overdue by itself", options(PAYMENTS)),
 				date("due", "Payment due"),
+				{
+					type: "text_input",
+					action_id: "parts",
+					label: "Paid in parts: the day and the amount of each on a line of its own. They add up to the price, and the last day becomes the one above",
+					placeholder: "2027-01-15 250.00",
+					multiline: true,
+					initial_value: given.parts ?? (record ? writeParts(partsOf(record as Order), (record as Order).currency) : ""),
+				},
 				input("pay_url", "Payment link, such as one from PayPal. The sponsor sees it on their private page until it is paid, in place of paying with Stripe", {
 					placeholder: "https://",
 				}),
@@ -253,6 +261,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				},
 				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
 				toggle("Goes live once it is paid", "A draft is authorized by itself once it is paid in full. A payment never stops an ad.", "prepaid", "0"),
+				toggle("The first part is enough to go live", "For an order that goes live once it is paid, and is paid in parts.", "deposit", "0"),
 				toggle(
 					"Its results page shows the part of the views it was sold and got",
 					"With the reasons for a difference, and never who else was there.",
@@ -655,6 +664,17 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					options(SENDING),
 				),
 				input("reply_to", "Address their replies go to. Sponsors see it, and nothing is sent without it", { placeholder: "sponsors@example.com" }),
+				input("chase", "Late payments: the days after one was due on which its sponsor is emailed, until it is paid (left empty, once on the next day)", {
+					placeholder: "1, 7, 14",
+				}),
+				{
+					type: "number_input",
+					action_id: "chase_tell",
+					label: "Tell me after so many days: an email to the administrators that a payment is late. A late payment never stops an ad (0 is never)",
+					min: 0,
+					max: LATEST_STEP,
+					initial_value: Number(value("chase_tell", "0")),
+				},
 				{
 					type: "number_input",
 					action_id: "ceiling",

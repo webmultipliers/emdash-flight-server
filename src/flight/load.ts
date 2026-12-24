@@ -5,7 +5,7 @@
  */
 
 import { ADS_OF, adsOf, HOLDS, readMore } from "./ads.ts";
-import { FOLLOWED } from "./orders.ts";
+import { CREDITED, FOLLOWED } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { listOf, within } from "./scope.ts";
@@ -132,6 +132,7 @@ const counted = (
 /** Orders with what was recorded for them. */
 export const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) AS received,
 	(SELECT COALESCE(-SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount < 0) AS refunded,
+	${CREDITED("o.id")} AS credited,
 	${FOLLOWED} AS followed FROM orders o ${which}`;
 
 /** How each kind is read, given which ones. Its own table is f for a flight, and o for an order. */
@@ -157,7 +158,7 @@ export const ARCHIVED: Listed[] = ["sponsors", "creatives", "orders"];
 /** In SQL: an order that still matters. ?1 is some weeks ago. */
 const CURRENT = `(archived = 0 AND CASE status WHEN 'cancelled' THEN 0 WHEN 'completed' THEN ends >= ?1 WHEN 'draft' THEN (ends = '' OR ends >= ?1) AND (held_until = '' OR held_until >= ?1) ELSE ends = '' OR ends >= ?1 END)`;
 /** In SQL: an order, as o, that was billed and isn't paid. */
-export const OWED = `(o.kind = 'paid' AND o.status <> 'cancelled' AND o.payment <> 'paid' AND o.amount > (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0)
+export const OWED = `(o.kind = 'paid' AND o.status <> 'cancelled' AND o.payment <> 'paid' AND o.amount > (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) + ${CREDITED("o.id")}
 	AND (o.payment <> '' OR o.due <> '' OR EXISTS (SELECT 1 FROM payments WHERE order_id = o.id)))`;
 /** In SQL: a flight that holds days from ?1 on. */
 const BOOKED = `f.enabled = 1 AND (f.ends = '' OR f.ends >= ?1) AND f.order_id IN (SELECT id FROM orders WHERE status IN ('draft', 'authorized', 'paused') AND (ends = '' OR ends >= ?1))`;
@@ -465,7 +466,12 @@ function first(db: D1Database, want: Want, part: Part | undefined, today: string
 		add("prospects", `WHERE id IN (SELECT id FROM prospects ORDER BY next = '', next, id DESC LIMIT ${CHOICES})`);
 		add("letters", "WHERE status IN ('draft', 'waiting', 'failed')");
 	}
-	if (want.owed) add("orders", `WHERE ${OWED}`);
+	if (want.owed) {
+		add("orders", `WHERE ${OWED}`);
+		// Whose site it is for follows from these, also long after it ended.
+		add("flights", `WHERE f.order_id IN (SELECT o.id FROM orders o WHERE ${OWED})`);
+		add("mentions", `WHERE order_id IN (SELECT o.id FROM orders o WHERE ${OWED})`);
+	}
 	if (want.ahead) {
 		add("issues", "WHERE day >= ?1", addDays(today, -1));
 		add("mentions", "WHERE issue_id IN (SELECT id FROM issues WHERE day >= ?1)", addDays(today, -1));

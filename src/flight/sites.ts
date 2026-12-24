@@ -31,6 +31,10 @@ export interface Site {
 	/** Whether its sponsors are emailed (letters.ts): empty, check or auto. And where their replies go. */
 	letters: string;
 	reply_to: string;
+	/** On which days after a payment was due its sponsor is emailed, such as "1,7,14". Empty is once, on the next day. */
+	chase: string;
+	/** After how many days the administrators are told that it is late, or 0. */
+	chase_tell: number;
 	/** The most of one kind, such as seen, that a flight counts in one placement in a day. */
 	ceiling: number;
 }

@@ -20,7 +20,7 @@ Only an administrator can connect one.
 - **Read** every record and report, what sponsors asked for and the emails to them, and see what is free.
 - **Test a request**, to say why an ad does or doesn't show.
 - **Book** and renew. Both make a draft that doesn't run until its order is authorized.
-- **Change** records, pause orders, record payments, answer requests, and send, change or skip emails.
+- **Change** records, pause orders, record payments, give and use credit, answer requests, and send, change or skip emails.
 - **Delete** and archive. A record with counts can't be deleted.
 - **Share** preview links and an order's private links.
 

@@ -15,12 +15,13 @@ import { holds } from "./ads.ts";
 import { audit, sayDue, sayGot, saySold, tellReasons, VERDICTS } from "./audit.ts";
 import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
+import { balances, type Credit, creditsOf, sayBalance, usable } from "./credits.ts";
 import { frameAddress, hasCode, SANDBOX } from "./html.ts";
 import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
 import { issuesFrom, openIssues, sayIssues, type Taker } from "./newsletters.ts";
-import { canRenew, FOLLOWED, lapsed, owing, priceIn, renewsUntil, renewTime } from "./orders.ts";
+import { canRenew, FOLLOWED, lapsed, missing, owing, priceIn, renewsUntil, renewTime, schedule } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
 import { sayShare } from "./past.ts";
 import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
@@ -769,7 +770,7 @@ function names({ creatives, sites }: Records): { sponsor: string; where: string 
 const count = (days: number): string => (days === 1 ? "1 day" : `${days} days`);
 
 /** Whether a draft only waits for its payment. */
-const unpaid = (order: Order): boolean => order.prepaid === 1 && owing(order, "").owed > 0;
+const unpaid = (order: Order): boolean => missing(order) > 0;
 
 /** That its place is kept while its sponsor can still renew first, or empty. */
 function keeping(order: Order, booked: Records, name: string, now: number): string {
@@ -1005,6 +1006,20 @@ interface Paying {
 	unsure: boolean;
 }
 
+/** The credit a sponsor has, and what of it their order uses. It names no other order. */
+function creditBox(order: Order, lines: Credit[], name: string, today: string): string {
+	const has = usable(lines, today);
+	if (order.credited === 0 && has.length === 0) return "";
+	const used = order.credited > 0 ? `<p>${esc(priceIn(order.credited, order.currency))} of your credit is used on this booking.</p>` : "";
+	return `<div class="box" id="credit"><h2>Your credit</h2>${used}${
+		has.length === 0
+			? ""
+			: `<p>You have ${esc(sayBalance(balances(lines, today)))} to use on a booking with ${esc(name)}:</p><ul>${has
+					.map((one) => `<li>${esc(priceIn(one.rest, one.currency))}${one.ends ? `, until ${esc(date(one.ends))}` : ""}. ${esc(one.why)}</li>`)
+					.join("")}</ul><p class="hint">Tell ${esc(name)} when you want to use it. It can’t be paid out.</p>`
+	}</div>`;
+}
+
 async function payingOf(db: D1Database, order: Order, unsure: boolean): Promise<Paying> {
 	const [stripe, attempts] = order.kind === "paid" ? await Promise.all([payAccount(db), attemptsOf(db, order.id)]) : [null, []];
 	return { stripe, sent: attempts.some((one) => one.status === "sent"), unsure };
@@ -1012,7 +1027,8 @@ async function payingOf(db: D1Database, order: Order, unsure: boolean): Promise<
 
 /** What is left to pay, and where. */
 function payingBox(order: Order, name: string, today: string, path: string, { stripe, sent, unsure }: Paying): string {
-	const { owed, state } = owing(order, today);
+	const { owed, now, due: day, late, state } = owing(order, today);
+	const parts = schedule(order);
 	const box = (words: string) => `<div class="box" id="payment"><h2>Payment</h2>${words}</div>`;
 	if (order.kind !== "paid") return "";
 	if (sent) return box(`<p>Your payment is on its way. Your bank can take some days, and this page says so once it is there.</p>`);
@@ -1021,16 +1037,25 @@ function payingBox(order: Order, name: string, today: string, path: string, { st
 	if (state === "Refunded" || state === "Part refunded")
 		return box(`<p>${state === "Refunded" ? "Your payment was given back." : "Part of your payment was given back."}</p>`);
 	if (owed === 0 || lapsed(order, today)) return "";
-	const price = esc(priceIn(owed, order.currency));
-	const due = `<p>${price}${order.due ? `, due ${esc(date(order.due))}` : ""}.${order.status === "draft" && order.prepaid ? " Your ad runs once this is paid." : ""}</p>`;
+	const price = esc(priceIn(now, order.currency));
+	const needs = order.status === "draft" ? missing(order) : 0;
+	const due = `<p>${price}${day ? `, ${late && day < today ? "was due" : "due"} ${esc(date(day))}` : ""}.${needs > 0 ? ` Your ad runs once ${needs <= now ? "this" : "all of it"} is paid.` : ""}</p>${
+		parts.length > 1
+			? `<ul>${parts
+					.map(
+						(one) =>
+							`<li>${esc(priceIn(one.amount, order.currency))}, ${esc(date(one.day))}: ${one.owed === 0 ? "paid" : `${one.owed < one.amount ? `${esc(priceIn(one.owed, order.currency))} left` : "to pay"}${one.day < today ? ", late" : ""}`}</li>`,
+					)
+					.join("")}</ul>`
+			: ""
+	}`;
 	if (order.pay_url !== "")
 		return box(`${due}
 			<p><a class="button" href="${esc(order.pay_url)}" rel="noreferrer">Pay ${price}</a></p>
 			<p class="hint">Opens ${esc(new URL(order.pay_url).hostname)}, where you pay ${esc(name)} directly. This page says it is paid once ${esc(name)} has marked it.</p>`);
-	if (!stripe || !isPayableHere(order, today))
-		return order.status === "draft" && order.prepaid ? box(`${due}<p class="hint">Ask ${esc(name)} how to pay.</p>`) : "";
+	if (!stripe || !isPayableHere(order, today)) return needs > 0 || parts.length > 1 ? box(`${due}<p class="hint">Ask ${esc(name)} how to pay.</p>`) : "";
 	return box(`${due}
-			<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="pay"><input type="hidden" name="owed" value="${owed} ${esc(order.currency)}"><p><button>Pay ${price}</button></p></form>
+			<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="pay"><input type="hidden" name="owed" value="${now} ${esc(order.currency)}"><p><button>Pay ${price}</button></p></form>
 			<p class="hint">${stripe.live ? "" : "This is a test: no money moves, and only Stripe’s test cards work. "}You pay ${esc(name)} on a page of Stripe, which takes the payment for them. This page says that it is paid when you come back.</p>`);
 }
 
@@ -1061,7 +1086,7 @@ async function startPaying(
 ): Promise<Response> {
 	const order = booked.orders[0];
 	const home = new Response(null, { status: 303, headers: { Location: `${url.pathname}#payment`, "Cache-Control": "no-store" } });
-	const { owed } = owing(order, dayIn(now, booked.sites[0]?.time_zone ?? "UTC"));
+	const { now: owed } = owing(order, dayIn(now, booked.sites[0]?.time_zone ?? "UTC"));
 	if (owed === 0) return home;
 	if (sent.get("owed") !== `${owed} ${order.currency}`)
 		return say(
@@ -1219,6 +1244,7 @@ async function standingPage(
 		}</p>
 		${papers ? agreementBox(papers, booked, name, today, pathname) : ""}
 		${order && booked ? payingBox(order, name, today, pathname, await payingOf(db, order, unsure)) : ""}
+		${order && booked && order.kind !== "house" ? creditBox(order, await creditsOf(db, order.sponsor_id), name, today) : ""}
 		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		<h2>Booking</h2>

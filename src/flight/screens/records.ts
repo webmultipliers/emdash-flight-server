@@ -9,9 +9,10 @@ import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { auditOf, audits } from "./audit.ts";
 import { creativeProblems, IMAGE_KEY, isWorded, shapeNote } from "../creative.ts";
 import type { Clicked } from "../clicks.ts";
+import { fitsOn } from "../credits.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { issueProblems } from "../newsletters.ts";
-import { fromUnits, lapsed, owing, priceIn, renewed, renewsUntil } from "../orders.ts";
+import { fromUnits, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule } from "../orders.ts";
 import { renewsOn } from "../billing.ts";
 import { stoppedWord } from "../sites.ts";
 import { isPayableHere } from "../pay.ts";
@@ -48,6 +49,7 @@ import {
 	type Table,
 } from "../store.ts";
 import { agreeing } from "./agreements.ts";
+import { crediting, makingUp, using } from "./credits.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
@@ -264,19 +266,84 @@ function earning(order: Order, all: Records, day: string): Block[] {
 	];
 }
 
+/** The parts an order is paid in, and which are there. */
+const partTable = (parts: Part[], currency: string, day: string): Block =>
+	table(
+		[
+			{ key: "day", label: "Due" },
+			{ key: "amount", label: "Amount", format: "number" },
+			{ key: "state", label: "Payment", format: "badge" },
+			{ key: "owed", label: "Still owed", format: "number" },
+		],
+		parts.map((one) => ({
+			day: brief(one.day),
+			amount: priceIn(one.amount, currency),
+			state: one.owed === 0 ? "Paid" : one.day < day ? "Overdue" : one.owed < one.amount ? "Part paid" : "Unpaid",
+			owed: one.owed > 0 ? priceIn(one.owed, currency) : "",
+			by: { day: one.day, amount: one.amount, owed: one.owed },
+		})),
+		"No parts.",
+	);
+
+/** The form that splits an order's price into parts. */
+function splitting(order: Order, version: number, given: Record<string, string>, day: string): Block[] {
+	const action = `split:orders:${order.id}`;
+	const { owed } = owing(order, day);
+	if (!order.amount || owed === 0) return [];
+	const again = typed(given, action, "first") !== null;
+	return [
+		{
+			type: "accordion",
+			label: "Take it in parts",
+			block_id: `split-${order.id}-${version}-open`,
+			default_open: again,
+			blocks: [
+				{
+					type: "form",
+					block_id: `split-${order.id}-${version}`,
+					fields: [
+						{ type: "date_input", action_id: "first", label: "First part due", initial_value: typed(given, action, "first") ?? (order.due || day) },
+						{
+							type: "number_input",
+							action_id: "many",
+							label: "Parts: how many, a month apart",
+							min: 2,
+							max: MOST_PARTS,
+							initial_value: Number(typed(given, action, "many") ?? 2),
+						},
+						{
+							type: "number_input",
+							action_id: "percent",
+							label: "Deposit: the first part in percent of the price (0 makes all parts alike)",
+							min: 0,
+							max: 99,
+							initial_value: Number(typed(given, action, "percent") ?? 0),
+						},
+					],
+					submit: { label: "Split the price", action_id: action },
+				},
+				{ type: "context", text: "You can change each day and amount afterwards, on the order’s form under Payment." },
+			],
+		} as Block,
+	];
+}
+
 /** What came in for an order, and the form to record more. */
 function paying(
 	order: Order,
-	{ payments: recorded = [], attempts = [], stripe }: Pick<Details, "payments" | "attempts" | "stripe">,
+	{ payments: recorded = [], attempts = [], stripe, credits = [] }: Pick<Details, "payments" | "attempts" | "stripe" | "credits">,
 	all: Records,
 	given: Record<string, string>,
 	day: string,
 ): Block[] {
 	if (order.kind !== "paid") return [];
-	const { state, owed } = owing(order, day);
+	const { state, owed, now: next, due } = owing(order, day);
+	const parts = schedule(order);
 	const said = (units: number) => priceIn(units, order.currency);
 	const action = `payment:orders:${order.id}`;
-	const again = typed(given, action, "amount") !== null;
+	const again = [action, `split:orders:${order.id}`, `credit-use:orders:${order.id}`].some(
+		(one) => typed(given, one, one.startsWith("split") ? "first" : "amount") !== null,
+	);
 	const sent = attempts.find((one) => one.status === "sent");
 	const failed = attempts[0]?.status === "failed" ? attempts[0] : undefined;
 	const [, dispute] = recorded.map((one) => one.disputed.split(":")).find((one) => one.length === 2 && one[1] !== "won") ?? [];
@@ -290,8 +357,8 @@ function paying(
 				: lapsed(order, day)
 					? "The hold on its days ended, so the sponsor can’t pay it now."
 					: isPayableHere(order, day)
-						? `The sponsor can pay ${said(owed)} from their private page, with Stripe${stripe.live ? "" : "’s test cards"}.`
-						: `Stripe can’t take ${said(owed)}. Round the amount.`;
+						? `The sponsor can pay ${said(next)} from their private page, with Stripe${stripe.live ? "" : "’s test cards"}.`
+						: `Stripe can’t take ${said(next)}. Round the amount.`;
 	return [
 		...(sent
 			? [
@@ -327,10 +394,12 @@ function paying(
 			: []),
 		{
 			type: "accordion",
-			label: `Payments: ${state.toLowerCase()}${owed > 0 && order.amount !== null ? `, ${said(owed)} to come` : ""}`,
+			label: `Payments: ${state.toLowerCase()}${owed > 0 && order.amount !== null ? `, ${said(owed)} to come` : ""}${parts.length > 1 && due ? `, the next ${said(next)} ${due < day ? "was due" : "due"} ${brief(due)}` : ""}${fitsOn(order, credits, day) > 0 ? ", and there is credit to use" : ""}`,
 			block_id: `payments-${order.id}-${all.version}`,
-			default_open: recorded.length > 0 || again,
+			default_open: recorded.length > 0 || order.credited > 0 || parts.length > 1 || again,
 			blocks: [
+				...(parts.length > 1 ? [partTable(parts, order.currency, day)] : splitting(order, all.version, given, day)),
+				...using(order, credits, all.version, given, day),
 				...recorded.map(
 					(one): Block => ({
 						type: "section",
@@ -370,7 +439,7 @@ function paying(
 							type: "text_input",
 							action_id: "amount",
 							label: `Amount, in ${order.currency}`,
-							initial_value: typed(given, action, "amount") ?? (owed > 0 ? fromUnits(owed, order.currency) : ""),
+							initial_value: typed(given, action, "amount") ?? (next > 0 ? fromUnits(next, order.currency) : ""),
 						},
 						{ type: "date_input", action_id: "day", label: "Day", initial_value: typed(given, action, "day") ?? day },
 						{
@@ -1012,6 +1081,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					all,
 					day,
 				),
+				...(details.credits ? crediting(all.sponsors.find((one) => one.id === id) as Sponsor, details.credits, all, given, day) : []),
 				heading("Creatives", go("Add a creative", { view: "creatives", id: "new", given: { sponsor_id: String(id), sponsored: named(all).sponsor(id) } })),
 				without(
 					"sponsor",
@@ -1047,6 +1117,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					details.clicked,
 				),
 				...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
+				...(details.credits ? makingUp(order, details.credits, details.audit?.all ?? [], all, given, day) : []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
 				...(details.papers ? agreeing(order, details.papers, all, given, day) : []),
 				...(details.proposals ? proposing("orders", id, details.proposals, all, given, server, day) : []),

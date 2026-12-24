@@ -16,7 +16,7 @@ import { alerting } from "./alerts.ts";
 import { authorizing } from "./billing.ts";
 import { newKey } from "./links.ts";
 import { loadOrder } from "./load.ts";
-import { decimals, fromUnits, lapsed, owing, priceIn } from "./orders.ts";
+import { decimals, fromUnits, lapsed, missing, owing, priceIn } from "./orders.ts";
 import { ready } from "./schema.ts";
 import { type Actor, type Order, Problem, type Values } from "./store.ts";
 import {
@@ -111,8 +111,8 @@ export const isPayableHere = (order: Order, today: string): boolean =>
 	order.kind === "paid" &&
 	order.pay_url === "" &&
 	!lapsed(order, today) &&
-	owing(order, today).owed > 0 &&
-	isPayable(toStripe(owing(order, today).owed, order.currency), order.currency);
+	owing(order, today).now > 0 &&
+	isPayable(toStripe(owing(order, today).now, order.currency), order.currency);
 
 /** Stripe counts some currencies in another smallest unit than the rest of the world, such as Icelandic krónur. */
 const scale = (currency: string): number => 10 ** (placesOf(currency) - (decimals(currency) ?? 2));
@@ -179,6 +179,29 @@ async function close(db: D1Database, account: Kept, one: Attempt, now: number, s
 	await settle(db, await closePage(account.secret, one.session, now, send), now);
 }
 
+/**
+ * Close the pages an order's sponsor can pay on, because what it owes is about
+ * to change. False when one can't be, or was paid and the money isn't there yet.
+ */
+export async function closePages(db: D1Database, order: number, now: number, send: Send = fetch): Promise<boolean> {
+	await ready(db);
+	const { results } = await db
+		.prepare("SELECT * FROM checkouts WHERE order_id = ? AND (status = 'sent' OR (status = 'open' AND ends > ?))")
+		.bind(order, now)
+		.all<Attempt>();
+	if (results.length === 0) return true;
+	const account = await kept(db);
+	if (!account || results.some((one) => one.status === "sent")) return false;
+	try {
+		for (const one of results) await close(db, account, one, now, send);
+	} catch (error) {
+		if (!(error instanceof Refused)) throw error;
+		console.error("[flight] A payment page wasn't closed:", error.message);
+		return false;
+	}
+	return (await db.prepare("SELECT 1 FROM checkouts WHERE order_id = ? AND status = 'sent'").bind(order).first()) === null;
+}
+
 /** Write down that Stripe didn't answer as it should, and tell the operator once. */
 async function failed(db: D1Database, account: Kept, error: Refused, now: number): Promise<void> {
 	const tries = error.kind === "key" ? TRIES : account.tries + 1;
@@ -200,7 +223,7 @@ async function failed(db: D1Database, account: Kept, error: Refused, now: number
 const later = (name: string): Problem => new Problem(`The payment page couldn’t be opened. Try again later, or ask ${name}.`);
 
 /**
- * Open a page for exactly what an order owes, and return its address. Null
+ * Open a page for exactly what an order owes now, and return its address. Null
  * when there is nothing to pay after all, because an earlier page was paid.
  *
  * @param back The sponsor's private page.
@@ -219,7 +242,7 @@ export async function openPayment(db: D1Database, id: number, name: string, back
 		const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 		const sent = await db.prepare("SELECT 1 FROM checkouts WHERE order_id = ? AND status = 'sent'").bind(id).first();
 		if (sent || !order || !isPayableHere(order, today)) return null;
-		const { owed } = owing(order, today);
+		const { now: owed } = owing(order, today);
 		const ends = now + OPEN;
 		// Kept before Stripe hears of it, so that a payment is known even when its answer gets lost.
 		await db
@@ -333,7 +356,10 @@ function whatNow(order: Order | undefined, units: number, currency: string, toda
 	if (order.status === "cancelled") return "The order was cancelled, so refund it in Stripe if you agreed to that.";
 	const { owed } = owing(order, today);
 	const more = units > owed ? ` That is ${priceIn(units - owed, currency)} more than was owed. Refund the rest in Stripe if it was paid twice.` : "";
-	if (units < owed) return `${priceIn(owed - units, currency)} is still owed.`;
+	if (units < owed) {
+		const live = order.status === "draft" && order.prepaid && !lapsed(order, today) && missing({ ...order, received: order.received + units }) === 0;
+		return `${live ? "That is enough for it to go live, so it is authorized now and runs on its days. " : ""}${priceIn(owed - units, currency)} is still owed.`;
+	}
 	if (order.status !== "draft") return `The order is paid in full.${more}`;
 	if (!order.prepaid) return `The order is paid in full, and still a draft. Authorize it to run it.${more}`;
 	return lapsed(order, today)

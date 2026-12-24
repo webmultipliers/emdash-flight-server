@@ -70,6 +70,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/clicks.ts`        | Tracked links: where one goes, which clicks look like a person's, and adding them up            |
 | `src/flight/block.ts`         | The ad of one mention as HTML and as words, to paste into a newsletter. Pure                    |
 | `src/flight/billing.ts`       | Renews an order, and records its payments                                                       |
+| `src/flight/credits.ts`       | Credit: what a sponsor is owed for a booking that fell short, as lines that are never changed, and using it once |
+| `src/flight/earned.ts`        | What orders earned in each month, closing a month that is over, and the corrections after that |
 | `src/flight/pay.ts`           | Payments through the publisher's own Stripe account: the key, a sponsor's way there and back, and what the trigger finds |
 | `src/flight/stripe.ts`        | What is asked of Stripe's API, and its answers in our words. Nothing else talks to Stripe        |
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
@@ -288,7 +290,11 @@ By subject. Read the ones for what you change.
 
 ### Payments
 
-- Flight never touches money. A sponsor pays on Stripe's page, into the publisher's own account, or wherever an order's link goes. `owing()` (`orders.ts`) says what is owed. Nothing about a payment ever stops a flight: not a refund, a dispute or a late one. It starts one only where the operator chose `prepaid`, in `authorizing()` (`billing.ts`), once the whole amount is there and while the draft still holds its days.
+- Flight never touches money. A sponsor pays on Stripe's page, into the publisher's own account, or wherever an order's link goes. `owing()` (`orders.ts`) says what is owed. Nothing about a payment ever stops a flight: not a refund, a dispute or a late one. It starts one only where the operator chose `prepaid`, in `authorizing()` (`billing.ts`), once the whole amount is there, or its first part where the operator said that is enough (`deposit`), and while the draft still holds its days.
+- An order can be paid in parts (`parts`, JSON of days and amounts), which always add up to its price: `CLEAN` refuses anything else, and `partsOf()` ignores what an older version left. Payments aren't tied to a part: what came in, credit included, covers them from the first on (`schedule()`). What to ask for now is `now` of `owing()`, never `owed`, and its day is `due`, never the order's own.
+- Credit (`credits`) is no money: `owing()` takes it off the price, and nothing that says what came in holds it. A balance is the sum of its lines, a line is never changed, and using it is one statement, so that two at once can't use the same. What an order owes doesn't change while a page to pay it is open (`closePages()`).
+- What was earned in a closed month (`earned`, `months`) is never written again. A change to one of its orders goes in the open month as a correction with its reason, which is read from the change log: a new way to change an order's price, days, kind or status needs its words in `MOVES` (`earned.ts`).
+- Nobody is emailed about money that may be on its way (`onTheWay()` in `letters.ts`), and `stillOwed()` asks again right before one goes.
 - Only a restricted Stripe key (`rk_`) is kept, in `pay_accounts`. It is in no screen, log, tool's answer or backup, and `Refused` (`stripe.ts`) never repeats what Stripe says about a key, which holds a part of it. A new thing to ask Stripe needs its permission in `PERMISSIONS`, and every publisher a new key: avoid it.
 - There is no webhook. A payment is found when its sponsor comes back, or by the trigger in Stripe's events, so both can find the same one, in any order and more than once: `payments.external` is unique, and everything `pay.ts` writes has to be safe to do twice.
 - An attempt to pay is in `checkouts` before Stripe is asked, and only a payment that names one is ours: the account can have a shop of its own. A payment of Stripe's can't be removed or typed by hand (`source`).

@@ -23,13 +23,15 @@ import { deals } from "./deals.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
 import { sendLetter, skipLetter } from "./letters.ts";
-import { LETTERS, REPORTS, SENDING } from "./sending.ts";
+import { earned, MONTHS } from "./earned.ts";
+import { LETTERS, MOST_STEPS, REPORTS, SENDING } from "./sending.ts";
 import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
+import { balances, creditsOf, endCredit, giveCredit, returnCredit, shortfall, useCredit } from "./credits.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, suggested } from "./pricing.ts";
-import { ENDS_SOON, fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
+import { ENDS_SOON, fromUnits, KINDS, MOST_PARTS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, leftOut, money, rates, readAsked, report, sum } from "./report.ts";
@@ -101,6 +103,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		color: "of the buttons on those pages, such as #0a7d4b",
 		letters: `whether its sponsors are emailed about their request, ad and payments: ${words(SENDING)}, or empty for no`,
 		reply_to: "the email address sponsors' replies go to; nothing is sent without it",
+		chase: `the days after a payment was due on which its sponsor is emailed again, up to ${MOST_STEPS}, such as 1,7,14, until it is paid; empty is once, on the next day. It needs letters`,
+		chase_tell: "after how many days the administrators are emailed that a payment is late; 0 is never. It needs no letters",
 		terms: "what a sponsor accepts with a request; each request keeps the words it was sent with",
 		ceiling: `the most of one kind an ad counts in one placement in a day, to stop a flood: ${CEILING.usual} unless changed`,
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
@@ -206,6 +210,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		trade_value: "what that is worth to the operator, such as 500.00, or empty when nobody said; only for reports",
 		payment: `${words(PAYMENTS)}, or empty`,
 		due: "YYYY-MM-DD",
+		parts: `the parts it is paid in, up to ${MOST_PARTS}: a day and an amount on each line, such as 2027-01-15 250.00, in the order of their days. They add up to amount, so change both together, and due becomes the last day. Empty is all at once`,
+		deposit: "true or false: with prepaid and parts, whether the first part is enough for it to be authorized by itself",
 		reference: "a plain ID, never a link",
 		pay_url: "where the sponsor pays, https only; they see it on their private page until it is paid",
 		renew_days: `how many days its sponsor has to renew before others are offered the days after it, 0 to ${ENDS_SOON}; 0 is none. They count from two weeks before its last day`,
@@ -308,7 +314,13 @@ function told(table: Table, id: number, all: Records, now: number) {
 			fields,
 			archived,
 			follows: order.follows || undefined,
-			payment: { state: owed.state, paid: price(owed.paid), owed: price(owed.owed) },
+			payment: {
+				state: owed.state,
+				paid: price(owed.paid),
+				owed: price(owed.owed),
+				next: owed.now > 0 ? { amount: price(owed.now), due: owed.due || undefined, late: owed.late } : undefined,
+				credit_used: order.credited > 0 ? price(order.credited) : undefined,
+			},
 			effective_rates: come
 				? { per_day: price(come.day), per_1000_served: price(come.served), per_1000_seen: price(come.seen), per_click: price(come.click) }
 				: undefined,
@@ -633,7 +645,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	report: tool({
 		description:
-			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, whether each booking got the part of the views it was sold and why not, clicks on tracked links in newsletters, posts and episodes, and what orders are worth. Without days, this month so far.",
+			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, whether each booking got the part of the views it was sold and why not, clicks on tracked links in newsletters, posts and episodes, what orders are worth, and what was earned month by month. Without days, this month so far.",
 		input: z.object({ sponsor_id: id.optional(), from: day.optional(), to: day.optional() }),
 		destructive: false,
 		async run({ db, now }, { sponsor_id: sponsor, from, to }) {
@@ -643,7 +655,11 @@ export const TOOLS: Record<string, Tool> = {
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
 			const all = await load(db, { now, during: asked });
-			const [{ rows, total, more, refused, path, links }, delivery] = await Promise.all([report(db, asked), audit(db, asked, now)]);
+			const [{ rows, total, more, refused, path, links }, delivery, byMonth] = await Promise.all([
+				report(db, asked),
+				audit(db, asked, now),
+				earned(db, asked, now),
+			]);
 			return {
 				note: UNTRUSTED,
 				...asked,
@@ -662,6 +678,26 @@ export const TOOLS: Record<string, Tool> = {
 					more: delivery.more,
 				},
 				money: money(all.orders, asked),
+				earned_by_month: {
+					note: `The ${MONTHS} months up to the last day. Each paid order's price is spread evenly over its days. earned holds corrections, which are what later changes to orders moved in months that were closed. came_in and given_back are money by the day it moved. credit_used is no money. A month never changes once it is closed.`,
+					open_month: byMonth.open,
+					months: byMonth.months.map((one) => ({
+						...{
+							month: one.month,
+							currency: one.currency,
+							earned: fromUnits(one.own + one.changed, one.currency),
+							corrections: fromUnits(one.changed, one.currency),
+						},
+						...{ came_in: fromUnits(one.came, one.currency), given_back: fromUnits(-one.back, one.currency), credit_used: fromUnits(one.credit, one.currency) },
+					})),
+					corrections: byMonth.corrections.slice(0, 100).map((one) => ({
+						order_id: one.order_id,
+						counted_in: one.month,
+						about: one.of,
+						amount: `${fromUnits(one.amount, one.currency)} ${one.currency}`,
+						why: one.why,
+					})),
+				},
 				money_note:
 					"part is what falls in these days when each price is spread evenly over its order's days, so months add up. amount is the same orders in full. For trades and what was given free, both are the value the operator stated, never money, and received is what they got for a trade. Never add cash, trades and what was given free together, or one currency to another. Money is for the operator only. Never put it in anything a sponsor is sent.",
 			};
@@ -754,6 +790,50 @@ export const TOOLS: Record<string, Tool> = {
 		async run({ db, actor, now }, { order_id: which, refund, ...rest }) {
 			await recordPayment(db, which, { ...rest, back: refund }, actor, now);
 			return { note: UNTRUSTED, order: told("orders", which, await load(db, wantOf({ view: "orders", id: which }, now)), now) };
+		},
+	}),
+	credit: tool({
+		description:
+			"A sponsor's credit: what the operator owes them for a booking that fell short, to use on another order. look says the balance, each line, and what an order fell short by. give adds some, and the sponsor reads why and until when on their private page. use puts some on an order that still owes, which can put a draft live when it goes live once paid. put_back returns what an order used. end takes away what is left of one. It is never money. Ask the operator before anything but look.",
+		input: z.object({
+			do: z.enum(["look", "give", "use", "put_back", "end"]),
+			sponsor_id: id.optional().describe("For look, give and end"),
+			order_id: id.optional().describe("For use and put_back. With give, the order it makes up for. With look, the order to look at"),
+			amount: z.string().default("").describe("For give and use, such as 50.00, in the order's currency or the one given"),
+			currency: z.string().default("").describe("For give without an order, such as USD"),
+			why: z.string().default("").describe("For give: why, in words the sponsor reads"),
+			ends: day.optional().describe("For give: the last day it can be used. Without it, there is no end"),
+			credit_id: id.optional().describe("For end: which one, from look"),
+		}),
+		destructive: true,
+		async run({ db, actor, now }, { do: what, sponsor_id: whose, order_id: which, credit_id: one, amount, currency, why, ends }) {
+			if (["use", "put_back"].includes(what) && !which) throw new Problem("Give the order.");
+			if (what === "give" && !which && !whose) throw new Problem("Give a sponsor or an order.");
+			if (what === "give")
+				await giveCredit(db, which ? { order: which } : { sponsor: whose as number }, { amount, currency, why, ends: ends ?? "" }, actor, now);
+			if (what === "use") await useCredit(db, which as number, amount, actor, now);
+			if (what === "put_back") await returnCredit(db, which as number, actor, now);
+			if (what === "end") {
+				if (!whose || !one) throw new Problem("Give the sponsor and the credit.");
+				await endCredit(db, whose, one, actor, now);
+			}
+			const all = await load(db, { now, whole: { orders: which ? [which] : [] }, ids: { sponsors: whose ? [whose] : [] } });
+			const order = all.orders.find((each) => each.id === which);
+			const sponsor = order?.sponsor_id ?? whose;
+			if (!sponsor || !all.sponsors.some((each) => each.id === sponsor)) throw new Problem("There is no such sponsor or order.");
+			const lines = await creditsOf(db, sponsor);
+			const short = order && shortfall(order, (await audit(db, { order: order.id }, now)).all, lines);
+			return {
+				note: UNTRUSTED,
+				sponsor_id: sponsor,
+				balance: balances(lines, dayIn(now, all.sites[0]?.time_zone ?? "UTC")).map((each) => `${fromUnits(each.amount, each.currency)} ${each.currency}`),
+				lines: lines.slice(0, MOST).map((each) => ({
+					...{ id: each.id, day: each.day, what: each.kind, credit_id: each.of_id || each.id, order_id: each.order_id || undefined },
+					...{ amount: `${fromUnits(each.amount, each.currency)} ${each.currency}`, why: each.why, ends: each.ends || undefined },
+				})),
+				fell_short_by: order && short ? `${fromUnits(short, order.currency)} ${order.currency}` : undefined,
+				order: order && told("orders", order.id, all, now),
+			};
 		},
 	}),
 	requests: tool({

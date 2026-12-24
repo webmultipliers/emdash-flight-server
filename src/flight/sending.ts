@@ -46,5 +46,9 @@ export interface Letter {
 	sent: number;
 }
 
+/** How often a late payment can be followed up on, and how long after it was due, in days. */
+export const MOST_STEPS = 6;
+export const LATEST_STEP = 180;
+
 /** An email address on its own. */
 export const EMAIL = /^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:.]+$/;

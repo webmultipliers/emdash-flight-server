@@ -13,7 +13,7 @@ export const VERSION: string = pkg.version;
  * The oldest version a server can go back to by itself. An older one can't come forward again, because it has
  * no Version screen. Raise it to the version being released when what that version stores would break the ones before it.
  */
-export const BACK_TO = "0.32.0";
+export const BACK_TO = "0.53.0";
 
 /** What a server does when there is a new version: updates.json says it, and scripts/update.mjs does it. */
 export type Mode = "offer" | "automatic" | "stay";

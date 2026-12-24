@@ -1,10 +1,10 @@
 /** What the operator does with an order there already: renew it, and record its payments. What a payment service says goes the same way (pay.ts). */
 
-import { fromUnits, toUnits } from "./orders.ts";
+import { CREDITED, fromUnits, MOST_PARTS, splitPrice, toUnits, writeParts } from "./orders.ts";
 import { openIssues, takers } from "./newsletters.ts";
 import { NEW_KEY } from "./schema.ts";
 import { load } from "./load.ts";
-import { type Actor, type Issue, type Mention, type Order, ORDER, Problem, type Records, siteOf } from "./store.ts";
+import { type Actor, type Issue, type Mention, type Order, ORDER, Problem, type Records, save, siteOf } from "./store.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
 
 /** The first day a renewal would have: right after the order it follows, or today when that is over. */
@@ -127,7 +127,7 @@ export async function payments(db: D1Database, order: number): Promise<Payment[]
 
 /**
  * Authorize an order that goes live once it is paid, when it just was. It goes
- * in the batch of a payment, right after it, and does nothing when that kept
+ * in the batch of a payment, or of credit that was used, right after it, and does nothing when that kept
  * nothing. Days whose hold ended may be someone else's, so those wait for the
  * operator.
  */
@@ -135,13 +135,35 @@ export const authorizing = (db: D1Database, id: number, today: string, actor: Ac
 	db
 		.prepare(
 			`UPDATE orders SET status = 'authorized' WHERE changes() > 0 AND id = ?1 AND status = 'draft' AND prepaid = 1 AND kind = 'paid' AND (held_until = '' OR held_until >= ?2)
-			AND amount <= (SELECT SUM(amount) FROM payments WHERE order_id = ?1 AND amount > 0)`,
+			AND CASE WHEN deposit = 1 AND parts <> '' THEN json_extract(parts, '$[0][1]') ELSE amount END <= (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = ?1 AND amount > 0) + ${CREDITED("?1")}`,
 		)
 		.bind(id, today),
 	db
 		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, 'Authorized, because it is paid' WHERE changes() > 0")
 		.bind(now, actor.name, actor.via, id),
 ];
+
+/** Split an order's price into parts a month apart. The form of the order changes each of them. */
+export async function splitOrder(
+	db: D1Database,
+	id: number,
+	{ first = "", many = "", percent = "" }: { first?: string; many?: string; percent?: string },
+	actor: Actor,
+	now: number,
+	seen?: number,
+): Promise<void> {
+	const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] } });
+	const order = all.orders.find((one) => one.id === id);
+	if (!order) throw new Problem("That order is gone.");
+	if (order.kind !== "paid" || !order.amount) throw new Problem("Give the order its price first.");
+	if (!isDay(first)) throw new Problem("Choose the day the first part is due.");
+	const [parts, deposit] = [Number(many), Number(percent || 0)];
+	if (!Number.isInteger(parts) || parts < 2 || parts > MOST_PARTS) throw new Problem(`Choose from 2 to ${MOST_PARTS} parts.`);
+	if (!(deposit >= 0 && deposit < 100)) throw new Problem("The deposit is a percent of the price, below 100.");
+	const split = splitPrice(order.amount, first, parts, deposit);
+	if (split.some(([, amount]) => amount < 1)) throw new Problem("The price is too small for that many parts.");
+	await save(db, "orders", id, { parts: writeParts(split, order.currency) }, actor, now, seen);
+}
 
 /** Record that money came in for an order, or was given back. */
 export async function recordPayment(
@@ -165,7 +187,7 @@ export async function recordPayment(
 		db
 			.prepare(
 				`INSERT INTO payments (order_id, day, amount, reference) SELECT ?1, ?2, ?3, ?4 WHERE ?3 > 0 OR
-				(SELECT COALESCE(SUM(p.amount), 0) + CASE WHEN o.payment = 'paid' THEN MAX(0, COALESCE(o.amount, 0) - COALESCE(SUM(CASE WHEN p.amount > 0 THEN p.amount END), 0)) ELSE 0 END
+				(SELECT COALESCE(SUM(p.amount), 0) + CASE WHEN o.payment = 'paid' THEN MAX(0, COALESCE(o.amount, 0) - ${CREDITED("o.id")} - COALESCE(SUM(CASE WHEN p.amount > 0 THEN p.amount END), 0)) ELSE 0 END
 					FROM orders o LEFT JOIN payments p ON p.order_id = o.id WHERE o.id = ?1) + ?3 >= 0`,
 			)
 			.bind(id, day, back ? -amount : amount, reference.trim()),

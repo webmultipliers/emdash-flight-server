@@ -65,3 +65,9 @@ export function beyond(table: Shared, sites: number[]): string {
 			return `${others} SELECT id FROM creatives WHERE ${elsewhere} OR id IN (${ADS_OF("f.id IN (SELECT id FROM other_flights)")}) OR id IN (SELECT creative_id FROM other_mentions)`;
 	}
 }
+
+/** In SQL: the site an order is on, by its first flight, or its first mention. */
+export const FOR_SITE = (column: string) => `(SELECT ${column} FROM sites WHERE id = COALESCE(
+	(SELECT p.site_id FROM flights f JOIN placements p ON p.id = f.placement_id WHERE f.order_id = o.id ORDER BY f.id LIMIT 1),
+	(SELECT COALESCE(n.site_id, m.site_id) FROM mentions m LEFT JOIN issues i ON i.id = m.issue_id LEFT JOIN newsletters n ON n.id = i.newsletter_id WHERE m.order_id = o.id ORDER BY m.id LIMIT 1)
+))`;

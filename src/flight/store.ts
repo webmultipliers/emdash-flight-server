@@ -4,8 +4,8 @@ import { ADS_OF, adsOf, HOLDS, holds, MOST_ADS, MOST_TURNS, readMore, writeMore 
 import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
 import { type Ad, CODE, DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isSized, isWebAddress, SIZE, slotSize } from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
-import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
-import { ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
+import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, SENDING } from "./sending.ts";
+import { ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
@@ -332,7 +332,10 @@ export interface Order {
 	trade: string;
 	trade_value: number | null;
 	payment: string;
+	/** With parts, the day the last one is due. */
 	due: string;
+	/** The parts it is paid in, as JSON, or empty (orders.ts). */
+	parts: string;
 	reference: string;
 	/** Its name in its links' UTM tags, or empty for its number. */
 	campaign: string;
@@ -347,10 +350,14 @@ export interface Order {
 	/** What was recorded as paid and given back (billing.ts), in the currency's smallest unit. */
 	received: number;
 	refunded: number;
+	/** What its sponsor's credit covers of it (credits.ts). */
+	credited: number;
 	/** Whether it has the pages it shows on to itself. */
 	whole: number;
 	/** Whether a draft is authorized once it is paid in full. */
 	prepaid: number;
+	/** Whether the first part is enough for that. */
+	deposit: number;
 	/** How many days its sponsor has to renew before others are offered the days after it, or 0. */
 	renew_days: number;
 	/** Whether another order goes on from it, where it has such days (FOLLOWED in orders.ts). */
@@ -748,6 +755,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
 	if ("whole" in record) values.whole = Boolean(record.whole);
 	if ("prepaid" in record) values.prepaid = Boolean(record.prepaid);
+	if ("deposit" in record) Object.assign(values, { deposit: Boolean(record.deposit), parts: writeParts(partsOf(record), record.currency) });
 	if ("shares" in record) values.shares = Boolean(record.shares);
 	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
@@ -794,6 +802,11 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const [letters, reply] = [text(values, "letters"), text(values, "reply_to")];
 		if (!Object.hasOwn(SENDING, letters)) throw new Problem("Choose whether this site’s sponsors are emailed.");
 		if (reply !== "" && !EMAIL.test(reply)) throw new Problem("The address for replies isn’t an email address, such as name@example.com.");
+		const steps = text(values, "chase")
+			.split(/[\s,]+/)
+			.filter(Boolean);
+		if (steps.length > MOST_STEPS || steps.some((one) => !/^\d{1,3}$/.test(one) || Number(one) < 1 || Number(one) > LATEST_STEP))
+			throw new Problem(`Write the days after a payment was due as up to ${MOST_STEPS} numbers from 1 to ${LATEST_STEP}, such as 1, 7, 14.`);
 		if (terms.length > MOST_TERMS) throw new Problem(`The terms are over ${MOST_TERMS.toLocaleString("en-US")} characters.`);
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
@@ -816,6 +829,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			color,
 			letters,
 			reply_to: reply,
+			chase: [...new Set(steps.map(Number))].sort((a, b) => a - b).join(","),
+			chase_tell: whole({ chase_tell: 0, ...values }, "chase_tell", 0, LATEST_STEP, "The days until you are told"),
 			ceiling: values.ceiling === undefined || values.ceiling === "" ? CEILING.usual : whole(values, "ceiling", CEILING.least, CEILING.most, "The daily limit"),
 		};
 	},
@@ -988,6 +1003,10 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (old && old.currency !== currency && (old.received > 0 || old.refunded > 0)) {
 			throw new Problem(`Payments in ${old.currency} were recorded for this order, so its currency can’t change. Remove them first.`);
 		}
+		if (old && old.credited > 0 && (old.sponsor_id !== sponsor || old.kind !== kind || old.currency !== currency))
+			throw new Problem("This order uses its sponsor’s credit, so its sponsor, kind and currency can’t change. Put the credit back first, under Payments.");
+		const parts = kind === "paid" ? readParts(text(values, "parts"), amount, currency) : [];
+		if (typeof parts === "string") throw new Problem(parts);
 		const until = holdEnd(values);
 		const pay = text(values, "pay_url");
 		if (pay !== "" && !isPayLink(pay)) throw new Problem("The payment link must be a full address that starts with https://.");
@@ -1006,7 +1025,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			trade: text(values, "trade"),
 			trade_value: units(values, "trade_value", currency, "what you got for it is worth"),
 			payment,
-			due,
+			due: parts.at(-1)?.[0] ?? due,
+			parts: parts.length > 0 ? JSON.stringify(parts) : "",
 			reference,
 			campaign: text(values, "campaign"),
 			held_until: until,
@@ -1014,6 +1034,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			reports,
 			whole: values.whole === true ? 1 : 0,
 			prepaid: values.prepaid === true ? 1 : 0,
+			deposit: values.deposit === true ? 1 : 0,
 			renew_days: renewDays(values),
 			shares: values.shares === true ? 1 : 0,
 		};
@@ -1198,6 +1219,8 @@ const LABELS: Record<string, string> = {
 	trade_value: "worth of what was received",
 	letters: "emails to sponsors",
 	reply_to: "address for replies",
+	chase: "days a late payment is followed up on",
+	chase_tell: "days until you are told of a late payment",
 	reports: "results by email",
 	newsletter_id: "newsletter",
 	issues: "issues it has a spot in",
@@ -1246,6 +1269,8 @@ function difference(old: Row, row: Row): string {
 				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
 				if (name === "whole") return row.whole ? "the whole page, with no other sponsor beside it" : "no longer the whole page";
 				if (name === "prepaid") return row.prepaid ? "goes live once it is paid" : "no longer goes live by being paid";
+				if (name === "deposit") return row.deposit ? "its first part is enough to go live" : "goes live only once all of it is paid";
+				if (name === "parts") return row.parts ? "the parts it is paid in" : "no longer paid in parts";
 				if (name === "shares") return `the part sold and served ${row.shares ? "shown to" : "hidden from"} its sponsor`;
 				if (name === "tags") return `UTM tags on its link ${row.tags ? "turned on" : "turned off"}`;
 				if (name === "enabled") return row.enabled ? "turned on" : "turned off";
@@ -1357,10 +1382,11 @@ const USED: Record<Table, string> = {
 		"SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM waitlist WHERE package_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE package_id = ?1 AND package_id <> 0 UNION ALL SELECT 1 FROM prospects WHERE package_id = ?1 AND package_id <> 0",
 	codes: "SELECT 1 FROM sponsor_requests WHERE code_id = ?1",
 	prospects: "SELECT 1 WHERE 0",
-	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
+	sponsors:
+		"SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM credits WHERE sponsor_id = ?1",
 	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
 	orders:
-		"SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1 UNION ALL SELECT 1 FROM checkouts WHERE order_id = ?1 AND status IN ('open', 'sent') UNION ALL SELECT 1 FROM agreements WHERE order_id = ?1",
+		"SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1 UNION ALL SELECT 1 FROM checkouts WHERE order_id = ?1 AND status IN ('open', 'sent') UNION ALL SELECT 1 FROM agreements WHERE order_id = ?1 UNION ALL SELECT 1 FROM credits WHERE order_id = ?1",
 	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
 	newsletters: "SELECT 1 FROM issues WHERE newsletter_id = ?1 UNION ALL SELECT 1 FROM packages WHERE newsletter_id = ?1",
 	issues: "SELECT 1 FROM mentions WHERE issue_id = ?1",

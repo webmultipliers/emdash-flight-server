@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { payments, dropPayment, recordPayment, renew } from "../src/flight/billing.ts";
+import { giveCredit, useCredit } from "../src/flight/credits.ts";
 import { deals } from "../src/flight/deals.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { attemptsOf, connectPay, disconnectPay, lookForPayments, payAccount } from "../src/flight/pay.ts";
@@ -431,6 +432,42 @@ test("disconnecting closes the pages that are open, and an order waiting for one
 	assert.equal([...service.sessions.values()][0].status, "expired");
 	await remove(db, "orders", order, ACTOR, NOW);
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM checkouts").get()?.n, 0);
+});
+
+test("credit closes the page that asks for the whole price, and waits for money that is on its way", async () => {
+	const { service, press, look, db, order, sponsor, its } = await paying();
+	const use = () => useCredit(db, order, "50", ACTOR, NOW, undefined, service.send as typeof fetch);
+	await giveCredit(db, { sponsor }, { amount: "100", currency: "USD", why: "x" }, ACTOR, NOW);
+	await press();
+	service.down = true;
+	await assert.rejects(use(), /can’t be closed now/);
+	service.down = false;
+	await use();
+	assert.equal([...service.sessions.values()][0].status, "expired");
+	await press();
+	assert.equal([...service.sessions.values()][1].amount_total, 120050);
+	service.pays({ payment_status: "unpaid" });
+	await look();
+	await assert.rejects(use(), /on its way/);
+	assert.equal((await its()).credited, 5000);
+});
+
+test("a sponsor pays the next part, and then the one after it", async () => {
+	const { service, press, words, look, its, alerts } = await paying({
+		status: "draft",
+		prepaid: true,
+		deposit: true,
+		parts: "2027-01-15 250.50\n2027-02-15 1000",
+	});
+	assert.match(await words(), /<button>Pay \$250\.50<\/button>/);
+	await press();
+	assert.equal([...service.sessions.values()][0].amount_total, 25050);
+	service.pays();
+	await look();
+	await look();
+	assert.deepEqual([(await its()).received, (await its()).status], [25050, "authorized"]);
+	assert.match(alerts().at(-1) ?? "", /enough for it to go live.*\$1,000\.00 is still owed/);
+	assert.match(await words(), /<button>Pay \$1,000\.00<\/button>/);
 });
 
 test("currencies Stripe counts its own way arrive as the order says them", async () => {

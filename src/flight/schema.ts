@@ -672,6 +672,26 @@ export const MIGRATIONS: string[][] = [
 	],
 	// What was received for an order that isn't paid with money, and what that is worth. Its own value is its amount.
 	["ALTER TABLE orders ADD COLUMN trade TEXT NOT NULL DEFAULT ''", "ALTER TABLE orders ADD COLUMN trade_value INTEGER"],
+	// Credit a sponsor was given, and each part of it that was used, put back or ended (credits.ts). A line is never changed.
+	[
+		`CREATE TABLE credits (id INTEGER PRIMARY KEY AUTOINCREMENT, sponsor_id INTEGER NOT NULL, order_id INTEGER NOT NULL DEFAULT 0, of_id INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL,
+			amount INTEGER NOT NULL, currency TEXT NOT NULL, why TEXT NOT NULL DEFAULT '', ends TEXT NOT NULL DEFAULT '', day TEXT NOT NULL, at INTEGER NOT NULL, actor TEXT NOT NULL DEFAULT '')`,
+		"CREATE INDEX credits_sponsor ON credits (sponsor_id)",
+		"CREATE INDEX credits_order ON credits (order_id)",
+		"CREATE INDEX credits_of ON credits (of_id)",
+	],
+	// The parts an order is paid in, as JSON: a day and an amount each. And whether the first one is enough to go live.
+	["ALTER TABLE orders ADD COLUMN parts TEXT NOT NULL DEFAULT ''", "ALTER TABLE orders ADD COLUMN deposit INTEGER NOT NULL DEFAULT 0"],
+	// What each order earned in a month that is over, and which months were closed (earned.ts). A line is never changed.
+	[
+		`CREATE TABLE earned (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, month TEXT NOT NULL, of_month TEXT NOT NULL,
+			amount INTEGER NOT NULL, currency TEXT NOT NULL, why TEXT NOT NULL DEFAULT '', at INTEGER NOT NULL)`,
+		"CREATE INDEX earned_month ON earned (month)",
+		"CREATE INDEX earned_order ON earned (order_id)",
+		"CREATE TABLE months (month TEXT PRIMARY KEY, change_id INTEGER NOT NULL, at INTEGER NOT NULL) WITHOUT ROWID",
+	],
+	// On which days after a payment was due its sponsor is emailed again, and after how many the operator is told (letters.ts).
+	["ALTER TABLE sites ADD COLUMN chase TEXT NOT NULL DEFAULT ''", "ALTER TABLE sites ADD COLUMN chase_tell INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

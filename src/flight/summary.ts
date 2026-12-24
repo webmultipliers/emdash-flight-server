@@ -63,11 +63,11 @@ export function summary(all: Records, today: string, now: number): Alert | null 
 		[
 			"To be paid",
 			all.orders.flatMap((order) => {
-				const { owed, late, state } = owing(order, today);
+				const { owed, now: next, due, late, state } = owing(order, today);
 				// One that is due later needs nothing yet.
-				if (owed === 0 || state === PAYMENTS[""] || (!late && order.due > addDays(today, 7))) return [];
+				if (owed === 0 || state === PAYMENTS[""] || (!late && due > addDays(today, 7))) return [];
 				return [
-					`${sponsor(order.sponsor_id)}, order #${order.id}: ${fromUnits(owed, order.currency)} ${order.currency}, ${late ? "overdue" : "not paid yet"}${order.due ? `, due ${order.due}` : ""}`,
+					`${sponsor(order.sponsor_id)}, order #${order.id}: ${fromUnits(next, order.currency)} ${order.currency}, ${late ? "overdue" : "not paid yet"}${due ? `, due ${due}` : ""}${next < owed ? `, of ${fromUnits(owed, order.currency)} still to come` : ""}`,
 				];
 			}),
 		],

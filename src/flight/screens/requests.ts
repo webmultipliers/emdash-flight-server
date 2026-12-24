@@ -10,10 +10,10 @@ import { filled, takers } from "../newsletters.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { ASKED_KEY } from "../pictures.ts";
-import { type Agreed, FORGET, HOLD, nameKey } from "../requests.ts";
+import { type Agreed, FORGET, HOLD, nameKey, rivalsOf } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
-import { addDays, dayIn } from "../time.ts";
+import { addDays, brief, dayIn } from "../time.ts";
 import { placeInLine } from "../waiting.ts";
 import { clashing, EMAILS, go, heading, type Listing, listing, named, open, opens, pageNames, table, today, when } from "./shared.ts";
 
@@ -202,6 +202,18 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 		if (filled(issue, some, dayIn(now, site.time_zone)).open === 0) full.push(`${named(all).issue(issue)} has no spot open.`);
 	const pages = pageNames(all);
 	const address = `${sponsorAddress(site, server)}/${one.key}`;
+	const rivals = rivalsOf(one, all.requests);
+	const wants = (each: SponsorRequest) =>
+		[
+			when(each.starts, each.ends),
+			parts(each.pages)
+				.map((key) => pages.get(key) ?? key)
+				.join(", "),
+			each.placements !== "" && each.voice > 0 ? `${each.voice}%` : "",
+			each.amount === null ? "" : priceIn(each.amount, each.currency),
+		]
+			.filter(Boolean)
+			.join(", ");
 	const picture = ASKED_KEY.test(one.img) ? `${address}?picture` : IMAGE_KEY.test(one.img) ? `${server}/v1/image/${one.img}` : "";
 	const cropped = shapeNote({ ...one, icon: "" });
 	const note: FormField = {
@@ -244,6 +256,19 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 					initial_value: given.held_until ?? addDays(dayIn(now, site.time_zone), HOLD),
 				},
 				note,
+				...(rivals.length > 0
+					? [
+							{
+								type: "checkbox",
+								action_id: "others",
+								label: `Turn these offers down with it. Their pages say no, without a reason. The ticked ones want some of the same days on the same pages`,
+								options: rivals.map(({ offer }) => ({ value: String(offer.id), label: `#${offer.id} ${offer.sponsored}: ${wants(offer)}` })),
+								// One that was unticked stays so when the form comes back with a problem.
+								initial_value:
+									given.sponsor === undefined ? rivals.filter(({ meets }) => meets).map(({ offer }) => String(offer.id)) : parts(given.others ?? ""),
+							} as FormField,
+						]
+					: []),
 			],
 			submit: { label: "Make it a draft booking", action_id: `answer:book:${one.id}` },
 		},
@@ -267,7 +292,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 			: []),
 	];
 	return [
-		{ type: "header", text: `Request from ${one.sponsored}` },
+		{ type: "header", text: `${one.offers_until ? "Offer" : "Request"} from ${one.sponsored}` },
 		{
 			type: "actions",
 			elements: [
@@ -278,6 +303,45 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 			],
 		},
 		{ type: "context", text: `${ANSWERED[one.status]}. Someone wrote this on ${site.name}’s page for sponsors, and nobody has checked who they are.` },
+		...(one.offers_until && one.status === "new"
+			? [
+					{
+						type: "context",
+						text: `This is an offer for “${one.package}”. ${
+							one.offers_until < dayIn(now, site.time_zone)
+								? `They ended on ${brief(one.offers_until)}, so choose one.`
+								: `More can come until ${brief(one.offers_until)}. You can choose before that.`
+						} No sponsor learns who else made one, or for how much.`,
+					} as Block,
+				]
+			: []),
+		...(rivals.length > 0
+			? [
+					table(
+						[
+							opens("Offer from"),
+							{ key: "price", label: "Price", format: "number" },
+							{ key: "share", label: "Share", format: "number" },
+							{ key: "dates", label: "Dates" },
+							{ key: "pages", label: "Pages", long: true },
+							{ key: "at", label: "Sent", format: "relative_time" },
+						],
+						[one, ...rivals.map(({ offer }) => offer)].map((each) => ({
+							open: open("requests", each.id, each.id === one.id ? `${each.sponsored} (this one)` : each.sponsored),
+							price: each.amount === null ? "" : priceIn(each.amount, each.currency),
+							share: each.placements !== "" && each.voice > 0 ? `${each.voice}%` : "",
+							dates: when(each.starts, each.ends),
+							pages: parts(each.pages)
+								.map((key) => pages.get(key) ?? key)
+								.join(", "),
+							by: { price: each.amount ?? 0, share: each.voice, dates: each.starts },
+							at: new Date(each.at * 1000).toISOString(),
+						})),
+						"",
+						"offers",
+					),
+				]
+			: []),
 		...(full.length > 0 ? [{ type: "banner", variant: "alert", title: "Its days are no longer free", description: full.join(" ") } as Block] : []),
 		table(
 			[
@@ -295,7 +359,8 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 				["Dates", when(one.starts, one.ends)],
 				["On the website until", one.placed_until],
 				["In newsletters", issues.map(named(all).issue).reverse().join("; ")],
-				["Price", one.amount === null ? "On request" : priceIn(one.amount, one.currency)],
+				["Share of the views", one.offers_until && one.placements !== "" && one.voice > 0 ? `${one.voice}%` : ""],
+				[one.offers_until ? "Price they offer" : "Price", one.amount === null ? "On request" : priceIn(one.amount, one.currency)],
 				["How it came about", ((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || []).join("; ")],
 				["Kind of ad", FORMATS[one.format]],
 				["Headline", one.title],

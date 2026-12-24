@@ -307,7 +307,7 @@ export const prospectState = (one: Prospect, day: string): string => (isDue(one,
 export const codeState = (one: Code, day: string): string =>
 	!one.enabled ? "Off" : one.ends !== "" && one.ends < day ? "Ended" : one.uses > 0 && one.used >= one.uses ? "Used up" : "On";
 
-export function packageTable(packages: Package[], all: Records, list?: Listing): Block {
+export function packageTable(packages: Package[], all: Records, day: string, list?: Listing): Block {
 	return table(
 		[
 			opens("Package"),
@@ -321,15 +321,17 @@ export function packageTable(packages: Package[], all: Records, list?: Listing):
 				{ key: "newsletter", label: "Newsletter" },
 				{ key: "pages", label: "Pages", long: true },
 				{ key: "voice", label: "Share of voice" },
+				{ key: "offers", label: "Offers until" },
 			]),
 		],
 		packages.map((one) => ({
 			open: open("packages", one.id, one.name),
 			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
 			state: one.enabled ? "On" : "Off",
+			offers: one.offers_until && brief(one.offers_until),
 			...(one.placements !== "" && { days: one.days }),
-			amount: money(one) || "On request",
-			by: { amount: one.amount ?? 0 },
+			amount: money(one) || (one.offers_until ? "By offer" : "On request"),
+			by: { amount: one.amount ?? 0, offers: one.offers_until },
 			placements: all.placements
 				.filter((placement) => parts(one.placements).includes(String(placement.id)))
 				.map((placement) => placement.name)
@@ -350,7 +352,7 @@ export function packageTable(packages: Package[], all: Records, list?: Listing):
 											.join(", ")
 							}`,
 			voice: one.placements === "" ? "" : `${one.voice > 0 ? `${one.voice}%` : "Splits the rest"}${one.whole ? ", the whole page" : ""}`,
-			problems: packageProblems(one, all.placements, all.newsletters).join(" "),
+			problems: packageProblems(one, all.placements, all.newsletters, day).join(" "),
 		})),
 		"No packages yet.",
 		"packages",

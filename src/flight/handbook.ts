@@ -20,8 +20,7 @@ import { leftOut, NOTE, sum } from "./report.ts";
 import { packageProblems } from "./requests.ts";
 import { sells, where } from "./screens/shared.ts";
 import type { Site } from "./sites.ts";
-import { askingPrice } from "./pricing.ts";
-import { adsOf, esc, page, price } from "./sponsor.ts";
+import { adsOf, asking, esc, page } from "./sponsor.ts";
 import { JOBS, type Person, reaches } from "./staff.ts";
 import {
 	contactsOf,
@@ -456,8 +455,8 @@ function selling({ all, server, person, now }: Now): string {
 							? "<p>It has no package yet. A package says what a sponsor gets, for how many days, at what price.</p>"
 							: `<ul>${its
 									.map((one) => {
-										const problems = packageProblems(one, all.placements, all.newsletters);
-										return `<li><strong>${to("packages", one.name, one.id)}</strong>, ${esc(price(askingPrice(one)))}. ${!one.enabled ? "It is off." : problems.length > 0 ? `<b>Sponsors can’t see it:</b> ${esc(problems.join(" "))}` : one.history ? "The kit says what its placements did lately." : "The kit doesn’t say what its placements did. You can turn that on in the package."}</li>`;
+										const problems = packageProblems(one, all.placements, all.newsletters, dayIn(now, site.time_zone));
+										return `<li><strong>${to("packages", one.name, one.id)}</strong>, ${esc(asking(one))}. ${!one.enabled ? "It is off." : problems.length > 0 ? `<b>Sponsors can’t see it:</b> ${esc(problems.join(" "))}` : one.history ? "The kit says what its placements did lately." : "The kit doesn’t say what its placements did. You can turn that on in the package."}</li>`;
 									})
 									.join("")}</ul>`
 					}
@@ -465,6 +464,7 @@ function selling({ all, server, person, now }: Now): string {
 					<p class="open">${person.job ? "" : `${to("sites", "Open its settings", site.id)}, `}${to("packages", "Packages")}</p></section>`;
 			})
 			.join("")}
+		<p>For a place several sponsors want, a package can <strong>take offers</strong> until a day: they name their days, share and price, and you choose. Nobody learns about another offer. <a href="/guide/docs/selling#take-offers-for-a-place-several-sponsors-want">How it works</a></p>
 		<p>To offer something to one sponsor yourself, write a <strong>proposal</strong> from a package or a draft order: one page with a private link, to send or to print. It stays as you sent it. ${to("deals", "The proposals you made")}</p>
 		<p>A finance department can ask for an <strong>insertion order</strong>. Ask for one on an order’s screen, and the sponsor accepts it on their booking page by typing their name. The exact words are kept, and a changed order asks again. <a href="/guide/docs/selling#have-a-sponsor-accept-an-insertion-order">How it works</a></p>
 		<h2>What happens to a request</h2>

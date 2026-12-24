@@ -72,6 +72,10 @@ function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> 
 	return { stage, waits: "", open: true };
 }
 
+/** What to do with a request. An offer has time until the others are in. */
+const toAnswer = ({ offers_until: until, package: name }: SponsorRequest, today: string): string =>
+	until === "" ? "Answer it." : until < today ? `Offers for “${name}” ended on ${brief(until)}. Compare them and choose one.` : "";
+
 /** Whether someone is to be followed up by a day. */
 export const isDue = (one: Prospect, day: string): boolean => one.next !== "" && one.next <= day;
 
@@ -85,7 +89,7 @@ export function deals(all: Records, today: string): Deal[] {
 				(request): Deal => ({
 					request,
 					stage: request.status === "new" ? "Asked" : "Lost",
-					waits: request.status === "new" ? "Answer it." : "",
+					waits: request.status === "new" ? toAnswer(request, today) : "",
 					open: request.status === "new",
 				}),
 			),

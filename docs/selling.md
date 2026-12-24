@@ -89,6 +89,21 @@ The form for sponsors has a field for a code while the site has one that is on. 
 
 A code that is wrong, over, used up or for another package says only that it doesn't work, so nobody learns which ones there are. A sender can try ten in a minute. Still, choose a longer one than `SAVE` when it takes off much.
 
+## Take offers for a place several sponsors want
+
+Usually the first who asks gets the days. For the one place everybody wants, such as the whole page in December, you can take offers instead and choose.
+
+1. Open the package and set **Take offers until** to the last day. A price in the package is the least anyone can offer. Leave it empty to take any.
+2. On the page for sponsors, the package says "Offers from $300.00", or "Make an offer". A sponsor sends their first day, their share of the views up to the package's own, and their price, with their ad as usual. A smaller share can fit on days when the full one doesn't.
+3. After the last day the package leaves the page. **Deals** and your Monday email say that it is time to choose. You can choose sooner too.
+4. Open one of the offers under **Sales**, **Requests**. It lists the others beside it, with their price, share and days. In the one you want, the others that wait for the same package can be turned down with it: the ones that want some of the same days on the same pages are ticked already. Press **Make it a draft booking**.
+
+The one you chose is an ordinary draft from then on. The others get the same plain no as any declined request, without a reason. If your site sends [emails to sponsors](emails.md), they get that by email too.
+
+**Nobody learns about another offer.** No page, email or message to a sponsor says that there are others, how many, who made them or how high they are. A sponsor who wants to change theirs sends a new one.
+
+An offer names its own price, so months, days with little left, asking early and discount codes change nothing. It is a choice you make between sponsors, and no ad is ever sold by the view to whoever pays the most. To sell the package at its price again, empty the day.
+
 ## Keep a list of who to pitch
 
 Before there is a request or an order, there is somebody you want to write to. Keep them under **Sales**, **Prospects**, so that you know who you meant to ask about the March slot.

@@ -12,10 +12,10 @@ import { type Held, leftOn, openings, type Span, taken } from "./availability.ts
 import { bannerSize, FORMATS, isWebAddress, LIMITS } from "./creative.ts";
 import { newKey } from "./links.ts";
 import { filled, issuesFrom, lastStart, sayIssues, type Taker } from "./newsletters.ts";
-import { fromUnits, priceIn, renewTime } from "./orders.ts";
+import { fromUnits, priceIn, renewTime, toUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, samePicture, type Shelf, toLibrary } from "./pictures.ts";
-import { quote, sayQuote } from "./pricing.ts";
+import { askingPrice, quote, sayQuote } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
@@ -64,7 +64,7 @@ export const FORGET = 90;
 
 /** What a sponsor fills in. */
 export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note" | "agree", string> &
-	Partial<Record<"format" | "title" | "alt" | "picture" | "code", string>>;
+	Partial<Record<"format" | "title" | "alt" | "picture" | "code" | "price" | "share", string>>;
 
 /** The kinds of ad a sponsor can send for a package, and the sizes of a banner: what all of its placements take, because one ad goes in each. */
 export function kindsOf(one: Package, placements: Placement[]): { formats: string[]; sizes: string[] } {
@@ -78,11 +78,13 @@ export function kindsOf(one: Package, placements: Placement[]): { formats: strin
 	return { formats, sizes: formats.includes("banner") ? sizes : [] };
 }
 
-/** What keeps a package off its site's page. */
-export function packageProblems(one: Package, placements: Placement[], newsletters: Newsletter[]): string[] {
+/** What keeps a package off its site's page, today. */
+export function packageProblems(one: Package, placements: Placement[], newsletters: Newsletter[], today: string): string[] {
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
 	const newsletter = newsletters.find((each) => each.id === one.newsletter_id);
 	const problems = [...its, ...(newsletter ? [newsletter] : [])].filter((each) => !each.enabled).map((each) => `${each.name} is off.`);
+	if (one.offers_until !== "" && one.offers_until < today)
+		problems.push(`Offers for it ended on ${written(one.offers_until)}. Choose one under Requests. To sell it again, change that day or empty it.`);
 	if (kindsOf(one, placements).formats.length > 0) return problems;
 	if (kindsOf({ ...one, pictures: 1 }, placements).formats.length > 0)
 		return [...problems, "Its placements don’t all take text ads. Turn on “Let sponsors send a picture”, or choose others."];
@@ -166,6 +168,12 @@ export function readAnswers(
 	const chosen = packages.find((one) => String(one.id) === answers.package);
 	// Each package that lets a sponsor pick a page has a list of its own.
 	answers.page = chosen?.choose ? (sent.get(`page-${chosen.id}`) ?? "") : "";
+	const offer = chosen !== undefined && chosen.offers_until !== "";
+	if (offer) {
+		answers.price = clean(sent.get(`price-${chosen.id}`) ?? "");
+		// Only what is sold as a part of the views has a share to ask for.
+		answers.share = sellsShare(chosen) ? clean(sent.get(`share-${chosen.id}`) ?? "") : "";
+	}
 	const { formats, sizes } = chosen ? kindsOf(chosen, placements) : { formats: Object.keys(FORMATS), sizes: [] };
 	// Where there is only one kind, the form doesn't ask.
 	const asked = sent.get("format") ?? "";
@@ -204,13 +212,27 @@ export function readAnswers(
 	if (!isDay(answers.starts) || answers.starts <= today || answers.starts > addDays(today, AHEAD))
 		problems.starts = "Choose a day from tomorrow to a year from now.";
 	if (chosen?.choose && !parts(chosen.pages).includes(answers.page)) problems.page = "Choose a page.";
-	if (chosen && !problems.starts && !problems.page) {
-		const free = open(chosen, pagesOf(chosen, answers.page));
+	if (offer) {
+		const units = toUnits(answers.price ?? "", chosen.currency);
+		const least = askingPrice(chosen).amount;
+		if (units === null || units === 0) problems.price = `Write your price as a number in ${chosen.currency}, such as 250.`;
+		else if (least !== null && units < least) problems.price = `Offers start at ${priceIn(least, chosen.currency)}.`;
+		if (sellsShare(chosen) && !(/^\d{1,3}$/.test(answers.share ?? "") && Number(answers.share) >= 1 && Number(answers.share) <= chosen.voice))
+			problems.share = `Write a whole number from 1 to ${chosen.voice}.`;
+	}
+	if (chosen && !problems.starts && !problems.page && !problems.share) {
+		const free = open(offered(chosen, answers), pagesOf(chosen, answers.page));
 		if (!free.some((one) => one.starts <= answers.starts && answers.starts <= one.ends))
-			problems.starts = `${chosen.newsletter_id ? "It can’t start then" : "Those days are taken"}. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
+			problems.starts = `${chosen.newsletter_id ? "It can’t start then" : offer && sellsShare(chosen) ? `${answers.share}% of the views isn’t free on those days. Ask for less, or choose others` : "Those days are taken"}. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
 	}
 	return { answers, problems };
 }
+
+/** Whether an offer for a package names a share of voice. */
+export const sellsShare = (one: Package): boolean => one.placements !== "" && one.voice > 0;
+
+/** A package as it was asked for: an offer names its own share. */
+const offered = (one: Package, { share }: Answers): Package => (one.offers_until !== "" && sellsShare(one) ? { ...one, voice: Number(share) } : one);
 
 /** What a sponsor writes for each kind of ad, besides its sponsor and link. */
 const ASKS: Record<string, string[]> = { text: ["desc", "ctatext"], image: ["title", "desc", "ctatext", "alt"], banner: ["alt"] };
@@ -252,6 +274,8 @@ const KEPT = [
 	"prepaid",
 	"renew_days",
 	"code_id",
+	"offers_until",
+	"offer_for",
 	"starts",
 	"ends",
 	"issues",
@@ -291,6 +315,8 @@ export interface Agreed {
 	price: string;
 	/** How that price came about, rule by rule, in the words they read. Requests from before 0.43.0, and those without a rule, don't say. */
 	steps?: string[];
+	/** Whether they named the price themselves. Requests from before 0.50.0 don't say. */
+	offer?: boolean;
 	/** Whether the ad runs only once it is paid. Requests from before 0.31.0 don't say. */
 	prepaid?: boolean;
 	/** The days they really have to renew before others are offered the days after theirs. Requests from before 0.42.0 don't say. */
@@ -378,21 +404,24 @@ export async function ask(
 	const starts = placed ? answers.starts : (issues[0]?.day ?? answers.starts);
 	const today = dayIn(now, site.time_zone);
 	// Worked out here again. What the form said is never asked.
-	const priced = quote(chosen, daysOf(chosen, answers.starts, issues), today, code, left);
+	const offer = chosen.offers_until !== "";
+	const priced = offer ? null : quote(chosen, daysOf(chosen, answers.starts, issues), today, code, left);
 	const row = {
 		package: chosen.name,
 		placements: chosen.placements,
 		pages: pagesOf(chosen, answers.page).join(","),
-		voice: chosen.voice,
+		voice: offered(chosen, answers).voice,
 		whole: chosen.whole,
 		prepaid: chosen.prepaid,
 		renew_days: chosen.placements === "" ? 0 : chosen.renew_days,
 		code_id: code?.id ?? 0,
+		offers_until: chosen.offers_until,
+		offer_for: offer ? chosen.id : 0,
 		starts,
 		ends: last > placed ? last : placed,
 		issues: issues.map((one) => one.id).join(","),
 		placed_until: placed && last > placed ? placed : "",
-		amount: priced?.total ?? null,
+		amount: offer ? toUnits(answers.price ?? "", chosen.currency) : (priced?.total ?? null),
 		currency: chosen.currency,
 		sponsored,
 		website,
@@ -419,6 +448,7 @@ export async function ask(
 			voice: row.voice,
 			...(row.whole && { whole: true }),
 			...(row.prepaid && { prepaid: true }),
+			...(offer && { offer: true }),
 			...(renewTime(chosen.days, row.renew_days) > 0 && { renew_days: renewTime(chosen.days, row.renew_days) }),
 		},
 		...(issues.length > 0 && { issues: sayIssues(issues, letters.newsletters), ...(row.placed_until && { placed_until: row.placed_until }) }),
@@ -482,8 +512,8 @@ export async function ask(
 			alerting(
 				db,
 				{
-					subject: `${who} wants to sponsor ${site.name}`,
-					text: `${who} asked for “${chosen.name}” on ${site.name}, from ${starts} to ${row.ends}.\n\nNothing runs until you answer it: ${server}/_emdash/admin/plugins/flight/requests`,
+					subject: offer ? `${who} sent an offer to sponsor ${site.name}` : `${who} wants to sponsor ${site.name}`,
+					text: `${who} ${offer ? "sent an offer for" : "asked for"} “${chosen.name}” on ${site.name}, from ${starts} to ${row.ends}.\n\n${offer ? `You take offers for it until ${written(chosen.offers_until)}. ` : ""}Nothing runs until you answer it: ${server}/_emdash/admin/plugins/flight/requests`,
 				},
 				now,
 			),
@@ -533,6 +563,7 @@ const logged = (db: D1Database, id: number, what: string, actor: Actor, now: num
  *
  * @param sponsor The sponsor it is from, or null for a new one.
  * @param until The last day the draft holds its days, or empty for no end.
+ * @param others Other offers for the same package to turn down with it. They are told no more than any other.
  */
 export async function bookRequest(
 	db: D1Database,
@@ -543,6 +574,7 @@ export async function bookRequest(
 	now: number,
 	until = "",
 	shelf?: Shelf,
+	others: number[] = [],
 ): Promise<number> {
 	const one = await find(db, id);
 	if (one.status === "booked") throw new Problem("That request is already booked.");
@@ -589,12 +621,36 @@ export async function bookRequest(
 		const { id: order, again } = await book(db, values, actor, now, "draft", [
 			db.prepare(`UPDATE sponsor_requests SET status = 'booked', reply = ?, answered = ?, img = ?, order_id = ${ORDER} WHERE id = ?`).bind(said, now, img, id),
 			logged(db, id, "Booked as a draft", actor, now),
+			...others.flatMap((other) => [
+				db
+					.prepare(
+						"UPDATE sponsor_requests SET status = 'declined', answered = ? WHERE id = ? AND id <> ? AND status = 'new' AND offer_for = ? AND offer_for <> 0",
+					)
+					.bind(now, other, id, one.offer_for),
+				logged(db, other, "Declined", actor, now, "WHERE changes() > 0"),
+			]),
 		]);
 		kept = !again;
 		return order;
 	} finally {
 		if (!kept && img && shelf) await fromLibrary(shelf, img);
 	}
+}
+
+/** The other offers for the same package that wait for an answer, and whether each wants some of the same days on the same pages. */
+export function rivalsOf(one: SponsorRequest, requests: SponsorRequest[]): { offer: SponsorRequest; meets: boolean }[] {
+	const share = (a: string, b: string) => parts(a).some((each) => parts(b).includes(each));
+	return requests
+		.filter((each) => each.id !== one.id && each.status === "new" && each.offer_for === one.offer_for && one.offer_for !== 0)
+		.map((offer) => ({
+			offer,
+			meets:
+				share(one.issues, offer.issues) ||
+				(one.placements !== "" &&
+					one.starts <= (offer.placed_until || offer.ends) &&
+					offer.starts <= (one.placed_until || one.ends) &&
+					(one.pages === "" || offer.pages === "" || share(one.pages, offer.pages))),
+		}));
 }
 
 /** Say no to a request. The sponsor's link says so. */

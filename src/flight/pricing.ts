@@ -83,6 +83,8 @@ export const works = (code: Code, one: Package, today: string): boolean =>
 	(code.ends === "" || code.ends >= today) &&
 	(code.uses === 0 || code.used < code.uses) &&
 	one.amount !== null &&
+	// An offer names its own price.
+	one.offers_until === "" &&
 	(code.amount === null || code.currency === one.currency);
 
 /** What a code takes off, in words. */

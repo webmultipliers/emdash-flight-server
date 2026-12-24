@@ -114,8 +114,10 @@ test("the orders that are owed have a list, the late ones first", async () => {
 		amount: "100",
 	});
 	const blocks = screen({ view: "orders" }, await everything(db), nothing, "https://ads.example", NOW);
-	assert.ok(JSON.stringify(blocks).includes("Owed to you: 1350.50 USD"));
-	const rows = (blocks.filter((one) => one.type === "table")[0] as unknown as { rows: { state: string }[] }).rows;
+	const { panels } = blocks.find((one) => one.type === "tab") as unknown as { panels: { label: string; blocks: typeof blocks }[] };
+	assert.equal(panels[1].label, "Owed to you: 2");
+	assert.match(JSON.stringify(panels[1].blocks), /"Owed to you, USD","value":"\$1,350.50"/);
+	const rows = (panels[1].blocks.filter((one) => one.type === "table")[0] as unknown as { rows: { state: string }[] }).rows;
 	assert.deepEqual(
 		rows.map((one) => one.state),
 		["Overdue", "Unpaid"],

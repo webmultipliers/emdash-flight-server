@@ -6,7 +6,7 @@ import { onPage } from "../load.ts";
 import { type Letter, LETTERS } from "../sending.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records } from "../store.ts";
-import { go, OPEN, open, table, finding, paging } from "./shared.ts";
+import { go, open, opens, table, finding, paging } from "./shared.ts";
 
 const STATES: Record<Letter["status"], string> = { draft: "Waits for you", waiting: "In line", sent: "Sent", failed: "Not sent", skipped: "Left out" };
 
@@ -16,7 +16,7 @@ export const unread = (all: Records): Letter[] => all.letters.filter((one) => on
 export function letterTable(list: Letter[]): Block {
 	return table(
 		[
-			OPEN,
+			opens("Email"),
 			{ key: "status", label: "Status", format: "badge" },
 			{ key: "kind", label: "About" },
 			{ key: "address", label: "To" },

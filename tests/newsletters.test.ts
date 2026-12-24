@@ -231,11 +231,11 @@ test("the screens and the tools show an issue's spots, and the tools book them",
 	const all = await everything(db);
 	const draw = (view: "availability" | "newsletters" | "orders" | "mentions" | "packages", id?: number | "new") =>
 		JSON.stringify(screen({ view, id }, all, { changes: [], days: [], images: [] }, SERVER, NOW));
-	assert.ok(draw("availability").includes("The Letter, 2027-01-12"));
+	assert.ok(draw("availability").includes("The Letter, Jan 12, 2027"));
 	assert.ok(draw("newsletters", newsletter).includes("Plan them"));
 	assert.ok(draw("newsletters").includes('"free":7'));
 	assert.ok(draw("orders", order.id).includes("In newsletters"));
-	assert.ok(draw("mentions", "new").includes("2027-01-12 (1 open)"));
+	assert.ok(draw("mentions", "new").includes("Jan 12, 2027 (1 open)"));
 	assert.ok(draw("mentions", all.mentions[0].id).includes("Open its issue"));
 	assert.ok(draw("packages", "new").includes("Newsletter it has a spot in"));
 });

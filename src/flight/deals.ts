@@ -6,7 +6,7 @@
 
 import { endsSoon, lapsed, renewed } from "./orders.ts";
 import type { Order, Records, SponsorRequest } from "./store.ts";
-import { addDays } from "./time.ts";
+import { addDays, brief } from "./time.ts";
 
 export type Stage = "Asked" | "Held" | "Booked" | "Running" | "Ended" | "Renewed" | "Lost";
 
@@ -35,10 +35,14 @@ function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> 
 		};
 	if (order.status === "draft") {
 		if (!lapsed(order, today))
-			return { stage: "Held", waits: `Authorize it once it is agreed.${order.held_until ? ` Its days are held until ${order.held_until}.` : ""}`, open: true };
+			return {
+				stage: "Held",
+				waits: `Authorize it once it is agreed.${order.held_until ? ` Its days are held until ${brief(order.held_until)}.` : ""}`,
+				open: true,
+			};
 		return order.held_until < since
 			? closed("Lost")
-			: { stage: "Held", waits: `Its hold ended on ${order.held_until}. Hold its days again, authorize it or cancel it.`, open: true };
+			: { stage: "Held", waits: `Its hold ended on ${brief(order.held_until)}. Hold its days again, authorize it or cancel it.`, open: true };
 	}
 	const next = renewed(order, all.orders);
 	if (order.status === "completed" || (order.ends !== "" && order.ends < today)) {
@@ -46,14 +50,14 @@ function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> 
 		// A free one that made up for a problem has nothing to renew.
 		if (order.follows !== 0 && order.kind === "comp") return closed("Ended");
 		return order.ends !== "" && order.ends >= since
-			? { stage: "Ended", waits: `It ended${order.ends <= today ? ` on ${order.ends}` : ""}. Ask whether they go on, then renew it.`, open: true }
+			? { stage: "Ended", waits: `It ended${order.ends <= today ? ` on ${brief(order.ends)}` : ""}. Ask whether they go on, then renew it.`, open: true }
 			: closed("Ended");
 	}
 	const stage = order.starts > today ? "Booked" : "Running";
 	if (order.status === "paused") return { stage, waits: "It is paused. Resume it, or cancel it.", open: true };
 	if (!all.flights.some((one) => one.order_id === order.id && one.enabled) && !all.mentions.some((one) => one.order_id === order.id))
 		return { stage, waits: "It has no flight that is on, so nothing shows.", open: true };
-	if (!next && endsSoon(order, today)) return { stage, waits: `It ends on ${order.ends}. Ask whether they go on, then renew it.`, open: true };
+	if (!next && endsSoon(order, today)) return { stage, waits: `It ends on ${brief(order.ends)}. Ask whether they go on, then renew it.`, open: true };
 	return { stage, waits: "", open: true };
 }
 

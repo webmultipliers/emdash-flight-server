@@ -42,8 +42,31 @@ import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { inside, issueTables, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
-import { besideWhole, doubled, go, named, NUMBERS, OPEN, open, type Stood, table, total, typed, where, finding, paging } from "./shared.ts";
+import { brief } from "../time.ts";
+import {
+	besideWhole,
+	chart,
+	doubled,
+	go,
+	heading,
+	named,
+	NUMBERS,
+	open,
+	opens,
+	stats,
+	type Stood,
+	table,
+	total,
+	typed,
+	where,
+	finding,
+	without,
+	paging,
+} from "./shared.ts";
 import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
+
+/** The most days that are listed openly below their chart. */
+const MOST_DAYS = 7;
 
 const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 
@@ -72,7 +95,7 @@ export function list(
 	// A package sells either of two things.
 	const needs = view === "packages" && all.newsletters.length === 0 ? (["placements"] as Table[]) : (NEEDS[view] ?? []);
 	const missing = needs.find((one) => (one === "sponsors" || one === "orders" || one === "creatives" ? all.has[one] : all[one].length) === 0);
-	const heading: Block = { type: "header", text: capital(view) };
+	const title: Block = { type: "header", text: capital(view) };
 	const add: Block = missing
 		? { type: "section", text: `Add ${an(missing)} first.`, accessory: go(`Add ${an(missing)}`, { view: missing, id: "new" }, "primary") }
 		: {
@@ -91,8 +114,7 @@ export function list(
 		sponsors: () =>
 			table(
 				[
-					OPEN,
-					{ key: "name", label: "Sponsor" },
+					opens("Sponsor"),
 					{ key: "website", label: "Website" },
 					{ key: "orders", label: "Orders", format: "number" },
 					{ key: "creatives", label: "Creatives", format: "number" },
@@ -103,7 +125,6 @@ export function list(
 					const flights = all.flights.filter((flight) => orders.some((order) => order.id === flight.order_id));
 					return {
 						open: open("sponsors", one.id, one.name),
-						name: one.name,
 						website: one.website,
 						orders: orders.length,
 						creatives: all.creatives.filter((creative) => creative.sponsor_id === one.id).length,
@@ -115,15 +136,13 @@ export function list(
 		sites: () =>
 			table(
 				[
-					OPEN,
-					{ key: "name", label: "Site" },
+					opens("Site"),
 					{ key: "domains", label: "Domains" },
 					{ key: "state", label: "State", format: "badge" },
 					{ key: "placements", label: "Placements", format: "number" },
 				],
 				onPage(all.sites, all.part).map((one) => ({
 					open: open("sites", one.id, one.name),
-					name: one.name,
 					domains: one.domains.join(", "),
 					state: one.enabled ? "On" : "Off",
 					placements: all.placements.filter((placement) => placement.site_id === one.id).length,
@@ -132,16 +151,25 @@ export function list(
 			),
 	}[view]();
 	const plain = !all.part?.archived && !all.part?.search && (all.part?.page ?? 1) === 1;
+	const owed = view === "orders" && plain ? owedTable(all, day) : undefined;
 	const shown = view === "issues" ? issueTables(onPage(all.issues, all.part), all, day) : [rows];
+	const its = [...finding(all), ...shown, ...paging(all), ...(view === "orders" && plain && (all.part?.total ?? 0) > PAGE ? [putAway] : [])];
 	return [
-		heading,
+		title,
 		add,
-		...(view === "orders" && plain ? [...owedTable(all, day), { type: "section", text: "All orders" } as Block] : []),
 		...(all.part?.archived ? [{ type: "section", text: "Archived. They stay in the reports." } as Block] : []),
-		...finding(all),
-		...shown,
-		...paging(all),
-		...(view === "orders" && plain && (all.part?.total ?? 0) > PAGE ? [putAway] : []),
+		...(owed && owed.many > 0
+			? [
+					{
+						type: "tab",
+						block_id: "orders",
+						panels: [
+							{ label: "All orders", blocks: its },
+							{ label: `Owed to you: ${owed.many}`, blocks: owed.blocks },
+						],
+					} as Block,
+				]
+			: its),
 	];
 }
 
@@ -207,7 +235,7 @@ function earning(order: Order, all: Records, day: string): Block[] {
 	if (!come) return [];
 	const price = (units: number | null) => (units === null ? "Nothing yet" : priceIn(units, order.currency));
 	return [
-		{ type: "section", text: "Effective rates so far" },
+		heading("Effective rates so far"),
 		{
 			type: "fields",
 			fields: [
@@ -225,7 +253,7 @@ function earning(order: Order, all: Records, day: string): Block[] {
 function paying(order: Order, recorded: Payment[], all: Records, given: Record<string, string>, day: string): Block[] {
 	if (order.kind !== "paid") return [];
 	const { state, owed } = owing(order, day);
-	const said = (units: number) => `${fromUnits(units, order.currency)} ${order.currency}`;
+	const said = (units: number) => priceIn(units, order.currency);
 	const action = `payment:orders:${order.id}`;
 	const again = typed(given, action, "amount") !== null;
 	return [
@@ -238,7 +266,7 @@ function paying(order: Order, recorded: Payment[], all: Records, given: Record<s
 				...recorded.map(
 					(one): Block => ({
 						type: "section",
-						text: `${one.day}: ${one.amount < 0 ? `${said(-one.amount)} given back` : `${said(one.amount)} paid`}${one.reference ? ` (${one.reference})` : ""}`,
+						text: `${brief(one.day)}: ${one.amount < 0 ? `${said(-one.amount)} given back` : `${said(one.amount)} paid`}${one.reference ? ` (${one.reference})` : ""}`,
 						accessory: {
 							type: "button",
 							action_id: "payment-off",
@@ -363,7 +391,16 @@ export function history(all: Records, did: Map<number, Lately> = new Map()): Blo
 						{ key: "seen", label: "Seen", format: "number" },
 						{ key: "since", label: "First day" },
 					],
-					all.placements.map((one) => ({ placement: named(all).placement(one), since: "No history yet", ...did.get(one.id) })),
+					all.placements.map((one) => {
+						const its = did.get(one.id);
+						return {
+							placement: named(all).placement(one),
+							requests: its?.requests,
+							served: its?.served,
+							seen: its?.seen,
+							since: its ? brief(its.since) : "No history yet",
+						};
+					}),
 					"",
 				),
 				{ type: "context", text: "Asked for: each time a page wanted an ad there. This is what happened, not a promise." },
@@ -650,7 +687,7 @@ function together(sponsor: Sponsor, all: Records, day: string): Block[] {
 	const adds = (many: (one: Order) => number) => {
 		const sum = new Map<string, number>();
 		for (const one of orders) if (many(one) > 0) sum.set(one.currency, (sum.get(one.currency) ?? 0) + many(one));
-		return [...sum].map(([currency, units]) => `${fromUnits(units, currency)} ${currency}`).join(", ") || "Nothing";
+		return [...sum].map(([currency, units]) => priceIn(units, currency)).join(", ") || "Nothing";
 	};
 	const first = orders.map((one) => one.starts).sort()[0];
 	return [
@@ -664,17 +701,14 @@ function together(sponsor: Sponsor, all: Records, day: string): Block[] {
 					"",
 				)
 			: { type: "context", text: "Nobody to write to yet. Add their contacts below." },
-		{
-			type: "stats",
-			items: [
-				{ label: "Orders", value: orders.length },
-				{ label: "Paid", value: adds((one) => owing(one, day).paid) },
-				{ label: "Still owed", value: adds((one) => owing(one, day).owed) },
-				{ label: "Served", value: sums.served },
-				{ label: "Seen", value: sums.seen },
-				{ label: "Clicks", value: sums.clicks },
-			],
-		},
+		stats([
+			{ label: "Orders", value: orders.length },
+			{ label: "Paid", value: adds((one) => owing(one, day).paid) },
+			{ label: "Still owed", value: adds((one) => owing(one, day).owed) },
+			{ label: "Served", value: sums.served },
+			{ label: "Seen", value: sums.seen },
+			{ label: "Clicks", value: sums.clicks },
+		]),
 		...(first && first <= day
 			? [
 					{
@@ -703,9 +737,9 @@ function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
 		link: ad(id) ? linkOf(flight, all, id) : "",
 	});
 	return [
-		{ type: "section", text: ads.length > 1 ? "Its ads take turns" : "Its ad" },
+		heading(ads.length > 1 ? "Its ads take turns" : "Its ad"),
 		table(
-			[OPEN, { key: "part", label: "Part of this flight" }, ...NUMBERS, { key: "link", label: "Its readers open" }],
+			[opens("Ad"), { key: "part", label: "Part of this flight" }, ...NUMBERS, { key: "link", label: "Its readers open" }],
 			[...ads.map((one) => line(one.creative, percent(one.part, 1))), ...before.map((one) => line(one.creative_id, "Not in it now"))],
 			"",
 		),
@@ -774,45 +808,42 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 	switch (view) {
 		case "sponsors":
 			return [
-				{ type: "section", text: "Orders", accessory: go("Add an order", { view: "orders", id: "new", given: { sponsor_id: String(id) } }) },
-				orderTable(
-					all.orders.filter((one) => one.sponsor_id === id),
-					all,
-					day,
+				heading("Orders", go("Add an order", { view: "orders", id: "new", given: { sponsor_id: String(id) } })),
+				without(
+					"sponsor",
+					orderTable(
+						all.orders.filter((one) => one.sponsor_id === id),
+						all,
+						day,
+					),
 				),
-				{
-					type: "section",
-					text: "Creatives",
-					accessory: go("Add a creative", { view: "creatives", id: "new", given: { sponsor_id: String(id), sponsored: named(all).sponsor(id) } }),
-				},
-				creativeTable(
-					all.creatives.filter((one) => one.sponsor_id === id),
-					all,
+				heading("Creatives", go("Add a creative", { view: "creatives", id: "new", given: { sponsor_id: String(id), sponsored: named(all).sponsor(id) } })),
+				without(
+					"sponsor",
+					creativeTable(
+						all.creatives.filter((one) => one.sponsor_id === id),
+						all,
+					),
 				),
-				{ type: "section", text: "Requests, booked for them or sent from the same email address" },
+				heading("Requests, booked for them or sent from the same email address"),
 				requestTable(details.asked ?? [], all),
 			];
 		case "orders": {
 			const order = all.orders.find((one) => one.id === id) as Order;
 			const ready = all.placements.length > 0 && all.creatives.some((one) => one.sponsor_id === order.sponsor_id);
 			return [
-				{
-					type: "section",
-					text: "Flights",
-					accessory: ready
+				heading(
+					"Flights",
+					ready
 						? go("Add a flight", { view: "flights", id: "new", given: { order_id: String(id) } })
 						: go("Add a creative first", {
 								view: "creatives",
 								id: "new",
 								given: { sponsor_id: String(order.sponsor_id), sponsored: named(all).sponsor(order.sponsor_id) },
 							}),
-				},
+				),
 				flights((one) => one.order_id === id),
-				{
-					type: "section",
-					text: "In newsletters, posts and episodes",
-					accessory: go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } }),
-				},
+				heading("In newsletters, posts and episodes", go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } })),
 				...(all.mentions.some((one) => one.order_id === id)
 					? [
 							mentionTable(
@@ -827,7 +858,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				...paying(order, details.payments ?? [], all, given, day),
 				...renewing(order, all, given, day),
 				...(all.letters.some((one) => one.order_id === id)
-					? [{ type: "section", text: "Emails to its sponsor" } as Block, letterTable(all.letters.filter((one) => one.order_id === id))]
+					? [heading("Emails to its sponsor"), letterTable(all.letters.filter((one) => one.order_id === id))]
 					: []),
 				...earning(order, all, day),
 			];
@@ -844,11 +875,11 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				...previewing(one, all, details.preview, given),
 				...image,
 				...(words.length > 0 ? [{ type: "fields", fields: [{ label: "How it reads", value: words.filter(Boolean).join(" ") }] } as Block] : []),
-				{ type: "section", text: "Flights" },
+				heading("Flights"),
 				flights((flight) => holds(flight, id)),
 				...(all.mentions.some((each) => each.creative_id === id)
 					? [
-							{ type: "section", text: "In newsletters, posts and episodes" } as Block,
+							heading("In newsletters, posts and episodes"),
 							mentionTable(
 								all.mentions.filter((each) => each.creative_id === id),
 								all,
@@ -872,8 +903,11 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				...by,
 				{ type: "context", text: sayLately([details.lately?.get(id)]) },
 				{ type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] },
-				{ type: "section", text: all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights` },
-				flights((flight) => flight.placement_id === id),
+				heading(all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights`),
+				without(
+					"placement",
+					flights((flight) => flight.placement_id === id),
+				),
 			];
 		}
 		case "sites": {
@@ -893,7 +927,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					all.packages.filter((each) => each.site_id === id),
 					all,
 				),
-				{ type: "section", text: "Placements", accessory: go("Add a placement", { view: "placements", id: "new", given: { site_id: String(id) } }) },
+				heading("Placements", go("Add a placement", { view: "placements", id: "new", given: { site_id: String(id) } })),
 				placementTable(
 					all.placements.filter((each) => each.site_id === id),
 					all,
@@ -909,7 +943,12 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			return planning(all.newsletters.find((one) => one.id === id) as Newsletter, all, day);
 		case "issues":
 			return inside(all.issues.find((one) => one.id === id) as Issue, all, day, details.clicked);
-		case "flights":
+		case "flights": {
+			const daily = table(
+				[{ key: "day", label: "Day" }, ...NUMBERS],
+				details.days.map((one) => ({ ...one, day: brief(one.day) })),
+				"Nothing counted yet.",
+			);
 			return [
 				...turning(all.flights.find((one) => one.id === id) as Flight, all, details.ads ?? []),
 				{
@@ -926,13 +965,13 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 						},
 					],
 				},
-				{ type: "section", text: "Day by day" },
-				table(
-					[{ key: "day", label: "Day" }, ...NUMBERS],
-					details.days.map((one) => ({ ...one })),
-					"Nothing counted yet.",
-				),
+				heading("Day by day"),
+				...chart(details.days),
+				...(details.days.length > MOST_DAYS
+					? [{ type: "accordion", label: `Each of the ${details.days.length} days`, block_id: `days-${id}`, default_open: false, blocks: [daily] } as Block]
+					: [daily]),
 			];
+		}
 	}
 }
 
@@ -1015,7 +1054,7 @@ export function record(
 						type: "banner",
 						variant: "alert",
 						title: "Its hold has ended",
-						description: `It held its days until ${order.held_until}, so they are free for others. Choose a later day to hold them again, or authorize it.`,
+						description: `It held its days until ${brief(order.held_until)}, so they are free for others. Choose a later day to hold them again, or authorize it.`,
 					} as Block,
 				]
 			: []),
@@ -1026,15 +1065,12 @@ export function record(
 		...(creative?.format === "html" && !put?.on ? made(creative, details.code, server) : []),
 		...(flight
 			? [
-					{
-						type: "stats",
-						items: [
-							{ label: "Now", value: flight.state },
-							{ label: "Served", value: flight.goal > 0 ? `${flight.served} of ${flight.goal}` : flight.served },
-							{ label: "Seen", value: flight.seen },
-							{ label: "Clicks", value: flight.clicks },
-						],
-					} as Block,
+					stats([
+						{ label: "Now", value: flight.state },
+						{ label: "Served", value: flight.served, ...(flight.goal > 0 && { description: `of ${flight.goal.toLocaleString("en-US")}` }) },
+						{ label: "Seen", value: flight.seen },
+						{ label: "Clicks", value: flight.clicks },
+					]),
 				]
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
@@ -1049,7 +1085,7 @@ export function record(
 			submit: { label: "Save", action_id: `save:${view}:${id}` },
 		},
 		...related(view, id, all, stood, details, server, given, day),
-		{ type: "section", text: "Changes" },
+		heading("Changes"),
 		table(
 			[
 				{ key: "at", label: "When", format: "relative_time" },

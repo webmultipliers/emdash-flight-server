@@ -74,3 +74,7 @@ export const written = (day: string): string =>
 /** Some days as people read them. */
 export const span = (starts: string, ends: string): string =>
 	ends === "" ? `from ${written(starts)}` : starts === ends ? written(starts) : `${written(starts)} to ${written(ends)}`;
+
+/** A day in a list, such as Jan 5, 2027. */
+export const brief = (day: string, year = true): string =>
+	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", ...(year && { year: "numeric" }) });

@@ -1,0 +1,48 @@
+/** How the screens look: that EmDash's blocks can still be dressed, and that the lists stay short and readable. */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+
+import { dressed } from "../scripts/look.mjs";
+import { chart, open, table } from "../src/flight/screens/shared.ts";
+
+test("the installed EmDash's blocks can be given Flight's look", () => {
+	const require = createRequire(createRequire(import.meta.url).resolve("emdash"));
+	const code = dressed(readFileSync(join(dirname(require.resolve("@emdash-cms/blocks")), "index.js"), "utf8"));
+	assert.ok(code, "EmDash's blocks are written differently now: see scripts/look.mjs");
+	for (const mark of ["flight-screen", '"data-block"', '"data-name"', '"data-format"', '"data-label"', '"data-value"', '"data-style"', "aria-level"])
+		assert.ok(code.includes(mark), mark);
+	assert.equal(dressed("function BlockRenderer() {}"), null);
+});
+
+test("a list leaves out a column nothing is in, and a long name is cut", () => {
+	const columns = [
+		{ key: "open", label: "Name" },
+		{ key: "goal", label: "Goal" },
+		{ key: "seen", label: "Seen" },
+	];
+	const labels = (rows: Record<string, unknown>[]) => (table(columns, rows, "None.") as { columns: { label: string }[] }).columns.map((one) => one.label);
+	assert.deepEqual(labels([{ open: "a", goal: "", seen: 0 }]), ["Name", "Seen"]);
+	assert.deepEqual(labels([]), ["Name", "Goal", "Seen"]);
+	const { label } = open("orders", 7, "#7 ".concat("word ".repeat(40))) as { label: string };
+	assert.match(label, /^#7 word .*wo…$/);
+	assert.ok(label.length < 60);
+});
+
+test("a chart needs two days, and has them in order", () => {
+	assert.deepEqual(chart([{ day: "2027-01-01", served: 5, seen: 3 }]), []);
+	const drawn = chart([
+		{ day: "2027-01-02", served: 6, seen: 4 },
+		{ day: "2027-01-01", served: 5, seen: 3 },
+	])[1] as unknown as { config: { series: { data: [number, number][] }[] } };
+	assert.deepEqual(
+		drawn.config.series.map((one) => one.data.map(([, value]) => value)),
+		[
+			[5, 6],
+			[3, 4],
+		],
+	);
+});

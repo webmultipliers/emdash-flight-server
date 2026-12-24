@@ -38,7 +38,11 @@ async function screen(interaction) {
 	assert.notEqual(data.toast?.type, "error", data.toast?.message);
 	return data.blocks;
 }
-const list = (page) => screen({ type: "page_load", page }).then((blocks) => blocks.findLast((block) => block.type === "table").rows);
+// A list can be in the first tab of its screen.
+const list = (page) =>
+	screen({ type: "page_load", page }).then(
+		(blocks) => blocks.flatMap((block) => (block.type === "tab" ? block.panels[0].blocks : [block])).findLast((block) => block.type === "table").rows,
+	);
 const submit = (action_id, values) => screen({ type: "form_submit", action_id, values });
 
 // Each reader has an address of its own, so the limits see many.
@@ -53,9 +57,9 @@ async function post(path, body, reader) {
 }
 
 await submit("save:sites:new", { key: site, name: site, domains: origin, time_zone: "UTC", ceiling: 1_000_000 });
-const siteId = (await list("/sites")).find((row) => row.name === site).open.value.id;
+const siteId = (await list("/sites")).find((row) => row.open.label.endsWith(` ${site}`)).open.value.id;
 await submit("save:placements:new", { site_id: siteId, key: "top", name: "top", selector: "", position: "" });
-const placement = (await list("/placements")).find((row) => row.placement === `${site}: top`).open.value.id;
+const placement = (await list("/placements")).find((row) => row.site === site && row.open.label.endsWith(" top")).open.value.id;
 for (let index = 0; index < FLIGHTS; index++) {
 	await submit("book", {
 		sponsored: `L${index} ${run}`,

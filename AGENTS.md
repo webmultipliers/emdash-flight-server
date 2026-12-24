@@ -98,6 +98,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, sent without its comments and spaces      |
 | `scripts/smaller.mjs`         | Takes those out when the server is built. The tests run what it makes                           |
 | `scripts/menu.mjs`            | Puts Flight's pages first in the admin's menu, by changing EmDash's code as the server is built |
+| `scripts/look.mjs`            | Marks the parts of Flight's screens, by changing EmDash's code as the server is built, so that `src/admin.css` can draw them |
+| `src/admin.css`               | How Flight's screens look in the admin: lists, cards on a phone, the colors of states, forms    |
 | `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |
 
 A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
@@ -111,6 +113,8 @@ Rules that break things:
 - A flight's first ad is its `creative_id` and the others are in `more` (`ads.ts`): ask `adsOf()` or `holds()`, never `creative_id` alone. The traffic is split between flights first, then `adOf()` draws one of the winner's ads, so more ads never get a sponsor more.
 - `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
 - A page's place in the menu is its folder in `PAGES`; EmDash takes one level of folders. EmDash has no setting to list a plugin first, so `scripts/menu.mjs` changes its built code. An update of EmDash can undo that: `tests/menu.test.ts` fails first, and a server still builds, with EmDash's own order. `pnpm dev` always shows that order.
+- The look of the screens is in `src/admin.css`, on marks that `scripts/look.mjs` adds as the server is built. An update of EmDash can undo it: `tests/look.test.ts` fails first, and a server still builds, with EmDash's own look. `pnpm dev` always shows that look, so check a screen with `pnpm build` and `pnpm preview`, on a phone's width and in the dark too. A state with a new word needs its color there.
+- A list's first column is `opens()`, the record's name as its button. The title of a part of a screen is `heading()`, numbers are `stats()`, and days are written with `when()` or `brief()`. A list on the Overview is cut at `MOST`, and a screen with several long lists has tabs.
 - A form that can't be saved stays filled in: `same()` (`plugin.ts`) says where, and a smaller form on a record's screen reads what was typed with `typed()` (`screens/shared.ts`), because the record's own form can have a field of the same name.
 - A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
 - Nothing reads all records. `load()` takes what is wanted (`Want`, `wantOf()` in `load.ts`), and a screen that needs more asks for it there, or it silently misses records. `tests/scale.test.ts` compares screens with ones that read everything, and opens them with 10,000 of each. A list of records is drawn from `onPage()`, never from everything that was read: the others are only there because something names them.

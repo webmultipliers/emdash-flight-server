@@ -5,7 +5,8 @@ import type { Block } from "@emdash-cms/blocks/server";
 import { CLICKS_NOTE } from "../clicks.ts";
 import { leftOut, money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
 import type { Records } from "../store.ts";
-import { NUMBERS, table } from "./shared.ts";
+import { brief } from "../time.ts";
+import { chart, NUMBERS, stats, table } from "./shared.ts";
 
 /** Rows added up by what they share, the most served first. */
 function grouped(rows: Row[], by: (row: Row) => Record<string, string>): Record<string, unknown>[] {
@@ -23,6 +24,7 @@ const RATES = [NUMBERS[0], NUMBERS[1], { key: "seen_rate", label: "Seen rate" },
 export function reports(all: Records, shown: Report, server: string): Block[] {
 	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
+	const byDay = (grouped(rows, (row) => ({ day: row.day })) as { day: string; served: number; seen: number }[]).sort((a, b) => b.day.localeCompare(a.day));
 	return [
 		{ type: "header", text: "Reports" },
 		{
@@ -41,88 +43,115 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 			],
 			submit: { label: "Show", action_id: "report" },
 		},
-		{
-			type: "stats",
-			items: [
-				{ label: "Served", value: totals.served },
-				{ label: "Seen", value: totals.seen, description: percent(totals.seen, totals.served) },
-				{ label: "Clicks", value: totals.clicks, description: percent(totals.clicks, totals.served) },
-			],
-		},
+		stats([
+			{ label: "Served", value: totals.served },
+			{ label: "Seen", value: totals.seen, description: percent(totals.seen, totals.served) },
+			{ label: "Clicks", value: totals.clicks, description: percent(totals.clicks, totals.served) },
+		]),
+		...chart(byDay),
 		sponsor === 0
 			? { type: "context", text: "Choose a sponsor to download a file to send them." }
 			: {
 					type: "actions",
 					elements: [{ type: "link", label: "Download the file for this sponsor", appearance: "primary", target: { kind: "external", url: file } }],
 				},
-		{ type: "section", text: "From request to click, for every sponsor" },
-		table(
-			[
-				{ key: "placement", label: "Placement" },
-				{ key: "requests", label: "Requests", format: "number" },
-				{ key: "filled", label: "Filled", format: "number" },
-				{ key: "fill_rate", label: "Fill rate" },
-				...RATES,
-			],
-			shown.path.map((one) => ({
-				...one,
-				placement: `${one.site}: ${one.placement}`,
-				fill_rate: percent(one.filled, one.requests),
-				seen_rate: percent(one.seen, one.served),
-				click_rate: percent(one.clicks, one.served),
-			})),
-			"Nothing was asked for on these days.",
-		),
-		{ type: "section", text: "By message and placement" },
-		table(
-			[{ key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, ...RATES, { key: "message", label: "Message" }],
-			grouped(rows, (row) => ({ sponsor: row.sponsor, message: row.message, placement: `${row.site}: ${row.placement}` })),
-			"Nothing was counted on these days.",
-		),
-		{ type: "section", text: "By day" },
-		table(
-			[{ key: "day", label: "Day" }, ...RATES],
-			grouped(rows, (row) => ({ day: row.day })).sort((a, b) => String(b.day).localeCompare(String(a.day))),
-			"Nothing was counted on these days.",
-		),
-		...(shown.links.length > 0
-			? [
-					{ type: "section", text: "Newsletters, posts and episodes. They are counted their own way, so they aren’t in the numbers above" } as Block,
-					table(
-						[
-							{ key: "sponsor", label: "Sponsor" },
-							{ key: "where", label: "Where" },
-							{ key: "day", label: "Day" },
-							{ key: "people", label: "Sent to or reached", format: "number" },
-							{ key: "opens", label: "Opened", format: "number" },
-							{ key: "clicks", label: "Clicks (estimate)", format: "number" },
-							{ key: "automatic", label: "Look automatic", format: "number" },
-						],
-						shown.links.map((one) => ({
-							...one,
-							where: `${{ post: "Post: ", episode: "Episode: " }[one.kind] ?? ""}${one.name}`,
-							people: one.kind === "issue" ? one.sends : one.reach,
-						})),
-						"",
-					),
-					{ type: "context", text: CLICKS_NOTE } as Block,
-				]
-			: []),
-		{ type: "section", text: "Money: orders that run on these days. Only you see this." },
-		table(
-			[
-				{ key: "kind", label: "Kind" },
-				{ key: "orders", label: "Orders", format: "number" },
-				{ key: "part", label: "Part for these days" },
-				{ key: "amount", label: "Their full amounts" },
-				{ key: "paid", label: "Paid so far" },
-			],
-			worth(all.orders, shown),
-			"No orders with an amount.",
-		),
 		{
-			type: "context",
-			text: "The part for these days spreads each price evenly over its order’s days, so months add up. An order without a last day has no part.",
+			type: "tab",
+			block_id: "report",
+			panels: [
+				{
+					label: "Placements",
+					blocks: [
+						{ type: "context", text: "From request to click, for every sponsor." },
+						table(
+							[
+								{ key: "placement", label: "Placement" },
+								{ key: "requests", label: "Requests", format: "number" },
+								{ key: "filled", label: "Filled", format: "number" },
+								{ key: "fill_rate", label: "Fill rate" },
+								...RATES,
+							],
+							shown.path.map((one) => ({
+								...one,
+								placement: `${one.site}: ${one.placement}`,
+								fill_rate: percent(one.filled, one.requests),
+								seen_rate: percent(one.seen, one.served),
+								click_rate: percent(one.clicks, one.served),
+							})),
+							"Nothing was asked for on these days.",
+						),
+					],
+				},
+				{
+					label: "Messages",
+					blocks: [
+						table(
+							[{ key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, ...RATES, { key: "message", label: "Message" }],
+							grouped(rows, (row) => ({ sponsor: row.sponsor, message: row.message, placement: `${row.site}: ${row.placement}` })),
+							"Nothing was counted on these days.",
+						),
+					],
+				},
+				{
+					label: "Days",
+					blocks: [
+						table(
+							[{ key: "day", label: "Day" }, ...RATES],
+							byDay.map((one) => ({ ...one, day: brief(one.day) })),
+							"Nothing was counted on these days.",
+						),
+					],
+				},
+				...(shown.links.length > 0
+					? [
+							{
+								label: "Newsletters, posts and episodes",
+								blocks: [
+									{ type: "context", text: "They are counted their own way, so they aren’t in the numbers above." } as Block,
+									table(
+										[
+											{ key: "sponsor", label: "Sponsor" },
+											{ key: "where", label: "Where" },
+											{ key: "day", label: "Day" },
+											{ key: "people", label: "Sent to or reached", format: "number" },
+											{ key: "opens", label: "Opened", format: "number" },
+											{ key: "clicks", label: "Clicks (estimate)", format: "number" },
+											{ key: "automatic", label: "Look automatic", format: "number" },
+										],
+										shown.links.map((one) => ({
+											...one,
+											where: `${{ post: "Post: ", episode: "Episode: " }[one.kind] ?? ""}${one.name}`,
+											people: one.kind === "issue" ? one.sends : one.reach,
+										})),
+										"",
+									),
+									{ type: "context", text: CLICKS_NOTE } as Block,
+								],
+							},
+						]
+					: []),
+				{
+					label: "Money",
+					blocks: [
+						{ type: "context", text: "Orders that run on these days. Only you see this." },
+						table(
+							[
+								{ key: "kind", label: "Kind" },
+								{ key: "orders", label: "Orders", format: "number" },
+								{ key: "part", label: "Part for these days" },
+								{ key: "amount", label: "Their full amounts" },
+								{ key: "paid", label: "Paid so far" },
+							],
+							worth(all.orders, shown),
+							"No orders with an amount.",
+						),
+						{
+							type: "context",
+							text: "The part for these days spreads each price evenly over its order’s days, so months add up. An order without a last day has no part.",
+						},
+					],
+				},
+			],
 		},
 		{
 			type: "context",

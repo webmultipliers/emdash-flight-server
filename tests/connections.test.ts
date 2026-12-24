@@ -209,16 +209,15 @@ test("a spreadsheet reads results, orders and payments, and nothing that wasn't 
 
 test("the columns of a file are the same with rows and without, and personal ones only when asked for", async () => {
 	for (const people of [false, true]) {
-		const { sqlite, db, sponsor, site, get } = await reading(["orders", "requests"], people);
+		const { sqlite, db, sponsor, site, get, days } = await reading(["orders", "requests"], people);
 		await save(db, "sponsors", sponsor, { name: "Northwind", contact: "Ada, ada@northwind.example" }, ACTOR, NOW);
-		const at = Math.floor(Date.now() / 1000);
 		sqlite.exec(
 			`INSERT INTO sponsor_requests (key, site_id, at, package, placements, pages, voice, starts, ends, currency, sponsored, website, email, "desc", ctatext, url, note, status)
-			VALUES ('k', ${site}, ${at}, 'A month', '', '', 0, '2027-02-01', '2027-02-28', 'USD', 'Acme', '', 'jo@acme.example', 'x', 'x', 'x', 'Call me', 'new')`,
+			VALUES ('k', ${site}, ${NOW}, 'A month', '', '', 0, '2027-02-01', '2027-02-28', 'USD', 'Acme', '', 'jo@acme.example', 'x', 'x', 'x', 'Call me', 'new')`,
 		);
 		for (const file of ["orders", "requests"]) {
-			const text = await (await get(`${file}.csv`)).text();
-			const { rows } = (await (await get(`${file}.json`)).json()) as { rows: object[] };
+			const text = await (await get(`${file}.csv${days}`)).text();
+			const { rows } = (await (await get(`${file}.json${days}`)).json()) as { rows: object[] };
 			assert.equal(rows.length, 1, file);
 			assert.equal(text.split("\r\n")[0], Object.keys(rows[0]).join(","), file);
 			assert.equal(/jo@acme|Call me|ada@northwind/.test(text), people, file);

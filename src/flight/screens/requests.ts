@@ -14,15 +14,14 @@ import { type Agreed, FORGET, HOLD, nameKey } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import { contactsOf, type Records, type SponsorRequest } from "../store.ts";
 import { addDays, dayIn } from "../time.ts";
-import { clashing, go, named, OPEN, open, pageNames, table, today, when, finding, paging } from "./shared.ts";
+import { clashing, go, named, open, opens, pageNames, table, today, when, finding, paging } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
 export function requestTable(requests: SponsorRequest[], all: Records): Block {
 	return table(
 		[
-			OPEN,
-			{ key: "sponsor", label: "From" },
+			opens("From"),
 			{ key: "status", label: "Status", format: "badge" },
 			{ key: "package", label: "Package" },
 			{ key: "site", label: "Site" },
@@ -31,7 +30,6 @@ export function requestTable(requests: SponsorRequest[], all: Records): Block {
 		],
 		requests.map((one) => ({
 			open: open("requests", one.id, one.sponsored),
-			sponsor: one.sponsored,
 			status: ANSWERED[one.status],
 			package: one.package,
 			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",

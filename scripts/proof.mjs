@@ -37,7 +37,11 @@ async function screen(interaction) {
 	return data.blocks;
 }
 // Orders has a table of what is owed before its list.
-const list = (page) => screen({ type: "page_load", page }).then((blocks) => blocks.findLast((block) => block.type === "table").rows);
+// A list can be in the first tab of its screen.
+const list = (page) =>
+	screen({ type: "page_load", page }).then(
+		(blocks) => blocks.flatMap((block) => (block.type === "tab" ? block.panels[0].blocks : [block])).findLast((block) => block.type === "table").rows,
+	);
 const submit = (action_id, values) => screen({ type: "form_submit", action_id, values });
 // Each sender has an address of its own, as readers do, so the rate limiter sees many.
 let sender = 0;
@@ -60,10 +64,10 @@ async function pool(jobs, workers, work) {
 }
 
 await submit("save:sites:new", { key: site, name: site, domains: origin, time_zone: "America/New_York" });
-const siteId = (await list("/sites")).find((row) => row.name === site).open.value.id;
+const siteId = (await list("/sites")).find((row) => row.open.label.endsWith(` ${site}`)).open.value.id;
 for (const key of ["exact", "crowded"]) await submit("save:placements:new", { site_id: siteId, key, name: key, selector: "", position: "" });
 const placements = await list("/placements");
-const [exact, crowded] = ["exact", "crowded"].map((key) => placements.find((row) => row.placement === `${site}: ${key}`).open.value.id);
+const [exact, crowded] = ["exact", "crowded"].map((key) => placements.find((row) => row.site === site && row.open.label.endsWith(` ${key}`)).open.value.id);
 const book = (sponsored, where) =>
 	submit("book", {
 		sponsored,

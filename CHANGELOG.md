@@ -2,6 +2,18 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.29.0
+
+- **The admin stays readable with a lot in it.** It was tried with 42 sponsors, 95 orders and 173 flights. The Overview was 20 screens long then. Now each of its lists shows the first six, with a button for all of them.
+- **On a phone, each row of a list is a card** with everything the row says. Before, you saw only its button, and had to slide the list sideways for the rest.
+- States have colors: green runs, red needs you, blue waits for its time, gray is off or over. Numbers line up at the right, dates read "Jan 5, 2027", and money has its sign, such as $1,350.50.
+- The first column of a list is the record's name, and it opens the record. It used to say "Open", with the name a second time beside it. A column that is empty in every row is left out.
+- **A chart of what was served and seen each day** is on the Overview, in Reports and on a flight's screen.
+- Reports, Availability and Orders have tabs, so what you came for isn't below a long list. The orders that are owed are the second tab of Orders.
+- Forms use the room there is: two fields side by side on a wide screen. **Save** is the button that stands out. Buttons that stop or delete something are red words now, and deleting still asks first.
+- A site or placement whose name has no letters from A to Z, such as 日本の旅ガイド, can be saved without typing a key. It gets one like `site-2`.
+- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
+
 ## 0.28.0
 
 - **The admin's menu is in order.** Its 19 pages are in four folders now: **Sales** (requests, deals, sponsors, packages, emails), **Delivery** (orders, flights, creatives, testing a request), **Inventory** (sites, placements, newsletters, availability) and **Server** (people, connections, Claude, backup). Overview and Reports are on their own. The folder you work in is open.

@@ -75,8 +75,12 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 			`${view}: ${RECORDS.map((each) => `${each} ${one[each].length}`)}`,
 		);
 	}
-	assert.match(await visit("sponsors", undefined, { search: "sponsor 06000" }), /Open #6000 /);
-	assert.match(await visit("orders", undefined, { page: "200" }), /Open #1 .*Previous page/);
+	assert.match(await visit("sponsors", undefined, { search: "sponsor 06000" }), /"#6000 /);
+	assert.match(await visit("orders", undefined, { page: "200" }), /"#1 .*Previous page/);
+	// The Overview's lists are short, and say how many there are.
+	const lists = (JSON.parse(await visit("overview")) as { type: string; rows?: object[] }[]).filter((one) => one.type === "table");
+	assert.ok(lists.length > 0 && lists.every((one) => (one.rows ?? []).length <= 6));
+	assert.match(await visit("overview"), /"All \d+"/);
 	for (const view of ["overview", "deals", "availability", "test", "reports"]) {
 		const began = performance.now();
 		const drawn = await visit(view);

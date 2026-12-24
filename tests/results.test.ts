@@ -224,7 +224,20 @@ test("what a placement did in 30 days is there to price it, and sponsors see it 
 	sqlite.exec(`INSERT INTO requests (day, placement_id, requests, filled) VALUES ('2026-12-11', 1, 5000, 1), ('2026-12-12', 1, 1000, 900), ('2027-01-10', 1, 500, 400);
 		INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks) VALUES ('2026-12-01', 1, 1, 1, 1, 9, 9, 9), ('2027-01-10', 1, 1, 1, 1, 1200, 800, 3)`);
 	const did = await lately(db, "2027-01-10");
-	assert.deepEqual({ ...did.get(placement) }, { since: "2026-12-12", requests: 1500, served: 1200, seen: 800, clicks: 3 });
+	assert.deepEqual(
+		{ ...did.get(placement) },
+		{
+			since: "2026-12-12",
+			requests: 1500,
+			served: 1200,
+			seen: 800,
+			clicks: 3,
+			days: [
+				{ day: "2026-12-12", served: 0, seen: 0 },
+				{ day: "2027-01-10", served: 1200, seen: 800 },
+			],
+		},
+	);
 	assert.equal(did.get(spare), undefined);
 	assert.match(sayLately([did.get(spare)]), /No history yet/);
 	const words = /asked for an ad 1,500, served 1,200, seen 800\..*December 12, 2026.*not a promise/;

@@ -23,11 +23,11 @@ test("a deal's stage follows its order", async () => {
 	const runs = { status: "authorized", starts: "2027-01-01", ends: "2027-01-31" };
 	assert.deepEqual(await stands(runs), ["Running", true, ""]);
 	assert.deepEqual(await stands(runs, "2026-12-20"), ["Booked", true, ""]);
-	assert.match(String(await stands(runs, "2027-01-17")), /^Running,true,It ends on 2027-01-31/);
-	assert.match(String(await stands(runs, "2027-02-05")), /^Ended,true,It ended on 2027-01-31/);
+	assert.match(String(await stands(runs, "2027-01-17")), /^Running,true,It ends on Jan 31, 2027/);
+	assert.match(String(await stands(runs, "2027-02-05")), /^Ended,true,It ended on Jan 31, 2027/);
 	assert.deepEqual(await stands(runs, "2027-03-10"), ["Ended", false, ""], "a month later it is over");
 	assert.match(String(await stands({ ...runs, status: "paused" })), /^Running,true,It is paused/);
-	assert.match(String(await stands({ ...runs, status: "draft", held_until: "2027-01-12" })), /^Held,true,Authorize it.*2027-01-12/);
+	assert.match(String(await stands({ ...runs, status: "draft", held_until: "2027-01-12" })), /^Held,true,Authorize it.*Jan 12, 2027/);
 	assert.match(String(await stands({ ...runs, status: "draft", held_until: "2027-01-05" })), /^Held,true,Its hold ended/);
 	assert.deepEqual(await stands({ ...runs, status: "draft", held_until: "2026-12-01" }), ["Lost", false, ""]);
 	assert.deepEqual(await stands({ ...runs, status: "cancelled" }), ["Lost", false, ""]);

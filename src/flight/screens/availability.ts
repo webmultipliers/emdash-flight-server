@@ -5,9 +5,9 @@ import type { Block } from "@emdash-cms/blocks/server";
 import { held, type Shares, stock } from "../availability.ts";
 import { voiceOf } from "../engine.ts";
 import type { Placement, Records } from "../store.ts";
-import { addDays, dayIn } from "../time.ts";
+import { addDays, brief, dayIn } from "../time.ts";
 import { issueTable } from "./newsletters.ts";
-import { go, named, OPEN, open, sells, table, today } from "./shared.ts";
+import { go, named, open, opens, sells, table, today } from "./shared.ts";
 
 const ENDS_SOON = 30;
 /** How many issues of newsletters it lists. */
@@ -22,7 +22,7 @@ const left = (days: Shares[]): string => {
 		else spans.push({ starts, ends, free });
 	}
 	if (spans.length === 1) return `${spans[0].free}%`;
-	return spans.map(({ starts, ends, free }) => `${free}% ${starts === ends ? `on ${starts}` : `from ${starts} to ${ends}`}`).join(", ");
+	return spans.map(({ starts, ends, free }) => `${free}% ${brief(starts, false)}${starts === ends ? "" : ` to ${brief(ends, false)}`}`).join("; ");
 };
 
 export function availability(all: Records, now: number): Block[] {
@@ -42,7 +42,7 @@ export function availability(all: Records, now: number): Block[] {
 		placement: name.placement(on.find((one) => one.id === flight.placement_id) as Placement),
 		share: voiceOf(flight) > 0 ? `${voiceOf(flight)}%` : sells(flight),
 	});
-	const columns = [OPEN, { key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, { key: "share", label: "Share" }];
+	const columns = [opens("Order"), { key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, { key: "share", label: "Share" }];
 	const ending = running
 		.filter((one) => one.order.status !== "draft" && one.starts <= one.today && one.today <= one.ends && one.ends <= addDays(one.today, ENDS_SOON))
 		.sort((a, b) => a.ends.localeCompare(b.ends));
@@ -51,60 +51,84 @@ export function availability(all: Records, now: number): Block[] {
 		{ type: "header", text: "Availability" },
 		{ type: "actions", elements: [go("Overview", { view: "overview" }), go("Packages", { view: "packages" })] },
 		{
-			type: "context",
-			text: "How much of each placement is left to sell. A draft counts as on hold. When ads are for some pages only, this is the page with the most sold, so other pages can have more left.",
-		},
-		table(
-			[
-				OPEN,
-				{ key: "placement", label: "Placement" },
-				{ key: "sold", label: "Sold today" },
-				{ key: "held", label: "On hold today" },
-				{ key: "splitting", label: "Sponsors splitting the rest", format: "number" },
-				{ key: "next", label: "Next day with some left" },
-				{ key: "now", label: "Left this month" },
-				{ key: "month", label: "Left next month" },
+			type: "tab",
+			block_id: "availability",
+			panels: [
+				{
+					label: "Placements",
+					blocks: [
+						{
+							type: "context",
+							text: "How much of each placement is left to sell. A draft counts as on hold. When ads are for some pages only, this is the page with the most sold, so other pages can have more left.",
+						},
+						table(
+							[
+								opens("Placement"),
+								{ key: "site", label: "Site" },
+								{ key: "sold", label: "Sold today" },
+								{ key: "held", label: "On hold today" },
+								{ key: "splitting", label: "Splitting the rest", format: "number" },
+								{ key: "next", label: "Next day with some left" },
+								{ key: "now", label: "Left this month" },
+								{ key: "month", label: "Left next month" },
+							],
+							on.map((one) => {
+								const its = stock(one.id, all, day(one.id));
+								return {
+									open: open("placements", one.id, one.name),
+									site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
+									sold: `${its.today.sold}%`,
+									held: `${its.today.drafts}%`,
+									splitting: its.today.splitting,
+									next: its.next === day(one.id) ? "Today" : its.next ? brief(its.next) : "None within a year",
+									now: left(its.this_month),
+									month: left(its.next_month),
+								};
+							}),
+							"No placement is on.",
+						),
+					],
+				},
+				...(all.newsletters.length > 0
+					? [
+							{
+								label: "Newsletters",
+								blocks: [
+									issueTable(
+										all.issues
+											.filter((one) => one.day >= first && all.newsletters.some((each) => each.id === one.newsletter_id && each.enabled))
+											.reverse()
+											.slice(0, ISSUES),
+										all,
+										first,
+										"No issues are planned.",
+									),
+									{ type: "actions", elements: [go("All issues", { view: "issues" })] } as Block,
+								],
+							},
+						]
+					: []),
+				{
+					label: `Ends within ${ENDS_SOON} days: ${ending.length}`,
+					blocks: [
+						table(
+							[...columns, { key: "ends", label: "Last day" }],
+							ending.map((one) => ({ ...row(one), ends: brief(one.ends) })),
+							"Nothing ends soon.",
+						),
+					],
+				},
+				{
+					label: `On hold: ${drafts.length}`,
+					blocks: [
+						table(
+							[...columns, { key: "from", label: "First day" }, { key: "until", label: "Held until" }],
+							drafts.map((one) => ({ ...row(one), from: brief(one.starts), until: one.until ? brief(one.until) : "No end" })),
+							"Nothing is on hold.",
+						),
+					],
+				},
 			],
-			on.map((one) => {
-				const its = stock(one.id, all, day(one.id));
-				return {
-					open: open("placements", one.id, one.name),
-					placement: name.placement(one),
-					sold: `${its.today.sold}%`,
-					held: `${its.today.drafts}%`,
-					splitting: its.today.splitting,
-					next: its.next === day(one.id) ? "Today" : its.next || "None within a year",
-					now: left(its.this_month),
-					month: left(its.next_month),
-				};
-			}),
-			"No placement is on.",
-		),
-		...(all.newsletters.length > 0
-			? [
-					{ type: "section", text: "Newsletters: the next issues", accessory: go("All issues", { view: "issues" }) } as Block,
-					issueTable(
-						all.issues
-							.filter((one) => one.day >= first && all.newsletters.some((each) => each.id === one.newsletter_id && each.enabled))
-							.reverse()
-							.slice(0, ISSUES),
-						all,
-						first,
-						"No issues are planned.",
-					),
-				]
-			: []),
-		{ type: "section", text: `Ends within ${ENDS_SOON} days` },
-		table(
-			[...columns, { key: "ends", label: "Last day" }],
-			ending.map((one) => ({ ...row(one), ends: one.ends })),
-			"Nothing ends soon.",
-		),
-		{ type: "section", text: "On hold" },
-		table(
-			[...columns, { key: "from", label: "First day" }, { key: "until", label: "Held until" }],
-			drafts.map((one) => ({ ...row(one), from: one.starts, until: one.until || "No end" })),
-			"Nothing is on hold.",
-		),
+		},
 	];
 }

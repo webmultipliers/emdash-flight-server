@@ -10,7 +10,7 @@ import { ArrowDownIcon, ArrowUpIcon, ColumnsIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 
 import type { Column, Listing } from "../flight/screens/shared.ts";
-import { canSort, type Chosen, nextSort, partOf, placeOf, readChosen, type Row, shownOf, sortRows, toneOf, wordsOf } from "./table.ts";
+import { canSort, type Chosen, nextSort, partOf, placeOf, readChosen, type Row, canChoose, shownOf, sortRows, toneOf, wordsOf } from "./table.ts";
 
 export type Send = (interaction: BlockInteraction) => void;
 export interface TableBlock {
@@ -171,6 +171,7 @@ export function Table({ block, send }: { block: TableBlock; send: Send }) {
 		else setOwn({ sort: next, page: 1 });
 	};
 	const all = list?.shows.find((one) => one.key === "")?.many ?? total;
+	const choosable = canChoose(columns, name, list !== undefined);
 
 	return (
 		<div className="flight-list">
@@ -190,7 +191,7 @@ export function Table({ block, send }: { block: TableBlock; send: Send }) {
 					}))}
 				/>
 			)}
-			{all > 0 && (list || name) && (
+			{all > 0 && (list || choosable) && (
 				<div className="flight-tools">
 					{list && (all > SHORT || list.search !== "") && <Search key={list.show} list={list} move={(search) => move({ search })} />}
 					{list && list.sites.length > 0 && (
@@ -201,7 +202,7 @@ export function Table({ block, send }: { block: TableBlock; send: Send }) {
 							items={{ 0: "Every site", ...Object.fromEntries(list.sites.map((one) => [one.id, one.name])) }}
 						/>
 					)}
-					<Columns columns={columns} chosen={chosen} choose={choose} />
+					{choosable && <Columns columns={columns} chosen={chosen} choose={choose} />}
 				</div>
 			)}
 			{rows.length === 0 ? (

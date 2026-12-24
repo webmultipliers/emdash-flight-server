@@ -10,6 +10,13 @@ export type Chosen = Record<string, boolean>;
 /** The columns that show. The first one names the record, so it always does. */
 export const shownOf = (columns: Column[], chosen: Chosen): Column[] => columns.filter((one, at) => at === 0 || (chosen[one.key] ?? !one.off));
 
+/** How many columns a table can have before someone may want fewer. */
+const FEW = 6;
+
+/** Whether a table gets the Columns button: a list of records does, and a small table only when it leaves a column out or has many. */
+export const canChoose = (columns: Column[], name: string, list: boolean): boolean =>
+	list || (name !== "" && (columns.length > FEW || columns.some((one, at) => at > 0 && one.off)));
+
 /** What a stored choice says, or nothing where it can't be read. */
 export function readChosen(stored: string | null): Chosen {
 	try {

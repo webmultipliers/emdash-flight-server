@@ -1039,16 +1039,13 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				),
 				flights((one) => one.order_id === id),
 				heading("In newsletters, posts and episodes", go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } })),
-				...(all.mentions.some((one) => one.order_id === id)
-					? [
-							mentionTable(
-								all.mentions.filter((one) => one.order_id === id),
-								all,
-								day,
-								details.clicked,
-							),
-						]
-					: []),
+				// Without one, the table says so: a title with nothing under it looks broken.
+				mentionTable(
+					all.mentions.filter((one) => one.order_id === id),
+					all,
+					day,
+					details.clicked,
+				),
 				...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
 				...(details.papers ? agreeing(order, details.papers, all, given, day) : []),

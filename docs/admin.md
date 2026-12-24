@@ -22,7 +22,7 @@ The menu has four folders, and Overview and Reports on their own.
 
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
 - **Prospects**: who you want to pitch, what, and when to follow up.
-- **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you.
+- **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you. Its tabs hold your proposals and what ended lately.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
 - **Packages**: some placements for some days, a spot in some issues of a newsletter, or both, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
@@ -63,7 +63,7 @@ Each placement from request to click, whether each booking [got what it was sold
 
 ## Lists
 
-Click a column's head to sort by it. **Columns** adds and hides columns, and your browser remembers your choice. Long lists have a search and come in pages of 50. What is over can be archived: it leaves the lists, and still counts in reports.
+Click a column's head to sort by it. **Columns** adds and hides columns, and your browser remembers your choice. Long lists have a search and come in pages of 50. A link you send to someone has a button beside it that copies it. What is over can be archived: it leaves the lists, and still counts in reports.
 
 ## Letting others in
 

@@ -2,6 +2,17 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.52.0
+
+- **Forms are easier to read.** A field has a short name over it, and what explains it is in small print under it, so two fields side by side stay in line. Nothing was renamed: **Last day (leave empty for no end)** is now **Last day**, with "Leave empty for no end." under it.
+- **Long forms come in parts.** An order has **Days and pages**, **Price**, **Payment** and **For the sponsor**. A package and a site have parts of their own. A few fields moved to the part they belong to, such as **Goes live once it is paid** under **Payment**.
+- **Links have a button that copies them**: the private links of an order, a request and a proposal, the pages for sponsors, and every other single line you copy.
+- **Deals** has tabs: what is open, your proposals, and what ended lately. **Add a prospect** is at the top.
+- The **Columns** button is only on lists and on tables with columns to choose from, no longer over a table of two rows.
+- An order without a mention in a newsletter says so, instead of a title with nothing under it.
+- **Fixed:** On the calendar, the dates from today on dropped to a second line.
+- **Fixed:** A package without a newsletter showed "0" for it, instead of **None**.
+
 ## 0.51.0
 
 - **What free and traded ads are worth.** An order of the kind **Comp or barter** can say what it would have cost, what you got for it, and what that is worth to you.

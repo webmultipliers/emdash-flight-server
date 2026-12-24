@@ -1,0 +1,89 @@
+/** The admin's forms: a field's name stays short, what explains it goes under it, and a long form comes in its parts. */
+
+import assert from "node:assert/strict";
+import { test } from "node:test";
+
+import { grouped, said } from "../src/admin/form.ts";
+import { canChoose } from "../src/admin/table.ts";
+import { fields } from "../src/flight/screens/forms.ts";
+import type { Records } from "../src/flight/store.ts";
+
+test("a label's name ends at its first sentence, colon, comma or bracket", () => {
+	assert.deepEqual(said("Link"), { label: "Link", hint: "" });
+	assert.deepEqual(said("Last day (leave empty for no end)"), { label: "Last day", hint: "Leave empty for no end." });
+	assert.deepEqual(said("Name, for your own lists"), { label: "Name", hint: "For your own lists." });
+	assert.deepEqual(said("Status: only an Authorized order runs"), { label: "Status", hint: "Only an Authorized order runs." });
+	assert.deepEqual(said("In how many of its issues. A sponsor gets the next ones"), {
+		label: "In how many of its issues",
+		hint: "A sponsor gets the next ones.",
+	});
+});
+
+test("a comma in a number is no end, and a bracket in the middle of the words closes", () => {
+	assert.deepEqual(said("What 1,000 seen ads are worth to you (optional). Sponsors never see it"), {
+		label: "What 1,000 seen ads are worth to you",
+		hint: "Optional. Sponsors never see it.",
+	});
+	assert.equal(said("Share of voice, in percent (0 splits what is left)").hint, "In percent (0 splits what is left).");
+});
+
+test("what a switch explains comes after what its label did", () => {
+	assert.deepEqual(said("On", "Off shows nothing here."), { label: "On", hint: "Off shows nothing here." });
+	assert.deepEqual(said("The whole page: no other sponsor shows on it", "One without a flight stays empty."), {
+		label: "The whole page",
+		hint: "No other sponsor shows on it. One without a flight stays empty.",
+	});
+});
+
+test("fields of one part stand together, in the order they came", () => {
+	const parts = grouped([{ id: 1 }, { id: 2, group: "Price" }, { id: 3, group: "Price" }, { id: 4 }, { id: 5, group: "Payment" }]);
+	assert.deepEqual(
+		parts.map((one) => [one.title, one.fields.map((field) => field.id)]),
+		[
+			["", [1]],
+			["Price", [2, 3]],
+			["", [4]],
+			["Payment", [5]],
+		],
+	);
+});
+
+const EMPTY = {
+	sponsors: [],
+	creatives: [],
+	orders: [],
+	flights: [],
+	placements: [],
+	sites: [],
+	newsletters: [],
+	issues: [],
+	mentions: [],
+	packages: [],
+	codes: [],
+	requests: [],
+	prospects: [],
+} as unknown as Records;
+
+test("a long form comes in its parts, and loses no field for it", () => {
+	for (const view of ["orders", "packages", "sites"] as const) {
+		const all = fields(view, EMPTY, "new", {}, "2027-01-01", []);
+		const titles = [...new Set(all.map((one) => one.group ?? ""))];
+		assert.equal(titles[0], "", view);
+		assert.ok(titles.length > 3, view);
+		// Each part is in one piece, so the admin draws it once.
+		assert.equal(grouped(all).length, titles.length, view);
+		assert.equal(new Set(all.map((one) => `${one.action_id}:${JSON.stringify(one.condition ?? "")}`)).size, all.length, view);
+	}
+	assert.ok(fields("sponsors", EMPTY, "new", {}, "2027-01-01", []).every((one) => one.group === undefined));
+});
+
+test("only a list, or a table that leaves a column out or has many, offers to choose its columns", () => {
+	const few = [
+		{ key: "open", label: "Flight" },
+		{ key: "status", label: "Status" },
+	];
+	assert.equal(canChoose(few, "flights", false), false);
+	assert.equal(canChoose(few, "flights", true), true);
+	assert.equal(canChoose([...few, { key: "note", label: "Note", off: true }], "flights", false), true);
+	assert.equal(canChoose([...few, { key: "note", label: "Note", off: true }], "", false), false);
+});

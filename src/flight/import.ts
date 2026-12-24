@@ -284,6 +284,7 @@ async function holding(db: D1Database, ids: string): Promise<string[]> {
 			`SELECT DISTINCT * FROM (
 			SELECT 'flight #' || flight_id || ' was counted' AS said FROM totals WHERE ${its("flights", "flight_id")}
 			UNION ALL SELECT 'order #' || order_id || ' has a payment' FROM payments WHERE ${its("orders", "order_id")}
+			UNION ALL SELECT 'order #' || order_id || ' was accepted by its sponsor' FROM agreements WHERE ${its("orders", "order_id")}
 			UNION ALL SELECT 'order #' || order_id || ' has a mention' FROM mentions WHERE ${its("orders", "order_id")}
 			UNION ALL SELECT 'flight #' || id || ' uses its order, placement or creative' FROM flights WHERE ${not("flights")} AND (${its("orders", "order_id")} OR ${its("placements", "placement_id")} OR ${its("creatives", "creative_id")})
 			UNION ALL SELECT 'order #' || id || ' is its sponsor’s' FROM orders WHERE ${not("orders")} AND ${its("sponsors", "sponsor_id")}
@@ -312,7 +313,7 @@ export async function undoImport(db: D1Database, { library, bucket }: Shelf, id:
 	const results = await db
 		.batch([
 			...steps,
-			...["letters", "ad_answers", "order_links", "proposals"].map((table) =>
+			...["letters", "ad_answers", "order_links", "proposals", "agreement_asks"].map((table) =>
 				db.prepare(`DELETE FROM ${table} WHERE order_id IN (SELECT value FROM json_each(?1, '$.orders'))`).bind(ids),
 			),
 			// With anything left, this breaks, and all of it stays.

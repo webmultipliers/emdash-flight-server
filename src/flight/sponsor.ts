@@ -8,6 +8,7 @@
  * the operator's records.
  */
 
+import { acceptable, accept, type Ask, hashOf, LONGEST as LONGEST_IN, type Papers, papersOf, standsAt, type Words, writeWords } from "./agreements.ts";
 import { type Held, holding, HOLDS, type Sold, type Span } from "./availability.ts";
 import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
 import { holds } from "./ads.ts";
@@ -74,12 +75,14 @@ import {
 	readCode,
 	USED_CODE,
 	standing,
+	siteOf,
 } from "./store.ts";
 import { isTaken, join, readWish, type Wish } from "./waiting.ts";
 import { addDays, dayIn, isDay, span as days, written as date } from "./time.ts";
 
 /** The longest form it reads, in bytes. */
 const MOST_FORM = 20000;
+const LONGEST_NAME = LONGEST_IN.name;
 /** The same with a picture. It is more than a picture may be, so that most who send a large one are told so with their answers still there. */
 const MOST_UPLOAD = 6_000_000;
 
@@ -1070,6 +1073,8 @@ async function bookingPage(
 	const url = new URL(request.url);
 	const order = booked?.orders[0];
 	if (request.method !== "POST") {
+		const which = url.searchParams.get("agreement");
+		if (which !== null && booked && order) return agreementPage(db, booked, order, which, url, now);
 		const paid = url.searchParams.get("paid");
 		if (!order || !paid) return standingPage(db, booked, one, site, now, url);
 		// Back from paying. Read again without it, the page says what came of it.
@@ -1078,6 +1083,7 @@ async function bookingPage(
 		return standingPage(db, booked, one, site, now, url, undefined, true);
 	}
 	const sent = await ownForm(request);
+	if (sent?.get("do") === "accept" && booked && order) return accepting(db, booked, order, sent, url, now);
 	if (sent?.get("do") === "pay" && booked && order) return startPaying(db, booked, sent, site, url, now, send);
 	const ad = booked?.creatives.find((each) => String(each.id) === sent?.get("ad"));
 	if (!sent || !order || !ad || !answerable(order)) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
@@ -1163,6 +1169,7 @@ async function standingPage(
 		ads.splice(0, ads.length, ...(await Promise.all(all)));
 	}
 	const { starts, ends } = (order ?? one) as { starts: string; ends: string };
+	const papers = order && (await papersOf(db, order.id));
 	const shared = order && order.status !== "draft" ? (await linksOf(db, order.id)).results : null;
 	// The names a page has are its own site's.
 	const sites = site ? [site] : (booked?.sites ?? []);
@@ -1176,6 +1183,7 @@ async function standingPage(
 		<p class="box"><strong>Keep this page’s address to yourself.</strong> It is the only way back here, and anyone who has it can see this page.${
 			shared ? ` To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a> instead.` : ""
 		}</p>
+		${papers ? agreementBox(papers, booked, name, today, pathname) : ""}
 		${order && booked ? payingBox(order, name, today, pathname, await payingOf(db, order, unsure)) : ""}
 		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
@@ -1193,11 +1201,115 @@ async function standingPage(
 	);
 }
 
+const moment = (seconds: number): string => `${new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+
+/** Whether the document of an order waits for its sponsor. */
+const awaits = (papers: Papers, order: Order, booked: Records, today: string): boolean =>
+	["waiting", "changed"].includes(standsAt(papers, order, booked)) && acceptable(order, booked, today);
+
+/** That a document waits, and those that were accepted, on an order's page. */
+function agreementBox(papers: Papers, booked: Records | null, name: string, today: string, path: string): string {
+	const order = booked?.orders[0];
+	if (!booked || !order) return "";
+	const waits = awaits(papers, order, booked, today);
+	return `${
+		waits
+			? `<p class="box"><strong>${papers.accepted.length > 0 ? "The booking changed after you accepted it" : `${esc(name)} asks you to accept an insertion order`}.</strong> <a href="${esc(path)}?agreement">Read the ${papers.accepted.length > 0 ? "new insertion order" : "insertion order"} and accept it</a></p>`
+			: ""
+	}${papers.accepted
+		.map(
+			(one) =>
+				`<p><a href="${esc(path)}?agreement=${one.id}">Insertion order ${esc((JSON.parse(one.words) as Words).number)}, accepted on ${esc(date(new Date(one.at * 1000).toISOString().slice(0, 10)))}</a></p>`,
+		)
+		.join("")}`;
+}
+
+/** An insertion order: one that was accepted, word for word, or the one that waits, with the field for a name. */
+async function agreementPage(
+	db: D1Database,
+	booked: Records,
+	order: Order,
+	which: string,
+	url: URL,
+	now: number,
+	wrong?: { name: string; says: string },
+): Promise<Response> {
+	const papers = await papersOf(db, order.id);
+	const site = siteOf(order, booked);
+	const old = papers.accepted.find((one) => String(one.id) === which);
+	if (old && url.searchParams.has("words"))
+		return new Response(old.words, {
+			headers: {
+				"Content-Type": "text/plain; charset=utf-8",
+				"Cache-Control": "no-store",
+				"X-Content-Type-Options": "nosniff",
+				"Referrer-Policy": "same-origin",
+			},
+		});
+	const today = dayIn(now, site?.time_zone ?? "UTC");
+	if (!old && (which !== "" || !site || !papers.ask || !awaits(papers, order, booked, today)))
+		return say(
+			404,
+			"There is no insertion order here",
+			"It may have been accepted already, or it isn’t asked for any longer. The page of your booking says where it stands.",
+		);
+	const text = old?.words ?? JSON.stringify(writeWords(order, booked, site as Site, papers.ask as Ask, papers.accepted.length));
+	const it = JSON.parse(text) as Words;
+	const party = (words: string) => esc(words).replaceAll("\n", "<br>");
+	return page(
+		wrong ? 422 : 200,
+		`Insertion order ${it.number}: ${it.site}`,
+		`<header><p class="hint">${esc(it.site)}</p><h1>Insertion order ${esc(it.number)}</h1>${old ? "" : "<p>Read it, then accept it at the end. It isn’t accepted yet.</p>"}</header>
+		<dl><dt>Publisher</dt><dd>${party(it.publisher)}</dd><dt>Sponsor</dt><dd>${party(it.sponsor)}</dd>${it.lines.map(([name, said]) => `<dt>${esc(name)}</dt><dd>${party(said)}</dd>`).join("")}<dt>Price</dt><dd><strong>${esc(it.price)}</strong></dd></dl>
+		<h2>Terms</h2>${it.terms ? paragraphs(it.terms) : "<p>There are no further terms.</p>"}
+		<h2>What this is</h2>${it.says.map((one) => `<p>${esc(one)}</p>`).join("")}
+		${
+			old
+				? `<h2>Accepted</h2><p>${old.name ? `<strong>${esc(old.name)}</strong> typed their name and accepted this` : "This was accepted"} on ${moment(old.at)}.</p>
+			<p class="hint">${
+				old.cleared
+					? "Personal details were taken out of it later, so its fingerprint no longer fits its words."
+					: `The fingerprint (SHA-256) of <a href="${esc(url.pathname)}?agreement=${old.id}&amp;words">its exact words</a> changes with any letter of them:`
+			}<br><code>${esc(old.hash)}</code></p>
+			<p class="hint shown">To keep this on paper, print the page, or save it as a PDF from your browser’s print screen. <a href="${esc(url.pathname)}">Back to your booking</a></p>`
+				: `<form class="shown" method="post" action="${esc(url.pathname)}"><h2>Accept it</h2>
+			<input type="hidden" name="do" value="accept"><input type="hidden" name="mark" value="${await hashOf(text)}">
+			<div class="field"><label for="name">Your first and last name</label>${wrong ? `<p class="problem" id="name-wrong">${esc(wrong.says)}</p>` : ""}<input id="name" name="name" type="text" autocomplete="name" required maxlength="${LONGEST_NAME}" value="${esc(wrong?.name ?? "")}"${wrong ? ' aria-invalid="true" aria-describedby="name-wrong"' : ""}><p class="hint">Your name, the time and these exact words are kept with the booking.</p></div>
+			<button>Accept this insertion order</button></form>`
+		}`,
+		site,
+	);
+}
+
+/** Keep a sponsor's acceptance, of exactly the words they were shown. */
+async function accepting(db: D1Database, booked: Records, order: Order, sent: URLSearchParams, url: URL, now: number): Promise<Response> {
+	const papers = await papersOf(db, order.id);
+	const site = siteOf(order, booked);
+	const to = (id: number) => new Response(null, { status: 303, headers: { Location: `${url.pathname}?agreement=${id}`, "Cache-Control": "no-store" } });
+	// Pressed twice, it is kept once.
+	if (standsAt(papers, order, booked) === "accepted") return to(papers.accepted[0].id);
+	const today = dayIn(now, site?.time_zone ?? "UTC");
+	if (!site || !papers.ask || !awaits(papers, order, booked, today))
+		return say(409, "This can’t be accepted now", "Go back and reload the page of your booking. It says where it stands.");
+	const words = writeWords(order, booked, site, papers.ask, papers.accepted.length);
+	if (sent.get("mark") !== (await hashOf(JSON.stringify(words))))
+		return say(
+			409,
+			"The insertion order has changed",
+			"It was changed after you opened the page, so nothing was accepted. Go back and reload the page to read it as it is now.",
+		);
+	const name = clean(sent.get("name") ?? "");
+	const says = name === "" ? "Type your name to accept it." : name.length > LONGEST_NAME ? `Use ${LONGEST_NAME} characters or fewer.` : "";
+	if (says) return agreementPage(db, booked, order, "", url, now, { name, says });
+	const kept = await accept(db, order, booked, words, papers, name, url.origin, now);
+	const [latest] = (await papersOf(db, order.id)).accepted;
+	return kept || latest ? to(latest.id) : say(409, "This can’t be accepted now", "Go back and reload the page of your booking. It says where it stands.");
+}
+
 /** What was agreed, exactly as it was on that day, to print or keep. */
 function summaryPage(one: SponsorRequest | null, site: Site | undefined): Response {
 	if (!one?.agreed) return say(404, "There is no summary here", "This booking wasn’t made from a request, or it is from before summaries were kept.");
 	const it = JSON.parse(one.agreed) as Agreed;
-	const at = (seconds: number) => `${new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
 	const lines: [string, string][] = [
 		["Website", it.site],
 		["Package", it.package],
@@ -1238,8 +1350,8 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 			.map(([name, said]) => `<dt>${name}</dt><dd>${esc(said)}</dd>`)
 			.join("")}</dl>
 		<h2>${it.terms ? "Accepted" : "Sent"}</h2>
-		<p>${esc(it.sponsored)}${it.email ? ` (${esc(it.email)})` : ""} ${it.terms ? "accepted the terms below and sent this" : "sent this"} on ${at(it.at)}.</p>
-		<p>${esc(answer)}${one.answered ? ` on ${at(one.answered)}` : ""}.</p>
+		<p>${esc(it.sponsored)}${it.email ? ` (${esc(it.email)})` : ""} ${it.terms ? "accepted the terms below and sent this" : "sent this"} on ${moment(it.at)}.</p>
+		<p>${esc(answer)}${one.answered ? ` on ${moment(one.answered)}` : ""}.</p>
 		${it.terms ? `<h2>Terms</h2>${paragraphs(it.terms)}` : ""}`,
 		site,
 	);

@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.48.0
+
+- **Insertion orders.** Give a sponsor's finance department the document it asks for: both businesses, the places, the share, the days, the price, when to pay and your terms. On an order with a price, open **Ask the sponsor to accept one** under **Insertion order**, and send them the order link.
+- **The sponsor accepts it by typing their name** on their private page. You get an email, and the exact words are kept with the name, the time and a fingerprint of the words, for you and for them to print.
+- **A changed order asks again.** If you change its days, places, share or price, the page asks for a new acceptance, and the old document stays as it was. Nothing pauses meanwhile.
+- It is a record of what was said, not a certified signature, and the document says so. Your own terms are where to say how to pay and cancel: **Terms a sponsor accepts** on the site.
+- An order with an accepted document can be archived, but not deleted. **Remove personal details** takes out the name and how their business was named, and keeps the rest.
+- **Going back:** An older version doesn't show insertion orders or ask for them. The accepted ones are still there when you update again. Remove a sponsor's personal details in this version, because an older one leaves the names in them.
+
 ## 0.47.0
 
 - **Proposals for a sponsor.** Send a prospect one page with the places, the share, the days, the price and your terms, instead of writing it by hand. Make it on a package's screen, or on the screen of an order that is a draft, under **Proposals**.

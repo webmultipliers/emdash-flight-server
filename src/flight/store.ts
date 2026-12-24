@@ -1271,7 +1271,7 @@ const USED: Record<Table, string> = {
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
 	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
 	orders:
-		"SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1 UNION ALL SELECT 1 FROM checkouts WHERE order_id = ?1 AND status IN ('open', 'sent')",
+		"SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1 UNION ALL SELECT 1 FROM checkouts WHERE order_id = ?1 AND status IN ('open', 'sent') UNION ALL SELECT 1 FROM agreements WHERE order_id = ?1",
 	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
 	newsletters: "SELECT 1 FROM issues WHERE newsletter_id = ?1 UNION ALL SELECT 1 FROM packages WHERE newsletter_id = ?1",
 	issues: "SELECT 1 FROM mentions WHERE issue_id = ?1",
@@ -1291,6 +1291,7 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 			.bind(now, actor.name, actor.via, ONE[table], id),
 		...(table === "orders" ? [db.prepare("DELETE FROM checkouts WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM letters WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
+		...(table === "orders" ? [db.prepare("DELETE FROM agreement_asks WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM proposals WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" || table === "creatives"
 			? [db.prepare(`DELETE FROM ad_answers WHERE ${ONE[table]}_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id)]
@@ -1361,6 +1362,13 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 		db
 			.prepare("DELETE FROM proposals WHERE (order_id <> 0 AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)) OR lower(sponsor) = lower(?2)")
 			.bind(id, sponsor.name.trim()),
+		// What was accepted, for how much and when stays. Who typed their name, and how their business was named, doesn't.
+		db
+			.prepare(
+				"UPDATE agreements SET name = '', words = json_set(words, '$.sponsor', ?2), cleared = 1 WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)",
+			)
+			.bind(id, sponsor.name),
+		db.prepare("UPDATE agreement_asks SET sponsor = ?2 WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)").bind(id, sponsor.name),
 		// There is nobody left to write to.
 		db.prepare("UPDATE orders SET reports = '' WHERE sponsor_id = ?").bind(id),
 		// The log says what each field was before.

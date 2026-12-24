@@ -1,0 +1,273 @@
+/**
+ * Insertion orders: one order written down for its sponsor's finance
+ * department, with both parties, the places, the days, the price and the
+ * terms. The sponsor accepts it on their private page by typing their name,
+ * and the exact words are kept with that name and the time.
+ *
+ * Until then it is written from the order each time it is read, so nobody
+ * accepts words that no longer hold. An accepted one never changes. When what
+ * was sold does, the page asks for a new one, and the old one stays.
+ */
+
+import { alerting } from "./alerts.ts";
+import { answerable } from "./approvals.ts";
+import { voiceOf } from "./engine.ts";
+import { lapsed, priceIn, renewTime } from "./orders.ts";
+import { clean } from "./requests.ts";
+import { ready } from "./schema.ts";
+import { named, where } from "./screens/shared.ts";
+import type { Site } from "./sites.ts";
+import { type Actor, type Flight, type Mention, type Order, placeOf, Problem, type Records, siteOf, type Values } from "./store.ts";
+import { dayIn, span, written } from "./time.ts";
+
+/** The longest each party and a typed name can be, in characters. */
+export const LONGEST = { party: 500, name: 100 };
+
+/** Whom an order's document names, once the operator asks for an acceptance. */
+export interface Ask {
+	order_id: number;
+	site_id: number;
+	publisher: string;
+	sponsor: string;
+	at: number;
+}
+
+/** One that was accepted. */
+export interface Agreement {
+	id: number;
+	order_id: number;
+	/** What it says, as JSON, exactly as it was accepted, and the SHA-256 of that. */
+	words: string;
+	hash: string;
+	/** What was sold then, to tell whether it changed since. */
+	deal: string;
+	/** Who typed their name, and when. The name is empty once personal details were removed. */
+	name: string;
+	at: number;
+	/** Whether personal details were taken out of it, so that its words no longer give its hash. */
+	cleared: number;
+}
+
+/** What a document says. */
+export interface Words {
+	number: string;
+	site: string;
+	publisher: string;
+	sponsor: string;
+	lines: [string, string][];
+	price: string;
+	terms: string;
+	/** What it is, and what it isn't. */
+	says: string[];
+}
+
+export const part = (voice: number, whole: boolean): string =>
+	`${voice > 0 ? `${voice}% of the views` : "Taking turns with other sponsors"}${whole ? ", with no other sponsor on the page" : ""}`;
+export const renewing = (days: number): string =>
+	days > 0 ? `${days === 1 ? "1 day" : `${days} days`} to renew before others are offered the days after these` : "";
+export const UNPRICED = "To be agreed";
+const MENTIONED: Record<string, string> = { issue: "Newsletter", post: "Sponsored post", episode: "Podcast episode" };
+
+/** What is in an order: its flights that are on, and its mentions. */
+export function soldIn(order: Order, { flights, mentions }: Pick<Records, "flights" | "mentions">): { flights: Flight[]; mentions: Mention[] } {
+	const its = <T extends { id: number; order_id: number }>(some: T[]) => some.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id);
+	return { flights: its(flights).filter((one) => one.enabled), mentions: its(mentions) };
+}
+
+export const orderPrice = (order: Order): string => (order.kind === "comp" ? "Free" : order.amount === null ? UNPRICED : priceIn(order.amount, order.currency));
+
+/** What an order says to its sponsor, line by line. It holds nothing from the operator's own lists. */
+export function orderLines(order: Order, all: Records): [string, string][] {
+	const { flights, mentions } = soldIn(order, all);
+	const spot = (id: number) => all.placements.find((one) => one.id === id);
+	const several = new Set(flights.map((one) => spot(one.placement_id)?.site_id)).size > 1;
+	const name = named(all);
+	const long = order.ends === "" ? 0 : Math.round((Date.parse(order.ends) - Date.parse(order.starts)) / 86400000) + 1;
+	return [
+		["Dates", span(order.starts, order.ends)] as [string, string],
+		...flights.map((one): [string, string] => {
+			const its = spot(one.placement_id);
+			const [starts, ends] = [one.starts > order.starts ? one.starts : order.starts, [one.ends, order.ends].filter(Boolean).sort()[0] ?? ""];
+			return [
+				(several && its ? name.placement(its) : its?.name) ?? "A placement",
+				[
+					part(voiceOf(one), order.whole === 1),
+					where(one, all, true),
+					starts === order.starts && ends === order.ends ? "" : span(starts, ends),
+					one.goal > 0 ? `Until it was served ${one.goal.toLocaleString("en-US")} times` : "",
+				]
+					.filter(Boolean)
+					.join("\n"),
+			];
+		}),
+		...mentions.map((one): [string, string] => [MENTIONED[one.kind] ?? "Mention", name.mention(one)]),
+		["Payment", [order.prepaid ? "Before the ad runs" : "", order.due ? `Due ${written(order.due)}` : ""].filter(Boolean).join(". ")] as [string, string],
+		["Renewing", flights.length > 0 && long > 0 ? renewing(renewTime(long, order.renew_days)) : ""] as [string, string],
+	].filter(([, said]) => said !== "");
+}
+
+/**
+ * What was sold, to compare: only what a sponsor would ask about again. A new
+ * name for a placement, other terms for new sponsors or another ad change nothing here.
+ */
+export function dealOf(order: Order, all: Records): string {
+	const { flights, mentions } = soldIn(order, all);
+	return JSON.stringify([
+		[order.sponsor_id, order.kind, order.starts, order.ends, order.amount, order.currency, order.whole, order.prepaid, order.due, order.renew_days],
+		flights.map((one) => [
+			...[one.placement_id, voiceOf(one), one.starts, one.ends, one.goal],
+			...[one.pages, one.except_pages, one.devices, one.countries, one.hours],
+		]),
+		mentions.map((one) => [one.kind, one.kind === "issue" ? one.issue_id : one.name, placeOf(one, all).day]),
+	]);
+}
+
+/** Why an order can't have a document, or empty. */
+function unfit(order: Order, all: Records): string {
+	const { flights, mentions } = soldIn(order, all);
+	if (order.kind === "house") return "A house ad has no sponsor to accept anything.";
+	if (flights.length + mentions.length === 0) return "There is nothing in this order yet. Add a flight or a mention first.";
+	if (orderPrice(order) === UNPRICED) return "Give the order its price first.";
+	return "";
+}
+
+/** Whether an order's sponsor can still accept one: it goes on, and has all it needs. */
+export const acceptable = (order: Order, all: Records, today: string): boolean =>
+	answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today) && unfit(order, all) === "";
+
+/** The document of an order as it is now. */
+export function writeWords(order: Order, all: Records, site: Site, ask: Ask, accepted: number): Words {
+	return {
+		number: `${order.id}-${accepted + 1}`,
+		site: site.name,
+		publisher: ask.publisher,
+		sponsor: ask.sponsor,
+		lines: orderLines(order, all),
+		price: orderPrice(order),
+		terms: site.terms,
+		says: [
+			// No names here: they are above, where they can be taken out.
+			`The sponsor orders this advertising from the publisher, for these days and at this price${site.terms ? ", on the terms written here" : ""}.`,
+			"It is accepted by typing a name. That isn’t a certified signature, and nobody checks who types it.",
+			"Accepting it pays nothing and starts no ad. If the booking changes later, this document stays as it is, and a new one can be asked for.",
+		],
+	};
+}
+
+export async function hashOf(words: string): Promise<string> {
+	const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(words)));
+	return Array.from(hash, (byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
+/** What an order has: whom its document names, while the operator asks for one, and those that were accepted, the latest first. */
+export interface Papers {
+	ask: Ask | null;
+	accepted: Agreement[];
+}
+
+export async function papersOf(db: D1Database, order: number): Promise<Papers> {
+	await ready(db);
+	const [asks, accepted] = await db.batch([
+		db.prepare("SELECT * FROM agreement_asks WHERE order_id = ?").bind(order),
+		db.prepare("SELECT * FROM agreements WHERE order_id = ? ORDER BY id DESC").bind(order),
+	]);
+	return { ask: (asks.results as Ask[])[0] ?? null, accepted: accepted.results as Agreement[] };
+}
+
+/** Where an order stands: nothing asked, waiting for its first acceptance, accepted as it is, or changed since. */
+export function standsAt({ ask, accepted }: Papers, order: Order, all: Records): "none" | "waiting" | "accepted" | "changed" {
+	if (accepted.length > 0 && accepted[0].deal === dealOf(order, all)) return "accepted";
+	if (!ask) return "none";
+	return accepted.length > 0 ? "changed" : "waiting";
+}
+
+/** Whom the last documents named: the publisher on this site, and this sponsor on it. */
+export async function lastParties(db: D1Database, site: number, sponsor: number): Promise<{ publisher: string; sponsor: string }> {
+	await ready(db);
+	const [publishers, sponsors] = await db.batch([
+		db.prepare("SELECT publisher FROM agreement_asks WHERE site_id = ? ORDER BY at DESC, order_id DESC LIMIT 1").bind(site),
+		db
+			.prepare(
+				"SELECT sponsor FROM agreement_asks WHERE site_id = ? AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?) ORDER BY at DESC, order_id DESC LIMIT 1",
+			)
+			.bind(site, sponsor),
+	]);
+	return {
+		publisher: (publishers.results as { publisher: string }[])[0]?.publisher ?? "",
+		sponsor: (sponsors.results as { sponsor: string }[])[0]?.sponsor ?? "",
+	};
+}
+
+const noted = (db: D1Database, order: number, what: string, actor: { name: string; via: string }, now: number) =>
+	db
+		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE changes() > 0")
+		.bind(now, actor.name, actor.via, order, what);
+
+/** Ask an order's sponsor to accept a document, or name the parties in it another way. */
+export async function askFor(db: D1Database, order: Order | undefined, all: Records, values: Values, actor: Actor, now: number): Promise<void> {
+	if (!order) throw new Problem("That order is gone.");
+	const wrong = unfit(order, all);
+	const site = siteOf(order, all);
+	if (wrong) throw new Problem(wrong);
+	if (!site || !acceptable(order, all, dayIn(now, site.time_zone))) throw new Problem("This order is over, or its hold has ended, so nobody can accept it.");
+	const [publisher, sponsor] = ["publisher", "sponsor"].map((name) => clean(typeof values[name] === "string" ? values[name] : "", true));
+	for (const [party, whose] of [
+		[publisher, "your business"],
+		[sponsor, "theirs"],
+	]) {
+		if (party === "") throw new Problem(`Write the name of ${whose}, as the document should say it.`);
+		if (party.length > LONGEST.party) throw new Problem(`Keep each business to ${LONGEST.party} characters.`);
+	}
+	await db.batch([
+		db
+			.prepare(
+				`INSERT INTO agreement_asks (order_id, site_id, publisher, sponsor, at) VALUES (?1, ?2, ?3, ?4, ?5)
+				ON CONFLICT (order_id) DO UPDATE SET site_id = ?2, publisher = ?3, sponsor = ?4, at = ?5`,
+			)
+			.bind(order.id, site.id, publisher, sponsor, now),
+		// The parties stay out of the log, because one can be a person.
+		noted(db, order.id, "Insertion order: acceptance asked for", actor, now),
+	]);
+}
+
+/** Stop asking. What was accepted stays. */
+export async function stopAsking(db: D1Database, order: number, actor: Actor, now: number): Promise<void> {
+	await ready(db);
+	const [done] = await db.batch([
+		db.prepare("DELETE FROM agreement_asks WHERE order_id = ?").bind(order),
+		noted(db, order, "Insertion order: no longer asked for", actor, now),
+	]);
+	if (done.meta.changes === 0) throw new Problem("Nobody is asked to accept this order.");
+}
+
+/** Keep an acceptance of exactly these words. False when another one was kept meanwhile, or it isn't asked for any longer. */
+export async function accept(
+	db: D1Database,
+	order: Order,
+	all: Records,
+	words: Words,
+	papers: Papers,
+	name: string,
+	server: string,
+	now: number,
+): Promise<boolean> {
+	const kept = JSON.stringify(words);
+	const [done] = await db.batch([
+		db
+			.prepare(
+				`INSERT INTO agreements (order_id, words, hash, deal, name, at) SELECT ?1, ?2, ?3, ?4, ?5, ?6
+				WHERE EXISTS (SELECT 1 FROM agreement_asks WHERE order_id = ?1) AND (SELECT COUNT(*) FROM agreements WHERE order_id = ?1) = ?7`,
+			)
+			.bind(order.id, kept, await hashOf(kept), dealOf(order, all), name, now, papers.accepted.length),
+		alerting(
+			db,
+			{
+				subject: `A sponsor accepted insertion order ${words.number}`,
+				text: `It is for order #${order.id}: ${server}/_emdash/admin/plugins/flight/orders?id=${order.id}${order.status === "draft" ? "\n\nThe order is still a draft, so it doesn’t run until you authorize it." : ""}`,
+			},
+			now,
+		),
+		noted(db, order.id, `Insertion order ${words.number} accepted`, { name: "The sponsor", via: "link" }, now),
+	]);
+	return done.meta.changes > 0;
+}

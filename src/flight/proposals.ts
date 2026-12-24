@@ -5,7 +5,7 @@
  * package that changes later changes nothing in it. It books and holds nothing.
  */
 
-import { voiceOf } from "./engine.ts";
+import { orderLines, orderPrice, part, renewing, soldIn, UNPRICED } from "./agreements.ts";
 import { newKey } from "./links.ts";
 import { load } from "./load.ts";
 import { issuesFrom, sayIssues } from "./newsletters.ts";
@@ -16,7 +16,6 @@ import { isRising, quote, sayQuote } from "./pricing.ts";
 import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
-import { named, where } from "./screens/shared.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
 import { esc, page, paragraphs, say, shopOf } from "./sponsor.ts";
 import { type Actor, lately, type Order, type Package, Problem, type Records, sayLately, siteOf, type Values } from "./store.ts";
@@ -79,13 +78,7 @@ export const stateOf = (one: Pick<Proposal, "key" | "ends">, today: string): "Op
 
 /** Whether an order can be offered: a draft that isn't the site's own, with something in it. */
 export const isOffered = (order: Order, all: Pick<Records, "flights" | "mentions">): boolean =>
-	order.status === "draft" && order.kind !== "house" && [...all.flights.filter((one) => one.enabled), ...all.mentions].some((one) => one.order_id === order.id);
-
-const part = (voice: number, whole: boolean): string =>
-	`${voice > 0 ? `${voice}% of the views` : "Taking turns with other sponsors"}${whole ? ", with no other sponsor on the page" : ""}`;
-const renewing = (days: number): string => (days > 0 ? `${days === 1 ? "1 day" : `${days} days`} to renew before others are offered the days after these` : "");
-const MENTIONED: Record<string, string> = { issue: "Newsletter", post: "Sponsored post", episode: "Podcast episode" };
-const UNPRICED = "To be agreed";
+	order.status === "draft" && order.kind !== "house" && Object.values(soldIn(order, all)).some((some) => some.length > 0);
 
 type Offer = Pick<Words, "lines" | "price" | "steps" | "past" | "holds"> & { site: Site; warns: string };
 
@@ -158,39 +151,12 @@ async function fromOrder(db: D1Database, order: Order, all: Records, past: boole
 	if (order.kind === "house" || order.status !== "draft") throw new Problem("Only a draft for a sponsor can be offered.");
 	if (!site || !isOffered(order, all)) throw new Problem("There is nothing in this order yet. Add a flight or a mention first.");
 	const today = dayIn(now, site.time_zone);
-	const flights = all.flights.filter((one) => one.order_id === order.id && one.enabled).sort((a, b) => a.id - b.id);
-	const spot = (id: number) => all.placements.find((one) => one.id === id);
-	const several = new Set(flights.map((one) => spot(one.placement_id)?.site_id)).size > 1;
+	const { flights } = soldIn(order, all);
 	const did = past && flights.length > 0 ? await lately(db, today) : new Map();
-	const name = named(all);
-	const long = order.ends === "" ? 0 : Math.round((Date.parse(order.ends) - Date.parse(order.starts)) / 86400000) + 1;
 	return {
 		site,
-		lines: [
-			["Dates", span(order.starts, order.ends)],
-			...flights.map((one): [string, string] => {
-				const its = spot(one.placement_id);
-				const [starts, ends] = [one.starts > order.starts ? one.starts : order.starts, [one.ends, order.ends].filter(Boolean).sort()[0] ?? ""];
-				return [
-					(several && its ? name.placement(its) : its?.name) ?? "A placement",
-					[
-						part(voiceOf(one), order.whole === 1),
-						where(one, all),
-						starts === order.starts && ends === order.ends ? "" : span(starts, ends),
-						one.goal > 0 ? `Until it was served ${one.goal.toLocaleString("en-US")} times` : "",
-					]
-						.filter(Boolean)
-						.join("\n"),
-				];
-			}),
-			...all.mentions
-				.filter((one) => one.order_id === order.id)
-				.sort((a, b) => a.id - b.id)
-				.map((one): [string, string] => [MENTIONED[one.kind] ?? "Mention", name.mention(one)]),
-			["Payment", [order.prepaid ? "Before the ad runs" : "", order.due ? `Due ${written(order.due)}` : ""].filter(Boolean).join(". ")],
-			["Renewing", flights.length > 0 && long > 0 ? renewing(renewTime(long, order.renew_days)) : ""],
-		],
-		price: order.kind === "comp" ? "Free" : order.amount === null ? UNPRICED : priceIn(order.amount, order.currency),
+		lines: orderLines(order, all),
+		price: orderPrice(order),
 		steps: [],
 		past:
 			past && flights.length > 0

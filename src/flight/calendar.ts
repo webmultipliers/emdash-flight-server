@@ -38,7 +38,7 @@ export interface Cell extends Span {
 	today?: true;
 	/** The letter of its weekday, where each cell is a day. */
 	letter?: string;
-	/** A week starts here, or a month where each cell is a week: a line is drawn before it. */
+	/** A week starts here, where each cell is a day: a line is drawn before it. */
 	first?: true;
 }
 
@@ -76,6 +76,10 @@ export interface Bar {
 	/** It began before the first day shown, or goes on after the last. */
 	began?: true;
 	goes?: true;
+	/** Its last day, said where it goes on after what is shown. */
+	last: string;
+	/** The day among those shown on which its hold runs out, from 1 on, or 0. */
+	until: number;
 }
 
 export interface Lane {
@@ -106,6 +110,10 @@ export interface CalendarBlock {
 	after: string;
 	sites: { id: number; name: string }[];
 	days: number;
+	/** Today among the days, from 1 on, or 0 where it isn't shown. */
+	today: number;
+	/** The months over the days, where there are several. */
+	months: { name: string; from: number; to: number }[];
 	cells: Cell[];
 	lanes: Lane[];
 	total: number;
@@ -153,14 +161,14 @@ export function cellsOf({ by, starts, ends }: Pick<Shown, "by" | "starts" | "end
 	return spans.map((one) => ({
 		...one,
 		days: many(one),
-		label: one.starts === starts || !one.starts.endsWith("-01") ? String(Number(one.starts.slice(8))) : brief(one.starts, false),
+		label: String(Number(one.starts.slice(8))),
 		name:
 			one.starts === one.ends
 				? new Date(`${one.starts}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })
 				: when(one.starts, one.ends),
 		...(by === "month" && weekday(one.starts) > 4 && { weekend: true as const }),
 		...(by === "month" && { letter: "MTWTFSS"[weekday(one.starts)] }),
-		...(one.starts !== starts && (by === "month" ? weekday(one.starts) === 0 : one.starts.slice(8) <= "07") && { first: true as const }),
+		...(by === "month" && one.starts !== starts && weekday(one.starts) === 0 && { first: true as const }),
 		...(one.starts <= today && today <= one.ends && { today: true as const }),
 	}));
 }
@@ -314,6 +322,8 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 							tone: one.order.sponsor_id % TONES,
 							...(one.starts > whole.starts && { began: true as const }),
 							...(one.ends < whole.ends && { goes: true as const }),
+							last: whole.ends === FOREVER ? "" : brief(whole.ends, false),
+							until: one.order.status === "draft" && one.until >= shown.starts && one.until <= shown.ends ? many({ starts: shown.starts, ends: one.until }) : 0,
 							says: `${name.sponsor(one.order.sponsor_id)}, ${sayPart(one).toLowerCase()}, ${when(whole.starts, whole.ends === FOREVER ? "" : whole.ends)}${sayHold(one.order) && `. ${sayHold(one.order)}`}`,
 							...(one.order.status === "draft" && { held: true as const }),
 							...(one.order.status === "paused" && { paused: true as const }),
@@ -487,6 +497,18 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 		after: after < LAST ? after : "",
 		sites: several ? all.sites.map(({ id, name }) => ({ id, name })) : [],
 		days: many(shown),
+		today: today >= starts && today <= ends ? many({ starts, ends: today }) : 0,
+		months:
+			by === "month"
+				? []
+				: [0, 1, 2].map((more) => {
+						const first = later(starts, more);
+						return {
+							name: new Date(`${first}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "long" }),
+							from: many({ starts, ends: first }),
+							to: many({ starts, ends: addDays(later(first, 1), -1) }),
+						};
+					}),
 		cells,
 		lanes,
 		total: rows.length,

@@ -133,6 +133,14 @@ test("one screen says what is free in a month, who has a day, and what ends befo
 			[9, 30, "part", "30%"],
 		],
 	);
+	// The hold runs out on a day that is shown or not, and today isn't in March.
+	assert.equal(typeof spot?.bars[0].until, "number");
+	assert.deepEqual([at({ from: "2027-03-01" }).today, at({}).today > 0, at({}).months], [0, true, []]);
+	assert.deepEqual(at({ from: "2027-04-01", by: "quarter" }).months, [
+		{ name: "April", from: 1, to: 30 },
+		{ name: "May", from: 31, to: 61 },
+		{ name: "June", from: 62, to: 91 },
+	]);
 	assert.equal(lanes.find((one) => one.key.startsWith("newsletters"))?.free, "Spots free: Mar 16 (1)");
 	assert.equal(lanes.find((one) => one.key.startsWith("mentions"))?.free, "One is planned");
 

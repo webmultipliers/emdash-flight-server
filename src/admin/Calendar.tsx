@@ -82,7 +82,7 @@ function Chosen({ chosen, close, send }: { chosen: NonNullable<CalendarBlock["ch
 }
 
 export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) {
-	const { title, shown, before, after, sites, days, cells, lanes, total, size, chosen } = block;
+	const { title, shown, before, after, sites, days, today, months, cells, lanes, total, size, chosen } = block;
 	const move = (change: Partial<Record<"by" | "from" | "day" | "lane", string> & Pick<Shown, "site" | "page">>) =>
 		send({ type: "block_action", action_id: "go:availability", value: dayPlace(shown, change) });
 	const close = () => move({ day: "" });
@@ -99,8 +99,9 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 	const behind = cells.flatMap((cell, index) => [
 		cell.weekend && <span key={`rest-${cell.starts}`} className="flight-rest" style={column(index)} />,
 		cell.first && <span key={`first-${cell.starts}`} className="flight-first" style={column(index)} />,
-		cell.today && <span key="now" className="flight-now" style={column(index)} />,
 	]);
+	for (const one of months.slice(1)) behind.push(<span key={`month-${one.from}`} className="flight-first" style={{ gridColumn: one.from }} />);
+	if (today) behind.push(<span key="now" className="flight-now" style={{ gridColumn: today }} />);
 
 	// Where the days don't fit, they start at today: what is over says nothing.
 	const span = useRef<HTMLElement>(null);
@@ -189,9 +190,21 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 							<span>
 								{(bar.held || bar.paused) && <em>{bar.held ? "Hold" : "Paused"}</em>}
 								<b>{bar.name}</b> {bar.part}
+								{bar.goes && bar.last && <small> to {bar.last}</small>}
 							</span>
 						</button>
 					))}
+					{lane.bars.map(
+						(bar) =>
+							bar.until > 0 && (
+								<span
+									key={`until-${bar.line}-${bar.from}`}
+									className="flight-until"
+									style={{ gridColumn: bar.until, gridRow: bar.line + 1 }}
+									title="The hold runs out on this day"
+								/>
+							),
+					)}
 				</Days>
 				{lane.more > 0 && <p className="flight-aside flight-more">And {lane.more} more. Press a day to see all of its bookings.</p>}
 				{chosen && shown.lane === lane.key && <Chosen chosen={chosen} close={close} send={send} />}
@@ -230,6 +243,15 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 				<LayerCard className="flight-table">
 					<section ref={span} className="flight-span" aria-label={title} style={{ "--days": days } as CSSProperties}>
 						<div className="flight-dates">
+							{months.length > 0 && (
+								<div className="flight-days flight-months" aria-hidden="true">
+									{months.map((one) => (
+										<span key={one.name} style={{ gridColumn: `${one.from} / ${one.to + 1}` }}>
+											{one.name}
+										</span>
+									))}
+								</div>
+							)}
 							<Days label="All placements, by day" chosen={shown.lane === "" ? at : ""}>
 								{cells.map((cell, index) => (
 									<button
@@ -251,6 +273,11 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 										<span>{cell.label}</span>
 									</button>
 								))}
+								{today > 0 && (
+									<span className="flight-now" style={{ gridColumn: today }}>
+										<i>Today</i>
+									</span>
+								)}
 							</Days>
 						</div>
 						{chosen && shown.lane === "" && <Chosen chosen={chosen} close={close} send={send} />}

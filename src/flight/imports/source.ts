@@ -7,7 +7,7 @@ export interface Remark {
 }
 
 export interface Source {
-	from: "freewp" | "revive";
+	from: "revive";
 	sites: { ref: string; name: string; domains: string[] }[];
 	/** The pages flights are for, to be chosen on their site. */
 	pages: { site: string; key: string; name: string }[];

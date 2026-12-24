@@ -1,0 +1,172 @@
+{
+	"from": "gone",
+	"sites": [
+		{
+			"ref": "site",
+			"name": "Garden & Home",
+			"domains": [
+				"garden.example"
+			]
+		}
+	],
+	"pages": [
+		{
+			"site": "site",
+			"key": "category:tools",
+			"name": "Tools"
+		},
+		{
+			"site": "site",
+			"key": "/seeds",
+			"name": "Seeds"
+		},
+		{
+			"site": "site",
+			"key": "/",
+			"name": "Home page"
+		}
+	],
+	"placements": [
+		{
+			"ref": "category-header",
+			"site": "site",
+			"key": "category-header",
+			"sizes": [],
+			"name": "Category header",
+			"formats": [
+				"text",
+				"image"
+			]
+		},
+		{
+			"ref": "aside",
+			"site": "site",
+			"key": "aside",
+			"sizes": [],
+			"name": "Aside",
+			"formats": [
+				"text",
+				"image"
+			]
+		}
+	],
+	"sponsors": [
+		{
+			"ref": "acme",
+			"name": "Acme & Sons",
+			"website": "https://acme.example/",
+			"contact": "",
+			"notes": ""
+		}
+	],
+	"creatives": [
+		{
+			"ref": "30",
+			"sponsor": "acme",
+			"name": "Spring text",
+			"format": "text",
+			"sponsored": "Acme",
+			"title": "",
+			"desc": "Spades & forks.",
+			"ctatext": "See them",
+			"url": "https://acme.example/spring",
+			"alt": "",
+			"img": "",
+			"icon": ""
+		},
+		{
+			"ref": "31",
+			"sponsor": "acme",
+			"name": "Spring picture",
+			"format": "image",
+			"sponsored": "Acme",
+			"title": "Dig",
+			"desc": "Spades.",
+			"ctatext": "See them",
+			"url": "https://acme.example/dig",
+			"alt": "A spade",
+			"img": "https://garden.example/uploads/spade.png",
+			"icon": ""
+		}
+	],
+	"orders": [
+		{
+			"ref": "40",
+			"sponsor": "acme",
+			"name": "Acme spring",
+			"kind": "paid",
+			"status": "draft",
+			"starts": "2027-01-05",
+			"ends": "2027-02-05",
+			"currency": "EUR",
+			"amount": "750.50",
+			"payment": "paid",
+			"due": "",
+			"reference": ""
+		}
+	],
+	"flights": [
+		{
+			"ref": "50",
+			"order": "40",
+			"placement": "category-header",
+			"ads": [
+				{
+					"creative": "30",
+					"turns": 1
+				}
+			],
+			"tier": "paid",
+			"share": 3,
+			"goal": 0,
+			"starts": "2027-01-05",
+			"ends": "2027-02-05",
+			"enabled": true,
+			"pages": [
+				"category:tools"
+			],
+			"except": [],
+			"devices": [],
+			"weekdays": [],
+			"hours": "",
+			"lost": []
+		},
+		{
+			"ref": "51",
+			"order": "40",
+			"placement": "aside",
+			"ads": [
+				{
+					"creative": "31",
+					"turns": 1
+				}
+			],
+			"tier": "paid",
+			"share": 1,
+			"goal": 0,
+			"starts": "2027-01-05",
+			"ends": "",
+			"enabled": true,
+			"pages": [
+				"/seeds",
+				"/"
+			],
+			"except": [],
+			"devices": [],
+			"weekdays": [
+				"mon",
+				"tue"
+			],
+			"hours": "9-17",
+			"lost": [
+				"at most 500 a day"
+			]
+		}
+	],
+	"left": [
+		{
+			"what": "Creative “Made of blocks”",
+			"why": "It was built from blocks of its own. Only text ads and image ads can be shown on any website."
+		}
+	]
+}

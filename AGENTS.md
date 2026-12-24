@@ -1,6 +1,6 @@
 This is EmDash Flight Server, an ad server for any website. It runs on Cloudflare Workers and uses EmDash, a CMS built on Astro, for its admin. It has no content of its own: its own address explains it, from its records: a media kit for visitors, and a guide for whoever is signed in.
 
-The product is "EmDash Flight Server" and its slug is `emdash-flight-server`. "Flight" is the short name, for its part of the admin and in running text. It was called FreeWP Flight before 0.8.3. Never change the Worker's name in `cloudflare.config.ts` on a server that is running: a deploy would go to a new, empty Worker.
+The product is "EmDash Flight Server" and its slug is `emdash-flight-server`. "Flight" is the short name, for its part of the admin and in running text. Never change the Worker's name in `cloudflare.config.ts` on a server that is running: a deploy would go to a new, empty Worker.
 
 ## Commands
 
@@ -82,7 +82,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/feeds.ts`         | Orders, requests, payments and results as flat rows, for those messages and for the read-only addresses |
 | `src/flight/backup.ts`        | Everything in one file, and an empty server made from one                                       |
 | `src/flight/import.ts`        | Bringing another ad server's records here: keeping what a file says, importing it, its pictures, and undoing it |
-| `src/flight/imports/`         | Reading those files (`wordpress.ts`, `revive.ts`) as one shape (`source.ts`), and what it becomes here (`plan.ts`). Pure |
+| `src/flight/imports/`         | Reading those files (`revive.ts`) as one shape (`source.ts`), and what it becomes here (`plan.ts`). Pure |
 | `src/flight/zip.ts`           | Writes and reads that file. Pure                                                                |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
 | `src/flight/audit.ts`         | Whether a booking got the share it was sold, day by day, and why not. Pure, but for reading what it needs |
@@ -129,7 +129,7 @@ By subject. Read the ones for what you change.
 
 ### The product and its releases
 
-- It is an ad server for any website. Nothing here may assume a CMS, a theme or one customer's site, and no migration adds a record: FreeWP is one site among others, set up in the admin.
+- It is an ad server for any website. Nothing here may assume a CMS, a theme or one customer's site, and no migration adds a record: every site is set up in the admin.
 - This repository is a template, and at least one live server deploys from it. No account's ID, address or secret goes in it. The databases, bucket and session store have no names in `cloudflare.config.ts`, so that two installations in one account never share data; a deploy keeps what the Worker is already bound to. Never rename those bindings: a deploy would start empty.
 - Copies of this template update from its releases. A pull request that changes what a server does raises `version` in `package.json` and adds a `## x.y.z` section to `CHANGELOG.md`, in words for someone who runs one, with anything to do by hand. Merged, it is released as a tag (`release.yml`). A tag is never moved or deleted: every copy at that version merges from it. In a copy, leave `version` alone.
 - Some servers install releases by themselves, three days after they come out (`install()` in `scripts/update.mjs`). Each version in the changelog is released on its own, or the Version screen offers one that doesn't exist. A step that every operator has to do by hand starts its line in `CHANGELOG.md` with `- **By hand:**`, and such a release waits for them. To withdraw a bad release, mark it as a pre-release on GitHub, and release a fix.
@@ -138,7 +138,7 @@ By subject. Read the ones for what you change.
 - The Version screen's buttons only open an issue with a title (`titleFor()`), and `scripts/version.mjs` takes exact titles, from people who can change the repository. Copies keep the script of the version they run, so a title never changes. The server never gets a key to GitHub.
 - The Update and Version workflows run their scripts without installing anything, so what they import from `src/` can't import a package.
 - An update can't change a copy's workflows, so `update.yml` and `version.yml` only start their scripts. A copy's own changes merge line by line: don't move or reformat files without a reason.
-- `tests/fixtures/explain.json` holds cases for the deciding rules. They were first written for FreeWP's WordPress plugin.
+- `tests/fixtures/explain.json` holds cases for the deciding rules.
 
 ### Setup and deploys
 

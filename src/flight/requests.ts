@@ -19,7 +19,20 @@ import { quote, sayQuote } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
-import { type Actor, book, ELSEWHERE, type Issue, type Newsletter, ORDER, type Package, type Placement, Problem, type SponsorRequest } from "./store.ts";
+import {
+	type Actor,
+	book,
+	type Code,
+	ELSEWHERE,
+	type Issue,
+	type Newsletter,
+	ORDER,
+	type Package,
+	type Placement,
+	Problem,
+	type SponsorRequest,
+	USED_CODE,
+} from "./store.ts";
 import { addDays, dayIn, isDay, written } from "./time.ts";
 
 /** The most one sender may ask for in a day. */
@@ -51,7 +64,7 @@ export const FORGET = 90;
 
 /** What a sponsor fills in. */
 export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note" | "agree", string> &
-	Partial<Record<"format" | "title" | "alt" | "picture", string>>;
+	Partial<Record<"format" | "title" | "alt" | "picture" | "code", string>>;
 
 /** The kinds of ad a sponsor can send for a package, and the sizes of a banner: what all of its placements take, because one ad goes in each. */
 export function kindsOf(one: Package, placements: Placement[]): { formats: string[]; sizes: string[] } {
@@ -236,6 +249,7 @@ const KEPT = [
 	"whole",
 	"prepaid",
 	"renew_days",
+	"code_id",
 	"starts",
 	"ends",
 	"issues",
@@ -329,6 +343,7 @@ export async function ask(
 	sent?: { bucket: R2Bucket; picture: Picture },
 	letters: { newsletters: Newsletter[]; open: Issue[] } = { newsletters: [], open: [] },
 	past = "",
+	code?: Code,
 ): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", note } = answers;
@@ -337,8 +352,9 @@ export async function ask(
 	// One for issues alone lasts from the first to the last of them.
 	const placed = chosen.placements === "" ? "" : addDays(answers.starts, chosen.days - 1);
 	const starts = placed ? answers.starts : (issues[0]?.day ?? answers.starts);
+	const today = dayIn(now, site.time_zone);
 	// Worked out here again. What the form said is never asked.
-	const priced = quote(chosen, daysOf(chosen, answers.starts, issues), dayIn(now, site.time_zone));
+	const priced = quote(chosen, daysOf(chosen, answers.starts, issues), today, code);
 	const row = {
 		package: chosen.name,
 		placements: chosen.placements,
@@ -347,6 +363,7 @@ export async function ask(
 		whole: chosen.whole,
 		prepaid: chosen.prepaid,
 		renew_days: chosen.placements === "" ? 0 : chosen.renew_days,
+		code_id: code?.id ?? 0,
 		starts,
 		ends: last > placed ? last : placed,
 		issues: issues.map((one) => one.id).join(","),
@@ -434,9 +451,10 @@ export async function ask(
 				.prepare(
 					`INSERT INTO sponsor_requests (key, site_id, at, agreed, form, ${KEPT.join(", ")}) SELECT ?1, ?2, ?3, ?4, ?5, ${KEPT.map((_, place) => `?${place + 6}`).join(", ")}
 					WHERE changes() > 0 AND (SELECT COUNT(*) FROM sponsor_requests WHERE status = 'new' AND site_id = ?2)
-						< (SELECT CASE sent WHEN 1 THEN ${ROOM} ELSE ${WAITING} END FROM request_senders WHERE day = ?${KEPT.length + 6} AND sender = ?${KEPT.length + 7})`,
+						< (SELECT CASE sent WHEN 1 THEN ${ROOM} ELSE ${WAITING} END FROM request_senders WHERE day = ?${KEPT.length + 6} AND sender = ?${KEPT.length + 7})
+						AND (?${KEPT.length + 8} = 0 OR EXISTS (SELECT 1 FROM codes c WHERE c.id = ?${KEPT.length + 8} AND c.enabled = 1 AND (c.ends = '' OR c.ends >= ?${KEPT.length + 9}) AND (c.uses = 0 OR ${USED_CODE} < c.uses)))`,
 				)
-				.bind(key, site.id, now, JSON.stringify(agreed), its, ...KEPT.map((name) => row[name]), day, sender),
+				.bind(key, site.id, now, JSON.stringify(agreed), its, ...KEPT.map((name) => row[name]), day, sender, row.code_id, today),
 			alerting(
 				db,
 				{
@@ -448,7 +466,9 @@ export async function ask(
 		]);
 		if (kept.meta.changes > 0) return key;
 		await drop();
-		return null;
+		// Pressed twice at the same moment, with the last use of a code.
+		const theirs = row.code_id ? await same() : null;
+		return theirs?.is ? theirs.key : null;
 	} catch (error) {
 		await drop();
 		// Pressed twice at the same moment. The other one was kept.
@@ -580,6 +600,10 @@ export async function deleteRequest(db: D1Database, id: number, actor: Actor, no
 	await find(db, id);
 	await db.batch([
 		db.prepare("UPDATE order_links SET key = NULL WHERE key = (SELECT key FROM sponsor_requests WHERE id = ?)").bind(id),
+		// A booking made with a code stays, and so does its use.
+		db
+			.prepare("UPDATE codes SET spent = spent + 1 WHERE id = (SELECT code_id FROM sponsor_requests WHERE id = ? AND status = 'booked' AND code_id <> 0)")
+			.bind(id),
 		db.prepare("DELETE FROM sponsor_requests WHERE id = ?").bind(id),
 		logged(db, id, "Deleted", actor, now, "WHERE changes() > 0"),
 		db.prepare("DELETE FROM letters WHERE request_id = ?").bind(id),

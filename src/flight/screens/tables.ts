@@ -7,7 +7,7 @@ import { KINDS, lapsed, owing, PAYMENTS, priceIn, shared, STATUSES } from "../or
 import { parts } from "../pages.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
-import { type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Records } from "../store.ts";
+import { type Code, type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Records } from "../store.ts";
 import { brief } from "../time.ts";
 import {
 	type Column,
@@ -228,6 +228,44 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 		list,
 	);
 }
+
+export function codeTable(codes: Code[], all: Records, day: string, list?: Listing): Block {
+	return table(
+		[
+			opens("Code"),
+			{ key: "state", label: "Status", format: "badge" },
+			...(all.sites.length > 1 ? [{ key: "site", label: "Site" }] : []),
+			{ key: "off", label: "Takes off", format: "number" },
+			{ key: "used", label: "Used", format: "number" },
+			{ key: "ends", label: "Last day" },
+			{ key: "packages", label: "Packages", long: true },
+			{ key: "note", label: "For", long: true },
+		],
+		codes.map((one) => ({
+			open: open("codes", one.id, one.code),
+			state: codeState(one, day),
+			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
+			off: one.amount === null ? `${one.percent}%` : money(one),
+			used: one.uses ? `${one.used} of ${one.uses}` : String(one.used),
+			ends: one.ends ? brief(one.ends) : "No end",
+			packages: one.packages
+				? all.packages
+						.filter((each) => parts(one.packages).includes(String(each.id)))
+						.map((each) => each.name)
+						.join(", ")
+				: "All",
+			note: one.note,
+			by: { off: one.amount ?? one.percent, used: one.used, ends: one.ends || "9" },
+		})),
+		"No discount codes yet.",
+		"codes",
+		list,
+	);
+}
+
+/** Whether a code works, in a word or two. */
+export const codeState = (one: Code, day: string): string =>
+	!one.enabled ? "Off" : one.ends !== "" && one.ends < day ? "Ended" : one.uses > 0 && one.used >= one.uses ? "Used up" : "On";
 
 export function packageTable(packages: Package[], all: Records, list?: Listing): Block {
 	return table(

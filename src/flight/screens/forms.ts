@@ -12,7 +12,7 @@ import { filled, takers } from "../newsletters.ts";
 import { MOST_EARLY, MOST_LESS } from "../pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
-import { type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Records, type Table } from "../store.ts";
+import { type Code, type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Records, type Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
 import { named, options, pageNames } from "./shared.ts";
@@ -65,7 +65,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 		initial_value: !["0", "false"].includes(value(field, or)),
 	});
 	const amount = (label: string, placeholder: string): FormField => {
-		const kept = record as Order | Package | undefined;
+		const kept = record as Order | Package | Code | undefined;
 		return {
 			type: "text_input",
 			action_id: "amount",
@@ -298,6 +298,33 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					initial_value: Number(value("height", "0")),
 				},
 				toggle("On", "Off shows nothing here."),
+			];
+		}
+		case "codes": {
+			const kept = record as Code | undefined;
+			const its = all.packages.filter((one) => (kept ? one.site_id === kept.site_id : true));
+			const says = (one: Package) => (kept || all.sites.length < 2 ? one.name : `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`);
+			return [
+				...(kept ? [] : [records("site_id", "Site whose page for sponsors takes it", all.sites, (one) => one.name)]),
+				input("code", "Code, as a sponsor types it", { placeholder: "SPRING10" }),
+				input("note", "Who it is for (optional). Only you see it"),
+				percent("percent", "Percent off (0 when it is an amount)", 100),
+				amount("Or an amount off", "50.00"),
+				input("currency", "Currency of that amount. It works only for packages in the same one", { or: "USD" }),
+				...(its.length > 0
+					? [
+							{
+								type: "checkbox",
+								action_id: "packages",
+								label: "Packages it is for, of that site (none ticked is all of them)",
+								options: its.map((one) => ({ value: String(one.id), label: says(one) })),
+								initial_value: parts(value("packages")),
+							} as FormField,
+						]
+					: []),
+				date("ends", "Last day it works (empty is no end)"),
+				many("uses", "How often it works (0 is no limit)"),
+				toggle("On", "Off stops it at once. Requests already sent keep their price."),
 			];
 		}
 		case "newsletters":

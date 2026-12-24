@@ -140,6 +140,18 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		newsletter_id: "a newsletter of the same site it has a spot in, or 0; without placements, that is all it sells",
 		issues: "in how many of the newsletter's issues, 1 to 52; a sponsor gets the next ones with a free spot",
 	},
+	codes: {
+		site_id: "only for a new one",
+		code: "4 to 24 letters and numbers, such as SPRING10",
+		note: "who it is for; only the operator sees it",
+		packages: "a list of package IDs of its site; empty is all of them",
+		percent: "what it takes off, 1 to 100, or 0 when it is an amount",
+		amount: "what it takes off when that isn't a percentage, such as 50.00",
+		currency: "of that amount; it works only for packages in the same one",
+		ends: "the last day it works, YYYY-MM-DD, or empty",
+		uses: "how often it works; 0 is no limit. A request that is declined gives its use back",
+		enabled: "true or false",
+	},
 	sponsors: {
 		name: "",
 		website: "",

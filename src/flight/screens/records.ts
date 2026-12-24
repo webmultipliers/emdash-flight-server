@@ -27,6 +27,7 @@ import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
 import {
 	contactsOf,
+	type Code as Discount,
 	type Creative,
 	type Flight,
 	LATELY,
@@ -72,7 +73,7 @@ import {
 	listing,
 	without,
 } from "./shared.ts";
-import { creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable } from "./tables.ts";
+import { codeState, codeTable, creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable } from "./tables.ts";
 
 /** The most days that are listed openly below their chart. */
 const MOST_DAYS = 7;
@@ -85,6 +86,7 @@ const NEEDS: Partial<Record<Table, Table[]>> = {
 	creatives: ["sponsors"],
 	orders: ["sponsors"],
 	flights: ["orders", "creatives", "placements"],
+	codes: ["sites"],
 	newsletters: ["sites"],
 	issues: ["newsletters"],
 	mentions: ["orders"],
@@ -104,7 +106,7 @@ export function list(
 	// A package sells either of two things.
 	const needs = view === "packages" && all.newsletters.length === 0 ? (["placements"] as Table[]) : (NEEDS[view] ?? []);
 	const missing = needs.find((one) => (one === "sponsors" || one === "orders" || one === "creatives" ? all.has[one] : all[one].length) === 0);
-	const title: Block = { type: "header", text: capital(view) };
+	const title: Block = { type: "header", text: view === "codes" ? "Discount codes" : capital(view) };
 	const add: Block = missing
 		? { type: "section", text: `Add ${an(missing)} first.`, accessory: go(`Add ${an(missing)}`, { view: missing, id: "new" }, "primary") }
 		: {
@@ -118,6 +120,7 @@ export function list(
 		creatives: () => creativeTable(onPage(all.creatives, all.part), all, its),
 		placements: () => placementTable(onPage(all.placements, all.part), all, did, its),
 		packages: () => packageTable(onPage(all.packages, all.part), all, its),
+		codes: () => codeTable(onPage(all.codes, all.part), all, day, its),
 		newsletters: () => newsletterTable(onPage(all.newsletters, all.part), all, day, its),
 		issues: () => issueTable(onPage(all.issues, all.part), all, day, "No issues are planned.", its),
 		mentions: () => mentionTable(onPage(all.mentions, all.part), all, day, clicked, its),
@@ -531,6 +534,25 @@ export function history(all: Records, did: Map<number, Lately> = new Map(), one?
 				...(share ? [{ type: "section", text: `This package: ${share.charAt(0).toLowerCase()}${share.slice(1)}` } as Block] : []),
 				{ type: "context", text: "Asked for: each time a page wanted an ad there. This is what happened, not a promise." },
 			],
+		},
+	];
+}
+
+/** Whether a code works, how often it was used, and where a sponsor types it. */
+function coding(one: Discount, all: Records, day: string, server: string): Block[] {
+	const site = all.sites.find((each) => each.id === one.site_id);
+	return [
+		stats([
+			{ label: "Now", value: codeState(one, day) },
+			{ label: "Used", value: one.used, ...(one.uses > 0 && { description: `of ${one.uses}` }) },
+		]),
+		{
+			type: "context",
+			text: `A request counts as one use once it is sent, and gives it back if you decline it.${
+				site?.enabled && site.selling
+					? ` Sponsors type the code in the form at ${sponsorAddress(site, server)}.`
+					: " Its site’s page for sponsors is off, so nobody can type it yet."
+			}`,
 		},
 	];
 }
@@ -1107,6 +1129,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			];
 		}
 		case "packages":
+		case "codes":
 			return [];
 		case "mentions":
 			return linking(all.mentions.find((one) => one.id === id) as Mention, all, server, details.clicks ?? []);
@@ -1180,6 +1203,7 @@ export function record(
 		creatives: () => name.creative(all.creatives.find((one) => one.id === id) as Creative),
 		placements: () => name.placement(all.placements.find((one) => one.id === id) as Placement),
 		packages: () => all.packages.find((one) => one.id === id)?.name,
+		codes: () => all.codes.find((one) => one.id === id)?.code,
 		orders: () => name.order(order as Order),
 		flights: () =>
 			`${name.sponsor((order as Order).sponsor_id)} in ${name.placement(all.placements.find((one) => one.id === flight?.placement_id) as Placement)}`,
@@ -1257,6 +1281,7 @@ export function record(
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
 		...(creative ? answered(creative, details.said ?? [], all.version, given) : []),
+		...(view === "codes" ? coding(all.codes.find((one) => one.id === id) as Discount, all, day, server) : []),
 		...(view === "packages" ? pricing(all.packages.find((one) => one.id === id) as Package, details.lately ?? new Map(), day) : []),
 		...(view === "packages"
 			? history(

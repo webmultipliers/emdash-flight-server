@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.44.0
+
+- **Discount codes.** Under **Sales**, **Discount codes**, make a word such as `SPRING10` that takes a percentage or an amount off, for some packages or all of a site's. It can end on a day and work a set number of times. Give it to a partner instead of making a package for them.
+- **On the page for sponsors** a field for a code appears once a site has one that is on. A sponsor sees the new price before sending, and the code is kept with the request and in the summary they can print.
+- **It counts once a request is sent**, also when two sponsors send at the same moment, so it never works more often than you said. Decline a request, or delete one you didn't answer, and its use is free again.
+- A code that is wrong, over or used up says only that it doesn't work, and a sender can try ten a minute.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because it can read and make codes too.
+- **Going back:** An older version has no discount codes: nobody can use one there, and requests sent with one keep their price.
+
 ## 0.43.0
 
 - **A first price for a package, with the sum.** A package's screen starts from the last 30 days: how often a page asked for an ad there, the package's share of that, its days, and how many of the ads were seen. Say what 1,000 seen ads are worth to you, and it suggests a price. If the package has a price already, it says what that comes to for 1,000 seen. It changes no price, and only you see it.

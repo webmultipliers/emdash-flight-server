@@ -30,7 +30,7 @@ export interface Actor {
 	sites?: number[];
 }
 
-export type Table = "sites" | "placements" | "packages" | "sponsors" | "creatives" | "orders" | "flights" | "newsletters" | "issues" | "mentions";
+export type Table = "sites" | "placements" | "packages" | "codes" | "sponsors" | "creatives" | "orders" | "flights" | "newsletters" | "issues" | "mentions";
 
 /** Why a sponsor can't be booked by someone who can't see them. */
 export const ELSEWHERE = "A sponsor with that name belongs to a site you don’t work on. Ask an administrator to book this.";
@@ -40,6 +40,7 @@ export const ONE: Record<Table, string> = {
 	sites: "site",
 	placements: "placement",
 	packages: "package",
+	codes: "discount code",
 	sponsors: "sponsor",
 	creatives: "creative",
 	orders: "order",
@@ -106,6 +107,32 @@ export interface Package {
 	newsletter_id: number;
 	issues: number;
 }
+
+/** A word that makes a site's packages cheaper for whoever types it on the page for sponsors. */
+export interface Code {
+	id: number;
+	site_id: number;
+	/** In capitals, as it is compared. */
+	code: string;
+	/** Who it is for, in the operator's own words. */
+	note: string;
+	/** The packages it is for, comma-separated. Empty is every one of its site. */
+	packages: string;
+	/** What it takes off: a percentage, or an amount when there is one. */
+	percent: number;
+	amount: number | null;
+	currency: string;
+	/** The last day it works, or empty. */
+	ends: string;
+	/** How often it works, or 0 for no limit, and how often it was used: USED_CODE. */
+	uses: number;
+	used: number;
+	spent: number;
+	enabled: number;
+}
+
+/** In SQL: how often a code was used, of a row c. A declined request gives its use back. */
+export const USED_CODE = "(c.spent + (SELECT COUNT(*) FROM sponsor_requests WHERE code_id = c.id AND code_id <> 0 AND status <> 'declined'))";
 
 /** A newsletter the operator sends with a tool of their own. Sponsors get spots in its issues. */
 export interface Newsletter {
@@ -187,6 +214,8 @@ export interface SponsorRequest {
 	ctatext: string;
 	url: string;
 	alt: string;
+	/** The discount code it was asked with, or 0. */
+	code_id: number;
 	/** Its picture's private name (pictures.ts), until it is booked. */
 	img: string;
 	img_width: number;
@@ -334,6 +363,7 @@ export interface Records {
 	sites: Site[];
 	placements: Placement[];
 	packages: Package[];
+	codes: Code[];
 	sponsors: Sponsor[];
 	creatives: Creative[];
 	orders: Order[];
@@ -581,6 +611,10 @@ function whole(values: Values, name: string, least: number, most: number, what: 
 	return value;
 }
 
+/** A discount code as it is compared, however it is typed. */
+export const readCode = (typed: string): string => typed.normalize("NFKC").replace(/\s+/g, "").toUpperCase();
+const CODE_WORD = /^[A-Z0-9][A-Z0-9-]{2,22}[A-Z0-9]$/;
+
 /** What changes a package's price, and the rate its suggestion starts from. */
 function pricing(values: Values, currency: string): Pick<Package, "rate" | "seasons" | "early_days" | "early_percent" | "bundle"> {
 	const typed = text(values, "rate");
@@ -775,6 +809,28 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			pictures: values.pictures === true ? 1 : 0,
 			newsletter_id: newsletter?.id ?? 0,
 			issues,
+		};
+	},
+	codes(values, all, old) {
+		const site = old?.site_id ?? chosen(all.sites, values, "site_id", "a site").id;
+		const code = readCode(text(values, "code"));
+		if (!CODE_WORD.test(code)) throw new Problem("Write a code of 4 to 24 letters and numbers, such as SPRING10. Dashes can be in it.");
+		const { amount, currency } = price(values);
+		const percent = whole({ percent: values.percent || 0 }, "percent", 0, 100, "What it takes off");
+		if (percent > 0 === (amount ?? 0) > 0) throw new Problem("Write what it takes off: a percentage or an amount, not both.");
+		const ends = text(values, "ends");
+		if (ends !== "" && !isDay(ends)) throw new Problem("Its last day must be a day, such as 2027-03-31.");
+		return {
+			site_id: site,
+			code,
+			note: text(values, "note"),
+			packages: several(values, "packages", (one) => all.packages.some((each) => String(each.id) === one && each.site_id === site)),
+			percent,
+			amount: percent > 0 ? null : amount,
+			currency,
+			ends,
+			uses: whole({ uses: values.uses || 0 }, "uses", 0, 1_000_000, "How often it works"),
+			enabled: on(values),
 		};
 	},
 	sponsors(values) {
@@ -1017,6 +1073,11 @@ const LABELS: Record<string, string> = {
 	ceiling: "daily limit",
 	campaign: "campaign in its links",
 	held_until: "last day of its hold",
+	code: "code",
+	percent: "percent off",
+	uses: "how often it works",
+	packages: "packages",
+	note: "note",
 	rate: "rate for the suggested price",
 	seasons: "seasons",
 	early_days: "days ahead that are early",
@@ -1060,7 +1121,7 @@ function difference(old: Row, row: Row): string {
 				// What is personal isn't repeated in the log.
 				if (name === "contact") return "the contacts";
 				if (name === "notes") return "the notes";
-				if (name === "code") return row.code ? "its HTML" : "its HTML taken away";
+				if (name === "code" && "format" in row) return row.code ? "its HTML" : "its HTML taken away";
 				if (name === "logo") return row.logo ? "the logo" : "the logo taken away";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "listing") return `page that names its sponsors ${row.listing ? "turned on" : "turned off"}`;
@@ -1151,9 +1212,11 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 			throw new Problem(
 				table === "sponsors"
 					? "Another sponsor already has that name."
-					: table === "mentions"
-						? "Another link already ends like that. Choose another word."
-						: `Another ${ONE[table]} already has that key.`,
+					: table === "codes"
+						? "Another code of this site is the same word."
+						: table === "mentions"
+							? "Another link already ends like that. Choose another word."
+							: `Another ${ONE[table]} already has that key.`,
 			);
 		throw error;
 	}
@@ -1172,11 +1235,12 @@ function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1Prep
 /** What keeps a record from being deleted: anything that uses it, and any count. */
 const USED: Record<Table, string> = {
 	sites:
-		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1",
+		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1",
 	placements:
 		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
 	// A request keeps what its package was.
-	packages: "SELECT 1 WHERE 0",
+	packages: "SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
+	codes: "SELECT 1 FROM sponsor_requests WHERE code_id = ?1",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
 	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
 	orders:

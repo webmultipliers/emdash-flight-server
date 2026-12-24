@@ -46,11 +46,12 @@ import {
 	saySizes,
 	termsMark,
 } from "./requests.ts";
-import { askingPrice, isMoving, type Quote, quote, sayQuote, sayRules } from "./pricing.ts";
+import { askingPrice, isMoving, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
 import { loadOrder } from "./load.ts";
 import {
+	type Code,
 	type Creative,
 	type Day,
 	type Issue,
@@ -67,6 +68,8 @@ import {
 	RUNNING,
 	sayLately,
 	type SponsorRequest,
+	readCode,
+	USED_CODE,
 	standing,
 } from "./store.ts";
 import { addDays, dayIn, isDay, span as days, written as date } from "./time.ts";
@@ -106,11 +109,13 @@ export async function sponsorPage(
 	send: Send = fetch,
 	/** What says the price as days are chosen (client/price.js). The router gives it. */
 	pricer = "",
+	/** Whether this sender tried too many codes. Each question counts as a try. */
+	guessing: () => Promise<boolean> = async () => false,
 ): Promise<Response> {
 	try {
 		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
-		return link ? await status(request, db, key, link, now, bucket, send) : await offers(request, db, key, sender, now, bucket, pricer);
+		return link ? await status(request, db, key, link, now, bucket, send) : await offers(request, db, key, sender, now, bucket, pricer, guessing);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
@@ -162,6 +167,8 @@ export interface Shop {
 	/** The packages that can be asked for. */
 	sold: Package[];
 	newsletters: Newsletter[];
+	/** Its discount codes that are on. They are told to nobody. */
+	codes: Code[];
 	/** The issues to come with a free spot. */
 	issues: Issue[];
 	today: string;
@@ -179,7 +186,7 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 	const its = "(SELECT id FROM sites WHERE key = ?)";
 	// The bookings that aren't over yet. A day's slack covers every time zone.
 	const since = addDays(new Date(now * 1000).toISOString().slice(0, 10), -1);
-	const [sites, placements, packages, booked, letters, planned, taken] = await db.batch([
+	const [sites, placements, packages, booked, letters, planned, taken, coded] = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
 		db.prepare(`SELECT * FROM placements WHERE site_id = ${its} ORDER BY name`).bind(key),
 		db.prepare(`SELECT * FROM packages WHERE enabled = 1 AND site_id = ${its} ORDER BY id`).bind(key),
@@ -203,6 +210,7 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 				WHERE i.day >= ?2 AND i.newsletter_id IN (SELECT id FROM newsletters WHERE site_id = (SELECT id FROM sites WHERE key = ?1))`,
 			)
 			.bind(key, since),
+		db.prepare(`SELECT c.*, ${USED_CODE} AS used FROM codes c WHERE c.enabled = 1 AND c.site_id = ${its}`).bind(key),
 	]);
 	const site = (sites.results as SiteRow[]).map(toSite)[0];
 	if (!site) return null;
@@ -219,7 +227,7 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 		return sayOpenings(free, today, heldUntil(one, pages, spots, bookings, today, issues));
 	};
 	const did = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
-	return { site, spots, sold, newsletters, issues, today, open, when, did };
+	return { site, spots, sold, newsletters, issues, today, open, when, did, codes: coded.results as Code[] };
 }
 
 async function offers(
@@ -230,19 +238,28 @@ async function offers(
 	now: number,
 	bucket: R2Bucket,
 	pricer: string,
+	guessing: () => Promise<boolean>,
 ): Promise<Response> {
 	const shop = await shopOf(db, key, now);
 	if (!shop?.site.enabled || !shop.site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
-	const { site, spots, sold, newsletters, issues, today, open } = shop;
+	const { site, spots, sold, newsletters, issues, today, open, codes } = shop;
 	const url = new URL(request.url);
 	const terms = await termsMark(site.terms);
 	const from = url.searchParams.get("price");
 	if (from !== null && request.method !== "POST") {
-		const said = quoted(shop, from, url.searchParams.get("starts") ?? "");
-		return Response.json(said && { quoted: markOf(from, said), lines: sayPrice(said) }, { headers: { "Cache-Control": "no-store" } });
+		const typed = readCode(url.searchParams.get("code") ?? "");
+		const tired = typed !== "" && (await guessing());
+		const code = tired ? undefined : codeOf(shop, from, typed);
+		const said = quoted(shop, from, url.searchParams.get("starts") ?? "", code);
+		const problem = typed === "" || code ? "" : tired ? TIRED : NO_CODE;
+		return Response.json(said && { quoted: markOf(from, said), lines: sayPrice(said), ...(problem && { problem }) }, {
+			headers: { "Cache-Control": "no-store" },
+		});
 	}
 	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") =>
-		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms), site, { script: sold.some(isMoving) ? pricer : "" });
+		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms), site, {
+			script: codes.length > 0 || sold.some(isMoving) ? pricer : "",
+		});
 
 	if (request.method !== "POST") return show(200, begun(url.searchParams), {}, newKey());
 
@@ -258,12 +275,16 @@ async function offers(
 	const { sent, picture } = upload;
 	const { answers, problems } = readAnswers(sent, sold, spots, today, open, terms, picture);
 	const form = sent.get("form") ?? "";
+	answers.code = readCode(sent.get("code") ?? "").slice(0, 40);
+	const tired = answers.code !== "" && (await guessing());
+	const code = answers.code === "" || tired ? undefined : (codeOf(shop, answers.package, answers.code) ?? (await usedBy(db, shop, form, answers.code)));
+	if (answers.code !== "" && !code) problems.code = tired ? TIRED : NO_CODE;
 	if (Object.keys(problems).length > 0) return show(422, answers, problems, /^[a-f0-9]{32}$/.test(form) ? form : newKey());
 	// People never see this field, and programs fill in everything.
 	if (sent.get("fax")) return show(422, answers, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
 	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
 	// Nobody asks for something at a price they haven't seen. What the form says it was is only compared with the real one.
-	const its = quoted(shop, answers.package, answers.starts);
+	const its = quoted(shop, answers.package, answers.starts, code);
 	const read = sent.get("quoted") ?? "";
 	if (its && read !== markOf(answers.package, its) && (read.startsWith(`${chosen.id} `) || its.total !== askingPrice(chosen).amount))
 		return show(
@@ -287,16 +308,36 @@ async function offers(
 		file,
 		{ newsletters, open: issues },
 		pastOf(chosen, shop.did, today),
+		code,
 	);
+	// Someone else had the last use of the code in the meantime.
+	if (!made && code && !codeOf((await shopOf(db, key, now)) ?? shop, answers.package, answers.code)) return show(422, answers, { code: NO_CODE }, form);
 	if (!made) return show(429, answers, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
 
 /** What a package costs from some first day on, or null when it can't be said. */
-function quoted({ sold, issues, today }: Shop, id: string, starts: string): Quote | null {
+function quoted({ sold, issues, today }: Shop, id: string, starts: string, code?: Code): Quote | null {
 	const one = sold.find((each) => String(each.id) === id);
 	if (!one || !isDay(starts) || starts <= today || starts > addDays(today, AHEAD)) return null;
-	return quote(one, daysOf(one, starts, issuesFrom(one, starts, issues)), today);
+	return quote(one, daysOf(one, starts, issuesFrom(one, starts, issues)), today, code);
+}
+
+/** What is wrong with a code, and never why: that would tell which ones there are. */
+const NO_CODE = "This code doesn’t work.";
+const TIRED = "Too many tries. Wait a minute, then try the code again.";
+
+/** The code with that word, where it works for a package today. */
+function codeOf({ codes, sold, today }: Shop, id: string, typed: string): Code | undefined {
+	const one = sold.find((each) => String(each.id) === id);
+	return one && codes.find((code) => code.code === typed && works(code, one, today));
+}
+
+/** The code a form was already sent with, which may have been its last use. Sent again, it is the same request. */
+async function usedBy(db: D1Database, { codes }: Shop, form: string, typed: string): Promise<Code | undefined> {
+	const code = codes.find((one) => one.code === typed);
+	if (!code || form === "") return undefined;
+	return (await db.prepare("SELECT 1 FROM sponsor_requests WHERE form = ? AND code_id = ?").bind(form, code.id).first()) ? code : undefined;
 }
 
 /** A price as a form remembers which one was read, and for which package. */
@@ -367,7 +408,7 @@ export function telling(
 }
 
 function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong: string, terms: string): string {
-	const { site, spots, sold, today, when } = shop;
+	const { site, spots, sold, today, when, codes } = shop;
 	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
 	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
 
@@ -392,7 +433,7 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 	) => `<div class="field ${name}">
 			<label for="${name}">${label}</label>
 			${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ""}${problem(name)}
-			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || some(name) || format !== "text" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) ? "" : " required"}>`}
+			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || some(name) || format !== "text" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) || name === "code" ? "" : " required"}>`}
 		</div>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
 	const choice = (one: Package) => {
@@ -443,13 +484,15 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 				</div>
 				${field("alt", "What the picture shows", "For people who can’t see it. Say any words that are in it")}`;
 	const count = Object.keys(problems).length;
-	const its = quoted(shop, filled.package || only, filled.starts ?? "");
+	const its = quoted(shop, filled.package || only, filled.starts ?? "", problems.code ? undefined : codeOf(shop, filled.package || only, filled.code ?? ""));
 	return `${intro}
 		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? "One answer needs a change. Nothing was sent yet." : `${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
 		<form method="post" action="/${site.key}/sponsor"${pictures ? ' enctype="multipart/form-data"' : ""}>
 			<input type="hidden" name="form" value="${esc(form)}">
 			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "")).join("")}</fieldset>
 			${field("starts", "First day", sold.some((one) => one.newsletter_id) ? "In a newsletter, you get the next issues with a free spot from this day on" : "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
+			${codes.length > 0 || filled.code ? field("code", "Discount code (optional)", "", 'type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"') : ""}
+			<p class="problem" data-code hidden></p>
 			<input type="hidden" name="quoted" value="${its ? markOf(filled.package || only, its) : ""}">
 			<p class="box quote" data-quote role="status"${its ? "" : " hidden"}>${
 				its

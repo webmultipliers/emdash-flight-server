@@ -47,6 +47,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		sites: (sites.results as SiteRow[]).map(toSite),
 		placements: placements.results as Placement[],
 		packages: [],
+		codes: [],
 		sponsors: sponsors.results as Sponsor[],
 		creatives: creatives.results as Creative[],
 		orders: [...(sold.results as Order[]), ...(after.results as Order[])],

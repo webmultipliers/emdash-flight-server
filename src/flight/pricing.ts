@@ -11,7 +11,7 @@
 import { priceIn } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { about } from "./past.ts";
-import { LATELY, type Lately, type Package } from "./store.ts";
+import { LATELY, type Code, type Lately, type Package } from "./store.ts";
 import { addDays, written } from "./time.ts";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -50,6 +50,22 @@ export type Priced = Pick<Package, "amount" | "currency" | "days" | "placements"
 /** What the price is for taking all of it together, or 0: one thing alone is no bundle. */
 const bundled = (one: Priced): number => (parts(one.placements).length + (one.newsletter_id ? 1 : 0) > 1 ? one.bundle : 0);
 
+/** What a discount code takes off: a percentage, or an amount in its currency. */
+export type Discount = Pick<Code, "code" | "percent" | "amount" | "currency">;
+
+/** Whether a code takes something off a package today. Why not is never said to a sponsor. */
+export const works = (code: Code, one: Package, today: string): boolean =>
+	code.enabled === 1 &&
+	code.site_id === one.site_id &&
+	(code.packages === "" || parts(code.packages).includes(String(one.id))) &&
+	(code.ends === "" || code.ends >= today) &&
+	(code.uses === 0 || code.used < code.uses) &&
+	one.amount !== null &&
+	(code.amount === null || code.currency === one.currency);
+
+/** What a code takes off, in words. */
+export const sayOff = ({ percent, amount, currency }: Omit<Discount, "code">): string => `${amount === null ? `${percent}%` : priceIn(amount, currency)} less`;
+
 /** One step of a price: why, and what it adds, in the currency's smallest unit. */
 export interface Step {
 	why: string;
@@ -68,7 +84,7 @@ export interface Quote {
  *
  * @param days Every day it runs, or the days of its issues when it has no placement.
  */
-export function quote(one: Priced, days: string[], today: string): Quote | null {
+export function quote(one: Priced, days: string[], today: string, code?: Discount): Quote | null {
 	if (one.amount === null) return null;
 	const steps: Step[] = [];
 	let total = one.amount;
@@ -88,6 +104,7 @@ export function quote(one: Priced, days: string[], today: string): Quote | null 
 	}
 	if (one.early_percent > 0 && days.length > 0 && addDays(today, one.early_days) <= days[0])
 		add(`Asking ${one.early_days} days ahead or more, ${change(-one.early_percent)}`, -Math.round((total * one.early_percent) / 100));
+	if (code) add(`Code ${code.code}, ${sayOff(code)}`, -(code.amount === null ? Math.round((total * code.percent) / 100) : Math.min(total, code.amount)));
 	return { currency: one.currency, base: one.amount, steps, total };
 }
 

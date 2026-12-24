@@ -73,6 +73,21 @@ The page for sponsors says these rules with the package. Once a sponsor chooses 
 
 The price and its steps are kept with the request, on the sponsor's private page and in their summary. Changing a package later changes only what new requests are quoted.
 
+## Give someone a discount code
+
+A code gives a partner a better price without a package of their own.
+
+1. Under **Sales**, **Discount codes**, press **Add a discount code**.
+2. Choose the site, and write the code as a sponsor types it, such as `SPRING10`. Capitals and spaces don't matter. **Who it is for** is a note that only you see.
+3. Say what it takes off: a percentage, or an amount. An amount works for packages in the same currency.
+4. Tick packages if it isn't for all of them, and set a last day or a number of times if it should stop by itself.
+
+The form for sponsors has a field for a code while the site has one that is on. The price for their days changes before they send, with the code as the last step. It isn't taken off a package whose price you agree on.
+
+**It is used once a request is sent.** If you decline the request, or delete it without an answer, that use is free again. A booked one counts for good, also after you delete its request. Turn a code off to stop it at once: requests already sent keep their price.
+
+A code that is wrong, over, used up or for another package says only that it doesn't work, so nobody learns which ones there are. A sender can try ten in a minute. Still, choose a longer one than `SAVE` when it takes off much.
+
 ## What happens to a request
 
 1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, up to 2 MB, for an image ad or a banner. They can't ask for days when the package's share of voice is already sold.

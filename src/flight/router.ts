@@ -61,6 +61,8 @@ export interface FlightEnv {
 	FLIGHT_LIMIT: RateLimit;
 	/** The same for everyone at one address, such as an office. */
 	FLIGHT_CROWD: RateLimit;
+	/** Few tries a minute: setup codes (setup.ts), and discount codes. */
+	SETUP_LIMIT: RateLimit;
 	/** The media library's files. */
 	MEDIA: R2Bucket;
 }
@@ -86,6 +88,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 			env.MEDIA,
 			fetch,
 			pricer,
+			async () => !(await env.SETUP_LIMIT.limit({ key: `code:${await sender(request, env)}` })).success,
 		);
 	const named = /^\/([a-z][a-z0-9-]{0,39})\/sponsors\/?$/.exec(pathname)?.[1];
 	if (named) return namedPage(request, env.FLIGHT_DB, named, () => tooMany(request, env, "sponsor"), clock());

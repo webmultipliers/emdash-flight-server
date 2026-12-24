@@ -566,6 +566,27 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE packages ADD COLUMN early_percent INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE packages ADD COLUMN bundle INTEGER NOT NULL DEFAULT 0",
 	],
+	// Discount codes for the page for sponsors: a percentage or an amount off, for some packages or all. The uses are its
+	// requests that weren't declined, and spent holds the ones that were booked and deleted since.
+	[
+		`CREATE TABLE IF NOT EXISTS codes (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL REFERENCES sites(id),
+			code TEXT NOT NULL,
+			note TEXT NOT NULL DEFAULT '',
+			packages TEXT NOT NULL DEFAULT '',
+			percent INTEGER NOT NULL DEFAULT 0,
+			amount INTEGER,
+			currency TEXT NOT NULL DEFAULT 'USD',
+			ends TEXT NOT NULL DEFAULT '',
+			uses INTEGER NOT NULL DEFAULT 0,
+			spent INTEGER NOT NULL DEFAULT 0,
+			enabled INTEGER NOT NULL DEFAULT 1,
+			UNIQUE (site_id, code)
+		)`,
+		"ALTER TABLE sponsor_requests ADD COLUMN code_id INTEGER NOT NULL DEFAULT 0",
+		"CREATE INDEX IF NOT EXISTS sponsor_requests_code ON sponsor_requests (code_id) WHERE code_id <> 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

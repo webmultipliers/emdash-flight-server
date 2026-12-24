@@ -3,6 +3,7 @@
 	const box = document.querySelector("[data-quote]");
 	const form = box.closest("form");
 	const its = (name) => form.elements.namedItem(name);
+	const wrong = document.querySelector("[data-code]");
 	let asked = 0;
 
 	async function show() {
@@ -10,6 +11,8 @@
 		const days = new URLSearchParams({ price: its("package").value, starts: its("starts").value });
 		box.hidden = true;
 		its("quoted").value = "";
+		wrong.hidden = true;
+		if (its("code")?.value.trim()) days.set("code", its("code").value);
 		if (!days.get("price") || !days.get("starts")) return;
 		const answer = await fetch(`${form.action}?${days}`).catch(() => null);
 		const quote = answer?.ok ? await answer.json().catch(() => null) : null;
@@ -24,9 +27,11 @@
 			}),
 		);
 		box.hidden = false;
+		wrong.textContent = quote.problem ?? "";
+		wrong.hidden = !quote.problem;
 	}
 
-	form.addEventListener("change", ({ target }) => (target.name === "package" || target.name === "starts") && show());
+	form.addEventListener("change", ({ target }) => ["package", "starts", "code"].includes(target.name) && show());
 	// A browser that goes back can bring other answers than the page came with.
 	addEventListener("pageshow", () => its("starts").value && show());
 })();

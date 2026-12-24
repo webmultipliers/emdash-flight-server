@@ -175,6 +175,12 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				}),
 				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
 				toggle("Goes live once it is paid", "A draft is authorized by itself once it is paid in full. A payment never stops an ad.", "prepaid", "0"),
+				toggle(
+					"Its results page shows the part of the views it was sold and got",
+					"With the reasons for a difference, and never who else was there.",
+					"shares",
+					"0",
+				),
 			];
 		case "flights": {
 			const sponsored = <T extends { sponsor_id: number }>(one: T, said: string) => `${name.sponsor(one.sponsor_id)}: ${said}`;

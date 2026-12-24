@@ -11,6 +11,7 @@
 import { type Held, holding, HOLDS, type Sold, type Span } from "./availability.ts";
 import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
 import { holds } from "./ads.ts";
+import { audit, sayDue, sayGot, saySold, tellReasons, VERDICTS } from "./audit.ts";
 import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { frameAddress, hasCode, SANDBOX } from "./html.ts";
@@ -640,7 +641,7 @@ async function resultsOf(db: D1Database, booked: Records, now: number, heading =
 	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today), booked) : "";
 	// One that isn't on the website has nothing served, and that isn't bad news.
 	if (booked.flights.length === 0 && links) return heading + links;
-	const placed = await onSite(db, booked);
+	const placed = (await onSite(db, booked)) + (order.shares ? await soldAndGot(db, booked, now) : "");
 	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed);
 }
 
@@ -672,6 +673,24 @@ function linked(some: Tracked[], booked: Records): string {
 		grid("Podcast episodes", ["Episode", "Heard by", ...CLICKS], own("episode")),
 	].join("");
 	return all && `${all}<p class="hint">${esc(CLICKS_NOTE)}</p>`;
+}
+
+/** Whether each of an order's flights got what it was sold, where the operator shows it. It never says who else was there. */
+async function soldAndGot(db: D1Database, booked: Records, now: number): Promise<string> {
+	const { all } = await audit(db, { order: booked.orders[0].id }, now);
+	if (all.length === 0) return "";
+	const lines = all.map((one) => {
+		const placement = booked.placements.find((each) => each.id === one.placement)?.name ?? "A spot";
+		return `<tr><th scope="row">${esc(placement)}</th>${[saySold(one), sayDue(one), sayGot(one)].map((each) => `<td>${esc(each)}</td>`).join("")}</tr>`;
+	});
+	const said = all.map((one) => {
+		const placement = booked.placements.find((each) => each.id === one.placement)?.name ?? "A spot";
+		return `<li>${all.length > 1 ? `${esc(placement)}: ` : ""}<strong>${VERDICTS[one.verdict]}.</strong>${one.reasons.length > 0 ? ` ${esc(tellReasons(one))}.` : ""}</li>`;
+	});
+	return `<h3>What you were sold, and what you got</h3>
+	<div class="wide" tabindex="0" role="region" aria-label="What you were sold, and what you got"><table><thead><tr>${["Spot", "Sold", "Your part", "You got"].map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead><tbody>${lines.join("")}</tbody></table></div>
+	<ul>${said.join("")}</ul>
+	<p class="hint">Your part of the times this spot was asked for an ad, on days that are over. A small difference is chance, because every view is drawn. Where your ad is for some pages, devices, countries or hours, it is an estimate.</p>`;
 }
 
 /** What an order's ads did on the website, by day, and by placement when there are more. */

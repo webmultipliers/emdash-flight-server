@@ -85,6 +85,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/imports/`         | Reading those files (`wordpress.ts`, `revive.ts`) as one shape (`source.ts`), and what it becomes here (`plan.ts`). Pure |
 | `src/flight/zip.ts`           | Writes and reads that file. Pure                                                                |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
+| `src/flight/audit.ts`         | Whether a booking got the share it was sold, day by day, and why not. Pure, but for reading what it needs |
 | `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
 | `src/flight/pick.ts`          | Choosing a placement's spot by clicking on the website: the link, and the spot until it is approved |
 | `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
@@ -180,6 +181,7 @@ By subject. Read the ones for what you change.
 - `flight.js` sends `served` with `seen`, or alone when the page or the ad goes, or after 30 seconds.
 - `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
 - Reports show what an ad said on each day. `save()` keeps the old words in `creative_words` with every change, and `report()` reads them.
+- Whether a booking got what it was sold is said by `audited()` (`audit.ts`) everywhere. It asks `explain()` how each day was split, and knows how a flight and an order were then from the words of the change log (`undone()`). So a field's name in `LABELS` (`store.ts`) that changes, and anything else that changes an order's status, is added there: old lines keep their words. It looks back, and never forecasts.
 - What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
 - Clicks on tracked links are an estimate, and are never added to what is counted on a website. What looks automatic is shown beside them, never hidden (`judge()` in `clicks.ts`), and what the operator types, such as opens, is named as theirs. There is no picture that tracks opens.
 - A tracked link works for as long as its mention exists, whatever became of the order, because the email is in people's mailboxes. So `/go/` redirects also when the sender is over the limit, and only leaves out the count.
@@ -232,6 +234,7 @@ By subject. Read the ones for what you change.
 - A picture a stranger sent is private until its request is booked. Its key in `MEDIA` starts with `requests/`, which `IMAGE_KEY` never matches, and is told to nobody: no page, tool or email holds it, because EmDash serves any key someone knows. What it is follows from its bytes (`readPicture()`), never from what the sender says. `tidyPictures()` deletes every one no request names, so nothing else has to.
 - What a camera wrote in a sponsor's picture is taken out as it is kept (`bare()`), but for its colors and which way up it is. A new kind of picture needs its own part there.
 - A site's page is off until `selling` is on, and so is its media kit (`kit.ts`), which never shows more than that page: `shopOf()` and `telling()` (`sponsor.ts`) are what both are made of.
+- A sponsor sees the share they were sold and got only on their own pages, where the operator turned it on for the order (`shares`), and in words that name nobody else (`tellReasons()`).
 - A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.
 - UTM tags are public. They never hold an order's name, which is for the operator's own lists: only its campaign or number.
 - A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.

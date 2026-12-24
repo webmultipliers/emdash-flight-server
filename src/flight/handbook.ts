@@ -335,7 +335,8 @@ function ads({ all, stood }: Now): string {
 			<li><strong>House ads.</strong> They have what is left when no paid flight splits it.</li></ol>
 		<p>Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. A pause works at the next request.</p>
 		<h2>Your placements now</h2>${placed.join("") || "<p>There is no placement yet.</p>"}
-		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Test a request")}`;
+		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Test a request")}
+		<h2>Did a booking get what it was sold?</h2><p>For days that are over, Reports compares the part each booking was sold with the part it got, and says why they differ. An order’s own screen has the same.</p>${open("reports", "Open Reports")}`;
 }
 
 /** When an order is, and what it came to. */
@@ -370,7 +371,7 @@ function sponsors({ all, stood, now }: Now): string {
 		<p>Sponsors have no account. Each order has two private links, and whoever has one can open it:</p>
 		<dl class="topics"><div><dt>The booking page</dt><dd>For the sponsor. It says where the booking stands, shows the ad and its results, and has your payment link. They approve their ad or ask for a change there. A change waits for you and never goes live by itself.</dd></div>
 			<div><dt>The results page</dt><dd>To pass on. It has the numbers and the ad, and no price or button.</dd></div></dl>
-		<p>Neither shows a tier, a share, a problem or another sponsor. You can replace a link or turn it off on the order’s screen.</p>`;
+		<p>Neither shows a tier, a problem or another sponsor, and a share only where you turn that on for the order. You can replace a link or turn it off on the order’s screen.</p>`;
 }
 
 /** Everything about one sponsor, for whoever looks after them. */

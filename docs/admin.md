@@ -48,7 +48,7 @@ The menu has four folders, and Overview and Reports on their own.
 
 ### Reports
 
-Each placement from request to click, what orders are worth, and a file for each sponsor.
+Each placement from request to click, whether each booking [got what it was sold](selling.md#did-they-get-what-they-bought), what orders are worth, and a file for each sponsor.
 
 ### Server
 

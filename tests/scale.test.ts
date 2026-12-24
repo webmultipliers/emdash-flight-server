@@ -21,9 +21,9 @@ const MANY = 10_000;
 const LIVE = 150;
 const REAL = Math.floor(Date.now() / 1000);
 const TODAY = new Date(REAL * 1000).toISOString().slice(0, 10);
-const RECORDS = ["sponsors", "creatives", "orders", "flights", "issues", "mentions", "requests", "letters"] as const;
+const RECORDS = ["sponsors", "creatives", "orders", "flights", "issues", "mentions", "requests", "letters", "prospects"] as const;
 
-/** A server with 10,000 sponsors, each with an ad, an order, a flight, a mention, a request and an email. The first ones still run. */
+/** A server with 10,000 sponsors, each with an ad, an order, a flight, a mention, a request, an email and a prospect. The first ones still run. */
 async function crowded() {
 	const sqlite = new DatabaseSync(":memory:");
 	const db = d1(sqlite);
@@ -43,6 +43,7 @@ async function crowded() {
 		${n} INSERT INTO sponsor_requests (id, key, site_id, at, package, placements, pages, voice, starts, ends, currency, sponsored, website, email, "desc", ctatext, url, note, status, order_id)
 			SELECT i, 'k' || i, ${site}, 1, 'Week', '1', '', 0, '2020-01-01', '2020-01-07', 'USD', 'Asker ' || i, '', 'a' || i || '@example.com', 'x', 'x', 'https://example.com/', '', CASE WHEN i > ${MANY - 3} THEN 'new' ELSE 'declined' END, NULL FROM n;
 		${n} INSERT INTO letters (id, key, kind, order_id, site_id, at, address, subject, text, status, next) SELECT i, 'l' || i, 'live', i, ${site}, 1, 'ada' || i || '@example.com', 'Subject ' || i, 'x', 'sent', 0 FROM n;
+		${n} INSERT INTO prospects (id, site_id, name, next, at) SELECT i, ${site}, 'Prospect ' || i, date('${TODAY}', (i - 100) || ' days'), 1 FROM n;
 		INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) SELECT '${addDays(TODAY, -90)}', placement_id, id, ${site}, creative_id, 10 FROM flights;
 	`);
 	return { sqlite, db };
@@ -61,7 +62,7 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 		JSON.stringify((await send({ type: "block_action", action_id: `go:${view}`, value: { view, id, given } })).blocks);
 
 	const old = MANY - 4000;
-	for (const view of ["sponsors", "creatives", "orders", "flights", "issues", "mentions", "requests", "letters"] as const) {
+	for (const view of ["sponsors", "creatives", "orders", "flights", "issues", "mentions", "requests", "letters", "prospects"] as const) {
 		const { [view]: rows, part, ...others } = await load(db, wantOf({ view }, REAL));
 		assert.equal(part?.total, MANY, view);
 		assert.ok(rows.length <= PAGE && RECORDS.every((one) => one === view || (others as unknown as Records)[one].length <= PAGE), view);

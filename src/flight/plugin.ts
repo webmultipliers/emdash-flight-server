@@ -31,6 +31,7 @@ import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
 import { askFor, lastParties, papersOf, stopAsking } from "./agreements.ts";
+import { enlist, touch } from "./prospects.ts";
 import { isSource, propose, proposalsFrom, proposalsOn, setProposal } from "./proposals.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
@@ -235,6 +236,10 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			);
 			return { place: { view: "orders", id }, done: "Their page asks for it now. Send them the order link." };
 		}
+		if (verb === "touch") {
+			await touch(db, Number(which), interaction.values, actor, now, drawnAt(interaction.block_id));
+			return { place: { view: "prospects", id: Number(which) }, done: "Written down." };
+		}
 		if (verb === "unlist") {
 			const ids = Array.isArray(interaction.values.waiting) ? interaction.values.waiting.map(Number) : [];
 			return { place: { view: "requests" }, done: `Removed: ${await unlist(db, ids, actor, now)}.` };
@@ -253,6 +258,11 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		case "resume":
 			await setPaused(db, Number(value), action === "pause", actor, now);
 			return { place: { view: "orders", id: Number(value) }, done: action === "pause" ? "Paused everywhere it runs." : "Running again." };
+		case "enlist":
+			return {
+				place: { view: "orders", id: "new", given: await enlist(db, Number(value), actor, now) },
+				done: "They are a sponsor now. This is their first order: add it as a draft, or leave it for later.",
+			};
 		case "test-ad": {
 			const { again } = await bookTest(db, actor, now);
 			return { place: { view: "overview" }, done: again ? "Today’s test ad is already there, under Flights." : "The test ad is there until midnight." };
@@ -470,6 +480,7 @@ function same(interaction: BlockInteraction): Place {
 		const [verb, view, id, on] = interaction.action_id.split(":");
 		if (verb === "payment" || verb === "renew") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "propose") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
 		if (verb === "change") return { view: "creatives", id: Number(on), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
@@ -496,6 +507,7 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "block_action" && interaction.action_id === "preview-off") return { view: "creatives", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "pick-drop") return { view: "placements", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "offered") return { view: "requests" };
+	if (interaction.type === "block_action" && interaction.action_id === "enlist") return { view: "prospects", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "forget") return { view: "sponsors", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "letter-skip") return { view: "letters", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && (interaction.action_id.startsWith("link-") || interaction.action_id === "payment-off"))

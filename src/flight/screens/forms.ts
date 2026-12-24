@@ -12,7 +12,7 @@ import { filled, takers } from "../newsletters.ts";
 import { MOST_EARLY, MOST_LESS } from "../pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
-import { type Code, type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Records, type Table } from "../store.ts";
+import { type Code, type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Prospect, type Records, type Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
 import { named, options, pageNames } from "./shared.ts";
@@ -325,6 +325,34 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				date("ends", "Last day it works (empty is no end)"),
 				many("uses", "How often it works (0 is no limit)"),
 				toggle("On", "Off stops it at once. Requests already sent keep their price."),
+			];
+		}
+		case "prospects": {
+			const kept = record as Prospect | undefined;
+			const its = all.packages.filter((one) => (kept ? one.site_id === kept.site_id : true));
+			const says = (one: Package) => (kept || all.sites.length < 2 ? one.name : `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`);
+			return [
+				...(kept ? [] : [records("site_id", "Site to pitch them for", all.sites, (one) => one.name)]),
+				input("name", "Name of the business"),
+				input("website", "Website", { placeholder: "https://" }),
+				input("contact", "Contacts, one on a line: an email address, then who it is", {
+					multiline: true,
+					placeholder: "ada@example.com Ada, marketing",
+				}),
+				input("source", "Where you know them from", { placeholder: "Sponsors a newsletter like ours" }),
+				input("pitch", "What you want to offer them", { placeholder: "The March slot" }),
+				...(its.length > 0
+					? [
+							select("package_id", "Package (optional). A proposal and an order start from it", [
+								{ value: "0", label: "None" },
+								...its.map((one) => ({ value: String(one.id), label: says(one) })),
+							]),
+						]
+					: []),
+				date("starts", "First day it could run (optional)"),
+				date("touched", "Last touch"),
+				date("next", "Follow up on. It joins your Monday email when it is due"),
+				input("notes", "Notes, for you only", { multiline: true }),
 			];
 		}
 		case "newsletters":

@@ -26,6 +26,7 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 | --- | --- | --- |
 | Name, website, ads and orders | The form or you | You delete them. An order that counted anything stays, for your books |
 | Their name and website on a site's page for readers | You, by turning on **Name them to readers** | You turn it off, or press **Remove personal details** |
+| Someone you want to pitch: name, website, who to write to, where you know them from, and your notes | You | A year after your last touch, or after the follow-up you planned, or until you delete them. As a sponsor, they are kept like one |
 | Who to write to, and your notes about them | The form or you | You press **Remove personal details** on the sponsor's screen |
 | Email address and message in a request | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
 | Email address on the waiting list, with the package and the days they wanted | The form | 90 days after you offered them the days, or after the first day they wanted, or until you remove them |
@@ -58,8 +59,8 @@ The change log says who changed what, by name, for as long as the server exists.
 
 ## When someone asks to be removed
 
-1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, your notes, the email address and messages in their requests, their place on the waiting list, the proposals from their orders or with their name on them, their notes on ads, their names on insertion orders and the emails to them, and stops their results by email. Their ads, orders and totals stay.
-2. If they never became a sponsor, open their request under **Requests** and delete it. If they are on the waiting list on that screen, remove them there. If you made a proposal for them, **Deals** lists it: open what it was made from, and press **Delete it**.
+1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, your notes, the email address and messages in their requests, their place on the waiting list, a prospect of the same name or email address, the proposals from their orders or with their name on them, their notes on ads, their names on insertion orders and the emails to them, and stops their results by email. Their ads, orders and totals stay.
+2. If they never became a sponsor, delete them under **Prospects** if they are there. Then open their request under **Requests** and delete it. If they are on the waiting list on that screen, remove them there. If you made a proposal for them, **Deals** lists it: open what it was made from, and press **Delete it**.
 3. If you turned on contact details for a connection, remove them in that tool too.
 4. If the sponsor's name is a person's name, change the name too.
 5. Delete backups and emails that still hold it.

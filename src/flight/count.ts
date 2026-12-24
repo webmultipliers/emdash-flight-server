@@ -12,6 +12,7 @@
 
 import { dropOldKeys, prove } from "./key.ts";
 import { forgetProposals } from "./proposals.ts";
+import { forgetProspects } from "./prospects.ts";
 import { forgetReported } from "./reports.ts";
 import { FORGET } from "./requests.ts";
 import { ready } from "./schema.ts";
@@ -197,6 +198,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 		.run();
 	await forgetWaiting(db, now);
 	await forgetProposals(db, now);
+	await forgetProspects(db, now);
 	await db.prepare("DELETE FROM letters WHERE request_id <> 0 AND request_id NOT IN (SELECT id FROM sponsor_requests)").run();
 	// Keys from before 0.7.0. A day after the update there are none, and this reads nothing.
 	await db

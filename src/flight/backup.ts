@@ -44,6 +44,7 @@ export const KEPT: Record<string, string[]> = {
 	agreement_asks: ["order_id"],
 	agreements: ["id"],
 	codes: ["id"],
+	prospects: ["id"],
 	packages: ["id"],
 	issues: ["id"],
 	newsletters: ["id"],

@@ -63,7 +63,11 @@ function Screen({ page }: { page: string }) {
 				if (mine !== asked.current) return;
 				setBlocks(answer.blocks);
 				setError("");
-				if (answer.toast) latest.current.toast = latest.current.toasts.add({ title: answer.toast.message, variant: answer.toast.type, timeout: 0 });
+				if (answer.toast) {
+					const { message: title, type: variant } = answer.toast;
+					// What went well goes once there was time to read it: on a phone it lies over the buttons of a question. What didn't stays.
+					latest.current.toast = latest.current.toasts.add({ title, variant, timeout: variant === "error" ? 0 : Math.max(5000, title.length * 80) });
+				}
 				// Another screen starts at its top. A list that is only sorted or searched stays where it is.
 				if (place && !place.given) top.current?.scrollIntoView({ block: "start" });
 			} catch (problem) {

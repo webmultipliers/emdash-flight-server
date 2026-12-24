@@ -8,6 +8,7 @@ import { brief } from "../time.ts";
 import type { Details } from "../screens.ts";
 import { LATELY, type Lately, needsAttention, type Records, RUNNING } from "../store.ts";
 import { isNewer, marked, MODE, type Mode, type Notes, type Ran, UPSTREAM, VERSION } from "../updates.ts";
+import { isDue } from "../deals.ts";
 import { toOffer } from "../waiting.ts";
 import { booking } from "./forms.ts";
 import { arrived, type Guide, guide, guiding } from "./guide.ts";
@@ -149,6 +150,7 @@ export function overview(
 	const over = all.refused.find((one) => one.reason === "ceiling");
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	const free = toOffer(all, today).length;
+	const due = all.prospects.filter((one) => isDue(one, today)).length;
 	const mail = unread(all).length;
 	return [
 		title,
@@ -181,6 +183,15 @@ export function overview(
 								? "Days that someone on your waiting list wanted are free. Offer them."
 								: `Days that ${free} on your waiting list wanted are free. Offer them.`,
 						accessory: go("Open the list", { view: "requests" }, "primary"),
+					} as Block,
+				]
+			: []),
+		...(due > 0
+			? [
+					{
+						type: "section",
+						text: due === 1 ? "It is time to follow up with a prospect." : `It is time to follow up with ${due} prospects.`,
+						accessory: go("Open prospects", { view: "prospects", given: { show: "due" } }, "primary"),
 					} as Block,
 				]
 			: []),

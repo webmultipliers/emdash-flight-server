@@ -41,6 +41,7 @@ import {
 	type Order,
 	type Package,
 	type Placement,
+	type Prospect,
 	type Records,
 	sayLately,
 	type Sponsor,
@@ -75,7 +76,8 @@ import {
 	listing,
 	without,
 } from "./shared.ts";
-import { codeState, codeTable, creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable } from "./tables.ts";
+import { codeState, codeTable, creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable, prospectTable } from "./tables.ts";
+import { pitching } from "./prospects.ts";
 
 /** The most days that are listed openly below their chart. */
 const MOST_DAYS = 7;
@@ -89,6 +91,7 @@ const NEEDS: Partial<Record<Table, Table[]>> = {
 	orders: ["sponsors"],
 	flights: ["orders", "creatives", "placements"],
 	codes: ["sites"],
+	prospects: ["sites"],
 	newsletters: ["sites"],
 	issues: ["newsletters"],
 	mentions: ["orders"],
@@ -123,6 +126,7 @@ export function list(
 		placements: () => placementTable(onPage(all.placements, all.part), all, did, its),
 		packages: () => packageTable(onPage(all.packages, all.part), all, its),
 		codes: () => codeTable(onPage(all.codes, all.part), all, day, its),
+		prospects: () => prospectTable(onPage(all.prospects, all.part), all, day, its),
 		newsletters: () => newsletterTable(onPage(all.newsletters, all.part), all, day, its),
 		issues: () => issueTable(onPage(all.issues, all.part), all, day, "No issues are planned.", its),
 		mentions: () => mentionTable(onPage(all.mentions, all.part), all, day, clicked, its),
@@ -1135,6 +1139,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 		case "packages":
 			return details.proposals ? proposing("packages", id, details.proposals, all, given, server, day) : [];
 		case "codes":
+		case "prospects":
 			return [];
 		case "mentions":
 			return linking(all.mentions.find((one) => one.id === id) as Mention, all, server, details.clicks ?? []);
@@ -1209,6 +1214,7 @@ export function record(
 		placements: () => name.placement(all.placements.find((one) => one.id === id) as Placement),
 		packages: () => all.packages.find((one) => one.id === id)?.name,
 		codes: () => all.codes.find((one) => one.id === id)?.code,
+		prospects: () => all.prospects.find((one) => one.id === id)?.name,
 		orders: () => name.order(order as Order),
 		flights: () =>
 			`${name.sponsor((order as Order).sponsor_id)} in ${name.placement(all.placements.find((one) => one.id === flight?.placement_id) as Placement)}`,
@@ -1286,6 +1292,7 @@ export function record(
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
 		...(creative ? answered(creative, details.said ?? [], all.version, given) : []),
+		...(view === "prospects" ? pitching(all.prospects.find((one) => one.id === id) as Prospect, all, given, day) : []),
 		...(view === "codes" ? coding(all.codes.find((one) => one.id === id) as Discount, all, day, server) : []),
 		...(view === "packages" ? pricing(all.packages.find((one) => one.id === id) as Package, details.lately ?? new Map(), day) : []),
 		...(view === "packages"

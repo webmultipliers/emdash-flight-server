@@ -42,6 +42,7 @@ async function two() {
 	const issue = await put("issues", { newsletter_id: newsletter, day: day(4), name: "SECRET issue", spots: 1 });
 	const mention = await put("mentions", { order_id: order, kind: "issue", issue_id: issue, creative_id: creative });
 	const packaged = await put("packages", { site_id: site, name: "SECRET package", placements: [String(placement)], days: 7, amount: "10", currency: "USD" });
+	const prospect = await put("prospects", { site_id: site, name: "SECRET lead", contact: "SECRET <lead@secret.example>", pitch: "SECRET pitch", next: day(0) });
 	sqlite.exec(`
 		INSERT INTO sponsor_requests (key, site_id, at, package, placements, pages, voice, starts, ends, currency, sponsored, website, email, "desc", ctatext, url, note, status)
 			VALUES ('k', ${site}, 1, 'SECRET', '${placement}', '', 0, '${day(1)}', '${day(7)}', 'USD', 'SECRET asker', '', 'a@secret.example', 'SECRET', 'x', 'https://secret.example/', '', 'new');
@@ -78,6 +79,7 @@ async function two() {
 		issues: issue,
 		mentions: mention,
 		packages: packaged,
+		prospects: prospect,
 	};
 	return { ...records, theirs, ada: as("ada", 50), sam: as("sam", 20), job, put };
 }
@@ -93,6 +95,7 @@ const VIEWS = [
 	"orders",
 	"flights",
 	"creatives",
+	"prospects",
 	"sponsors",
 	"newsletters",
 	"issues",
@@ -185,6 +188,8 @@ test("nobody changes anything of a site they don't work on", async () => {
 			() => sam.submit(`propose:${view}:${theirs[view]}`, { sponsor: "x", starts: day(1), ends: day(9) }),
 		]),
 		["agree", () => sam.submit(`agree:orders:${theirs.orders}`, { publisher: "x", sponsor: "y" })],
+		["touch", () => sam.submit(`touch:prospects:${theirs.prospects}`, { said: "x", next: day(9) })],
+		["enlist", () => sam.press("enlist", theirs.prospects)],
 		["agree-stop", () => sam.press("agree-stop", theirs.orders)],
 		["propose from something else", () => sam.submit("propose:sites:1", { sponsor: "x", starts: day(1), ends: day(9) })],
 		...["new", "off", "drop"].map((verb): [string, () => Promise<Answer>] => [

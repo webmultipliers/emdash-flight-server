@@ -4,11 +4,13 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import { type Deal, deals, type Stage } from "../deals.ts";
 import { MOST as MOST_PROPOSALS, type Proposal } from "../proposals.ts";
-import type { Records } from "../store.ts";
+import { fixedPrice } from "../prospects.ts";
+import type { Prospect, Records } from "../store.ts";
+import { brief } from "../time.ts";
 import { proposalTable } from "./proposals.ts";
-import { extra, heading, money, named, open, opens, stats, table, when } from "./shared.ts";
+import { extra, go, heading, money, named, open, opens, stats, table, when } from "./shared.ts";
 
-const STAGES: Stage[] = ["Asked", "Held", "Booked", "Running", "Ended"];
+const STAGES: Stage[] = ["Prospect", "Asked", "Held", "Booked", "Running", "Ended"];
 /** The most that are over the screen lists. */
 const MOST = 50;
 
@@ -23,7 +25,8 @@ function dealTable(list: Deal[], all: Records, empty: string): Block {
 			{ key: "worth", label: "Price", format: "number" },
 			...extra([{ key: "sponsor", label: "Sponsor" }]),
 		],
-		list.flatMap(({ order, request, stage, waits }) => {
+		list.flatMap(({ order, request, prospect, stage, waits }) => {
+			if (prospect) return [toPitch(prospect, all, stage, waits)];
 			const one = order ?? request;
 			if (!one) return [];
 			return [
@@ -43,14 +46,32 @@ function dealTable(list: Deal[], all: Records, empty: string): Block {
 	);
 }
 
+/** Someone to pitch, as a deal that could be. */
+function toPitch(one: Prospect, all: Records, stage: Stage, waits: string) {
+	const price = fixedPrice(all.packages.find((each) => each.id === one.package_id));
+	return {
+		open: open("prospects", one.id, one.name),
+		sponsor: one.name,
+		stage,
+		waits: waits || (one.next ? `Follow up on ${brief(one.next)}.` : ""),
+		dates: one.starts ? `From ${brief(one.starts)}` : "",
+		worth: price ? money(price) : "",
+		by: { dates: one.starts, worth: price?.amount ?? 0 },
+	};
+}
+
 export function dealing(all: Records, today: string, proposals: Proposal[] = []): Block[] {
 	const list = deals(all, today);
 	const [current, over] = [list.filter((one) => one.open), list.filter((one) => !one.open)];
 	return [
 		{ type: "header", text: "Deals" },
-		{ type: "context", text: "Worked out from your requests and orders, so there is nothing to keep up to date here. What waits for you comes first." },
+		{
+			type: "context",
+			text: "Worked out from your prospects, requests and orders, so there is nothing to keep up to date here. What waits for you comes first.",
+		},
+		{ type: "actions", elements: [go("Add a prospect", { view: "prospects", id: "new" })] },
 		stats(STAGES.map((stage) => ({ label: stage, value: current.filter((one) => one.stage === stage).length }))),
-		dealTable(current, all, "No deals yet. One starts with a request or an order."),
+		dealTable(current, all, "No deals yet. One starts with a prospect, a request or an order."),
 		...(proposals.length > 0
 			? [
 					heading("Proposals"),

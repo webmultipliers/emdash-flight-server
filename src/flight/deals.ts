@@ -1,14 +1,14 @@
 /**
  * Where each deal stands, worked out from requests and orders, so nobody has to
- * keep it up to date. A deal is one order for a sponsor, or a request that isn't
- * an order yet. The site's own (house) orders are no deal. Pure.
+ * keep it up to date. A deal is one order for a sponsor, a request that isn't an
+ * order yet, or someone to pitch. The site's own (house) orders are no deal. Pure.
  */
 
 import { canRenew, endsSoon, lapsed, owing, renewed, renewsUntil } from "./orders.ts";
-import type { Order, Records, SponsorRequest } from "./store.ts";
+import type { Order, Prospect, Records, SponsorRequest } from "./store.ts";
 import { addDays, brief } from "./time.ts";
 
-export type Stage = "Asked" | "Held" | "Booked" | "Running" | "Ended" | "Renewed" | "Lost";
+export type Stage = "Prospect" | "Asked" | "Held" | "Booked" | "Running" | "Ended" | "Renewed" | "Lost";
 
 export interface Deal {
 	stage: Stage;
@@ -18,6 +18,7 @@ export interface Deal {
 	open: boolean;
 	order?: Order;
 	request?: SponsorRequest;
+	prospect?: Prospect;
 }
 
 /** How long a deal that ended, or whose hold did, is still worth a word, in days. */
@@ -71,6 +72,9 @@ function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> 
 	return { stage, waits: "", open: true };
 }
 
+/** Whether someone is to be followed up by a day. */
+export const isDue = (one: Prospect, day: string): boolean => one.next !== "" && one.next <= day;
+
 /** Every deal: the ones that wait for the operator first, then the other open ones, then the ones that are over. */
 export function deals(all: Records, today: string): Deal[] {
 	const rank = (one: Deal) => (one.waits ? 0 : one.open ? 1 : 2);
@@ -86,5 +90,13 @@ export function deals(all: Records, today: string): Deal[] {
 				}),
 			),
 		...all.orders.filter((one) => one.kind !== "house").map((order): Deal => ({ order, ...dealOf(order, all, today) })),
+		...all.prospects.map(
+			(prospect): Deal => ({
+				prospect,
+				stage: "Prospect",
+				waits: isDue(prospect, today) ? `Follow up${prospect.next < today ? `, since ${brief(prospect.next)}` : ""}.` : "",
+				open: true,
+			}),
+		),
 	].sort((a, b) => rank(a) - rank(b));
 }

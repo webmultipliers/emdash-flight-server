@@ -4,13 +4,13 @@
  */
 
 import { type Alert, alerting } from "./alerts.ts";
-import { deals } from "./deals.ts";
+import { deals, isDue } from "./deals.ts";
 import { fromUnits, owing, PAYMENTS } from "./orders.ts";
 import { ready } from "./schema.ts";
 import { LETTERS } from "./sending.ts";
 import { load } from "./load.ts";
 import { type Records, standing } from "./store.ts";
-import { addDays, dayIn, hourIn, span } from "./time.ts";
+import { addDays, brief, dayIn, hourIn, span } from "./time.ts";
 import { toOffer } from "./waiting.ts";
 
 /** When it is sent, where the first site is. */
@@ -45,6 +45,13 @@ export function summary(all: Records, today: string, now: number): Alert | null 
 			}),
 		],
 		["Deals that wait for you", waiting.flatMap(({ order, waits }) => (order ? [`${sponsor(order.sponsor_id)}, order #${order.id}: ${waits}`] : []))],
+		// The ones of this week too, because the next email is a week away.
+		[
+			"People to follow up with",
+			all.prospects.flatMap((one) =>
+				isDue(one, addDays(today, 6)) ? [`${one.name}, ${brief(one.next)}${one.pitch ? `: ${one.pitch.replace(/\s+/g, " ")}` : ""}`] : [],
+			),
+		],
 		[
 			"Emails to sponsors to look at",
 			all.letters.flatMap((one) =>

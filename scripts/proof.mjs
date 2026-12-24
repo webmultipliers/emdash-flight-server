@@ -36,8 +36,14 @@ async function screen(interaction) {
 	assert.notEqual(data.toast?.type, "error", data.toast?.message);
 	return data.blocks;
 }
-// Orders has a table of what is owed before its list.
-const list = (page) => screen({ type: "page_load", page }).then((blocks) => blocks.findLast((block) => block.type === "table").rows);
+// A screen can have other tables before its list.
+// A number in a list has a rate below it.
+const number = (said) => Number(String(said).split("\n")[0].replaceAll(",", ""));
+// A list can be in the first tab of its screen.
+const list = (page) =>
+	screen({ type: "page_load", page }).then(
+		(blocks) => blocks.flatMap((block) => (block.type === "tab" ? block.panels[0].blocks : [block])).findLast((block) => block.type === "table").rows,
+	);
 const submit = (action_id, values) => screen({ type: "form_submit", action_id, values });
 // Each sender has an address of its own, as readers do, so the rate limiter sees many.
 let sender = 0;
@@ -60,10 +66,10 @@ async function pool(jobs, workers, work) {
 }
 
 await submit("save:sites:new", { key: site, name: site, domains: origin, time_zone: "America/New_York" });
-const siteId = (await list("/sites")).find((row) => row.name === site).open.value.id;
+const siteId = (await list("/sites")).find((row) => row.open.label.endsWith(` ${site}`)).open.value.id;
 for (const key of ["exact", "crowded"]) await submit("save:placements:new", { site_id: siteId, key, name: key, selector: "", position: "" });
 const placements = await list("/placements");
-const [exact, crowded] = ["exact", "crowded"].map((key) => placements.find((row) => row.placement === `${site}: ${key}`).open.value.id);
+const [exact, crowded] = ["exact", "crowded"].map((key) => placements.find((row) => row.site === site && row.open.label.endsWith(` ${key}`)).open.value.id);
 const book = (sponsored, where) =>
 	submit("book", {
 		sponsored,
@@ -103,8 +109,8 @@ await pool(SHOWINGS, 50, async (index) => {
 	expected.clicks += click;
 });
 await count("1.1.1.1.1.forged", ["served"]);
-const row = (await list("/orders")).find((one) => one.sponsor === counted);
-const actual = { served: row.served, seen: row.seen, clicks: row.clicks };
+const row = (await list("/orders")).find((one) => one.open.label.includes(` ${counted},`));
+const actual = { served: number(row.served), seen: number(row.seen), clicks: number(row.clicks) };
 console.log("Counts expected", expected, "and counted", actual);
 assert.deepEqual(actual, expected);
 

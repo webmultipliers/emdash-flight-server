@@ -6,6 +6,7 @@ import type { Importing } from "../import.ts";
 import type { Records } from "../store.ts";
 import { AUTOMATIC, momentBefore, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
 import { bringing, waiting } from "./import.ts";
+import { heading } from "./shared.ts";
 
 /** Where the middleware answers. */
 export const EXPORT = "/_emdash/admin/flight-backup.zip";
@@ -75,7 +76,7 @@ function signing(): Block[] {
 		confirm: { title, text, confirm: "Replace it", deny: "Cancel", ...(!keep && { style: "danger" as const }) },
 	});
 	return [
-		{ type: "section", text: "The key behind your counts" },
+		heading("The key behind your counts"),
 		{
 			type: "context",
 			text: "This server signs each ad it sends, so nobody else can add to your counts. The key is only in its database. Replace it if someone else may have seen that.",
@@ -118,7 +119,7 @@ export function backups(all: Records, server: string, ran: Ran[] = [], imports: 
 			title: "Keep the file to yourself",
 			description: "It holds your sponsors’ contact details and the keys of their private links. People’s accounts on this server aren’t in it.",
 		},
-		{ type: "section", text: "Make a server from a backup" },
+		heading("Make a server from a backup"),
 		...(all.version === 0
 			? [
 					{ type: "context", text: "This server has nothing in it yet, so it can become the one in a backup." } as Block,

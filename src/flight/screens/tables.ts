@@ -3,176 +3,203 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, FORMATS } from "../creative.ts";
-import { KINDS, fromUnits, lapsed, owing, PAYMENTS, priceIn, STATUSES } from "../orders.ts";
+import { KINDS, lapsed, owing, PAYMENTS, priceIn, shared, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import { type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Records } from "../store.ts";
-import { money, named, NUMBERS, OPEN, open, pageNames, sells, type Stood, table, total, when, where } from "./shared.ts";
+import { brief } from "../time.ts";
+import {
+	type Column,
+	counts,
+	extra,
+	type Listing,
+	money,
+	named,
+	open,
+	opens,
+	pageNames,
+	progress,
+	RATED,
+	sells,
+	stats,
+	type Stood,
+	table,
+	timing,
+	total,
+	where,
+} from "./shared.ts";
 
-export function flightTable(flights: Stood[], all: Records, empty: string): Block {
+/** One fact in a column, six of them at first, and the others for who chooses them. */
+export function flightTable(flights: Stood[], all: Records, empty: string, day: string, placed = true, list?: Listing): Block {
 	const name = named(all);
+	const its = new Map(all.orders.map((one) => [one.id, one]));
+	const [served, ...rates] = RATED;
 	return table(
 		[
-			OPEN,
-			{ key: "sponsor", label: "Sponsor" },
-			{ key: "placement", label: "Placement" },
-			{ key: "state", label: "Now", format: "badge" },
-			{ key: "tier", label: "Share of voice" },
-			{ key: "where", label: "Pages" },
+			opens("Flight"),
+			{ key: "state", label: "Status", format: "badge" },
+			...(placed ? [{ key: "placement", label: "Placement" }] : []),
 			{ key: "dates", label: "Dates" },
-			...NUMBERS,
-			{ key: "goal", label: "Goal" },
-			{ key: "problems", label: "Problems" },
+			{ key: "progress", label: "Progress", bar: true },
+			{ key: "problems", label: "Problem", long: true },
+			...extra([
+				{ key: "order", label: "Order" },
+				...(placed && all.sites.length > 1 ? [{ key: "site", label: "Site" }] : []),
+				{ key: "where", label: "Pages and limits", long: true },
+				{ key: "tier", label: "Share" },
+				{ key: "left", label: "Days left" },
+				{ key: "goal", label: "Goal", format: "number" },
+				served,
+				...rates,
+			]),
 		],
 		flights.map((one) => {
-			const order = all.orders.find((each) => each.id === one.order_id);
+			const order = its.get(one.order_id);
 			const placement = all.placements.find((each) => each.id === one.placement_id);
+			// It runs on the days it has in common with its order.
+			const days = order ? shared(one, order) : one;
 			return {
 				open: open("flights", one.id, order ? name.sponsor(order.sponsor_id) : ""),
-				sponsor: order ? name.sponsor(order.sponsor_id) : "",
-				placement: placement ? name.placement(placement) : "",
 				state: one.state,
-				tier: sells(one),
-				where: where(one, all),
-				dates: when(one.starts, one.ends),
-				served: one.served,
-				seen: one.seen,
-				clicks: one.clicks,
-				goal: one.goal > 0 ? `${Math.floor((one.served / one.goal) * 100)}% of ${one.goal}` : "",
+				placement: placement?.name ?? "",
+				...timing(days.starts, days.ends, day),
+				progress: progress({ ...days, goal: one.goal, served: one.served }, day),
 				problems: one.problems.join(" "),
+				order: order ? name.order(order) : "",
+				site: all.sites.find((each) => each.id === placement?.site_id)?.name ?? "",
+				where: where(one, all),
+				tier: sells(one),
+				goal: one.goal || "",
+				...counts(one),
 			};
 		}),
 		empty,
+		"flights",
+		list,
 	);
 }
 
-export function orderTable(orders: Order[], all: Records, day: string): Block {
+export function orderTable(orders: Order[], all: Records, day: string, list?: Listing): Block {
 	const name = named(all);
+	const [served, ...more] = RATED;
+	const due: Column[] = [
+		{ key: "owed", label: "Still owed", format: "number" },
+		{ key: "due", label: "Due" },
+	];
+	// What isn't paid is about money first.
+	const owed = list?.show === "owed";
 	return table(
 		[
-			OPEN,
-			{ key: "order", label: "Order" },
-			{ key: "sponsor", label: "Sponsor" },
+			opens("Order"),
 			{ key: "status", label: "Status", format: "badge" },
-			{ key: "kind", label: "Kind" },
-			{ key: "amount", label: "Amount" },
-			{ key: "payment", label: "Payment" },
-			{ key: "dates", label: "Dates" },
-			{ key: "flights", label: "Flights", format: "number" },
-			...NUMBERS,
-			{ key: "cpm", label: "Per 1,000 served" },
+			{ key: "amount", label: "Price", format: "number" },
+			{ key: "payment", label: "Payment", format: "badge" },
+			...(owed ? due : []),
+			{ key: "dates", label: "Dates", ...(owed && { off: true }) },
+			{ ...served, ...(owed && { off: true }) },
+			...extra([
+				{ key: "sponsor", label: "Sponsor" },
+				{ key: "kind", label: "Kind" },
+				{ key: "flights", label: "Flights", format: "number" },
+				{ key: "held", label: "Held until" },
+				{ key: "left", label: "Days left" },
+				...(owed ? [] : due),
+				...more,
+				{ key: "come", label: "Per 1,000 served", format: "number" },
+			]),
 		],
 		orders.map((one) => {
 			const flights = all.flights.filter((flight) => flight.order_id === one.id);
-			const come = rates(one, total(flights), day);
+			const sums = total(flights);
+			const come = rates(one, sums, day);
+			const { state, owed: units } = owing(one, day);
+			const { by, ...days } = timing(one.starts, one.ends, day);
+			const hold = one.status === "draft" && one.held_until !== "";
 			return {
 				open: open("orders", one.id, name.order(one)),
-				order: name.order(one),
+				status: hold ? (lapsed(one, day) ? "Hold ended" : "Held") : (STATUSES[one.status] ?? one.status),
+				amount: one.kind === "paid" ? money(one) : "",
+				payment: one.kind === "paid" && state !== PAYMENTS[""] ? state : "",
+				...days,
 				sponsor: name.sponsor(one.sponsor_id),
-				status: lapsed(one, day)
-					? "Hold ended"
-					: one.status === "draft" && one.held_until
-						? `Held until ${one.held_until}`
-						: (STATUSES[one.status] ?? one.status),
 				kind: KINDS[one.kind] ?? one.kind,
-				amount: money(one),
-				payment: owing(one, day).state === PAYMENTS[""] ? "" : owing(one, day).state,
-				dates: when(one.starts, one.ends),
 				flights: flights.length,
-				...total(flights),
-				cpm: come?.served ? priceIn(come.served, one.currency) : "",
+				held: hold ? brief(one.held_until) : "",
+				owed: units > 0 ? priceIn(units, one.currency) : "",
+				due: one.due ? brief(one.due) : "",
+				...counts(sums),
+				come: come?.served ? priceIn(come.served, one.currency) : "",
+				by: { ...by, amount: one.amount ?? 0, owed: units, due: one.due || "9", held: one.held_until, come: come?.served ?? 0 },
 			};
 		}),
 		"No orders yet.",
+		owed ? "orders-owed" : "orders",
+		list,
 	);
 }
 
-/** The orders that aren't paid yet, the late ones first, and what each currency adds up to. */
-export function owedTable(all: Records, day: string): Block[] {
-	const name = named(all);
-	const owed = all.orders
-		.map((one) => ({ one, ...owing(one, day) }))
-		.filter((each) => each.owed > 0 && each.state !== PAYMENTS[""])
-		.sort((a, b) => Number(b.late) - Number(a.late) || (a.one.due || "9").localeCompare(b.one.due || "9"));
-	if (owed.length === 0) return [];
+/** What the orders that aren't paid add up to, in each currency. */
+export function owedSums(all: Records, day: string): Block {
 	const sums = new Map<string, number>();
-	for (const { one, owed: units } of owed) sums.set(one.currency, (sums.get(one.currency) ?? 0) + units);
-	return [
-		{ type: "section", text: `Owed to you: ${[...sums].map(([currency, units]) => `${fromUnits(units, currency)} ${currency}`).join(", ")}` },
-		table(
-			[
-				OPEN,
-				{ key: "sponsor", label: "Sponsor" },
-				{ key: "state", label: "Payment", format: "badge" },
-				{ key: "owed", label: "Still owed" },
-				{ key: "amount", label: "Of" },
-				{ key: "due", label: "Due" },
-			],
-			owed.map(({ one, owed: units, state }) => ({
-				open: open("orders", one.id, name.order(one)),
-				sponsor: name.sponsor(one.sponsor_id),
-				state,
-				owed: `${fromUnits(units, one.currency)} ${one.currency}`,
-				amount: money(one),
-				due: one.due || "No date",
-			})),
-			"",
-		),
-	];
+	for (const one of all.orders) {
+		const { owed, state } = owing(one, day);
+		if (owed > 0 && state !== PAYMENTS[""]) sums.set(one.currency, (sums.get(one.currency) ?? 0) + owed);
+	}
+	return stats([...sums].map(([currency, units]) => ({ label: `Owed to you, ${currency}`, value: priceIn(units, currency) })));
 }
 
-export function creativeTable(creatives: Creative[], all: Records): Block {
+export function creativeTable(creatives: Creative[], all: Records, list?: Listing): Block {
 	const name = named(all);
+	const [served, ...rates] = RATED;
 	return table(
 		[
-			OPEN,
-			{ key: "creative", label: "Creative" },
+			opens("Creative"),
 			{ key: "format", label: "Kind" },
 			{ key: "sponsor", label: "Sponsor" },
-			{ key: "link", label: "Link" },
 			{ key: "flights", label: "Flights", format: "number" },
-			...NUMBERS,
-			{ key: "problems", label: "Problems" },
+			served,
+			{ key: "problems", label: "Problem", long: true },
+			...extra([{ key: "link", label: "Link", long: true }, ...rates]),
 		],
 		creatives.map((one) => {
 			const flights = all.flights.filter((flight) => flight.creative_id === one.id);
 			return {
 				open: open("creatives", one.id, name.creative(one)),
-				creative: name.creative(one),
 				format: FORMATS[one.format] ?? one.format,
 				sponsor: name.sponsor(one.sponsor_id),
 				link: one.url,
 				flights: flights.length,
-				...total(flights),
+				...counts(total(flights)),
 				problems: creativeProblems(one).join(" "),
 			};
 		}),
 		"No creatives yet.",
+		"creatives",
+		list,
 	);
 }
 
-export function placementTable(placements: Placement[], all: Records, did: Map<number, Lately>): Block {
-	const recent = (one: Lately | undefined) =>
-		one
-			? `Asked for ${[`${one.requests.toLocaleString("en-US")} times`, `${one.served.toLocaleString("en-US")} served`, `${one.seen.toLocaleString("en-US")} seen`].join(", ")}`
-			: "No history yet";
-	const name = named(all);
+export function placementTable(placements: Placement[], all: Records, did: Map<number, Lately>, list?: Listing): Block {
 	return table(
 		[
-			OPEN,
-			{ key: "placement", label: "Placement" },
-			{ key: "key", label: "Key" },
-			{ key: "how", label: "Where it goes" },
+			opens("Placement"),
+			{ key: "state", label: "Status", format: "badge" },
+			...(all.sites.length > 1 ? [{ key: "site", label: "Site" }] : []),
 			{ key: "takes", label: "Takes" },
-			{ key: "state", label: "State", format: "badge" },
-			{ key: "recent", label: `Last ${LATELY} days` },
-			{ key: "flights", label: "Booked now or later", format: "number" },
+			{ key: "requests", label: `Asked for, ${LATELY} days`, format: "number" },
+			{ key: "flights", label: "Booked", format: "number" },
+			...extra([
+				{ key: "served", label: `Served, ${LATELY} days`, format: "number" },
+				{ key: "seen", label: `Seen, ${LATELY} days`, format: "number" },
+				{ key: "how", label: "Where it goes", long: true },
+				{ key: "key", label: "Key" },
+			]),
 		],
 		placements.map((one) => {
 			return {
 				open: open("placements", one.id, one.name),
-				placement: name.placement(one),
+				site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
 				key: one.key,
 				how:
 					one.selector === ""
@@ -190,36 +217,41 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 					)
 					.join(", "),
 				state: one.enabled ? "On" : "Off",
-				recent: recent(did.get(one.id)),
+				requests: did.get(one.id)?.requests ?? "",
+				served: did.get(one.id)?.served ?? "",
+				seen: did.get(one.id)?.seen ?? "",
 				flights: all.flights.filter((flight) => flight.placement_id === one.id).length,
 			};
 		}),
 		"No placements yet.",
+		"placements",
+		list,
 	);
 }
 
-export function packageTable(packages: Package[], all: Records): Block {
+export function packageTable(packages: Package[], all: Records, list?: Listing): Block {
 	return table(
 		[
-			OPEN,
-			{ key: "name", label: "Package" },
-			{ key: "site", label: "Site" },
-			{ key: "state", label: "State", format: "badge" },
+			opens("Package"),
+			{ key: "state", label: "Status", format: "badge" },
+			...(all.sites.length > 1 ? [{ key: "site", label: "Site" }] : []),
+			{ key: "amount", label: "Price", format: "number" },
 			{ key: "days", label: "Days", format: "number" },
-			{ key: "amount", label: "Price" },
-			{ key: "placements", label: "Placements" },
-			{ key: "newsletter", label: "Newsletter" },
-			{ key: "pages", label: "Pages" },
-			{ key: "voice", label: "Share of voice" },
-			{ key: "problems", label: "Problems" },
+			{ key: "placements", label: "Placements", long: true },
+			{ key: "problems", label: "Problem", long: true },
+			...extra([
+				{ key: "newsletter", label: "Newsletter" },
+				{ key: "pages", label: "Pages", long: true },
+				{ key: "voice", label: "Share of voice" },
+			]),
 		],
 		packages.map((one) => ({
 			open: open("packages", one.id, one.name),
-			name: one.name,
 			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
 			state: one.enabled ? "On" : "Off",
 			...(one.placements !== "" && { days: one.days }),
 			amount: money(one) || "On request",
+			by: { amount: one.amount ?? 0 },
 			placements: all.placements
 				.filter((placement) => parts(one.placements).includes(String(placement.id)))
 				.map((placement) => placement.name)
@@ -243,5 +275,7 @@ export function packageTable(packages: Package[], all: Records): Block {
 			problems: packageProblems(one, all.placements, all.newsletters).join(" "),
 		})),
 		"No packages yet.",
+		"packages",
+		list,
 	);
 }

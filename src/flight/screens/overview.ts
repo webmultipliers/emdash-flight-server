@@ -4,15 +4,17 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { leftOut } from "../report.ts";
 import type { Details } from "../screens.ts";
-import { LATELY, type Lately, type Records, RUNNING } from "../store.ts";
+import { LATELY, type Lately, needsAttention, type Records, RUNNING } from "../store.ts";
 import { AUTOMATIC, isNewer, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
 import { arrived, type Guide, guide, guiding } from "./guide.ts";
 import { unread } from "./letters.ts";
-import { clash, go, named, OPEN, open, type Stood, table } from "./shared.ts";
+import { chart, clash, counts, go, heading, named, NUMBERS, open, opens, stats, type Stood, table, timing } from "./shared.ts";
 import { flightTable } from "./tables.ts";
 
 const ENDS_SOON = 14;
+/** The most rows of a list, until all of them are asked for. */
+const MOST = 6;
 /** How long the Overview says that the server was updated, in seconds. */
 const UPDATED = 7 * 86400;
 
@@ -69,34 +71,73 @@ export function overview(
 	did: Map<number, Lately> = new Map(),
 	emails?: Details["emails"],
 ): Block[] {
-	const heading: Block = { type: "header", text: "Overview" };
+	const title: Block = { type: "header", text: "Overview" };
 	const first = guiding(all) ? guide(all, stood, server, seen, given) : arrived(all);
 	// Until something is booked, the rest would only be empty lists.
-	if (all.has.flights === 0 && all.has.requests === 0) return [heading, ...first, ...(all.placements.length > 0 ? [booking(all, today)] : [])];
+	if (all.has.flights === 0 && all.has.requests === 0) return [title, ...first, ...(all.placements.length > 0 ? [booking(all, today)] : [])];
 	const soon = new Date(Date.parse(`${today}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
 	const live = stood.filter((one) => RUNNING.includes(one.state));
-	const attention = stood.filter((one) => one.state === "Not running");
-	const ending = live.filter((one) => one.ends !== "" && one.ends <= soon);
+	const attention = stood.filter(needsAttention);
+	const ending = live.filter((one) => one.ends !== "" && one.ends <= soon).sort((a, b) => a.ends.localeCompare(b.ends));
+	const name = named(all);
+	const sponsor = (one: Stood) => name.sponsor(all.orders.find((order) => order.id === one.order_id)?.sponsor_id ?? 0);
+	const placement = (one: Stood) => {
+		const its = all.placements.find((each) => each.id === one.placement_id);
+		return its ? name.placement(its) : "";
+	};
 	const doubles = stood.flatMap((one) => {
 		const said = clash(one, all, now);
-		const sponsor = named(all).sponsor(all.orders.find((order) => order.id === one.order_id)?.sponsor_id ?? 0);
-		return said
-			? [
-					{
-						open: open("flights", one.id, sponsor),
-						sponsor,
-						said,
-					},
-				]
-			: [];
+		return said ? [{ open: open("flights", one.id, sponsor(one)), said }] : [];
 	});
+	// Each list is cut short, and one of them can be opened on its own.
+	const some = <T>(key: string, name: string, rows: T[], draw: (rows: T[]) => Block): Block[] => {
+		if (given.all !== undefined && given.all !== key) return [];
+		const cut = given.all === undefined && rows.length > MOST;
+		return [heading(name, cut ? go(`All ${rows.length}`, { view: "overview", given: { all: key } }) : undefined), draw(cut ? rows.slice(0, MOST) : rows)];
+	};
+	const lists = [
+		...(attention.length > 0
+			? some("attention", "Needs attention", attention, (rows) =>
+					table(
+						[opens("Flight"), { key: "placement", label: "Placement" }, { key: "problems", label: "Problem", long: true }],
+						rows.map((one) => ({ open: open("flights", one.id, sponsor(one)), placement: placement(one), problems: one.problems.join(" ") })),
+						"",
+					),
+				)
+			: []),
+		...(doubles.length > 0
+			? some("doubles", "Sold more than there is", doubles, (rows) => table([opens("Flight"), { key: "said", label: "What to know", long: true }], rows, ""))
+			: []),
+		...some("live", "Live now", live, (rows) => flightTable(rows, all, "Nothing is live.", today)),
+		...(ending.length > 0
+			? some("ending", `Ends within ${ENDS_SOON} days`, ending, (rows) =>
+					table(
+						[opens("Flight"), { key: "placement", label: "Placement" }, { key: "left", label: "Days left" }, { key: "dates", label: "Dates" }, ...NUMBERS],
+						rows.map((one) => ({
+							open: open("flights", one.id, sponsor(one)),
+							placement: placement(one),
+							...timing(one.starts, one.ends, today),
+							...counts(one),
+						})),
+						"",
+					),
+				)
+			: []),
+	];
+	if (given.all !== undefined) return [title, { type: "actions", elements: [go("Back to the Overview", { view: "overview" })] }, ...lists];
+	const daily = new Map<string, { day: string; served: number; seen: number }>();
+	for (const { days } of did.values())
+		for (const { day, served, seen: looked } of days) {
+			const so = daily.get(day) ?? { day, served: 0, seen: 0 };
+			daily.set(day, { day, served: so.served + served, seen: so.seen + looked });
+		}
 	const sums = { served: 0, seen: 0, clicks: 0 };
 	for (const one of did.values()) for (const name of ["served", "seen", "clicks"] as const) sums[name] += one[name];
 	const over = all.refused.find((one) => one.reason === "ceiling");
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	const mail = unread(all).length;
 	return [
-		heading,
+		title,
 		...first,
 		...(emails?.error
 			? [
@@ -126,17 +167,14 @@ export function overview(
 					} as Block,
 				]
 			: []),
-		{
-			type: "stats",
-			items: [
-				{ label: "Live now", value: live.length },
-				{ label: "Need attention", value: attention.length },
-				{ label: `End within ${ENDS_SOON} days`, value: ending.length },
-				{ label: `Served, last ${LATELY} days`, value: sums.served },
-				{ label: "Seen", value: sums.seen },
-				{ label: "Clicks", value: sums.clicks },
-			],
-		},
+		stats([
+			{ label: "Live now", value: live.length },
+			{ label: "Need attention", value: attention.length },
+			{ label: `End within ${ENDS_SOON} days`, value: ending.length },
+			{ label: `Served, last ${LATELY} days`, value: sums.served },
+			{ label: "Seen", value: sums.seen },
+			{ label: "Clicks", value: sums.clicks },
+		]),
 		...(emails && !emails.on
 			? [
 					{
@@ -155,17 +193,9 @@ export function overview(
 					} as Block,
 				]
 			: []),
-		...(attention.length > 0 ? [{ type: "section", text: "Needs attention" } as Block, flightTable(attention, all, "")] : []),
-		...(doubles.length > 0
-			? [
-					{ type: "section", text: "Sold more than there is" } as Block,
-					table([OPEN, { key: "sponsor", label: "Sponsor" }, { key: "said", label: "What to know" }], doubles, ""),
-				]
-			: []),
-		{ type: "section", text: "Live now" },
-		flightTable(live, all, "Nothing is live."),
-		...(ending.length > 0 ? [{ type: "section", text: `Ends within ${ENDS_SOON} days` } as Block, flightTable(ending, all, "")] : []),
+		...chart([...daily.values()]),
 		booking(all, today),
+		...lists,
 		...(all.refused.length > 0 ? [{ type: "context", text: leftOut(all.refused) } as Block] : []),
 	];
 }

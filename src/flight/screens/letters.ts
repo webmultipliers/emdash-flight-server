@@ -6,17 +6,17 @@ import { onPage } from "../load.ts";
 import { type Letter, LETTERS } from "../sending.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records } from "../store.ts";
-import { go, OPEN, open, table, finding, paging } from "./shared.ts";
+import { go, type Listing, listing, open, opens, table } from "./shared.ts";
 
 const STATES: Record<Letter["status"], string> = { draft: "Waits for you", waiting: "In line", sent: "Sent", failed: "Not sent", skipped: "Left out" };
 
 /** The emails that need the operator. */
 export const unread = (all: Records): Letter[] => all.letters.filter((one) => one.status === "draft" || one.status === "failed");
 
-export function letterTable(list: Letter[]): Block {
+export function letterTable(list: Letter[], its?: Listing): Block {
 	return table(
 		[
-			OPEN,
+			opens("Email"),
 			{ key: "status", label: "Status", format: "badge" },
 			{ key: "kind", label: "About" },
 			{ key: "address", label: "To" },
@@ -30,6 +30,8 @@ export function letterTable(list: Letter[]): Block {
 			at: new Date((one.sent || one.at) * 1000).toISOString(),
 		})),
 		"No emails yet.",
+		"letters",
+		its,
 	);
 }
 
@@ -60,9 +62,7 @@ export function letters(id: Place["id"], all: Records, { emails }: Details, give
 						} as Block,
 					]
 				: []),
-			...finding(all),
-			letterTable(onPage(all.letters, all.part)),
-			...paging(all),
+			letterTable(onPage(all.letters, all.part), listing(all)),
 		];
 	}
 	const order = all.orders.find((each) => each.id === one.order_id);

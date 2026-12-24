@@ -2,6 +2,22 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.29.0
+
+- **The admin stays readable with a lot in it.** It was tried with 42 sponsors, 95 orders and 173 flights. The Overview was 20 screens long then. Now each of its lists shows the first six, with a button for all of them.
+- **Every list is a real table now**, the way other ad servers have them. Click a column's head to sort by it. Search as you type, and choose a website. **Columns** shows the ones you want, and your browser remembers them.
+- **Flights and Orders have views**, with how many are in each: flights that need attention, are live, coming up, drafts, paused or ended, and orders that are running, coming up, drafts, paused, owed to you or ended. Requests have them too. Going back to a list finds it as you left it.
+- **About six columns show at first, each with one fact.** A flight says its name, status, placement, dates, progress and problem. An order says its name, status, price, payment, dates and what was served. Everything else is under **Columns**.
+- **On a phone it is the same table**: the name stays in sight while you slide the rest sideways.
+- The Overview counts a flight that runs with something wrong, such as one of its ads, as one that needs attention.
+- States have colors: green runs, red needs you, blue waits for its time, gray is off or over. Numbers line up at the right, dates read "Jan 5, 2027", and money has its sign, such as $1,350.50.
+- The first column of a list is the record's name, and it opens the record. It used to say "Open", with the name a second time beside it. A column that is empty in every row is left out.
+- **A chart of what was served and seen each day** is on the Overview, in Reports and on a flight's screen.
+- Reports and Availability have tabs, so what you came for isn't below a long list.
+- Forms use the room there is: two fields side by side on a wide screen. **Save** is the button that stands out. Buttons that stop or delete something are red words now, and deleting still asks first.
+- A site or placement whose name has no letters from A to Z, such as 日本の旅ガイド, can be saved without typing a key. It gets one like `site-2`.
+- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
+
 ## 0.28.0
 
 - **The admin's menu is in order.** Its 19 pages are in four folders now: **Sales** (requests, deals, sponsors, packages, emails), **Delivery** (orders, flights, creatives, testing a request), **Inventory** (sites, placements, newsletters, availability) and **Server** (people, connections, Claude, backup). Overview and Reports are on their own. The folder you work in is open.

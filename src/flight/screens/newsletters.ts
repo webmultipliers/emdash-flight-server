@@ -8,20 +8,19 @@ import { type Clicked, type ClickDay, CLICKS_NOTE, goAddress } from "../clicks.t
 import { lapsed, STATUSES } from "../orders.ts";
 import { creativeProblems } from "../creative.ts";
 import { type Issue, type Mention, mentionLink, type Newsletter, placeOf, type Records } from "../store.ts";
-import { addDays } from "../time.ts";
-import { go, named, OPEN, open, options, table } from "./shared.ts";
+import { addDays, brief } from "../time.ts";
+import { extra, go, heading, type Listing, named, open, opens, options, stats, table } from "./shared.ts";
 
 /** An issue's sponsors, who take a spot or gave it up. */
 const inIssue = (issue: number, all: Records): Mention[] => all.mentions.filter((one) => one.issue_id === issue);
 
-export function newsletterTable(newsletters: Newsletter[], all: Records, day: string): Block {
+export function newsletterTable(newsletters: Newsletter[], all: Records, day: string, list?: Listing): Block {
 	const some = takers(all);
 	return table(
 		[
-			OPEN,
-			{ key: "name", label: "Newsletter" },
+			opens("Newsletter"),
 			{ key: "site", label: "Site" },
-			{ key: "state", label: "State", format: "badge" },
+			{ key: "state", label: "Status", format: "badge" },
 			{ key: "next", label: "Next issue" },
 			{ key: "planned", label: "Issues planned", format: "number" },
 			{ key: "free", label: "Spots open in them", format: "number" },
@@ -30,38 +29,39 @@ export function newsletterTable(newsletters: Newsletter[], all: Records, day: st
 			const ahead = all.issues.filter((issue) => issue.newsletter_id === one.id && issue.day >= day);
 			return {
 				open: open("newsletters", one.id, one.name),
-				name: one.name,
 				site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
 				state: one.enabled ? "On" : "Off",
-				next: ahead.at(-1)?.day ?? "None planned",
+				by: { next: ahead.at(-1)?.day ?? "9" },
+				next: ahead.length > 0 ? brief(ahead[ahead.length - 1].day) : "None planned",
 				planned: ahead.length,
 				free: ahead.reduce((sum, issue) => sum + filled(issue, some, day).open, 0),
 			};
 		}),
 		"No newsletters yet.",
+		"newsletters",
+		list,
 	);
 }
 
-export function issueTable(issues: Issue[], all: Records, day: string, empty: string): Block {
+export function issueTable(issues: Issue[], all: Records, day: string, empty: string, list?: Listing): Block {
 	const name = named(all);
 	const some = takers(all);
 	return table(
 		[
-			OPEN,
-			{ key: "issue", label: "Issue" },
+			opens("Issue"),
 			{ key: "spots", label: "Spots", format: "number" },
 			{ key: "sold", label: "Sold", format: "number" },
 			{ key: "held", label: "On hold", format: "number" },
 			{ key: "free", label: "Open", format: "number" },
-			{ key: "who", label: "Sponsors" },
-			{ key: "problems", label: "Problems" },
+			{ key: "who", label: "Sponsors", long: true },
+			{ key: "problems", label: "Problem", long: true },
 		],
 		issues.map((one) => {
 			const { sold, held, open: free } = filled(one, some, day);
 			const orders = inIssue(one.id, all).flatMap((mention) => all.orders.find((order) => order.id === mention.order_id) ?? []);
 			return {
-				open: open("issues", one.id, one.day),
-				issue: name.issue(one),
+				open: open("issues", one.id, name.issue(one)),
+				by: { open: one.day },
 				spots: one.spots,
 				sold,
 				held,
@@ -73,6 +73,8 @@ export function issueTable(issues: Issue[], all: Records, day: string, empty: st
 			};
 		}),
 		empty,
+		"issues",
+		list,
 	);
 }
 
@@ -80,31 +82,28 @@ export function issueTable(issues: Issue[], all: Records, day: string, empty: st
 export function issueTables(issues: Issue[], all: Records, day: string): Block[] {
 	const ahead = issues.filter((one) => one.day >= day).reverse();
 	const sent = issues.filter((one) => one.day < day);
-	return [
-		issueTable(ahead, all, day, "No issues are planned."),
-		...(sent.length > 0 ? [{ type: "section", text: "Before today" } as Block, issueTable(sent, all, day, "")] : []),
-	];
+	return [issueTable(ahead, all, day, "No issues are planned."), ...(sent.length > 0 ? [heading("Before today"), issueTable(sent, all, day, "")] : [])];
 }
 
-export function mentionTable(mentions: Mention[], all: Records, day: string, clicked: Map<number, Clicked> = new Map()): Block {
+export function mentionTable(mentions: Mention[], all: Records, day: string, clicked: Map<number, Clicked> = new Map(), list?: Listing): Block {
 	const name = named(all);
 	return table(
 		[
-			OPEN,
-			{ key: "sponsor", label: "Sponsor" },
+			opens("Sponsor"),
 			{ key: "where", label: "Where" },
-			{ key: "order", label: "Order" },
 			{ key: "status", label: "Order’s status", format: "badge" },
 			{ key: "ad", label: "Ad" },
 			{ key: "clicks", label: "Clicks (estimate)", format: "number" },
-			{ key: "automatic", label: "Look automatic", format: "number" },
+			...extra([
+				{ key: "order", label: "Order" },
+				{ key: "automatic", label: "Look automatic", format: "number" },
+			]),
 		],
 		mentions.map((one) => {
 			const order = all.orders.find((each) => each.id === one.order_id);
 			const creative = all.creatives.find((each) => each.id === one.creative_id);
 			return {
 				open: open("mentions", one.id, order ? name.sponsor(order.sponsor_id) : ""),
-				sponsor: order ? name.sponsor(order.sponsor_id) : "",
 				where: name.mention(one),
 				order: order ? name.order(order) : "",
 				status: order ? (lapsed(order, day) ? "Hold ended" : (STATUSES[order.status] ?? order.status)) : "",
@@ -113,6 +112,8 @@ export function mentionTable(mentions: Mention[], all: Records, day: string, cli
 			};
 		}),
 		"No mentions yet.",
+		"mentions",
+		list,
 	);
 }
 
@@ -144,11 +145,7 @@ export function planning(newsletter: Newsletter, all: Records, day: string): Blo
 				{ type: "context", text: "A day that has an issue already keeps it. You can change or delete each one on its own screen." },
 			],
 		},
-		{
-			type: "section",
-			text: "Issues",
-			accessory: go("Add one issue", { view: "issues", id: "new", given: { newsletter_id: String(newsletter.id), spots: String(newsletter.spots) } }),
-		},
+		heading("Issues", go("Add one issue", { view: "issues", id: "new", given: { newsletter_id: String(newsletter.id), spots: String(newsletter.spots) } })),
 		...issueTables(its, all, day),
 	];
 }
@@ -156,11 +153,10 @@ export function planning(newsletter: Newsletter, all: Records, day: string): Blo
 /** The sponsors in an issue. */
 export function inside(issue: Issue, all: Records, day: string, clicked?: Map<number, Clicked>): Block[] {
 	return [
-		{
-			type: "section",
-			text: "Sponsors in it",
-			...(all.has.orders > 0 && { accessory: go("Add a sponsor to it", { view: "mentions", id: "new", given: { issue_id: String(issue.id) } }) }),
-		},
+		heading(
+			"Sponsors in it",
+			all.has.orders > 0 ? go("Add a sponsor to it", { view: "mentions", id: "new", given: { issue_id: String(issue.id) } }) : undefined,
+		),
 		mentionTable(inIssue(issue.id, all), all, day, clicked),
 		{ type: "context", text: "Open one to copy its ad into your newsletter." },
 	];
@@ -205,21 +201,18 @@ export function linking(mention: Mention, all: Records, server: string, days: Cl
 		},
 		code(goAddress(server, mention.key)),
 		...paste,
-		{
-			type: "stats",
-			items: [
-				{ label: "Clicks (estimate)", value: sum("clicks") },
-				{ label: "Look automatic", value: sum("automatic") },
-				{ label: "Repeats, counted once", value: days.reduce((so, one) => so + one.repeats, 0) },
-			],
-		},
+		stats([
+			{ label: "Clicks (estimate)", value: sum("clicks") },
+			{ label: "Look automatic", value: sum("automatic") },
+			{ label: "Repeats, counted once", value: days.reduce((so, one) => so + one.repeats, 0) },
+		]),
 		table(
 			[
 				{ key: "day", label: "Day" },
 				{ key: "clicks", label: "Clicks (estimate)", format: "number" },
 				{ key: "automatic", label: "Look automatic", format: "number" },
 			],
-			days.map(({ day, clicks, automatic }) => ({ day, clicks, automatic })),
+			days.map(({ day, clicks, automatic }) => ({ day: brief(day), by: { day }, clicks, automatic })),
 			"No clicks yet. They show here about twenty minutes after they happen, from the day before it is out.",
 		),
 		{ type: "context", text: CLICKS_NOTE },

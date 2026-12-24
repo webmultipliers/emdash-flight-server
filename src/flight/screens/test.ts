@@ -7,7 +7,7 @@ import type { Tested } from "../inspect.ts";
 import { DEVICES, parts } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Records } from "../store.ts";
-import { go, named, OPEN, open, options, sells, type Stood, table } from "./shared.ts";
+import { go, named, open, opens, options, sells, type Stood, table } from "./shared.ts";
 
 /** Why a flight didn't win a request. */
 const WHY: Record<Reason, string> = {
@@ -103,9 +103,8 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 		},
 		table(
 			[
-				OPEN,
+				opens("Flight"),
 				{ key: "result", label: "Result", format: "badge" },
-				{ key: "sponsor", label: "Sponsor" },
 				{ key: "creative", label: "Creative" },
 				{ key: "tier", label: "Share of voice" },
 				{ key: "why", label: "Why" },
@@ -120,7 +119,6 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 				return {
 					open: open("flights", id, order ? name.sponsor(order.sponsor_id) : ""),
 					result: chance > 0 ? (chance === 1 ? "Shows" : `Shows ${percent(chance, 1)} of the time`) : "Out",
-					sponsor: order ? name.sponsor(order.sponsor_id) : "",
 					creative:
 						ads.length > 1 ? ads.map((one) => `${said(one.creative)} (${percent(one.part, 1)})`).join(", ") : said(ads[0]?.creative ?? flight.creative_id),
 					tier: sells(flight),

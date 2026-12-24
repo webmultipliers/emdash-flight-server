@@ -67,16 +67,51 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 		assert.ok(rows.length <= PAGE && RECORDS.every((one) => one === view || (others as unknown as Records)[one].length <= PAGE), view);
 		const found = await load(db, wantOf({ view, given: { search: `#${old}` } }, REAL));
 		assert.ok(found.part?.ids.includes(old), view);
-		assert.match(await visit(view), /Page 1 of 200, 10,000 in all/, view);
-		assert.doesNotMatch(await visit(view, old), /Page 1 of|Overview/, view);
+		assert.match(await visit(view), /"page":1,"total":10000,/, view);
+		assert.doesNotMatch(await visit(view, old), /"total":10000|Overview/, view);
+		// Every order and view of a list can be read, and the most come first where that is asked for.
+		for (const sort of [...(part?.sorts ?? [])].flatMap((one) => [one, `-${one}`])) {
+			const began = performance.now();
+			const its = await load(db, wantOf({ view, given: { sort } }, REAL));
+			assert.deepEqual([its.part?.sort, its.part?.ids.length], [sort, PAGE], `${view} by ${sort}`);
+			assert.ok(performance.now() - began < 1500, `${view} by ${sort} took ${performance.now() - began} ms`);
+		}
+		for (const [show, many] of Object.entries(part?.shows ?? {}))
+			if (show !== "all") assert.equal((await load(db, wantOf({ view, given: { show } }, REAL))).part?.total, many, `${view}: ${show}`);
 		const one = await load(db, wantOf({ view, id: old }, REAL));
 		assert.ok(
 			RECORDS.every((each) => one[each].length < 1000),
 			`${view}: ${RECORDS.map((each) => `${each} ${one[each].length}`)}`,
 		);
 	}
-	assert.match(await visit("sponsors", undefined, { search: "sponsor 06000" }), /Open #6000 /);
-	assert.match(await visit("orders", undefined, { page: "200" }), /Open #1 .*Previous page/);
+	assert.match(await visit("sponsors", undefined, { search: "sponsor 06000" }), /"#6000 /);
+	assert.match(await visit("orders", undefined, { page: "200" }), /"#1 .*"page":200/);
+	const flights = async (given: object) => {
+		const { list, rows } = (
+			JSON.parse(await visit("flights", undefined, given)) as { list?: { total: number; shows: { key: string; many: number }[] }; rows: object[] }[]
+		).find((one) => one.list) as { list: { total: number; shows: { key: string; many: number }[] }; rows: { state: string }[] };
+		return {
+			total: list.total,
+			shows: Object.fromEntries(list.shows.map((one) => [one.key || "all", one.many])),
+			states: [...new Set(rows.map((one) => one.state))],
+		};
+	};
+	const live = await flights({ show: "live" });
+	assert.deepEqual([live.total, live.states, live.shows.live, live.shows.ended, live.shows.all], [LIVE, ["Live"], LIVE, MANY - LIVE, MANY]);
+	assert.deepEqual((await flights({ show: "ended", site: "1" })).states, ["Ended"]);
+	assert.equal((await flights({ show: "live", site: "9" })).total, 0);
+	assert.equal((await flights({ show: "nonsense", sort: "id; DROP TABLE flights" })).total, MANY);
+	// The Overview's lists are short, and say how many there are.
+	const lists = (JSON.parse(await visit("overview")) as { type: string; rows?: object[] }[]).filter((one) => one.type === "table");
+	assert.ok(lists.length > 0 && lists.every((one) => (one.rows ?? []).length <= 6));
+	const seen = await visit("overview");
+	assert.match(seen, /"All \d+"/);
+	const { live: running, attention } = live.shows;
+	assert.deepEqual(
+		["Live now", "Need attention"].map((label) => Number(seen.match(new RegExp(`"${label}","value":"?(\\d+)`))?.[1])),
+		[running, attention],
+		"the Overview counts what the views of Flights hold",
+	);
 	for (const view of ["overview", "deals", "availability", "test", "reports"]) {
 		const began = performance.now();
 		const drawn = await visit(view);

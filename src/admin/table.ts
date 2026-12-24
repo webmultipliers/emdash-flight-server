@@ -1,0 +1,88 @@
+/** What the admin's table works out: which columns show, in what order rows are, and the color of a state. Pure. */
+
+import type { Column, Listing, Sorted } from "../flight/screens/shared.ts";
+
+export type Row = Record<string, unknown> & { by?: Sorted };
+/** The columns someone turned on or off themselves. The others follow what the list shows at first. */
+export type Chosen = Record<string, boolean>;
+
+/** The columns that show. The first one names the record, so it always does. */
+export const shownOf = (columns: Column[], chosen: Chosen): Column[] => columns.filter((one, at) => at === 0 || (chosen[one.key] ?? !one.off));
+
+/** What a stored choice says, or nothing where it can't be read. */
+export function readChosen(stored: string | null): Chosen {
+	try {
+		const said: unknown = JSON.parse(stored ?? "{}");
+		if (typeof said !== "object" || said === null) return {};
+		return Object.fromEntries(Object.entries(said).filter((one): one is [string, boolean] => typeof one[1] === "boolean"));
+	} catch {
+		return {};
+	}
+}
+
+/** What a cell says, in words. */
+export function wordsOf(value: unknown): string {
+	if (typeof value === "number") return value.toLocaleString("en-US");
+	if (typeof value === "object" && value !== null && "label" in value) return String(value.label);
+	return value === undefined || value === null ? "" : String(value);
+}
+
+/** What a cell is sorted by: what its row says, its number, or its words without the record's number. */
+function sortedBy(row: Row, key: string): string | number {
+	const said = row.by?.[key];
+	if (said !== undefined) return said;
+	const value = row[key];
+	if (typeof value === "number") return value;
+	const words = wordsOf(value).replace(/^#\d+ /, "");
+	return /^[\d,.]+%?$/.test(words) ? Number.parseFloat(words.replaceAll(",", "")) : words;
+}
+
+/** Rows by one of their columns, and by the most first where the column has a minus before it. What says nothing comes last. */
+export function sortRows(rows: Row[], sort: string): Row[] {
+	if (sort === "") return rows;
+	const key = sort.replace(/^-/, "");
+	const way = sort.startsWith("-") ? -1 : 1;
+	return [...rows].sort((one, other) => {
+		const [a, b] = [sortedBy(one, key), sortedBy(other, key)];
+		if (a === "" || b === "") return Number(a === "") - Number(b === "");
+		if (typeof a === "number" && typeof b === "number") return (a - b) * way;
+		return String(a).localeCompare(String(b), "en", { numeric: true, sensitivity: "base" }) * way;
+	});
+}
+
+/** What pressing a column's head sorts by: numbers start with the most, words with A, and a third press goes back. */
+export function nextSort(sort: string, { key, format }: Column): string {
+	const [first, second] = format === "number" ? [`-${key}`, key] : [key, `-${key}`];
+	return sort === first ? second : sort === second ? "" : first;
+}
+
+/** Whether a list can be sorted by a column. One that came whole can be, by any. */
+export const canSort = (key: string, list?: Listing): boolean => !list || list.sorts.length === 0 || list.sorts.includes(key);
+
+/** Where a list goes when something about it changes: to its first page, unless that is the change. */
+export function placeOf(list: Listing, change: { page?: number; search?: string; show?: string; sort?: string; site?: number }) {
+	const { search, show, sort, site, page } = { ...list, page: 1, ...change };
+	const given = { search, show, sort, site: site > 0 ? String(site) : "", page: page > 1 ? String(page) : "" };
+	return { view: list.view, given: Object.fromEntries(Object.entries(given).filter(([, value]) => value !== "")) };
+}
+
+/** Named as Kumo names its badges. */
+type Tone = "success" | "error" | "warning" | "info" | "secondary";
+const TONES: Record<Exclude<Tone, "secondary">, string[]> = {
+	success: ["Live", "On", "Running", "Authorized", "Paid", "Booked", "Sent"],
+	error: ["Not running", "Overdue", "Not sent", "Hold ended"],
+	warning: ["Asked", "Waiting", "Waits for you", "Unpaid", "Part paid", "Paused", "Order paused"],
+	info: ["Held", "Draft", "Order draft", "In line", "Scheduled", "Done for today", "Waits for its hours"],
+};
+/** What a state means, by its color too. Its words always say it. */
+export function toneOf(state: string): Tone {
+	if (state.startsWith("Shows")) return "success";
+	for (const [tone, states] of Object.entries(TONES)) if (states.includes(state)) return tone as Tone;
+	return "secondary";
+}
+
+/** The part a cell starts with, for its bar, or null when it has none. */
+export function partOf(words: string): number | null {
+	const said = /^([\d.]+)%/.exec(words);
+	return said ? Math.min(100, Number(said[1])) : null;
+}

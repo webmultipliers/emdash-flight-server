@@ -35,7 +35,7 @@ export interface Someone extends Person {
 const RANK: Job[] = ["read", "sell", "manage"];
 /** The least that each press or form takes. */
 const TAKES: Record<string, Job> = {
-	...{ go: "read", find: "read", report: "read", test: "read" },
+	...{ go: "read", report: "read", test: "read" },
 	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", pause: "sell", resume: "sell", "link-new": "sell", "link-off": "sell" },
 	...{ answer: "sell", letter: "sell", "letter-skip": "sell", ads: "sell", preview: "sell", "preview-off": "sell", change: "sell", "change-use": "sell" },
 	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell" },
@@ -214,7 +214,7 @@ export function fitting(blocks: Block[], person: Person, closed: boolean): Block
 			switch (block.type) {
 				case "form": {
 					const { action_id: action } = block.submit;
-					const looks = ["find", "report", "test"].includes(action.split(":")[0]);
+					const looks = ["report", "test"].includes(action.split(":")[0]);
 					if (looks || (may(person, action) && !closed)) return [block];
 					return /^save:\w+:\d+$/.test(action) ? [said(block)] : [];
 				}

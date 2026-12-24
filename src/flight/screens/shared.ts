@@ -5,15 +5,16 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
 import { countryName } from "../countries.ts";
 import { voiceOf } from "../engine.ts";
-import { PAGE } from "../load.ts";
-import { fromUnits, KINDS } from "../orders.ts";
+import { type Listed, PAGE, type Part } from "../load.ts";
+import { KINDS, priceIn } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
+import { percent } from "../report.ts";
 import type { Place } from "../screens.ts";
 import type { Creative, Flight, Issue, Mention, Order, Placement, Records, Standing } from "../store.ts";
-import { dayIn } from "../time.ts";
+import { brief, dayIn } from "../time.ts";
 
-/** How long a list can be before it needs a search. */
-const SHORT = 10;
+/** The most letters of a record's name in a list. */
+const LONG = 48;
 
 export const go = (label: string, place: Place, style: "primary" | "secondary" = "secondary"): ActionElement => ({
 	type: "button",
@@ -23,7 +24,65 @@ export const go = (label: string, place: Place, style: "primary" | "secondary" =
 	style,
 });
 export const options = (names: Record<string, string>) => Object.entries(names).map(([value, label]) => ({ value, label }));
-export const when = (starts: string, ends: string) => (ends === "" ? `From ${starts}` : `${starts} to ${ends}`);
+/** Some days, as short as they can be said: Nov 29 to Dec 31, 2026. In a narrow column, a day stays on one line. */
+export const when = (starts: string, ends: string): string => {
+	const whole = (day: string, year = true) => brief(day, year).replaceAll(" ", "\u00a0");
+	if (starts === "") return "";
+	if (ends === "") return `From ${whole(starts)}`;
+	return starts === ends ? whole(starts) : `${whole(starts, starts.slice(0, 4) !== ends.slice(0, 4))} to ${whole(ends)}`;
+};
+
+/** The days of a booking in a list, and how long that is from today. The year is left out when it is this one. */
+export function timing(starts: string, ends: string, today: string): { dates: string; left: string; by: Sorted } {
+	const by = { dates: starts, left: ends || "9" };
+	if (starts === "") return { dates: "", left: "", by };
+	const short = (day: string) => brief(day, day.slice(0, 4) !== today.slice(0, 4)).replaceAll(" ", "\u00a0");
+	const away = (day: string) => Math.round((Date.parse(day) - Date.parse(today)) / 86400000);
+	const days = (many: number) => (many === 1 ? "1 day" : `${many.toLocaleString("en-US")} days`);
+	const dates = ends === "" ? `From ${short(starts)}` : starts === ends ? short(starts) : `${short(starts)} to ${short(ends)}`;
+	const left = () => {
+		if (starts > today) return `Starts in ${days(away(starts))}`;
+		if (ends === "") return "No end";
+		return ends < today ? `Ended ${days(-away(ends))} ago` : ends === today ? "Ends today" : `${days(away(ends))} left`;
+	};
+	return { dates, left: left(), by };
+}
+
+/** How far a booking is, as a part of what it was sold: its goal, or its days. */
+export function progress({ starts, ends, goal = 0, served = 0 }: { starts: string; ends: string; goal?: number; served?: number }, today: string): string {
+	if (goal > 0) return `${Math.floor((served / goal) * 100)}% of its goal`;
+	if (starts === "" || starts > today) return "Not started";
+	if (ends === "") return "No end";
+	const day = (value: string) => Date.parse(value) / 86400000;
+	return `${Math.min(100, Math.round(((day(today) - day(starts) + 1) / (day(ends) - day(starts) + 1)) * 100))}% of its days`;
+}
+
+/** The title of a part of a screen, with what can be done there. `Blocks.tsx` draws it as one by its ID. */
+export const heading = (text: string, accessory?: ActionElement): Block => ({
+	type: "section",
+	block_id: `heading-${text}`,
+	text,
+	...(accessory && { accessory }),
+});
+
+/** Numbers side by side, written as people read them. */
+export const stats = (items: { label: string; value: string | number; description?: string }[]): Block => ({
+	type: "stats",
+	items: items.map((one) => ({ ...one, value: typeof one.value === "number" ? one.value.toLocaleString("en-US") : one.value })),
+});
+
+/** What was served and seen on each day, as a chart. One day alone says nothing there. */
+export function chart(days: { day: string; served: number; seen: number }[]): Block[] {
+	if (days.length < 2) return [];
+	const line = (name: string, value: "served" | "seen") => ({
+		name,
+		data: days.map((one): [number, number] => [Date.parse(`${one.day}T00:00:00Z`), one[value]]).sort(([a], [b]) => a - b),
+	});
+	return [
+		{ type: "context", text: "Served and seen on each day. The upper line is served." },
+		{ type: "chart", config: { chart_type: "timeseries", height: 240, gradient: true, series: [line("Served", "served"), line("Seen", "seen")] } },
+	];
+}
 
 export function named(all: Records) {
 	const sponsor = (id: number) => all.sponsors.find((one) => one.id === id)?.name ?? `Sponsor ${id}`;
@@ -31,9 +90,9 @@ export function named(all: Records) {
 	const creative = (one: Creative) => one.name || one.title || one.desc || one.alt || `Creative ${one.id}`;
 	const placement = (one: Placement) => `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
 	const issue = (one: Issue) =>
-		`${all.newsletters.find((each) => each.id === one.newsletter_id)?.name ?? "Newsletter"}, ${one.day}${one.name ? `: ${one.name}` : ""}`;
+		`${all.newsletters.find((each) => each.id === one.newsletter_id)?.name ?? "Newsletter"}, ${brief(one.day)}${one.name ? `: ${one.name}` : ""}`;
 	const mention = (one: Mention) => {
-		if (one.kind !== "issue") return `${one.kind === "post" ? "Post" : "Episode"} ${one.day}: ${one.name}`;
+		if (one.kind !== "issue") return `${one.kind === "post" ? "Post" : "Episode"} ${brief(one.day)}: ${one.name}`;
 		const its = all.issues.find((each) => each.id === one.issue_id);
 		return its ? issue(its) : `Issue ${one.issue_id}`;
 	};
@@ -41,7 +100,7 @@ export function named(all: Records) {
 }
 
 export function money({ amount, currency }: Pick<Order, "amount" | "currency">): string {
-	return amount === null ? "" : `${fromUnits(amount, currency)} ${currency}`;
+	return amount === null ? "" : priceIn(amount, currency);
 }
 
 /** Every page a flight can be for. With more than one site that has some, each says whose it is. */
@@ -75,16 +134,33 @@ export function where(flight: Flight, all: Records): string {
 	return pages + except + devices + countries + (times && `, ${times}`);
 }
 
-export const NUMBERS = [
-	{ key: "served", label: "Served", format: "number" as const },
-	{ key: "seen", label: "Seen", format: "number" as const },
-	{ key: "clicks", label: "Clicks", format: "number" as const },
+export const NUMBERS: Column[] = [
+	{ key: "served", label: "Served", format: "number" },
+	{ key: "seen", label: "Seen", format: "number" },
+	{ key: "clicks", label: "Clicks", format: "number" },
 ];
 
 export function total(flights: Flight[]) {
 	const sum = (name: "served" | "seen" | "clicks") => flights.reduce((so, one) => so + one[name], 0);
 	return { served: sum("served"), seen: sum("seen"), clicks: sum("clicks") };
 }
+
+/** The same with the rates between them. */
+export const RATED: Column[] = [
+	NUMBERS[0],
+	NUMBERS[1],
+	{ key: "seen_rate", label: "Seen rate", format: "number" },
+	NUMBERS[2],
+	{ key: "click_rate", label: "Click rate", format: "number" },
+];
+/** Columns that a list has, and shows only to who asks for them. */
+export const extra = (columns: Column[]): Column[] => columns.map((one) => ({ ...one, off: true }));
+
+/** Those numbers in a row. */
+export const counts = ({ served, seen, clicks }: { served: number; seen: number; clicks: number }) => {
+	const rate = (part: number) => (served > 0 ? percent(part, served) : "");
+	return { served, seen, seen_rate: rate(seen), clicks, click_rate: rate(clicks) };
+};
 
 /** Names in a row: Ada, Bo and Cy. */
 const listed = (names: string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
@@ -156,75 +232,114 @@ export function besideWhole(order: Order, all: Records): Block[] {
 	];
 }
 
-/** A list. Opening a record comes first, so it is in reach on a phone. */
-export function table(
-	columns: { key: string; label: string; format?: "badge" | "number" | "element" | "relative_time" }[],
-	rows: Record<string, unknown>[],
-	empty: string,
-): Block {
-	return { type: "table", page_action_id: "list", empty_text: empty, columns, rows };
+/** What a cell is sorted by, where that isn't what it says. */
+export type Sorted = Record<string, string | number>;
+
+/** A column. The parts EmDash's own table doesn't know are for the admin's (src/admin/Table.tsx). */
+export interface Column {
+	key: string;
+	label: string;
+	format?: "badge" | "number" | "element" | "relative_time";
+	/** Shown only to who chooses it. */
+	off?: true;
+	/** It can be long, so it has more room and is cut after a few lines. */
+	long?: true;
+	/** It starts with a percentage, which is drawn as a bar too. */
+	bar?: true;
 }
-/** A row's button. It names its record, for someone who hears it without the row. */
+
+/** A page of a list: what it is part of, and what there is to choose from. */
+export interface Listing extends Pick<Part, "page" | "total" | "search" | "show" | "sort" | "sorts" | "site"> {
+	view: Place["view"];
+	size: number;
+	/** The views of the list, with how many are in each. */
+	shows: { key: string; label: string; many: number }[];
+	sites: { id: number; name: string }[];
+}
+
+/** A list. Opening a record comes first, so it stays in reach on a phone. With a name, whoever looks can choose its columns. */
+export function table(columns: Column[], rows: Record<string, unknown>[], empty: string, name = "", list?: Listing): Block {
+	const says = ({ key }: Column) => rows.some((row) => row[key] !== undefined && row[key] !== null && row[key] !== "");
+	return {
+		type: "table",
+		page_action_id: "list",
+		...(name && { block_id: name }),
+		empty_text: empty,
+		// A list keeps its columns from page to page. Elsewhere, one that says nothing in any row is left out.
+		columns: rows.length === 0 || list ? columns : columns.filter(says),
+		rows,
+		...(list && { list }),
+	} as Block;
+}
+/** The same table without one of its columns, for a screen that says it already. */
+export const without = (key: string, block: Block): Block =>
+	block.type === "table" ? { ...block, columns: block.columns.filter((one) => one.key !== key) } : block;
+
+/** A row's button, which is the name of its record. */
 export function open(view: Place["view"], id: number, name: string): ActionElement {
 	const letters = [...name.replace(/^#\d+ /, "")];
-	return go(`Open #${id} ${letters.length > 24 ? `${letters.slice(0, 23).join("").trimEnd()}…` : letters.join("")}`.trim(), { view, id });
+	const short =
+		letters.length > LONG
+			? `${letters
+					.slice(0, LONG - 1)
+					.join("")
+					.trimEnd()}…`
+			: letters.join("");
+	return go(`#${id} ${short}`.trim(), { view, id });
 }
-export const OPEN = { key: "open", label: "", format: "element" as const };
+/** The column of those buttons, by what they name. */
+export const opens = (label: string) => ({ key: "open", label, format: "element" as const });
 
-/** The search above a list, and whether it shows the archived ones. A short list needs none. */
-export function finding(all: Records): Block[] {
-	const { part } = all;
-	if (!part) return [];
-	const { table: view, search, archived, total: many, some } = part;
-	const given = { search, archived: archived ? "1" : "" };
-	return [
-		...(many > SHORT || search !== ""
-			? [
-					{
-						type: "form",
-						block_id: `find-${view}-${search}-${given.archived}`,
-						fields: [
-							{ type: "text_input", action_id: "search", label: "Search, by a name or a number", initial_value: search },
-							...(archived || some
-								? [
-										{
-											type: "select",
-											action_id: "archived",
-											label: "Which ones",
-											options: options({ "": "Not archived", 1: "Archived" }),
-											initial_value: given.archived,
-										},
-									]
-								: []),
-						],
-						submit: { label: "Search", action_id: `find:${view}` },
-					} as Block,
-				]
-			: archived || some
-				? [
-						{
-							type: "actions",
-							elements: [go(archived ? "Back to the others" : "Show the archived ones", { view, given: { archived: archived ? "" : "1" } })],
-						} as Block,
-					]
-				: []),
-	];
-}
+/** The views a list has, in order. A rare one shows only when something is in it. */
+const VIEWS: Partial<Record<Listed, [key: string, label: string, rare?: true][]>> = {
+	flights: [
+		["attention", "Needs attention"],
+		["live", "Live"],
+		["coming", "Coming up"],
+		["drafts", "Drafts", true],
+		["paused", "Paused"],
+		["ended", "Ended"],
+	],
+	orders: [
+		["live", "Running"],
+		["coming", "Coming up"],
+		["drafts", "Drafts"],
+		["paused", "Paused"],
+		["owed", "Owed to you"],
+		["ended", "Ended"],
+		["archived", "Archived", true],
+	],
+	sponsors: [["archived", "Archived", true]],
+	creatives: [["archived", "Archived", true]],
+	issues: [
+		["coming", "Coming up"],
+		["past", "Before today"],
+	],
+	requests: [
+		["waiting", "Waiting"],
+		["booked", "Booked"],
+		["declined", "Declined"],
+	],
+	letters: [
+		["yours", "Waits for you"],
+		["waiting", "In line"],
+		["sent", "Sent"],
+	],
+};
 
-/** The way to a list's other pages, below it. */
-export function paging(all: Records): Block[] {
+/** The list that was read, as the table that draws it needs it. */
+export function listing(all: Records): Listing | undefined {
 	const { part } = all;
-	if (!part || (part.total <= PAGE && part.page === 1)) return [];
-	const { table: view, search, archived, page, total: many } = part;
-	const to = (at: number): Place => ({ view, given: { search, archived: archived ? "1" : "", page: String(at) } });
-	const last = Math.max(1, Math.ceil(many / PAGE));
-	return [
-		{ type: "context", text: `Page ${page} of ${last}, ${many.toLocaleString("en-US")} in all.` },
-		{
-			type: "actions",
-			elements: [...(page > 1 ? [go("Previous page", to(Math.min(page - 1, last)))] : []), ...(page < last ? [go("Next page", to(page + 1))] : [])],
-		},
-	];
+	if (!part) return undefined;
+	const { table: view, page, total: many, search, show, sort, sorts, site, shows } = part;
+	const others = (VIEWS[view] ?? [])
+		.filter(([key, , rare]) => !rare || shows[key] > 0 || show === key)
+		.map(([key, label]) => ({ key, label, many: shows[key] ?? 0 }));
+	return {
+		...{ view, page, total: many, search, show, sort, sorts, site, size: PAGE },
+		shows: others.length > 0 ? [{ key: "", label: "All", many: shows.all }, ...others] : [],
+		sites: view !== "sites" && all.sites.length > 1 ? all.sites.map(({ id, name }) => ({ id, name })) : [],
+	};
 }
 
 /** What a flight was sold, in a word or two. */

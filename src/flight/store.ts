@@ -403,6 +403,8 @@ export interface Lately {
 	served: number;
 	seen: number;
 	clicks: number;
+	/** Each of those days with anything on it, in no order. */
+	days: { day: string; served: number; seen: number }[];
 }
 
 export const LATELY = 30;
@@ -412,14 +414,26 @@ export async function lately(db: D1Database, today: string, site = 0): Promise<M
 	await ready(db);
 	const { results } = await db
 		.prepare(
-			`SELECT placement_id AS id, MIN(day) AS since, SUM(requests) AS requests, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM (
+			`SELECT placement_id AS id, day, SUM(requests) AS requests, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM (
 				SELECT placement_id, day, requests, 0 AS served, 0 AS seen, 0 AS clicks FROM requests WHERE day > ?1 AND requests > 0
 				UNION ALL SELECT placement_id, day, 0, served, seen, clicks FROM totals WHERE day > ?1 AND served > 0
-			) WHERE ?2 = 0 OR placement_id IN (SELECT id FROM placements WHERE site_id = ?2) GROUP BY placement_id`,
+			) WHERE ?2 = 0 OR placement_id IN (SELECT id FROM placements WHERE site_id = ?2) GROUP BY placement_id, day`,
 		)
 		.bind(addDays(today, -LATELY), site)
-		.all<Lately & { id: number }>();
-	return new Map(results.map(({ id, ...one }) => [id, one]));
+		.all<Omit<Lately, "since" | "days"> & { id: number; day: string }>();
+	const did = new Map<number, Lately>();
+	for (const { id, day, requests, served, seen, clicks } of results) {
+		const one = did.get(id) ?? { since: day, requests: 0, served: 0, seen: 0, clicks: 0, days: [] };
+		did.set(id, {
+			since: day < one.since ? day : one.since,
+			requests: one.requests + requests,
+			served: one.served + served,
+			seen: one.seen + seen,
+			clicks: one.clicks + clicks,
+			days: [...one.days, { day, served, seen }],
+		});
+	}
+	return did;
 }
 
 /** What some placements did lately, added up, in words for whoever buys or prices them. It is history, never a promise. */
@@ -482,15 +496,17 @@ function holdEnd(values: Values): string {
 	return until;
 }
 
-function key(values: Values, what: string): string {
-	// Left empty, it comes from the name: Blog sidebar is blog-sidebar.
+function key(values: Values, what: string, others: { id: number }[]): string {
+	// Left empty, it comes from the name: Blog sidebar is blog-sidebar. A name without such letters, such as 旅行, gives site-3.
 	const value =
 		text(values, "key") ||
 		text(values, "name")
 			.toLowerCase()
 			.replace(/[^a-z0-9]+/g, "-")
 			.replace(/^[^a-z]+|-+$/g, "")
-			.slice(0, 40);
+			.slice(0, 40)
+			.replace(/-+$/, "") ||
+		`${what}-${Math.max(0, ...others.map((one) => one.id)) + 1}`;
 	if (!KEY.test(value)) throw new Problem(`The ${what}’s key must start with a letter and hold only small letters, numbers and dashes.`);
 	return value;
 }
@@ -577,7 +593,7 @@ const on = (values: Values): number => (values.enabled === false ? 0 : 1);
  * is too long, is saved and named as a problem on the screens.
  */
 const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][number] | undefined) => Row } = {
-	sites(values, _all, old) {
+	sites(values, all, old) {
 		const name = text(values, "name");
 		if (name === "") throw new Problem("The site needs a name.");
 		const domains = [
@@ -611,7 +627,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
 		return {
-			key: old?.key ?? key(values, "site"),
+			key: old?.key ?? key(values, "site", all.sites),
 			name,
 			domains: JSON.stringify(domains),
 			pages: JSON.stringify(pages),
@@ -646,7 +662,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (parts(formats).includes("banner") && sizes === "") throw new Problem("Choose at least one size for its banners.");
 		return {
 			site_id: site,
-			key: old?.key ?? key(values, "placement"),
+			key: old?.key ?? key(values, "placement", all.placements),
 			name,
 			selector,
 			position: selector === "" ? "" : position,
@@ -1449,4 +1465,26 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	else if (spent) state = spent === "goal" ? "Goal reached" : "Done for today";
 	else if (!opens(flight, weekHourIn(now, site.time_zone))) state = "Waits for its hours";
 	return { state, problems, some, ends: days.ends, spent };
+}
+
+/** Whether someone has to look at a flight: it should run and doesn't, or it runs with something wrong, such as one of its ads. */
+export const needsAttention = ({ state, problems }: Pick<Standing, "state" | "problems">): boolean =>
+	state === "Not running" || (problems.length > 0 && RUNNING.includes(state));
+
+/** Which of the flights that still matter are in each view of their list, by what they do now. */
+export function viewsOf(all: Records, now: number): Record<string, number[]> {
+	const views: Record<string, number[]> = { attention: [], live: [], coming: [], drafts: [], paused: [], ended: [] };
+	for (const flight of all.flights) {
+		const { state, problems, ends } = standing(flight, all, now);
+		const placement = all.placements.find((one) => one.id === flight.placement_id);
+		const today = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
+		if (ends !== "" && ends < today) continue;
+		if (needsAttention({ state, problems })) views.attention.push(flight.id);
+		if (RUNNING.includes(state)) views.live.push(flight.id);
+		else if (state === "Scheduled") views.coming.push(flight.id);
+		else if (state === "Goal reached") views.ended.push(flight.id);
+		else if (state === "Order draft") views.drafts.push(flight.id);
+		else if (["Paused", "Off", "Site off", "Placement off"].includes(state)) views.paused.push(flight.id);
+	}
+	return views;
 }

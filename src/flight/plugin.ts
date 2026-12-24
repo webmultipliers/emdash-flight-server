@@ -53,6 +53,7 @@ import {
 	archiveOld,
 	isArchivable,
 	setArchived,
+	viewsOf,
 } from "./store.ts";
 import { dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
@@ -126,10 +127,6 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 
 	if (interaction.type === "form_submit") {
 		if (action === "book") return { place: { view: "orders", id: (await book(db, interaction.values, actor, now)).id }, done: "Booked." };
-		if (action.startsWith("find:")) {
-			const list = toPlace({ view: action.slice(5) }).view;
-			return { place: { view: list, given: typedText(interaction.values) } };
-		}
 		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
 		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
 		if (action.startsWith("staff:")) return { place: { view: "staff" }, done: await setJob(db, library, action.slice(6), interaction.values, actor, now) };
@@ -343,6 +340,10 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 		const asked = await db.prepare("SELECT sponsored FROM sponsor_requests WHERE id = ?").bind(id).first<{ sponsored: string }>();
 		const known = asked ? await sameName(db, asked.sponsored) : null;
 		return known === null ? want : { ...want, ids: { ...want.ids, sponsors: [known] } };
+	}
+	if (view === "flights" && id === undefined) {
+		const want = wantOf({ view, given }, now);
+		return { ...want, list: { table: view, ...want.list, among: viewsOf(await load(db, { now, sites, current: true }), now) } };
 	}
 	if (isListed(view)) return wantOf({ view, id, given }, now);
 	const sponsor = (name: string) => [Number(given[name]) || 0];

@@ -37,58 +37,12 @@ import { requests } from "./screens/requests.ts";
 import { go } from "./screens/shared.ts";
 import { type Staff, staff } from "./screens/staff.ts";
 import { testing } from "./screens/test.ts";
-import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing, type Table } from "./store.ts";
+import type { View } from "./places.ts";
+import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing } from "./store.ts";
 import type { Ran } from "./updates.ts";
 import { dayIn } from "./time.ts";
 
-export type View = "backup" | "connections" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | "staff" | Table;
-
-/** A page in the admin's menu, in a folder or on its own. */
-interface MenuPage {
-	view: View;
-	label: string;
-	icon: string;
-	group?: string;
-}
-
-const folder = (group: string, pages: MenuPage[]): MenuPage[] => pages.map((page) => ({ ...page, group }));
-
-/**
- * The pages in the admin's menu, in order. A folder has the icon of its first page. Issues and mentions
- * aren't in it: a newsletter's and an order's screens lead to them.
- */
-export const PAGES: MenuPage[] = [
-	{ view: "overview", label: "Overview", icon: "house" },
-	...folder("Sales", [
-		{ view: "requests", label: "Requests", icon: "handshake" },
-		{ view: "deals", label: "Deals", icon: "list" },
-		{ view: "sponsors", label: "Sponsors", icon: "users" },
-		{ view: "packages", label: "Packages", icon: "tag" },
-		{ view: "letters", label: "Emails", icon: "envelope" },
-	]),
-	...folder("Delivery", [
-		{ view: "orders", label: "Orders", icon: "megaphone" },
-		{ view: "flights", label: "Flights", icon: "paper-plane-tilt" },
-		{ view: "creatives", label: "Creatives", icon: "image" },
-		{ view: "test", label: "Test a request", icon: "search" },
-	]),
-	...folder("Inventory", [
-		{ view: "sites", label: "Sites", icon: "globe" },
-		{ view: "placements", label: "Placements", icon: "grid" },
-		{ view: "newsletters", label: "Newsletters", icon: "newspaper" },
-		{ view: "availability", label: "Availability", icon: "calendar" },
-	]),
-	{ view: "reports", label: "Reports", icon: "chart" },
-	...folder("Server", [
-		{ view: "staff", label: "People", icon: "user-gear" },
-		{ view: "connections", label: "Connections", icon: "link" },
-		{ view: "claude", label: "Claude", icon: "robot" },
-		{ view: "backup", label: "Backup", icon: "download" },
-	]),
-];
-
-/** The same, as EmDash takes them. */
-export const adminPages = () => PAGES.map(({ view, label, icon, group }) => ({ path: `/${view}`, label, icon, ...(group && { group }) }));
+export { adminPages, PAGES, type View } from "./places.ts";
 
 /** What a screen shows: a page, one record on it, or a new one with some fields filled in. */
 export interface Place {

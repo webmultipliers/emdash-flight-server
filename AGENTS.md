@@ -88,7 +88,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/pictures.ts`      | The pictures sponsors send: reading one, keeping it private, and its way to the media library   |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
 | `src/flight/alerts.ts`        | Emails to the administrators: added with what they are about, sent by the trigger                |
-| `src/flight/screens.ts`       | The admin's menu, with its folders (`PAGES`), and which screen a place is. The screens, as Block Kit, are in `src/flight/screens/`, one file each. All pure |
+| `src/flight/screens.ts`       | Which screen a place is, and what the admin's menu calls it. The screens, as Block Kit, are in `src/flight/screens/`, one file each. All pure |
 | `src/flight/plugin.ts`        | What happens when something on a screen is pressed or saved                                     |
 | `src/flight/tools.ts`         | The tools Claude and other MCP clients call, over the same functions as the screens             |
 | `src/flight/library.ts`       | The media library's pictures that ads can use, and which ads use one                             |
@@ -98,6 +98,11 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, sent without its comments and spaces      |
 | `scripts/smaller.mjs`         | Takes those out when the server is built. The tests run what it makes                           |
 | `scripts/menu.mjs`            | Puts Flight's pages first in the admin's menu, by changing EmDash's code as the server is built |
+| `src/flight/places.ts`        | The admin's pages (`PAGES`) and the shape of a place. Pure, because the admin in the browser reads it too |
+| `src/admin/index.tsx`         | Flight's pages in the admin, in React: gets a screen's blocks from the server, sends what is pressed, and remembers how a list was left |
+| `src/admin/Blocks.tsx`        | Draws those blocks. What isn't drawn here is drawn by EmDash's own Block Kit                    |
+| `src/admin/Table.tsx`         | The table of every list, made of Kumo's parts. `table.ts` holds its rules, pure                 |
+| `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
 | `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |
 
 A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
@@ -111,6 +116,10 @@ Rules that break things:
 - A flight's first ad is its `creative_id` and the others are in `more` (`ads.ts`): ask `adsOf()` or `holds()`, never `creative_id` alone. The traffic is split between flights first, then `adOf()` draws one of the winner's ads, so more ads never get a sponsor more.
 - `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
 - A page's place in the menu is its folder in `PAGES`; EmDash takes one level of folders. EmDash has no setting to list a plugin first, so `scripts/menu.mjs` changes its built code. An update of EmDash can undo that: `tests/menu.test.ts` fails first, and a server still builds, with EmDash's own order. `pnpm dev` always shows that order.
+- Flight's screens are React pages (`adminEntry` in `astro.config.mjs`), made of Kumo, the parts EmDash's admin is made of. The server still answers with Block Kit blocks and decides everything: what is shown, sorted and allowed. Kumo's version in `package.json` has to be the one EmDash's admin asks for, or the browser loads two: `tests/look.test.ts` checks it. A state with a new word needs its color in `toneOf()` (`src/admin/table.ts`). Check a screen on a phone's width and in the dark too.
+- Every list is `table()` (`screens/shared.ts`), so all of them work the same way. Its first column is `opens()`, the record's name as its button, which stays in sight as the rest scrolls sideways. A column says one fact. About six show, and the others are `extra()`: whoever wants one ticks it under Columns, which their browser remembers by the list's name and the column's key. A row's `by` holds what a column is sorted by where its words won't do, such as dates and money.
+- A list that can be long is searched, sorted and paged by the database, in `LISTS` (`load.ts`): a sort there needs a column that can be read without reading everything, which `tests/scale.test.ts` times. The views of the flights list are what `standing()` says (`viewsOf()` in `store.ts`), never a rule of their own.
+- The title of a part of a screen is `heading()`, numbers are `stats()`, and days are written with `when()` or `brief()`. A list on the Overview is cut at `MOST`, and a screen with several long lists has tabs.
 - A form that can't be saved stays filled in: `same()` (`plugin.ts`) says where, and a smaller form on a record's screen reads what was typed with `typed()` (`screens/shared.ts`), because the record's own form can have a field of the same name.
 - A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
 - Nothing reads all records. `load()` takes what is wanted (`Want`, `wantOf()` in `load.ts`), and a screen that needs more asks for it there, or it silently misses records. `tests/scale.test.ts` compares screens with ones that read everything, and opens them with 10,000 of each. A list of records is drawn from `onPage()`, never from everything that was read: the others are only there because something names them.

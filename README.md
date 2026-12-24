@@ -2,7 +2,7 @@
 
 An ad server for any website. It keeps sponsors, creatives, orders and flights, decides what fills each sponsored placement one request at a time, and counts what was served, seen and clicked, without cookies.
 
-![The Overview: what is live, what ends soon and what each flight has counted](docs/overview.png)
+![The Overview: what waits for you, what is live and what was counted on each day](docs/overview.png)
 
 It runs in your own Cloudflare account, on Workers with D1. [EmDash](https://github.com/emdash-cms/emdash) provides sign-in and the admin. A new installation is empty: no sites, no sponsors and no sample records.
 

@@ -4,7 +4,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import { type Deal, deals, type Stage } from "../deals.ts";
 import type { Records } from "../store.ts";
-import { money, named, OPEN, open, table, when } from "./shared.ts";
+import { extra, money, named, open, opens, stats, table, when } from "./shared.ts";
 
 const STAGES: Stage[] = ["Asked", "Held", "Booked", "Running", "Ended"];
 /** The most that are over the screen lists. */
@@ -14,12 +14,12 @@ function dealTable(list: Deal[], all: Records, empty: string): Block {
 	const name = named(all);
 	return table(
 		[
-			OPEN,
-			{ key: "sponsor", label: "Sponsor" },
+			opens("Deal"),
 			{ key: "stage", label: "Stage", format: "badge" },
-			{ key: "waits", label: "Waits for you" },
+			{ key: "waits", label: "Waits for you", long: true },
 			{ key: "dates", label: "Dates" },
-			{ key: "worth", label: "Price" },
+			{ key: "worth", label: "Price", format: "number" },
+			...extra([{ key: "sponsor", label: "Sponsor" }]),
 		],
 		list.flatMap(({ order, request, stage, waits }) => {
 			const one = order ?? request;
@@ -32,10 +32,12 @@ function dealTable(list: Deal[], all: Records, empty: string): Block {
 					waits,
 					dates: when(one.starts, one.ends),
 					worth: money(one),
+					by: { dates: one.starts, worth: one.amount ?? 0 },
 				},
 			];
 		}),
 		empty,
+		"deals",
 	);
 }
 
@@ -45,7 +47,7 @@ export function dealing(all: Records, today: string): Block[] {
 	return [
 		{ type: "header", text: "Deals" },
 		{ type: "context", text: "Worked out from your requests and orders, so there is nothing to keep up to date here. What waits for you comes first." },
-		{ type: "stats", items: STAGES.map((stage) => ({ label: stage, value: current.filter((one) => one.stage === stage).length })) },
+		stats(STAGES.map((stage) => ({ label: stage, value: current.filter((one) => one.stage === stage).length }))),
 		dealTable(current, all, "No deals yet. One starts with a request or an order."),
 		...(over.length > 0
 			? [

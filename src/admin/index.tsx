@@ -1,0 +1,103 @@
+/**
+ * Flight's pages in the admin. plugin.ts says what is on each, as blocks, and this shows
+ * them and sends back what is pressed: the way EmDash's own page for a plugin does, which
+ * can't draw a table with columns to choose from, or with a name that stays in place.
+ */
+
+import { Banner, Loader, useKumoToastManager } from "@cloudflare/kumo";
+import type { Block, BlockInteraction, BlockResponse } from "@emdash-cms/blocks";
+import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
+import { useCallback, useEffect, useRef, useState } from "react";
+
+import { PAGES } from "../flight/places.ts";
+import { Blocks } from "./Blocks.tsx";
+import "./admin.css";
+
+interface Place {
+	view?: string;
+	id?: number | "new";
+	given?: Record<string, string>;
+}
+const placeIn = (interaction: BlockInteraction): Place | undefined =>
+	interaction.type === "block_action" && interaction.action_id.startsWith("go:") ? (interaction.value as Place) : undefined;
+
+/** What tells one screen from another: a list keeps its place while it is searched, and nothing stays from another screen. */
+const titleOf = (blocks: Block[]): string => blocks.map((one) => (one.type === "header" ? one.text : "")).find(Boolean) ?? "";
+
+function Screen({ page }: { page: string }) {
+	const [blocks, setBlocks] = useState<Block[] | null>(null);
+	const [pending, setPending] = useState(false);
+	const [error, setError] = useState("");
+	const toasts = useKumoToastManager();
+	const latest = useRef({ toasts, toast: "" });
+	latest.current.toasts = toasts;
+	const top = useRef<HTMLDivElement>(null);
+	/** Which answer is waited for: an older one that comes late is dropped. */
+	const asked = useRef(0);
+	/** How each list was left, so that going back to it from a record finds it that way. */
+	const lists = useRef(new Map<string, Record<string, string>>());
+
+	const quiet = useCallback(() => {
+		if (latest.current.toast) latest.current.toasts.close(latest.current.toast);
+		latest.current.toast = "";
+	}, []);
+
+	const send = useCallback(
+		async (interaction: BlockInteraction) => {
+			const mine = ++asked.current;
+			const place = placeIn(interaction);
+			let body: object = interaction.type === "page_load" ? interaction : { ...interaction, page };
+			if (place?.view && place.id === undefined) {
+				if (place.given) lists.current.set(place.view, place.given);
+				else body = { ...body, value: { ...place, given: lists.current.get(place.view) } };
+			}
+			quiet();
+			setPending(true);
+			try {
+				const response = await apiFetch("/_emdash/api/plugins/flight/admin", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(body),
+				});
+				const answer = await parseApiResponse<BlockResponse>(response, "The server didn’t answer. Try again in a moment.");
+				if (mine !== asked.current) return;
+				setBlocks(answer.blocks);
+				setError("");
+				if (answer.toast) latest.current.toast = latest.current.toasts.add({ title: answer.toast.message, variant: answer.toast.type, timeout: 0 });
+				// Another screen starts at its top. A list that is only sorted or searched stays where it is.
+				if (place && !place.given) top.current?.scrollIntoView({ block: "start" });
+			} catch (problem) {
+				if (mine === asked.current) setError(problem instanceof Error ? problem.message : String(problem));
+			} finally {
+				if (mine === asked.current) setPending(false);
+			}
+		},
+		[page, quiet],
+	);
+
+	useEffect(() => {
+		send({ type: "page_load", page });
+		return () => {
+			asked.current++;
+			quiet();
+		};
+	}, [send, page, quiet]);
+
+	if (blocks === null && !error)
+		return (
+			<div className="flight-loading">
+				<Loader aria-label="Loading" />
+			</div>
+		);
+	return (
+		<div ref={top} className="flight-page" aria-busy={pending || undefined}>
+			{error && <Banner variant="error" title="That didn’t work" description={error} />}
+			{blocks && <Blocks key={titleOf(blocks)} blocks={blocks} send={send} />}
+		</div>
+	);
+}
+
+/** Each page, by its address in the menu. */
+export const pages = Object.fromEntries(PAGES.map(({ view }) => [`/${view}`, () => <Screen page={`/${view}`} />]));
+/** The Overview on EmDash's own dashboard. */
+export const widgets = { overview: () => <Screen page="widget:overview" /> };

@@ -184,9 +184,9 @@ test("each row's button names its record", async () => {
 	await save(db, "creatives", creative, { name: "A very long name for a leaderboard" }, { name: "ada", via: "screen" }, 1);
 	const buttons = async (page: string) =>
 		(await visit(page)).blocks.flatMap((one) => (one as { rows?: { open: { label: string } }[] }).rows ?? []).map((row) => row.open.label);
-	assert.deepEqual(await buttons("/creatives"), ["Open #1 A very long name for a…"]);
-	assert.deepEqual(await buttons("/orders"), ["Open #1 Northwind, Paid"]);
-	assert.deepEqual(await buttons("/flights"), ["Open #1 Northwind"]);
+	assert.deepEqual(await buttons("/creatives"), ["#1 A very long name for a leaderboard"]);
+	assert.deepEqual(await buttons("/orders"), ["#1 Northwind, Paid"]);
+	assert.deepEqual(await buttons("/flights"), ["#1 Northwind"]);
 });
 
 test("a slot to copy keeps its placement's height, and an address ad blockers stop is named", async () => {

@@ -226,6 +226,6 @@ test("what is left to sell is said for today, this month and the next", async ()
 	assert.equal(stock(placement, await everything(db), "2027-01-25").today.free, 40, "the page with the most sold");
 
 	const shown = JSON.stringify(screen({ view: "availability" }, all, { changes: [], days: [], images: [] }, "https://ads.example", NOW));
-	assert.ok(shown.includes("60% from 2027-01-10 to 2027-01-19, 0% from 2027-01-20 to 2027-01-31"), shown);
-	assert.ok(shown.includes("40% from 2027-02-01 to 2027-02-10, 100% from 2027-02-11 to 2027-02-28"));
+	assert.ok(shown.includes("60% Jan 10 to Jan 19; 0% Jan 20 to Jan 31"), shown);
+	assert.ok(shown.includes("40% Feb 1 to Feb 10; 100% Feb 11 to Feb 28"));
 });

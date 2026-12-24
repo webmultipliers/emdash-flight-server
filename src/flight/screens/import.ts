@@ -7,7 +7,7 @@ import { MADE, type Made } from "../imports/plan.ts";
 import type { Remark } from "../imports/source.ts";
 import { KINDS, STATUSES, TIER_NAMES } from "../orders.ts";
 import type { Row } from "../store.ts";
-import { money, when } from "./shared.ts";
+import { heading, money, when } from "./shared.ts";
 
 /** Where the middleware answers. */
 export const IMPORT = "/_emdash/admin/flight-import";
@@ -198,7 +198,7 @@ function finished({ id, origin, done, undone, made }: Finished): Block {
 /** How to bring one, and the ones that came. */
 export function bringing({ finished: done }: Importing, server: string): Block[] {
 	return [
-		{ type: "section", text: "Come from another ad server" },
+		heading("Come from another ad server"),
 		{
 			type: "context",
 			text: "Bring your sponsors, creatives, orders and flights from the FreeWP Flight plugin for WordPress or from Revive Adserver. You see what would come before anything does.",

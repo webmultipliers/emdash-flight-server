@@ -1,0 +1,113 @@
+/** Draws a screen. EmDash's own blocks draw each part, but for tables, titles, buttons and what holds other parts. */
+
+import { Collapsible, Tabs } from "@cloudflare/kumo";
+import { type AccordionBlock, type Block, BlockRenderer, type LinkTarget, renderElement, type TabBlock } from "@emdash-cms/blocks";
+import { useState } from "react";
+
+import { type Send, Table, type TableBlock } from "./Table.tsx";
+import { wordsOf } from "./table.ts";
+
+/** Flight's screens only link to other websites, and to this server by its whole address. */
+const addressOf = (target: LinkTarget): string | null => (target.kind === "external" && /^https?:\/\//.test(target.url) ? target.url : null);
+
+function Panels({ block, send }: { block: TabBlock; send: Send }) {
+	const [at, setAt] = useState("0");
+	const panel = block.panels[Number(at)] ?? block.panels[0];
+	return (
+		<div className="flight-screen">
+			<Tabs
+				variant="underline"
+				className="flight-views"
+				value={at}
+				onValueChange={setAt}
+				tabs={block.panels.map(({ label }, index) => ({ value: String(index), label }))}
+			/>
+			{panel && <Blocks key={at} blocks={panel.blocks} send={send} />}
+		</div>
+	);
+}
+
+function Accordion({ block, send }: { block: AccordionBlock; send: Send }) {
+	const [open, setOpen] = useState(block.default_open ?? false);
+	return (
+		<Collapsible.Root open={open} onOpenChange={setOpen}>
+			<Collapsible.DefaultTrigger>{block.label}</Collapsible.DefaultTrigger>
+			<Collapsible.DefaultPanel>
+				<Blocks blocks={block.blocks} send={send} />
+			</Collapsible.DefaultPanel>
+		</Collapsible.Root>
+	);
+}
+
+function Part({ block, send }: { block: Block; send: Send }) {
+	switch (block.type) {
+		case "table": {
+			const { columns, rows } = block as TableBlock;
+			// What something is, part by part, has no heads.
+			if (columns.every((one) => one.label === ""))
+				return (
+					<dl className="flight-said">
+						{rows.map((row) => {
+							const [what, said] = columns.map((one) => wordsOf(row[one.key]));
+							return (
+								<div key={what}>
+									<dt>{what}</dt>
+									<dd>{said}</dd>
+								</div>
+							);
+						})}
+					</dl>
+				);
+			return <Table block={block as TableBlock} send={send} />;
+		}
+		case "tab":
+			return <Panels block={block} send={send} />;
+		case "accordion":
+			return <Accordion block={block} send={send} />;
+		case "actions":
+			return (
+				<div className="flight-buttons">
+					{block.elements.map((one, at) => (
+						<span key={"action_id" in one ? `${one.action_id}-${at}` : at} data-style={"style" in one ? one.style : undefined}>
+							{renderElement(one, send, undefined, addressOf)}
+						</span>
+					))}
+				</div>
+			);
+		case "section":
+			if (block.block_id?.startsWith("heading-"))
+				return (
+					<div className="flight-heading">
+						<h3>{block.text}</h3>
+						{block.accessory && renderElement(block.accessory, send, undefined, addressOf)}
+					</div>
+				);
+	}
+	return <BlockRenderer blocks={[block]} onAction={send} resolveLinkTarget={addressOf} />;
+}
+
+export function Blocks({ blocks, send }: { blocks: Block[]; send: Send }) {
+	const [title, can] = blocks;
+	const top = title?.type === "header" && can?.type === "actions";
+	return (
+		<div className="flight-screen">
+			{top && (
+				<div className="flight-top" data-block="header">
+					<Part block={title} send={send} />
+					<Part block={can} send={send} />
+				</div>
+			)}
+			{(top ? blocks.slice(2) : blocks).map((block, at) => (
+				<div
+					// A form keeps what was typed for as long as its ID stays the same.
+					key={block.type === "table" ? `table-${at}` : (block.block_id ?? at)}
+					data-block={block.type}
+					data-heading={block.block_id?.startsWith("heading-") || undefined}
+					data-main={(block.type === "form" && !["report", "test"].includes(block.submit.action_id)) || undefined}
+				>
+					<Part block={block} send={send} />
+				</div>
+			))}
+		</div>
+	);
+}

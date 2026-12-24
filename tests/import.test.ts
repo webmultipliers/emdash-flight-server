@@ -67,7 +67,7 @@ test("nothing is imported by reading a file, and it says what would come", async
 	const shown = JSON.stringify(
 		screen({ view: "backup" }, await everything(db), { changes: [], days: [], images: [], imports: await importing(db, NOW) }, "https://ads.example", NOW),
 	);
-	for (const words of ["Nothing is imported yet", "Garden & Home", "Acme & Sons", "Acme spring", "750.50 EUR", "Import this"])
+	for (const words of ["Nothing is imported yet", "Garden & Home", "Acme & Sons", "Acme spring", "€750.50", "Import this"])
 		assert.ok(shown.includes(words), words);
 });
 

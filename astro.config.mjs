@@ -50,6 +50,8 @@ export default defineConfig({
 					// To say on the Requests screen whether emails can be sent.
 					capabilities: ["email:send"],
 					entrypoint: fileURLToPath(new URL("./src/flight/plugin.ts", import.meta.url)),
+					// Draws those screens (src/admin/). Without it, EmDash would, with its own tables.
+					adminEntry: fileURLToPath(new URL("./src/admin/index.tsx", import.meta.url)),
 					adminPages: adminPages(),
 					adminWidgets: [{ id: "overview", title: "Flight", size: "full" }],
 				},

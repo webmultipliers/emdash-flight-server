@@ -468,7 +468,13 @@ test("a record's key comes from its name when none is typed", async () => {
 	const { db, site } = await setUp();
 	const id = await add(db, "placements", { site_id: String(site), name: "2nd Sidebar, Articles!" });
 	assert.equal((await everything(db)).placements.find((one) => one.id === id)?.key, "nd-sidebar-articles");
-	await assert.rejects(add(db, "placements", { site_id: String(site), name: "東京" }), /must start with a letter/);
+	// A name without a letter of the alphabet gets a number, and a key someone typed is still checked.
+	const keyed = async (name: string) => {
+		const one = await add(db, "placements", { site_id: String(site), name });
+		return (await everything(db)).placements.find((each) => each.id === one)?.key;
+	};
+	assert.deepEqual([await keyed("東京"), await keyed("大阪")], ["placement-3", "placement-4"]);
+	await assert.rejects(add(db, "placements", { site_id: String(site), name: "東京", key: "東京" }), /must start with a letter/);
 });
 
 test("a test of a request says why each flight wins or loses, as a real request does", async () => {

@@ -1461,7 +1461,9 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 		...(table === "orders" ? [db.prepare("DELETE FROM agreement_asks WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM proposals WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" || table === "creatives"
-			? [db.prepare(`DELETE FROM ad_answers WHERE ${ONE[table]}_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id)]
+			? ["ad_answers", "ad_notes"].map((its) =>
+					db.prepare(`DELETE FROM ${its} WHERE ${ONE[table]}_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id),
+				)
 			: []),
 	]);
 	if (deleted.meta.changes === 0) {
@@ -1525,6 +1527,11 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 			)
 			.bind(ids),
 		db.prepare("UPDATE ad_answers SET note = '', reply = '' WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?)").bind(id),
+		db
+			.prepare(
+				"DELETE FROM ad_notes WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1) OR creative_id IN (SELECT id FROM creatives WHERE sponsor_id = ?1)",
+			)
+			.bind(id),
 		db
 			.prepare(
 				`UPDATE letters SET address = '', subject = '', text = '', status = CASE status WHEN 'sent' THEN status ELSE 'skipped' END

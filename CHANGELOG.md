@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.56.0
+
+- **Several versions of an ad.** A sponsor can send up to three at once. You see them beside the ad as it is, side by side on your own website, as on a phone and on a computer. Use one, or let several take turns. Nothing goes live by itself, and the sponsor sees which ones you used. [How it works](docs/selling.md#versions-of-an-ad-and-the-talk-about-it).
+- **The talk about an ad stays with the ad.** You and the sponsor write to each other under it, and what was asked, approved, used and changed is in the same place on both sides. It takes the place of the one note that came with a change; earlier notes are still there. Each side is emailed that there is something new, never what it says. **Remove personal details** deletes all of it.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can use several versions and read the talk about an ad.
+- **Going back:** An older version doesn't show what was written under an ad, and uses only one version of a change.
+
 ## 0.55.0
 
 - **Emails go to the right person at the sponsor.** Behind a contact, write in square brackets what they look after: `[billing]`, `[ads]` or `[results]`. Payments and invoices, the ad, and results then go to them. Someone without brackets gets everything. Until you write any, only the first contact is emailed, as before. [How it works](docs/emails.md#send-each-email-to-the-right-person).

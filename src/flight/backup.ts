@@ -37,6 +37,7 @@ export const KEPT: Record<string, string[]> = {
 	books: ["id"],
 	checkouts: ["ref"],
 	ad_answers: ["id"],
+	ad_notes: ["id"],
 	letters: ["id"],
 	order_links: ["order_id", "kind"],
 	bookings: ["name"],
@@ -282,7 +283,7 @@ export async function restore(
 					.prepare("INSERT INTO sqlite_sequence (name, seq) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = ?1)")
 					.bind(table, highest),
 			]),
-		...["order_links", "bookings", "ad_answers", "agreement_asks", "agreements"].map((table) =>
+		...["order_links", "bookings", "ad_answers", "ad_notes", "agreement_asks", "agreements"].map((table) =>
 			db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`),
 		),
 		db.prepare("DELETE FROM proposals WHERE order_id <> 0 AND order_id NOT IN (SELECT id FROM orders)"),

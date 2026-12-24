@@ -10,14 +10,31 @@
 
 import { acceptable, accept, type Ask, hashOf, LONGEST as LONGEST_IN, type Papers, papersOf, standsAt, type Words, writeWords } from "./agreements.ts";
 import { type Held, holding, HOLDS, type Sold, type Span } from "./availability.ts";
-import { type Answer, answerable, answersFor, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
+import {
+	type Answer,
+	answerable,
+	answersFor,
+	answersOn,
+	fieldOf,
+	MOST_VERSIONS,
+	NAMES,
+	readChange,
+	saidOf,
+	say as answerAd,
+	sentTogether,
+	shownAd,
+	type Wanted,
+	type Word,
+	wordsOf,
+} from "./approvals.ts";
+import { story, type Talk, talkOn, theyWrote } from "./talk.ts";
 import { holds } from "./ads.ts";
 import { audit, sayDue, sayGot, saySold, tellReasons, VERDICTS } from "./audit.ts";
 import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { balances, type Credit, creditsOf, sayBalance, usable } from "./credits.ts";
 import { codeOf as htmlOf, frameAddress, hasCode, SANDBOX } from "./html.ts";
-import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
+import { FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { invoicesOf } from "./invoices.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
@@ -91,6 +108,8 @@ const MOST_FORM = 20000;
 const LONGEST_NAME = LONGEST_IN.name;
 /** The same with a picture. It is more than a picture may be, so that most who send a large one are told so with their answers still there. */
 const MOST_UPLOAD = 6_000_000;
+/** How many of the last things about an ad are open. Earlier ones are a press away. */
+const RECENT = 4;
 
 export const esc = (value: string | number): string => String(value).replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`);
 
@@ -1124,11 +1143,13 @@ async function startPaying(
 	}
 }
 
-/** A change to an ad that couldn't be kept, to fill its form in again. */
+/** What someone sent about an ad that couldn't be kept, to fill its form in again. */
 interface Unkept {
 	creative: number;
-	values: Partial<Record<Word, string>>;
-	note: string;
+	/** The change they asked for, version by version. */
+	typed?: Wanted[];
+	/** What they wrote under the ad. */
+	words?: string;
 	problems: string[];
 }
 
@@ -1159,15 +1180,47 @@ async function bookingPage(
 	if (sent?.get("do") === "pay" && booked && order) return startPaying(db, booked, sent, site, url, now, send);
 	const ad = booked?.creatives.find((each) => String(each.id) === sent?.get("ad"));
 	if (!sent || !order || !ad || !answerable(order)) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+	const back = new Response(null, { status: 303, headers: { Location: `${url.pathname}#ad-${ad.id}`, "Cache-Control": "no-store" } });
+	const enough = () => say(429, "Too many answers today", "Your earlier ones were kept. Try again tomorrow.");
+	if (sent.get("do") === "write") {
+		const words = sent.get("words") ?? "";
+		try {
+			return (await theyWrote(db, order, ad, words, url.origin, now)) ? back : enough();
+		} catch (error) {
+			if (!(error instanceof Problem)) throw error;
+			return standingPage(db, booked, one, site, now, url, { creative: ad.id, words, problems: [error.message] });
+		}
+	}
 	if (sent.get("mark") !== (await termsMark(shownAd(ad))))
 		return say(409, "The ad has changed", "It was changed after you opened the page, so nothing was sent. Go back and reload the page to see it as it is now.");
 	const change = sent.get("do") === "change" ? readChange(sent, ad) : null;
 	if (change && change.problems.length > 0) return standingPage(db, booked, one, site, now, url, { creative: ad.id, ...change });
 	// Pressed twice, it is kept once.
-	const again = !change && saidOf(ad, await answersOf(db, order.id)).good !== undefined;
-	if (!again && !(await answerAd(db, order, ad, change, url.origin, now)))
-		return say(429, "Too many answers today", "Your earlier ones were kept. Try again tomorrow.");
-	return new Response(null, { status: 303, headers: { Location: `${url.pathname}#ad-${ad.id}`, "Cache-Control": "no-store" } });
+	const again =
+		!change &&
+		saidOf(
+			ad,
+			(await answersOn(db, ad.id)).filter((each) => each.order_id === order.id),
+		).good !== undefined;
+	return again || (await answerAd(db, order, ad, change?.versions ?? [], url.origin, now)) ? back : enough();
+}
+
+/** What a sponsor and the website wrote to each other about an ad, and what became of each change, and a box to write more. */
+function talkBox(ad: Creative, answers: Answer[], talk: Talk, name: string, path: string, unkept?: Unkept): string {
+	const lines = story(ad, answers, talk).map(
+		(one) =>
+			`<li><p class="hint">${one.side === "sponsor" ? "You" : esc(name)}, ${esc(date(new Date(one.at * 1000).toISOString().slice(0, 10)))}</p>${one.what ? `<p><strong>${esc(one.what)}</strong></p>` : ""}${paragraphs(one.words)}</li>`,
+	);
+	const written = unkept?.words !== undefined;
+	const old = lines.length - RECENT;
+	return `<div class="talk"><h3>About this ad</h3>
+		${old > 0 ? `<details><summary>${old === 1 ? "One earlier entry" : `${old} earlier entries`}</summary><ol>${lines.slice(0, old).join("")}</ol></details>` : ""}
+		${lines.length > 0 ? `<ol>${lines.slice(-RECENT).join("")}</ol>` : ""}
+		${written ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
+		<form method="post" action="${esc(path)}"><input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="do" value="write">
+			<div class="field"><label for="words-${ad.id}">Write to ${esc(name)} about this ad</label><textarea id="words-${ad.id}" name="words" rows="3" maxlength="${LONGEST.note}">${esc(unkept?.words ?? "")}</textarea></div>
+			<button class="quiet">Send</button>
+		</form></div>`;
 }
 
 /** One of the sponsor's ads, what they said about it, and the ways to say more. */
@@ -1180,9 +1233,10 @@ async function answering(
 	path: string,
 	now: number,
 	sizes: string[],
+	talk: Talk,
 	unkept?: Unkept,
 ): Promise<string> {
-	const { good, change, dropped } = saidOf(ad, answers);
+	const { good, change, versions, dropped } = saidOf(ad, answers);
 	const mark = await termsMark(shownAd(ad));
 	const hidden = `<input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="mark" value="${mark}">`;
 	const id = (field: string) => `${field}-${ad.id}`;
@@ -1192,18 +1246,32 @@ async function answering(
 			: "";
 	const refused = dropped ? `<p class="box"><strong>${esc(name)} didn’t use your change.</strong>${dropped.reply ? ` ${esc(dropped.reply)}` : ""}</p>` : "";
 	const stands = change
-		? `<p class="box"><strong>Your change was sent.</strong> The ad stays as it is until ${esc(name)} answers.</p>`
+		? `<p class="box"><strong>${versions.length > 1 ? `Your ${versions.length} versions were sent.` : "Your change was sent."}</strong> The ad stays as it is until ${esc(name)} answers.</p>`
 		: good
-			? `<p class="box"><strong>${good.status === "used" ? "This is the ad as you wrote it" : "You approved this ad"}</strong>, on ${esc(date(new Date(good.at * 1000).toISOString().slice(0, 10)))}.</p>`
+			? `<p class="box"><strong>${good.status === "used" ? `This is the ad as you wrote it${good.version > 1 || answers.some((one) => one !== good && sentTogether(one, good)) ? ` in version ${good.version}` : ""}` : "You approved this ad"}</strong>, on ${esc(date(new Date(good.at * 1000).toISOString().slice(0, 10)))}.</p>`
 			: `
 				<form method="post" action="${esc(path)}">${hidden}<input type="hidden" name="do" value="approve"><button>Approve this ad</button></form>`;
-	const wanted = unkept?.values ?? (change ? (JSON.parse(change.ad) as Ad) : ad);
-	const field = (name: Word) =>
-		`<div class="field"><label for="${id(name)}">${esc(NAMES[name])}</label>${
+	const asked = unkept?.typed ?? versions.map((one) => JSON.parse(one.ad) as Wanted);
+	const field = (name: Word, version: number) => {
+		const [key, value] = [fieldOf(name, version), esc((asked[version - 1] ?? ad)[name] ?? "")];
+		return `<div class="field"><label for="${id(key)}">${esc(NAMES[name])}</label>${
 			name === "desc"
-				? `<textarea id="${id(name)}" name="${name}" rows="3">${esc(wanted[name] ?? "")}</textarea>`
-				: `<input id="${id(name)}" name="${name}" type="${name === "url" ? "url" : "text"}" value="${esc(wanted[name] ?? "")}">`
+				? `<textarea id="${id(key)}" name="${key}" rows="3">${value}</textarea>`
+				: `<input id="${id(key)}" name="${key}" type="${name === "url" ? "url" : "text"}" value="${value}">`
 		}</div>`;
+	};
+	const isAsked = (version: number) => {
+		const one = asked[version - 1];
+		return one !== undefined && wordsOf(ad).some((name) => (one[name] ?? "") !== ad[name]);
+	};
+	const more = Array.from({ length: MOST_VERSIONS - 1 }, (_, at) => at + 2)
+		.map(
+			(version) =>
+				`<details${isAsked(version) ? " open" : ""}><summary>${version === 2 ? "Add a second version" : "Add a third version"}</summary>${wordsOf(ad)
+					.map((name) => field(name, version))
+					.join("")}</details>`,
+		)
+		.join("");
 	const { spots, unsure } = weakSpots(ad, ad.format === "html" ? ((await htmlOf(db, ad.code ?? ""))?.html ?? null) : null, sizes);
 	const link = (await known(db, [ad.url], now)).get(ad.url);
 	const weak = [...(link && (link.state === "broken" || link.state === "away") ? [{ about: "Link", says: link.says }] : []), ...spots];
@@ -1213,14 +1281,18 @@ async function answering(
 			? ""
 			: `<div class="box"><h3>Worth a look before you approve</h3><ul>${weak.map((one) => `<li><strong>${esc(one.about)}</strong>: ${esc(one.says)}</li>`).join("")}</ul><p class="hint">You can approve it as it is. ${unsure.map(esc).join(" ")}</p></div>`;
 	return `<section id="ad-${ad.id}">${drawn}${place}${refused}${look}${stands}
-		<details${unkept ? " open" : ""}><summary>${change ? "Send a different change" : "Ask for a change"}</summary>
-			${unkept ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
+		<details${unkept?.typed ? " open" : ""}><summary>${change ? "Send a different change" : "Ask for a change"}</summary>
+			${unkept?.typed ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
 			<form method="post" action="${esc(path)}">${hidden}<input type="hidden" name="do" value="change">
-				${wordsOf(ad).map(field).join("")}
-				<div class="field"><label for="${id("note")}">Anything else, such as another picture (optional)</label><textarea id="${id("note")}" name="note" rows="3">${esc(unkept?.note ?? change?.note ?? "")}</textarea></div>
+				${wordsOf(ad)
+					.map((name) => field(name, 1))
+					.join("")}
+				<p class="hint">Can’t choose? Send up to ${MOST_VERSIONS} versions. ${esc(name)} uses one, or lets several take turns.</p>
+				${more}
 				<button>Send the change</button>
 			</form>
-		</details></section>`;
+		</details>
+		${talkBox(ad, answers, talk, name, path, unkept)}</section>`;
 }
 
 /** Where a request or a booking stands, for its sponsor. A booking the operator made has no request. */
@@ -1249,14 +1321,12 @@ async function standingPage(
 	const today = dayIn(now, booked?.sites[0]?.time_zone ?? "UTC");
 	let needs: Need[] = [];
 	if (booked && order && answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today)) {
-		const answers = await answersFor(
-			db,
-			booked.creatives.map((ad) => ad.id),
-		);
+		const ids = booked.creatives.map((ad) => ad.id);
+		const [answers, talk] = await Promise.all([answersFor(db, ids), talkOn(db, ids)]);
 		const sizes = [...new Set(booked.placements.flatMap((one) => parts(one.sizes)))];
 		needs = needsOf(order, { ...booked, requests: one ? [one] : [] }, answers, today);
 		const all = booked.creatives.map((ad, at) =>
-			answering(db, ad, ads[at], answers, name, pathname, now, sizes, unkept?.creative === ad.id ? unkept : undefined),
+			answering(db, ad, ads[at], answers, name, pathname, now, sizes, talk, unkept?.creative === ad.id ? unkept : undefined),
 		);
 		ads.splice(0, ads.length, ...(await Promise.all(all)));
 	}
@@ -1569,7 +1639,9 @@ input[type=date] { max-width: 14rem; }
 .box, .ad { padding: 1rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 .box { margin-block-end: 1rem; }
 .box h2, .box h3 { margin-block-start: 0; }
-.needs { padding: 0; list-style: none; }
+.needs, .talk ol { padding: 0; list-style: none; }
+.talk li { padding-block: 0.75rem; border-block-start: 1px solid var(--line); }
+.talk li p { margin-block: 0 0.25rem; overflow-wrap: anywhere; }
 .needs li { display: grid; grid-template-columns: 5rem 1fr; gap: 0.75rem; padding-block: 0.375rem; }
 .box > :last-child, .ad > :last-child { margin-block-end: 0; }
 .ad { margin-block-end: 0.75rem; }
@@ -1598,6 +1670,7 @@ dt { color: var(--quiet); }
 dd { margin: 0; }
 section { margin-block-end: 2rem; }
 details { margin-block: 0.75rem; }
+button.quiet { border: 1px solid var(--quiet); background: none; color: inherit; }
 .waiting { margin-block-start: 2.5rem; }
 summary { cursor: pointer; text-decoration: underline; }
 details[open] > summary { margin-block-end: 1rem; }

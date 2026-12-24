@@ -93,7 +93,7 @@ export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights"
 		what: "approved",
 		name: "The sponsor’s yes",
 		done: agreed,
-		says: agreed ? "" : waiting ? "A change they asked for waits for an answer." : several ? "Not every ad is approved yet." : "The ad isn’t approved yet.",
+		says: agreed ? "" : waiting ? "A change to it waits for an answer." : several ? "Not every ad is approved yet." : "The ad isn’t approved yet.",
 		theirs: !waiting,
 	});
 	if (order.kind === "paid" && order.amount) {

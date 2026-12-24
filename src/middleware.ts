@@ -25,6 +25,10 @@ import type { FlightEnv } from "./flight/router.ts";
 import { EXPORT, RESTORE } from "./flight/screens/backup.ts";
 import { IMPORT } from "./flight/screens/import.ts";
 import { HTML_PAGE } from "./flight/screens/records.ts";
+import { answersOn } from "./flight/approvals.ts";
+import { FRAGMENT, LOOK_DAYS, lookToken } from "./flight/preview.ts";
+import { onSites } from "./flight/sites.ts";
+import { VERSIONS_PAGE, versionsPage } from "./flight/versions.ts";
 import { load } from "./flight/load.ts";
 import { permit, type Person, whoIs } from "./flight/staff.ts";
 import { type Creative, Problem, save } from "./flight/store.ts";
@@ -245,6 +249,40 @@ async function htmlAd(request: Request, url: URL, user: { id: string; role: numb
 	}
 }
 
+/** The versions of an ad that wait, beside it as it is, for whoever can answer them. */
+async function versions(url: URL, user: { id: string; role: number; email: string }): Promise<Response> {
+	const db = (env as unknown as Bindings).FLIGHT_DB;
+	const now = Math.floor(Date.now() / 1000);
+	const id = Number(url.searchParams.get("creative"));
+	const person = await whoIs(db, user);
+	if (!person) return new Response(null, { status: 403 });
+	try {
+		const all = Number.isInteger(id) && id > 0 ? await load(db, { now, sites: person.sites, ids: { creatives: [id] } }) : undefined;
+		const ad = all?.creatives.find((one) => one.id === id);
+		if (!all || !ad) return new Response("There is no such ad.", { status: 404 });
+		await permit(db, person, { type: "form_submit", action_id: `save:creatives:${id}`, values: {} }, now);
+		const domain = all.sites.find((site) => site.enabled)?.domains[0];
+		const address = (url.searchParams.get("page") ?? "").trim() || ad.preview_page || (domain ? `https://${domain}/` : "");
+		const waiting = (await answersOn(db, id)).filter((one) => one.creative_id === id && one.status === "new").sort((one, other) => one.id - other.id);
+		if (!onSites(all.sites, address)) return page(versionsPage(ad, waiting, [], address, "", "Use the full address of a page on one of your sites."));
+		const ends = now + LOOK_DAYS * 86400;
+		const at = (token: string) => `${address.split("#")[0]}#${FRAGMENT}=${token}`;
+		const sights = [
+			{ name: "As it is now", address: at(await lookToken(db, "c", id, ends)) },
+			...(await Promise.all(
+				waiting.map(async (one) => ({
+					name: waiting.length > 1 ? `Version ${one.version}` : "As they want it",
+					address: at(await lookToken(db, "a", one.id, ends)),
+				})),
+			)),
+		];
+		return page(versionsPage(ad, waiting, sights, address, url.searchParams.get("on") ?? ""));
+	} catch (error) {
+		if (error instanceof Problem) return new Response(error.message, { status: 403 });
+		throw error;
+	}
+}
+
 async function restoring(request: Request, url: URL): Promise<Response> {
 	const { FLIGHT_DB: db, DB: library, MEDIA: bucket } = env as unknown as Bindings;
 	if (request.method === "GET") return page(restorePage(await isEmpty(db)));
@@ -290,6 +328,7 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 	if (path === IMPORT && ["GET", "POST"].includes(request.method) && emdash && user)
 		return user.role >= ADMINISTRATOR ? reading(request, url, user) : new Response(null, { status: 403 });
 	if (path === HTML_PAGE && ["GET", "POST"].includes(request.method) && emdash && user) return htmlAd(request, url, user);
+	if (path === VERSIONS_PAGE && request.method === "GET" && emdash && user) return versions(url, user);
 	if (path === RESTORE && ["GET", "POST"].includes(request.method) && emdash && user)
 		return user.role >= ADMINISTRATOR ? restoring(request, url) : new Response(null, { status: 403 });
 	if (request.method !== "GET" || !(path === ADMIN || path.startsWith(`${ADMIN}/`))) return next();

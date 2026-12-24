@@ -130,7 +130,7 @@ test("an ad is asked about once for each wording, until they answer", async () =
 		"the older wording isn’t sent",
 	);
 	const all = await everything(db);
-	await say(db, all.orders.find((one) => one.id === order) as Order, all.creatives[0], null, SERVER, NOW);
+	await say(db, all.orders.find((one) => one.id === order) as Order, all.creatives[0], [], SERVER, NOW);
 	await correspond(db, NOW);
 	assert.deepEqual(list(), [], "they approved it");
 });

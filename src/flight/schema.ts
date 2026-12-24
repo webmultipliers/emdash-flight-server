@@ -727,6 +727,17 @@ export const MIGRATIONS: string[][] = [
 	["ALTER TABLE orders ADD COLUMN ad_due TEXT NOT NULL DEFAULT ''"],
 	// Whether the links of ads opened, as of some days ago (follow.ts). Nothing of the pages is in it.
 	["CREATE TABLE followed (url TEXT PRIMARY KEY, at INTEGER NOT NULL, state TEXT NOT NULL, says TEXT NOT NULL)"],
+	// 0.56.0: a change can come in a few versions, sent together (approvals.ts). became is the creative one was made into, or 0, and answered is when the operator did.
+	[
+		"ALTER TABLE ad_answers ADD COLUMN version INTEGER NOT NULL DEFAULT 1",
+		"ALTER TABLE ad_answers ADD COLUMN became INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE ad_answers ADD COLUMN answered INTEGER NOT NULL DEFAULT 0",
+		"CREATE INDEX ad_answers_became ON ad_answers (became) WHERE became > 0",
+		// What a sponsor and the people here wrote to each other about an ad (talk.ts). side is sponsor or us, and name is who of us.
+		"CREATE TABLE ad_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, creative_id INTEGER NOT NULL, order_id INTEGER NOT NULL, at INTEGER NOT NULL, side TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', words TEXT NOT NULL)",
+		"CREATE INDEX ad_notes_creative ON ad_notes (creative_id)",
+		"CREATE INDEX ad_notes_order ON ad_notes (order_id)",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

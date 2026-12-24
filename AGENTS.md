@@ -81,7 +81,9 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
 | `src/flight/summary.ts`       | The weekly email with what waits for the operator                                               |
 | `src/flight/pulse.ts`         | Whether a website or placement went quiet, against the same hours of the last week              |
-| `src/flight/approvals.ts`     | What a sponsor says about their ad: a yes, or a change that waits for the operator              |
+| `src/flight/approvals.ts`     | What a sponsor says about their ad: a yes, or a change in up to three versions that waits for the operator, and using some of them |
+| `src/flight/talk.ts`          | What a sponsor and the operator write to each other under an ad, and the one story of it both read |
+| `src/flight/versions.ts`      | The page that shows those versions side by side on the website, on a phone and a computer. Pure |
 | `src/flight/letters.ts`       | Emails to sponsors: which there should be, their words, and sending them                        |
 | `src/flight/sending.ts`       | The kinds of those emails and the choices for them, for `store.ts` and the screens              |
 | `src/flight/connections.ts`   | Other tools: messages to them about requests and orders, signed, and who can read what          |
@@ -280,6 +282,9 @@ By subject. Read the ones for what you change.
 - A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.
 - `mailHtml()` (`block.ts`) uses a table and inline styles, because mail programs drop the rest. It sets no colors, so that a dark mailbox stays readable.
 - A sponsor's change to an ad never goes live by itself, and a missing yes never stops an ad.
+- Versions of an ad are rows of `ad_answers` written in one batch, so their IDs follow each other (`sentTogether()`), and are answered together. `answerChange()` takes them before it makes anything, so two people can't make the ads twice, and gives them back when a save fails.
+- What was written under an ad goes to nobody by email, and a sponsor never sees who here wrote it. Both sides read `story()` (`talk.ts`), which leaves out what an ad said before anyone talked about it.
+- A link to look at a version (`lookToken()`) is made only for whoever can answer it, lasts a day, and shows nothing once it is answered.
 - What an ad still needs is said by `needsOf()` (`needs.ts`) everywhere, in words for both sides. A weak spot (`spots.ts`) or a broken link is advice: it never becomes a problem in `creativeProblems()`, which stops ads.
 - A link is opened only by `follow()`, for someone who works here and is looking at the ad, never for a sponsor's page (`known()`). `isPublic()` checks the first address and each redirect, and a test names every kind it refuses. Nothing of the page is read.
 - A deal's stage is never stored or set by hand: `deals()` works it out. The weekly email holds only what waits for the operator, and isn't sent when nothing does.

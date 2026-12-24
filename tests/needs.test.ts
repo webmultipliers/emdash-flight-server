@@ -93,7 +93,7 @@ test("a sponsor is reminded once in the last days, and the operator hears once t
 	assert.match(deals(await everything(db), "2027-01-15").find((one) => one.order?.id === order)?.waits ?? "", /needed by Jan 14, 2027/);
 	assert.equal((await everything(db)).orders[0].status, "draft", "nothing is cancelled");
 
-	await say(db, sold, ad, null, SERVER, NOW + 5 * DAY);
+	await say(db, sold, ad, [], SERVER, NOW + 5 * DAY);
 	await watch(db, NOW + 6 * DAY);
 	assert.doesNotMatch(deals(await everything(db), "2027-01-16").find((one) => one.order?.id === order)?.waits ?? "", /needed by/);
 	assert.equal(alerts().length, 1);

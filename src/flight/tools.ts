@@ -68,6 +68,7 @@ import {
 	setArchived,
 } from "./store.ts";
 import { filled, issueProblems, takers } from "./newsletters.ts";
+import { story, type Talk, talkOn } from "./talk.ts";
 import { dayIn } from "./time.ts";
 import { toOffer } from "./waiting.ts";
 
@@ -409,13 +410,19 @@ const shared = (server: string, { results, order }: Links) => ({
 });
 
 /** What a sponsor said about their ad. */
-function said(ad: Creative, answers: Answer[]) {
+function said(ad: Creative, answers: Answer[], talk: Talk) {
 	const { good, changed } = saidOf(ad, answers);
 	return {
 		approved: good ? new Date(good.at * 1000).toISOString() : changed ? "It was changed after they approved it." : "Not yet",
 		changes_waiting: answers
 			.filter((one) => one.status === "new")
-			.map((one) => ({ id: one.id, order_id: one.order_id, wants: JSON.parse(one.ad), note: one.note })),
+			.map((one) => ({ id: one.id, version: one.version, order_id: one.order_id, wants: JSON.parse(one.ad), note: one.note })),
+		talk: story(ad, answers, talk).map((one) => ({
+			at: new Date(one.at * 1000).toISOString(),
+			who: one.side === "sponsor" ? "the sponsor" : one.name || "us",
+			did: one.what,
+			words: one.words,
+		})),
 	};
 }
 
@@ -551,7 +558,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and mentions and its two private links for the sponsor, a flight's results by day and by ad, a mention's tracked link with its clicks and the ad to paste into a newsletter, what a sponsor said about a creative, or what a placement did in the last 30 days.",
+			"One record: its fields, its latest changes and who made them, an order's flights and mentions and its two private links for the sponsor, a flight's results by day and by ad, a mention's tracked link with its clicks and the ad to paste into a newsletter, what a sponsor said about a creative and the talk about it, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
@@ -567,7 +574,9 @@ export const TOOLS: Record<string, Tool> = {
 				}),
 				...(table === "mentions" && (await linkOfMention(db, server, all, which))),
 				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
-				...(table === "creatives" && { sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which)) }),
+				...(table === "creatives" && {
+					sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which), await talkOn(db, [which])),
+				}),
 				...(table === "placements" && (await latelyOf(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),
 				...(table === "packages" && (await suggestedFor(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),
 				...(table === "flights" && { days: await days(db, which), ads: (await adsDid(db, "flight", which).all<AdDid>()).results }),
@@ -994,11 +1003,17 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	answer_change: tool({
 		description:
-			"Answer a change a sponsor asked for on their private page. use puts their words in the creative, also where it runs now, and leave keeps it as it is. The sponsor reads the reply, so ask the operator first. Get the creative to read what waits.",
-		input: z.object({ change_id: id, answer: z.enum(["use", "leave"]), reply: z.string().default("").describe("A note the sponsor reads") }),
+			"Answer a change a sponsor asked for on their private page. use puts their words in the creative, also where it runs now, and leave keeps it as it is. A change can come in up to three versions: name the others to use in also, and they become creatives that take turns with it. The sponsor reads the reply, so ask the operator first. Get the creative to read what waits.",
+		input: z.object({
+			change_id: id,
+			answer: z.enum(["use", "leave"]),
+			also: z.array(id).max(2).default([]).describe("Other versions of the same change to use too"),
+			keep: z.boolean().default(false).describe("Whether the ad as it is goes on, taking turns with what is used"),
+			reply: z.string().default("").describe("A note the sponsor reads"),
+		}),
 		destructive: true,
-		async run({ db, actor, now }, { change_id: change, answer, reply }) {
-			const creative = await answerChange(db, change, answer === "use", reply, actor, now);
+		async run({ db, actor, now }, { change_id: change, answer, also, keep, reply }) {
+			const creative = await answerChange(db, change, answer === "use" ? { use: [change, ...also], keep } : false, reply, actor, now);
 			return {
 				note: UNTRUSTED,
 				result: answer === "use" ? "Used." : "The ad stays as it is.",

@@ -12,6 +12,7 @@
 import type { Papers } from "./agreements.ts";
 import type { Block } from "@emdash-cms/blocks/server";
 
+import type { Talk } from "./talk.ts";
 import type { Answer } from "./approvals.ts";
 import type { Followed } from "./follow.ts";
 import type { Audited } from "./audit.ts";
@@ -121,6 +122,8 @@ export interface Details {
 	reported?: Reported[];
 	/** On a creative's screen: what its sponsor said about it. On an order's: about all their ads. */
 	said?: Answer[];
+	/** On a creative's screen: what was written about it, and how it read before. */
+	talk?: Talk;
 	/** On a creative's and a request's screen: whether the links there open. */
 	followed?: Map<string, Followed>;
 	/** On a sponsor's screen: what they asked for. */

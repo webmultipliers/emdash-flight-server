@@ -1,10 +1,11 @@
 /** What an email to a sponsor is, and what can be chosen about them. letters.ts writes and sends them. Pure, and asks for no other file. */
 
-export type Kind = "booked" | "declined" | "approve" | "pay" | "late" | "ad" | "live" | "renew" | "report" | "invoice";
+export type Kind = "booked" | "declined" | "approve" | "talk" | "pay" | "late" | "ad" | "live" | "renew" | "report" | "invoice";
 export const LETTERS: Record<Kind, string> = {
 	booked: "Request accepted",
 	declined: "Request declined",
 	approve: "Ad to approve",
+	talk: "News about the ad",
 	pay: "Payment due",
 	late: "Payment late",
 	ad: "Ad still needs something",
@@ -25,6 +26,7 @@ export const FOR: Partial<Record<Kind, Role>> = {
 	invoice: "billing",
 	approve: "ads",
 	ad: "ads",
+	talk: "ads",
 	live: "ads",
 	report: "results",
 };

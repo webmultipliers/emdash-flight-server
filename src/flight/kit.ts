@@ -221,7 +221,7 @@ function knowing({ site, spots, sold }: Shop): string {
 			<li><strong>Your ad runs.</strong> Readers see it under the word “${esc(site.label)}”.</li>
 			<li><strong>You see what it did.</strong> Your own page shows it day by day, for as long as you have its link.</li>
 		</ol></section>
-		<section id="yours"><h2>Already a sponsor?</h2><p>Your private page has your booking, your ad and its results, and you can approve the ad or ask for a change there. Open the link you got when you sent your request. If you can’t find it, ask ${esc(site.name)} for it.</p></section>`;
+		<section id="yours"><h2>Already a sponsor?</h2><p>Your private page has your booking, your ad and its results, and you can approve the ad, ask for a change or write about it there. Open the link you got when you sent your request. If you can’t find it, ask ${esc(site.name)} for it.</p></section>`;
 }
 
 const STYLE = `

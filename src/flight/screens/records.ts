@@ -6,6 +6,7 @@ import type { Own } from "../shelf.ts";
 import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
 import { story, talkedOn } from "../talk.ts";
+import { amending } from "./amending.ts";
 import { VERSIONS_PAGE } from "../versions.ts";
 import { type Code, codeNotes } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
@@ -1306,6 +1307,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			const needs = details.said ? needsOf(order, all, details.said, day) : [];
 			const ready = all.placements.length > 0 && all.creatives.some((one) => one.sponsor_id === order.sponsor_id);
 			return [
+				...amending(order, details.amending ?? [], given, server, details.links?.order ? `/order/${details.links.order}` : "", all.version),
 				...(isWaiting(order, needs, day) ? needing(order, needs, day) : []),
 				heading(
 					"Flights",

@@ -37,6 +37,7 @@ export const KEPT: Record<string, string[]> = {
 	books: ["id"],
 	checkouts: ["ref"],
 	ad_answers: ["id"],
+	order_changes: ["id"],
 	ad_notes: ["id"],
 	letters: ["id"],
 	order_links: ["order_id", "kind"],
@@ -116,7 +117,7 @@ pictures.json   what the media library says about each picture
 pictures/       the pictures themselves
 ads/            the files of HTML ads. Their pages are in data/ad_code
 requests/       pictures sponsors sent with requests you haven't booked, by the names in data/sponsor_requests
-sponsors/       pictures sponsors keep to use again, by the names in data/sponsor_pictures
+sponsors/       pictures sponsors keep to use again or sent for an ad that runs, by the names in data/sponsor_pictures and data/order_changes
 
 Amounts of money are in the currency's smallest unit, such as cents. Times are in seconds since 1970, in UTC.
 
@@ -160,7 +161,7 @@ async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket
 	}
 	const asked = await db.batch<Rows[number]>([
 		db.prepare("SELECT img, original, sizes FROM sponsor_requests WHERE img <> '' ORDER BY id"),
-		db.prepare("SELECT img FROM sponsor_pictures ORDER BY id"),
+		db.prepare("SELECT img FROM sponsor_pictures UNION ALL SELECT img FROM order_changes WHERE img <> ''"),
 	]);
 	for (const img of new Set(asked.flatMap(({ results }) => privateKeys(results)))) {
 		const file = await bucket.get(img);
@@ -259,7 +260,7 @@ export async function restore(
 		else missing++;
 	}
 	for (const [name, data] of files) if (FILE_KEY.test(name)) await bucket.put(name, data, { httpMetadata: { contentType: "application/octet-stream" } });
-	const asked = tables.filter(([table]) => table === "sponsor_requests" || table === "sponsor_pictures").flatMap(([, rows]) => privateKeys(rows));
+	const asked = tables.filter(([table]) => ["sponsor_requests", "sponsor_pictures", "order_changes"].includes(table)).flatMap(([, rows]) => privateKeys(rows));
 	for (const key of asked) {
 		const data = files.get(key);
 		if (data) await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[key.split(".").at(-1) ?? ""] } });
@@ -288,7 +289,7 @@ export async function restore(
 					.prepare("INSERT INTO sqlite_sequence (name, seq) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = ?1)")
 					.bind(table, highest),
 			]),
-		...["order_links", "bookings", "ad_answers", "ad_notes", "agreement_asks", "agreements"].map((table) =>
+		...["order_links", "bookings", "order_changes", "ad_answers", "ad_notes", "agreement_asks", "agreements"].map((table) =>
 			db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`),
 		),
 		db.prepare("DELETE FROM proposals WHERE order_id <> 0 AND order_id NOT IN (SELECT id FROM orders)"),

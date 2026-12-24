@@ -9,6 +9,7 @@
  * that was saved starts again from the record.
  */
 
+import type { Asking } from "./screens/amending.ts";
 import type { Papers } from "./agreements.ts";
 import type { Block } from "@emdash-cms/blocks/server";
 
@@ -109,6 +110,8 @@ export interface Details {
 	written?: Listing;
 	/** On an order's screen: its insertion orders, and whom the last ones on its site named. */
 	papers?: Papers & { last: { publisher: string; sponsor: string } };
+	/** On an order's screen: what its sponsor asked to change. */
+	amending?: Asking[];
 	/** On an order's screen: what was recorded as paid. */
 	payments?: Payment[];
 	/** On an order's and a sponsor's screen: every line of the sponsor's credit. */

@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.57.0
+
+- **Sponsors change a running order themselves.** Turn it on for a package, and the private page of its orders has **Change this booking**: more or less of the views, a break that moves the end, or another picture. They see the price for the days that are left first. More is made once it is paid through Stripe, and less becomes credit. You say on the package how far that goes without you. It is off until you turn it on. [How it works](docs/selling.md#changes-while-an-ad-runs).
+- **Nobody loses what they were sold.** Whether there is room is asked again at the moment a change is made. If there isn't, or it is more than you allow, it waits for you on the order's screen, with the price it would have. Another picture always waits for you.
+- You get an email for each change, made or waiting. A site that emails its sponsors tells them when you have answered.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can read and answer these changes, and set what a package allows.
+- **Going back:** An older version doesn't show what sponsors asked to change, and a change someone paid for just before is not made. The payment is still counted on its order.
+
 ## 0.56.0
 
 - **Several versions of an ad.** A sponsor can send up to three at once. You see them beside the ad as it is, side by side on your own website, as on a phone and on a computer. Use one, or let several take turns. Nothing goes live by itself, and the sponsor sees which ones you used. [How it works](docs/selling.md#versions-of-an-ad-and-the-talk-about-it).

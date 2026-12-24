@@ -13,6 +13,7 @@
  */
 
 import { alerting } from "./alerts.ts";
+import { finishPaid, paidFor } from "./amend.ts";
 import { authorizing } from "./billing.ts";
 import { newKey } from "./links.ts";
 import { loadOrder } from "./load.ts";
@@ -63,6 +64,8 @@ export interface Attempt {
 	error: string;
 	at: number;
 	ends: number;
+	/** The change of the order it is for (amend.ts), or 0 for what the order owes. */
+	change_id: number;
 }
 
 interface Kept {
@@ -116,7 +119,7 @@ export const isPayableHere = (order: Order, today: string): boolean =>
 
 /** Stripe counts some currencies in another smallest unit than the rest of the world, such as Icelandic krónur. */
 const scale = (currency: string): number => 10 ** (placesOf(currency) - (decimals(currency) ?? 2));
-const toStripe = (units: number, currency: string): number => units * scale(currency);
+export const toStripe = (units: number, currency: string): number => units * scale(currency);
 const fromStripe = (units: number, currency: string): number => Math.round(units / scale(currency));
 
 /** The key is never in the log. */
@@ -227,8 +230,17 @@ const later = (name: string): Problem => new Problem(`The payment page couldn’
  * when there is nothing to pay after all, because an earlier page was paid.
  *
  * @param back The sponsor's private page.
+ * @param change A change of the order they pay for, which costs its own price and is made once that arrived (amend.ts).
  */
-export async function openPayment(db: D1Database, id: number, name: string, back: string, now: number, send: Send = fetch): Promise<string | null> {
+export async function openPayment(
+	db: D1Database,
+	id: number,
+	name: string,
+	back: string,
+	now: number,
+	send: Send = fetch,
+	change?: { id: number; amount: number; what: string },
+): Promise<string | null> {
 	const account = await kept(db);
 	if (!account) throw later(name);
 	const { results: open } = await db.prepare("SELECT * FROM checkouts WHERE order_id = ? AND status IN ('open', 'sent')").bind(id).all<Attempt>();
@@ -241,15 +253,15 @@ export async function openPayment(db: D1Database, id: number, name: string, back
 		const order = booked.orders[0];
 		const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 		const sent = await db.prepare("SELECT 1 FROM checkouts WHERE order_id = ? AND status = 'sent'").bind(id).first();
-		if (sent || !order || !isPayableHere(order, today)) return null;
-		const { now: owed } = owing(order, today);
+		if (sent || !order || !(change ? order.kind === "paid" : isPayableHere(order, today))) return null;
+		const owed = change ? change.amount : owing(order, today).now;
 		const ends = now + OPEN;
 		// Kept before Stripe hears of it, so that a payment is known even when its answer gets lost.
 		await db
-			.prepare("INSERT INTO checkouts (ref, order_id, amount, currency, live, status, at, ends) VALUES (?, ?, ?, ?, ?, 'open', ?, ?)")
-			.bind(ref, id, owed, order.currency, account.live, now, ends)
+			.prepare("INSERT INTO checkouts (ref, order_id, amount, currency, live, status, at, ends, change_id) VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?)")
+			.bind(ref, id, owed, order.currency, account.live, now, ends, change?.id ?? 0)
 			.run();
-		const what = `Your ad on ${name}, ${span(order.starts, order.ends)}`;
+		const what = change ? `Your ad on ${name}: ${change.what}` : `Your ad on ${name}, ${span(order.starts, order.ends)}`;
 		const made = await openPage(
 			account.secret,
 			{ ref, amount: toStripe(owed, order.currency), currency: order.currency, what, note: `Order #${id}: ad on ${name}`, back, ends },
@@ -343,9 +355,13 @@ async function settle(db: D1Database, { ref, state, payment, amount, currency, a
 				]
 			: []),
 		onOrder(db, id, `Paid through Stripe: ${fromUnits(units, currency)} ${currency}${one.live ? "" : ", as a test"}`, now),
-		alerting(db, { subject: `Order #${id} was paid: ${said}`, text: `${whatNow(order, units, currency, today)}${test}` }, now),
+		// What a change of the order cost is told with what became of it.
+		...(fits && one.change_id
+			? []
+			: [alerting(db, { subject: `Order #${id} was paid: ${said}`, text: `${whatNow(order, units, currency, today)}${test}` }, now)]),
 		...(fits ? authorizing(db, id, today, STRIPE, now) : []),
 	]);
+	if (fits && one.change_id) await paidFor(db, one.change_id, STRIPE, now);
 }
 
 /** What a payment means for its order, for the operator. */
@@ -451,6 +467,7 @@ export async function lookForPayments(db: D1Database, now: number, hourly: boole
 				console.error("[flight] A payment wasn't kept:", error);
 			});
 		if (waiting) await lookAtOld(db, account, now, send);
+		await finishPaid(db, STRIPE, now);
 		// What couldn't be kept is asked for again next time.
 		await db
 			.prepare("UPDATE pay_accounts SET looked = CASE WHEN ?1 THEN ?2 ELSE looked END, tries = 0, error = '' WHERE id = 1 AND secret = ?3")

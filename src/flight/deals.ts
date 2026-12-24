@@ -34,6 +34,12 @@ function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> 
 			waits: "The sponsor asked for a change to their ad. Answer it on the ad’s screen, under Creatives.",
 			open: true,
 		};
+	if (order.status !== "completed" && !(order.ends !== "" && order.ends < today) && all.amending.some((one) => one.order_id === order.id))
+		return {
+			stage: order.starts > today ? "Booked" : "Running",
+			waits: "The sponsor asked to change the booking. Answer it on the order’s screen.",
+			open: true,
+		};
 	if (order.ad_due !== "" && order.status !== "completed" && !lapsed(order, today) && all.missed.includes(`ad:${order.id}:${order.ad_due}`))
 		return {
 			stage: order.status === "draft" ? "Held" : order.starts > today ? "Booked" : "Running",

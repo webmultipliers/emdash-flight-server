@@ -11,6 +11,7 @@
  * EmDash does the sending, as it does for alerts.ts.
  */
 
+import type { Amendment } from "./amend.ts";
 import { alerting, type Mailer } from "./alerts.ts";
 import { type Answer, asking, saidOf } from "./approvals.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
@@ -99,7 +100,15 @@ const stepsOf = (site: Site): number[] => (site.chase === "" ? [1] : site.chase.
  *
  * @param onTheWay The orders someone may just have paid, so that nobody is asked for money they sent.
  */
-export function wanted(all: Records, answers: Answer[], now: number, onTheWay = new Set<number>(), invoices: Billed[] = [], notes: Note[] = []): Wanted[] {
+export function wanted(
+	all: Records,
+	answers: Answer[],
+	now: number,
+	onTheWay = new Set<number>(),
+	invoices: Billed[] = [],
+	notes: Note[] = [],
+	changes: Pick<Amendment, "id" | "order_id" | "answered">[] = [],
+): Wanted[] {
 	const list: Wanted[] = [];
 	for (const invoice of invoices) {
 		const [site, order] = [all.sites.find((one) => one.id === invoice.site_id), all.orders.find((one) => one.id === invoice.order_id)];
@@ -127,6 +136,9 @@ export function wanted(all: Records, answers: Answer[], now: number, onTheWay = 
 			if (days) list.push({ key: `report:${order.id}:${order.reports}:${days.ends}`, kind: "report", site, order, days, fresh: true });
 		}
 		if (!site.letters) continue;
+		// What they saw happen on their own page is no news.
+		for (const one of changes.filter((each) => each.order_id === order.id))
+			list.push({ key: `change:${one.id}`, kind: "change", site, order, fresh: one.answered > now - NEWS });
 		for (const ad of adsIn(order, all)) {
 			// Only the latest thing said here, and not once they answered it. The email doesn't say what it is.
 			const its = notes.filter((one) => one.order_id === order.id && one.creative_id === ad.id);
@@ -232,6 +244,12 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 		if (!page) return null;
 		return letter(`There is news about your ad on ${name}`, [
 			`${name} wrote something about your ad, or answered a change you asked for. Read it on your private page, and answer there:\n${page}#ad-${one.creative}`,
+		]);
+	}
+	if (kind === "change") {
+		if (!page) return null;
+		return letter(`About the change to your booking on ${name}`, [
+			`There is an answer about a change to your booking on ${name}. Read it on your private page:\n${page}#change`,
 		]);
 	}
 	if (kind === "ad") {
@@ -378,7 +396,7 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 		.bind(now - NEWS)
 		.all<Billed>();
 	const all = await load(db, { now, current: true, owed: true, ids: { orders: invoices.map((one) => one.order_id) } });
-	const [answers, begun, brought, talk] = await db.batch([
+	const [answers, begun, brought, talk, changes] = await db.batch([
 		asking(
 			db,
 			all.creatives.map((one) => one.id),
@@ -389,12 +407,13 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 		db
 			.prepare("SELECT * FROM ad_notes WHERE order_id IN (SELECT value FROM json_each(?)) AND at > ?")
 			.bind(JSON.stringify(all.orders.map((one) => one.id)), now - NEWS),
+		db.prepare("SELECT id, order_id, answered FROM order_changes WHERE status IN ('done', 'dropped') AND tell = 1 AND answered > ?").bind(now - NEWS),
 	]);
 	const stripe = (await payAccount(db)) !== null;
 	const imported = new Set((brought.results as { id: number }[]).map((one) => one.id));
 	// An ad from another ad server has run already, and an order that was over there is nothing new to its sponsor.
 	const old = ({ kind, order }: Wanted) => order !== undefined && imported.has(order.id) && (kind === "approve" || order.status === "completed");
-	const list = wanted(all, answers.results as Answer[], now, await onTheWay(db, now), invoices, talk.results as Note[]);
+	const list = wanted(all, answers.results as Answer[], now, await onTheWay(db, now), invoices, talk.results as Note[], changes.results as Amendment[]);
 	// Every one ever written has a row, so only those that matter now are read.
 	const { results: before } = await db
 		.prepare(

@@ -298,7 +298,7 @@ function usedOf(format: string, pictures: (Picture | Uint8Array)[], wants: Wants
 }
 
 /** What is wrong with a picture for a kind of ad, or null. */
-function pictureProblem(format: string, picture: Picture | Uint8Array | null, sizes: string[]): string | null {
+export function pictureProblem(format: string, picture: Picture | Uint8Array | null, sizes: string[]): string | null {
 	if (!picture) return "Choose a picture.";
 	const again = "Choose another one.";
 	const data = picture instanceof Uint8Array ? picture : picture.data;

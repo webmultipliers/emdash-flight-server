@@ -747,6 +747,39 @@ export const MIGRATIONS: string[][] = [
 		"CREATE TABLE sponsor_pictures (id INTEGER PRIMARY KEY AUTOINCREMENT, sponsor_id INTEGER NOT NULL, at INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', img TEXT NOT NULL, img_width INTEGER NOT NULL, img_height INTEGER NOT NULL)",
 		"CREATE INDEX sponsor_pictures_sponsor ON sponsor_pictures (sponsor_id)",
 	],
+	// What a sponsor may change in a running order by themselves, and what they asked for (amend.ts).
+	[
+		"ALTER TABLE packages ADD COLUMN changing INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE packages ADD COLUMN voice_least INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE packages ADD COLUMN voice_most INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE packages ADD COLUMN pause_most INTEGER NOT NULL DEFAULT 0",
+		`CREATE TABLE IF NOT EXISTS order_changes (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			order_id INTEGER NOT NULL,
+			at INTEGER NOT NULL,
+			kind TEXT NOT NULL,
+			voice INTEGER NOT NULL DEFAULT 0,
+			was INTEGER NOT NULL DEFAULT 0,
+			starts TEXT NOT NULL DEFAULT '',
+			days INTEGER NOT NULL DEFAULT 0,
+			creative_id INTEGER NOT NULL DEFAULT 0,
+			img TEXT NOT NULL DEFAULT '',
+			img_width INTEGER NOT NULL DEFAULT 0,
+			img_height INTEGER NOT NULL DEFAULT 0,
+			price INTEGER,
+			currency TEXT NOT NULL DEFAULT '',
+			basis TEXT NOT NULL DEFAULT '',
+			paid INTEGER NOT NULL DEFAULT 0,
+			status TEXT NOT NULL,
+			mark TEXT NOT NULL DEFAULT '',
+			reply TEXT NOT NULL DEFAULT '',
+			answered INTEGER NOT NULL DEFAULT 0,
+			tell INTEGER NOT NULL DEFAULT 0
+		)`,
+		"CREATE INDEX IF NOT EXISTS order_changes_order ON order_changes (order_id)",
+		"CREATE INDEX IF NOT EXISTS order_changes_status ON order_changes (status)",
+		"ALTER TABLE checkouts ADD COLUMN change_id INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

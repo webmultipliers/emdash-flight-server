@@ -53,6 +53,7 @@ async function two() {
 		INSERT INTO letters (key, kind, order_id, site_id, at, address, subject, text, status, next) VALUES ('l', 'live', ${order}, ${site}, 1, 'boss@secret.example', 'SECRET subject', 'SECRET', 'draft', 0);
 		INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) VALUES ('${day(-1)}', ${placement}, ${flight}, ${site}, ${creative}, 777777), ('${day(-1)}', ${records.placement}, ${records.flight}, ${records.site}, ${records.creative}, 5);
 		INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('${day(-1)}', ${site}, ${flight}, 'bot', 777777);
+		INSERT INTO order_changes (order_id, at, kind, voice, was, status, reply) VALUES (${order}, 1, 'share', 77, 40, 'new', 'SECRET');
 		INSERT INTO ad_answers (creative_id, order_id, at, status, ad, note, reply) VALUES (${creative}, ${order}, 1, 'new', '{}', 'SECRET', '');
 	`);
 	Object.assign(env, { FLIGHT_DB: db, DB: db });
@@ -184,6 +185,7 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["ads", () => sam.submit(`ads:flights:${theirs.flights}`, { add: String(creative) })],
 		["plan", () => sam.submit(`plan:newsletters:${theirs.newsletters}`, { starts: day(9), every: "7", many: 2 })],
 		["change", () => sam.submit("change:leave:1", { reply: "No" })],
+		["amend", () => sam.submit(`amend:use:${theirs.orders}:1`, { price: "0" })],
 		["change-use", () => sam.press("change-use", { id: creative, change: 1 })],
 		["choose", () => sam.submit("choose:versions:1:1", { use: ["1"], reply: "" })],
 		["talk", () => sam.submit(`talk:creatives:${theirs.creatives}`, { words: "Hello" })],

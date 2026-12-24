@@ -39,7 +39,7 @@ import { invoicesOf } from "./invoices.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
 import { issuesFrom, openIssues, sayIssues, type Taker } from "./newsletters.ts";
-import { canRenew, FOLLOWED, lapsed, missing, owing, priceIn, renewsUntil, renewTime, schedule } from "./orders.ts";
+import { canRenew, FOLLOWED, lapsed, missing, owing, priceIn, renewsUntil, renewTime, schedule, shared as sharedDays } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
 import { sayShare } from "./past.ts";
 import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
@@ -77,6 +77,7 @@ import { askingPrice, isMoving, isRising, type Quote, quote, sayQuote, sayRules,
 import { ready } from "./schema.ts";
 import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
 import { loadOrder } from "./load.ts";
+import { changeBox, changePage, changeSent } from "./changing.ts";
 import { known } from "./follow.ts";
 import { weakSpots } from "./spots.ts";
 import { isOwn as isAsSent, isWaiting, lacking, type Need, needsOf, timeLeft } from "./needs.ts";
@@ -888,8 +889,16 @@ function stageOf(booked: Records | null, name: string, now: number): Stage {
 	if (order.status === "paused") return { is: "Paused", means: `${from} has paused your ad.` };
 	const states = booked.flights.map((flight) => standing(flight, booked, now).state);
 	if (states.some((state) => RUNNING.includes(state))) return { is: "Running", means: `Your ad is showing.${keeping(order, booked, name, now)}` };
-	if (states.includes("Scheduled")) return { is: "Booked", means: "Your ad starts on its first day." };
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
+	if (states.includes("Scheduled")) {
+		const [goesOn] = booked.flights
+			.map((flight) => sharedDays(flight, order).starts)
+			.filter((day) => day > today)
+			.sort();
+		return goesOn && states.includes("Ended")
+			? { is: "On a break", means: `Your ad goes on ${date(goesOn)}.` }
+			: { is: "Booked", means: "Your ad starts on its first day." };
+	}
 	const [next, later] =
 		order.status === "completed"
 			? []
@@ -1176,7 +1185,7 @@ function payingBox(order: Order, name: string, today: string, path: string, { st
  * which some browsers also hold against where the answer leads. So this is a
  * page that goes on by itself.
  */
-function onward(url: string, site: Site | undefined): Response {
+export function onward(url: string, site: Site | undefined): Response {
 	return page(
 		200,
 		"To the payment page",
@@ -1251,6 +1260,12 @@ async function bookingPage(
 		}
 		const which = url.searchParams.get("agreement");
 		if (which !== null && booked && order) return agreementPage(db, booked, order, which, url, now);
+		const picture = url.searchParams.get("sent");
+		if (picture !== null && order && bucket) {
+			const its = await db.prepare("SELECT img FROM order_changes WHERE id = ? AND order_id = ?").bind(picture, order.id).first<{ img: string }>();
+			return showPicture(bucket, its?.img ?? "");
+		}
+		if (url.searchParams.has("change") && booked && order) return changePage(db, booked, site?.name ?? names(booked).where, url, now);
 		const paid = url.searchParams.get("paid");
 		if (!order || !paid) return standingPage(db, booked, one, site, now, url);
 		// Back from paying. Read again without it, the page says what came of it.
@@ -1264,6 +1279,10 @@ async function bookingPage(
 	if (order && bucket && (sent?.get("do") === "keep" || sent?.get("do") === "drop")) return shelving(db, bucket, order, upload as Upload, url, now);
 	if (sent?.get("do") === "accept" && booked && order) return accepting(db, booked, order, sent, url, now);
 	if (sent?.get("do") === "pay" && booked && order) return startPaying(db, booked, sent, site, url, now, send);
+	if (sent && booked && order) {
+		const changed = await changeSent(db, booked, sent, upload?.pictures[0] ?? null, site?.name ?? names(booked).where, url, now, send, bucket);
+		if (changed) return changed;
+	}
 	const ad = booked?.creatives.find((each) => String(each.id) === sent?.get("ad"));
 	if (!sent || !order || !ad || !answerable(order)) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
 	const back = new Response(null, { status: 303, headers: { Location: `${url.pathname}#ad-${ad.id}`, "Cache-Control": "no-store" } });
@@ -1525,6 +1544,7 @@ async function standingPage(
 			.join(
 				"",
 			)}${one?.status === "new" ? `<dt>${one.offers_until ? "Your offer" : "Price"}</dt><dd>${[`${price(one)}${one.offers_until && one.voice > 0 && one.placements ? `, for ${one.voice}% of the views` : ""}`, ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join("<br>")}</dd>` : ""}</dl>
+		${booked && order ? await changeBox(db, booked, order, name, pathname, today, now) : ""}
 		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
 		sites[0],
 	);
@@ -1852,7 +1872,7 @@ dt { color: var(--quiet); }
 dd { margin: 0; }
 section { margin-block-end: 2rem; }
 details { margin-block: 0.75rem; }
-button.quiet { border: 1px solid var(--quiet); background: none; color: inherit; }
+button.quiet, .button.quiet { border: 1px solid var(--quiet); background: none; color: inherit; }
 .mine, .own { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.75rem; margin: 0.5rem 0 1rem; padding: 0; list-style: none; }
 .mine label { display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem; border: 1px solid var(--line); border-radius: 0.375rem; font-weight: 400; cursor: pointer; }
 .mine label:has(:checked) { border-color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }

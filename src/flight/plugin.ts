@@ -5,6 +5,7 @@ import type { Block, BlockInteraction, BlockResponse } from "@emdash-cms/blocks/
 import { definePlugin } from "emdash";
 
 import { alertError } from "./alerts.ts";
+import { answerAmendment, readPrice, waitingOn } from "./amend.ts";
 import { answerChange, answersFor, answersOn } from "./approvals.ts";
 import { orderDays } from "./calendar.ts";
 import { asksOf } from "./places.ts";
@@ -159,7 +160,7 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
 		if (action.startsWith("staff:")) return { place: { view: "staff" }, done: await setJob(db, library, action.slice(6), interaction.values, actor, now) };
 		if (action === "check") return { place: { view: "overview", given: typedText(interaction.values) } };
-		const [verb, table, which] = action.split(":");
+		const [verb, table, which, about] = action.split(":");
 		if (verb === "import") {
 			await chooseFor(db, Number(table), interaction.values);
 			return { place: { view: "backup" }, done: "This is what comes now." };
@@ -244,6 +245,13 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			const { reply = "" } = typedText(interaction.values);
 			const creative = await answerChange(db, Number(which), false, reply, actor, now);
 			return { place: { view: "creatives", id: creative }, done: "The ad stays as it is. Their page says so." };
+		}
+		if (verb === "amend") {
+			const { reply = "", price } = typedText(interaction.values);
+			const order = Number(which);
+			const say = { use: table === "use", reply, price: table === "use" && price !== undefined ? readPrice(price, await currencyOf(db, order)) : undefined };
+			const done = await answerAmendment(db, order, Number(about), say, actor, now, { library, bucket });
+			return { place: { view: "orders", id: order }, done: `${done} Their page says so.` };
 		}
 		if (verb === "choose") {
 			const ticked = (Array.isArray(interaction.values.use) ? interaction.values.use : []).map(String);
@@ -574,12 +582,15 @@ async function look(db: D1Database, all: Records, page: string | undefined, serv
 	return { asked: sums?.asked ?? 0, filled: sums?.filled ?? 0, checked };
 }
 
+const currencyOf = async (db: D1Database, order: number): Promise<string> =>
+	(await db.prepare("SELECT currency FROM orders WHERE id = ?").bind(order).first<{ currency: string }>())?.currency ?? "";
+
 /** Where to stay when something couldn't be done: the form or the record it was about. */
 function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
 		const [verb, view, id, on] = interaction.action_id.split(":");
 		if (verb === "credit") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
-		if (verb === "payment" || verb === "credit-use" || verb === "split" || verb === "renew" || verb.startsWith("invoice"))
+		if (verb === "payment" || verb === "credit-use" || verb === "amend" || verb === "split" || verb === "renew" || verb.startsWith("invoice"))
 			return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
@@ -792,6 +803,7 @@ export function createPlugin() {
 					// A balance says what every site of theirs gave, so it is only for whoever works on all of them.
 					const owner = sponsor?.id ?? (one?.view === "orders" ? all.orders.find((each) => each.id === one.id)?.sponsor_id : undefined);
 					const credits = owner && !(await reaches(db, person, "sponsors", owner)) ? await creditsOf(db, owner) : undefined;
+					const amending = links && one ? await waitingOn(db, one.id, now, sites) : undefined;
 					const attempts = one?.view === "orders" ? await attemptsOf(db, one.id) : undefined;
 					const stripe = one?.view === "orders" || view === "connections" ? await payAccount(db) : undefined;
 					const did = ["placements", "packages", "sites", "overview"].includes(view) ? await lately(db, today) : undefined;
@@ -835,6 +847,7 @@ export function createPlugin() {
 							invoices,
 							written,
 							papers,
+							amending,
 							payments: paid,
 							credits,
 							attempts,

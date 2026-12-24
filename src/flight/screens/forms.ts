@@ -31,6 +31,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		["Price", ["amount", "currency", "offers_until", "prepaid"]],
 		["Price rules", ["rate", "seasons", "rises", "early_percent", "early_days", "bundle"]],
 		["For sponsors", ["renew_days", "pictures", "history"]],
+		["Changes while it runs", ["changing", "voice_least", "voice_most", "pause_most"]],
 	],
 	sites: [
 		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing"]],
@@ -604,6 +605,15 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"history",
 					"0",
 				),
+				toggle(
+					"Let sponsors ask for changes",
+					"On their private page, while their ad runs: more or less of the views, a break, or another picture. They see the price first, and nothing is made that takes a part from another booking.",
+					"changing",
+					"0",
+				),
+				percent("voice_least", "Least share without asking you, in percent. What they give up becomes credit (0: you answer every one)", 100),
+				percent("voice_most", "Most share without asking you, in percent. It is made once it is paid through Stripe (0: you answer every one)", 100),
+				percent("pause_most", "Days of break without asking you, in all. The booking ends as many days later (0: you answer every one)", 90),
 				toggle(
 					"The whole page: no other sponsor shows on it, in any placement. Tick every placement those pages have",
 					"One that isn’t ticked stays empty.",

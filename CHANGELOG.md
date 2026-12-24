@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.33.0
+
+- **See whether each sponsor got what they bought.** An order's and a flight's screen now compare the share of the views that was sold with the share that was served, day by day, and say why they differ: a pause, a goal that was reached, more than 100% sold, a competitor on the page, a website nobody visited. The new tab **Sold and served** on the Reports screen has every booking at once.
+- It reads what your server counted already, so it works for bookings from before this version too, and adds nothing to what an ad costs. It only looks back and never predicts views.
+- **You can show it to the sponsor.** Turn it on for an order, and their results page has the same numbers. It is off everywhere until you do, and never names another sponsor. [How to read it](docs/selling.md#did-they-get-what-they-bought).
+- For a booking that is only for some pages, devices, countries or hours, it is an estimate, or says that it can't be told: requests are counted by placement, not by page.
+- **Going back:** In an older version, orders and results pages no longer show the share that was sold and served.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because orders have a new field and the report tells more.
+
 ## 0.32.0
 
 - **You choose the version your server runs.** A new screen, **Version** under **Server**, shows what it runs, what is newer and what that changes, with buttons to update, to go back and to stay where you are. Nobody has to touch Cloudflare or revert anything in GitHub any more.

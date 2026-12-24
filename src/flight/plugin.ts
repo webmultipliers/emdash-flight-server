@@ -11,6 +11,7 @@ import { clickDays, clicksSoFar } from "./clicks.ts";
 import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } from "./import.ts";
 import { connectionsOf, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "./connections.ts";
 import { adsOf, writeMore } from "./ads.ts";
+import { audit } from "./audit.ts";
 import { LIMITS } from "./creative.ts";
 import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
 import { inspect } from "./inspect.ts";
@@ -510,7 +511,16 @@ export function createPlugin() {
 						one?.view === "flights" ? adsDid(db, "flight", one.id).all<AdDid>() : undefined,
 					]);
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
-					const shown = view === "reports" ? await report(db, readAsked(place.given ?? {}, today), sites) : undefined;
+					const asking = readAsked(place.given ?? {}, today);
+					const shown = view === "reports" ? await report(db, asking, sites) : undefined;
+					const audits =
+						view === "reports"
+							? await audit(db, asking, now, sites)
+							: one?.view === "orders"
+								? await audit(db, { order: one.id }, now, sites)
+								: one?.view === "flights"
+									? await audit(db, { flight: one.id }, now, sites)
+									: undefined;
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
 					const emails =
 						view === "requests" || view === "letters" || (view === "overview" && !person.job)
@@ -555,6 +565,7 @@ export function createPlugin() {
 							images: pictures,
 							code: code ?? undefined,
 							report: shown,
+							audit: audits,
 							tested,
 							preview: token,
 							news,

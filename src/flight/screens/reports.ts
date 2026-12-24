@@ -5,7 +5,9 @@ import type { Block } from "@emdash-cms/blocks/server";
 import { CLICKS_NOTE } from "../clicks.ts";
 import { leftOut, money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
 import type { Records } from "../store.ts";
+import type { Audited } from "../audit.ts";
 import { brief } from "../time.ts";
+import { audits } from "./audit.ts";
 import { chart, counts, RATED, stats, table } from "./shared.ts";
 
 /** Rows added up by what they share, the most served first. */
@@ -16,7 +18,7 @@ function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) 
 }
 
 /** Results for some days, a file for the sponsor, and what the orders are worth. */
-export function reports(all: Records, shown: Report, server: string): Block[] {
+export function reports(all: Records, shown: Report, delivery: { all: Audited[]; more: boolean } | undefined, server: string): Block[] {
 	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
 	const byDay = grouped(rows, (row) => ({ day: row.day })).sort((a, b) => b.day.localeCompare(a.day));
@@ -76,6 +78,7 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 						),
 					],
 				},
+				{ label: "Sold and served", blocks: audits(delivery ?? { all: [], more: false }, all) },
 				{
 					label: "Messages",
 					blocks: [

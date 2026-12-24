@@ -34,4 +34,23 @@ Each order has two private links, also one you booked yourself. Whoever has a li
 - **The booking page** shows where it stands, the ad, what is owed and the results. The link a sponsor got with their request becomes this one.
 - **The results page** has only the numbers and the ad, so they can pass it on.
 
-Neither shows a share, a problem or another sponsor. On the order's screen you can copy either link, replace it or turn it off.
+Neither shows a problem or another sponsor, and neither shows a share unless you turn that on for the order, [as below](#did-they-get-what-they-bought). On the order's screen you can copy either link, replace it or turn it off.
+
+## Did they get what they bought?
+
+The screen of an order and of a flight says so under **Did it get what it was sold?**, and **Sold and served** on the Reports screen says it for every booking on the days you choose. It compares two numbers:
+
+- **Its part**: the share of the views it was sold, as it was on each day. If you changed the share, the days before keep the old one.
+- **It got**: how much of what its placement was asked for it really had.
+
+| Result | What it means |
+| --- | --- |
+| As sold | The two are as close as chance allows. Every view is drawn, so they are never exactly the same. |
+| More than sold | Nobody else took the rest, so it had that too. |
+| Less than sold | **Why** says what happened: a pause, a goal that was reached, more than 100% sold, a competitor on the page. |
+| Can't be told | It is only for some pages, devices or countries, and requests are counted by placement, not by page. |
+| Too few views yet | Under 50 requests, chance says more than any share. |
+
+Only days that are over count, up to a year back. For a flight with hours of its own, its part is an estimate, because no two hours are as busy. Days when nobody asked for an ad are named, and don't count against the share. It never says how many views to expect.
+
+**To show it to the sponsor**, turn on **Its results page shows the part of the views it was sold and got** on the order. Both of their pages then have the same numbers, with the reasons in words that name nobody else. It is off until you do.

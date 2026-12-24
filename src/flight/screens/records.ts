@@ -6,6 +6,7 @@ import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, wordsOf } from "../approvals.ts";
 import { type Code, codeNotes } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
+import { auditOf, audits } from "./audit.ts";
 import { creativeProblems, IMAGE_KEY, isWorded, shapeNote } from "../creative.ts";
 import type { Clicked } from "../clicks.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
@@ -913,6 +914,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 							),
 						]
 					: []),
+				...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
 				...paying(order, details, all, given, day),
 				...renewing(order, all, given, day),
@@ -1000,6 +1002,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 		case "issues":
 			return inside(all.issues.find((one) => one.id === id) as Issue, all, day, details.clicked);
 		case "flights": {
+			const [its] = details.audit?.all ?? [];
 			const daily = table(
 				[{ key: "day", label: "Day" }, ...RATED],
 				details.days.map((one) => ({ day: brief(one.day), by: { day: one.day }, ...counts(one) })),
@@ -1021,6 +1024,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 						},
 					],
 				},
+				...(its ? auditOf(its) : []),
 				heading("Day by day"),
 				...chart(details.days),
 				...(details.days.length > MOST_DAYS

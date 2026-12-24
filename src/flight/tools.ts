@@ -13,6 +13,7 @@ import { z } from "zod";
 
 import { clashes, rivals, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { MOST_TURNS } from "./ads.ts";
+import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, VERDICTS } from "./audit.ts";
 import { mailHtml, mailText } from "./block.ts";
 import { clickDays, CLICKS_NOTE, goAddress, PLACES } from "./clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
@@ -168,6 +169,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
 		reports: `emails the sponsor their results: ${words(REPORTS)}, or empty for no`,
 		whole: "true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. It needs a flight in each",
+		shares: "true or false: whether its sponsor sees, with their results, the part of the views they were sold and got",
 	},
 	flights: {
 		order_id: "",
@@ -553,7 +555,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	report: tool({
 		description:
-			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, clicks on tracked links in newsletters, posts and episodes, and what orders are worth. Without days, this month so far.",
+			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, whether each booking got the part of the views it was sold and why not, clicks on tracked links in newsletters, posts and episodes, and what orders are worth. Without days, this month so far.",
 		input: z.object({ sponsor_id: id.optional(), from: day.optional(), to: day.optional() }),
 		destructive: false,
 		async run({ db, now }, { sponsor_id: sponsor, from, to }) {
@@ -563,7 +565,7 @@ export const TOOLS: Record<string, Tool> = {
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
 			const all = await load(db, { now, during: asked });
-			const { rows, total, more, refused, path, links } = await report(db, asked);
+			const [{ rows, total, more, refused, path, links }, delivery] = await Promise.all([report(db, asked), audit(db, asked, now)]);
 			return {
 				note: UNTRUSTED,
 				...asked,
@@ -573,6 +575,14 @@ export const TOOLS: Record<string, Tool> = {
 				...(asked.sponsor === 0 && { placements: path }),
 				newsletters_posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
 				not_counted: leftOut(refused),
+				sold_and_served: {
+					note: `${AUDIT_NOTE} The reasons name other sponsors, so they are for the operator only.`,
+					bookings: delivery.all.map((one) => ({
+						...{ flight_id: one.flight, order_id: one.order, placement_id: one.placement, days: `${one.from} to ${one.to}` },
+						...{ sold: saySold(one), should_have: sayDue(one), got: sayGot(one), result: VERDICTS[one.verdict], why: sayReasons(one) },
+					})),
+					more: delivery.more,
+				},
 				money: money(all.orders, asked),
 				money_note:
 					"part is what falls in these days when each price is spread evenly over its order's days, so months add up. amount is the same orders in full. Money is for the operator only. Never put it in anything a sponsor is sent.",

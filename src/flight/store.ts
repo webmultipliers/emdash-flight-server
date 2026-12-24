@@ -273,6 +273,8 @@ export interface Order {
 	whole: number;
 	/** Whether a draft is authorized once it is paid in full. */
 	prepaid: number;
+	/** Whether its sponsor sees the part of the views they were sold and got (audit.ts). */
+	shares: number;
 	/** Whether it is put away: out of the lists, and still in the reports. */
 	archived: number;
 }
@@ -588,6 +590,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
 	if ("whole" in record) values.whole = Boolean(record.whole);
 	if ("prepaid" in record) values.prepaid = Boolean(record.prepaid);
+	if ("shares" in record) values.shares = Boolean(record.shares);
 	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	return values;
@@ -796,6 +799,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			reports,
 			whole: values.whole === true ? 1 : 0,
 			prepaid: values.prepaid === true ? 1 : 0,
+			shares: values.shares === true ? 1 : 0,
 		};
 	},
 	flights(values, all) {
@@ -920,6 +924,7 @@ function categories(values: Values): string {
 	return found.join(",");
 }
 
+/** A flight's and an order's are read again by audit.ts, to know how they were on a day. One that changes is added there. */
 const LABELS: Record<string, string> = {
 	time_zone: "time zone",
 	site_id: "site",
@@ -995,6 +1000,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
 				if (name === "whole") return row.whole ? "the whole page, with no other sponsor beside it" : "no longer the whole page";
 				if (name === "prepaid") return row.prepaid ? "goes live once it is paid" : "no longer goes live by being paid";
+				if (name === "shares") return `the part sold and served ${row.shares ? "shown to" : "hidden from"} its sponsor`;
 				if (name === "tags") return `UTM tags on its link ${row.tags ? "turned on" : "turned off"}`;
 				if (name === "enabled") return row.enabled ? "turned on" : "turned off";
 				return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;

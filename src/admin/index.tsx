@@ -76,7 +76,13 @@ function Screen({ page }: { page: string }) {
 	);
 
 	useEffect(() => {
-		send({ type: "page_load", page });
+		// The guide links to one record as ?id=12 (flight/handbook.ts). It is taken once, so that the menu leads to the list again.
+		const id = Number(new URLSearchParams(location.search).get("id"));
+		const view = page.slice(1);
+		if (Number.isInteger(id) && id > 0 && location.pathname.endsWith(`/flight${page}`)) {
+			history.replaceState(history.state, "", location.pathname);
+			send({ type: "block_action", action_id: `go:${view}`, value: { view, id } });
+		} else send({ type: "page_load", page });
 		return () => {
 			asked.current++;
 			quiet();

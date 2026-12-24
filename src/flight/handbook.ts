@@ -1,0 +1,570 @@
+/**
+ * The server explaining itself to whoever is signed in: a guide written from
+ * its own records, a section for each sponsor, and the documentation it came
+ * with, with this server's addresses in the examples.
+ *
+ * It only reads. Everything is changed in the admin, which each part links to.
+ * What someone with a job sees here is what staff.ts lets them see there.
+ */
+
+import { adsOf as turnsOf } from "./ads.ts";
+import { voiceOf } from "./engine.ts";
+import { deals } from "./deals.ts";
+import { FORMATS, saying } from "./creative.ts";
+import { linkAddress, linksOf } from "./links.ts";
+import { load } from "./load.ts";
+import { KINDS, owing, priceIn, STATUSES } from "./orders.ts";
+import { parts } from "./pages.ts";
+import type { View } from "./places.ts";
+import { leftOut, NOTE, sum } from "./report.ts";
+import { packageProblems } from "./requests.ts";
+import { sells, where } from "./screens/shared.ts";
+import type { Site } from "./sites.ts";
+import { adsOf, esc, page, price } from "./sponsor.ts";
+import { JOBS, type Person, reaches } from "./staff.ts";
+import {
+	contactsOf,
+	lately,
+	LATELY,
+	type Lately,
+	needsAttention,
+	type Order,
+	placeOf,
+	type Placement,
+	type Records,
+	RUNNING,
+	type Sponsor,
+	type Standing,
+	standing,
+	type Flight,
+} from "./store.ts";
+import { dayIn, span, written } from "./time.ts";
+import { AUTOMATIC, newerVersion, UPSTREAM, VERSION } from "./updates.ts";
+
+/** One of the documents a server comes with (docs/), as HTML. */
+export interface Doc {
+	title: string;
+	html: string;
+	headings: { slug: string; text: string }[];
+}
+export type Docs = Record<string, Doc>;
+
+export interface Reader {
+	db: D1Database;
+	person: Person;
+	server: string;
+	now: number;
+	docs: Docs;
+	/** Whether this server can send emails. */
+	emails: boolean;
+}
+
+const ADMIN = "/_emdash/admin";
+const said = (many: number): string => many.toLocaleString("en-US");
+const count = (many: number, one: string, more = `${one}s`): string => `${many === 1 ? "one" : said(many)} ${many === 1 ? one : more}`;
+const list = (some: string[]): string => (some.length < 2 ? (some[0] ?? "") : `${some.slice(0, -1).join(", ")} and ${some.at(-1)}`);
+/** A page in the admin, or one record there. */
+const to = (view: View, label: string, id?: number): string => `<a href="${ADMIN}/plugins/flight/${view}${id ? `?id=${id}` : ""}">${esc(label)}</a>`;
+const open = (view: View, label: string, id?: number): string => `<p class="open">${to(view, label, id)}</p>`;
+const code = (text: string): string => `<div class="code"><pre tabindex="0"><code>${esc(text)}</code></pre></div>`;
+const grid = (name: string, heads: string[], rows: string[][]): string =>
+	`<div class="wide" tabindex="0" role="region" aria-label="${esc(name)}"><table><thead><tr>${heads.map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead><tbody>${rows
+		.map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((one) => `<td>${one}</td>`).join("")}</tr>`)
+		.join("")}</tbody></table></div>`;
+
+/** The parts of the guide, in order, and what each answers. */
+const PARTS: Record<string, [string, string]> = {
+	"": ["This server", "What it does now, and what is left to do"],
+	websites: ["Your websites", "What is on each page, and the code that puts ads there"],
+	ads: ["How an ad is chosen", "Who gets each placement at this moment, and why"],
+	sponsors: ["Your sponsors", "What each one has, sees and waits for"],
+	selling: ["Selling", "Your packages, your media kit and what happens to a request"],
+	counting: ["What is counted", "What the numbers mean, and what is left out"],
+	server: ["Running it", "Emails, people, connections, updates and backups"],
+};
+
+type Stood = Flight & Standing;
+interface Now extends Reader {
+	all: Records;
+	stood: Stood[];
+	did: Map<number, Lately>;
+}
+
+/** Answer a page of the guide, or null when there is none at that address. */
+export async function handbook(path: string, reader: Reader): Promise<Response | null> {
+	const { db, person, now, docs } = reader;
+	const [first = "", second, ...more] = path.split("/").filter(Boolean);
+	if (more.length > 0) return null;
+	if (first === "docs") {
+		const doc = second && Object.hasOwn(docs, second) ? docs[second] : undefined;
+		return doc ? show(reader, `docs/${second}`, doc.title, await localized(doc.html, reader)) : null;
+	}
+	if (!Object.hasOwn(PARTS, first) || (second !== undefined && first !== "sponsors")) return null;
+	const { sites } = person;
+	const id = second === undefined ? undefined : Number(second);
+	if (id !== undefined && !(Number.isInteger(id) && id > 0)) return null;
+	const all = await load(db, id === undefined ? { now, sites, current: true } : { now, sites, whole: { sponsors: [id] } });
+	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
+	const did = await lately(db, today);
+	for (const each of did.keys()) if (!all.placements.some((one) => one.id === each)) did.delete(each);
+	const it: Now = { ...reader, all, did, stood: all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts })) };
+	if (id !== undefined) {
+		const sponsor = all.sponsors.find((one) => one.id === id);
+		return sponsor ? show(reader, "sponsors", sponsor.name, await oneSponsor(it, sponsor)) : null;
+	}
+	const written = { "": home, websites, ads, sponsors, selling, counting, server: running }[first];
+	return written ? show(reader, first, PARTS[first][0], await written(it)) : null;
+}
+
+/** For someone who can sign in and has no job here yet. */
+export const noJob = (): Response =>
+	page(
+		200,
+		"No access yet",
+		`<h1>You don’t have a job here yet</h1><p>Ask an administrator of this server to choose what you can do, under People.</p><p><a href="/media-kit">See the media kit</a></p>`,
+	);
+
+function show({ docs }: Reader, at: string, title: string, body: string): Response {
+	const link = (path: string, label: string) =>
+		`<li><a href="${path === "" ? "/" : `/guide/${path}`}"${path === at ? ' aria-current="page"' : ""}>${esc(label)}</a></li>`;
+	const menu = `<ul>${Object.entries(PARTS)
+		.map(([path, [label]]) => link(path, label))
+		.join("")}</ul><p>Reference</p><ul>${Object.entries(docs)
+		.map(([path, doc]) => link(`docs/${path}`, doc.title))
+		.join("")}</ul>`;
+	return page(200, `${title}: guide to this ad server`, `<h1>${esc(title)}</h1>${body}`, undefined, {
+		style: STYLE,
+		script: SCRIPT,
+		before: `<div class="bar"><a class="name" href="/">EmDash Flight Server</a><a href="/media-kit">Media kit</a><a class="button" href="${ADMIN}">Open the admin</a></div>
+			<div class="book"><nav class="side" aria-label="Guide">${menu}</nav><details class="small"><summary>All pages</summary><nav aria-label="Guide">${menu}</nav></details>`,
+		after: "</div>",
+	});
+}
+
+/** What a document says, with this server's own address, site and placement where it has examples. */
+async function localized(html: string, { db, person, server, now }: Reader): Promise<string> {
+	const { sites, placements } = await load(db, { now, sites: person.sites });
+	const site = sites.find((one) => placements.some((each) => each.site_id === one.id)) ?? sites[0];
+	const placement = placements.find((one) => one.site_id === site?.id);
+	const own = html.replaceAll("https://sponsors.example.com", server);
+	if (!site) return own;
+	const named = own.replaceAll("example-magazine", site.key);
+	return `<p class="note">The examples have this server’s address and ${esc(site.name)}’s keys in them, so you can copy them as they are.</p>${
+		placement ? named.replaceAll("article-sidebar", placement.key) : named
+	}`;
+}
+
+/** What a placement did lately, in one sentence. */
+const didLately = (one: Lately | undefined): string =>
+	one
+		? `asked for an ad ${said(one.requests)} times in the last ${LATELY} days, served ${said(one.served)} and seen ${said(one.seen)}`
+		: `not asked for an ad in the last ${LATELY} days`;
+const asked = (site: Site, { all, did }: Now): number =>
+	all.placements.filter((one) => one.site_id === site.id).reduce((so, one) => so + (did.get(one.id)?.requests ?? 0), 0);
+const sponsorOf = (flight: Flight, all: Records): Sponsor | undefined =>
+	all.sponsors.find((one) => one.id === all.orders.find((order) => order.id === flight.order_id)?.sponsor_id);
+const toSponsor = (one: Sponsor): string => `<a href="/guide/sponsors/${one.id}">${esc(one.name)}</a>`;
+
+/** What it does now, in sentences, and what there is to do or turn on. */
+async function home(it: Now): Promise<string> {
+	const { all, stood, person, db, emails, server } = it;
+	const live = stood.filter((one) => RUNNING.includes(one.state));
+	const who = [...new Set(live.map((one) => sponsorOf(one, all)).filter((one) => one !== undefined))];
+	const wrong = stood.filter(needsAttention);
+	const open = deals(all, dayIn(it.now, all.sites[0]?.time_zone ?? "UTC")).filter((one) => one.waits);
+	const newer = person.job ? undefined : await newerVersion(db);
+	const kits = all.sites.filter((one) => one.enabled && one.selling);
+	const silent = all.sites.filter((one) => one.enabled && asked(one, it) === 0);
+	const is = `<p class="lead">This is the ad server for ${all.sites.length === 0 ? "no website yet" : esc(list(all.sites.slice(0, 5).map((one) => one.name))) + (all.sites.length > 5 ? ` and ${all.sites.length - 5} more` : "")}. ${
+		live.length === 0
+			? "No ad is live."
+			: `${count(live.length, "flight is", "flights are").replace(/^./, (first) => first.toUpperCase())} live, for ${list(who.slice(0, 5).map(toSponsor))}${who.length > 5 ? ` and ${who.length - 5} more` : ""}.`
+	}</p>`;
+	/** What is there, and what isn't yet: [done, what, where it is explained or changed]. */
+	const state: [boolean, string, string][] = [
+		[
+			all.sites.length > 0,
+			all.sites.length > 0 ? `Websites: ${all.sites.length}, with ${count(all.placements.length, "placement")}` : "No website yet",
+			to("sites", "Sites"),
+		],
+		...(all.sites.length > 0
+			? ([
+					[
+						silent.length === 0,
+						silent.length === 0
+							? "Every website asks for ads"
+							: `No ad was asked for in ${LATELY} days on ${esc(list(silent.slice(0, 3).map((one) => one.name)))}`,
+						'<a href="/guide/websites">The code to paste</a>',
+					],
+				] as [boolean, string, string][])
+			: []),
+		[
+			wrong.length === 0,
+			wrong.length === 0 ? "No flight has a problem" : `${wrong.length === 1 ? "A flight has" : `${wrong.length} flights have`} a problem`,
+			wrong.length === 0 ? '<a href="/guide/ads">How ads are chosen</a>' : to("overview", "See which"),
+		],
+		[
+			kits.length > 0,
+			kits.length > 0
+				? `Visitors see a media kit for ${esc(list(kits.slice(0, 3).map((one) => one.name)))}`
+				: "Visitors see no media kit, only a way to sign in",
+			kits.length > 0 ? '<a href="/media-kit">See it</a>' : '<a href="/guide/selling">How to open it</a>',
+		],
+		...(person.job
+			? []
+			: ([
+					[emails, emails ? "Emails can be sent" : "Emails are off, so nobody is told when an ad stops", '<a href="/guide/server#emails">Emails</a>'],
+					[
+						!newer,
+						newer ? `Version ${esc(newer)} is available. This is ${VERSION}` : `Version ${VERSION}, the newest it knows of`,
+						'<a href="/guide/server#updates">Updates</a>',
+					],
+				] as [boolean, string, string][])),
+	];
+	return `${is}
+		${
+			open.length > 0
+				? `<h2>Waits for you</h2><ul>${open
+						.slice(0, 6)
+						.map(({ order, request, waits }) => {
+							const sponsor = all.sponsors.find((one) => one.id === order?.sponsor_id);
+							return `<li><strong>${sponsor ? toSponsor(sponsor) : esc(request?.sponsored ?? "")}</strong>: ${esc(waits)} ${order ? to("orders", "Open the order", order.id) : to("requests", "Open the request", request?.id)}</li>`;
+						})
+						.join("")}</ul>${open.length > 6 ? `<p>${to("deals", `All ${open.length}`)}</p>` : ""}`
+				: ""
+		}
+		<h2>How it stands</h2><ul class="state">${state.map(([good, what, link]) => `<li><b>${good ? "OK" : "To do"}</b><span>${what}</span>${link}</li>`).join("")}</ul>
+		<h2>How it works</h2>
+		<ol><li>A page of a website asks <code>${esc(new URL(server).host)}</code> what its placements show.</li>
+			<li>The server looks at what is booked there and <a href="/guide/ads">chooses one ad</a> for each, or none.</li>
+			<li>The page draws the ad under the website’s label, and says when it was <a href="/guide/counting">served, seen and clicked</a>.</li>
+			<li>The <a href="/guide/sponsors">sponsor</a> sees those numbers on a private page.</li></ol>
+		<h2>In this guide</h2><dl class="topics">${Object.entries(PARTS)
+			.filter(([path]) => path !== "")
+			.map(([path, [label, about]]) => `<div><dt><a href="/guide/${path}">${label}</a></dt><dd>${about}</dd></div>`)
+			.join("")}</dl>`;
+}
+
+/** What a placement takes, in words. */
+const takes = (one: Placement): string =>
+	list(
+		parts(one.formats).map((format) => {
+			const name = `${(FORMATS[format] ?? format).replace(/^[A-Z](?![A-Z])/, (first) => first.toLowerCase())}s`;
+			return ["banner", "html"].includes(format) && one.sizes ? `${name} (${parts(one.sizes).join(", ").replaceAll("x", " × ")})` : name;
+		}),
+	);
+
+function websites(it: Now): string {
+	const { all, server, did, stood } = it;
+	if (all.sites.length === 0)
+		return `<p>Add the first website that will show ads. It can be made with anything: all it needs is one script.</p>${open("sites", "Add a website")}`;
+	return all.sites
+		.map((site) => {
+			const its = all.placements.filter((one) => one.site_id === site.id);
+			const slots = its.filter((one) => one.enabled && one.selector === "");
+			const many = asked(site, it);
+			return `<section id="${esc(site.key)}"><h2>${esc(site.name)}</h2>
+				<p>${site.enabled ? "" : "<strong>It is off, so nothing shows on it.</strong> "}It is on ${esc(list(site.domains))}, and its days start and end in ${esc(site.time_zone.replaceAll("_", " "))} time. ${
+					many > 0
+						? `Its pages asked for ads ${said(many)} times in the last ${LATELY} days, so the script works.`
+						: `Its pages haven’t asked for an ad in the last ${LATELY} days. Check that the script is on them.`
+				}</p>
+				<h3>Its script</h3><p>Once on every page that shows ads:</p>${code(`<script async src="${server}/${site.key}/flight.js"></script>`)}
+				${slots.length > 0 ? `<h3>Its slots</h3><p>Each where its ad goes:</p>${code(slots.map((one) => `<div data-flight="${one.key}"${one.height > 0 ? ` style="min-height: ${one.height}px"` : ""}></div>`).join("\n"))}` : ""}
+				<h3>Its placements</h3>${
+					its.length === 0
+						? `<p>None yet. A placement is a place where ads go, such as a sidebar.</p>${open("placements", "Add a placement")}`
+						: `<ul>${its
+								.map((one) => {
+									const live = stood.filter((flight) => flight.placement_id === one.id && RUNNING.includes(flight.state));
+									return `<li><strong>${to("placements", one.name, one.id)}</strong>${one.enabled ? "" : " (off)"} takes ${esc(takes(one))}. ${
+										one.selector ? "It finds its own spot on the page, so it needs no slot. " : ""
+									}It was ${esc(didLately(did.get(one.id)))}. ${live.length === 0 ? "Nothing is live in it." : `Live in it: ${count(live.length, "flight")}.`}</li>`;
+								})
+								.join("")}</ul>`
+				}
+				${
+					site.pages.length > 0
+						? `<h3>Its pages</h3><p>A flight can be for some of these only:</p><details><summary>${count(site.pages.length, "page or key", "pages and keys").replace(/^./, (first) => first.toUpperCase())}</summary><ul class="keys">${site.pages.map((one) => `<li>${esc(one.name)} <code>${esc(one.key)}</code></li>`).join("")}</ul></details>`
+						: ""
+				}
+				${open("sites", `Change ${site.name}`, site.id)}</section>`;
+		})
+		.join("")
+		.concat(
+			'<p>For targeting, JavaScript and styles, see <a href="/guide/docs/implementation">the reference for developers</a>. On WordPress, use <a href="/guide/docs/wordpress">the snippet</a>.</p>',
+		);
+}
+
+function ads({ all, stood }: Now): string {
+	const placed = all.placements.map((one) => {
+		const site = all.sites.find((each) => each.id === one.site_id);
+		const live = stood.filter((flight) => flight.placement_id === one.id && RUNNING.includes(flight.state));
+		const house = live.filter((flight) => flight.tier === "house");
+		const sold = live.filter((flight) => flight.tier !== "house").sort((one, other) => voiceOf(other) - voiceOf(one));
+		const row = (flight: Stood) => {
+			const sponsor = sponsorOf(flight, all);
+			const many = turnsOf(flight).length;
+			return [
+				`${sponsor ? toSponsor(sponsor) : "A sponsor"} ${to("flights", `#${flight.id}`, flight.id)}`,
+				esc(sells(flight)),
+				esc(where(flight, all)),
+				`${esc(flight.state)}${many > 1 ? `, ${many} ads take turns` : ""}`,
+			];
+		};
+		return `<section><h3>${all.sites.length > 1 ? `${esc(site?.name ?? "")}: ` : ""}${esc(one.name)}</h3>${
+			live.length === 0
+				? "<p>Nothing is live here, so the slot closes.</p>"
+				: `<p>${
+						sold.length === 0
+							? "Nothing is sold here now, so the house ads have it."
+							: house.length === 0
+								? "There is no house ad, so where nothing sold fits, the slot closes."
+								: sold.some((flight) => voiceOf(flight) === 0)
+									? "The house ads show only where no paid flight splits the traffic."
+									: "The house ads have what the shares leave."
+					}</p>${grid(`Live in ${one.name}`, ["Sponsor", "Gets", "Where", "Now"], [...sold, ...house].map(row))}`
+		}</section>`;
+	});
+	return `<p>Each time a page asks, the server goes through these steps, for each placement:</p>
+		<ol><li><strong>Who fits.</strong> A flight counts only if its order is authorized, today is one of its days, and the page, device, country, hour and size are ones it is for.</li>
+			<li><strong>Who was sold a share.</strong> A flight with a share of voice gets that part of the views: 25% is every fourth one.</li>
+			<li><strong>Who splits the rest.</strong> Other paid flights share what is left.</li>
+			<li><strong>House ads.</strong> They have what is left when no paid flight splits it.</li></ol>
+		<p>Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. A pause works at the next request.</p>
+		<h2>Your placements now</h2>${placed.join("") || "<p>There is no placement yet.</p>"}
+		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Test a request")}`;
+}
+
+/** When an order is, and what it came to. */
+const terms = (order: Order, today: string): string => {
+	const { owed, state } = owing(order, today);
+	const cost = order.amount === null ? "no price" : priceIn(order.amount, order.currency);
+	return `${KINDS[order.kind] ?? order.kind}, ${STATUSES[order.status]?.toLowerCase() ?? order.status}, ${span(order.starts, order.ends)}${
+		order.kind === "paid"
+			? `, ${cost}${order.payment || order.received > 0 ? ` (${state.toLowerCase()}${owed > 0 ? `, ${priceIn(owed, order.currency)} left` : ""})` : ""}`
+			: ""
+	}`;
+};
+
+function sponsors({ all, stood, now }: Now): string {
+	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
+	const some = all.sponsors.filter((one) => all.orders.some((order) => order.sponsor_id === one.id));
+	const waits = deals(all, today);
+	return `<p>Each sponsor has a section of their own: what they booked, where it shows, what it did and what they see of it.</p>
+		${
+			some.length === 0
+				? `<p>Nobody has a booking now. ${to("sponsors", "All sponsors")}</p>`
+				: `<ul class="people">${some
+						.map((one) => {
+							const orders = all.orders.filter((order) => order.sponsor_id === one.id);
+							const live = stood.filter((flight) => RUNNING.includes(flight.state) && orders.some((order) => order.id === flight.order_id));
+							const wait = waits.find((deal) => deal.waits && deal.order?.sponsor_id === one.id);
+							return `<li><strong>${toSponsor(one)}</strong><span>${live.length > 0 ? `Live, with ${count(live.length, "flight")}` : "Not live now"}. ${esc(orders.length === 1 ? terms(orders[0], today).replace(/^./, (first) => first.toUpperCase()) : `${orders.length} orders`)}.${wait ? ` <b>${esc(wait.waits)}</b>` : ""}</span></li>`;
+						})
+						.join("")}</ul><p>Sponsors whose bookings ended a while ago are ${to("sponsors", "in the admin")}.</p>`
+		}
+		<h2>What a sponsor can see and do</h2>
+		<p>Sponsors have no account. Each order has two private links, and whoever has one can open it:</p>
+		<dl class="topics"><div><dt>The booking page</dt><dd>For the sponsor. It says where the booking stands, shows the ad and its results, and has your payment link. They approve their ad or ask for a change there. A change waits for you and never goes live by itself.</dd></div>
+			<div><dt>The results page</dt><dd>To pass on. It has the numbers and the ad, and no price or button.</dd></div></dl>
+		<p>Neither shows a tier, a share, a problem or another sponsor. You can replace a link or turn it off on the order’s screen.</p>`;
+}
+
+/** Everything about one sponsor, for whoever looks after them. */
+async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
+	const { all, stood, now, db, person, server } = it;
+	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
+	const orders = all.orders.filter((one) => one.sponsor_id === sponsor.id);
+	const its = stood.filter((one) => orders.some((order) => order.id === one.order_id));
+	const live = its.filter((one) => RUNNING.includes(one.state));
+	const did = sum(its);
+	const waits = deals(all, today).filter((one) => one.waits && one.order?.sponsor_id === sponsor.id);
+	const people = contactsOf(sponsor.contact);
+	const over = (order: Order) => ["completed", "cancelled"].includes(order.status) || (order.ends !== "" && order.ends < today);
+	const present = orders.filter((one) => !over(one));
+	const booking = async (order: Order): Promise<string> => {
+		const flights = its.filter((one) => one.order_id === order.id);
+		const mentions = all.mentions.filter((one) => one.order_id === order.id);
+		// As on the order's own screen: these links open to anyone, so not everybody gets them.
+		const links = person.job === "read" || (await reaches(db, person, "orders", order.id)) ? null : await linksOf(db, order.id);
+		const link = (kind: "order" | "results", label: string) =>
+			links?.[kind]
+				? `<li><a href="/${kind}/${links[kind]}">${label}</a>${code(linkAddress(server, kind, links[kind]))}</li>`
+				: `<li>${label}: turned off</li>`;
+		return `<section id="order-${order.id}"><h3>${esc(order.name || `Order #${order.id}`)}</h3><p>${esc(terms(order, today).replace(/^./, (first) => first.toUpperCase()))}. ${to("orders", "Open the order", order.id)}</p>
+			${
+				flights.length > 0
+					? grid(
+							`Flights of order ${order.id}`,
+							["Placement", "Gets", "Where", "Now", "Served", "Seen", "Clicks"],
+							flights.map((one) => [
+								to("flights", all.placements.find((each) => each.id === one.placement_id)?.name ?? "A placement", one.id),
+								esc(sells(one)),
+								esc(where(one, all)),
+								esc([one.state, ...one.problems].join(". ")),
+								...[one.served, one.seen, one.clicks].map(said),
+							]),
+						)
+					: ""
+			}
+			${
+				mentions.length > 0
+					? `<ul>${mentions
+							.map((one) => {
+								const { name, day } = placeOf(one, all);
+								return `<li>${esc(name)}${day ? `, ${esc(written(day))}` : ""}</li>`;
+							})
+							.join("")}</ul>`
+					: ""
+			}
+			${flights.length + mentions.length === 0 ? "<p>It has no flight yet, so nothing can show.</p>" : ""}
+			${links && order.kind !== "house" ? `<h4>What they see</h4><ul>${link("order", "Their booking page")}${link("results", "The results, to pass on")}</ul>` : ""}</section>`;
+	};
+	const past = orders.filter(over);
+	const drawn = adsOf(all);
+	const own = all.creatives.flatMap((one, at) => (one.sponsor_id === sponsor.id && !one.archived ? [{ one, html: drawn[at] }] : []));
+	return `<p class="lead">${sponsor.website ? `<a href="${esc(sponsor.website)}" rel="noreferrer">${esc(new URL(sponsor.website).host)}</a>. ` : ""}${
+		live.length > 0 ? `Live now, with ${count(live.length, "flight")}.` : "Nothing of theirs is live now."
+	} ${did.served > 0 ? `So far their ads were served ${said(did.served)} times, seen ${said(did.seen)} and clicked ${said(did.clicks)}.` : ""}</p>
+		${waits.length > 0 ? `<h2>Waits for you</h2><ul>${waits.map(({ waits: what, order }) => `<li>${esc(what)} ${to("orders", "Open the order", order?.id)}</li>`).join("")}</ul>` : ""}
+		<h2>Booked</h2>${(await Promise.all(present.map(booking))).join("") || "<p>Nothing at the moment.</p>"}
+		${past.length > 0 ? `<details><summary>Earlier orders: ${past.length}</summary><ul>${past.map((one) => `<li>${to("orders", one.name || `Order #${one.id}`, one.id)}: ${esc(terms(one, today))}</li>`).join("")}</ul></details>` : ""}
+		<h2>Their ads</h2>${own.map(({ one, html }) => `${html}<p class="open">${to("creatives", `Change “${(one.name || saying(one) || `Creative #${one.id}`).slice(0, 60)}”`, one.id)}</p>`).join("") || "<p>None yet.</p>"}
+		<h2>Who to write to</h2>${people.length > 0 ? `<ul>${people.map(({ email, who }) => `<li>${email ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : ""}${email && who ? ", " : ""}${esc(who)}</li>`).join("")}</ul>` : "<p>Nobody yet.</p>"}
+		${open("sponsors", `Change ${sponsor.name}`, sponsor.id)}`;
+}
+
+function selling({ all, server, person }: Now): string {
+	const waiting = all.requests.filter((one) => one.status === "new").length;
+	return `<p>Sponsors can see what you offer and ask for it by themselves. This server’s own address is the media kit: whoever opens it without signing in sees your packages, what your placements did lately, and can try an ad in place. <a href="/media-kit">See it as a visitor</a></p>
+		${all.sites
+			.map((site) => {
+				const its = all.packages.filter((one) => one.site_id === site.id);
+				const on = site.enabled && site.selling;
+				return `<section id="${esc(site.key)}"><h2>${esc(site.name)}</h2>
+					<p>${on ? "Its media kit is open. Link to it from the website:" : `Its media kit is closed: visitors don’t see ${esc(site.name)} here at all. To open it, turn on <strong>Page for sponsors</strong> on the site’s screen.`}</p>
+					${on ? code(`${server}/${all.sites.length > 1 ? `?site=${site.key}` : ""}`) + `<p>Or straight to the form:</p>${code(`${server}/${site.key}/sponsor`)}` : ""}
+					${
+						its.length === 0
+							? "<p>It has no package yet. A package says what a sponsor gets, for how many days, at what price.</p>"
+							: `<ul>${its
+									.map((one) => {
+										const problems = packageProblems(one, all.placements, all.newsletters);
+										return `<li><strong>${to("packages", one.name, one.id)}</strong>, ${esc(price(one))}. ${!one.enabled ? "It is off." : problems.length > 0 ? `<b>Sponsors can’t see it:</b> ${esc(problems.join(" "))}` : one.history ? "The kit says what its placements did lately." : "The kit doesn’t say what its placements did. You can turn that on in the package."}</li>`;
+									})
+									.join("")}</ul>`
+					}
+					<p class="open">${person.job ? "" : `${to("sites", "Open its settings", site.id)}, `}${to("packages", "Packages")}</p></section>`;
+			})
+			.join("")}
+		<h2>What happens to a request</h2>
+		<ol><li>A sponsor picks a package and a day, writes an ad and sends it. ${waiting > 0 ? `<strong>${count(waiting, "request waits", "requests wait").replace(/^./, (first) => first.toUpperCase())} for you now.</strong>` : "None waits for you now."} ${to("requests", "Requests")}</li>
+			<li>You book it, which makes the order and its flights as a draft, or decline it. A draft holds its days.</li>
+			<li>You agree on payment yourself. This server takes no money, but an order can have the link to where you do.</li>
+			<li>You authorize the order, and it runs on its days.</li></ol>`;
+}
+
+function counting({ all, did }: Now): string {
+	const rows = all.placements.flatMap((one) => {
+		const its = did.get(one.id);
+		return its ? [[esc(one.name), ...[its.requests, its.served, its.seen, its.clicks].map(said)]] : [];
+	});
+	return `<p>${esc(NOTE)}</p>
+		<h2>Your last ${LATELY} days</h2>${rows.length > 0 ? grid(`The last ${LATELY} days`, ["Placement", "Asked for", "Served", "Seen", "Clicks"], rows) : "<p>Nothing was counted.</p>"}
+		<dl class="topics"><div><dt>Asked for</dt><dd>A page asked what the placement shows.</dd></div><div><dt>Served</dt><dd>An ad was drawn there.</dd></div>
+			<div><dt>Seen</dt><dd>At least half of it was in view for one second.</dd></div><div><dt>Clicks</dt><dd>Its link was used.</dd></div></dl>
+		<h2>What was left out</h2><p>${esc(leftOut(all.refused) || "Nothing so far.")}</p>
+		<p>An ad counts at most so many times of a kind in one placement in a day, to stop a flood: ${all.sites.map((one) => `${said(one.ceiling)} on ${esc(one.name)}`).join(", ") || "20,000"}.</p>
+		<h2>Your readers</h2><p>The script sets no cookie and stores nothing on their device. The server keeps totals, and nothing in them is about one person. <a href="/guide/docs/privacy">What it keeps, with words for your privacy policy</a></p>
+		${open("reports", "Reports, and a file for each sponsor")}`;
+}
+
+async function running({ all, db, person, emails }: Now): Promise<string> {
+	if (person.job)
+		return `<p>Your job here is “${esc(JOBS[person.job])}”${person.sites ? `, on ${esc(list(all.sites.map((one) => one.name)))}` : ""}. The server itself is looked after by its administrators.</p>`;
+	const newer = await newerVersion(db);
+	const many = async (table: "staff" | "connections") => (await db.prepare(`SELECT COUNT(*) AS many FROM ${table}`).first<{ many: number }>())?.many ?? 0;
+	const [staff, connections] = await Promise.all([many("staff"), many("connections")]);
+	const writes = all.sites.filter((one) => one.letters);
+	return `<h2 id="emails">Emails</h2><p>${
+		emails
+			? "This server can send emails. It tells administrators about a new request, an ad that stopped, a website that went quiet and an order that ends soon."
+			: 'Emails are off, so only the admin says when something needs you. <a href="/guide/docs/readme#emails">How to turn them on</a>'
+	} ${writes.length > 0 ? `Sponsors of ${esc(list(writes.map((one) => one.name)))} are written to.` : "Sponsors aren’t written to."} ${to("letters", "Emails to sponsors")}</p>
+		<h2 id="people">People</h2><p>${staff === 0 ? "Only administrators work here." : `${count(staff, "person has a job", "people have a job").replace(/^./, (first) => first.toUpperCase())} here besides the administrators.`} You can let others in to read, to sell and book, or to manage placements too, on every website or some. ${to("staff", "People")}</p>
+		<h2 id="connections">Other tools</h2><p>${connections === 0 ? "Nothing is connected." : `${count(connections, "connection is", "connections are").replace(/^./, (first) => first.toUpperCase())} set up.`} A CRM can be told about requests and orders, and a spreadsheet can read results. ${to("connections", "Connections")}, <a href="/guide/docs/connections">how they work</a></p>
+		<p>Claude can run this server with you: book, pause, report. ${to("claude", "Connect Claude")}</p>
+		<h2 id="updates">Updates</h2><p>It runs version ${VERSION}. ${newer ? `<strong>Version ${esc(newer)} is available.</strong> <a href="https://github.com/${UPSTREAM}/releases/tag/v${esc(newer)}">What changed</a>.` : "It knows of no newer one."} ${
+			AUTOMATIC
+				? "New versions install by themselves within a few days, unless one needs something from you."
+				: "A new version comes to your GitHub repository as a pull request, and nothing changes until you merge it."
+		} <a href="/guide/docs/updating">How updates work</a></p>
+		<h2 id="backup">Backup</h2><p>Everything can be downloaded as one file, and an empty server made from it. ${to("backup", "Backup")}, <a href="/guide/docs/backup">how to restore one</a></p>
+		<h2 id="cost">What it costs</h2><p>It runs in your own Cloudflare account, and Cloudflare bills you by use. <a href="/guide/docs/readme#what-it-costs">What that comes to</a></p>`;
+}
+
+/** A button to copy each piece of code. Without it, the code can still be selected. */
+const SCRIPT = `for (const block of document.querySelectorAll("pre")) {
+	const button = document.createElement("button");
+	button.type = "button";
+	button.textContent = "Copy";
+	button.addEventListener("click", async () => {
+		try {
+			await navigator.clipboard.writeText(block.textContent.trim());
+			button.textContent = "Copied";
+		} catch {
+			getSelection().selectAllChildren(block);
+			button.textContent = "Selected";
+		}
+		setTimeout(() => { button.textContent = "Copy"; }, 2000);
+	});
+	block.after(button);
+}`;
+
+const STYLE = `
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.25rem; padding: 0.75rem 1.25rem; border-block-end: 1px solid var(--line); }
+.bar .name { margin-inline-end: auto; font-weight: 600; text-decoration: none; }
+.bar a:not(.button) { color: inherit; }
+.bar .button { padding: 0.375rem 0.875rem; }
+.book { max-width: 72rem; margin-inline: auto; }
+.book main { max-width: 48rem; margin: 0; padding-block: 2rem 4rem; }
+.side { display: none; }
+.small { margin: 0; padding: 0.75rem 1.25rem; border-block-end: 1px solid var(--line); }
+.side ul, .small ul, .state, .people { margin: 0; padding: 0; list-style: none; }
+.side p, .small p { margin: 1.25rem 0 0.25rem; color: var(--quiet); font-size: 0.9375rem; }
+.side li a, .small li a { display: block; padding: 0.25rem 0; color: inherit; text-decoration: none; }
+.side li a:hover, .small li a:hover { text-decoration: underline; }
+.side [aria-current], .small [aria-current] { font-weight: 600; }
+h3 { margin: 1.5rem 0 0.25rem; font-size: 1.0625rem; }
+h4 { margin: 1rem 0 0.25rem; font-size: 1rem; }
+h2, h3, section { scroll-margin-top: 1rem; }
+main a { color: light-dark(#0b57d0, #a8c7fa); }
+.ad a, .button { color: var(--over); }
+li { margin-block-end: 0.375rem; }
+ul, ol { padding-inline-start: 1.375rem; }
+.lead { font-size: 1.125rem; }
+.note { padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+.open { margin-block-start: 0.75rem; }
+code { font: 0.875em/1.5 ui-monospace, monospace; }
+pre { margin: 0; padding: 0.75rem 1rem; overflow-x: auto; border-radius: 0.375rem; background: light-dark(#f3f3f3, #262626); overflow-wrap: normal; }
+pre + button { margin-block: 0.25rem 0.75rem; padding: 0.125rem 0.625rem; background: none; color: inherit; font-size: 0.875rem; font-weight: 400; box-shadow: inset 0 0 0 1px var(--line); }
+.state li { display: flex; flex-wrap: wrap; gap: 0 0.75rem; margin: 0; padding-block: 0.625rem; border-block-end: 1px solid var(--line); }
+.state span { flex: 1 1 14rem; }
+.state b { flex: 0 0 3.5rem; }
+@media (max-width: 40rem) { .state li > a { flex-basis: 100%; margin-inline-start: 4.25rem; } }
+.people li { padding-block: 0.625rem; margin: 0; border-block-end: 1px solid var(--line); }
+.people span { display: block; }
+.topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); gap: 1rem 2rem; margin-block-end: 1rem; }
+.topics dt { color: inherit; font-weight: 600; }
+.topics dd { color: var(--quiet); }
+.keys { columns: 16rem; }
+main td, main th { padding-inline-end: 1rem; text-align: start; vertical-align: top; overflow-wrap: normal; }
+main img { max-width: 100%; max-height: 40rem; width: auto; height: auto; }
+@media (min-width: 60rem) {
+	.book { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem; padding-inline: 1.25rem; }
+	.side { display: block; position: sticky; inset-block-start: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding-block: 2rem; }
+	.small { display: none; }
+}
+@media print { .bar, .side, .small, button { display: none; } }
+`;

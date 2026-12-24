@@ -62,6 +62,7 @@ What uses more:
 - An HTML ad is one more request, which reads one row, and another for each of its files. A reader's browser keeps the page for a day and the files for a year.
 - A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
 - With several ads on a page, each request also reads one row for each sponsor who has a category.
+- A look at the media kit is one request, and reads as much as the page for sponsors: a row for each day, ad and placement of the last 30 days, and the bookings of the year ahead.
 - A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
 - A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
 - A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.
@@ -86,6 +87,8 @@ The limits that are there on purpose:
 - An ad counts 20,000 times a day in one placement, of each kind, unless you raise that on the site's screen.
 
 ## Using it
+
+The server explains itself at its own address. Signed in, you get a guide made from your records: what runs and what waits for you, the code for each website, who gets each placement now, a section for each sponsor, and this documentation with your own address in its examples. Visitors get a media kit, once you [let sponsors ask by themselves](#letting-sponsors-ask-by-themselves).
 
 Sign in at `/_emdash/admin`. The menu has four folders, and a page of its own for what you open most:
 
@@ -121,6 +124,8 @@ The pencil below the menu hides pages you don't use, and changes their order.
 ## Letting sponsors ask by themselves
 
 A site can have a page for sponsors at `/<site>/sponsor`. It is off until you turn it on in the site's screen, after adding a package. Link to it from your website.
+
+Turning it on also opens the media kit at the server's own address: your packages, what your placements did lately if a package says so, and an ad to try in place, which goes along to that page. With several sites, `/?site=<site>` is the address of each. While you are signed in, `/media-kit` shows what visitors see, and sites that aren't open yet.
 
 1. A sponsor picks a package and a first day, writes an ad and sends it. A package can take a picture too, for an image ad or a banner. They need no account.
 2. It waits under Requests, and its picture stays private until you book it. Booking it makes the sponsor, the ad, the order and its flights as a draft. Nothing runs until you authorize the order.

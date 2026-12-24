@@ -60,7 +60,7 @@ When the Overview says "Your ad is showing on" your website, everything works. I
 ## 5. Sell a first package
 
 1. Open **Packages** and add one: what sponsors get, for how many days, and its price. Sponsors can send a picture with their ad, unless you turn off **Let sponsors send a picture**.
-2. Open **Inventory**, **Sites**, then your website. Turn on **Page for sponsors** and save. The page's address is on the same screen. Link to it from your website. To make it look like yours, choose a **Logo** there and a **Color** for the buttons.
+2. Open **Inventory**, **Sites**, then your website. Turn on **Page for sponsors** and save. The page's address is on the same screen. Link to it from your website. The server's own address is now a media kit, where sponsors can try an ad first. To make it look like yours, choose a **Logo** there and a **Color** for the buttons.
 3. A sponsor picks a package, writes the ad and sends it. They need no account.
 
 ![The page for sponsors, with a package, its price and the form](start/sponsor-page.png)

@@ -105,7 +105,7 @@ const adding = (kind: Kind, label: string, version: number): Block => ({
 });
 
 const PAYING = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/payments.md";
-const KEYS = "https://dashboard.stripe.com/apikeys/create";
+const KEYS = "https://dashboard.stripe.com/apikeys";
 
 /** Stripe: how to connect it, or how it is doing. */
 function paying(stripe: PayAccount | null, version: number): Block[] {
@@ -119,7 +119,7 @@ function paying(stripe: PayAccount | null, version: number): Block[] {
 	const steps: Block[] = [
 		{
 			type: "section",
-			text: "In Stripe, make a key with limited permissions, a “restricted key”. Give it these and nothing else:",
+			text: "In Stripe, press Create secret key and choose custom permissions, not full access. Set these, and leave the others at None:",
 			accessory: { type: "link", label: "Make the key in Stripe", appearance: "secondary", target: { kind: "external", url: KEYS } },
 		},
 		{ type: "fields", fields: PERMISSIONS.map(({ name, what }) => ({ label: name, value: what })) },

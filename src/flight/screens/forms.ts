@@ -89,6 +89,12 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					{ placeholder: "web hosting, email", or: "" },
 				),
 				input("notes", "Notes, for you only", { multiline: true }),
+				toggle(
+					"Name them to readers",
+					"A website’s page that names its sponsors lists them, with their website, while their ads run there and afterwards. Nothing else about them is on it.",
+					"listed",
+					"0",
+				),
 			];
 		}
 		case "creatives": {
@@ -465,6 +471,12 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					"Page for sponsors",
 					"Anyone can see this site’s packages, on a page of its own and in the media kit at this server’s address, and send you a request. Nothing runs until you book and authorize it.",
 					"selling",
+					"0",
+				),
+				toggle(
+					"Page that names its sponsors",
+					"Anyone can see who sponsors this site, how their messages are labeled and what is counted. Only sponsors you chose to name are on it.",
+					"listing",
 					"0",
 				),
 				input("utm", "UTM tags for its ads’ links. {site}, {placement} and {order} are filled in (leave empty for none)", { or: record ? "" : TAGS }),

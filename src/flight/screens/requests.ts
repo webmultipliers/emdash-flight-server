@@ -44,6 +44,9 @@ export function requestTable(requests: SponsorRequest[], all: Records, list?: Li
 }
 
 /** Where sponsors ask, for a site that takes requests. */
+/** Where a site tells its readers who sponsors it. */
+export const namedAddress = (site: Records["sites"][number], server: string): string => `${server}/${site.key}/sponsors`;
+
 export const sponsorAddress = (site: Records["sites"][number], server: string): string => `${server}/${site.key}/sponsor`;
 
 /** What sponsors asked for, or one request and the two answers to it. */

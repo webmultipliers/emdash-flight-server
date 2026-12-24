@@ -201,6 +201,8 @@ export interface Sponsor {
 	notes: string;
 	/** What they sell, comma-separated, in small letters. Two who share one never show on a page together. */
 	categories: string;
+	/** Whether a site's page for its readers may name them (named.ts). */
+	listed: number;
 	/** Whether it is put away: out of the lists, and still in the reports. */
 	archived: number;
 }
@@ -594,7 +596,8 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	const values: Values = Object.fromEntries(Object.entries(record).map(([name, value]) => [name, value === null ? "" : String(value)]));
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
-	if (table === "sites") values.selling = (record as Site).selling;
+	if (table === "sites") Object.assign(values, { selling: (record as Site).selling, listing: (record as Site).listing });
+	if ("listed" in record) values.listed = Boolean(record.listed);
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
 	if ("whole" in record) values.whole = Boolean(record.whole);
 	if ("prepaid" in record) values.prepaid = Boolean(record.prepaid);
@@ -654,6 +657,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			label: text(values, "label") || "Sponsored",
 			enabled: on(values),
 			selling: values.selling === true ? 1 : 0,
+			listing: values.listing === true ? 1 : 0,
 			pitch: text(values, "pitch"),
 			utm: tags,
 			terms,
@@ -735,7 +739,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const website = text(values, "website");
 		if (website !== "" && !isWebAddress(website)) throw new Problem("The website isn’t a full web address, such as https://example.com/.");
 		const [contact, notes] = ["contact", "notes"].map((one) => text(values, one).replace(/\r\n?/g, "\n"));
-		return { name, website, contact, notes, categories: categories(values) };
+		return { name, website, contact, notes, categories: categories(values), listed: values.listed === true ? 1 : 0 };
 	},
 	creatives(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
@@ -1003,6 +1007,8 @@ function difference(old: Row, row: Row): string {
 				if (name === "code") return row.code ? "its HTML" : "its HTML taken away";
 				if (name === "logo") return row.logo ? "the logo" : "the logo taken away";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
+				if (name === "listing") return `page that names its sponsors ${row.listing ? "turned on" : "turned off"}`;
+				if (name === "listed") return row.listed ? "named on pages for readers" : "no longer named on pages for readers";
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
 				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
@@ -1054,6 +1060,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 					pages: JSON.stringify((old as unknown as Site).pages),
 					enabled: Number((old as unknown as Site).enabled),
 					selling: Number((old as unknown as Site).selling),
+					listing: Number((old as unknown as Site).listing),
 				}
 			: old);
 	const what = before ? sentence(difference(before as unknown as Row, row)) : "Added";
@@ -1194,7 +1201,8 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 		db.prepare("UPDATE orders SET reports = '' WHERE sponsor_id = ?").bind(id),
 		// The log says what each field was before.
 		db.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%contact from%'").bind(id),
-		db.prepare("UPDATE sponsors SET contact = '', notes = '' WHERE id = ?").bind(id),
+		// A sponsor can be a person, and their name is then no longer said to readers.
+		db.prepare("UPDATE sponsors SET contact = '', notes = '', listed = 0 WHERE id = ?").bind(id),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'sponsor', ?, 'Personal details removed')")
 			.bind(now, actor.name, actor.via, id),

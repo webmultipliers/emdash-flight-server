@@ -458,6 +458,7 @@ function selling({ all, server, person }: Now): string {
 									})
 									.join("")}</ul>`
 					}
+					<p>${site.enabled && site.listing ? `Its page that tells readers who sponsors it is on, for the sponsors you chose to name:</p>${code(`${server}/${site.key}/sponsors`)}<p class="quiet">` : "It can tell its readers who sponsors it, on a page of its own. Turn on <strong>Page that names its sponsors</strong> on the site’s screen, and <strong>Name them to readers</strong> for each sponsor who agrees."}</p>
 					<p class="open">${person.job ? "" : `${to("sites", "Open its settings", site.id)}, `}${to("packages", "Packages")}</p></section>`;
 			})
 			.join("")}

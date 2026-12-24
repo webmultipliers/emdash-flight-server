@@ -46,7 +46,7 @@ import {
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
-import { requestTable, sponsorAddress } from "./requests.ts";
+import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
 import { brief } from "../time.ts";
 import {
 	besideWhole,
@@ -1030,6 +1030,15 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					accessory: go("Add a package", { view: "packages", id: "new" }),
 				},
 				...(one.enabled && one.selling ? [{ type: "code", language: "jsonc", code: sponsorAddress(one, server) } as Block] : []),
+				...(one.enabled && one.listing
+					? [
+							{
+								type: "section",
+								text: "Its page that names its sponsors is on. It lists the sponsors whose own screen says to name them. Link to it from the website, such as from your privacy policy:",
+							} as Block,
+							{ type: "code", language: "jsonc", code: namedAddress(one, server) } as Block,
+						]
+					: []),
 				packageTable(
 					all.packages.filter((each) => each.site_id === id),
 					all,

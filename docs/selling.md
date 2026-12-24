@@ -30,6 +30,15 @@ With several sites, `/?site=<site>` is the address of each. While you are signed
 
 When ads are for some pages only, a placement's number is for the page where the most is sold, so other pages can have more left. Sponsors without a share of their own share the rest, so they don't take any of the number. House ads aren't on the calendar: they fill what is free. It only looks at bookings and never guesses how many views there will be.
 
+## Tell readers who your sponsors are
+
+A website can have a page that says who sponsors it, how a sponsor's message is labeled and what is counted. It is off until you turn it on.
+
+1. Under **Inventory**, **Sites**, open your website, turn on **Page that names its sponsors** and save. Its address is on the same screen, such as `https://ads.example.com/your-site/sponsors`. Link to it from your privacy policy or your footer.
+2. For each sponsor who agrees to be named, open them under **Sales**, **Sponsors**, turn on **Name them to readers** and save.
+
+The page lists a sponsor under **Sponsors now** while an ad of theirs runs on the website, and for 30 days after a newsletter issue, post or episode of theirs. Afterwards they are under **Earlier sponsors**, if their ad was ever shown. It has their name and a link to their website, and nothing about what they bought. A sponsor you didn't choose isn't on it, and the page says that there can be others. House ads name nobody.
+
 ## What the past says about a price
 
 A placement's screen shows its last 30 days beside **the usual one**: the median of the website's placements, each number by itself. It helps when you talk about price. It needs three placements that have each been in use for 30 days.

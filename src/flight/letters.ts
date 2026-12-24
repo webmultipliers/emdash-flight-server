@@ -1,6 +1,6 @@
 /**
  * Emails to sponsors: their request was answered, their ad waits for a yes, a
- * payment is due, the ad is live, and their results.
+ * payment is due, the ad is live, they can renew first, and their results.
  *
  * Which ones there should be follows from the records, looked at every hour and
  * after each change on a screen. Each has a key, so it is written once. One
@@ -17,7 +17,7 @@ import { holds } from "./ads.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { creativeProblems, isWorded } from "./creative.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
-import { lapsed, owing, priceIn, shared } from "./orders.ts";
+import { canRenew, lapsed, owing, priceIn, renewed, renewsUntil, shared } from "./orders.ts";
 import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
 import { isPayableHere, payAccount } from "./pay.ts";
 import { ready } from "./schema.ts";
@@ -134,6 +134,8 @@ export function wanted(all: Records, answers: Answer[], now: number): Wanted[] {
 		}
 		if (flights.some((one) => ["Live", "Done for today"].includes(standing(one, all, now).state)))
 			list.push({ key: `live:${order.id}`, kind: "live", site, order, fresh: true });
+		if (order.status === "authorized" && flights.length > 0 && canRenew(order, today) && !renewed(order, all.orders))
+			list.push({ key: `renew:${order.id}:${order.ends}`, kind: "renew", site, order, fresh: true });
 	}
 	return list;
 }
@@ -210,6 +212,12 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 			`Your ad is showing on ${name}: ${dates}.`,
 			results ? `How it is doing, day by day. You can pass this link on:\n${results}` : "",
 			page ? `Where your booking stands, for you alone:\n${page}` : "",
+		]);
+	if (kind === "renew")
+		return letter(`Keep your place on ${name}?`, [
+			`Your ad on ${name} runs until ${written(order.ends)}.`,
+			`If you want to go on, you come first: the days after it aren’t offered to anyone else until ${written(renewsUntil(order))}. Reply to this email to keep them.`,
+			results ? `How it is doing so far:\n${results}` : "",
 		]);
 	return report(db, one, order, all, results, server, now, letter);
 }

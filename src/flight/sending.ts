@@ -1,6 +1,6 @@
 /** What an email to a sponsor is, and what can be chosen about them. letters.ts writes and sends them. Pure, and asks for no other file. */
 
-export type Kind = "booked" | "declined" | "approve" | "pay" | "late" | "live" | "report";
+export type Kind = "booked" | "declined" | "approve" | "pay" | "late" | "live" | "renew" | "report";
 export const LETTERS: Record<Kind, string> = {
 	booked: "Request accepted",
 	declined: "Request declined",
@@ -8,6 +8,7 @@ export const LETTERS: Record<Kind, string> = {
 	pay: "Payment due",
 	late: "Payment late",
 	live: "Ad is live",
+	renew: "Time to renew",
 	report: "Results",
 };
 

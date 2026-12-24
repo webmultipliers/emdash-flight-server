@@ -19,7 +19,7 @@ import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, serve
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
 import { issuesFrom, openIssues, sayIssues, type Taker } from "./newsletters.ts";
-import { lapsed, owing, priceIn } from "./orders.ts";
+import { canRenew, FOLLOWED, lapsed, owing, priceIn, renewsUntil, renewTime } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
 import { sayShare } from "./past.ts";
 import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
@@ -181,7 +181,7 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 		db.prepare(`SELECT * FROM packages WHERE enabled = 1 AND site_id = ${its} ORDER BY id`).bind(key),
 		db
 			.prepare(
-				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.status, o.held_until, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours
+				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.kind, o.status, o.held_until, o.renew_days, ${FOLLOWED} AS followed, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours
 				FROM flights f JOIN orders o ON o.id = f.order_id
 				WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) AND f.enabled = 1 AND f.tier <> 'house' AND o.status IN (${HOLDS.map((one) => `'${one}'`).join(", ")})
 					AND (f.ends = '' OR f.ends >= ?2) AND (o.ends = '' OR o.ends >= ?2)`,
@@ -286,7 +286,7 @@ function pastOf(one: Package, did: Shop["did"], today: string): string {
 export function telling(
 	one: Package,
 	{ site, spots, newsletters, issues, today, when, did }: Shop,
-): Record<"what" | "next" | "takes" | "free" | "pays" | "about" | "did", string> {
+): Record<"what" | "next" | "takes" | "free" | "pays" | "renews" | "about" | "did", string> {
 	const where = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
 	const names = pageNames(site, parts(one.pages)).map((each) => each.name);
 	// With the whole page, nobody else is on it. The share says how often that is.
@@ -315,6 +315,10 @@ export function telling(
 		takes: esc(`Takes ${sayKinds(formats, sizes)}`),
 		free: esc(free.charAt(0).toUpperCase() + free.slice(1)),
 		pays: one.prepaid && one.amount !== null ? "You pay once your request is accepted, and your ad runs once it is paid." : "",
+		renews:
+			one.placements !== "" && renewTime(one.days, one.renew_days) > 0
+				? `Near your last day you have ${count(renewTime(one.days, one.renew_days))} to renew before others are offered the days after yours.`
+				: "",
 		about: esc(one.about).replaceAll("\n", "<br>"),
 		did: esc(pastOf(one, did, today)),
 	};
@@ -350,12 +354,12 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 		</div>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
 	const choice = (one: Package) => {
-		const { what, next, takes, free, pays, about, did } = telling(one, shop);
+		const { what, next, takes, free, pays, renews, about, did } = telling(one, shop);
 		const hint = (words: string) => (words ? `<span class="hint">${words}</span>` : "");
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(one))}</b></span>
-				${[hint(what), hint(next), pictures ? hint(takes) : "", hint(free), hint(pays), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
+				${[hint(what), hint(next), pictures ? hint(takes) : "", hint(free), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
 			</label>`;
 	};
 	/** The pages to pick from, each with when it is free. Its package is chosen above. */
@@ -557,8 +561,17 @@ function names({ creatives, sites }: Records): { sponsor: string; where: string 
 	};
 }
 
+const count = (days: number): string => (days === 1 ? "1 day" : `${days} days`);
+
 /** Whether a draft only waits for its payment. */
 const unpaid = (order: Order): boolean => order.prepaid === 1 && owing(order, "").owed > 0;
+
+/** That its place is kept while its sponsor can still renew first, or empty. */
+function keeping(order: Order, booked: Records, name: string, now: number): string {
+	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
+	if (order.followed || !canRenew(order, today)) return "";
+	return ` You can keep your place: the days after ${date(order.ends)} aren’t offered to anyone else until ${date(renewsUntil(order))}. Tell ${name} if you want to go on.`;
+}
 
 /** Where a booking stands, in the same words as the operator's screens, without their reasons. */
 function stageOf(booked: Records | null, name: string, now: number): Stage {
@@ -581,7 +594,7 @@ function stageOf(booked: Records | null, name: string, now: number): Stage {
 	if (order.status === "draft") return { is: "Accepted", means: `${from} is getting your ad ready. It doesn’t run yet.` };
 	if (order.status === "paused") return { is: "Paused", means: `${from} has paused your ad.` };
 	const states = booked.flights.map((flight) => standing(flight, booked, now).state);
-	if (states.some((state) => RUNNING.includes(state))) return { is: "Running", means: "Your ad is showing." };
+	if (states.some((state) => RUNNING.includes(state))) return { is: "Running", means: `Your ad is showing.${keeping(order, booked, name, now)}` };
 	if (states.includes("Scheduled")) return { is: "Booked", means: "Your ad starts on its first day." };
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 	const [next, later] =
@@ -1026,6 +1039,7 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 		],
 		["Price", it.price],
 		["Payment", it.prepaid ? "Before the ad runs" : ""],
+		["Renewing", it.renew_days ? `${count(it.renew_days)} to renew before others are offered the days after these` : ""],
 		["Sponsor", it.sponsored],
 		["Kind of ad", FORMATS[it.format ?? ""] ?? ""],
 		["Picture", it.picture ?? ""],

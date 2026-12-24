@@ -66,8 +66,8 @@ export async function renew(
 		await db.batch([
 			db
 				.prepare(
-					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, campaign, reports, whole, prepaid, shares, held_until, follows)
-					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, CASE WHEN ends = '' OR ?4 = '' THEN ${moved("ends")} WHEN ?5 = 1 THEN ?4 ELSE MAX(date(ends, ?2), ?4) END, ${free ? "NULL" : "amount"}, currency, campaign, reports, whole, prepaid, shares, ?3, id FROM orders WHERE id = ?1`,
+					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, campaign, reports, whole, prepaid, shares, renew_days, held_until, follows)
+					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, CASE WHEN ends = '' OR ?4 = '' THEN ${moved("ends")} WHEN ?5 = 1 THEN ?4 ELSE MAX(date(ends, ?2), ?4) END, ${free ? "NULL" : "amount"}, currency, campaign, reports, whole, prepaid, shares, renew_days, ?3, id FROM orders WHERE id = ?1`,
 				)
 				.bind(id, later, until, last, Number(alone)),
 			db

@@ -26,8 +26,10 @@ export function availability(all: Records, given: Record<string, string>, now: n
 		share: sayPart({ ...one, placement }),
 	});
 	const columns = [opens("Order"), { key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, { key: "share", label: "Share" }];
-	const ending = here.filter((one) => one.order.status !== "draft" && one.ends !== FOREVER && one.ends <= ends).sort((a, b) => a.ends.localeCompare(b.ends));
-	const drafts = here.filter((one) => one.order.status === "draft").sort((a, b) => a.starts.localeCompare(b.starts));
+	const ending = here
+		.filter((one) => one.order.status !== "draft" && !one.kept && one.ends !== FOREVER && one.ends <= ends)
+		.sort((a, b) => a.ends.localeCompare(b.ends));
+	const drafts = here.filter((one) => one.kept || one.order.status === "draft").sort((a, b) => a.starts.localeCompare(b.starts));
 	const last = brief(ends);
 	return [
 		{ type: "header", text: "Availability" },
@@ -52,10 +54,11 @@ export function availability(all: Records, given: Record<string, string>, now: n
 					label: `On hold: ${drafts.length}`,
 					blocks: [
 						table(
-							[...columns, { key: "from", label: "First day" }, { key: "until", label: "Held until" }],
+							[...columns, { key: "from", label: "First day" }, { key: "until", label: "Held until" }, { key: "why", label: "For" }],
 							drafts.slice(0, MOST).map((one) => ({
 								...row(one),
 								from: brief(one.starts),
+								why: one.kept ? "A renewal" : "A draft",
 								until: one.until ? brief(one.until) : "No end",
 								by: { from: one.starts, until: one.until || "9" },
 							})),

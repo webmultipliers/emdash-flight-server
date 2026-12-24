@@ -4,7 +4,7 @@
  * an order yet. The site's own (house) orders are no deal. Pure.
  */
 
-import { endsSoon, lapsed, owing, renewed } from "./orders.ts";
+import { canRenew, endsSoon, lapsed, owing, renewed, renewsUntil } from "./orders.ts";
 import type { Order, Records, SponsorRequest } from "./store.ts";
 import { addDays, brief } from "./time.ts";
 
@@ -60,7 +60,14 @@ function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> 
 	if (order.status === "paused") return { stage, waits: "It is paused. Resume it, or cancel it.", open: true };
 	if (!all.flights.some((one) => one.order_id === order.id && one.enabled) && !all.mentions.some((one) => one.order_id === order.id))
 		return { stage, waits: "It has no flight that is on, so nothing shows.", open: true };
-	if (!next && endsSoon(order, today)) return { stage, waits: `It ends on ${brief(order.ends)}. Ask whether they go on, then renew it.`, open: true };
+	if (!next && endsSoon(order, today)) {
+		const kept = canRenew(order, today) && all.flights.some((one) => one.order_id === order.id && one.enabled);
+		return {
+			stage,
+			waits: `It ends on ${brief(order.ends)}. Ask whether they go on, then renew it.${kept ? ` The days after it are kept for them until ${brief(renewsUntil(order))}.` : ""}`,
+			open: true,
+		};
+	}
 	return { stage, waits: "", open: true };
 }
 

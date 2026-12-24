@@ -66,6 +66,8 @@ export interface Bar {
 	/** The line it is on, so that none covers another. */
 	line: number;
 	held?: true;
+	/** Nothing is booked: the days are kept for its sponsor to renew. */
+	kept?: true;
 	paused?: true;
 	says: string;
 	/** Its sponsor and its part, which is what its bar says. */
@@ -80,8 +82,8 @@ export interface Bar {
 	last: string;
 	/** The day among those shown on which its hold runs out, from 1 on, or 0. */
 	until: number;
-	/** What moving it takes: its flight and its days as they are stored, without a last day where it has none. */
-	move: Move;
+	/** What moving it takes: its flight and its days as they are stored, without a last day where it has none. Days that are kept can't be moved. */
+	move?: Move;
 }
 
 /** A flight as its bar is moved. */
@@ -253,8 +255,13 @@ export function bookedIn(all: Records, now: number): Booked[] {
 
 /** The part it has, in words. */
 export const sayPart = (one: Held) => (voiceOf(one) > 0 ? `${voiceOf(one)}%` : "Splits the rest");
+/** That days are kept for a sponsor who may renew first, and until when. */
+export const sayKept = (one: Held) => `Kept for them to renew until ${brief(one.until)}`;
 const sayHold = (order: Order) =>
 	order.status === "draft" ? `On hold${order.held_until ? ` until ${brief(order.held_until)}` : ""}` : order.status === "paused" ? "Paused" : "";
+const sayHeld = (one: Booked) => (one.kept ? sayKept(one) : sayHold(one.order));
+/** The booking a part of it is from, with all of its days. */
+const wholeOf = (one: Booked, its: Booked[]) => its.find((each) => each.flight === one.flight && each.kept === one.kept) as Booked;
 const sentence = (...parts: string[]) => parts.filter(Boolean).join(". ");
 
 /** Bookings on as few lines as they fit, in the order they come. */
@@ -303,14 +310,16 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 				within(its, span)
 					.sort((a, b) => voiceOf(b) - voiceOf(a) || a.flight - b.flight)
 					.map((one) => {
-						const whole = its.find((each) => each.flight === one.flight) as Booked;
+						const whole = wholeOf(one, its);
 						const { sponsor_id, status } = one.order;
 						return {
 							open: open("orders", one.order.id, name.order(one.order)),
 							says: sentence(
 								`${name.sponsor(sponsor_id)}, ${sayPart(one).toLowerCase()}, ${when(whole.starts, whole.ends === FOREVER ? "" : whole.ends)}`,
-								sayHold(one.order),
-								whole.ends <= span.ends && status !== "draft" ? `Ends ${span.starts === span.ends ? "on this day" : `on ${brief(whole.ends, false)}`}` : "",
+								sayHeld(one),
+								whole.ends <= span.ends && !one.kept && status !== "draft"
+									? `Ends ${span.starts === span.ends ? "on this day" : `on ${brief(whole.ends, false)}`}`
+									: "",
 							),
 						};
 					}),
@@ -339,7 +348,7 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 				const bars = placed
 					.filter((one) => one.line <= LINES)
 					.map((one): Bar => {
-						const whole = its.find((each) => each.flight === one.flight) as Booked;
+						const whole = wholeOf(one, its);
 						return {
 							open: open("orders", one.order.id, name.order(one.order)),
 							from: many({ starts: shown.starts, ends: one.starts }),
@@ -351,16 +360,19 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 							...(one.starts > whole.starts && { began: true as const }),
 							...(one.ends < whole.ends && { goes: true as const }),
 							last: whole.ends === FOREVER ? "" : brief(whole.ends, false),
-							move: {
-								flight: one.flight,
-								starts: whole.starts,
-								ends: whole.ends === FOREVER ? "" : whole.ends,
-								...(one.order.status !== "draft" && { promised: one.order.status }),
-							},
+							...(!one.kept && {
+								move: {
+									flight: one.flight,
+									starts: whole.starts,
+									ends: whole.ends === FOREVER ? "" : whole.ends,
+									...(one.order.status !== "draft" && { promised: one.order.status }),
+								},
+							}),
 							until: one.order.status === "draft" && one.until >= shown.starts && one.until <= shown.ends ? many({ starts: shown.starts, ends: one.until }) : 0,
-							says: `${name.sponsor(one.order.sponsor_id)}, ${sayPart(one).toLowerCase()}, ${when(whole.starts, whole.ends === FOREVER ? "" : whole.ends)}${sayHold(one.order) && `. ${sayHold(one.order)}`}`,
+							says: `${name.sponsor(one.order.sponsor_id)}, ${sayPart(one).toLowerCase()}, ${when(whole.starts, whole.ends === FOREVER ? "" : whole.ends)}${sayHeld(one) && `. ${sayHeld(one)}`}`,
 							...(one.order.status === "draft" && { held: true as const }),
-							...(one.order.status === "paused" && { paused: true as const }),
+							...(one.kept && { kept: true as const }),
+							...(!one.kept && one.order.status === "paused" && { paused: true as const }),
 						};
 					});
 				return {

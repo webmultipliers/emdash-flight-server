@@ -12,7 +12,7 @@ import { type Held, openings, type Span, taken } from "./availability.ts";
 import { bannerSize, FORMATS, isWebAddress, LIMITS } from "./creative.ts";
 import { newKey } from "./links.ts";
 import { issuesFrom, lastStart, sayIssues } from "./newsletters.ts";
-import { fromUnits, priceIn } from "./orders.ts";
+import { fromUnits, priceIn, renewTime } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, samePicture, type Shelf, toLibrary } from "./pictures.ts";
 import { ready } from "./schema.ts";
@@ -234,6 +234,7 @@ const KEPT = [
 	"voice",
 	"whole",
 	"prepaid",
+	"renew_days",
 	"starts",
 	"ends",
 	"issues",
@@ -273,6 +274,8 @@ export interface Agreed {
 	price: string;
 	/** Whether the ad runs only once it is paid. Requests from before 0.31.0 don't say. */
 	prepaid?: boolean;
+	/** The days they really have to renew before others are offered the days after theirs. Requests from before 0.42.0 don't say. */
+	renew_days?: number;
 	sponsored: string;
 	website: string;
 	email: string;
@@ -334,6 +337,7 @@ export async function ask(
 		voice: chosen.voice,
 		whole: chosen.whole,
 		prepaid: chosen.prepaid,
+		renew_days: chosen.placements === "" ? 0 : chosen.renew_days,
 		starts,
 		ends: last > placed ? last : placed,
 		issues: issues.map((one) => one.id).join(","),
@@ -365,6 +369,7 @@ export async function ask(
 			voice: row.voice,
 			...(row.whole && { whole: true }),
 			...(row.prepaid && { prepaid: true }),
+			...(renewTime(chosen.days, row.renew_days) > 0 && { renew_days: renewTime(chosen.days, row.renew_days) }),
 		},
 		...(issues.length > 0 && { issues: sayIssues(issues, letters.newsletters), ...(row.placed_until && { placed_until: row.placed_until }) }),
 		where: placements
@@ -515,6 +520,7 @@ export async function bookRequest(
 			voice: one.voice,
 			whole: one.whole === 1,
 			prepaid: one.prepaid === 1,
+			renew_days: one.renew_days,
 			share: 1,
 			placements: ids,
 			issues,

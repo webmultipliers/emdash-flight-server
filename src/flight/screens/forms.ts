@@ -9,7 +9,7 @@ import { TIERS } from "../engine.ts";
 import { REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
 import { filled, takers } from "../newsletters.ts";
-import { fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
+import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
 import { type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Records, type Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
@@ -179,6 +179,15 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				input("campaign", "Campaign, as the UTM tags in its links name it. Readers can see it (left empty, it is the order’s number)", {
 					placeholder: "spring-sale",
 				}),
+				{
+					type: "number_input",
+					action_id: "renew_days",
+					label:
+						"Days to renew first: how long its sponsor can answer before anyone else is offered the days after it. They start two weeks before its last day, or halfway if it is short (0 is none)",
+					min: 0,
+					max: ENDS_SOON,
+					initial_value: Number(value("renew_days", "0")),
+				},
 				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
 				toggle("Goes live once it is paid", "A draft is authorized by itself once it is paid in full. A payment never stops an ad.", "prepaid", "0"),
 				toggle(
@@ -416,6 +425,15 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				{ type: "number_input", action_id: "days", label: "Days it runs in its placements", min: 1, max: 366, initial_value: Number(value("days", "30")) },
 				amount("Price (leave empty to agree on one)", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
+				{
+					type: "number_input",
+					action_id: "renew_days",
+					label:
+						"Days to renew first: how long a sponsor can answer before anyone else is offered the days after theirs. They start two weeks before the last day, or halfway if it is short (0 is none)",
+					min: 0,
+					max: ENDS_SOON,
+					initial_value: Number(value("renew_days", "0")),
+				},
 				toggle("On", "Off takes it off the page. Requests already sent stay as they are."),
 				toggle("Goes live once it is paid", "You still accept each request. Once its order is paid in full, it is authorized by itself.", "prepaid", "0"),
 				toggle(

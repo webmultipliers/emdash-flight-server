@@ -1,5 +1,7 @@
 /** What an order allows, and how its money is written. Pure. */
 
+import { addDays } from "./time.ts";
+
 export const KINDS: Record<string, string> = { paid: "Paid", house: "House", comp: "Comp or barter" };
 export const STATUSES: Record<string, string> = { draft: "Draft", authorized: "Authorized", paused: "Paused", completed: "Completed", cancelled: "Cancelled" };
 export const PAYMENTS: Record<string, string> = { "": "Not set", unpaid: "Unpaid", paid: "Paid", overdue: "Overdue" };
@@ -24,19 +26,58 @@ export function lapsed(order: { status: string; held_until: string }, today: str
 }
 
 /** How long before its last day an order is worth a word, in days. A short one gets it halfway. */
-const ENDS_SOON = 14;
+export const ENDS_SOON = 14;
+
+/** How many days before its last one an order nears it, when it runs from one day to another so many days later. */
+const nearing = (later: number): number => Math.min(ENDS_SOON, Math.floor(later / 2));
+
+/** The first day an order with a last day is near it. */
+const nearsEnd = (order: { starts: string; ends: string }): string => {
+	return addDays(order.ends, -nearing((Date.parse(order.ends) - Date.parse(order.starts)) / 86400000));
+};
 
 /** Whether an order that runs is near its last day. */
 export function endsSoon(order: { starts: string; ends: string }, today: string): boolean {
-	const day = (value: string) => Date.parse(value) / 86400000;
-	if (order.ends === "" || order.starts > today || order.ends < today) return false;
-	return day(order.ends) - day(today) <= Math.min(ENDS_SOON, Math.floor((day(order.ends) - day(order.starts)) / 2));
+	return order.ends !== "" && order.starts <= today && today <= order.ends && today >= nearsEnd(order);
+}
+
+/** What says how long a sponsor can renew first. */
+export interface Renewable {
+	kind: string;
+	status: string;
+	starts: string;
+	ends: string;
+	renew_days: number;
+}
+
+/**
+ * The last day on which an order's sponsor can still renew before anyone else is
+ * offered the days after it, or empty when they have no such time. It is counted
+ * from the day the order nears its end, when the operator hears of it, and is
+ * never later than its last day. Whether they renewed is for the caller to ask.
+ */
+export function renewsUntil(order: Renewable): string {
+	if (order.renew_days < 1 || order.ends === "" || order.starts > order.ends || order.kind === "house") return "";
+	if (order.status !== "authorized" && order.status !== "paused") return "";
+	const last = addDays(nearsEnd(order), order.renew_days);
+	return last < order.ends ? last : order.ends;
+}
+
+/** How many days that leaves the sponsor of a package that runs this long: a short one has fewer than it was given. */
+export const renewTime = (days: number, renew_days: number): number => Math.min(renew_days, nearing(days - 1));
+
+/** Whether today is in that time: they were asked, and can still answer. */
+export function canRenew(order: Renewable, today: string): boolean {
+	return endsSoon(order, today) && today <= renewsUntil(order);
 }
 
 /** Whether another order goes on from this one. A free one that makes up for a problem with it doesn't. */
 export function renewed<T extends { id: number; follows: number; status: string; kind: string }>(order: T, orders: T[]): boolean {
 	return orders.some((one) => one.follows === order.id && one.status !== "cancelled" && (one.kind !== "comp" || order.kind === "comp"));
 }
+
+/** The same in SQL, for an order as o that has a time to renew first. The others are never asked about. */
+export const FOLLOWED = `(o.renew_days > 0 AND EXISTS (SELECT 1 FROM orders n WHERE n.follows = o.id AND n.follows <> 0 AND n.status <> 'cancelled' AND (n.kind <> 'comp' OR o.kind = 'comp')))`;
 
 /** How many decimals a currency has, or null when it isn't one. */
 export function decimals(currency: string): number | null {

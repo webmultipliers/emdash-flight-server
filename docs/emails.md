@@ -19,7 +19,7 @@ Every administrator gets an email about:
 - a new request, and a sponsor's answer about their ad;
 - an ad that should run and doesn't, and when it is put right;
 - a website or placement that stopped asking for ads;
-- an order that ends within two weeks;
+- an order that ends within two weeks, and a sponsor whose time to [renew first](selling.md#let-a-sponsor-renew-first) is over;
 - a payment through Stripe, a dispute, or Stripe refusing your key;
 - a connected tool that couldn't be reached for two days;
 - an email to a sponsor that couldn't be sent;
@@ -31,7 +31,7 @@ On Mondays comes a summary of what waits for you, if anything does.
 
 A site emails its sponsors only once you turn on **Emails to sponsors** on the site's screen, under **Inventory**, **Sites**. There you also give the address their answers go to. Without it, nothing is sent.
 
-- **What they get**: their request was accepted or declined, their ad waits for a yes, a payment is due within a week or late, and their ad is live.
+- **What they get**: their request was accepted or declined, their ad waits for a yes, a payment is due within a week or late, their ad is live, and they can renew before anyone else gets the days after theirs.
 - **Who sends it**: you, after reading each one under **Sales**, **Emails**, or the server by itself, half an hour after writing it.
 - **Results** are chosen on each order: every week, every month or once at the end. They go by themselves, also when the rest is off, and the weekly and monthly ones have a link that stops them. The site still needs an address for answers.
 - **Who they are from**: "EmDash Flight Server", unless you add a build variable `EMAIL_NAME` with a name of your own.

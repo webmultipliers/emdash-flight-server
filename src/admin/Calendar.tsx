@@ -9,7 +9,7 @@ import { CaretLeftIcon, CaretRightIcon, XIcon } from "@phosphor-icons/react";
 import type { ActionElement } from "@emdash-cms/blocks";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
-import type { Bar, CalendarBlock, Cell, Lane, Shown } from "../flight/calendar.ts";
+import type { Bar, CalendarBlock, Cell, Lane, Move, Shown } from "../flight/calendar.ts";
 import { asksOf } from "../flight/places.ts";
 import type { Send } from "./Table.tsx";
 import { dayPlace, runsOf, shift, shortDay, wordsOf } from "./table.ts";
@@ -58,10 +58,14 @@ function Days({ label, chosen, rows = 0, children }: { label: string; chosen: st
 	);
 }
 
+/** A bar with its booking's days. The days kept for a renewal have none: nothing is booked, so nothing moves. */
+type Movable = Bar & { move: Move };
+const movable = (bar: Bar): bar is Movable => bar.move !== undefined;
+
 /** A move that isn't saved yet: the flight, and its days as they would be. */
 interface Moving {
 	lane: string;
-	bar: Bar;
+	bar: Movable;
 	starts: string;
 	ends: string;
 }
@@ -69,15 +73,17 @@ interface Moving {
 /**
  * A booking's bar. Pressed, it asks where to move it, which also works with a keyboard and on a phone.
  * Dragged with a mouse, it moves by whole days: a finger scrolls the days instead.
+ * One that can't move only says what it is, and opens its order.
  */
 function Booking({ bar, days, onPress, onDrop }: { bar: Bar; days: number; onPress: () => void; onDrop: (by: number) => void }) {
 	const drag = useRef<{ x: number; day: number } | null>(null);
 	const dropped = useRef(false);
 	const [at, setAt] = useState<{ by: number; day: number } | null>(null);
-	const { starts, ends } = bar.move;
+	const fixed = !bar.move;
+	const { starts, ends } = bar.move ?? { starts: "", ends: "" };
 	const down = (event: PointerEvent<HTMLButtonElement>) => {
 		const grid = event.currentTarget.parentElement;
-		if (event.pointerType === "touch" || event.button !== 0 || !grid) return;
+		if (fixed || event.pointerType === "touch" || event.button !== 0 || !grid) return;
 		drag.current = { x: event.clientX, day: grid.getBoundingClientRect().width / days };
 		event.currentTarget.setPointerCapture(event.pointerId);
 	};
@@ -108,13 +114,14 @@ function Booking({ bar, days, onPress, onDrop }: { bar: Bar; days: number; onPre
 					...(at && { translate: `${at.by * at.day}px` }),
 				} as CSSProperties
 			}
-			data-held={bar.held}
+			data-held={bar.held || bar.kept}
+			data-fixed={fixed || undefined}
 			data-paused={bar.paused}
 			data-began={bar.began}
 			data-goes={bar.goes}
 			data-moving={at ? true : undefined}
-			title={`${bar.says}. Press or drag to move it`}
-			aria-label={`${wordsOf(bar.open)}. ${bar.says}. Press to move it`}
+			title={`${bar.says}. ${fixed ? "Press to open the order" : "Press or drag to move it"}`}
+			aria-label={`${wordsOf(bar.open)}. ${bar.says}. ${fixed ? "Press to open the order" : "Press to move it"}`}
 			onPointerDown={down}
 			onPointerMove={move}
 			onPointerUp={up}
@@ -135,7 +142,7 @@ function Booking({ bar, days, onPress, onDrop }: { bar: Bar; days: number; onPre
 					</b>
 				) : (
 					<>
-						{(bar.held || bar.paused) && <em>{bar.held ? "Hold" : "Paused"}</em>}
+						{(bar.held || bar.kept || bar.paused) && <em>{bar.kept ? "Kept" : bar.held ? "Hold" : "Paused"}</em>}
 						<b>{bar.name}</b> {bar.part}
 						{bar.goes && bar.last && <small> to {bar.last}</small>}
 					</>
@@ -226,7 +233,7 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 		});
 	};
 	/** A draft is moved where it is dropped. A booking that was promised asks first. */
-	const drop = (lane: string, bar: Bar, by: number) => {
+	const drop = (lane: string, bar: Movable, by: number) => {
 		const to = { lane, bar, starts: shift(bar.move.starts, by), ends: bar.move.ends && shift(bar.move.ends, by) };
 		if (bar.move.promised) setMoving(to);
 		else saveMove(to, false);
@@ -320,10 +327,12 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 							key={`${bar.line}-${bar.from}`}
 							bar={bar}
 							days={days}
-							onPress={() =>
-								setMoving(moving?.bar.move.flight === bar.move.flight ? null : { lane: lane.key, bar, starts: bar.move.starts, ends: bar.move.ends })
-							}
-							onDrop={(by) => drop(lane.key, bar, by)}
+							onPress={() => {
+								if (movable(bar))
+									setMoving(moving?.bar.move.flight === bar.move.flight ? null : { lane: lane.key, bar, starts: bar.move.starts, ends: bar.move.ends });
+								else send({ type: "block_action", ...(bar.open as { action_id: string; value: unknown }) });
+							}}
+							onDrop={(by) => movable(bar) && drop(lane.key, bar, by)}
 						/>
 					))}
 					{lane.bars.map(

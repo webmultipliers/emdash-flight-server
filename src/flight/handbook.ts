@@ -466,7 +466,8 @@ function selling({ all, server, person }: Now): string {
 		<ol><li>A sponsor picks a package and a day, writes an ad and sends it. ${waiting > 0 ? `<strong>${count(waiting, "request waits", "requests wait").replace(/^./, (first) => first.toUpperCase())} for you now.</strong>` : "None waits for you now."} ${to("requests", "Requests")}</li>
 			<li>You book it, which makes the order and its flights as a draft, or decline it. A draft holds its days.</li>
 			<li>They pay from their private page, once you <a href="/guide/docs/payments">connected your Stripe account</a>. Or you agree on payment yourself, and the order can have the link to where they pay.</li>
-			<li>You authorize the order, and it runs on its days. With <strong>Goes live once it is paid</strong>, that happens by itself.</li></ol>`;
+			<li>You authorize the order, and it runs on its days. With <strong>Goes live once it is paid</strong>, that happens by itself.</li>
+			<li>Near its last day you hear of it, to ask whether they go on. With <strong>days to renew first</strong>, the days after it are offered to nobody else until those are over.</li></ol>`;
 }
 
 function counting({ all, did }: Now): string {

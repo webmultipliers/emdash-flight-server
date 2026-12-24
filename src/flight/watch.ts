@@ -6,7 +6,7 @@
 
 import { ADS_OF } from "./ads.ts";
 import { alerting, type Alert } from "./alerts.ts";
-import { endsSoon, renewed } from "./orders.ts";
+import { canRenew, endsSoon, renewed, renewsUntil } from "./orders.ts";
 import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
 import { type SiteRow, toSite } from "./sites.ts";
@@ -145,10 +145,17 @@ async function problems(
 		if (order.status !== "authorized" || order.kind === "house" || renewed(order, all.orders)) continue;
 		const site = siteOf(order, all);
 		if (!site) continue;
-		if (!endsSoon(order, dayIn(now, site.time_zone))) continue;
+		const today = dayIn(now, site.time_zone);
+		const until = all.flights.some((one) => one.order_id === order.id) ? renewsUntil(order) : "";
+		if (until !== "" && today > until)
+			found.set(`kept:${order.id}:${order.ends}`, {
+				subject: `${sponsor(order)}’s time to renew first is over`,
+				text: `The days after order #${order.id} on ${site.name} were kept for them until ${until}, and they didn’t renew. Others can have those days now. It ends on ${order.ends}, and you can still renew it on its screen under Orders if the days are free.`,
+			});
+		if (!endsSoon(order, today)) continue;
 		found.set(`ending:${order.id}:${order.ends}`, {
 			subject: `${sponsor(order)}’s order ends on ${order.ends}`,
-			text: `Order #${order.id} on ${site.name} ends on ${order.ends}. If they want to go on, its screen under Orders renews it in one step.`,
+			text: `Order #${order.id} on ${site.name} ends on ${order.ends}. If they want to go on, its screen under Orders renews it in one step.${until !== "" && canRenew(order, today) ? ` Ask them now: the days after it are kept for them until ${until}. Then others can have them, and you get one more email.` : ""}`,
 		});
 	}
 	return { found, live };

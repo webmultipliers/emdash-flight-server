@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.42.0
+
+- **A sponsor can renew before their place is offered.** Give a package or an order a number of days to renew first, up to 14. The days after their ad are then kept for them, and nobody else can ask for those days until their time to answer is over. It is off until you set it.
+- **How it goes.** Two weeks before their last day, or halfway for a short order, their time starts: you get an email with the day it ends, and so do they where emails to sponsors are on. If they don't renew, you get one more email and the days are free for everyone.
+- The page for sponsors shows such days as on hold, and never says for whom or why. On the calendar they are a dashed bar that says **Kept**. What shows on your website never changes because of it.
+- What a package promises here is in the summary a sponsor can print, and a later change to the package doesn't take it back.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because packages and orders have a new field.
+- **Going back:** An older version offers the days after an order to everyone, whatever you set.
+
 ## 0.41.0
 
 - **How long ads stay in view.** Under **Inventory**, **Sites**, turn on **Count how long ads stay in view**. Reports, the file for a sponsor and the page with a sponsor's results then say how many seconds an ad stayed in view on average, once it was seen. A showing counts up to 10 seconds, so one tab left open doesn't outweigh a day.

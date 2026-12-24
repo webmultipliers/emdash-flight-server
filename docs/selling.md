@@ -22,7 +22,7 @@ With several sites, `/?site=<site>` is the address of each. While you are signed
 
 - **Each placement says what is free**, such as "Free: all of it Mar 1 to Mar 9; 30% Mar 10 to Mar 31", and in a few words beside its name, such as "30% to 100% free".
 - **The blocks over its days say the same.** Green is free, and the greener the more: "All free", "30% free". Gray is sold out. Stripes along the bottom are the part that is on hold. In a quarter it is the fullest day of each week. Days that are over are hatched, and a blue line is today.
-- **A bar is a booking** over its days, with its sponsor and its share. A sponsor has the same color in every row. A dashed bar is on hold, a gray one is paused, and a bar without a round end goes on before or after what is shown. A bar that goes on says its last day, and a diamond on a dashed bar is the day its hold runs out. Press it to open the order.
+- **A bar is a booking** over its days, with its sponsor and its share. A sponsor has the same color in every row. A dashed bar is on hold, a gray one is paused, and a bar without a round end goes on before or after what is shown. A bar that says **Kept** is no booking: its days wait for a sponsor who [can renew first](#let-a-sponsor-renew-first). A bar that goes on says its last day, and a diamond on a dashed bar is the day its hold runs out. Press it to open the order.
 - **Press a day** to see who has it, who holds it and whose last day it is. Press it in the row at the top to see that for everything at once.
 - **Newsletters** show each issue with the spots it has left. Sponsored posts and podcast episodes have a row too.
 - **Under the calendar** is what ends between today and the last day shown, and what is on hold, with the day each hold ends. The sponsors whose booking ends are the ones to ask about renewing.
@@ -57,6 +57,19 @@ It never says what is to come, so don't sell it as a promise. The line isn't the
 6. **You set the order to Authorized**, and the ad runs on its days. A package can also go live by itself [once it is paid](payments.md#goes-live-once-it-is-paid).
 
 [Emails](emails.md) can tell you about new requests, and sponsors about each step.
+
+## Let a sponsor renew first
+
+A sponsor who did well with you should hear about the next weeks before anyone else does. Give a package, or an order, a number of **days to renew first**. It is 0, which is none, until you do.
+
+1. **While the ad runs**, the days after it are kept: as many as the order has, in the same placements and with the same share. The page for sponsors shows them as on hold, and never says for whom or why.
+2. **Two weeks before the last day**, or halfway if the order is short, the sponsor's days to answer begin. You get an email that says until when. The sponsor sees it on their booking page, and gets an email too where [emails to sponsors](emails.md#emails-to-sponsors) are on.
+3. **If they go on**, renew the order on its screen. The renewal has those days then, and holds them like any draft.
+4. **If they don't answer**, the days are offered to everyone the day after, and you get one more email. The last day to answer is never later than the order's own, so a week's package leaves three days, whatever you set. The page for sponsors says the real number.
+
+The days are on hold on the Availability screen as well, where you can still book them for someone else: it warns you and stops nothing. It never changes which ad shows. An order without a last day keeps nothing, and neither do spots in newsletters.
+
+A package's days go into each order booked from it, and into the summary of what the sponsor agreed to. Changing the package later doesn't change them. On an order you can change them at any time.
 
 ## What a sponsor sees
 

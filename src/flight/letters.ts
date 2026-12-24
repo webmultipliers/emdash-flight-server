@@ -19,6 +19,7 @@ import { creativeProblems, isWorded } from "./creative.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
 import { lapsed, owing, priceIn, shared } from "./orders.ts";
 import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
+import { isPayableHere, payAccount } from "./pay.ts";
 import { ready } from "./schema.ts";
 import { EMAIL, type Kind, type Letter, LETTERS } from "./sending.ts";
 import type { Site } from "./sites.ts";
@@ -152,7 +153,7 @@ interface Words {
 }
 
 /** Write one. Null when it can't be: a link it needs was turned off. */
-async function compose(db: D1Database, one: Wanted, all: Records, server: string, now: number): Promise<Words | null> {
+async function compose(db: D1Database, one: Wanted, all: Records, server: string, now: number, stripe: boolean): Promise<Words | null> {
 	const { kind, site, order, request } = one;
 	const name = site.name;
 	const letter = (subject: string, parts: string[]): Words => ({
@@ -164,12 +165,14 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 		const booked = all.orders.find((each) => each.id === request.order_id);
 		const held =
 			booked?.status === "draft" ? `Your ad doesn’t run yet.${booked.held_until ? ` Your days are held until ${written(booked.held_until)}.` : ""}` : "";
+		const pays = booked && (booked.pay_url ? owing(booked, dayIn(now, site.time_zone)).owed > 0 : stripe && isPayableHere(booked, dayIn(now, site.time_zone)));
 		const own = `${server}/${site.key}/sponsor/${request.key}`;
 		const said = request.reply ? `They wrote:\n${request.reply}` : "";
 		return kind === "booked"
 			? letter(`${name} accepted your request`, [
 					`${name} accepted your request to sponsor them: ${what}.${held ? ` ${held}` : ""}`,
 					said,
+					pays ? `You can pay on the page below.${booked.prepaid && booked.status === "draft" ? " Your ad runs once it is paid." : ""}` : "",
 					`This page always says where your booking stands. It is for you alone, because anyone who has its address can see it:\n${own}`,
 				])
 			: letter(`Your request to sponsor ${name}`, [`${name} can’t run this one: ${what}.`, said, `Your request, for as long as it is kept:\n${own}`]);
@@ -197,7 +200,7 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 			kind === "pay" ? `Payment for your ad on ${name}, due ${written(order.due)}` : `Payment for your ad on ${name} was due ${written(order.due)}`,
 			[
 				`${owed} for your ad on ${name} (${dates}) ${kind === "pay" ? "is" : "was"} due on ${written(order.due)}.${order.reference ? ` The reference is ${order.reference}.` : ""}`,
-				page && order.pay_url ? `You can pay from your private page:\n${page}` : "",
+				page && (order.pay_url || (stripe && isPayableHere(order, dayIn(now, site.time_zone)))) ? `You can pay from your private page:\n${page}` : "",
 				kind === "late" ? "If you have paid it already, reply and say so." : "",
 			],
 		);
@@ -310,6 +313,7 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 		db.prepare("SELECT key FROM meta WHERE key LIKE 'letters:%'"),
 		db.prepare("SELECT o.value AS id FROM imports, json_each(NULLIF(imports.made, ''), '$.orders') o WHERE imports.done > 0"),
 	]);
+	const stripe = (await payAccount(db)) !== null;
 	const imported = new Set((brought.results as { id: number }[]).map((one) => one.id));
 	// An ad from another ad server has run already, and an order that was over there is nothing new to its sponsor.
 	const old = ({ kind, order }: Wanted) => order !== undefined && imported.has(order.id) && (kind === "approve" || order.status === "completed");
@@ -342,7 +346,7 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 	for (const one of list) {
 		if (keys.has(one.key) || !one.fresh) continue;
 		const past = one.kind !== "report" && (isNew(one.site) || old(one));
-		const words = past ? { subject: "", text: "" } : await compose(db, one, all, server, now);
+		const words = past ? { subject: "", text: "" } : await compose(db, one, all, server, now, stripe);
 		if (!words) continue;
 		const address = past ? "" : addressOf(one, all);
 		const itself = one.kind === "report" || one.site.letters === "auto";

@@ -20,6 +20,7 @@ import type { Importing } from "./import.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
 import type { Links } from "./links.ts";
+import type { Attempt, PayAccount } from "./pay.ts";
 import type { Pick } from "./pick.ts";
 import type { AdDid, Report } from "./report.ts";
 import { availability } from "./screens/availability.ts";
@@ -82,6 +83,10 @@ export interface Details {
 	links?: Links;
 	/** On an order's screen: what was recorded as paid. */
 	payments?: Payment[];
+	/** On an order's screen: the pages its sponsor opened to pay. */
+	attempts?: Attempt[];
+	/** On an order's screen and the Connections screen: the Stripe account that is connected. */
+	stripe?: PayAccount | null;
 	/** Where placements are listed or priced: what each did in the last 30 days. */
 	lately?: Map<number, Lately>;
 	/** On a creative's screen: what its sponsor said about it. */
@@ -110,7 +115,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "backup") return backups(all, server, details.ran, details.imports);
 	if (view === "claude") return connecting(server);
-	if (view === "connections") return connections(all, details.connections ?? [], server);
+	if (view === "connections") return connections(all, details.connections ?? [], details.stripe ?? null, server);
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);
 	if (view === "letters") return letters(id, all, details, given);
 	if (view === "requests") return requests(id, all, details, given, server, now);

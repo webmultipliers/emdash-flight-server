@@ -18,6 +18,7 @@ const NAMES: Record<string, string> = {
 	start: "From nothing to a sold ad",
 	implementation: "For developers",
 	wordpress: "WordPress",
+	payments: "Taking payments",
 	privacy: "Privacy",
 	connections: "Connections",
 	importing: "Importing",

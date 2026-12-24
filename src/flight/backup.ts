@@ -25,6 +25,7 @@ export const KEPT: Record<string, string[]> = {
 	changes: ["id"],
 	creative_words: ["creative_id", "ended"],
 	payments: ["id"],
+	checkouts: ["ref"],
 	ad_answers: ["id"],
 	letters: ["id"],
 	order_links: ["order_id", "kind"],
@@ -46,7 +47,19 @@ export const KEPT: Record<string, string[]> = {
 };
 
 /** What a backup doesn't need: secrets, what goes within days, and what is worked out again. */
-export const LEFT_OUT = ["meta", "used_tokens", "link_visits", "request_senders", "alerts", "watched", "picks", "pulse", "staff", "connections"];
+export const LEFT_OUT = [
+	"meta",
+	"used_tokens",
+	"link_visits",
+	"request_senders",
+	"alerts",
+	"watched",
+	"picks",
+	"pulse",
+	"staff",
+	"connections",
+	"pay_accounts",
+];
 
 /** The rows in one file of a backup. */
 const ROWS = 5000;

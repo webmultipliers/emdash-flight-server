@@ -1,11 +1,13 @@
-/** The Connections screen: other tools that are told what happens here, or read it. */
+/** The Connections screen: the Stripe account sponsors pay to, and other tools that are told what happens here, or read it. */
 
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 
 import { ABOUT, type Connection, type Kind } from "../connections.ts";
 import { FILES } from "../feeds.ts";
+import type { PayAccount } from "../pay.ts";
 import type { Records } from "../store.ts";
-import { options } from "./shared.ts";
+import { PERMISSIONS } from "../stripe.ts";
+import { heading, options } from "./shared.ts";
 
 const GUIDE = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/connections.md";
 
@@ -102,9 +104,109 @@ const adding = (kind: Kind, label: string, version: number): Block => ({
 	],
 });
 
-export function connections(all: Records, some: Connection[], server: string): Block[] {
+const PAYING = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/payments.md";
+const KEYS = "https://dashboard.stripe.com/apikeys/create";
+
+/** Stripe: how to connect it, or how it is doing. */
+function paying(stripe: PayAccount | null, version: number): Block[] {
+	const at = (seconds: number) => `${new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+	const form: Block = {
+		type: "form",
+		block_id: `stripe-${version}`,
+		fields: [{ type: "secret_input", action_id: "key", label: "Restricted key", placeholder: "rk_live_…" }],
+		submit: { label: stripe ? "Use this key instead" : "Connect Stripe", action_id: "stripe" },
+	};
+	const steps: Block[] = [
+		{
+			type: "section",
+			text: "In Stripe, make a key with limited permissions, a “restricted key”. Give it these and nothing else:",
+			accessory: { type: "link", label: "Make the key in Stripe", appearance: "secondary", target: { kind: "external", url: KEYS } },
+		},
+		{ type: "fields", fields: PERMISSIONS.map(({ name, what }) => ({ label: name, value: what })) },
+		{
+			type: "context",
+			text: "Such a key can’t send your money anywhere. It is kept on this server, never shown again, and is in no backup. To try it first, use one from a Stripe sandbox, which starts with rk_test_.",
+		},
+		form,
+	];
+	const intro: Block = {
+		type: "section",
+		text: stripe
+			? "Sponsors pay what an order owes from their private page. The money goes straight to your Stripe account, and the order says that it is paid by itself. You give money back in Stripe, and that shows on the order too."
+			: "Let sponsors pay by card or from their bank, straight to your own Stripe account. An order then says by itself that it is paid.",
+		accessory: { type: "link", label: "How payments work", appearance: "secondary", target: { kind: "external", url: PAYING } },
+	};
+	if (!stripe)
+		return [
+			heading("Payments with Stripe"),
+			intro,
+			{ type: "accordion", block_id: `stripe-add-${version}`, label: "Connect your Stripe account", blocks: steps },
+		];
+	return [
+		heading("Payments with Stripe"),
+		...(stripe.error
+			? [
+					{
+						type: "banner",
+						variant: "error",
+						title: "Sponsors can’t pay right now",
+						description: `${stripe.error} Give it another key below, or wait if Stripe has a problem.`,
+					} as Block,
+				]
+			: stripe.live
+				? []
+				: [
+						{
+							type: "banner",
+							title: "This is a sandbox",
+							description:
+								"Payments are only tests. An order paid that way says that it is paid, and runs if it goes live once it is paid. Use a live key before you send sponsors here.",
+						} as Block,
+					]),
+		intro,
+		{
+			type: "fields",
+			fields: [
+				{ label: "Payments", value: stripe.live ? "Real" : "Tests, in a sandbox" },
+				{ label: "Key", value: `Ends in ${stripe.ending}` },
+				{ label: "Last asked", value: at(stripe.looked) },
+			],
+		},
+		{
+			type: "accordion",
+			block_id: `stripe-change-${version}`,
+			label: "Change the key or disconnect",
+			default_open: stripe.error !== "",
+			blocks: [
+				...steps,
+				{
+					type: "actions",
+					elements: [
+						{
+							type: "button",
+							action_id: "stripe-off",
+							label: "Disconnect Stripe",
+							style: "danger",
+							confirm: {
+								title: "Disconnect Stripe?",
+								text: "Sponsors can no longer pay from their page, and refunds you make in Stripe no longer show here. What was paid stays on its orders.",
+								confirm: "Disconnect Stripe",
+								deny: "Cancel",
+								style: "danger",
+							},
+						},
+					],
+				},
+			],
+		},
+	];
+}
+
+export function connections(all: Records, some: Connection[], stripe: PayAccount | null, server: string): Block[] {
 	return [
 		{ type: "header", text: "Connections" },
+		...paying(stripe, all.version),
+		heading("Other tools"),
 		{
 			type: "section",
 			text: "Let another tool know what happens here, such as a spreadsheet, a CRM or your bookkeeping. It can be told when something changes, or read whenever it likes. None of them can change anything.",

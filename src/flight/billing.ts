@@ -1,4 +1,4 @@
-/** What the operator does with an order there already: renew it, and record its payments. Flight itself never touches money. */
+/** What the operator does with an order there already: renew it, and record its payments. What a payment service says goes the same way (pay.ts). */
 
 import { fromUnits, toUnits } from "./orders.ts";
 import { openIssues, takers } from "./newsletters.ts";
@@ -66,8 +66,8 @@ export async function renew(
 		await db.batch([
 			db
 				.prepare(
-					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, campaign, reports, whole, held_until, follows)
-					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, CASE WHEN ends = '' OR ?4 = '' THEN ${moved("ends")} WHEN ?5 = 1 THEN ?4 ELSE MAX(date(ends, ?2), ?4) END, ${free ? "NULL" : "amount"}, currency, campaign, reports, whole, ?3, id FROM orders WHERE id = ?1`,
+					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, campaign, reports, whole, prepaid, held_until, follows)
+					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, CASE WHEN ends = '' OR ?4 = '' THEN ${moved("ends")} WHEN ?5 = 1 THEN ?4 ELSE MAX(date(ends, ?2), ?4) END, ${free ? "NULL" : "amount"}, currency, campaign, reports, whole, prepaid, ?3, id FROM orders WHERE id = ?1`,
 				)
 				.bind(id, later, until, last, Number(alone)),
 			db
@@ -108,16 +108,40 @@ export interface Payment {
 	/** Below 0 when it went back. */
 	amount: number;
 	reference: string;
+	/** Which service said so: "stripe", "stripe-test" for one in a sandbox, or empty when it was recorded by hand. */
+	source: string;
+	/** What that service calls it. */
+	external: string;
+	/** A dispute with its bank, as its name there and how it stands, such as "dp_1:open", or empty. */
+	disputed: string;
 }
 
 /** What was recorded for an order, the latest day first. */
 export async function payments(db: D1Database, order: number): Promise<Payment[]> {
 	const { results } = await db
-		.prepare("SELECT id, day, amount, reference FROM payments WHERE order_id = ? ORDER BY day DESC, id DESC LIMIT 100")
+		.prepare("SELECT id, day, amount, reference, source, external, disputed FROM payments WHERE order_id = ? ORDER BY day DESC, id DESC LIMIT 100")
 		.bind(order)
 		.all<Payment>();
 	return results;
 }
+
+/**
+ * Authorize an order that goes live once it is paid, when it just was. It goes
+ * in the batch of a payment, right after it, and does nothing when that kept
+ * nothing. Days whose hold ended may be someone else's, so those wait for the
+ * operator.
+ */
+export const authorizing = (db: D1Database, id: number, today: string, actor: Actor, now: number): D1PreparedStatement[] => [
+	db
+		.prepare(
+			`UPDATE orders SET status = 'authorized' WHERE changes() > 0 AND id = ?1 AND status = 'draft' AND prepaid = 1 AND kind = 'paid' AND (held_until = '' OR held_until >= ?2)
+			AND amount <= (SELECT SUM(amount) FROM payments WHERE order_id = ?1 AND amount > 0)`,
+		)
+		.bind(id, today),
+	db
+		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, 'Authorized, because it is paid' WHERE changes() > 0")
+		.bind(now, actor.name, actor.via, id),
+];
 
 /** Record that money came in for an order, or was given back. */
 export async function recordPayment(
@@ -127,7 +151,8 @@ export async function recordPayment(
 	actor: Actor,
 	now: number,
 ): Promise<void> {
-	const order = (await load(db, { now, sites: actor.sites, ids: { orders: [id] } })).orders.find((one) => one.id === id);
+	const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] } });
+	const order = all.orders.find((one) => one.id === id);
 	if (!order) throw new Problem("That order is gone.");
 	if (order.kind !== "paid") throw new Problem("Only a paid order has payments.");
 	const amount = toUnits(typed.trim(), order.currency);
@@ -147,6 +172,7 @@ export async function recordPayment(
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, id, back ? `Refund recorded: ${said}` : `Payment recorded: ${said}`),
+		...(back ? [] : authorizing(db, id, dayIn(now, siteOf(order, all)?.time_zone ?? "UTC"), actor, now)),
 	]);
 	if (kept.meta.changes === 0) throw new Problem("That is more than was paid.");
 }
@@ -154,10 +180,13 @@ export async function recordPayment(
 /** Take back a payment that was recorded by mistake. */
 export async function dropPayment(db: D1Database, order: number, id: number, actor: Actor, now: number): Promise<void> {
 	const [gone] = await db.batch([
-		db.prepare("DELETE FROM payments WHERE id = ? AND order_id = ?").bind(id, order),
+		// What a service says it took is taken back there, or the record would say less than its account.
+		db.prepare("DELETE FROM payments WHERE id = ? AND order_id = ? AND source <> 'stripe'").bind(id, order),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, 'A recorded payment was removed' WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, order),
 	]);
-	if (gone.meta.changes === 0) throw new Problem("That payment is gone.");
+	if (gone.meta.changes > 0) return;
+	const kept = await db.prepare("SELECT 1 FROM payments WHERE id = ? AND order_id = ?").bind(id, order).first();
+	throw new Problem(kept ? "That one came from Stripe. Refund it there, and this order shows it within the hour." : "That payment is gone.");
 }

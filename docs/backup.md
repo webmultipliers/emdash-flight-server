@@ -9,6 +9,7 @@ Download one now and then, and before anything big, such as an update or a move.
 ## What isn't in it
 
 - **People's accounts**, their sign-ins and their connected apps. Invite them again on the new server, and choose their jobs again under People.
+- **The key to your Stripe account**. Connect it again on the new server, so that sponsors can pay there. What was paid is in the file.
 - **Connections** to other tools, because their keys are secrets. Add them again on the new server.
 - **Settings in Cloudflare**, such as the domain, `EMAIL_FROM` and the setup code.
 - **The secret that proves an ad came from your server.** The new server makes its own. An ad that is open on someone's page while you move isn't counted.

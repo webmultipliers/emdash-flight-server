@@ -11,8 +11,10 @@ import type { Clicked } from "../clicks.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { issueProblems } from "../newsletters.ts";
 import { fromUnits, lapsed, owing, priceIn } from "../orders.ts";
-import { type Payment, renewsOn } from "../billing.ts";
+import { renewsOn } from "../billing.ts";
 import { stoppedWord } from "../sites.ts";
+import { isPayableHere } from "../pay.ts";
+import { paymentPage } from "../stripe.ts";
 import { PICK_FRAGMENT, PICK_MINUTES } from "../pick.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
 import { type AdDid, percent, rates } from "../report.ts";
@@ -246,13 +248,66 @@ function earning(order: Order, all: Records, day: string): Block[] {
 }
 
 /** What came in for an order, and the form to record more. */
-function paying(order: Order, recorded: Payment[], all: Records, given: Record<string, string>, day: string): Block[] {
+function paying(
+	order: Order,
+	{ payments: recorded = [], attempts = [], stripe }: Pick<Details, "payments" | "attempts" | "stripe">,
+	all: Records,
+	given: Record<string, string>,
+	day: string,
+): Block[] {
 	if (order.kind !== "paid") return [];
 	const { state, owed } = owing(order, day);
 	const said = (units: number) => priceIn(units, order.currency);
 	const action = `payment:orders:${order.id}`;
 	const again = typed(given, action, "amount") !== null;
+	const sent = attempts.find((one) => one.status === "sent");
+	const failed = attempts[0]?.status === "failed" ? attempts[0] : undefined;
+	const [, dispute] = recorded.map((one) => one.disputed.split(":")).find((one) => one.length === 2 && one[1] !== "won") ?? [];
+	// Where the sponsor pays, or why they can't.
+	const where = !stripe
+		? "Sponsors can pay from their private page once Stripe is connected, under Connections."
+		: order.pay_url
+			? "The sponsor’s page shows this order’s own payment link, so they don’t pay with Stripe. Take the link away to use Stripe."
+			: owed === 0
+				? ""
+				: lapsed(order, day)
+					? "The hold on its days ended, so the sponsor can’t pay it now."
+					: isPayableHere(order, day)
+						? `The sponsor can pay ${said(owed)} from their private page, with Stripe${stripe.live ? "" : "’s test cards"}.`
+						: `Stripe can’t take ${said(owed)}. Round the amount.`;
 	return [
+		...(sent
+			? [
+					{
+						type: "banner",
+						title: `${said(sent.amount)} is on its way`,
+						description: "The sponsor paid from their bank through Stripe. It can take some days to arrive.",
+					} as Block,
+				]
+			: []),
+		...(failed && owed > 0
+			? [
+					{
+						type: "banner",
+						variant: "error",
+						title: "The last payment through Stripe didn’t work",
+						description: failed.error || "The bank didn’t send it. The sponsor’s page asks for it again.",
+					} as Block,
+				]
+			: []),
+		...(dispute
+			? [
+					{
+						type: "banner",
+						variant: "error",
+						title: dispute === "lost" ? "A dispute about its payment was lost" : "Its payment is disputed at the sponsor’s bank",
+						description:
+							dispute === "lost"
+								? "The bank gave the money back. The ad goes on until you pause the order."
+								: "Answer it in Stripe before its deadline. The ad goes on until you pause the order.",
+					} as Block,
+				]
+			: []),
 		{
 			type: "accordion",
 			label: `Payments: ${state.toLowerCase()}${owed > 0 && order.amount !== null ? `, ${said(owed)} to come` : ""}`,
@@ -262,21 +317,32 @@ function paying(order: Order, recorded: Payment[], all: Records, given: Record<s
 				...recorded.map(
 					(one): Block => ({
 						type: "section",
-						text: `${brief(one.day)}: ${one.amount < 0 ? `${said(-one.amount)} given back` : `${said(one.amount)} paid`}${one.reference ? ` (${one.reference})` : ""}`,
-						accessory: {
-							type: "button",
-							action_id: "payment-off",
-							label: "Remove",
-							value: { id: order.id, payment: one.id },
-							style: "danger",
-							confirm: {
-								title: "Remove this payment?",
-								text: "Do this only when it was recorded by mistake.",
-								confirm: "Remove",
-								deny: "Cancel",
-								style: "danger",
-							},
-						},
+						text: `${brief(one.day)}: ${one.amount < 0 ? `${said(-one.amount)} given back` : `${said(one.amount)} paid`}${one.reference ? ` (${one.reference})` : ""}${one.source ? `, through Stripe${one.source === "stripe" ? "" : " as a test"}` : ""}`,
+						accessory:
+							one.source === "stripe"
+								? {
+										type: "link",
+										label: "Open Stripe",
+										appearance: "secondary",
+										target: {
+											kind: "external",
+											url: one.external.startsWith("pi_") ? paymentPage(one.external, true) : "https://dashboard.stripe.com/payments",
+										},
+									}
+								: {
+										type: "button",
+										action_id: "payment-off",
+										label: "Remove",
+										value: { id: order.id, payment: one.id },
+										style: "danger",
+										confirm: {
+											title: "Remove this payment?",
+											text: "Do this only when it was recorded by mistake.",
+											confirm: "Remove",
+											deny: "Cancel",
+											style: "danger",
+										},
+									},
 					}),
 				),
 				{
@@ -306,7 +372,7 @@ function paying(order: Order, recorded: Payment[], all: Records, given: Record<s
 					],
 					submit: { label: "Record it", action_id: action },
 				},
-				{ type: "context", text: "Flight only keeps the record. It never takes or sends money." },
+				{ type: "context", text: `${where} Write down here what was paid another way. That only keeps the record: no money moves.`.trim() },
 			],
 		},
 	];
@@ -848,7 +914,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 						]
 					: []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
-				...paying(order, details.payments ?? [], all, given, day),
+				...paying(order, details, all, given, day),
 				...renewing(order, all, given, day),
 				...(all.letters.some((one) => one.order_id === id)
 					? [heading("Emails to its sponsor"), letterTable(all.letters.filter((one) => one.order_id === id))]

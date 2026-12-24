@@ -26,13 +26,13 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 | Emails to them: the address and the words | The server | 90 days after they were written or sent. The date and what it was about stay as long as the order |
 | What they agreed to: the package, the days, the price, the terms and when | The form | As long as the request. Removing personal details takes out the email address and message, and keeps the rest |
 | The start of the IP address that sent a request, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
-| Payments you record: amount, day and a reference | You | You remove the payment |
+| Payments: amount, day and a reference. For one through Stripe, Stripe's number for it and whether it was disputed | You, or your Stripe account | You remove the payment. One through Stripe stays as long as the order |
 
 A tool you connect under **Connections** can get orders, payments and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
 
 A file you choose to import from another ad server is read, and what it says about sponsors is kept until you import it, put it away or a week has passed. The file itself isn’t kept.
 
-The server never sees a card or bank detail. A payment link opens the service you chose, under its own policy.
+The server never sees a card or bank detail. If you connect Stripe, a sponsor who pays does so on Stripe's own page. The server tells Stripe the amount, the order's number, what is paid for and the address of the sponsor's private page, so that they can come back to it. What they type there, such as their email address, is between them, you and Stripe, and isn't kept here. Name Stripe in your privacy policy. Another payment link opens the service you chose, under its own policy.
 
 ## The people who run it
 

@@ -1,5 +1,7 @@
 # Connecting other tools
 
+To let sponsors pay through your Stripe account, see [payments.md](payments.md). This page is about everything else.
+
 Under **Connections**, an administrator lets another tool know what happens on the server. It works in two ways, and neither can change anything here:
 
 - **Tell a tool when something changes.** The server sends a message to an address your tool gives you, when a request arrives or an order changes. Use it for a CRM, for bookkeeping, or for a message in your team's chat through Zapier, Make or n8n.
@@ -32,7 +34,7 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 | `results` | ad, placement and day | day, site, placement, sponsor, ad, served, seen, clicks |
 | `links` | spot in a newsletter, post or episode | day, sponsor, kind, name, address, sent, opened, clicks, automatic |
 | `orders` | order | id, name, sponsor_id, sponsor, website, contact\*, site, kind, status, starts, ends, amount, currency, paid, owed, payment, due, reference, renews, archived |
-| `payments` | payment recorded | id, day, order_id, order, sponsor, amount, currency, reference |
+| `payments` | payment recorded | id, day, order_id, order, sponsor, amount, currency, reference, service, service_id |
 | `requests` | request | id, received, status, answered, order_id, sponsor, website, email\*, note\*, site, package, starts, ends, amount, currency |
 
 \* Only with **Contact details too**. Money is in whole units, such as 250.5 for $250.50, and a payment given back is below zero. Later versions can add columns, so read them by name and not by position.

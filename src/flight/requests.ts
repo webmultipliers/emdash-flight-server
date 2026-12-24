@@ -233,6 +233,7 @@ const KEPT = [
 	"pages",
 	"voice",
 	"whole",
+	"prepaid",
 	"starts",
 	"ends",
 	"issues",
@@ -270,6 +271,8 @@ export interface Agreed {
 	/** The last day on the website, when an issue comes after it. */
 	placed_until?: string;
 	price: string;
+	/** Whether the ad runs only once it is paid. Requests from before 0.31.0 don't say. */
+	prepaid?: boolean;
 	sponsored: string;
 	website: string;
 	email: string;
@@ -327,6 +330,7 @@ export async function ask(
 		pages: pagesOf(chosen, answers.page).join(","),
 		voice: chosen.voice,
 		whole: chosen.whole,
+		prepaid: chosen.prepaid,
 		starts,
 		ends: last > placed ? last : placed,
 		issues: issues.map((one) => one.id).join(","),
@@ -349,7 +353,16 @@ export async function ask(
 	};
 	const named = (keys: string[]) => keys.map((key) => site.pages.find((one) => one.key === key)?.name ?? key).join(", ");
 	const agreed: Agreed = {
-		...{ site: site.name, package: row.package, pages: named(parts(row.pages)), starts, ends: row.ends, voice: row.voice, ...(row.whole && { whole: true }) },
+		...{
+			site: site.name,
+			package: row.package,
+			pages: named(parts(row.pages)),
+			starts,
+			ends: row.ends,
+			voice: row.voice,
+			...(row.whole && { whole: true }),
+			...(row.prepaid && { prepaid: true }),
+		},
 		...(issues.length > 0 && { issues: sayIssues(issues, letters.newsletters), ...(row.placed_until && { placed_until: row.placed_until }) }),
 		where: placements
 			.filter((one) => parts(chosen.placements).includes(String(one.id)))
@@ -497,6 +510,7 @@ export async function bookRequest(
 			amount: one.amount === null ? "" : fromUnits(one.amount, currency),
 			voice: one.voice,
 			whole: one.whole === 1,
+			prepaid: one.prepaid === 1,
 			share: 1,
 			placements: ids,
 			issues,

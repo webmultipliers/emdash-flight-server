@@ -165,7 +165,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				input("currency", "Currency", { or: "USD" }),
 				select("payment", "Payment: it never stops a flight. A due date makes it overdue by itself", options(PAYMENTS)),
 				date("due", "Payment due"),
-				input("pay_url", "Payment link, such as one from Stripe or PayPal. The sponsor sees it on their private page until it is paid", {
+				input("pay_url", "Payment link, such as one from PayPal. The sponsor sees it on their private page until it is paid, in place of paying with Stripe", {
 					placeholder: "https://",
 				}),
 				input("reference", "Reference, such as an invoice number"),
@@ -174,6 +174,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					placeholder: "spring-sale",
 				}),
 				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
+				toggle("Goes live once it is paid", "A draft is authorized by itself once it is paid in full. A payment never stops an ad.", "prepaid", "0"),
 			];
 		case "flights": {
 			const sponsored = <T extends { sponsor_id: number }>(one: T, said: string) => `${name.sponsor(one.sponsor_id)}: ${said}`;
@@ -404,6 +405,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				amount("Price (leave empty to agree on one)", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
 				toggle("On", "Off takes it off the page. Requests already sent stay as they are."),
+				toggle("Goes live once it is paid", "You still accept each request. Once its order is paid in full, it is authorized by itself.", "prepaid", "0"),
 				toggle(
 					"Let sponsors send a picture",
 					"For an image ad or a banner, when all of its placements take one. Only you and they see it until you book the request.",

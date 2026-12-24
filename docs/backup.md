@@ -13,6 +13,7 @@ Download one now and then, and before anything big, such as an update or a move.
 - **Connections** to other tools, because their keys are secrets. Add them again on the new server.
 - **Settings in Cloudflare**, such as the domain, `EMAIL_FROM` and the setup code.
 - **The secret that proves an ad came from your server.** The new server makes its own. An ad that is open on someone's page while you move isn't counted.
+- **The names of sponsors that readers' browsers remember.** A sponsor a reader chose not to see shows to them again on the new server, until they hide it again.
 - Emails that wait to be sent, and links to choose an ad's spot that haven't been approved.
 
 ## Making a server from a backup

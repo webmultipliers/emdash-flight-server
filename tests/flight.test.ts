@@ -294,6 +294,7 @@ test("a question is read or refused", () => {
 		placements: [{ id: "sidebar", token: "", keys: [], sizes: [] }],
 		device: "",
 		shown: ["a"],
+		hidden: [],
 	});
 	assert.deepEqual(
 		readDecide({
@@ -316,6 +317,7 @@ test("a question is read or refused", () => {
 			],
 			device: "phone",
 			shown: [],
+			hidden: [],
 		},
 	);
 	for (const bad of [

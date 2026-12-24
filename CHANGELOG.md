@@ -2,6 +2,17 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.40.0
+
+- **A reader can stop seeing a sponsor.** On a site where **Readers can ask why they see an ad** is on, what opens behind an ad's label now has **Hide** with the sponsor's name. The reader gets another sponsor's ad in that place, or none, on every page of that website.
+- **Their browser remembers it, and nobody else does.** The choice is kept in the reader's browser for your website, and the words they press say so. The server is told which sponsors to leave out with each question, never who asked. **Undo** takes it back at once, and any other ad's label offers to show them again.
+- This is the one thing the script keeps on a reader's device, and only for a reader who pressed that button. It still sets no cookie. If your privacy policy says that nothing is stored on a reader's device, change it: `docs/privacy.md` has new words.
+- **A sponsor's results say so.** Where a booking got less than it was sold on days when readers had hidden its sponsor, Reports names that as a reason, and the sponsor's own page says "Some readers chose not to see your ads" where you show them their share.
+- **Test a request** has a new reason, for a flight whose sponsor the reader hid.
+- A page can ask the script what is hidden and show everything again: `flight.hidden()` and `flight.unhide()`.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because two tools say more.
+- **Going back:** Sponsors that readers hid show to them again in an older version.
+
 ## 0.39.0
 
 - **Readers can ask why they see an ad.** Turn on **Readers can ask why they see an ad** on a site's screen, and the label of each ad gets a small "i" and can be pressed. It opens a small box over the ad that says who the message is from, and that it was chosen for the page and nothing about the reader is kept.

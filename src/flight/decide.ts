@@ -8,7 +8,7 @@
 import { adsOf, EACH_AD } from "./ads.ts";
 import { type Ad, creativeProblems, type Fields, isSized, served, slotSize } from "./creative.ts";
 import { adOf, type Candidate, type Delivery, draw, explain, inOrder, outBy, pick, spentBy, withAd } from "./engine.ts";
-import { keyOf, prove } from "./key.ts";
+import { codeOf, isCode, keyOf, prove } from "./key.ts";
 import { kindFits } from "./orders.ts";
 import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
 import { ready } from "./schema.ts";
@@ -21,6 +21,10 @@ export const MOST_PLACEMENTS = 20;
 const MOST_SHOWN = 60;
 const MOST_SIZES = 40;
 const ASK_AGAIN = 300;
+/** The most sponsors one reader's browser can ask not to see. */
+export const MOST_HIDDEN = 30;
+/** The most one flight is counted as hidden in a day. */
+const MOST_COUNTED = 100_000;
 
 interface Question {
 	site: string;
@@ -28,9 +32,12 @@ interface Question {
 	placements: { id: string; token: string; keys: string[]; sizes: string[] }[];
 	device: string;
 	shown: string[];
+	/** The sponsors the reader hid, by the names their browser was given for them. */
+	hidden: string[];
 }
 
-type Answer = { keep: boolean } | { keep: false; token: string; format: string; fields: Fields };
+/** `sponsor` is the winner's name for the reader's browser, where the site lets readers hide a sponsor. */
+type Answer = { keep: boolean } | { keep: false; token: string; format: string; fields: Fields; sponsor?: string };
 
 export interface Decision {
 	ok: true;
@@ -42,7 +49,7 @@ export interface Decision {
 /** What the script asked, or null when it can't be read. Pure. */
 export function read(body: unknown): Question | null {
 	if (typeof body !== "object" || body === null) return null;
-	const { v, site, keys, device, placements, shown = [] } = body as Record<string, unknown>;
+	const { v, site, keys, device, placements, shown = [], hidden } = body as Record<string, unknown>;
 	if (v !== 1 || typeof site !== "string" || !KEY.test(site)) return null;
 	if (!Array.isArray(placements) || placements.length === 0 || placements.length > MOST_PLACEMENTS || !Array.isArray(shown)) return null;
 
@@ -64,6 +71,7 @@ export function read(body: unknown): Question | null {
 		placements: asked,
 		device: typeof device === "string" && Object.hasOwn(DEVICES, device) ? device : "",
 		shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN),
+		hidden: Array.isArray(hidden) ? hidden.slice(0, MOST_HIDDEN).filter(isCode) : [],
 	};
 }
 
@@ -239,7 +247,12 @@ export async function decide(
 	const rows = candidates(flights.results as FlightRow[], today, sells);
 	const beside = ((owners?.results ?? []) as { id: number; whole: number }[]).map((one) => neighbor(one.id, one.whole, sells));
 	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
-	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, country, sizes: one.sizes, hour, beside });
+	// Only a site that lets readers ask about an ad gives sponsors a name for their browsers, and hears which ones a reader hid.
+	const codes = new Map<number, string | null>();
+	if (site.why) for (const sponsor of new Set(rows.map((flight) => flight.sponsor))) codes.set(sponsor, await codeOf(db, sponsor));
+	const hidden = asked.hidden.length === 0 ? [] : [...codes].filter(([, code]) => code !== null && asked.hidden.includes(code)).map(([sponsor]) => sponsor);
+	const unseen = new Map<number, number>();
+	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, country, sizes: one.sizes, hour, beside, hidden });
 	let again = ASK_AGAIN;
 	// A message whose last day is today, or whose hours end, is asked about again as they do.
 	const until = (flight: Candidate) => {
@@ -256,7 +269,7 @@ export async function decide(
 		const ad = flight?.ads.find((each) => each.creative === showing?.creative);
 		const out = flight && ad && outBy(withAd(flight, ad), today, visit(one));
 		// Past today's part of its goal, one already drawn stays. After a day nothing it does counts any more, so a page left open that long gets a new one.
-		if (flight && ad && now - showing.issued <= LIFE && (!out || out === "pace")) {
+		if (flight && ad && now - showing.issued <= LIFE && (!out || out === "pace") && !hidden.includes(flight.sponsor)) {
 			answers[index] = { keep: true };
 			shown.push(ad.creative);
 			beside.push(flight.owner);
@@ -275,6 +288,10 @@ export async function decide(
 	for (const index of order) {
 		const one = asked.placements[index];
 		const here = inPlacement(one.id);
+		// The audit of a booking says how often it could have shown and the reader didn't want it.
+		if (hidden.length > 0)
+			for (const flight of here)
+				if (flight.ads.some((ad) => outBy(withAd(flight, ad), today, visit(one)) === "hidden")) unseen.set(flight.id, (unseen.get(flight.id) ?? 0) + 1);
 		const drawn = pick(explain(here, today, visit(one), shown).chances, random);
 		const winner = here.find((flight) => flight.id === drawn);
 		if (!winner) {
@@ -290,6 +307,7 @@ export async function decide(
 			keep: false,
 			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative, issued: now }, await keyOf(db)),
 			format: row.format,
+			...(codes.get(winner.sponsor) && { sponsor: codes.get(winner.sponsor) as string }),
 			fields: {
 				...served(row, size),
 				url: tagged(row.url, row.tags ? site.utm : "", {
@@ -314,6 +332,17 @@ export async function decide(
 					ON CONFLICT DO UPDATE SET requests = requests + excluded.requests, filled = filled + excluded.filled`,
 				)
 				.bind(...requests.flat())
+				.run(),
+		);
+	}
+	if (unseen.size > 0 && !bot) {
+		later(
+			db
+				.prepare(
+					`INSERT INTO hidden_totals (day, site_id, flight_id, times) VALUES ${[...unseen].map(() => "(?, ?, ?, ?)").join(", ")}
+					ON CONFLICT DO UPDATE SET times = times + excluded.times WHERE times < ${MOST_COUNTED}`,
+				)
+				.bind(...[...unseen].flatMap(([flight, times]) => [today, site.id, flight, times]))
 				.run(),
 		);
 	}

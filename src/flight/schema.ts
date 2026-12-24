@@ -534,6 +534,16 @@ export const MIGRATIONS: string[][] = [
 		) WITHOUT ROWID`,
 		"CREATE TABLE IF NOT EXISTS reported_tokens (hash TEXT PRIMARY KEY, issued INTEGER NOT NULL) WITHOUT ROWID",
 	],
+	// How often an ad could have shown and didn't, because the reader had asked their browser not to show its sponsor. Totals for each day, and nothing about who.
+	[
+		`CREATE TABLE IF NOT EXISTS hidden_totals (
+			day TEXT NOT NULL,
+			site_id INTEGER NOT NULL,
+			flight_id INTEGER NOT NULL,
+			times INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (day, site_id, flight_id)
+		) WITHOUT ROWID`,
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */
@@ -568,6 +578,8 @@ async function start(db: D1Database): Promise<string> {
 			.map((sql) => db.prepare(sql)),
 		// The first Worker to get here sets the secret; every other one reads it.
 		db.prepare("INSERT INTO meta (key, value) VALUES ('secret', ?) ON CONFLICT DO NOTHING").bind(secret),
+		// What sponsors' names for readers' browsers are made with (key.ts). It is never replaced.
+		db.prepare("INSERT INTO meta (key, value) VALUES ('hide', lower(hex(randomblob(32)))) ON CONFLICT DO NOTHING"),
 		db
 			.prepare(
 				"INSERT INTO meta (key, value) VALUES ('version', ?) ON CONFLICT (key) DO UPDATE SET value = MAX(CAST(value AS INTEGER), CAST(excluded.value AS INTEGER))",

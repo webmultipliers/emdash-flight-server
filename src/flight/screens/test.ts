@@ -25,6 +25,7 @@ const WHY: Record<Reason, string> = {
 	size: "There is no room for its size",
 	alone: "Another sponsor is on the page, and one of the two has the whole page",
 	rival: "A competitor’s ad is on the page: they have a category in common",
+	hidden: "The reader asked their browser not to show this sponsor",
 	full: "Sponsors with a share of voice have all of this traffic",
 	house: "House ads show when no sponsor splits the traffic",
 	smaller: "A wider ad of the same order fits",

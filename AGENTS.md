@@ -54,7 +54,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/bots.ts`          | Which bots say what they are, so they aren't counted. Pure                                      |
 | `src/flight/links.ts`         | An order's two private links: results only, and where the booking stands                        |
 | `src/flight/utm.ts`           | The UTM tags a link gets, and what they are filled in with. Pure                                |
-| `src/flight/key.ts`           | The key those are signed with, and replacing it                                                 |
+| `src/flight/key.ts`           | The key those are signed with, and replacing it, and a sponsor's name for readers' browsers      |
 | `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
 | `src/flight/sites.ts`         | A site as it is read from its row, and whether a page's domain is one of its own                |
 | `src/flight/time.ts`          | Days and clocks in a site's time zone                                                           |
@@ -91,7 +91,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
 | `src/flight/pick.ts`          | Choosing a placement's spot by clicking on the website: the link, and the spot until it is approved |
 | `src/flight/reports.ts`       | What readers report about an ad: one of a few reasons for a showing, kept as totals, and telling the operator |
-| `src/flight/client/why.js`    | What a pressed label opens: who the ad is from, and the reasons to report it. `flight.js` loads it only then |
+| `src/flight/client/why.js`    | What a pressed label opens: who the ad is from, the reasons to report it, and hiding its sponsor. `flight.js` loads it only then |
 | `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private pages of one request or order |
 | `src/flight/named.ts`         | The page where a site tells its readers who sponsors it, and how ads are labeled and counted     |
@@ -203,7 +203,8 @@ By subject. Read the ones for what you change.
 ### On the website
 
 - The page's side is public: the `data-flight*` attributes, `window.flight`, the `flight:*` events and the two POST addresses. Websites depend on them, so they only grow. `docs/implementation.md` is their guide: change it with them.
-- The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
+- The script writes a creative's words as text, never as HTML, and sets no cookie. It stores one thing on the reader's device, and only what the reader pressed: the sponsors they hid (`unwanted` in `client/flight.js`, under `flight:hidden`). Anything else that would be kept there is the owner's decision first.
+- A reader hides a sponsor only where the site turned on `why`. The answer then names the winner's sponsor by `codeOf()` (`key.ts`), which says no number of ours and outlasts a replaced key, and the script sends the hidden ones back with each question. They are used to choose and never stored: `hidden_totals` only counts how often a flight was left out. It is the last reason in `outBy()` (`engine.ts`), so that it is counted only where the ad could have shown, and the audit names it (`hidden` in `audit.ts`). What the names are made with is in no backup, so a server made from one gives new ones, and what readers hid there shows again.
 - An ad isn't replaced while the keyboard is on its link (`hold()` in `client/flight.js`).
 - A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview`, `why`). Sites depend on those names, so they never change.
 - A link to choose a spot only proposes one, and the page shows no ads while it is open, so nothing is counted. Approving goes through `save()`, for exactly the spot the administrator saw.

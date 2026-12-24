@@ -200,6 +200,20 @@ test("a competitor on the website is named for the operator, and never for the s
 	assert.match(JSON.stringify(screen({ view: "flights", id: flight }, all, alone, "https://ads.example", NOW)), /Each of its 9 days/);
 });
 
+test("readers who hid its sponsor are a reason it got less, on the days they did", async () => {
+	const { sqlite, day, look, site, flight, other } = await auditing();
+	for (const one of DAYS) day(one, 1000, one <= 3 ? { [flight]: 300, [other]: 700 } : { [flight]: 500, [other]: 500 });
+	for (const one of [2, 3, 8])
+		sqlite.prepare("INSERT INTO hidden_totals (day, site_id, flight_id, times) VALUES (?, ?, ?, 200)").run(written(one), site, flight);
+	const one = await look();
+	assert.equal(one.verdict, "less");
+	// The 8th it had its part, so whoever hid it took nothing from it.
+	assert.deepEqual(why(one), [["hidden", 2]]);
+	assert.equal(sayReasons(one), "Readers had asked their browser not to show this sponsor (2 days)");
+	assert.equal(tellReasons(one), "Some readers chose not to see your ads (2 days)");
+	assert.deepEqual(why(await look(other)), [], "the other one got more, and nobody hid it");
+});
+
 test("drafts, house ads and other people's sites aren't audited", async () => {
 	const { db, site, order, flight, theirs, other } = await auditing();
 	assert.equal((await audit(db, { sponsor: 0, from: written(1), to: written(31) }, NOW)).all.length, 2);

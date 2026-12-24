@@ -77,6 +77,8 @@ Everything the markup does can be done from JavaScript, and the two can be mixed
 | `flight.defineSlot( { placement, element, sizes, targeting } )` | Makes an element, or the first that fits a selector, a slot. Returns the element, or `null` when it or the placement isn't there |
 | `flight.request( slots )` | Asks for a new ad, for one slot, a list, or all of them |
 | `flight.destroySlots( slots )` | Empties slots and stops using them |
+| `flight.hidden()` | The names of the sponsors this reader asked not to see on your website, as they saw them |
+| `flight.unhide()` | Shows them again, and forgets the list |
 | `flight.on( step, listener )` | Calls the listener at each step. Returns a function that stops it |
 
 `request()` counts a new request and a new showing each time. Call it when the page has really changed, not on a timer.
@@ -151,7 +153,9 @@ Turn on **Readers can ask why they see an ad** on the site's screen, and the lab
 
 A report reaches you by email, once a day for a flight, and is on the Overview and on the flight's screen with how often each reason came. It changes nothing by itself. Each showing can be reported once, and only totals are kept.
 
-Nothing more is loaded until a label is pressed. Then the script loads `/v1/why.js` from the server, about 4 KB, and a report is one request to `/v1/report`. A page with a content security policy needs nothing new for it. A preview's label stays as it was.
+**Hide**, with the sponsor's name, hides that sponsor from this reader on your website. The ad goes when they close the box, and the place gets another sponsor's ad, or none. Their browser remembers it in its local storage, under `flight:hidden`, and the words they press say so. The server is told which sponsors to leave out, never who asked. **Undo** takes it back, and the box behind any other ad's label offers to show them again. So that a reader who hid every sponsor can still undo it, link to something that calls `flight.unhide()` from your privacy page, and use `flight.hidden()` to say which names are hidden. An ad made without `flight.js` can't be hidden this way unless your own code does what the reference below says.
+
+Nothing more is loaded until a label is pressed. Then the script loads `/v1/why.js` from the server, about 5 KB, and a report is one request to `/v1/report`. A page with a content security policy needs nothing new for it. A preview's label stays as it was.
 
 ## Accessibility
 
@@ -241,6 +245,10 @@ What `fields` holds depends on `format`:
 Show an HTML ad only in a frame with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"`. It sends your page messages, each `{ "flight": 1, "step": "..." }`: `ready` once it has loaded, which is when it counts as served, `height` with its `height` in pixels, and `click`. Take them only from that frame's own window.
 
 Put a label such as "Sponsored" over every ad. The answer doesn't hold the site's label. Write the words as text, never as HTML, and give the link `rel="sponsored"`.
+
+### Hide a sponsor
+
+Where a site turned on **Readers can ask why they see an ad**, each placement that got an ad also has `"sponsor"`: a code of 16 characters for the ad's sponsor, the same for every reader and every ad of theirs. Send the ones a reader chose not to see with the next questions, as `"hidden": ["..."]` beside `placements`, at most 30. Their ads are left out, also one that would have stayed. Keep the list only for a reader who asked for it, and say where it is kept.
 
 ### Report an ad
 

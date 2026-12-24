@@ -91,7 +91,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		enabled: "true or false",
 		selling: "true or false: whether it has a public page where sponsors ask for its packages",
 		listing: "true or false: whether it has a public page that tells readers who sponsors it; only sponsors with listed are on it",
-		why: "true or false: whether readers can press an ad's label to learn why they see it and to report it",
+		why: "true or false: whether readers can press an ad's label to learn why they see it, to report it, and to stop seeing its sponsor, which their own browser remembers",
 		pitch: "what that page says first",
 		logo: "an image's key, from the images tool, for the pages sponsors see",
 		color: "of the buttons on those pages, such as #0a7d4b",
@@ -520,7 +520,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				reasons:
-					"in: it can show, by its chance. page, except, device, country, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+					"in: it can show, by its chance. page, except, device, country, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. hidden: the reader asked their browser not to show this sponsor. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
 				sent: tested?.sent,
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
 			};

@@ -1,6 +1,6 @@
 # EmDash Flight Server
 
-An ad server for any website that sells its own sponsorships. You run it in your own Cloudflare account. It decides which sponsor shows in each spot, counts what was served, seen and clicked, and sets no cookies.
+An ad server for any website that sells its own sponsorships. You run it in your own Cloudflare account. It decides which sponsor shows in each spot, counts what was served, seen and clicked, and sets no cookies. The only thing a reader's browser keeps is what that reader asked for: a sponsor they chose not to see.
 
 ![The Overview: what is live, what ends soon and what was counted on each day](docs/overview.png)
 

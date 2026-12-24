@@ -8,7 +8,7 @@ import { fixedPrice } from "../prospects.ts";
 import type { Prospect, Records } from "../store.ts";
 import { brief } from "../time.ts";
 import { proposalTable } from "./proposals.ts";
-import { extra, go, heading, money, named, open, opens, stats, table, when } from "./shared.ts";
+import { extra, go, money, named, open, opens, stats, table, when } from "./shared.ts";
 
 const STAGES: Stage[] = ["Prospect", "Asked", "Held", "Booked", "Running", "Ended"];
 /** The most that are over the screen lists. */
@@ -63,35 +63,43 @@ function toPitch(one: Prospect, all: Records, stage: Stage, waits: string) {
 export function dealing(all: Records, today: string, proposals: Proposal[] = []): Block[] {
 	const list = deals(all, today);
 	const [current, over] = [list.filter((one) => one.open), list.filter((one) => !one.open)];
-	return [
-		{ type: "header", text: "Deals" },
-		{
-			type: "context",
-			text: "Worked out from your prospects, requests and orders, so there is nothing to keep up to date here. What waits for you comes first.",
-		},
-		{ type: "actions", elements: [go("Add a prospect", { view: "prospects", id: "new" })] },
+	const open: Block[] = [
 		stats(STAGES.map((stage) => ({ label: stage, value: current.filter((one) => one.stage === stage).length }))),
 		dealTable(current, all, "No deals yet. One starts with a prospect, a request or an order."),
+	];
+	const panels = [
+		{ label: `Open: ${current.length}`, blocks: open },
 		...(proposals.length > 0
 			? [
-					heading("Proposals"),
-					proposalTable(proposals, all, today),
-					...(proposals.length === MOST_PROPOSALS ? [{ type: "context", text: `These are the newest ${MOST_PROPOSALS}.` } as Block] : []),
+					{
+						label: `Proposals: ${proposals.length}`,
+						blocks: [
+							proposalTable(proposals, all, today),
+							...(proposals.length === MOST_PROPOSALS ? [{ type: "context", text: `These are the newest ${MOST_PROPOSALS}.` } as Block] : []),
+						],
+					},
 				]
 			: []),
 		...(over.length > 0
 			? [
 					{
-						type: "accordion",
 						label: `Renewed, ended or lost lately: ${over.length}`,
-						block_id: "over",
-						default_open: false,
 						blocks: [
 							dealTable(over.slice(0, MOST), all, ""),
 							...(over.length > MOST ? [{ type: "context", text: `The other ${over.length - MOST} are under Orders and Requests.` } as Block] : []),
 						],
-					} as Block,
+					},
 				]
 			: []),
+	];
+	return [
+		{ type: "header", text: "Deals" },
+		{ type: "actions", elements: [go("Add a prospect", { view: "prospects", id: "new" })] },
+		{
+			type: "context",
+			text: "Worked out from your prospects, requests and orders, so there is nothing to keep up to date here. What waits for you comes first.",
+		},
+		// With nothing else to show, the deals need no tab over them.
+		...(panels.length > 1 ? [{ type: "tab", block_id: "deals", panels } as Block] : open),
 	];
 }

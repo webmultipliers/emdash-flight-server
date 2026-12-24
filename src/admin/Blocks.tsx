@@ -1,11 +1,12 @@
 /** Draws a screen. EmDash's own blocks draw each part, but for tables, titles, buttons and what holds other parts. */
 
-import { Collapsible, Tabs } from "@cloudflare/kumo";
+import { ClipboardText, Collapsible, Tabs } from "@cloudflare/kumo";
 import { type AccordionBlock, type Block, BlockRenderer, type LinkTarget, renderElement, type TabBlock } from "@emdash-cms/blocks";
 import { useState } from "react";
 
 import type { CalendarBlock } from "../flight/calendar.ts";
 import { Calendar } from "./Calendar.tsx";
+import { Form } from "./Form.tsx";
 import { type Send, Table, type TableBlock } from "./Table.tsx";
 import { wordsOf } from "./table.ts";
 
@@ -64,6 +65,12 @@ function Part({ block, send }: { block: Block; send: Send }) {
 				);
 			return <Table block={block as TableBlock} send={send} />;
 		}
+		case "code":
+			// One line, such as a link or a key, is there to be copied.
+			if (!block.code.includes("\n")) return <ClipboardText className="flight-copy" size="base" text={block.code} />;
+			break;
+		case "form":
+			return <Form block={block} send={send} main={!["report", "test"].includes(block.submit.action_id)} />;
 		case "tab":
 			return <Panels block={block} send={send} />;
 		case "accordion":
@@ -107,7 +114,6 @@ export function Blocks({ blocks, send }: { blocks: Block[]; send: Send }) {
 					key={block.type === "table" ? `table-${at}` : (block.block_id ?? at)}
 					data-block={block.type}
 					data-heading={block.block_id?.startsWith("heading-") || undefined}
-					data-main={(block.type === "form" && !["report", "test"].includes(block.submit.action_id)) || undefined}
 				>
 					<Part block={block} send={send} />
 				</div>

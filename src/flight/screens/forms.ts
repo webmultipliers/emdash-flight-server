@@ -18,7 +18,43 @@ import { TAGS } from "../utm.ts";
 import { named, options, pageNames } from "./shared.ts";
 
 /** The fields of a record's form, filled in from the record or from what a new one was given. */
-export function fields(view: Table, all: Records, id: number | "new", given: Record<string, string>, today: string, images: Image[]): FormField[] {
+/** The parts of a long form, by its fields. A field no part names stays on top, and each part keeps the order its fields are written in below. */
+const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
+	orders: [
+		["Days and pages", ["starts", "ends", "held_until", "renew_days", "whole"]],
+		["Price", ["amount", "trade", "trade_value", "currency"]],
+		["Payment", ["payment", "due", "pay_url", "reference", "prepaid"]],
+		["For the sponsor", ["reports", "shares", "campaign"]],
+	],
+	packages: [
+		["What it sells", ["placements", "pages", "choose", "whole", "voice", "newsletter_id", "issues", "days"]],
+		["Price", ["amount", "currency", "offers_until", "prepaid"]],
+		["Price rules", ["rate", "seasons", "rises", "early_percent", "early_days", "bundle"]],
+		["For sponsors", ["renew_days", "pictures", "history"]],
+	],
+	sites: [
+		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing"]],
+		["Selling", ["selling", "listing", "logo", "color", "pitch", "terms"]],
+		["Emails to sponsors", ["letters", "reply_to"]],
+	],
+};
+
+/** A field with the part of its form it stands in, which the admin draws as a group. */
+export type Placed = FormField & { group?: string };
+
+/** The fields of a record's form, filled in from the record or from what a new one was given, with a long form in its parts. */
+export function fields(view: Table, all: Records, id: number | "new", given: Record<string, string>, today: string, images: Image[]): Placed[] {
+	const listed = written(view, all, id, given, today, images);
+	const parts = PARTS[view];
+	if (!parts) return listed;
+	const where = (field: FormField) => parts.findIndex(([, names]) => names.includes(field.action_id));
+	return [
+		...listed.filter((one) => where(one) < 0),
+		...parts.flatMap(([group, names]) => names.flatMap((name) => listed.filter((one) => one.action_id === name).map((one): Placed => ({ ...one, group })))),
+	];
+}
+
+function written(view: Table, all: Records, id: number | "new", given: Record<string, string>, today: string, images: Image[]): FormField[] {
 	const name = named(all);
 	const record = id === "new" ? undefined : (all[view] as { id: number }[]).find((one) => one.id === id);
 	// What was typed into a form that couldn't be saved comes back over the record.
@@ -33,7 +69,8 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 		action_id: field,
 		label,
 		options: choices,
-		initial_value: value(field, or),
+		// No record is kept as 0, which is the choice with no value.
+		initial_value: value(field, or) === "0" && choices.some((one) => one.value === "") ? "" : value(field, or),
 	});
 	const records = <T extends { id: number }>(field: string, label: string, list: T[], said: (one: T) => string) =>
 		select(
@@ -175,7 +212,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				select("status", "Status: only an Authorized order runs", options(STATUSES), "draft"),
 				date("starts", "First day", today),
 				date("ends", "Last day (leave empty for no end)"),
-				date("held_until", "While it is a draft, hold its days until (leave empty for no end)"),
+				date("held_until", "Hold its days until, while it is a draft (leave empty for no end)"),
 				...["paid", "house"].map((kind): FormField => ({ ...amount("Amount", "750.00"), condition: { field: "kind", eq: kind } })),
 				...(
 					[

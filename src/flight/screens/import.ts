@@ -2,7 +2,7 @@
 
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 
-import { type Finished, type Importing, ORIGINS } from "../import.ts";
+import { type Finished, type Importing, originOf } from "../import.ts";
 import { MADE, type Made } from "../imports/plan.ts";
 import type { Remark } from "../imports/source.ts";
 import { KINDS, STATUSES, TIER_NAMES } from "../orders.ts";
@@ -114,7 +114,7 @@ export function waiting({ waiting: one }: Importing): Block[] {
 			: []),
 	];
 	return [
-		{ type: "header", text: `Import from ${ORIGINS[origin]}` },
+		{ type: "header", text: `Import from ${originOf(origin)}` },
 		{
 			type: "section",
 			text: `Nothing is imported yet. This is what the file becomes: ${MADE.map((table) => `${KINDS_OF[table].toLowerCase()} ${rows[table].length.toLocaleString("en-US")}`).join(", ")}${pictures.length > 0 ? `, pictures ${new Set(pictures.map((each) => each.url)).size}` : ""}.`,
@@ -171,7 +171,7 @@ function finished({ id, origin, done, undone, made }: Finished): Block {
 	return {
 		type: "accordion",
 		block_id: `imported-${id}-${undone}`,
-		label: `${ORIGINS[origin]}, ${day(done)}: ${many.toLocaleString("en-US")} records${undone ? `, undone ${day(undone)}` : ""}`,
+		label: `From ${originOf(origin)}, ${day(done)}: ${many.toLocaleString("en-US")} records${undone ? `, undone ${day(undone)}` : ""}`,
 		default_open: wait > 0 && !undone,
 		blocks: [
 			...(made.left.length > 0 ? [remarks(`imported-left-${id}`, "What didn’t come, or came changed", made.left)] : []),
@@ -201,7 +201,7 @@ export function bringing({ finished: done }: Importing, server: string): Block[]
 		heading("Come from another ad server"),
 		{
 			type: "context",
-			text: "Bring your sponsors, creatives, orders and flights from the FreeWP Flight plugin for WordPress or from Revive Adserver. You see what would come before anything does.",
+			text: "Bring your sponsors, creatives, orders and flights from Revive Adserver. You see what would come before anything does.",
 		},
 		{ type: "actions", elements: [open("Choose a file", `${server}${IMPORT}`), open("How to get the file", GUIDE)] },
 		...done.map(finished),

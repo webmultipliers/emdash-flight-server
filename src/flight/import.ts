@@ -9,7 +9,6 @@ import { inserts } from "./backup.ts";
 import { type Choices, type Fetching, MADE, type Made, type Plan, plan } from "./imports/plan.ts";
 import { readRevive } from "./imports/revive.ts";
 import type { Remark, Source } from "./imports/source.ts";
-import { readWordPress } from "./imports/wordpress.ts";
 import { load } from "./load.ts";
 import { toUnits } from "./orders.ts";
 import { addToLibrary, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, type Shelf } from "./pictures.ts";
@@ -30,7 +29,9 @@ const TIME_LIMIT = 10_000;
 const LATEST = 5;
 
 /** What the servers that can be read are called. */
-export const ORIGINS: Record<Source["from"], string> = { freewp: "FreeWP Flight for WordPress", revive: "Revive Adserver" };
+const ORIGINS: Record<Source["from"], string> = { revive: "Revive Adserver" };
+/** What the server a file came from is called. One kept by an older version can be from a server that isn’t read any more. */
+export const originOf = (origin: string): string => (Object.hasOwn(ORIGINS, origin) ? ORIGINS[origin as Source["from"]] : "another ad server");
 
 /** What an import made, by the IDs of its records. */
 export type Kept = Record<Made, number[]> & {
@@ -44,7 +45,7 @@ interface Stored {
 	id: number;
 	at: number;
 	actor: string;
-	origin: Source["from"];
+	origin: string;
 	source: string;
 	choices: string;
 	made: string;
@@ -56,26 +57,17 @@ export type Finished = Pick<Stored, "id" | "origin" | "done" | "undone"> & { mad
 
 export interface Importing {
 	/** The file that waits, and what it would become. */
-	waiting?: { id: number; origin: Source["from"]; choices: Choices; plan: Plan };
+	waiting?: { id: number; origin: string; choices: Choices; plan: Plan };
 	finished: Finished[];
 }
 
 /** Read a file and keep what it says, in place of one that waited. */
 export async function readImport(db: D1Database, file: Uint8Array, actor: Actor, now: number): Promise<void> {
 	await ready(db);
-	if (file[0] === 0x1f && file[1] === 0x8b) throw new Problem("That file is compressed. Unpack it first, and send the .sql or .xml file.");
-	if (file[0] === 0x50 && file[1] === 0x4b) throw new Problem("That file is a .zip. Unpack it first, and send the .sql or .xml file in it.");
-	const text = new TextDecoder()
-		.decode(file)
-		.replace(/^\uFEFF/, "")
-		.trimStart();
-	const source = text.startsWith("<") ? readWordPress(text) : readRevive(text);
-	if (!source)
-		throw new Problem(
-			text.startsWith("<")
-				? "That file has no records of FreeWP Flight in it. In WordPress, open Tools, Export, and choose All content."
-				: "That file isn’t an export this can read. It takes a WordPress export (.xml), or Revive’s database as SQL (.sql).",
-		);
+	if (file[0] === 0x1f && file[1] === 0x8b) throw new Problem("That file is compressed. Unpack it first, and send the .sql file.");
+	if (file[0] === 0x50 && file[1] === 0x4b) throw new Problem("That file is a .zip. Unpack it first, and send the .sql file in it.");
+	const source = readRevive(new TextDecoder().decode(file));
+	if (!source) throw new Problem("That file isn’t an export this can read. It takes a copy of Revive’s database as SQL (.sql).");
 	const kept = JSON.stringify(source);
 	if (new TextEncoder().encode(kept).length > MOST_KEPT) throw new Problem("That file has more records than can be imported at once.");
 	const { sites } = await load(db, { now });
@@ -173,7 +165,7 @@ export async function importNow(db: D1Database, id: number, actor: Actor, now: n
 			via: actor.via,
 			record: ONE[table],
 			record_id: row.id,
-			what: `Imported from ${ORIGINS[one.origin]}`,
+			what: `Imported from ${originOf(one.origin)}`,
 		})),
 	);
 	const steps = [

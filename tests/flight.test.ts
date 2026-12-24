@@ -30,9 +30,8 @@ const flight = (id: number, more: Partial<Candidate> = {}): Candidate => ({
 });
 
 /**
- * The rules' cases (tests/fixtures/explain.json), first written for FreeWP's
- * WordPress rules. A target is a page rule here, so its reasons have the
- * rules' names, and a lower tier says who has the traffic: sponsors with a share
+ * The rules' cases (tests/fixtures/explain.json). A target is a page rule
+ * here, so its reasons have the rules' names, and a lower tier says who has the traffic: sponsors with a share
  * of voice, or any sponsor before a house flight. Cases with hours wait until
  * those are here.
  */

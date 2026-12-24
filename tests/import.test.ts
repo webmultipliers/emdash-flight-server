@@ -7,7 +7,6 @@ import { test } from "node:test";
 import { recordPayment } from "../src/flight/billing.ts";
 import { chooseFor, fetchPictures, importing, importNow, putAway, readImport, tidyImports, undoImport } from "../src/flight/import.ts";
 import { readSql } from "../src/flight/imports/revive.ts";
-import { readXml } from "../src/flight/imports/wordpress.ts";
 import { correspond } from "../src/flight/letters.ts";
 import { screen } from "../src/flight/screens.ts";
 import type { Order } from "../src/flight/store.ts";
@@ -25,11 +24,13 @@ function png(): Uint8Array<ArrayBuffer> {
 	return data;
 }
 
-async function reading(name: string) {
+/** With `source.json`, what waits has what Revive's files never do, such as pages and hours, and is from a server that isn't read any more. */
+async function reading(name: "revive.sql" | "source.json") {
 	const records = await setUp();
 	const kept = storage();
-	const { db } = records;
-	await readImport(db, file(name), ACTOR, NOW);
+	const { db, sqlite } = records;
+	await readImport(db, file("revive.sql"), ACTOR, NOW);
+	if (name === "source.json") sqlite.prepare("UPDATE imports SET origin = 'gone', source = ?").run(new TextDecoder().decode(file(name)));
 	const look = async () => {
 		const { waiting } = await importing(db, NOW);
 		assert.ok(waiting);
@@ -50,10 +51,9 @@ const counts = (sqlite: { prepare: (sql: string) => { get: () => unknown } }) =>
 	);
 
 test("nothing is imported by reading a file, and it says what would come", async () => {
-	const { sqlite, look, db } = await reading("flight.xml");
+	const { sqlite, look, db } = await reading("source.json");
 	assert.deepEqual(counts(sqlite), [1, 1, 1, 1, 1, 1]);
-	const { plan, origin } = await look();
-	assert.equal(origin, "freewp");
+	const { plan } = await look();
 	assert.deepEqual(
 		Object.values(plan.rows).map((rows) => rows.length),
 		[1, 2, 1, 2, 1, 2],
@@ -67,12 +67,12 @@ test("nothing is imported by reading a file, and it says what would come", async
 	const shown = JSON.stringify(
 		screen({ view: "backup" }, await everything(db), { changes: [], days: [], images: [], imports: await importing(db, NOW) }, "https://ads.example", NOW),
 	);
-	for (const words of ["Nothing is imported yet", "Garden & Home", "Acme & Sons", "Acme spring", "€750.50", "Import this"])
+	for (const words of ["Import from another ad server", "Nothing is imported yet", "Garden & Home", "Acme & Sons", "Acme spring", "€750.50", "Import this"])
 		assert.ok(shown.includes(words), words);
 });
 
-test("the plugin's records come as they were, but as a draft", async () => {
-	const { db, id, shelf, get, asked } = await reading("flight.xml");
+test("records come as they were, but as a draft", async () => {
+	const { db, id, shelf, get, asked } = await reading("source.json");
 	assert.equal(await importNow(db, id, ACTOR, NOW), 9);
 	const all = await everything(db);
 	const site = all.sites.find((one) => one.name === "Garden & Home");
@@ -147,7 +147,7 @@ test("Revive's campaigns, banners and zones become orders, ads and flights", asy
 });
 
 test("what is here already is used, and isn't changed", async () => {
-	const { db, id, look, sqlite } = await reading("flight.xml");
+	const { db, id, look, sqlite } = await reading("source.json");
 	const site = await add(db, "sites", { name: "Mine", key: "mine", domains: "garden.example", time_zone: "Asia/Tokyo" });
 	const placement = await add(db, "placements", { site_id: String(site), name: "Head", key: "category-header" });
 	const sponsor = await add(db, "sponsors", { name: "ACME & sons" });
@@ -203,7 +203,7 @@ test("an import is taken back whole, with its pictures, or not at all", async ()
 });
 
 test("no sponsor is emailed about what was imported", async () => {
-	const { db, id, sqlite } = await reading("flight.xml");
+	const { db, id, sqlite } = await reading("source.json");
 	const garden = { name: "Garden", key: "garden", domains: "garden.example", pages: "category:tools Tools", time_zone: "UTC" };
 	const site = await add(db, "sites", { ...garden, letters: "auto", reply_to: "me@garden.example" });
 	sqlite.exec("INSERT INTO meta (key, value) VALUES ('server', 'https://ads.example') ON CONFLICT DO NOTHING");
@@ -219,12 +219,11 @@ test("no sponsor is emailed about what was imported", async () => {
 });
 
 test("a file that can't be read says what to send instead, and one that waits is forgotten", async () => {
-	const { db, id, sqlite } = await reading("flight.xml");
+	const { db, id, sqlite } = await reading("source.json");
 	const wrong: [Uint8Array, RegExp][] = [
 		[new Uint8Array([0x1f, 0x8b, 8]), /compressed/],
 		[typed("PK\u0003\u0004"), /\.zip/],
-		[typed("<rss><channel><title>x</title><link>https://x.example</link></channel></rss>"), /no records of FreeWP Flight/],
-		[typed("<rss><channel>"), /no records/],
+		[typed("<rss><channel>"), /isn’t an export/],
 		[typed("INSERT INTO `wp_posts` VALUES (1);"), /isn’t an export/],
 		[typed("id,name\n1,x"), /isn’t an export/],
 	];
@@ -243,11 +242,7 @@ test("a file that can't be read says what to send instead, and one that waits is
 	assert.equal(waits(), 0);
 });
 
-test("the readers take what the programs write, and give up on what they don't", () => {
-	const root = readXml('<a x="1 &amp; 2"><b/>t&#233;xt &lt;<![CDATA[<b>]]><!-- <c> --></a>');
-	assert.deepEqual([root?.children[0].attributes.x, root?.children[0].text, root?.children[0].children.length], ["1 & 2", "téxt <<b>", 1]);
-	for (const odd of ["<a></b>", "<a>", "</a>", "<a b=c></a>"]) assert.equal(readXml(odd), null, odd);
-
+test("the reader takes what the program writes, and gives up on what it doesn't", () => {
 	const head = "INSERT INTO campaigns (campaignid) VALUES (1);\n";
 	const read = (values: string) => readSql(`${head}INSERT INTO "clients" ("clientid", "clientname") VALUES ${values}`)?.clients;
 	assert.deepEqual(read("(1, 'a\\\\'), (2, 'it''s; (x)'), (-3, NULL), (4, 0x41);"), [

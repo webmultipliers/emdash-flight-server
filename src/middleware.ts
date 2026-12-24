@@ -142,10 +142,10 @@ const restorePage = (empty: boolean): string =>
 const importPage = (): string =>
 	filePage({
 		title: "Import from another ad server",
-		before: `<p>Choose WordPress’s export (.xml) for the FreeWP Flight plugin, or Revive’s database as SQL (.sql). It takes a file of up to ${MOST_IMPORT / 1_000_000} MB.</p>`,
+		before: `<p>Choose a copy of Revive Adserver’s database as SQL (.sql). It takes a file of up to ${MOST_IMPORT / 1_000_000} MB.</p>`,
 		after: "<p>Nothing is imported yet. You see first what the file would become.</p>",
 		label: "The file",
-		accept: ".xml,.sql,text/xml,application/sql",
+		accept: ".sql,application/sql",
 		button: "Read it",
 		busy: "Reading. Keep this page open.",
 		failed: "Something went wrong, and nothing was kept. Try again.",

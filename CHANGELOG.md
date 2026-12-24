@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.34.0
+
+- **Records are imported from Revive Adserver only.** The other import, from a WordPress plugin that is no longer in use, is gone. What you imported from it stays as it is, and can still be undone. Putting ads on a WordPress website works as before.
+- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
+
 ## 0.33.0
 
 - **See whether each sponsor got what they bought.** An order's and a flight's screen now compare the share of the views that was sold with the share that was served, day by day, and say why they differ: a pause, a goal that was reached, more than 100% sold, a competitor on the page, a website nobody visited. The new tab **Sold and served** on the Reports screen has every booking at once.
@@ -114,7 +119,7 @@ What each version changes for someone who runs a server, and anything to do afte
 
 ## 0.26.0
 
-- **Bring your records from another ad server.** Under **Backup**, choose a file from the FreeWP Flight plugin for WordPress, or a copy of Revive Adserver's database. You see every sponsor, ad, order and flight it would become, and what can't come and why, before anything is imported. [docs/importing.md](docs/importing.md) shows how to get the file.
+- **Bring your records from another ad server.** Under **Backup**, choose a copy of Revive Adserver's database. You see every sponsor, ad, order and flight it would become, and what can't come and why, before anything is imported. [docs/importing.md](docs/importing.md) shows how to get the file.
 - Nothing goes live by an import. Orders that were running come as drafts, and a flight that had a limit this server doesn't have comes turned off. No sponsor is emailed about an ad that came that way.
 - **Undo this import** takes all of it back, until an ad of it was counted or something else uses one of its records.
 - What the old server counted stays there, so keep its last reports.
@@ -285,13 +290,13 @@ What each version changes for someone who runs a server, and anything to do afte
 
 - **The setup page says when the setup code is too short**, instead of asking for one as if there were none. The page and the README also say to add it as a runtime secret, not a build secret, and to press Deploy.
 - The Worker in `cloudflare.config.ts` is now called `emdash-flight-server`.
-- After updating: **check `name` in your `cloudflare.config.ts` before you merge.** It has to stay the name of the Worker you already run. If the update changes it from `freewp-flight-emdash`, change it back, or the deploy makes a new, empty server.
+- After updating: **check `name` in your `cloudflare.config.ts` before you merge.** It has to stay the name of the Worker you already run. If the update changes it, change it back, or the deploy makes a new, empty server.
 
 ## 0.8.3
 
-- **FreeWP Flight is now EmDash Flight Server**: at the top of the admin, on the public page, as the sender of emails and in the documents. In the admin's menu and in the text, "Flight" is still its short name.
+- **The product is now called EmDash Flight Server**: at the top of the admin, on the public page, as the sender of emails and in the documents. In the admin's menu and in the text, "Flight" is still its short name.
 - The daily update opens its pull request as "Update EmDash Flight Server to" the new version.
-- After updating: nothing to do. Your script tag, the tools' names, your Worker, its address and its databases stay as they are. When you merge, keep the `name` your own `cloudflare.config.ts` has: another name deploys to a new, empty Worker. If the site title under Settings still says FreeWP Flight, change it there.
+- After updating: nothing to do. Your script tag, the tools' names, your Worker, its address and its databases stay as they are. When you merge, keep the `name` your own `cloudflare.config.ts` has: another name deploys to a new, empty Worker. If the site title under Settings still has the old name, change it there.
 
 ## 0.8.2
 

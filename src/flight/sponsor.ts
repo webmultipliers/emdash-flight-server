@@ -33,6 +33,7 @@ import {
 	ask,
 	clean,
 	DAILY,
+	FORGET,
 	daysOf,
 	leftOf,
 	pagesOf,
@@ -74,6 +75,7 @@ import {
 	USED_CODE,
 	standing,
 } from "./store.ts";
+import { isTaken, join, readWish, type Wish } from "./waiting.ts";
 import { addDays, dayIn, isDay, span as days, written as date } from "./time.ts";
 
 /** The longest form it reads, in bytes. */
@@ -261,11 +263,22 @@ async function offers(
 			headers: { "Cache-Control": "no-store" },
 		});
 	}
+	const joining = (code: number, wish: Partial<Wish>, wrong: Partial<Wish>, why = "") =>
+		page(code, `Sponsor ${site.name}`, offerForm(shop, {}, {}, newKey(), "", terms, { wish, problems: wrong, why }), site, {
+			script: codes.length > 0 || sold.some(isMoving) ? pricer : "",
+		});
 	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") =>
 		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms), site, {
 			script: codes.length > 0 || sold.some(isMoving) ? pricer : "",
 		});
 
+	if (request.method !== "POST" && url.searchParams.has("listed"))
+		return page(
+			200,
+			"You’re on the list",
+			`<h1>You’re on the list</h1><p>If your days come free and it is your turn, ${esc(site.name)} can write to you. Nothing is booked, and you pay nothing.</p><p><a href="/${site.key}/sponsor">Back to what is on offer</a></p>`,
+			site,
+		);
 	if (request.method !== "POST") return show(200, begun(url.searchParams), {}, newKey());
 
 	// Where no package takes a picture, none is read.
@@ -278,6 +291,14 @@ async function offers(
 		);
 	if (!upload) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
 	const { sent, picture } = upload;
+	if (sent.has("wanted")) {
+		const { wish, problems, wanted, page: picked } = readWish(sent, sold, open, today);
+		if (!wanted || Object.keys(problems).length > 0) return joining(422, wish, problems);
+		if (sent.get("fax")) return joining(422, wish, {}, "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
+		if (!(await join(db, site, wanted, picked, wish, await sender(), now)))
+			return joining(429, wish, {}, `The list is full, or more than ${DAILY} came from your network today. Try again tomorrow.`);
+		return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor?listed`, "Cache-Control": "no-store" } });
+	}
 	const { answers, problems } = readAnswers(sent, sold, spots, today, open, terms, picture);
 	const form = sent.get("form") ?? "";
 	answers.code = readCode(sent.get("code") ?? "").slice(0, 40);
@@ -420,7 +441,43 @@ export function telling(
 	};
 }
 
-function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong: string, terms: string): string {
+/** What someone typed to join the waiting list, when it couldn't be kept. */
+interface Joining {
+	wish: Partial<Wish>;
+	problems: Partial<Wish>;
+	why: string;
+}
+
+/** The form for the waiting list, where some days of a package can't be chosen. It stays folded until someone wants it. */
+function waitingForm({ site, sold, open, today }: Shop, joining?: Joining): string {
+	const { wish = {}, problems = {}, why = "" } = joining ?? {};
+	const some = sold.flatMap((one) =>
+		(one.choose ? pageNames(site, parts(one.pages)) : [null])
+			.filter((page) => isTaken(one, open(one, page ? [page.key] : parts(one.pages)), today))
+			.map((page) => ({ value: `${one.id}${page ? ` ${page.key}` : ""}`, name: `${one.name}${page ? `, on ${page.name}` : ""}` })),
+	);
+	if (some.length === 0 && !joining) return "";
+	const marks = (name: keyof Wish) => (problems[name] ? ` aria-invalid="true" aria-describedby="${name}-problem"` : "");
+	const problem = (name: keyof Wish) => (problems[name] ? `<p class="problem" id="${name}-problem">${esc(problems[name])}</p>` : "");
+	const only = some.length === 1 ? some[0].value : "";
+	return `<details class="waiting"${joining ? " open" : ""}><summary>Are the days you want taken? Join the waiting list</summary>
+		${why ? `<p class="problem box" role="alert">${esc(why)}</p>` : ""}
+		<p>Nothing is booked, and you don’t send an ad yet. ${esc(site.name)} can write to you if the days come free and it is your turn.</p>
+		<form method="post" action="/${site.key}/sponsor">
+			<div class="field"><label for="wanted">What you want</label>${problem("wanted")}
+				<select id="wanted" name="wanted" required${marks("wanted")}><option value="">Choose one</option>${some
+					.map((one) => `<option value="${esc(one.value)}"${(wish.wanted || only) === one.value ? " selected" : ""}>${esc(one.name)}</option>`)
+					.join("")}</select></div>
+			<div class="field"><label for="from">First day</label>${problem("from")}
+				<input id="from" name="from" type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}" value="${esc(wish.from ?? "")}" required${marks("from")}></div>
+			<div class="field"><label for="address">Your email</label><p class="hint">Only ${esc(site.name)} sees it. It is deleted at the latest ${FORGET} days after that first day</p>${problem("address")}
+				<input id="address" name="address" type="email" autocomplete="email" maxlength="${LONGEST.email}" value="${esc(wish.address ?? "")}" required${marks("address")}></div>
+			<div class="unseen" aria-hidden="true"><label>Leave this empty <input name="fax" tabindex="-1" autocomplete="off"></label></div>
+			<button>Join the waiting list</button>
+		</form></details>`;
+}
+
+function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong: string, terms: string, joining?: Joining): string {
 	const { site, spots, sold, today, when, codes } = shop;
 	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
 	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
@@ -557,7 +614,8 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 			<div class="unseen" aria-hidden="true"><label>Leave this empty <input name="fax" tabindex="-1" autocomplete="off"></label></div>
 			<p>Sending this isn’t a purchase. ${esc(site.name)} will look at it, and the next page is where you see the answer.</p>
 			<button>Send request</button>
-		</form>`;
+		</form>
+		${waitingForm(shop, joining)}`;
 }
 
 /** The kinds of ad, in a sponsor's words. */
@@ -1316,6 +1374,7 @@ dt { color: var(--quiet); }
 dd { margin: 0; }
 section { margin-block-end: 2rem; }
 details { margin-block: 0.75rem; }
+.waiting { margin-block-start: 2.5rem; }
 summary { cursor: pointer; text-decoration: underline; }
 details[open] > summary { margin-block-end: 1rem; }
 .logo { margin-block-end: 1.5rem; }

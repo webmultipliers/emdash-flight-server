@@ -63,6 +63,7 @@ import {
 } from "./store.ts";
 import { addDays, dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
+import { offered, unlist } from "./waiting.ts";
 import { newsOf, VERSION, versionsRun } from "./updates.ts";
 
 const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
@@ -214,6 +215,10 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 				done: "Booked as a draft. It runs once you authorize the order, or once it is paid if its package says so.",
 			};
 		}
+		if (verb === "unlist") {
+			const ids = Array.isArray(interaction.values.waiting) ? interaction.values.waiting.map(Number) : [];
+			return { place: { view: "requests" }, done: `Removed: ${await unlist(db, ids, actor, now)}.` };
+		}
 		if (verb !== "save" || !isTable(table)) return { place: page };
 		const known = which === "new" ? null : Number(which);
 		const values = table === "creatives" ? await sized(library, await coded(db, known, interaction.values, now)) : interaction.values;
@@ -284,6 +289,9 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			const { change } = value as { change: number };
 			return { place: { view: "creatives", id: await answerChange(db, Number(change), true, "", actor, now) }, done: "Done. The ad reads as they asked." };
 		}
+		case "offered":
+			await offered(db, Number(value), actor, now);
+			return { place: { view: "requests" }, done: "Noted. If the days are still free in 3 days, the next one gets a turn." };
 		case "key-new":
 			await replaceKey(db, now, (value as { keep?: unknown }).keep !== false);
 			return { place: { view: "backup" }, done: "The new key signs from now on." };
@@ -438,6 +446,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
 		if (verb === "ads") return { view: "flights", id: Number(id) };
 		if (verb === "plan") return { view: "newsletters", id: Number(id) };
+		if (verb === "unlist") return { view: "requests" };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
 	if (interaction.type === "block_action" && ["delete", "archive", "bring-back"].includes(interaction.action_id)) return toPlace(interaction.value);
@@ -450,6 +459,7 @@ function same(interaction: BlockInteraction): Place {
 		return { view: "creatives", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id === "preview-off") return { view: "creatives", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "pick-drop") return { view: "placements", id: Number(interaction.value) };
+	if (interaction.type === "block_action" && interaction.action_id === "offered") return { view: "requests" };
 	if (interaction.type === "block_action" && interaction.action_id === "forget") return { view: "sponsors", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "letter-skip") return { view: "letters", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && (interaction.action_id.startsWith("link-") || interaction.action_id === "payment-off"))

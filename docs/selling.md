@@ -100,6 +100,17 @@ A code that is wrong, over, used up or for another package says only that it doe
 
 [Emails](emails.md) can tell you about new requests, and sponsors about each step.
 
+## When the days are taken
+
+The page for sponsors has a waiting list under the form, while some days of a package can't be chosen. Someone picks what they want and a first day, and leaves an email address. They write no ad, and nothing is booked.
+
+1. **The days come free**, because a booking ends early, is cancelled or its hold runs out. The server looks once an hour, by the same rules as the page.
+2. **You get one email**, and the **Overview** says so. Under **Sales**, **Requests**, the **Waiting list** names who asked first and their address.
+3. **You write to them**, with the link to your page, and press **I offered it**. Nobody holds the days for them: whoever asks first gets them.
+4. **If the days are still free three days later**, the next one who wanted them gets a turn, and you one more email.
+
+If the days are taken again before you wrote, the task goes away by itself. Nothing is sent to anyone on the list unless you write to them. An address deletes itself 90 days after you offered the days, or after the first day they wanted, and **Remove from the waiting list** does it at once. A list holds 500, and one sender can send ten forms a day.
+
 ## Let a sponsor renew first
 
 A sponsor who did well with you should hear about the next weeks before anyone else does. Give a package, or an order, a number of **days to renew first**. It is 0, which is none, until you do.

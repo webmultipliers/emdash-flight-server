@@ -146,6 +146,9 @@ export const nameKey = (name: string): string => name.normalize("NFKC").replace(
 /** Whether a mail app could make a link of it. */
 const linkable = (words: string): boolean => /[^\s.][.\u3002\uFF0E\uFF61][^\s.]|:\/\/|@/u.test(words.normalize("NFKC"));
 
+/** Whether it looks like one email address. */
+export const isEmail = (value: string): boolean => /^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:.]+$/.test(value);
+
 /** Read a sent form, and say what is wrong with each answer. */
 export function readAnswers(
 	sent: URLSearchParams,
@@ -193,8 +196,7 @@ export function readAnswers(
 	}
 	for (const name of ["website", "url"] as const)
 		if (!problems[name] && !isWebAddress(answers[name])) problems[name] = "Use a full web address, such as https://example.com/.";
-	if (!problems.email && !/^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:.]+$/.test(answers.email))
-		problems.email = "Use an email address such as name@example.com.";
+	if (!problems.email && !isEmail(answers.email)) problems.email = "Use an email address such as name@example.com.";
 	if (!chosen) problems.package = "Choose a package.";
 	if (terms !== "" && answers.agree !== terms)
 		problems.agree =

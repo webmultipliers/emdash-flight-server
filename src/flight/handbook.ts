@@ -40,6 +40,7 @@ import {
 	type Flight,
 } from "./store.ts";
 import { dayIn, span, written } from "./time.ts";
+import { toOffer } from "./waiting.ts";
 import { MODE, newerVersion, UPSTREAM, VERSION } from "./updates.ts";
 
 /** One of the documents a server comes with (docs/), as HTML. */
@@ -439,7 +440,8 @@ async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
 		${open("sponsors", `Change ${sponsor.name}`, sponsor.id)}`;
 }
 
-function selling({ all, server, person }: Now): string {
+function selling({ all, server, person, now }: Now): string {
+	const free = toOffer(all, dayIn(now, all.sites[0]?.time_zone ?? "UTC")).length;
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	return `<p>Sponsors can see what you offer and ask for it by themselves. This server’s own address is the media kit: whoever opens it without signing in sees your packages, what your placements did lately, and can try an ad in place. <a href="/media-kit">See it as a visitor</a></p>
 		${all.sites
@@ -465,6 +467,7 @@ function selling({ all, server, person }: Now): string {
 			.join("")}
 		<h2>What happens to a request</h2>
 		<ol><li>A sponsor picks a package and a day, writes an ad and sends it. ${waiting > 0 ? `<strong>${count(waiting, "request waits", "requests wait").replace(/^./, (first) => first.toUpperCase())} for you now.</strong>` : "None waits for you now."} ${to("requests", "Requests")}</li>
+			<li>If the days they want are taken, they can leave an address on the <strong>waiting list</strong>. ${free > 0 ? `<strong>${count(free, "of them has free days now", "of them have free days now")}.</strong> ` : ""}When the days come free you hear of it, and offer them. ${to("requests", "Waiting list")}</li>
 			<li>You book it, which makes the order and its flights as a draft, or decline it. A draft holds its days.</li>
 			<li>They pay from their private page, once you <a href="/guide/docs/payments">connected your Stripe account</a>. Or you agree on payment yourself, and the order can have the link to where they pay.</li>
 			<li>You authorize the order, and it runs on its days. With <strong>Goes live once it is paid</strong>, that happens by itself.</li>

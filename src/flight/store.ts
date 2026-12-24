@@ -360,6 +360,23 @@ export interface Flight {
 	clicks: number;
 }
 
+/** Someone on the waiting list (waiting.ts). */
+export interface Waiting {
+	id: number;
+	site_id: number;
+	package_id: number;
+	/** The page they picked, where the package lets them. */
+	page: string;
+	starts: string;
+	ends: string;
+	email: string;
+	at: number;
+	/** Since when their days are free and it is their turn, or 0. */
+	freed: number;
+	/** When the operator offered them their days, or 0. */
+	offered: number;
+}
+
 /** Every record, by its table. */
 export interface Records {
 	sites: Site[];
@@ -376,6 +393,8 @@ export interface Records {
 	mentions: Mention[];
 	/** The ones waiting for an answer first. */
 	requests: SponsorRequest[];
+	/** Who waits for days that were taken (waiting.ts), the first who asked first. */
+	waiting: Waiting[];
 	refused: { reason: string; refused: number }[];
 	/** The changes sponsors asked for that wait for an answer (approvals.ts). */
 	proposed: { order_id: number; creative_id: number }[];
@@ -1242,11 +1261,11 @@ function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1Prep
 /** What keeps a record from being deleted: anything that uses it, and any count. */
 const USED: Record<Table, string> = {
 	sites:
-		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1",
+		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM waitlist WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1",
 	placements:
 		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
 	// A request keeps what its package was.
-	packages: "SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
+	packages: "SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM waitlist WHERE package_id = ?1",
 	codes: "SELECT 1 FROM sponsor_requests WHERE code_id = ?1",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
 	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
@@ -1314,7 +1333,15 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 		.bind(JSON.stringify((await requestsOf(db, sponsor)).map((one) => one.id)), id)
 		.all<{ id: number }>();
 	const ids = JSON.stringify(theirs.map((one) => one.id));
+	const emails = JSON.stringify(contactsOf(sponsor.contact.toLowerCase()).map((one) => one.email));
 	await db.batch([
+		// Before the requests lose the addresses it is compared with.
+		db
+			.prepare(
+				`DELETE FROM waitlist WHERE lower(email) IN (SELECT value FROM json_each(?1) WHERE value <> '')
+				OR lower(email) IN (SELECT lower(email) FROM sponsor_requests WHERE email <> '' AND id IN (SELECT value FROM json_each(?2)))`,
+			)
+			.bind(emails, ids),
 		db
 			.prepare(
 				`UPDATE sponsor_requests SET email = '', note = '', reply = '', agreed = CASE agreed WHEN '' THEN '' ELSE json_set(agreed, '$.email', '', '$.note', '') END

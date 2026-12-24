@@ -11,7 +11,22 @@ import { ready } from "./schema.ts";
 import { listOf, within } from "./scope.ts";
 import type { Letter } from "./sending.ts";
 import { type SiteRow, toSite } from "./sites.ts";
-import type { Code, Creative, Flight, Issue, Mention, Newsletter, Order, Package, Placement, Records, Sponsor, SponsorRequest, Table } from "./store.ts";
+import type {
+	Code,
+	Creative,
+	Flight,
+	Issue,
+	Mention,
+	Newsletter,
+	Order,
+	Package,
+	Placement,
+	Records,
+	Sponsor,
+	SponsorRequest,
+	Table,
+	Waiting,
+} from "./store.ts";
 import { USED_CODE } from "./store.ts";
 import { addDays } from "./time.ts";
 
@@ -477,7 +492,7 @@ function namedBy(found: Found): Partial<Record<Many, Set<number>>> {
 const byNewest = (a: { id: number }, b: { id: number }) => b.id - a.id;
 const byName = (a: { name: string }, b: { name: string }) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
-/** Read what is wanted. The sites, placements, packages, codes and newsletters come whole. */
+/** Read what is wanted. The sites, placements, packages, codes, newsletters and the waiting list come whole. */
 export async function load(db: D1Database, want: Want): Promise<Records> {
 	await ready(db);
 	const today = new Date(want.now * 1000).toISOString().slice(0, 10);
@@ -491,11 +506,12 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 	const of = (column: string) => (want.sites ? `${column} IN ${listOf(want.sites)}` : "1 = 1");
 	const having = (table: Many, column = "id") => (want.sites ? `${column} IN (${within(table, want.sites)})` : "1 = 1");
 	const reads = first(db, want, part, today);
-	const [sites, placements, packages, codes, newsletters, refused, proposed, facts, ...seeds] = await db.batch([
+	const [sites, placements, packages, codes, waiting, newsletters, refused, proposed, facts, ...seeds] = await db.batch([
 		db.prepare(`SELECT * FROM sites WHERE ${of("id")} ORDER BY name`),
 		db.prepare(`SELECT * FROM placements WHERE ${of("site_id")} ORDER BY site_id, name`),
 		db.prepare(`SELECT * FROM packages WHERE ${of("site_id")} ORDER BY site_id, id`),
 		db.prepare(`SELECT c.*, ${USED_CODE} AS used FROM codes c WHERE ${of("c.site_id")} ORDER BY c.id DESC`),
+		db.prepare(`SELECT * FROM waitlist WHERE ${of("site_id")} ORDER BY id`),
 		db.prepare(`SELECT * FROM newsletters WHERE ${of("site_id")} ORDER BY name`),
 		db.prepare(`SELECT reason, SUM(refused) AS refused FROM refused WHERE ${of("site_id")} GROUP BY reason ORDER BY refused DESC`),
 		db.prepare(`SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' AND ${having("creatives", "creative_id")} ORDER BY id`),
@@ -536,6 +552,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 		placements: placements.results as Placement[],
 		packages: packages.results as Package[],
 		codes: codes.results as Code[],
+		waiting: waiting.results as Waiting[],
 		sponsors: [...found.sponsors.values()].sort(byName),
 		creatives: [...found.creatives.values()].sort(byNewest),
 		orders: [...found.orders.values()].sort(byNewest),
@@ -624,6 +641,7 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 		placements: placements.results as Placement[],
 		packages: [],
 		codes: [],
+		waiting: [],
 		sponsors: [],
 		creatives: creatives.results as Creative[],
 		orders: orders.results as Order[],

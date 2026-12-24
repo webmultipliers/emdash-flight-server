@@ -25,6 +25,8 @@ import {
 	standing,
 } from "./store.ts";
 import { addDays, dayIn } from "./time.ts";
+import { shopOf } from "./sponsor.ts";
+import { lookAgain, sitesWaiting } from "./waiting.ts";
 
 /** The orders that run, and what they show. The counts aren't read: a goal that was reached is no problem. */
 async function running(db: D1Database, today: string): Promise<Records> {
@@ -48,6 +50,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		placements: placements.results as Placement[],
 		packages: [],
 		codes: [],
+		waiting: [],
 		sponsors: sponsors.results as Sponsor[],
 		creatives: creatives.results as Creative[],
 		orders: [...(sold.results as Order[]), ...(after.results as Order[])],
@@ -198,4 +201,12 @@ export async function watch(db: D1Database, now: number): Promise<void> {
 			]),
 	];
 	if (steps.length > 0) await db.batch(steps);
+}
+
+/** Look whether days someone waits for came free, on each site with a waiting list. It asks for them as the page for sponsors does. */
+export async function watchWaiting(db: D1Database, now: number): Promise<void> {
+	for (const key of await sitesWaiting(db, now)) {
+		const shop = await shopOf(db, key, now);
+		if (shop) await lookAgain(db, shop, now);
+	}
 }

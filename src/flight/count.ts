@@ -16,6 +16,7 @@ import { FORGET } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { allows, type Site, type SiteRow, toSite } from "./sites.ts";
 import { dayIn } from "./time.ts";
+import { forgetWaiting } from "./waiting.ts";
 import { hash, LIFE, SERVED_WITHIN, type Showing } from "./tokens.ts";
 
 /** The seconds a message is in view before it counts as seen. A click is no sooner. */
@@ -193,6 +194,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 		.prepare("DELETE FROM sponsor_requests WHERE status = 'declined' AND MAX(answered, at) < ?")
 		.bind(now - FORGET * 86400)
 		.run();
+	await forgetWaiting(db, now);
 	await db.prepare("DELETE FROM letters WHERE request_id <> 0 AND request_id NOT IN (SELECT id FROM sponsor_requests)").run();
 	// Keys from before 0.7.0. A day after the update there are none, and this reads nothing.
 	await db

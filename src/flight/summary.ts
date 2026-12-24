@@ -10,7 +10,8 @@ import { ready } from "./schema.ts";
 import { LETTERS } from "./sending.ts";
 import { load } from "./load.ts";
 import { type Records, standing } from "./store.ts";
-import { addDays, dayIn, hourIn } from "./time.ts";
+import { addDays, dayIn, hourIn, span } from "./time.ts";
+import { toOffer } from "./waiting.ts";
 
 /** When it is sent, where the first site is. */
 const HOUR = 8;
@@ -26,6 +27,13 @@ export function summary(all: Records, today: string, now: number): Alert | null 
 		[
 			"Requests to answer",
 			waiting.flatMap(({ request }) => (request ? [`Request #${request.id} on ${all.sites.find((one) => one.id === request.site_id)?.name ?? "a site"}`] : [])),
+		],
+		[
+			"Days that came free for someone on your waiting list",
+			toOffer(all, today).map(
+				(one) =>
+					`${all.packages.find((each) => each.id === one.package_id)?.name}, ${span(one.starts, one.ends)}, on ${all.sites.find((each) => each.id === one.site_id)?.name}. Their address is under Requests.`,
+			),
 		],
 		[
 			"Ads that should run and don’t",

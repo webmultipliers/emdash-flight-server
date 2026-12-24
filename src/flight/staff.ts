@@ -37,7 +37,18 @@ const RANK: Job[] = ["read", "sell", "manage"];
 const TAKES: Record<string, Job> = {
 	...{ go: "read", report: "read", test: "read" },
 	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", pause: "sell", resume: "sell", "link-new": "sell", "link-off": "sell" },
-	...{ answer: "sell", letter: "sell", "letter-skip": "sell", ads: "sell", preview: "sell", "preview-off": "sell", change: "sell", "change-use": "sell" },
+	...{
+		answer: "sell",
+		offered: "sell",
+		unlist: "sell",
+		letter: "sell",
+		"letter-skip": "sell",
+		ads: "sell",
+		preview: "sell",
+		"preview-off": "sell",
+		change: "sell",
+		"change-use": "sell",
+	},
 	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell", move: "sell" },
 	...{ plan: "manage", pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
 };

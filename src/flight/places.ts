@@ -24,6 +24,7 @@ export const PAGES: MenuPage[] = [
 	...folder("Sales", [
 		{ view: "requests", label: "Requests", icon: "handshake" },
 		{ view: "deals", label: "Deals", icon: "list" },
+		{ view: "prospects", label: "Prospects", icon: "user-plus" },
 		{ view: "sponsors", label: "Sponsors", icon: "users" },
 		{ view: "packages", label: "Packages", icon: "tag" },
 		{ view: "codes", label: "Discount codes", icon: "tag" },

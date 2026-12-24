@@ -124,6 +124,7 @@ export async function everything(db: D1Database): Promise<Records> {
 		mentions: "mentions",
 		requests: "sponsor_requests",
 		letters: "letters",
+		prospects: "prospects",
 	};
 	const ids: Want["ids"] = {};
 	for (const [kind, table] of Object.entries(kinds) as [keyof typeof kinds, string][]) {

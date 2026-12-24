@@ -50,6 +50,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		placements: placements.results as Placement[],
 		packages: [],
 		codes: [],
+		prospects: [],
 		waiting: [],
 		sponsors: sponsors.results as Sponsor[],
 		creatives: creatives.results as Creative[],

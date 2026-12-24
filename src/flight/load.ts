@@ -21,6 +21,7 @@ import type {
 	Order,
 	Package,
 	Placement,
+	Prospect,
 	Records,
 	Sponsor,
 	SponsorRequest,
@@ -31,7 +32,7 @@ import { USED_CODE } from "./store.ts";
 import { addDays } from "./time.ts";
 
 /** The kinds of record there can be thousands of. The others are always read whole. */
-type Many = "sponsors" | "creatives" | "orders" | "flights" | "issues" | "mentions" | "requests" | "letters";
+type Many = "sponsors" | "creatives" | "orders" | "flights" | "issues" | "mentions" | "requests" | "letters" | "prospects";
 /** What has a list. */
 export type Listed = Table | "requests" | "letters";
 type Ids = Partial<Record<Listed, number[]>>;
@@ -143,6 +144,7 @@ const READ: Record<Many, (which: string) => string> = {
 	mentions: (which) => `SELECT * FROM mentions ${which}`,
 	requests: (which) => `SELECT * FROM sponsor_requests ${which}`,
 	// The key of the link that stops them stays out.
+	prospects: (which) => `SELECT * FROM prospects ${which}`,
 	letters: (which) => `SELECT id, kind, order_id, request_id, site_id, at, address, subject, text, status, next, error, sent FROM letters ${which}`,
 };
 const TABLE = (table: Listed): string => (table === "requests" ? "sponsor_requests" : table);
@@ -164,6 +166,8 @@ const BOOKED = `f.enabled = 1 AND (f.ends = '' OR f.ends >= ?1) AND f.order_id I
 const IN = (at = "?1") => `IN (SELECT value FROM json_each(${at}))`;
 const BY_ID = (table: Many) => `WHERE ${table === "flights" ? "f.id" : "id"} ${IN()}`;
 
+const MONTHS = "January February March April May June July August September October November December".split(" ");
+
 /** What a search looks through, and the order of each list. */
 const SPONSOR = "(SELECT name FROM sponsors WHERE id = x.sponsor_id)";
 const ORDER = (what: string) => `(SELECT ${what} FROM orders o LEFT JOIN sponsors s ON s.id = o.sponsor_id WHERE o.id = x.order_id)`;
@@ -178,6 +182,9 @@ const PUT_AWAY = "archived = 1";
 const COUNTED = (flights: string) =>
 	Object.fromEntries(["served", "seen", "clicks"].map((what) => [what, `(SELECT COALESCE(SUM(${what}), 0) FROM totals WHERE flight_id IN (${flights}))`]));
 const NAME = (what: string) => `${what} COLLATE NOCASE`;
+/** A day's month as people write it: March 2027. */
+const MONTH = (day: string) =>
+	`(CASE substr(${day}, 6, 2) ${MONTHS.map((name, at) => `WHEN '${String(at + 1).padStart(2, "0")}' THEN '${name}'`).join(" ")} END || ' ' || substr(${day}, 1, 4))`;
 const SITE = "(SELECT name FROM sites WHERE id = x.site_id)";
 
 /** What a list looks through, its order, what else it can be sorted by, and its views. */
@@ -195,6 +202,21 @@ const LISTS: Record<Listed, List> = {
 	packages: { search: ["name", "(SELECT name FROM sites WHERE id = x.site_id)"], by: "site_id, id" },
 	codes: { search: ["code", "note"], by: "id DESC" },
 	newsletters: { search: ["name"], by: "name" },
+	// The ones to follow up first. The month of the pitch can be searched for by its name.
+	prospects: {
+		search: ["name", "website", "contact", "source", "pitch", "notes", "(SELECT name FROM packages WHERE id = x.package_id)", MONTH("starts")],
+		by: "next = '', next, id DESC",
+		sorts: {
+			open: NAME("name"),
+			pitch: NAME("pitch"),
+			starts: "CASE starts WHEN '' THEN '9' ELSE starts END",
+			next: "CASE next WHEN '' THEN '9' ELSE next END",
+			touched: "touched",
+			source: NAME("source"),
+			site: NAME(SITE),
+		},
+		shows: { due: "next <> '' AND next <= ?2", planned: "next > ?2", none: "next = ''" },
+	},
 	sponsors: {
 		search: ["name", "website", "contact", "categories"],
 		by: "name",
@@ -356,7 +378,7 @@ async function listed(
 /** Every kind's records by ID, while they are gathered. */
 type Found = { sponsors: Map<number, Sponsor> } & { creatives: Map<number, Creative> } & { orders: Map<number, Order> } & { flights: Map<number, Flight> } & {
 	issues: Map<number, Issue>;
-} & { mentions: Map<number, Mention> } & { requests: Map<number, SponsorRequest> } & { letters: Map<number, Letter> };
+} & { mentions: Map<number, Mention> } & { requests: Map<number, SponsorRequest> } & { letters: Map<number, Letter> } & { prospects: Map<number, Prospect> };
 /** A statement, and the kind it reads. */
 type Reads = [Many, D1PreparedStatement][];
 
@@ -403,6 +425,7 @@ const PARTS: Partial<Record<Listed, [Many, string][]>> = {
 	],
 	requests: [],
 	letters: [],
+	prospects: [],
 };
 
 /** What a row in a list says about others. */
@@ -439,6 +462,7 @@ function first(db: D1Database, want: Want, part: Part | undefined, today: string
 		add("orders", `WHERE follows IN (SELECT id FROM orders WHERE ${CURRENT})`, since);
 		// What a sponsor wrote in their own request needs no yes from them (letters.ts).
 		add("requests", `WHERE status = 'new' OR answered >= ?2 OR order_id IN (SELECT id FROM orders WHERE ${CURRENT})`, since, Date.parse(since) / 1000);
+		add("prospects", `WHERE id IN (SELECT id FROM prospects ORDER BY next = '', next, id DESC LIMIT ${CHOICES})`);
 		add("letters", "WHERE status IN ('draft', 'waiting', 'failed')");
 	}
 	if (want.owed) add("orders", `WHERE ${OWED}`);
@@ -552,6 +576,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 		placements: placements.results as Placement[],
 		packages: packages.results as Package[],
 		codes: codes.results as Code[],
+		prospects: [...found.prospects.values()].sort((a, b) => Number(a.next === "") - Number(b.next === "") || a.next.localeCompare(b.next) || byNewest(a, b)),
 		waiting: waiting.results as Waiting[],
 		sponsors: [...found.sponsors.values()].sort(byName),
 		creatives: [...found.creatives.values()].sort(byNewest),
@@ -641,6 +666,7 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 		placements: placements.results as Placement[],
 		packages: [],
 		codes: [],
+		prospects: [],
 		waiting: [],
 		sponsors: [],
 		creatives: creatives.results as Creative[],

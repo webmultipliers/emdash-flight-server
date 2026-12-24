@@ -645,6 +645,25 @@ export const MIGRATIONS: string[][] = [
 		)`,
 		"CREATE INDEX IF NOT EXISTS agreements_order ON agreements (order_id)",
 	],
+	// Who the operator wants to pitch (prospects.ts), until they are a sponsor or a year went by.
+	[
+		`CREATE TABLE IF NOT EXISTS prospects (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL REFERENCES sites(id),
+			name TEXT NOT NULL,
+			website TEXT NOT NULL DEFAULT '',
+			contact TEXT NOT NULL DEFAULT '',
+			source TEXT NOT NULL DEFAULT '',
+			pitch TEXT NOT NULL DEFAULT '',
+			package_id INTEGER NOT NULL DEFAULT 0,
+			starts TEXT NOT NULL DEFAULT '',
+			touched TEXT NOT NULL DEFAULT '',
+			next TEXT NOT NULL DEFAULT '',
+			notes TEXT NOT NULL DEFAULT '',
+			at INTEGER NOT NULL
+		)`,
+		"CREATE INDEX IF NOT EXISTS prospects_next ON prospects (next)",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

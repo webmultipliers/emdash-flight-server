@@ -30,7 +30,8 @@ export interface Actor {
 	sites?: number[];
 }
 
-export type Table = "sites" | "placements" | "packages" | "codes" | "sponsors" | "creatives" | "orders" | "flights" | "newsletters" | "issues" | "mentions";
+export type Table =
+	"sites" | "placements" | "packages" | "codes" | "prospects" | "sponsors" | "creatives" | "orders" | "flights" | "newsletters" | "issues" | "mentions";
 
 /** Why a sponsor can't be booked by someone who can't see them. */
 export const ELSEWHERE = "A sponsor with that name belongs to a site you don’t work on. Ask an administrator to book this.";
@@ -41,6 +42,7 @@ export const ONE: Record<Table, string> = {
 	placements: "placement",
 	packages: "package",
 	codes: "discount code",
+	prospects: "prospect",
 	sponsors: "sponsor",
 	creatives: "creative",
 	orders: "order",
@@ -131,6 +133,29 @@ export interface Code {
 	used: number;
 	spent: number;
 	enabled: number;
+}
+
+/** Someone the operator wants to pitch, who never asked (prospects.ts). */
+export interface Prospect {
+	id: number;
+	/** The site they are to be pitched for. */
+	site_id: number;
+	name: string;
+	website: string;
+	/** As a sponsor's: a line for each person. */
+	contact: string;
+	/** Where the operator knows them from. */
+	source: string;
+	/** What to offer them, in the operator's words, the package if there is one, or 0, and its first day, or empty. */
+	pitch: string;
+	package_id: number;
+	starts: string;
+	/** The last day they were in touch, and the next to be, or empty. */
+	touched: string;
+	next: string;
+	notes: string;
+	/** When it was added. */
+	at: number;
 }
 
 /** In SQL: how often a code was used, of a row c. A declined request gives its use back. */
@@ -383,6 +408,7 @@ export interface Records {
 	placements: Placement[];
 	packages: Package[];
 	codes: Code[];
+	prospects: Prospect[];
 	sponsors: Sponsor[];
 	creatives: Creative[];
 	orders: Order[];
@@ -858,6 +884,31 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			enabled: on(values),
 		};
 	},
+	prospects(values, all, old) {
+		const site = old?.site_id ?? chosen(all.sites, values, "site_id", "a site").id;
+		const name = text(values, "name");
+		if (name === "") throw new Problem("The prospect needs a name.");
+		const website = text(values, "website");
+		if (website !== "" && !isWebAddress(website)) throw new Problem("The website isn’t a full web address, such as https://example.com/.");
+		const pack = Number(values.package_id) || 0;
+		if (pack !== 0 && !all.packages.some((one) => one.id === pack && one.site_id === site)) throw new Problem("Choose a package of the same site.");
+		const [starts, touched, next] = ["starts", "touched", "next"].map((one) => text(values, one));
+		if ([starts, touched, next].some((one) => one !== "" && !isDay(one))) throw new Problem("Write each day like 2027-03-01, or leave it empty.");
+		const [contact, notes] = ["contact", "notes"].map((one) => text(values, one).replace(/\r\n?/g, "\n"));
+		return {
+			site_id: site,
+			name,
+			website,
+			contact,
+			source: text(values, "source"),
+			pitch: text(values, "pitch"),
+			package_id: pack,
+			starts,
+			touched,
+			next,
+			notes,
+		};
+	},
 	sponsors(values) {
 		const name = text(values, "name");
 		if (name === "") throw new Problem("The sponsor needs a name.");
@@ -1103,6 +1154,10 @@ const LABELS: Record<string, string> = {
 	uses: "how often it works",
 	packages: "packages",
 	note: "note",
+	source: "source",
+	package_id: "package",
+	touched: "last touch",
+	next: "next follow-up",
 	rate: "rate for the suggested price",
 	seasons: "seasons",
 	rises: "what the last free part costs",
@@ -1141,6 +1196,8 @@ function difference(old: Row, row: Row): string {
 			// An image's size changes with the image.
 			.filter((name) => row[name] !== old[name] && !name.startsWith("img_"))
 			.map((name) => {
+				// Somebody who never asked to be here is in no log.
+				if ("touched" in row) return `the ${{ contact: "contacts", pitch: "pitch" }[name] ?? LABELS[name] ?? name}`;
 				// A site's list of pages is long, and only what can be chosen.
 				if (name === "pages" && "domains" in row) return "the list of pages";
 				if (name === "terms") return "the terms for sponsors";
@@ -1194,6 +1251,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 		old,
 	);
 	if (id === null && actor.sites && isShared(table)) row.made_for = actor.sites[0];
+	if (id === null && table === "prospects") row.at = now;
 	const columns = Object.keys(row);
 
 	const before =
@@ -1261,13 +1319,14 @@ function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1Prep
 /** What keeps a record from being deleted: anything that uses it, and any count. */
 const USED: Record<Table, string> = {
 	sites:
-		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM waitlist WHERE site_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1",
+		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM waitlist WHERE site_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE site_id = ?1 UNION ALL SELECT 1 FROM prospects WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1",
 	placements:
 		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
 	// A request keeps what its package was.
 	packages:
-		"SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM waitlist WHERE package_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE package_id = ?1 AND package_id <> 0",
+		"SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM waitlist WHERE package_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE package_id = ?1 AND package_id <> 0 UNION ALL SELECT 1 FROM prospects WHERE package_id = ?1 AND package_id <> 0",
 	codes: "SELECT 1 FROM sponsor_requests WHERE code_id = ?1",
+	prospects: "SELECT 1 WHERE 0",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
 	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
 	orders:
@@ -1345,6 +1404,12 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 				OR lower(email) IN (SELECT lower(email) FROM sponsor_requests WHERE email <> '' AND id IN (SELECT value FROM json_each(?2)))`,
 			)
 			.bind(emails, ids),
+		// The same person, noted again as somebody to pitch.
+		db
+			.prepare(
+				`DELETE FROM prospects WHERE lower(trim(name)) = lower(?2) OR EXISTS (SELECT 1 FROM json_each(?1) WHERE value <> '' AND instr(lower(contact), value) > 0)`,
+			)
+			.bind(emails, sponsor.name.trim()),
 		db
 			.prepare(
 				`UPDATE sponsor_requests SET email = '', note = '', reply = '', agreed = CASE agreed WHEN '' THEN '' ELSE json_set(agreed, '$.email', '', '$.note', '') END

@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.49.0
+
+- **Prospects: who you want to pitch.** Under **Sales**, **Prospects**, note a business, who to write to, what you want to offer and when it could start. Search for `March` to see who you were going to ask about that slot.
+- **Follow-ups come to you.** The day you set shows on the Overview and on **Deals**, and your Monday email lists everyone to follow up with that week.
+- **One press makes them a sponsor**, with their contacts and your notes, and opens the form for their first order, filled in from what you noted. Or write them a proposal from the same screen.
+- The server never writes to a prospect, and deletes each one a year after your last touch or planned follow-up. **Remove personal details** on a sponsor removes a prospect of the same name or address too.
+- **Fixed:** A message such as "Saved." goes away by itself after a few seconds. On a phone it stayed on top of the buttons of the next question.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because it can keep this list too.
+- **Going back:** An older version doesn't show prospects, doesn't remind you of them and doesn't delete them after a year. They are there when you update again.
+
 ## 0.48.0
 
 - **Insertion orders.** Give a sponsor's finance department the document it asks for: both businesses, the places, the share, the days, the price, when to pay and your terms. On an order with a price, open **Ask the sponsor to accept one** under **Insertion order**, and send them the order link.

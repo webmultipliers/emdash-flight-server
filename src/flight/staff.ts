@@ -42,6 +42,8 @@ const TAKES: Record<string, Job> = {
 		offered: "sell",
 		unlist: "sell",
 		agree: "sell",
+		touch: "sell",
+		enlist: "sell",
 		"agree-stop": "sell",
 		propose: "sell",
 		"proposal-new": "sell",
@@ -61,12 +63,12 @@ const TAKES: Record<string, Job> = {
 /** The least that a change to each kind of record takes. A site is an administrator's. */
 const CHANGES: Partial<Record<Listed, Job>> = {
 	...{ sponsors: "sell", creatives: "sell", orders: "sell", flights: "sell", mentions: "sell", requests: "sell", letters: "sell" },
-	...{ placements: "manage", packages: "manage", codes: "manage", newsletters: "manage", issues: "manage" },
+	...{ placements: "manage", packages: "manage", codes: "manage", prospects: "sell", newsletters: "manage", issues: "manage" },
 };
 /** The screens everyone with a job opens. Any other is about the server itself, and takes an administrator. */
 const OPEN: View[] = [
 	...(["overview", "requests", "deals", "letters", "availability", "test", "reports"] as const),
-	...(["orders", "flights", "creatives", "sponsors", "newsletters", "issues", "mentions", "placements", "packages", "codes", "sites"] as const),
+	...(["orders", "flights", "creatives", "sponsors", "newsletters", "issues", "mentions", "placements", "packages", "codes", "prospects", "sites"] as const),
 ];
 
 const enough = (job: Job, least: Job | undefined): boolean => least !== undefined && RANK.indexOf(job) >= RANK.indexOf(least);
@@ -101,6 +103,10 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "orders", id: id(which) };
 		case "agree":
 			return { verb, table: "orders", id: id(which) };
+		case "touch":
+			return { verb, table: "prospects", id: id(which) };
+		case "enlist":
+			return { verb, table: "prospects", id: id(value) };
 		case "agree-stop":
 			return { verb, table: "orders", id: id(value) };
 		// A proposal says what a package is, so whoever sells can write one without changing packages.

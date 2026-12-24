@@ -25,7 +25,7 @@ Every administrator gets an email about:
 - an email to a sponsor that couldn't be sent;
 - an update that installed by itself.
 
-On Mondays comes a summary of what waits for you, if anything does.
+On Mondays comes a summary of what waits for you, if anything does. It names the prospects to follow up with that week.
 
 ## Emails to sponsors
 

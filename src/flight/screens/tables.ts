@@ -3,11 +3,12 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, FORMATS } from "../creative.ts";
+import { isDue } from "../deals.ts";
 import { KINDS, lapsed, owing, PAYMENTS, priceIn, shared, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
-import { type Code, type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Records } from "../store.ts";
+import { type Code, contactsOf, type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Prospect, type Records } from "../store.ts";
 import { brief } from "../time.ts";
 import {
 	type Column,
@@ -262,6 +263,45 @@ export function codeTable(codes: Code[], all: Records, day: string, list?: Listi
 		list,
 	);
 }
+
+/** Who is to be pitched what, and when to write to them. */
+export function prospectTable(some: Prospect[], all: Records, day: string, list?: Listing): Block {
+	return table(
+		[
+			opens("Prospect"),
+			{ key: "state", label: "Status", format: "badge" },
+			{ key: "next", label: "Follow up" },
+			{ key: "pitch", label: "To offer", long: true },
+			{ key: "starts", label: "Could start" },
+			{ key: "touched", label: "Last touch" },
+			...(all.sites.length > 1 ? [{ key: "site", label: "Site" }] : []),
+			...extra([
+				{ key: "contact", label: "Contact" },
+				{ key: "source", label: "Came from" },
+			]),
+		],
+		some.map((one) => ({
+			open: open("prospects", one.id, one.name),
+			state: prospectState(one, day),
+			next: one.next ? brief(one.next) : "",
+			pitch: [all.packages.find((each) => each.id === one.package_id)?.name, one.pitch].filter(Boolean).join(": "),
+			starts: one.starts ? brief(one.starts) : "",
+			touched: one.touched ? brief(one.touched) : "",
+			site: all.sites.find((each) => each.id === one.site_id)?.name ?? "",
+			contact: contactsOf(one.contact)
+				.map(({ who, email }) => who || email)
+				.join(", "),
+			source: one.source,
+			by: { next: one.next || "9", starts: one.starts || "9", touched: one.touched },
+		})),
+		"No prospects yet. Add who you want to pitch, and when to write to them.",
+		"prospects",
+		list,
+	);
+}
+
+/** Whether it is time to write to someone. */
+export const prospectState = (one: Prospect, day: string): string => (isDue(one, day) ? "Follow up" : one.next ? "Planned" : "No follow-up");
 
 /** Whether a code works, in a word or two. */
 export const codeState = (one: Code, day: string): string =>

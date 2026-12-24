@@ -230,9 +230,9 @@ async function home(it: Now): Promise<string> {
 			open.length > 0
 				? `<h2>Waits for you</h2><ul>${open
 						.slice(0, 6)
-						.map(({ order, request, waits }) => {
+						.map(({ order, request, prospect, waits }) => {
 							const sponsor = all.sponsors.find((one) => one.id === order?.sponsor_id);
-							return `<li><strong>${sponsor ? toSponsor(sponsor) : esc(request?.sponsored ?? "")}</strong>: ${esc(waits)} ${order ? to("orders", "Open the order", order.id) : to("requests", "Open the request", request?.id)}</li>`;
+							return `<li><strong>${sponsor ? toSponsor(sponsor) : esc(prospect?.name ?? request?.sponsored ?? "")}</strong>: ${esc(waits)} ${prospect ? to("prospects", "Open the prospect", prospect.id) : order ? to("orders", "Open the order", order.id) : to("requests", "Open the request", request?.id)}</li>`;
 						})
 						.join("")}</ul>${open.length > 6 ? `<p>${to("deals", `All ${open.length}`)}</p>` : ""}`
 				: ""

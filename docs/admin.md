@@ -21,7 +21,8 @@ The menu has four folders, and Overview and Reports on their own.
 ### Sales
 
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
-- **Deals**: where each one stands, from a request to its last payment, and what waits for you.
+- **Prospects**: who you want to pitch, what, and when to follow up.
+- **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
 - **Packages**: some placements for some days, a spot in some issues of a newsletter, or both, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.

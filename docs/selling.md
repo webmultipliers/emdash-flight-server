@@ -89,6 +89,20 @@ The form for sponsors has a field for a code while the site has one that is on. 
 
 A code that is wrong, over, used up or for another package says only that it doesn't work, so nobody learns which ones there are. A sender can try ten in a minute. Still, choose a longer one than `SAVE` when it takes off much.
 
+## Keep a list of who to pitch
+
+Before there is a request or an order, there is somebody you want to write to. Keep them under **Sales**, **Prospects**, so that you know who you meant to ask about the March slot.
+
+1. Press **Add a prospect**. Only the name is needed. Say where you know them from, what you want to offer, and the day it could start. A **package** fills in a proposal and an order later.
+2. Set **Follow up on**. When that day comes, the Overview and **Deals** say so, and your Monday email lists everyone to follow up with that week.
+3. After you write or talk to them, open them and use **I was in touch today**: what came of it goes on top of your notes, and you choose the next day.
+4. **Write them a proposal** opens the package's form with their name and the day in it.
+5. When they say yes, press **Make them a sponsor**. Their contacts and your notes move to the sponsor, they leave the list, and the form for their first order opens with the days filled in, and the price too unless it depends on the days. If a sponsor of that name is there already, they get what is new.
+
+You can search the list for a name, for words in your notes, or for a month, such as `March`.
+
+**The server never writes to a prospect.** You do, from your own mailbox. They didn't ask to be here, so each one is deleted a year after your last touch or the follow-up you planned. Delete one sooner on its own screen.
+
 ## Write a proposal
 
 When you ask a sponsor yourself, send them one page with everything on it, instead of writing it in an email.

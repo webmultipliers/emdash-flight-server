@@ -23,6 +23,7 @@ import type { Image } from "./library.ts";
 import type { Links } from "./links.ts";
 import type { Attempt, PayAccount } from "./pay.ts";
 import type { Pick } from "./pick.ts";
+import type { Proposal } from "./proposals.ts";
 import type { AdDid, Report } from "./report.ts";
 import type { Reported } from "./reports.ts";
 import { availability } from "./screens/availability.ts";
@@ -86,6 +87,8 @@ export interface Details {
 	ran?: Ran[];
 	/** On an order's screen: its private links. */
 	links?: Links;
+	/** On a package's and an order's screen: the proposals made from it. On the Deals screen, all of them, without their links. */
+	proposals?: Proposal[];
 	/** On an order's screen: what was recorded as paid. */
 	payments?: Payment[];
 	/** On an order's screen: the pages its sponsor opened to pay. */
@@ -130,7 +133,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 		);
 		return [heading, ...(details.news?.length ? update(details.news) : updated(details.ran ?? [], now)), ...rest];
 	}
-	if (view === "deals") return dealing(all, today);
+	if (view === "deals") return dealing(all, today, details.proposals);
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "backup") return backups(all, server, details.imports);
 	if (view === "version") return version({ news: details.news, ran: details.ran });

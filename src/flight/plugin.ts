@@ -30,6 +30,7 @@ import { attemptsOf, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
+import { isSource, propose, proposalsFrom, proposalsOn, setProposal } from "./proposals.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { adminPages, PAGES, type Place, screen, type View } from "./screens.ts";
@@ -215,6 +216,10 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 				done: "Booked as a draft. It runs once you authorize the order, or once it is paid if its package says so.",
 			};
 		}
+		if (verb === "propose") {
+			if (!isSource(table)) throw new Problem("A proposal is made from a package or an order.");
+			return { place: { view: table, id: Number(which) }, done: await propose(db, table, Number(which), interaction.values, actor, now) };
+		}
 		if (verb === "unlist") {
 			const ids = Array.isArray(interaction.values.waiting) ? interaction.values.waiting.map(Number) : [];
 			return { place: { view: "requests" }, done: `Removed: ${await unlist(db, ids, actor, now)}.` };
@@ -292,6 +297,16 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		case "offered":
 			await offered(db, Number(value), actor, now);
 			return { place: { view: "requests" }, done: "Noted. If the days are still free in 3 days, the next one gets a turn." };
+		case "proposal-new":
+		case "proposal-off":
+		case "proposal-drop": {
+			const { view, id, proposal } = value as { view: unknown; id: number; proposal: number };
+			if (!isSource(view)) throw new Problem("That proposal is gone.");
+			const what = action === "proposal-new" ? "new" : action === "proposal-off" ? "off" : "drop";
+			await setProposal(db, view, Number(id), Number(proposal), what, actor, now);
+			const done = { new: "The new link is ready to copy.", off: "That link no longer works.", drop: "Deleted." }[what];
+			return { place: { view, id: Number(id) }, done };
+		}
 		case "key-new":
 			await replaceKey(db, now, (value as { keep?: unknown }).keep !== false);
 			return { place: { view: "backup" }, done: "The new key signs from now on." };
@@ -436,6 +451,7 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
 		const [verb, view, id, on] = interaction.action_id.split(":");
 		if (verb === "payment" || verb === "renew") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "propose") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
 		if (verb === "change") return { view: "creatives", id: Number(on), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
@@ -450,6 +466,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
 	if (interaction.type === "block_action" && ["delete", "archive", "bring-back"].includes(interaction.action_id)) return toPlace(interaction.value);
+	if (interaction.type === "block_action" && interaction.action_id.startsWith("proposal-")) return toPlace(interaction.value);
 	// A move that is refused leaves the calendar where it was.
 	if (interaction.type === "block_action" && interaction.action_id === "move")
 		return { ...toPlace({ view: "availability", given: (interaction.value as { given?: unknown }).given }), view: "availability" };
@@ -594,6 +611,13 @@ export function createPlugin() {
 					const closed = one ? await reaches(db, person, one.view, one.id) : false;
 					const links =
 						!closed && person.job !== "read" && one?.view === "orders" && all.orders.some((each) => each.id === one.id) ? await linksOf(db, one.id) : undefined;
+					// Their links are for whoever sells, as an order's are. The Deals screen gets them without.
+					const proposals =
+						one && isSource(one.view) && !closed && person.job !== "read"
+							? await proposalsFrom(db, one.view, one.id)
+							: view === "deals"
+								? await proposalsOn(db, sites)
+								: undefined;
 					const sponsor = one?.view === "sponsors" ? all.sponsors.find((each) => each.id === one.id) : undefined;
 					const asked = sponsor ? (await requestsOf(db, sponsor)).filter((each) => !sites || sites.includes(each.site_id)) : undefined;
 					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
@@ -630,6 +654,7 @@ export function createPlugin() {
 							said,
 							pick: spot,
 							links,
+							proposals,
 							payments: paid,
 							attempts,
 							stripe,

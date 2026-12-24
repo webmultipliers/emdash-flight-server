@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.47.0
+
+- **Proposals for a sponsor.** Send a prospect one page with the places, the share, the days, the price and your terms, instead of writing it by hand. Make it on a package's screen, or on the screen of an order that is a draft, under **Proposals**.
+- **It has a private link**, which you can replace or turn off, and it prints well. Whoever has the link can read the price.
+- **It stays as you sent it.** It says until when it holds, and changing the package, the order or your terms later changes nothing in it. After that day it says that it is over.
+- For a package you can name a price of your own. You can also say what its placements did in the last 30 days. It names no other sponsor, and books and holds nothing by itself.
+- **Sales**, **Deals** lists the proposals you made. One is deleted a year after it ended, or at once with **Delete it**.
+- **Going back:** An older version has no proposals: the links you sent say that there is nothing there, until you update again.
+
 ## 0.46.0
 
 - **A waiting list for days that are taken.** Where some days of a package can't be chosen, the page for sponsors has a short form: what they want, the first day and an email address. Nothing is booked, and they write no ad yet.

@@ -1261,11 +1261,12 @@ function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1Prep
 /** What keeps a record from being deleted: anything that uses it, and any count. */
 const USED: Record<Table, string> = {
 	sites:
-		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM waitlist WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1",
+		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM waitlist WHERE site_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1",
 	placements:
 		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
 	// A request keeps what its package was.
-	packages: "SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM waitlist WHERE package_id = ?1",
+	packages:
+		"SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM waitlist WHERE package_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE package_id = ?1 AND package_id <> 0",
 	codes: "SELECT 1 FROM sponsor_requests WHERE code_id = ?1",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
 	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
@@ -1290,6 +1291,7 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 			.bind(now, actor.name, actor.via, ONE[table], id),
 		...(table === "orders" ? [db.prepare("DELETE FROM checkouts WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM letters WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
+		...(table === "orders" ? [db.prepare("DELETE FROM proposals WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" || table === "creatives"
 			? [db.prepare(`DELETE FROM ad_answers WHERE ${ONE[table]}_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id)]
 			: []),
@@ -1355,6 +1357,10 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 				WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1) OR (request_id <> 0 AND request_id IN (SELECT value FROM json_each(?2)))`,
 			)
 			.bind(id, ids),
+		// One made from a package is known only by the name in it.
+		db
+			.prepare("DELETE FROM proposals WHERE (order_id <> 0 AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)) OR lower(sponsor) = lower(?2)")
+			.bind(id, sponsor.name.trim()),
 		// There is nobody left to write to.
 		db.prepare("UPDATE orders SET reports = '' WHERE sponsor_id = ?").bind(id),
 		// The log says what each field was before.

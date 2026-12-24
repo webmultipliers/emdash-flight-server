@@ -89,6 +89,21 @@ The form for sponsors has a field for a code while the site has one that is on. 
 
 A code that is wrong, over, used up or for another package says only that it doesn't work, so nobody learns which ones there are. A sender can try ten in a minute. Still, choose a longer one than `SAVE` when it takes off much.
 
+## Write a proposal
+
+When you ask a sponsor yourself, send them one page with everything on it, instead of writing it in an email.
+
+1. Open what you want to offer: a **package**, or an **order** that is still a draft, for something no package has. An order needs a flight or a mention first.
+2. Under **Proposals**, open **Write a proposal**. Say who it is for and until when it holds. For a package, choose the first day too, and a price if it isn't the package's own.
+3. Add a note if you like. It stands above the offer. You can also say what the placements did in the last 30 days.
+4. Press **Make the proposal**, and copy its link. To send it on paper or as a PDF, open the link and print the page.
+
+The page says the places, the share, the days, the price and your terms, and names no other sponsor. **It stays as you sent it**: a price you change later changes only new proposals. After its last day it says that it is over, and still shows what was offered.
+
+A proposal books nothing. One from a package holds no days, and the screen tells you if they are taken already. One from an order says until when the order holds its days. The page also says where to answer: the site's **Address their replies go to**. Without one, the page asks them to answer the way it reached them.
+
+Whoever has the link can read the price. **Replace its link** or **Turn its link off** stops the one you sent. **Sales**, **Deals** lists the proposals you made, without their links. People who can only read don't see the links at all. One is deleted a year after it ended.
+
 ## What happens to a request
 
 1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, up to 2 MB, for an image ad or a banner. They can't ask for days when the package's share of voice is already sold.

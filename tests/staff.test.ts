@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { propose } from "../src/flight/proposals.ts";
 import { save, type Values } from "../src/flight/store.ts";
 import { everything, setUp } from "./helpers.ts";
 import { env } from "./platform.ts";
@@ -45,6 +46,7 @@ async function two() {
 		INSERT INTO sponsor_requests (key, site_id, at, package, placements, pages, voice, starts, ends, currency, sponsored, website, email, "desc", ctatext, url, note, status)
 			VALUES ('k', ${site}, 1, 'SECRET', '${placement}', '', 0, '${day(1)}', '${day(7)}', 'USD', 'SECRET asker', '', 'a@secret.example', 'SECRET', 'x', 'https://secret.example/', '', 'new');
 		INSERT INTO waitlist (site_id, package_id, starts, ends, email, at, freed) VALUES (${site}, ${packaged}, '${day(3)}', '${day(9)}', 'wait@secret.example', 1, 1);
+		INSERT INTO proposals (site_id, package_id, key, sponsor, price, ends, words, at) VALUES (${site}, ${packaged}, 'SECRET key', 'SECRET prospect', '$1', '${day(9)}', '{}', 1);
 		INSERT INTO letters (key, kind, order_id, site_id, at, address, subject, text, status, next) VALUES ('l', 'live', ${order}, ${site}, 1, 'boss@secret.example', 'SECRET subject', 'SECRET', 'draft', 0);
 		INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) VALUES ('${day(-1)}', ${placement}, ${flight}, ${site}, ${creative}, 777777), ('${day(-1)}', ${records.placement}, ${records.flight}, ${records.site}, ${records.creative}, 5);
 		INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('${day(-1)}', ${site}, ${flight}, 'bot', 777777);
@@ -176,6 +178,16 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["several", () => sam.submit("answer:several:all", { requests: ["1"] })],
 		["offered", () => sam.press("offered", 1)],
 		["unlist", () => sam.submit("unlist", { waiting: ["1"] })],
+		...(["packages", "orders"] as const).map((view): [string, () => Promise<Answer>] => [
+			`propose from ${view}`,
+			() => sam.submit(`propose:${view}:${theirs[view]}`, { sponsor: "x", starts: day(1), ends: day(9) }),
+		]),
+		["propose from something else", () => sam.submit("propose:sites:1", { sponsor: "x", starts: day(1), ends: day(9) })],
+		...["new", "off", "drop"].map((verb): [string, () => Promise<Answer>] => [
+			`proposal-${verb}`,
+			() => sam.press(`proposal-${verb}`, { ...about("packages"), proposal: 1 }),
+		]),
+		["their proposal through an order", () => sam.press("proposal-off", { view: "orders", id: order, proposal: 1 })],
 		["delete request", () => sam.press("delete", { view: "requests", id: 1 })],
 		["plan by another name", () => sam.submit(`plan:placements:${theirs.newsletters}`, { starts: day(9), every: "7", many: 2 })],
 		["no record", () => sam.press("delete", { view: "orders", id: 1.5 })],
@@ -235,7 +247,20 @@ test("nobody changes anything of a site they don't work on", async () => {
 
 test("each job does what it includes, and no more", async () => {
 	const { sam, db, job, order, orderValues, sponsor, creative, placement, site, flight } = await two();
+	const pack = await save(
+		db,
+		"packages",
+		null,
+		{ site_id: site, name: "Week", placements: [String(placement)], days: 7, amount: "10", currency: "USD" },
+		BY,
+		REAL,
+	);
+	const offer = { sponsor: "Contoso", starts: day(1), ends: day(9) };
+	await propose(db, "packages", pack, offer, BY, REAL);
+	const proposal = { view: "packages", id: pack, proposal: 2 };
 	await job("read");
+	assert.doesNotMatch(JSON.stringify((await sam.visit("packages", pack)).blocks), /ads\.example\/proposal|Contoso/);
+	assert.match(JSON.stringify((await sam.visit("deals")).blocks), /Contoso/);
 	const before = await stored(db);
 	for (const view of VIEWS) {
 		const drawn = JSON.stringify((await sam.visit(view)).blocks);
@@ -246,6 +271,8 @@ test("each job does what it includes, and no more", async () => {
 	assert.doesNotMatch(screen, /"type":"form"|Pause everywhere|ads\.example\/order/);
 	for (const attempt of [
 		() => sam.press("pause", order),
+		() => sam.submit(`propose:packages:${pack}`, offer),
+		() => sam.press("proposal-new", proposal),
 		() => sam.submit(`save:orders:${order}`, { name: "x" }),
 		() => sam.submit("save:sponsors:new", { name: "x" }),
 		() => sam.press("delete", { view: "creatives", id: creative }),
@@ -262,6 +289,10 @@ test("each job does what it includes, and no more", async () => {
 	assert.equal((await sam.submit("book", booking)).toast?.message, "Booked.");
 	assert.equal((await sam.press("pause", order)).toast?.message, "Paused everywhere it runs.");
 	assert.equal((await sam.submit(`save:orders:${order}`, { ...orderValues, name: "Renamed" })).toast?.message, "Saved.");
+	assert.match((await sam.submit(`propose:packages:${pack}`, offer)).toast?.message ?? "", /ready to send/);
+	assert.match(JSON.stringify((await sam.visit("packages", pack)).blocks), /ads\.example\/proposal/);
+	assert.equal((await sam.press("proposal-off", proposal)).toast?.message, "That link no longer works.");
+	assert.equal((await sam.submit(`save:packages:${pack}`, { name: "x" })).toast?.type, "error");
 	const spot = { site_id: String(site), name: "Side", key: "side" };
 	assert.equal((await sam.submit("save:placements:new", spot)).toast?.type, "error");
 	assert.doesNotMatch(JSON.stringify((await sam.visit("placements")).blocks), /Add a placement/);

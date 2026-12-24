@@ -40,6 +40,7 @@ export const KEPT: Record<string, string[]> = {
 	ad_code: ["key"],
 	sponsor_requests: ["id"],
 	waitlist: ["id"],
+	proposals: ["id"],
 	codes: ["id"],
 	packages: ["id"],
 	issues: ["id"],
@@ -270,6 +271,7 @@ export async function restore(
 					.bind(table, highest),
 			]),
 		...["order_links", "bookings", "ad_answers"].map((table) => db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`)),
+		db.prepare("DELETE FROM proposals WHERE order_id <> 0 AND order_id NOT IN (SELECT id FROM orders)"),
 		db.prepare("UPDATE sponsor_requests SET order_id = NULL WHERE order_id NOT IN (SELECT id FROM orders)"),
 		// One from before 0.21.0 has no tracked links yet.
 		db.prepare(`UPDATE mentions SET key = ${NEW_KEY} WHERE key = ''`),

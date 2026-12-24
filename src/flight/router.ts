@@ -19,13 +19,14 @@
  *
  * - /<site>/sponsors        who sponsors the site, and how their messages are labeled and counted
  *
- * And five for sponsors, not for websites (sponsor.ts):
+ * And six for sponsors, not for websites (sponsor.ts, and proposals.ts for the last):
  *
  * - /<site>/sponsor         what the site offers, and the form to ask for it
  * - /<site>/sponsor/<key>   where one request stands, for who sent it
  * - /order/<key>            where one booking stands, for its sponsor
  * - /results/<key>          how its ads are doing, for anyone the sponsor shows
  * - /stop/<key>             stops the results a sponsor gets by email
+ * - /proposal/<key>         what one sponsor was offered, as it was sent
  */
 
 import { waitUntil } from "cloudflare:workers";
@@ -52,6 +53,7 @@ import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import { namedPage } from "./named.ts";
+import { proposalPage } from "./proposals.ts";
 import { report } from "./reports.ts";
 import { orderPage, say, sponsorPage, stopPage } from "./sponsor.ts";
 import { hex } from "./tokens.ts";
@@ -96,6 +98,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (isLinkKind(kind)) return orderPage(request, env.FLIGHT_DB, kind, key, () => tooMany(request, env, "sponsor"), clock());
 	const stop = /^\/stop\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
 	if (stop) return stopPage(request, env.FLIGHT_DB, stop, () => tooMany(request, env, "sponsor"), clock());
+	const offer = /^\/proposal\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
+	if (offer) return proposalPage(request, env.FLIGHT_DB, offer, () => tooMany(request, env, "sponsor"), clock());
 	const link = /^\/go\/([a-z0-9-]{3,40})(\/[a-z]+)?\/?$/i.exec(pathname);
 	if (link && (link[2] === undefined || link[2] === `/${TRAP}`)) return go(request, env, link[1].toLowerCase(), link[2] !== undefined);
 	const read = /^\/data\/([a-f0-9]{32})\/([a-z]{1,20})\.(csv|json)$/.exec(pathname);

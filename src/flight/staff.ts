@@ -41,6 +41,10 @@ const TAKES: Record<string, Job> = {
 		answer: "sell",
 		offered: "sell",
 		unlist: "sell",
+		propose: "sell",
+		"proposal-new": "sell",
+		"proposal-off": "sell",
+		"proposal-drop": "sell",
 		letter: "sell",
 		"letter-skip": "sell",
 		ads: "sell",
@@ -73,6 +77,8 @@ interface Asked {
 	id?: number;
 	/** Whether it needs no record: a new one, or the several that a form ticks. */
 	added?: boolean;
+	/** Whether it only makes something of the record, and changes nothing in it. */
+	uses?: boolean;
 }
 
 /** What a button or a form does. A form names its record in its action, and a button in its value. */
@@ -91,6 +97,13 @@ function read(action: string, value?: unknown): Asked {
 		case "payment":
 		case "renew":
 			return { verb, table: "orders", id: id(which) };
+		// A proposal says what a package is, so whoever sells can write one without changing packages.
+		case "propose":
+			return { verb, table: table === "packages" ? "packages" : "orders", id: id(which), uses: true };
+		case "proposal-new":
+		case "proposal-off":
+		case "proposal-drop":
+			return { verb, table: about.view === "packages" ? "packages" : "orders", id: id(about.id), uses: true };
 		case "answer":
 			return { verb, table: "requests", id: id(which), added: table === "several" };
 		case "letter":
@@ -128,13 +141,13 @@ function read(action: string, value?: unknown): Asked {
 /** Whether a job takes this, whatever the record. */
 function may({ job }: Person, action: string, value?: unknown): boolean {
 	if (job === undefined) return true;
-	const { verb, table } = read(action, value);
+	const { verb, table, uses } = read(action, value);
 	if (!enough(job, TAKES[verb])) return false;
 	if (verb === "go") {
 		const { view, id } = (value ?? {}) as { view?: View; id?: unknown };
 		return OPEN.includes(view as View) && (id !== "new" || enough(job, CHANGES[view as Listed]));
 	}
-	return table === undefined || enough(job, CHANGES[table]);
+	return table === undefined || uses || enough(job, CHANGES[table]);
 }
 
 /** Who is asking, or a refusal when nobody gave them a job. */

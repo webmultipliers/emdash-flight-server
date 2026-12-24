@@ -86,6 +86,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/imports/`         | Reading those files (`revive.ts`) as one shape (`source.ts`), and what it becomes here (`plan.ts`). Pure |
 | `src/flight/zip.ts`           | Writes and reads that file. Pure                                                                |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
+| `src/flight/pricing.ts`       | What a package costs on some days, rule by rule, and the price that is suggested to the operator. Pure |
+| `src/flight/client/price.js`  | Says that price in the request form as days are chosen, from the server's answer               |
 | `src/flight/past.ts`          | A placement beside the usual one of its site, and what a package's share of the last 30 days came to. Pure |
 | `src/flight/audit.ts`         | Whether a booking got the share it was sold, day by day, and why not. Pure, but for reading what it needs |
 | `src/flight/preview.ts`       | Preview links: one creative in place, before it is live                                         |
@@ -244,6 +246,7 @@ By subject. Read the ones for what you change.
 
 - Strangers write requests. One stays out of the sponsors, creatives and orders until the operator books it, always as a draft, and never under an existing sponsor unless the operator chose them (`nameKey()` compares names). A private link's key is made by the server, never taken from a form. The sponsor pages escape everything as it is written (`esc()`), and work without JavaScript.
 - A private page's address is its only key. The page shows one request and its own order (`loadOrder()`), never a problem, tier, share or another sponsor. The results page can be passed on, so it holds no price and no way to change anything, or to reach the order's page.
+- What a package costs on some days is worked out by `quote()` (`pricing.ts`) alone, for the page and again in `ask()`. The form's `quoted` is only compared, so that nobody asks at a price they haven't read. Its steps are kept in `agreed`, in the words they were read in. A rule changes only new requests, and `suggested()` changes nothing: sponsors never see it or the rate.
 - A picture a stranger sent is private until its request is booked. Its key in `MEDIA` starts with `requests/`, which `IMAGE_KEY` never matches, and is told to nobody: no page, tool or email holds it, because EmDash serves any key someone knows. What it is follows from its bytes (`readPicture()`), never from what the sender says. `tidyPictures()` deletes every one no request names, so nothing else has to.
 - What a camera wrote in a sponsor's picture is taken out as it is kept (`bare()`), but for its colors and which way up it is. A new kind of picture needs its own part there.
 - A site's page is off until `selling` is on, and so is its media kit (`kit.ts`), which never shows more than that page: `shopOf()` and `telling()` (`sponsor.ts`) are what both are made of.

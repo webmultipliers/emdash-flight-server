@@ -33,6 +33,7 @@ import {
 	ask,
 	clean,
 	DAILY,
+	daysOf,
 	heldUntil,
 	kindsOf,
 	LEAST,
@@ -45,6 +46,7 @@ import {
 	saySizes,
 	termsMark,
 } from "./requests.ts";
+import { askingPrice, isMoving, type Quote, quote, sayQuote, sayRules } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
 import { loadOrder } from "./load.ts";
@@ -67,7 +69,7 @@ import {
 	type SponsorRequest,
 	standing,
 } from "./store.ts";
-import { addDays, dayIn, span as days, written as date } from "./time.ts";
+import { addDays, dayIn, isDay, span as days, written as date } from "./time.ts";
 
 /** The longest form it reads, in bytes. */
 const MOST_FORM = 20000;
@@ -102,11 +104,13 @@ export async function sponsorPage(
 	now: number,
 	bucket: R2Bucket,
 	send: Send = fetch,
+	/** What says the price as days are chosen (client/price.js). The router gives it. */
+	pricer = "",
 ): Promise<Response> {
 	try {
 		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
-		return link ? await status(request, db, key, link, now, bucket, send) : await offers(request, db, key, sender, now, bucket);
+		return link ? await status(request, db, key, link, now, bucket, send) : await offers(request, db, key, sender, now, bucket, pricer);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
@@ -218,14 +222,27 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 	return { site, spots, sold, newsletters, issues, today, open, when, did };
 }
 
-async function offers(request: Request, db: D1Database, key: string, sender: () => Promise<string>, now: number, bucket: R2Bucket): Promise<Response> {
+async function offers(
+	request: Request,
+	db: D1Database,
+	key: string,
+	sender: () => Promise<string>,
+	now: number,
+	bucket: R2Bucket,
+	pricer: string,
+): Promise<Response> {
 	const shop = await shopOf(db, key, now);
 	if (!shop?.site.enabled || !shop.site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
 	const { site, spots, sold, newsletters, issues, today, open } = shop;
 	const url = new URL(request.url);
 	const terms = await termsMark(site.terms);
+	const from = url.searchParams.get("price");
+	if (from !== null && request.method !== "POST") {
+		const said = quoted(shop, from, url.searchParams.get("starts") ?? "");
+		return Response.json(said && { quoted: markOf(said), lines: sayPrice(said) }, { headers: { "Cache-Control": "no-store" } });
+	}
 	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") =>
-		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms), site);
+		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms), site, { script: sold.some(isMoving) ? pricer : "" });
 
 	if (request.method !== "POST") return show(200, begun(url.searchParams), {}, newKey());
 
@@ -245,6 +262,17 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 	// People never see this field, and programs fill in everything.
 	if (sent.get("fax")) return show(422, answers, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
 	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
+	// Nobody asks for something at a price they haven't seen. What the form says it was is only compared with the real one.
+	const its = quoted(shop, answers.package, answers.starts);
+	const read = sent.get("quoted") ?? "";
+	if (its && read !== markOf(its) && ((read !== "" && isMoving(chosen)) || its.total !== askingPrice(chosen).amount))
+		return show(
+			409,
+			answers,
+			{},
+			form,
+			`On these days it costs ${priceIn(its.total, its.currency)}. Nothing was sent yet. To ask for it at this price, send it again.`,
+		);
 	const file = answers.format !== "text" && picture && !(picture instanceof Uint8Array) ? { bucket, picture } : undefined;
 	const made = await ask(
 		db,
@@ -263,6 +291,19 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 	if (!made) return show(429, answers, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
+
+/** What a package costs from some first day on, or null when it can't be said. */
+function quoted({ sold, issues, today }: Shop, id: string, starts: string): Quote | null {
+	const one = sold.find((each) => String(each.id) === id);
+	if (!one || !isDay(starts) || starts <= today || starts > addDays(today, AHEAD)) return null;
+	return quote(one, daysOf(one, starts, issuesFrom(one, starts, issues)), today);
+}
+
+/** A price as a form remembers which one was read. */
+const markOf = ({ total, currency }: Quote): string => `${total} ${currency}`;
+
+/** A price for some days, line by line, the price itself first. */
+const sayPrice = (one: Quote): string[] => [`On these days: ${priceIn(one.total, one.currency)}`, ...sayQuote(one)];
 
 /** Whether a sponsor can send a picture for a package. */
 const pictured = (one: Package, spots: Placement[]): boolean => kindsOf(one, spots).formats.some((format) => format !== "text");
@@ -286,7 +327,7 @@ function pastOf(one: Package, did: Shop["did"], today: string): string {
 export function telling(
 	one: Package,
 	{ site, spots, newsletters, issues, today, when, did }: Shop,
-): Record<"what" | "next" | "takes" | "free" | "pays" | "renews" | "about" | "did", string> {
+): Record<"what" | "next" | "takes" | "free" | "rules" | "pays" | "renews" | "about" | "did", string> {
 	const where = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
 	const names = pageNames(site, parts(one.pages)).map((each) => each.name);
 	// With the whole page, nobody else is on it. The share says how often that is.
@@ -314,6 +355,7 @@ export function telling(
 				: "",
 		takes: esc(`Takes ${sayKinds(formats, sizes)}`),
 		free: esc(free.charAt(0).toUpperCase() + free.slice(1)),
+		rules: esc(sayRules(one)),
 		pays: one.prepaid && one.amount !== null ? "You pay once your request is accepted, and your ad runs once it is paid." : "",
 		renews:
 			one.placements !== "" && renewTime(one.days, one.renew_days) > 0
@@ -354,12 +396,12 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 		</div>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
 	const choice = (one: Package) => {
-		const { what, next, takes, free, pays, renews, about, did } = telling(one, shop);
+		const { what, next, takes, free, rules, pays, renews, about, did } = telling(one, shop);
 		const hint = (words: string) => (words ? `<span class="hint">${words}</span>` : "");
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
-				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(one))}</b></span>
-				${[hint(what), hint(next), pictures ? hint(takes) : "", hint(free), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
+				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(askingPrice(one)))}</b></span>
+				${[hint(what), hint(next), pictures ? hint(takes) : "", hint(free), hint(rules), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
 			</label>`;
 	};
 	/** The pages to pick from, each with when it is free. Its package is chosen above. */
@@ -401,12 +443,21 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 				</div>
 				${field("alt", "What the picture shows", "For people who can’t see it. Say any words that are in it")}`;
 	const count = Object.keys(problems).length;
+	const its = quoted(shop, filled.package || only, filled.starts ?? "");
 	return `${intro}
 		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? "One answer needs a change. Nothing was sent yet." : `${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
 		<form method="post" action="/${site.key}/sponsor"${pictures ? ' enctype="multipart/form-data"' : ""}>
 			<input type="hidden" name="form" value="${esc(form)}">
 			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "")).join("")}</fieldset>
 			${field("starts", "First day", sold.some((one) => one.newsletter_id) ? "In a newsletter, you get the next issues with a free spot from this day on" : "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
+			<input type="hidden" name="quoted" value="${its ? markOf(its) : ""}">
+			<p class="box quote" data-quote role="status"${its ? "" : " hidden"}>${
+				its
+					? sayPrice(its)
+							.map((line, at) => (at === 0 ? `<strong>${esc(line)}</strong>` : `<span>${esc(line)}</span>`))
+							.join("")
+					: ""
+			}</p>
 			<fieldset><legend>Your ad</legend>
 				<p class="hint">Readers see it under the word “${esc(site.label)}”.</p>
 				${
@@ -1014,7 +1065,9 @@ async function standingPage(
 		)
 			.filter((each) => each.kind !== "issue")
 			.map((each) => `<dt>${each.kind === "post" ? "Post" : "Podcast"}</dt><dd>${esc(each.name)}, ${esc(date(each.day))}</dd>`)
-			.join("")}${one?.status === "new" ? `<dt>Price</dt><dd>${esc(price(one))}</dd>` : ""}</dl>
+			.join(
+				"",
+			)}${one?.status === "new" ? `<dt>Price</dt><dd>${[price(one), ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join("<br>")}</dd>` : ""}</dl>
 		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
 		sites[0],
 	);
@@ -1038,6 +1091,7 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 			it.where && `${it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"}${it.whole ? ", with no other sponsor on the page" : ""}`,
 		],
 		["Price", it.price],
+		["How it came about", (it.steps ?? []).join("; ")],
 		["Payment", it.prepaid ? "Before the ad runs" : ""],
 		["Renewing", it.renew_days ? `${count(it.renew_days)} to renew before others are offered the days after these` : ""],
 		["Sponsor", it.sponsored],
@@ -1135,7 +1189,7 @@ export function page(
 			headers: {
 				"Content-Type": "text/html; charset=utf-8",
 				"Cache-Control": "no-store",
-				"Content-Security-Policy": `default-src 'none'; ${script && `script-src 'nonce-${once}'; `}style-src 'unsafe-inline'; img-src 'self'${script && " blob:"}; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+				"Content-Security-Policy": `default-src 'none'; ${script && `script-src 'nonce-${once}'; `}style-src 'unsafe-inline'; img-src 'self'${script && " blob:; connect-src 'self'"}; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
 				// A private page's address goes to no other website.
 				"Referrer-Policy": "same-origin",
 				"X-Content-Type-Options": "nosniff",
@@ -1177,6 +1231,8 @@ input[type=date] { max-width: 14rem; }
 .ad { margin-block-end: 0.75rem; }
 .ad img { display: block; max-width: 100%; height: auto; margin-block-end: 0.75rem; }
 .ad iframe { display: block; max-width: 100%; border: 0; margin-block-end: 0.75rem; color-scheme: light; }
+.quote > * { display: block; }
+[hidden] { display: none !important; }
 .terms { max-height: 16rem; overflow-y: auto; }
 .agree { display: flex; gap: 0.75rem; cursor: pointer; }
 .agree input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.1875rem 0 0; }

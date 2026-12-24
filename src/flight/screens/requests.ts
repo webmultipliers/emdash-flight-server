@@ -221,6 +221,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 				["On the website until", one.placed_until],
 				["In newsletters", issues.map(named(all).issue).reverse().join("; ")],
 				["Price", one.amount === null ? "On request" : priceIn(one.amount, one.currency)],
+				["How it came about", ((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || []).join("; ")],
 				["Kind of ad", FORMATS[one.format]],
 				["Headline", one.title],
 				["Message", one.desc],

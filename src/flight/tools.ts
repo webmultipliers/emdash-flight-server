@@ -11,7 +11,7 @@
 
 import { z } from "zod";
 
-import { compared } from "./past.ts";
+import { compared, period } from "./past.ts";
 import { clashes, rivals, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { MOST_TURNS } from "./ads.ts";
 import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, VERDICTS } from "./audit.ts";
@@ -28,11 +28,12 @@ import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
+import { MOST_EARLY, MOST_LESS, MOST_MORE, suggested } from "./pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, leftOut, money, rates, readAsked, report, sum } from "./report.ts";
-import { bookRequest, declineRequest } from "./requests.ts";
+import { type Agreed, bookRequest, declineRequest } from "./requests.ts";
 import { CEILING, onSites } from "./sites.ts";
 import { load, onPage, type Want, wantOf } from "./load.ts";
 import {
@@ -49,6 +50,7 @@ import {
 	ONE,
 	placeOf,
 	type Order,
+	type Package,
 	Problem,
 	type Records,
 	remove,
@@ -127,6 +129,11 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		days: "how many it runs, 1 to 366",
 		amount: "such as 750.00; empty is a price to agree on",
 		currency: "",
+		rate: "what 1,000 seen ads are worth to the operator, such as 10.00, or empty; the suggested price starts from it, and sponsors never see it",
+		seasons: `months that cost more or less, such as December +25%, July -20%; up to ${MOST_MORE}% more and ${MOST_LESS}% less, for the days in that month`,
+		early_percent: `the percent off for asking early_days ahead or more, 0 to ${MOST_LESS}; 0 is none`,
+		early_days: `0 to ${MOST_EARLY}`,
+		bundle: `the percent off for taking all of it together, 0 to ${MOST_LESS}; it counts when there is more than one placement, or a newsletter too`,
 		enabled: "true or false",
 		pictures: "true or false: whether sponsors can send a picture, for an image ad or a banner",
 		history: "true or false: whether sponsors see what its placements did in the last 30 days",
@@ -400,6 +407,21 @@ async function latelyOf(db: D1Database, all: Records, id: number, today: string)
 	};
 }
 
+/** What a package's price could be, from the last 30 days. */
+async function suggestedFor(db: D1Database, all: Records, id: number, today: string) {
+	const one = all.packages.find((each) => each.id === id) as Package;
+	const { steps, price, comes, missing } = suggested(one, await lately(db, today));
+	return {
+		suggested_price: {
+			note: `From what was counted from ${period(today)}. It isn't a promise, and changes no price.`,
+			...(missing && { missing }),
+			...(steps.length > 0 && { steps }),
+			...(price !== null && { price: fromUnits(price, one.currency) }),
+			...(comes !== null && { its_price_comes_to_per_1000_seen: fromUnits(comes, one.currency) }),
+		},
+	};
+}
+
 /** What was just saved, and exactly what changed. */
 async function saved(desk: Desk, table: Table, id: number, since: number) {
 	const all = await load(desk.db, wantOf({ view: table, id }, desk.now));
@@ -493,6 +515,7 @@ export const TOOLS: Record<string, Tool> = {
 				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
 				...(table === "creatives" && { sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which)) }),
 				...(table === "placements" && (await latelyOf(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),
+				...(table === "packages" && (await suggestedFor(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),
 				...(table === "flights" && { days: await days(db, which), ads: (await adsDid(db, "flight", which).all<AdDid>()).results }),
 			};
 		},
@@ -710,8 +733,9 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				total: part?.total,
-				requests: onPage(requests, part).map(({ key: _, agreed: __, answered: ___, img, at, amount, ...one }) => ({
+				requests: onPage(requests, part).map(({ key: _, agreed, answered: ___, img, at, amount, ...one }) => ({
 					...one,
+					price_steps: agreed ? (JSON.parse(agreed) as Agreed).steps : undefined,
 					has_picture: img !== "",
 					sent: new Date(at * 1000).toISOString(),
 					amount: amount === null ? null : fromUnits(amount, one.currency),

@@ -33,6 +33,7 @@ import { waitUntil } from "cloudflare:workers";
 import script from "./client/flight.js?raw";
 import frame from "./client/frame.js?raw";
 import picker from "./client/pick.js?raw";
+import pricer from "./client/price.js?raw";
 import why from "./client/why.js?raw";
 import { readBody } from "./body.ts";
 import { isBot } from "./bots.ts";
@@ -83,6 +84,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 			() => tooMany(request, env, "sponsor"),
 			clock(),
 			env.MEDIA,
+			fetch,
+			pricer,
 		);
 	const named = /^\/([a-z][a-z0-9-]{0,39})\/sponsors\/?$/.exec(pathname)?.[1];
 	if (named) return namedPage(request, env.FLIGHT_DB, named, () => tooMany(request, env, "sponsor"), clock());

@@ -47,6 +47,32 @@ A package with a share of voice says what that share would have been: "From Dece
 
 It never says what is to come, so don't sell it as a promise. The line isn't there when its share can't be known: for a package without a share of its own, for some pages only, because requests are counted by placement, or with a placement in use for less than 30 days.
 
+## Find a first price
+
+Open a package that has a share of voice. Under **A price from the last 30 days** is a sum, one step on each line:
+
+1. How often a page asked for an ad in its placements.
+2. The package's share of that.
+3. The same for the days the package runs.
+4. How many of the ads served there were seen.
+5. What that is worth at your rate.
+
+The rate is yours to name: under **What 1,000 seen ads are worth to you**, type an amount and save. Two numbers help you find it. An ad network's own report says what it pays you for 1,000 views, which is the least a sponsor should bring. And each order you had with a price says on its screen what it came to **per 1,000 seen**.
+
+The suggestion changes nothing. Type the price you want, and the screen says what it comes to for 1,000 seen, so you can compare packages. It is what happened, not a promise of what will. There is no sum for a package without a share, for some pages only, for a newsletter, or until its placements were in use for 30 days. The screen says which.
+
+## Prices that depend on the days
+
+A package has one price, and can have rules that change it:
+
+- **Months that cost more or less**, such as `December +25%, July -20%`. They count for the days in that month: a package with 10 of its 30 days in December costs a third of those 25% more. For a package with only newsletter issues, the days of its issues count.
+- **Percent off for asking early**, when the first day is as many days ahead as you say.
+- **Percent off for taking all of it together**, for a package with more than one placement, or with a newsletter too. Its price is then what the parts cost one by one.
+
+The page for sponsors says these rules with the package. Once a sponsor chooses a first day, it shows the price for their days with each step, such as "December, 25% more for 10 of 30 days: +$25.00". Nobody can send a request at a price they haven't seen: if it is another one, the form shows it and asks them to send again.
+
+The price and its steps are kept with the request, on the sponsor's private page and in their summary. Changing a package later changes only what new requests are quoted.
+
 ## What happens to a request
 
 1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, up to 2 MB, for an image ad or a banner. They can't ask for days when the package's share of voice is already sold.

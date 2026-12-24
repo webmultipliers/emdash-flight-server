@@ -558,6 +558,14 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sponsor_requests ADD COLUMN renew_days INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE orders ADD COLUMN renew_days INTEGER NOT NULL DEFAULT 0",
 	],
+	// What 1,000 seen ads are worth to the operator, for the suggested price, and what changes a package's price: seasons, asking early, and taking it all together.
+	[
+		"ALTER TABLE packages ADD COLUMN rate INTEGER",
+		"ALTER TABLE packages ADD COLUMN seasons TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE packages ADD COLUMN early_days INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE packages ADD COLUMN early_percent INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE packages ADD COLUMN bundle INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

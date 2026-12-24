@@ -1,0 +1,32 @@
+/** Says what a package costs on the days chosen, as they are chosen. Every number comes from the server. Without this, the form says it once it is sent, before anything is kept. */
+(() => {
+	const box = document.querySelector("[data-quote]");
+	const form = box.closest("form");
+	const its = (name) => form.elements.namedItem(name);
+	let asked = 0;
+
+	async function show() {
+		const now = ++asked;
+		const days = new URLSearchParams({ price: its("package").value, starts: its("starts").value });
+		box.hidden = true;
+		its("quoted").value = "";
+		if (!days.get("price") || !days.get("starts")) return;
+		const answer = await fetch(`${form.action}?${days}`).catch(() => null);
+		const quote = answer?.ok ? await answer.json().catch(() => null) : null;
+		// Another day was chosen while this one was on its way.
+		if (now !== asked || !quote) return;
+		its("quoted").value = quote.quoted;
+		box.replaceChildren(
+			...quote.lines.map((line, at) => {
+				const row = document.createElement(at === 0 ? "strong" : "span");
+				row.textContent = line;
+				return row;
+			}),
+		);
+		box.hidden = false;
+	}
+
+	form.addEventListener("change", ({ target }) => (target.name === "package" || target.name === "starts") && show());
+	// A browser that goes back can bring other answers than the page came with.
+	addEventListener("pageshow", () => its("starts").value && show());
+})();

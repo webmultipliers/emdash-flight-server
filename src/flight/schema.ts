@@ -589,6 +589,23 @@ export const MIGRATIONS: string[][] = [
 	],
 	// What a package's price goes up by on days with little left, such as "last 25% +20%".
 	["ALTER TABLE packages ADD COLUMN rises TEXT NOT NULL DEFAULT ''"],
+	// Who wanted days that were taken. freed is since when they are free again, and offered when the operator said so to them.
+	[
+		`CREATE TABLE IF NOT EXISTS waitlist (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL REFERENCES sites(id),
+			package_id INTEGER NOT NULL,
+			page TEXT NOT NULL DEFAULT '',
+			starts TEXT NOT NULL,
+			ends TEXT NOT NULL,
+			email TEXT NOT NULL,
+			at INTEGER NOT NULL,
+			freed INTEGER NOT NULL DEFAULT 0,
+			offered INTEGER NOT NULL DEFAULT 0
+		)`,
+		"CREATE UNIQUE INDEX IF NOT EXISTS waitlist_once ON waitlist (package_id, page, starts, lower(email)) WHERE offered = 0",
+		"CREATE INDEX IF NOT EXISTS waitlist_site ON waitlist (site_id)",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

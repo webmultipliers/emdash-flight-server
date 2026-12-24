@@ -12,7 +12,7 @@ import { correspond, letterDue, sendLetters } from "./flight/letters.ts";
 import { handleFlight, type FlightEnv } from "./flight/router.ts";
 import { checkForUpdate, noteVersion } from "./flight/updates.ts";
 import { summarize } from "./flight/summary.ts";
-import { watch } from "./flight/watch.ts";
+import { watch, watchWaiting } from "./flight/watch.ts";
 import { guardSetup, type SetupEnv } from "./setup.ts";
 
 export { EmDashRoom, EmDashRoomSite, PluginBridge } from "@emdash-cms/cloudflare/worker";
@@ -64,6 +64,9 @@ export default class extends EmDashWorker {
 				summarize(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The weekly summary failed:", error)),
 			);
 			this.ctx.waitUntil(watch(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The hourly check failed:", error)));
+			this.ctx.waitUntil(
+				watchWaiting(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The waiting list wasn't looked at:", error)),
+			);
 			this.ctx.waitUntil(
 				correspond(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Emails to sponsors failed:", error)),
 			);

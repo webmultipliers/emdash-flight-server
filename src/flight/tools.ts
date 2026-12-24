@@ -66,6 +66,7 @@ import {
 } from "./store.ts";
 import { filled, issueProblems, takers } from "./newsletters.ts";
 import { dayIn } from "./time.ts";
+import { toOffer } from "./waiting.ts";
 
 export interface Desk {
 	db: D1Database;
@@ -484,6 +485,7 @@ export const TOOLS: Record<string, Tool> = {
 				})),
 				live: flights.filter((one) => one.state === "Live").slice(0, MOST),
 				requests_waiting: all.requests.filter((one) => one.status === "new").length,
+				waiting_list_free: toOffer(all, dayIn(now, all.sites[0]?.time_zone ?? "UTC")).length,
 				deals_waiting: deals(all, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))
 					.filter((one) => one.waits !== "" && one.order)
 					.slice(0, MOST)

@@ -44,6 +44,7 @@ async function two() {
 	sqlite.exec(`
 		INSERT INTO sponsor_requests (key, site_id, at, package, placements, pages, voice, starts, ends, currency, sponsored, website, email, "desc", ctatext, url, note, status)
 			VALUES ('k', ${site}, 1, 'SECRET', '${placement}', '', 0, '${day(1)}', '${day(7)}', 'USD', 'SECRET asker', '', 'a@secret.example', 'SECRET', 'x', 'https://secret.example/', '', 'new');
+		INSERT INTO waitlist (site_id, package_id, starts, ends, email, at, freed) VALUES (${site}, ${packaged}, '${day(3)}', '${day(9)}', 'wait@secret.example', 1, 1);
 		INSERT INTO letters (key, kind, order_id, site_id, at, address, subject, text, status, next) VALUES ('l', 'live', ${order}, ${site}, 1, 'boss@secret.example', 'SECRET subject', 'SECRET', 'draft', 0);
 		INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) VALUES ('${day(-1)}', ${placement}, ${flight}, ${site}, ${creative}, 777777), ('${day(-1)}', ${records.placement}, ${records.flight}, ${records.site}, ${records.creative}, 5);
 		INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('${day(-1)}', ${site}, ${flight}, 'bot', 777777);
@@ -173,6 +174,8 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["answer", () => sam.submit("answer:book:1", { sponsor: "new" })],
 		["decline", () => sam.submit("answer:decline:1")],
 		["several", () => sam.submit("answer:several:all", { requests: ["1"] })],
+		["offered", () => sam.press("offered", 1)],
+		["unlist", () => sam.submit("unlist", { waiting: ["1"] })],
 		["delete request", () => sam.press("delete", { view: "requests", id: 1 })],
 		["plan by another name", () => sam.submit(`plan:placements:${theirs.newsletters}`, { starts: day(9), every: "7", many: 2 })],
 		["no record", () => sam.press("delete", { view: "orders", id: 1.5 })],

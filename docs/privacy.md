@@ -28,11 +28,12 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 | Their name and website on a site's page for readers | You, by turning on **Name them to readers** | You turn it off, or press **Remove personal details** |
 | Who to write to, and your notes about them | The form or you | You press **Remove personal details** on the sponsor's screen |
 | Email address and message in a request | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
+| Email address on the waiting list, with the package and the days they wanted | The form | 90 days after you offered them the days, or after the first day they wanted, or until you remove them |
 | A picture they sent with a request | The form | Booked: it is in your media library, until you delete it there. Declined: 90 days after your answer. Deleted: within two hours. Until you book it, only you and they can open it. What a camera writes in the file, such as where and when a photo was taken, is taken out as it arrives |
 | What they said about their ad: a yes, or a change and a note | Their private page | As long as the order or ad. **Remove personal details** clears the notes |
 | Emails to them: the address and the words | The server | 90 days after they were written or sent. The date and what it was about stay as long as the order |
 | What they agreed to: the package, the days, the price, the terms and when | The form | As long as the request. Removing personal details takes out the email address and message, and keeps the rest |
-| The start of the IP address that sent a request, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
+| The start of the IP address that sent a request or joined the waiting list, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
 | Payments: amount, day and a reference. For one through Stripe, Stripe's number for it and whether it was disputed | You, or your Stripe account | You remove the payment. One through Stripe stays as long as the order |
 
 A tool you connect under **Connections** can get orders, payments and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
@@ -55,8 +56,8 @@ The change log says who changed what, by name, for as long as the server exists.
 
 ## When someone asks to be removed
 
-1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, your notes, the email address and messages in their requests, their notes on ads and the emails to them, and stops their results by email. Their ads, orders and totals stay.
-2. If they never became a sponsor, open their request under **Requests** and delete it.
+1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, your notes, the email address and messages in their requests, their place on the waiting list, their notes on ads and the emails to them, and stops their results by email. Their ads, orders and totals stay.
+2. If they never became a sponsor, open their request under **Requests** and delete it. If they are on the waiting list on that screen, remove them there.
 3. If you turned on contact details for a connection, remove them in that tool too.
 4. If the sponsor's name is a person's name, change the name too.
 5. Delete backups and emails that still hold it.
@@ -67,4 +68,4 @@ Change what doesn't fit, and have someone who knows your law read it.
 
 > **Sponsored messages.** Our site shows messages from sponsors. We count how often each is shown, seen and clicked. The counts are totals and say nothing about you. We set no cookies for this. [If readers can hide a sponsor: If you ask not to see a sponsor, your browser remembers that for this site, and nothing else is stored on your device.] [If not: We store nothing on your device.] Your IP address and browser name are used for a moment to stop abuse, and so is the country you are in, to choose a message. None of them is kept. The messages come from a server we run at Cloudflare. Sponsors' links in our newsletter and podcast pass through it too: it keeps a scrambled form of your address and browser name for about two hours at most, to tell people from programs, and then only the total.
 >
-> **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship, email you about it and keep our books. You can stop regular emails with your results from any of them. If we turn a request down, it is deleted within 90 days. [If you connected a tool with contact details: We also keep them in the tools we use for customers and books.] [If sponsors pay through Stripe: Payments go through Stripe, under its own privacy policy.] Write to us to see, correct or remove your details.
+> **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship, email you about it and keep our books. You can stop regular emails with your results from any of them. If we turn a request down, it is deleted within 90 days. [If you connected a tool with contact details: We also keep them in the tools we use for customers and books.] [If sponsors pay through Stripe: Payments go through Stripe, under its own privacy policy.] If you join the waiting list, we keep your email address to tell you when the days come free, and delete it within 90 days after we did or after the day you wanted. Write to us to see, correct or remove your details.

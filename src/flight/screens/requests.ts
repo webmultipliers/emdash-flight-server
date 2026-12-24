@@ -12,9 +12,10 @@ import { parts } from "../pages.ts";
 import { ASKED_KEY } from "../pictures.ts";
 import { type Agreed, FORGET, HOLD, nameKey } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
-import { contactsOf, type Records, type SponsorRequest } from "../store.ts";
+import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
 import { addDays, dayIn } from "../time.ts";
-import { clashing, EMAILS, go, type Listing, listing, named, open, opens, pageNames, table, today, when } from "./shared.ts";
+import { placeInLine } from "../waiting.ts";
+import { clashing, EMAILS, go, heading, type Listing, listing, named, open, opens, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
@@ -43,10 +44,83 @@ export function requestTable(requests: SponsorRequest[], all: Records, list?: Li
 	);
 }
 
-/** Where sponsors ask, for a site that takes requests. */
+/** Who waits for days that were taken: the ones to write to now, then everyone. */
+function waitingList(all: Records, server: string, now: number): Block[] {
+	if (all.waiting.length === 0) return [];
+	const siteFor = (one: Waiting) => all.sites.find((each) => each.id === one.site_id);
+	const packed = (one: Waiting) => all.packages.find((each) => each.id === one.package_id);
+	const pages = pageNames(all);
+	const wants = (one: Waiting) => `${packed(one)?.name ?? "A package"}${one.page ? `, on ${pages.get(one.page) ?? one.page}` : ""}`;
+	const days = (one: Waiting) => when(one.starts, packed(one)?.placements === "" ? "" : one.ends);
+	const stands = (one: Waiting) => placeInLine(one, all, dayIn(now, siteFor(one)?.time_zone ?? "UTC"));
+	return [
+		heading("Waiting list"),
+		{
+			type: "context",
+			text: `They wanted days that were taken. When those come free, the first who asked is named here, and you get an email. Nothing is sent to them, and nobody holds the days for them. An address deletes itself ${FORGET} days after you offered the days, or after the first day they wanted.`,
+		},
+		...all.waiting
+			.filter((one) => stands(one) === "Free now")
+			.flatMap((one): Block[] => {
+				const site = siteFor(one);
+				// An address can be long, so on a phone the button needs a line of its own.
+				return [
+					{
+						type: "section",
+						text: `Free now: ${wants(one)}, ${days(one)}. Write to ${one.email}${site ? ` and send them ${sponsorAddress(site, server)}` : ""}`,
+					},
+					{ type: "actions", elements: [{ type: "button", action_id: "offered", label: "I offered it", style: "primary", value: one.id }] },
+				];
+			}),
+		table(
+			[
+				{ key: "email", label: "Email" },
+				{ key: "state", label: "Status", format: "badge" },
+				{ key: "wants", label: "Wants" },
+				{ key: "dates", label: "Dates" },
+				{ key: "site", label: "Site" },
+				{ key: "at", label: "Asked", format: "relative_time" },
+			],
+			all.waiting.map((one) => ({
+				email: one.email,
+				state: stands(one),
+				wants: wants(one),
+				dates: days(one),
+				site: siteFor(one)?.name ?? "",
+				by: { dates: one.starts },
+				at: new Date(one.at * 1000).toISOString(),
+			})),
+			"",
+			"waiting",
+		),
+		{
+			type: "accordion",
+			label: "Remove from the waiting list",
+			block_id: `unlist-${all.version}`,
+			default_open: false,
+			blocks: [
+				{
+					type: "form",
+					block_id: `unlisting-${all.version}`,
+					fields: [
+						{
+							type: "checkbox",
+							action_id: "waiting",
+							label: "Their address is deleted, and they aren’t told",
+							options: all.waiting.map((one) => ({ value: String(one.id), label: `${one.email}: ${wants(one)}, ${days(one)}` })),
+						},
+					],
+					submit: { label: "Remove these", action_id: "unlist" },
+				},
+			],
+		} as Block,
+	];
+}
+
 /** Where a site tells its readers who sponsors it. */
 export const namedAddress = (site: Records["sites"][number], server: string): string => `${server}/${site.key}/sponsors`;
 
+/** Where sponsors ask, for a site that takes requests. */
 export const sponsorAddress = (site: Records["sites"][number], server: string): string => `${server}/${site.key}/sponsor`;
 
 /** What sponsors asked for, or one request and the two answers to it. */
@@ -106,6 +180,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 						} as Block,
 					]
 				: []),
+			...waitingList(all, server, now),
 		];
 	}
 	const known = all.sponsors.find((each) => nameKey(each.name) === nameKey(one.sponsored));

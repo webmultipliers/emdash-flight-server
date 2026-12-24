@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.46.0
+
+- **A waiting list for days that are taken.** Where some days of a package can't be chosen, the page for sponsors has a short form: what they want, the first day and an email address. Nothing is booked, and they write no ad yet.
+- **You hear of it when the days come free**, because a booking ended early, was cancelled or its hold ran out. You get one email, and the **Overview** and **Requests** name who asked first, with their address and the page to send them. Press **I offered it** once you wrote to them. If the days are still free three days later, the next one gets a turn.
+- Nothing is sent to anyone on the list by itself, and nobody holds the days for them.
+- An address deletes itself 90 days after you offered the days, or after the first day they wanted. You can remove one at any time, and **Remove personal details** on a sponsor takes theirs off too. [Privacy](docs/privacy.md) says what to tell people.
+- **Going back:** An older version has no waiting list, and doesn't tell you when days come free or delete the addresses on it. Empty the list before you go back.
+
 ## 0.45.0
 
 - **The last free part of a day can cost more.** In a package, write what days with little left cost, such as `last 50% +10%, last 25% +20%`. It is off until you do.

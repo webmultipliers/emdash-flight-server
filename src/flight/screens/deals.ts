@@ -4,7 +4,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import { type Deal, deals, type Stage } from "../deals.ts";
 import type { Records } from "../store.ts";
-import { money, named, open, opens, stats, table, when } from "./shared.ts";
+import { extra, money, named, open, opens, stats, table, when } from "./shared.ts";
 
 const STAGES: Stage[] = ["Asked", "Held", "Booked", "Running", "Ended"];
 /** The most that are over the screen lists. */
@@ -15,11 +15,11 @@ function dealTable(list: Deal[], all: Records, empty: string): Block {
 	return table(
 		[
 			opens("Deal"),
-			{ key: "sponsor", label: "Sponsor" },
 			{ key: "stage", label: "Stage", format: "badge" },
-			{ key: "waits", label: "Waits for you" },
+			{ key: "waits", label: "Waits for you", long: true },
 			{ key: "dates", label: "Dates" },
-			{ key: "worth", label: "Price" },
+			{ key: "worth", label: "Price", format: "number" },
+			...extra([{ key: "sponsor", label: "Sponsor" }]),
 		],
 		list.flatMap(({ order, request, stage, waits }) => {
 			const one = order ?? request;
@@ -32,10 +32,12 @@ function dealTable(list: Deal[], all: Records, empty: string): Block {
 					waits,
 					dates: when(one.starts, one.ends),
 					worth: money(one),
+					by: { dates: one.starts, worth: one.amount ?? 0 },
 				},
 			];
 		}),
 		empty,
+		"deals",
 	);
 }
 

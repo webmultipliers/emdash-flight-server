@@ -23,6 +23,9 @@ export const isListed = (view: string): view is Listed => Object.hasOwn(LISTS, v
 
 /** How many rows a list shows at a time. */
 export const PAGE = 50;
+/** What there are few of comes as one page, and the browser sorts it. */
+const FEW: Listed[] = ["sites", "placements", "packages", "newsletters"];
+const ALL = 1000;
 /** How many of the newest records a form offers to choose from. */
 export const CHOICES = 200;
 /** How many of the newest flights a placement's screen shows. */
@@ -40,6 +43,14 @@ export interface Asking {
 	archived?: boolean;
 	/** Only what belongs to this sponsor. */
 	sponsor?: number;
+	/** Only what has to do with this site. */
+	site?: number;
+	/** A view of the list, such as what is live (LISTS). Without one, everything. */
+	show?: string;
+	/** The column to sort by, and a minus before it for the most first. */
+	sort?: string;
+	/** Which records are in the views that only the rules can tell, by the view's name. */
+	among?: Record<string, number[]>;
 	size?: number;
 }
 
@@ -79,8 +90,13 @@ export interface Part {
 	total: number;
 	search: string;
 	archived: boolean;
-	/** Whether any of this kind is archived. */
-	some: boolean;
+	show: string;
+	/** How many there are in each view, whatever was searched for. "all" is everything. */
+	shows: Record<string, number>;
+	sort: string;
+	/** What the list can be sorted by. Without any, all of it is here. */
+	sorts: string[];
+	site: number;
 }
 
 /** The records of a page, in its order. Without one, all of them. */
@@ -133,23 +149,124 @@ const BY_ID = (table: Many) => `WHERE ${table === "flights" ? "f.id" : "id"} ${I
 /** What a search looks through, and the order of each list. */
 const SPONSOR = "(SELECT name FROM sponsors WHERE id = x.sponsor_id)";
 const ORDER = (what: string) => `(SELECT ${what} FROM orders o LEFT JOIN sponsors s ON s.id = o.sponsor_id WHERE o.id = x.order_id)`;
-const LISTS: Record<Listed, { search: string[]; by: string }> = {
+/** In SQL: a record the rules put in a view, sent as JSON in ?6. */
+const AMONG = (show: string) => `id IN (SELECT value FROM json_each(?6, '$.${show}'))`;
+/** In SQL: a flight that can't show any more. */
+const OVER = `((x.ends <> '' AND x.ends < ?2) OR ${ORDER("o.status IN ('completed', 'cancelled') OR (o.ends <> '' AND o.ends < ?2)")})`;
+const RUNS = "status = 'authorized' AND (ends = '' OR ends >= ?2)";
+const ENDED = "(status IN ('completed', 'cancelled') OR (ends <> '' AND ends < ?2))";
+const PUT_AWAY = "archived = 1";
+/** In SQL: all that was counted of some flights. */
+const COUNTED = (flights: string) =>
+	Object.fromEntries(["served", "seen", "clicks"].map((what) => [what, `(SELECT COALESCE(SUM(${what}), 0) FROM totals WHERE flight_id IN (${flights}))`]));
+const NAME = (what: string) => `${what} COLLATE NOCASE`;
+const SITE = "(SELECT name FROM sites WHERE id = x.site_id)";
+
+/** What a list looks through, its order, what else it can be sorted by, and its views. */
+interface List {
+	search: string[];
+	by: string;
+	sorts?: Record<string, string>;
+	/** What a view is sorted by at first, where that isn't the list's own order. */
+	first?: Record<string, string>;
+	shows?: Record<string, string>;
+}
+const LISTS: Record<Listed, List> = {
 	sites: { search: ["name", "key", "domains"], by: "name" },
 	placements: { search: ["name", "key", "(SELECT name FROM sites WHERE id = x.site_id)"], by: "site_id, name" },
 	packages: { search: ["name", "(SELECT name FROM sites WHERE id = x.site_id)"], by: "site_id, id" },
 	newsletters: { search: ["name"], by: "name" },
-	sponsors: { search: ["name", "website", "contact", "categories"], by: "name" },
-	creatives: { search: ["name", "sponsored", "title", '"desc"', "url", SPONSOR], by: "id DESC" },
-	orders: { search: ["name", "reference", "campaign", SPONSOR], by: "id DESC" },
-	flights: { search: [ORDER("s.name"), ORDER("o.name"), "(SELECT name FROM placements WHERE id = x.placement_id)"], by: "id DESC" },
+	sponsors: {
+		search: ["name", "website", "contact", "categories"],
+		by: "name",
+		sorts: {
+			open: NAME("name"),
+			website: NAME("website"),
+			orders: "(SELECT COUNT(*) FROM orders WHERE sponsor_id = x.id)",
+			creatives: "(SELECT COUNT(*) FROM creatives WHERE sponsor_id = x.id)",
+			...COUNTED("SELECT id FROM flights WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = x.id)"),
+		},
+		shows: { archived: PUT_AWAY },
+	},
+	creatives: {
+		search: ["name", "sponsored", "title", '"desc"', "url", SPONSOR],
+		by: "id DESC",
+		// Not by its flights or what it served: a flight isn't found by its creative without reading them all.
+		sorts: {
+			open: NAME(`COALESCE(NULLIF(name, ''), NULLIF(title, ''), "desc")`),
+			format: "format",
+			sponsor: NAME(SPONSOR),
+		},
+		shows: { archived: PUT_AWAY },
+	},
+	orders: {
+		search: ["name", "reference", "campaign", SPONSOR],
+		by: "id DESC",
+		sorts: {
+			open: NAME(`COALESCE(NULLIF(name, ''), ${SPONSOR})`),
+			sponsor: NAME(SPONSOR),
+			status: "status",
+			kind: "kind",
+			amount: "amount",
+			dates: "starts",
+			left: "CASE ends WHEN '' THEN '9' ELSE ends END",
+			due: "CASE due WHEN '' THEN '9' ELSE due END",
+			flights: "(SELECT COUNT(*) FROM flights WHERE order_id = x.id)",
+			...COUNTED("SELECT id FROM flights WHERE order_id = x.id"),
+		},
+		shows: {
+			live: `${RUNS} AND starts <= ?2`,
+			coming: `${RUNS} AND starts > ?2`,
+			drafts: `status = 'draft' AND NOT ${ENDED}`,
+			paused: `status = 'paused' AND NOT ${ENDED}`,
+			owed: `id IN (SELECT o.id FROM orders o WHERE ${OWED})`,
+			ended: ENDED,
+			archived: PUT_AWAY,
+		},
+		first: { owed: "due" },
+	},
+	flights: {
+		search: [ORDER("s.name"), ORDER("o.name"), "(SELECT name FROM placements WHERE id = x.placement_id)"],
+		by: "id DESC",
+		sorts: {
+			open: NAME(ORDER("s.name")),
+			order: "order_id",
+			placement: NAME("(SELECT name FROM placements WHERE id = x.placement_id)"),
+			dates: `MAX(starts, ${ORDER("o.starts")})`,
+			left: `MIN(CASE ends WHEN '' THEN '9' ELSE ends END, ${ORDER("CASE o.ends WHEN '' THEN '9' ELSE o.ends END")})`,
+			goal: "goal",
+			...COUNTED("x.id"),
+		},
+		// standing() says which ones are in the others (store.ts).
+		shows: {
+			...Object.fromEntries(["attention", "live", "coming", "drafts", "paused"].map((show) => [show, AMONG(show)])),
+			ended: `(${OVER} OR ${AMONG("ended")})`,
+		},
+	},
 	// The ones to come first, and the next of them at the top.
 	issues: {
 		search: ["name", "day", "(SELECT name FROM newsletters WHERE id = x.newsletter_id)"],
 		by: "day < ?2, CASE WHEN day < ?2 THEN '' ELSE day END, day DESC, id DESC",
+		sorts: { open: "day", spots: "spots" },
+		shows: { coming: "day >= ?2", past: "day < ?2" },
 	},
-	mentions: { search: ["name", "url", "key", ORDER("s.name"), ORDER("o.name")], by: "id DESC" },
-	requests: { search: ["sponsored", "email", "website", "package"], by: "status = 'new' DESC, id DESC" },
-	letters: { search: ["address", "subject", ORDER("s.name")], by: "status IN ('draft', 'failed') DESC, id DESC" },
+	mentions: {
+		search: ["name", "url", "key", ORDER("s.name"), ORDER("o.name")],
+		by: "id DESC",
+		sorts: { open: NAME(ORDER("s.name")), order: "order_id", status: ORDER("o.status") },
+	},
+	requests: {
+		search: ["sponsored", "email", "website", "package"],
+		by: "status = 'new' DESC, id DESC",
+		sorts: { open: NAME("sponsored"), status: "status", package: NAME("package"), site: NAME(SITE), dates: "starts", at: "at" },
+		shows: { waiting: "status = 'new'", booked: "status = 'booked'", declined: "status = 'declined'" },
+	},
+	letters: {
+		search: ["address", "subject", ORDER("s.name")],
+		by: "status IN ('draft', 'failed') DESC, id DESC",
+		sorts: { open: NAME("subject"), status: "status", kind: "kind", address: NAME("address"), at: "CASE WHEN sent > 0 THEN sent ELSE at END" },
+		shows: { yours: "status IN ('draft', 'failed')", waiting: "status = 'waiting'", sent: "status = 'sent'" },
+	},
 };
 const OWNED: Partial<Record<Listed, string>> = {
 	sponsors: "id",
@@ -163,41 +280,57 @@ const OWNED: Partial<Record<Listed, string>> = {
 /** One page of a list: its IDs, and how many there are. */
 async function listed(
 	db: D1Database,
-	{ table, page = 1, search = "", archived = false, sponsor = 0, size = PAGE }: Asking,
+	{ table, page = 1, search = "", archived = false, sponsor = 0, site = 0, show = "", sort = "", among = {}, size = FEW.includes(table) ? ALL : PAGE }: Asking,
 	day: string,
 	sites?: number[],
 ): Promise<Part> {
-	const { search: columns, by } = LISTS[table];
+	const { search: columns, by, sorts = {}, shows = {}, first = {} } = LISTS[table];
+	const shown = Object.hasOwn(shows, show) ? show : "";
+	const known = (by = "") => (Object.hasOwn(sorts, by.replace(/^-/, "")) ? by : "");
+	const sorted = known(sort) || known(first[shown]);
+	const column = sorted.replace(/^-/, "");
 	const words = search.trim();
 	const like = `%${words.replace(/[\\%_]/g, "\\$&")}%`;
 	const id = /^#?\d+$/.test(words) ? Number(words.replace("#", "")) : 0;
 	const puts = ARCHIVED.includes(table);
-	const which = [
-		// ?2 is in every statement, because a statement can't be given a value it has no place for.
-		"?2 = ?2",
-		`(?1 = '%%' OR id = ?3 OR ${columns.map((one) => `${one} LIKE ?1 ESCAPE '\\'`).join(" OR ")})`,
+	const away = puts && (archived || shown === "archived");
+	// Whose they are, for everything that is counted here.
+	const ours = [
+		// Each value is in every statement, because a statement can't be given one it has no place for.
+		"?1 = ?1 AND ?2 = ?2 AND ?3 = ?3 AND ?6 = ?6",
 		`(?4 = 0 OR ${OWNED[table] ?? "0"} = ?4)`,
-		...(puts ? ["archived = ?5"] : ["?5 = ?5"]),
 		...(table === "letters" ? ["status <> 'skipped'"] : []),
 		...(sites ? [`id IN (${within(table, sites)})`] : []),
+		...(site > 0 ? [`id IN (${within(table, [site])})`] : []),
+	];
+	const which = [
+		...ours,
+		`(?1 = '%%' OR id = ?3 OR ${columns.map((one) => `${one} LIKE ?1 ESCAPE '\\'`).join(" OR ")})`,
+		puts ? "archived = ?5" : "?5 = ?5",
+		...(shown && !away ? [shows[shown]] : []),
 	].join(" AND ");
 	const from = `FROM ${TABLE(table)} x WHERE ${which}`;
 	const at = Math.max(1, Math.trunc(page) || 1);
-	const values = [like, day, id, sponsor, Number(archived)];
-	const [ids, many, some] = await db.batch([
-		db.prepare(`SELECT id ${from} ORDER BY ${by} LIMIT ?6 OFFSET ?7`).bind(...values, size, (at - 1) * size),
+	const values = [like, day, id, sponsor, Number(away), JSON.stringify(among)];
+	const order = sorted ? `${sorts[column]} ${sorted.startsWith("-") ? "DESC" : "ASC"}, id DESC` : by;
+	const here = puts ? "archived = 0" : "1 = 1";
+	const counted = Object.entries(shows).map(
+		([name, is]) => `COALESCE(SUM(CASE WHEN ${is === PUT_AWAY ? is : `${here} AND (${is})`} THEN 1 ELSE 0 END), 0) AS "${name}"`,
+	);
+	const [ids, many, each] = await db.batch([
+		db.prepare(`SELECT id ${from} ORDER BY ${order} LIMIT ?7 OFFSET ?8`).bind(...values, size, (at - 1) * size),
 		db.prepare(`SELECT COUNT(*) AS many ${from}`).bind(...values),
-		db.prepare(
-			puts
-				? `SELECT EXISTS (SELECT 1 FROM ${TABLE(table)} WHERE archived = 1${sites ? ` AND id IN (${within(table, sites)})` : ""}) AS put`
-				: "SELECT 0 AS put",
-		),
+		db
+			.prepare(
+				`SELECT ${[`COALESCE(SUM(CASE WHEN ${here} THEN 1 ELSE 0 END), 0) AS "all"`, ...counted].join(", ")} FROM ${TABLE(table)} x WHERE ?5 = ?5 AND ${ours.join(" AND ")}`,
+			)
+			.bind(...values),
 	]);
 	return {
-		...{ table, page: at, search: words, archived },
+		...{ table, page: at, search: words, archived: away, show: away ? "archived" : shown, sort: sorted, sorts: Object.keys(sorts), site },
 		ids: (ids.results as { id: number }[]).map((one) => one.id),
 		total: (many.results as { many: number }[])[0].many,
-		some: (some.results as { put: number }[])[0].put === 1,
+		shows: (each.results as Record<string, number>[])[0],
 	};
 }
 
@@ -430,8 +563,13 @@ export const naming = (values: Record<string, unknown>): Ids => {
 /** What a list, a record's own screen or the form for a new one needs. */
 export function wantOf({ view, id, given = {} }: { view: Listed; id?: number | "new"; given?: Record<string, string> }, now: number): Want {
 	if (id === undefined) {
-		const { search = "", page = "1", archived = "" } = given;
-		return { now, list: { table: view, search, page: Number(page), archived: archived === "1" }, owed: view === "orders", ahead: view === "newsletters" };
+		const { search = "", page = "1", archived = "", show = "", sort = "", site = "" } = given;
+		return {
+			now,
+			list: { table: view, search, page: Number(page), archived: archived === "1", show, sort, site: Number(site) || 0 },
+			owed: view === "orders" && show === "owed",
+			ahead: view === "newsletters",
+		};
 	}
 	const choices: Partial<Record<Listed, Many[]>> = {
 		sponsors: ["sponsors"],

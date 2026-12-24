@@ -9,7 +9,6 @@ import { defineConfig } from "astro/config";
 import emdash from "emdash/astro";
 
 import { flightFirst } from "./scripts/menu.mjs";
-import { flightLook } from "./scripts/look.mjs";
 import { smallerScripts } from "./scripts/smaller.mjs";
 import { adminPages } from "./src/flight/screens.ts";
 import { VERSION } from "./src/flight/updates.ts";
@@ -51,6 +50,8 @@ export default defineConfig({
 					// To say on the Requests screen whether emails can be sent.
 					capabilities: ["email:send"],
 					entrypoint: fileURLToPath(new URL("./src/flight/plugin.ts", import.meta.url)),
+					// Draws those screens (src/admin/). Without it, EmDash would, with its own tables.
+					adminEntry: fileURLToPath(new URL("./src/admin/index.tsx", import.meta.url)),
 					adminPages: adminPages(),
 					adminWidgets: [{ id: "overview", title: "Flight", size: "full" }],
 				},
@@ -58,6 +59,6 @@ export default defineConfig({
 			],
 		}),
 	],
-	vite: { plugins: [smallerScripts, flightFirst, flightLook], define: { __FLIGHT_REPOSITORY__: JSON.stringify(repository) } },
+	vite: { plugins: [smallerScripts, flightFirst], define: { __FLIGHT_REPOSITORY__: JSON.stringify(repository) } },
 	devToolbar: { enabled: false },
 });

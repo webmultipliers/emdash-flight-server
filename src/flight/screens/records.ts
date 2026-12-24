@@ -40,7 +40,7 @@ import {
 } from "../store.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
-import { inside, issueTables, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
+import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
 import { requestTable, sponsorAddress } from "./requests.ts";
 import { brief } from "../time.ts";
 import {
@@ -52,6 +52,7 @@ import {
 	heading,
 	named,
 	NUMBERS,
+	RATED,
 	open,
 	opens,
 	stats,
@@ -60,11 +61,11 @@ import {
 	total,
 	typed,
 	where,
-	finding,
+	extra,
+	listing,
 	without,
-	paging,
 } from "./shared.ts";
-import { creativeTable, flightTable, orderTable, owedTable, packageTable, placementTable } from "./tables.ts";
+import { creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable } from "./tables.ts";
 
 /** The most days that are listed openly below their chart. */
 const MOST_DAYS = 7;
@@ -103,15 +104,16 @@ export function list(
 				type: "actions",
 				elements: [go(`Add ${an(view)}`, { view, id: "new" }, "primary"), ...(view === "creatives" ? [library(server)] : [])],
 			};
+	const its = listing(all);
 	const rows = {
-		orders: () => orderTable(onPage(all.orders, all.part), all, day),
-		flights: () => flightTable(onPage(stood, all.part), all, "No flights yet.", day),
-		creatives: () => creativeTable(onPage(all.creatives, all.part), all),
-		placements: () => placementTable(onPage(all.placements, all.part), all, did),
-		packages: () => packageTable(onPage(all.packages, all.part), all),
-		newsletters: () => newsletterTable(onPage(all.newsletters, all.part), all, day),
-		issues: () => ({ type: "divider" }) as Block,
-		mentions: () => mentionTable(onPage(all.mentions, all.part), all, day, clicked),
+		orders: () => orderTable(onPage(all.orders, all.part), all, day, its),
+		flights: () => flightTable(onPage(stood, all.part), all, "No flights yet.", day, true, its),
+		creatives: () => creativeTable(onPage(all.creatives, all.part), all, its),
+		placements: () => placementTable(onPage(all.placements, all.part), all, did, its),
+		packages: () => packageTable(onPage(all.packages, all.part), all, its),
+		newsletters: () => newsletterTable(onPage(all.newsletters, all.part), all, day, its),
+		issues: () => issueTable(onPage(all.issues, all.part), all, day, "No issues are planned.", its),
+		mentions: () => mentionTable(onPage(all.mentions, all.part), all, day, clicked, its),
 		sponsors: () =>
 			table(
 				[
@@ -120,6 +122,7 @@ export function list(
 					{ key: "orders", label: "Orders", format: "number" },
 					{ key: "creatives", label: "Creatives", format: "number" },
 					...NUMBERS,
+					...extra(RATED.filter((one) => one.key.endsWith("_rate"))),
 				],
 				onPage(all.sponsors, all.part).map((one) => {
 					const orders = all.orders.filter((order) => order.sponsor_id === one.id);
@@ -133,13 +136,15 @@ export function list(
 					};
 				}),
 				"No sponsors yet.",
+				"sponsors",
+				its,
 			),
 		sites: () =>
 			table(
 				[
 					opens("Site"),
 					{ key: "domains", label: "Domains" },
-					{ key: "state", label: "State", format: "badge" },
+					{ key: "state", label: "Status", format: "badge" },
 					{ key: "placements", label: "Placements", format: "number" },
 				],
 				onPage(all.sites, all.part).map((one) => ({
@@ -149,28 +154,18 @@ export function list(
 					placements: all.placements.filter((placement) => placement.site_id === one.id).length,
 				})),
 				"No sites yet.",
+				"sites",
+				its,
 			),
 	}[view]();
-	const plain = !all.part?.archived && !all.part?.search && (all.part?.page ?? 1) === 1;
-	const owed = view === "orders" && plain ? owedTable(all, day) : undefined;
-	const shown = view === "issues" ? issueTables(onPage(all.issues, all.part), all, day) : [rows];
-	const its = [...finding(all), ...shown, ...paging(all), ...(view === "orders" && plain && (all.part?.total ?? 0) > PAGE ? [putAway] : [])];
+	const show = all.part?.show;
 	return [
 		title,
 		add,
-		...(all.part?.archived ? [{ type: "section", text: "Archived. They stay in the reports." } as Block] : []),
-		...(owed && owed.many > 0
-			? [
-					{
-						type: "tab",
-						block_id: "orders",
-						panels: [
-							{ label: "All orders", blocks: its },
-							{ label: `Owed to you: ${owed.many}`, blocks: owed.blocks },
-						],
-					} as Block,
-				]
-			: its),
+		...(show === "archived" ? [{ type: "context", text: "Archived. They stay in the reports." } as Block] : []),
+		...(view === "orders" && show === "owed" ? [owedSums(all, day)] : []),
+		rows,
+		...(view === "orders" && !show && (all.part?.total ?? 0) > PAGE ? [putAway] : []),
 	];
 }
 
@@ -740,7 +735,7 @@ function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
 	return [
 		heading(ads.length > 1 ? "Its ads take turns" : "Its ad"),
 		table(
-			[opens("Ad"), { key: "part", label: "Part of this flight" }, ...NUMBERS, { key: "link", label: "Its readers open" }],
+			[opens("Ad"), { key: "part", label: "Part of this flight" }, ...RATED, { key: "link", label: "Its readers open", long: true }],
 			[...ads.map((one) => line(one.creative, percent(one.part, 1))), ...before.map((one) => line(one.creative_id, "Not in it now"))],
 			"",
 		),
@@ -940,8 +935,8 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			return inside(all.issues.find((one) => one.id === id) as Issue, all, day, details.clicked);
 		case "flights": {
 			const daily = table(
-				[{ key: "day", label: "Day" }, ...NUMBERS],
-				details.days.map((one) => ({ day: brief(one.day), ...counts(one) })),
+				[{ key: "day", label: "Day" }, ...RATED],
+				details.days.map((one) => ({ day: brief(one.day), by: { day: one.day }, ...counts(one) })),
 				"Nothing counted yet.",
 			);
 			return [

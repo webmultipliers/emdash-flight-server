@@ -1,5 +1,6 @@
 /** What becomes of an order: held, renewed, paid and owed. */
 
+import { load, wantOf } from "../src/flight/load.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -113,13 +114,17 @@ test("the orders that are owed have a list, the late ones first", async () => {
 		ends: "2026-12-31",
 		amount: "100",
 	});
-	const blocks = screen({ view: "orders" }, await everything(db), nothing, "https://ads.example", NOW);
-	const { panels } = blocks.find((one) => one.type === "tab") as unknown as { panels: { label: string; blocks: typeof blocks }[] };
-	assert.equal(panels[1].label, "Owed to you: 2");
-	assert.match(JSON.stringify(panels[1].blocks), /"Owed to you, USD","value":"\$1,350.50"/);
-	const rows = (panels[1].blocks.filter((one) => one.type === "table")[0] as unknown as { rows: { state: string }[] }).rows;
+	const owed = { view: "orders" as const, given: { show: "owed" } };
+	const all = await load(db, wantOf(owed, NOW));
+	const blocks = screen(owed, all, nothing, "https://ads.example", NOW);
+	assert.match(JSON.stringify(blocks), /"Owed to you, USD","value":"\$1,350.50"/);
+	const { rows, list } = blocks.find((one) => one.type === "table") as unknown as {
+		rows: { payment: string }[];
+		list: { shows: { key: string; many: number }[] };
+	};
+	assert.equal(list.shows.find((one) => one.key === "owed")?.many, 2);
 	assert.deepEqual(
-		rows.map((one) => one.state),
+		rows.map((one) => one.payment),
 		["Overdue", "Unpaid"],
 	);
 });

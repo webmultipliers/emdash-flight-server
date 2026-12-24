@@ -9,18 +9,18 @@ import { lapsed, STATUSES } from "../orders.ts";
 import { creativeProblems } from "../creative.ts";
 import { type Issue, type Mention, mentionLink, type Newsletter, placeOf, type Records } from "../store.ts";
 import { addDays, brief } from "../time.ts";
-import { go, heading, named, open, opens, options, stats, table } from "./shared.ts";
+import { extra, go, heading, type Listing, named, open, opens, options, stats, table } from "./shared.ts";
 
 /** An issue's sponsors, who take a spot or gave it up. */
 const inIssue = (issue: number, all: Records): Mention[] => all.mentions.filter((one) => one.issue_id === issue);
 
-export function newsletterTable(newsletters: Newsletter[], all: Records, day: string): Block {
+export function newsletterTable(newsletters: Newsletter[], all: Records, day: string, list?: Listing): Block {
 	const some = takers(all);
 	return table(
 		[
 			opens("Newsletter"),
 			{ key: "site", label: "Site" },
-			{ key: "state", label: "State", format: "badge" },
+			{ key: "state", label: "Status", format: "badge" },
 			{ key: "next", label: "Next issue" },
 			{ key: "planned", label: "Issues planned", format: "number" },
 			{ key: "free", label: "Spots open in them", format: "number" },
@@ -31,16 +31,19 @@ export function newsletterTable(newsletters: Newsletter[], all: Records, day: st
 				open: open("newsletters", one.id, one.name),
 				site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
 				state: one.enabled ? "On" : "Off",
+				by: { next: ahead.at(-1)?.day ?? "9" },
 				next: ahead.length > 0 ? brief(ahead[ahead.length - 1].day) : "None planned",
 				planned: ahead.length,
 				free: ahead.reduce((sum, issue) => sum + filled(issue, some, day).open, 0),
 			};
 		}),
 		"No newsletters yet.",
+		"newsletters",
+		list,
 	);
 }
 
-export function issueTable(issues: Issue[], all: Records, day: string, empty: string): Block {
+export function issueTable(issues: Issue[], all: Records, day: string, empty: string, list?: Listing): Block {
 	const name = named(all);
 	const some = takers(all);
 	return table(
@@ -50,14 +53,15 @@ export function issueTable(issues: Issue[], all: Records, day: string, empty: st
 			{ key: "sold", label: "Sold", format: "number" },
 			{ key: "held", label: "On hold", format: "number" },
 			{ key: "free", label: "Open", format: "number" },
-			{ key: "who", label: "Sponsors" },
-			{ key: "problems", label: "Problems" },
+			{ key: "who", label: "Sponsors", long: true },
+			{ key: "problems", label: "Problem", long: true },
 		],
 		issues.map((one) => {
 			const { sold, held, open: free } = filled(one, some, day);
 			const orders = inIssue(one.id, all).flatMap((mention) => all.orders.find((order) => order.id === mention.order_id) ?? []);
 			return {
 				open: open("issues", one.id, name.issue(one)),
+				by: { open: one.day },
 				spots: one.spots,
 				sold,
 				held,
@@ -69,6 +73,8 @@ export function issueTable(issues: Issue[], all: Records, day: string, empty: st
 			};
 		}),
 		empty,
+		"issues",
+		list,
 	);
 }
 
@@ -79,17 +85,19 @@ export function issueTables(issues: Issue[], all: Records, day: string): Block[]
 	return [issueTable(ahead, all, day, "No issues are planned."), ...(sent.length > 0 ? [heading("Before today"), issueTable(sent, all, day, "")] : [])];
 }
 
-export function mentionTable(mentions: Mention[], all: Records, day: string, clicked: Map<number, Clicked> = new Map()): Block {
+export function mentionTable(mentions: Mention[], all: Records, day: string, clicked: Map<number, Clicked> = new Map(), list?: Listing): Block {
 	const name = named(all);
 	return table(
 		[
 			opens("Sponsor"),
 			{ key: "where", label: "Where" },
-			{ key: "order", label: "Order" },
 			{ key: "status", label: "Order’s status", format: "badge" },
 			{ key: "ad", label: "Ad" },
 			{ key: "clicks", label: "Clicks (estimate)", format: "number" },
-			{ key: "automatic", label: "Look automatic", format: "number" },
+			...extra([
+				{ key: "order", label: "Order" },
+				{ key: "automatic", label: "Look automatic", format: "number" },
+			]),
 		],
 		mentions.map((one) => {
 			const order = all.orders.find((each) => each.id === one.order_id);
@@ -104,6 +112,8 @@ export function mentionTable(mentions: Mention[], all: Records, day: string, cli
 			};
 		}),
 		"No mentions yet.",
+		"mentions",
+		list,
 	);
 }
 
@@ -202,7 +212,7 @@ export function linking(mention: Mention, all: Records, server: string, days: Cl
 				{ key: "clicks", label: "Clicks (estimate)", format: "number" },
 				{ key: "automatic", label: "Look automatic", format: "number" },
 			],
-			days.map(({ day, clicks, automatic }) => ({ day: brief(day), clicks, automatic })),
+			days.map(({ day, clicks, automatic }) => ({ day: brief(day), by: { day }, clicks, automatic })),
 			"No clicks yet. They show here about twenty minutes after they happen, from the day before it is out.",
 		),
 		{ type: "context", text: CLICKS_NOTE },

@@ -36,7 +36,7 @@ async function screen(interaction) {
 	assert.notEqual(data.toast?.type, "error", data.toast?.message);
 	return data.blocks;
 }
-// Orders has a table of what is owed before its list.
+// A screen can have other tables before its list.
 // A number in a list has a rate below it.
 const number = (said) => Number(String(said).split("\n")[0].replaceAll(",", ""));
 // A list can be in the first tab of its screen.

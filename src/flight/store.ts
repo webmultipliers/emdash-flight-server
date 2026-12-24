@@ -1466,3 +1466,25 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	else if (!opens(flight, weekHourIn(now, site.time_zone))) state = "Waits for its hours";
 	return { state, problems, some, ends: days.ends, spent };
 }
+
+/** Whether someone has to look at a flight: it should run and doesn't, or it runs with something wrong, such as one of its ads. */
+export const needsAttention = ({ state, problems }: Pick<Standing, "state" | "problems">): boolean =>
+	state === "Not running" || (problems.length > 0 && RUNNING.includes(state));
+
+/** Which of the flights that still matter are in each view of their list, by what they do now. */
+export function viewsOf(all: Records, now: number): Record<string, number[]> {
+	const views: Record<string, number[]> = { attention: [], live: [], coming: [], drafts: [], paused: [], ended: [] };
+	for (const flight of all.flights) {
+		const { state, problems, ends } = standing(flight, all, now);
+		const placement = all.placements.find((one) => one.id === flight.placement_id);
+		const today = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
+		if (ends !== "" && ends < today) continue;
+		if (needsAttention({ state, problems })) views.attention.push(flight.id);
+		if (RUNNING.includes(state)) views.live.push(flight.id);
+		else if (state === "Scheduled") views.coming.push(flight.id);
+		else if (state === "Goal reached") views.ended.push(flight.id);
+		else if (state === "Order draft") views.drafts.push(flight.id);
+		else if (["Paused", "Off", "Site off", "Placement off"].includes(state)) views.paused.push(flight.id);
+	}
+	return views;
+}

@@ -6,7 +6,7 @@ import { CLICKS_NOTE } from "../clicks.ts";
 import { leftOut, money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
 import type { Records } from "../store.ts";
 import { brief } from "../time.ts";
-import { chart, counts, lines, NUMBERS, stats, table } from "./shared.ts";
+import { chart, counts, RATED, stats, table } from "./shared.ts";
 
 /** Rows added up by what they share, the most served first. */
 function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) => By) {
@@ -63,12 +63,13 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 								{ key: "placement", label: "Placement" },
 								{ key: "requests", label: "Requests", format: "number" },
 								{ key: "filled", label: "Filled", format: "number" },
-								...NUMBERS,
+								{ key: "fill_rate", label: "Fill rate", format: "number" },
+								...RATED,
 							],
 							shown.path.map((one) => ({
 								...one,
 								placement: `${one.site}: ${one.placement}`,
-								filled: lines(one.filled.toLocaleString("en-US"), percent(one.filled, one.requests)),
+								fill_rate: percent(one.filled, one.requests),
 								...counts(one),
 							})),
 							"Nothing was asked for on these days.",
@@ -79,7 +80,7 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 					label: "Messages",
 					blocks: [
 						table(
-							[{ key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, ...NUMBERS, { key: "message", label: "Message" }],
+							[{ key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, ...RATED, { key: "message", label: "Message", long: true }],
 							grouped(rows, (row) => ({ sponsor: row.sponsor, message: row.message, placement: `${row.site}: ${row.placement}` })).map((one) => ({
 								...one,
 								...counts(one),
@@ -92,8 +93,8 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 					label: "Days",
 					blocks: [
 						table(
-							[{ key: "day", label: "Day" }, ...NUMBERS],
-							byDay.map((one) => ({ day: brief(one.day), ...counts(one) })),
+							[{ key: "day", label: "Day" }, ...RATED],
+							byDay.map((one) => ({ day: brief(one.day), by: { day: one.day }, ...counts(one) })),
 							"Nothing was counted on these days.",
 						),
 					],

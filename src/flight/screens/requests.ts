@@ -14,11 +14,11 @@ import { type Agreed, FORGET, HOLD, nameKey } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import { contactsOf, type Records, type SponsorRequest } from "../store.ts";
 import { addDays, dayIn } from "../time.ts";
-import { clashing, go, named, open, opens, pageNames, table, today, when, finding, paging } from "./shared.ts";
+import { clashing, go, type Listing, listing, named, open, opens, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
-export function requestTable(requests: SponsorRequest[], all: Records): Block {
+export function requestTable(requests: SponsorRequest[], all: Records, list?: Listing): Block {
 	return table(
 		[
 			opens("From"),
@@ -34,9 +34,12 @@ export function requestTable(requests: SponsorRequest[], all: Records): Block {
 			package: one.package,
 			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
 			dates: when(one.starts, one.ends),
+			by: { dates: one.starts },
 			at: new Date(one.at * 1000).toISOString(),
 		})),
 		"No requests yet.",
+		"requests",
+		list,
 	);
 }
 
@@ -75,9 +78,7 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 					? "New requests are emailed to every administrator."
 					: "New requests aren’t emailed yet, so look here. The README says how to turn emails on.",
 			},
-			...finding(all),
-			requestTable(onPage(all.requests, all.part), all),
-			...paging(all),
+			requestTable(onPage(all.requests, all.part), all, listing(all)),
 			...(waiting.length > 1
 				? [
 						{

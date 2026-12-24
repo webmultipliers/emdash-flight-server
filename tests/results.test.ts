@@ -252,7 +252,14 @@ test("what a placement did in 30 days is there to price it, and sponsors see it 
 	await add(db, "packages", { history: true }, pack);
 	assert.match(await page(), words);
 	const details = { changes: [], days: [], images: [], lately: did };
-	for (const place of [{ view: "packages", id: "new" }, { view: "packages", id: pack }, { view: "placements" }, { view: "placements", id: spare }] as const)
+	const listed = JSON.stringify(screen({ view: "placements" }, await everything(db), details, SERVER, NOW));
+	assert.match(listed, /"requests":1500,"served":1200,"seen":800/);
+	assert.match(listed, /"requests":"","served":"","seen":""/);
+	for (const place of [
+		{ view: "packages", id: "new" },
+		{ view: "packages", id: pack },
+		{ view: "placements", id: spare },
+	] as const)
 		assert.match(JSON.stringify(screen(place, await everything(db), details, SERVER, NOW)), /No history yet/);
 });
 

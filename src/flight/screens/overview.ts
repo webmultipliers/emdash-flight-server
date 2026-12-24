@@ -4,7 +4,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { leftOut } from "../report.ts";
 import type { Details } from "../screens.ts";
-import { LATELY, type Lately, type Records, RUNNING } from "../store.ts";
+import { LATELY, type Lately, needsAttention, type Records, RUNNING } from "../store.ts";
 import { AUTOMATIC, isNewer, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../updates.ts";
 import { booking } from "./forms.ts";
 import { arrived, type Guide, guide, guiding } from "./guide.ts";
@@ -77,7 +77,7 @@ export function overview(
 	if (all.has.flights === 0 && all.has.requests === 0) return [title, ...first, ...(all.placements.length > 0 ? [booking(all, today)] : [])];
 	const soon = new Date(Date.parse(`${today}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
 	const live = stood.filter((one) => RUNNING.includes(one.state));
-	const attention = stood.filter((one) => one.state === "Not running");
+	const attention = stood.filter(needsAttention);
 	const ending = live.filter((one) => one.ends !== "" && one.ends <= soon).sort((a, b) => a.ends.localeCompare(b.ends));
 	const name = named(all);
 	const sponsor = (one: Stood) => name.sponsor(all.orders.find((order) => order.id === one.order_id)?.sponsor_id ?? 0);
@@ -99,24 +99,24 @@ export function overview(
 		...(attention.length > 0
 			? some("attention", "Needs attention", attention, (rows) =>
 					table(
-						[opens("Flight"), { key: "placement", label: "Placement" }, { key: "problems", label: "Why it doesn’t run" }],
+						[opens("Flight"), { key: "placement", label: "Placement" }, { key: "problems", label: "Problem", long: true }],
 						rows.map((one) => ({ open: open("flights", one.id, sponsor(one)), placement: placement(one), problems: one.problems.join(" ") })),
 						"",
 					),
 				)
 			: []),
 		...(doubles.length > 0
-			? some("doubles", "Sold more than there is", doubles, (rows) => table([opens("Flight"), { key: "said", label: "What to know" }], rows, ""))
+			? some("doubles", "Sold more than there is", doubles, (rows) => table([opens("Flight"), { key: "said", label: "What to know", long: true }], rows, ""))
 			: []),
 		...some("live", "Live now", live, (rows) => flightTable(rows, all, "Nothing is live.", today)),
 		...(ending.length > 0
 			? some("ending", `Ends within ${ENDS_SOON} days`, ending, (rows) =>
 					table(
-						[opens("Flight"), { key: "placement", label: "Placement" }, { key: "dates", label: "Dates" }, ...NUMBERS],
+						[opens("Flight"), { key: "placement", label: "Placement" }, { key: "left", label: "Days left" }, { key: "dates", label: "Dates" }, ...NUMBERS],
 						rows.map((one) => ({
 							open: open("flights", one.id, sponsor(one)),
 							placement: placement(one),
-							dates: timing(one.starts, one.ends, today),
+							...timing(one.starts, one.ends, today),
 							...counts(one),
 						})),
 						"",

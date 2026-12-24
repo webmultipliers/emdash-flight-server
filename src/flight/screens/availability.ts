@@ -7,7 +7,7 @@ import { voiceOf } from "../engine.ts";
 import type { Placement, Records } from "../store.ts";
 import { addDays, brief, dayIn } from "../time.ts";
 import { issueTable } from "./newsletters.ts";
-import { go, named, open, opens, sells, table, today } from "./shared.ts";
+import { extra, go, named, open, opens, sells, table, today } from "./shared.ts";
 
 const ENDS_SOON = 30;
 /** How many issues of newsletters it lists. */
@@ -67,16 +67,19 @@ export function availability(all: Records, now: number): Block[] {
 								{ key: "site", label: "Site" },
 								{ key: "sold", label: "Sold today" },
 								{ key: "held", label: "On hold today" },
-								{ key: "splitting", label: "Splitting the rest", format: "number" },
 								{ key: "next", label: "Next day with some left" },
 								{ key: "now", label: "Left this month" },
-								{ key: "month", label: "Left next month" },
+								...extra([
+									{ key: "month", label: "Left next month" },
+									{ key: "splitting", label: "Splitting the rest", format: "number" },
+								]),
 							],
 							on.map((one) => {
 								const its = stock(one.id, all, day(one.id));
 								return {
 									open: open("placements", one.id, one.name),
 									site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
+									by: { next: its.next || "9" },
 									sold: `${its.today.sold}%`,
 									held: `${its.today.drafts}%`,
 									splitting: its.today.splitting,
@@ -86,6 +89,7 @@ export function availability(all: Records, now: number): Block[] {
 								};
 							}),
 							"No placement is on.",
+							"availability",
 						),
 					],
 				},
@@ -113,7 +117,7 @@ export function availability(all: Records, now: number): Block[] {
 					blocks: [
 						table(
 							[...columns, { key: "ends", label: "Last day" }],
-							ending.map((one) => ({ ...row(one), ends: brief(one.ends) })),
+							ending.map((one) => ({ ...row(one), ends: brief(one.ends), by: { ends: one.ends } })),
 							"Nothing ends soon.",
 						),
 					],
@@ -123,7 +127,12 @@ export function availability(all: Records, now: number): Block[] {
 					blocks: [
 						table(
 							[...columns, { key: "from", label: "First day" }, { key: "until", label: "Held until" }],
-							drafts.map((one) => ({ ...row(one), from: brief(one.starts), until: one.until ? brief(one.until) : "No end" })),
+							drafts.map((one) => ({
+								...row(one),
+								from: brief(one.starts),
+								until: one.until ? brief(one.until) : "No end",
+								by: { from: one.starts, until: one.until || "9" },
+							})),
 							"Nothing is on hold.",
 						),
 					],

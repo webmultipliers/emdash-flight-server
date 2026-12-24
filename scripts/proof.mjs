@@ -1,7 +1,8 @@
 /**
  * Proves what a script can, against `pnpm dev`:
  *
- * - 1,000 showings, with repeats and events out of order, count exactly.
+ * - 1,000 showings, with repeats and events out of order, count exactly, on a
+ *   site that also counts how long each was in view.
  * - A pause takes effect at once during steady traffic.
  * - Decisions with 200 live flights, timed.
  *
@@ -54,7 +55,8 @@ const post = (path, body) =>
 		body: JSON.stringify(body),
 	}).then((response) => response.json());
 const decide = (id) => post("/v1/decide", { v: 1, site, placements: [{ id }] });
-const count = (token, events) => post("/v1/count", { v: 1, token, events });
+// What was seen says how long, as the script does on a site that counts it.
+const count = (token, events) => post("/v1/count", { v: 1, token, events, ...(events.includes("seen") && { time: 1 }) });
 
 async function pool(jobs, workers, work) {
 	let next = 0;
@@ -65,7 +67,7 @@ async function pool(jobs, workers, work) {
 	);
 }
 
-await submit("save:sites:new", { key: site, name: site, domains: origin, time_zone: "America/New_York" });
+await submit("save:sites:new", { key: site, name: site, domains: origin, time_zone: "America/New_York", timing: true });
 const siteId = (await list("/sites")).find((row) => row.open.label.endsWith(` ${site}`)).open.value.id;
 for (const key of ["exact", "crowded"]) await submit("save:placements:new", { site_id: siteId, key, name: key, selector: "", position: "" });
 const placements = await list("/placements");

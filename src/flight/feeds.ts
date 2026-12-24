@@ -188,7 +188,7 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 
 /** The columns of each file, so that an empty one still has its first line. */
 const COLUMNS: Record<string, string[]> = {
-	results: ["day", "site", "placement", "sponsor", "ad", "served", "seen", "clicks"],
+	results: ["day", "site", "placement", "sponsor", "ad", "served", "seen", "clicks", "seconds", "timed"],
 	links: ["day", "sponsor", "kind", "name", "address", "sent", "opened", "clicks", "automatic"],
 	orders: [
 		...["id", "name", "sponsor_id", "sponsor", "website", "contact", "site", "kind", "status", "starts", "ends", "amount", "currency", "paid", "owed"],

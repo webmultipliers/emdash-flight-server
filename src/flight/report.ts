@@ -30,12 +30,26 @@ export interface Row {
 	served: number;
 	seen: number;
 	clicks: number;
+	/** The seconds its showings stayed in view once they were seen, and how many showings said so. Only on a site that counts it. */
+	seconds: number;
+	timed: number;
 }
+
+/**
+ * How long an ad stayed in view on average, once it was seen, or nothing where
+ * that wasn't counted. Each showing counts up to ten seconds.
+ */
+export function inView({ seconds, timed }: Pick<Row, "seconds" | "timed">): string {
+	return timed > 0 ? `${(seconds / timed).toFixed(1)} s` : "";
+}
+
+export const TIME_NOTE =
+	"Time in view: how long an ad stayed in view on average once it was seen, where the website counts it. Each showing counts up to 10 seconds.";
 
 export interface Report extends Asked {
 	rows: Row[];
 	/** Every row together, also the ones that aren't in it. */
-	total: Pick<Row, "served" | "seen" | "clicks">;
+	total: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed">;
 	/** Whether there was more than a report holds. */
 	more: boolean;
 	refused: { reason: string; refused: number }[];
@@ -100,10 +114,10 @@ function wording(earlier: Earlier[]): (ad: Words & Pick<Counted, "creative_id" |
 
 /** In SQL: what each ad did on each day. A flight's row holds all of its ads, so what the others did is taken off the first one's. */
 export const BY_AD = `(
-	SELECT day, site_id, placement_id, flight_id, creative_id, served, seen, clicks FROM totals
-	UNION ALL SELECT a.day, t.site_id, a.placement_id, a.flight_id, a.creative_id, a.served, a.seen, a.clicks
+	SELECT day, site_id, placement_id, flight_id, creative_id, served, seen, clicks, seconds, timed FROM totals
+	UNION ALL SELECT a.day, t.site_id, a.placement_id, a.flight_id, a.creative_id, a.served, a.seen, a.clicks, a.seconds, a.timed
 		FROM ad_totals a JOIN totals t ON t.day = a.day AND t.placement_id = a.placement_id AND t.flight_id = a.flight_id
-	UNION ALL SELECT a.day, t.site_id, a.placement_id, a.flight_id, t.creative_id, -a.served, -a.seen, -a.clicks
+	UNION ALL SELECT a.day, t.site_id, a.placement_id, a.flight_id, t.creative_id, -a.served, -a.seen, -a.clicks, -a.seconds, -a.timed
 		FROM ad_totals a JOIN totals t ON t.day = a.day AND t.placement_id = a.placement_id AND t.flight_id = a.flight_id
 )`;
 
@@ -125,8 +139,9 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 		db
 			.prepare(
 				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc,
-					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks,
-					SUM(SUM(t.served)) OVER () AS all_served, SUM(SUM(t.seen)) OVER () AS all_seen, SUM(SUM(t.clicks)) OVER () AS all_clicks
+					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks, SUM(t.seconds) AS seconds, SUM(t.timed) AS timed,
+					SUM(SUM(t.served)) OVER () AS all_served, SUM(SUM(t.seen)) OVER () AS all_seen, SUM(SUM(t.clicks)) OVER () AS all_clicks,
+					SUM(SUM(t.seconds)) OVER () AS all_seconds, SUM(SUM(t.timed)) OVER () AS all_timed
 				FROM ${BY_AD} t JOIN sites s ON s.id = t.site_id JOIN placements p ON p.id = t.placement_id
 				JOIN creatives c ON c.id = t.creative_id JOIN sponsors o ON o.id = c.sponsor_id
 				WHERE t.day BETWEEN ?1 AND ?2 AND (?3 = 0 OR o.id = ?3) AND ${of("t.site_id")}
@@ -157,7 +172,7 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 			.bind(Date.parse(`${from}T00:00:00Z`) / 1000 - 14 * 3600, sponsor),
 	]);
 	const said = wording(earlier.results as Earlier[]);
-	const all = (rows.results as Counted[]).map(({ day, site, placement, sponsor: name, served, seen, clicks, ...ad }) => ({
+	const all = (rows.results as Counted[]).map(({ day, site, placement, sponsor: name, served, seen, clicks, seconds, timed, ...ad }) => ({
 		day,
 		site,
 		placement,
@@ -166,13 +181,18 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 		served,
 		seen,
 		clicks,
+		seconds,
+		timed,
 	}));
-	const [whole] = rows.results as { all_served: number; all_seen: number; all_clicks: number }[];
+	const [whole] = rows.results as { all_served: number; all_seen: number; all_clicks: number; all_seconds: number; all_timed: number }[];
 	return {
 		sponsor,
 		from,
 		to,
-		total: { served: whole?.all_served ?? 0, seen: whole?.all_seen ?? 0, clicks: whole?.all_clicks ?? 0 },
+		total: {
+			...{ served: whole?.all_served ?? 0, seen: whole?.all_seen ?? 0, clicks: whole?.all_clicks ?? 0 },
+			...{ seconds: whole?.all_seconds ?? 0, timed: whole?.all_timed ?? 0 },
+		},
 		rows: all.slice(0, MOST_ROWS),
 		more: all.length > MOST_ROWS,
 		refused: refused.results as Report["refused"],
@@ -200,21 +220,24 @@ export function cell(value: string | number): string {
 
 /** The file for one sponsor. */
 export function csv(name: string, { from, to, rows, total, more, refused, links }: Report): string {
-	const numbers = (one: Pick<Row, "served" | "seen" | "clicks">) => [
+	// Only a file with a timed showing in it has the column, so the others stay as they were.
+	const timed = total.timed > 0;
+	const numbers = (one: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed">) => [
 		one.served,
 		one.seen,
 		percent(one.seen, one.served),
 		one.clicks,
 		percent(one.clicks, one.served),
+		...(timed ? [inView(one)] : []),
 	];
 	const lines: (string | number)[][] = [
 		["Sponsor", name],
 		["Dates", `${from} to ${to}`],
-		["How it is counted", NOTE],
+		["How it is counted", timed ? `${NOTE} ${TIME_NOTE}` : NOTE],
 		["Left out", leftOut(refused)],
 		...(more ? [["Note", `This file holds the latest ${MOST_ROWS} rows. Choose fewer days to get the rest. The total counts them all.`]] : []),
 		[],
-		["Day", "Website", "Placement", "Message", "Served", "Seen", "Seen rate", "Clicks", "Click rate"],
+		["Day", "Website", "Placement", "Message", "Served", "Seen", "Seen rate", "Clicks", "Click rate", ...(timed ? ["Time in view"] : [])],
 		...[...rows].reverse().map((one) => [one.day, one.site, one.placement, one.message, ...numbers(one)]),
 		["Total", "", "", "", ...numbers(total)],
 		...(links.length > 0

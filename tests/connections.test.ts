@@ -197,7 +197,10 @@ test("a spreadsheet reads results, orders and payments, and nothing that wasn't 
 	await recordPayment(db, order, { amount: "250.50", day: "2027-01-09", reference: "=1+1" }, ACTOR, NOW);
 	await recordPayment(db, order, { amount: "50", day: "2027-01-10", back: true }, ACTOR, NOW);
 	const results = await get(`results.csv${days}`);
-	assert.equal(await results.text(), "day,site,placement,sponsor,ad,served,seen,clicks\r\n2027-01-05,Shop,Top,Northwind,Managed hosting.,100,80,3\r\n");
+	assert.equal(
+		await results.text(),
+		"day,site,placement,sponsor,ad,served,seen,clicks,seconds,timed\r\n2027-01-05,Shop,Top,Northwind,Managed hosting.,100,80,3,0,0\r\n",
+	);
 	assert.deepEqual([results.headers.get("Cache-Control"), results.headers.get("X-Robots-Tag")], ["no-store", "noindex"]);
 	const orders = (await (await get(`orders.json${days}`)).json()) as { rows: Record<string, unknown>[] };
 	assert.deepEqual([orders.rows.length, orders.rows[0].paid, orders.rows[0].owed, orders.rows[0].payment], [1, 200.5, 1000, "Part refunded"]);

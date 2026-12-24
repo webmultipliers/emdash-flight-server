@@ -307,6 +307,8 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			label: site.label,
 			// Whether the label can be pressed, and what the site is called there.
 			...(site.why && { why: site.name }),
+			// Whether to say how long each ad stayed in view.
+			...(site.timing && { time: true }),
 			pages: site.pages
 				.map((page) => page.key)
 				.filter(isAddress)

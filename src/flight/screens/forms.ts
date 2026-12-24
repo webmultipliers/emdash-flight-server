@@ -485,6 +485,12 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 					"why",
 					"0",
 				),
+				toggle(
+					"Count how long ads stay in view",
+					"Reports then say how many seconds an ad stayed in view on average, once it was seen, up to 10. An ad that was seen is counted when it leaves view, after 10 seconds or when the page goes, instead of after one second, so a few may be lost where a browser closes at that moment.",
+					"timing",
+					"0",
+				),
 				input("utm", "UTM tags for its ads’ links. {site}, {placement} and {order} are filled in (leave empty for none)", { or: record ? "" : TAGS }),
 				select(
 					"letters",

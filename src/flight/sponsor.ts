@@ -25,7 +25,7 @@ import { sayShare } from "./past.ts";
 import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
 import { ACCEPTED, ASKED_KEY, MOST_PICTURE, type Picture, readPicture, showPicture } from "./pictures.ts";
 import { FRAGMENT, previewToken } from "./preview.ts";
-import { type AdDid, adsDid, leftOut, NOTE, percent, sum } from "./report.ts";
+import { type AdDid, adsDid, inView, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
 	type Agreed,
@@ -713,7 +713,7 @@ async function onSite(db: D1Database, booked: Records): Promise<string> {
 	const [counted, left, each] = await db.batch([
 		db
 			.prepare(
-				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
+				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks, SUM(seconds) AS seconds, SUM(timed) AS timed FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
 			)
 			.bind(order.id),
 		// Nothing is refused before an order starts. A day's slack covers every time zone.
@@ -723,8 +723,9 @@ async function onSite(db: D1Database, booked: Records): Promise<string> {
 		adsDid(db, "order", order.id),
 	]);
 	const ads = each.results as AdDid[];
-	const rows = counted.results as (Day & { placement_id: number })[];
+	const rows = counted.results as (Day & { placement_id: number; seconds: number; timed: number })[];
 	const all = sum(rows);
+	const stayed = inView({ seconds: rows.reduce((so, one) => so + one.seconds, 0), timed: rows.reduce((so, one) => so + one.timed, 0) });
 	const cells = (one: Omit<Day, "day">) => [one.served, one.seen, one.clicks].map((many) => `<td>${many.toLocaleString("en-US")}</td>`).join("");
 	const grid = (
 		what: string,
@@ -751,7 +752,7 @@ async function onSite(db: D1Database, booked: Records): Promise<string> {
 	return `${
 		rows.length === 0
 			? "<p>Nothing has been counted yet.</p>"
-			: `<p>Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.</p>
+			: `<p>Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.${stayed ? ` Once seen, it stayed in view for ${stayed.replace(" s", " seconds")} on average, where each view counts up to 10 seconds.` : ""}</p>
 			${
 				spots.length > 1
 					? grid(

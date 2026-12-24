@@ -24,6 +24,8 @@
 	const SEEN_AFTER = 1000;
 	/** How long what was served waits for seen, so that both are one request, in milliseconds. */
 	const TOGETHER = 30000;
+	/** The longest a message's time in view is measured, where the site counts it. */
+	const MOST_TIME = 10000;
 	/** The most placements one request asks about. */
 	const MOST = 20;
 
@@ -252,13 +254,16 @@
 		}
 		// The server may refuse a click this soon after its answer, so it isn't kept as counted: what comes later is sent again.
 		const early = event === "click" && Date.now() - showing.drawn < SEEN_AFTER;
+		// How long it has been in view, with the message that says it was seen.
+		const timed = showing.since && !early && !showing.events.has("seen") && events.includes("seen");
+		const time = timed ? Math.max(1, Math.floor(Math.min(MOST_TIME, Date.now() - showing.since) / 1000)) : 0;
 		(early ? ["served"] : events).forEach((one) => showing.events.add(one));
 		fetch(config.server + "/v1/count", {
 			method: "POST",
 			keepalive: true,
 			credentials: "omit",
 			referrerPolicy: "no-referrer",
-			body: JSON.stringify({ v: 1, token: showing.token, events: [...new Set([...showing.events, ...events])] }),
+			body: JSON.stringify({ v: 1, token: showing.token, events: [...new Set([...showing.events, ...events])], ...(time && { time }) }),
 		}).catch(() => {});
 	}
 
@@ -266,7 +271,8 @@
 	function owe(showing) {
 		showing.owed = setTimeout(() => count(showing, "served"), TOGETHER);
 	}
-	const settle = (showing) => showing?.owed && count(showing, "served");
+	// One that was seen and is still timed says so now.
+	const settle = (showing) => (showing?.since && !showing.events.has("seen") ? count(showing, "seen") : showing?.owed && count(showing, "served"));
 	const settleAll = () => showings.forEach(settle);
 
 	/** Tell the page about a step: request, render, empty, seen or click. */
@@ -290,6 +296,9 @@
 		const check = () => {
 			if (visible && document.visibilityState === "visible") {
 				second = second || setTimeout(done, SEEN_AFTER);
+			} else if (showing.since) {
+				// It was seen, and now it is out of view: that is how long it stayed.
+				sent();
 			} else {
 				clearTimeout(second);
 				second = 0;
@@ -310,9 +319,20 @@
 			observer.disconnect();
 			document.removeEventListener("visibilitychange", check);
 		};
-		const done = () => {
+		const sent = () => {
 			showing.unwatch();
 			happened(showing, "seen");
+		};
+		/** Seen. Where the site counts how long, the page hears it now and the server once it leaves view, or after a while. */
+		const done = () => {
+			if (!config.time || !showing.token) {
+				sent();
+				return;
+			}
+			showing.since = Date.now() - SEEN_AFTER;
+			showing.told.add("seen");
+			tell(showing.element, "seen", showing.about);
+			second = setTimeout(sent, MOST_TIME - SEEN_AFTER);
 		};
 		document.addEventListener("visibilitychange", check);
 		observer.observe(showing.message);

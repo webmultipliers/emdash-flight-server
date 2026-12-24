@@ -5,7 +5,8 @@ import { test } from "node:test";
 
 import { count, purge } from "../src/flight/count.ts";
 import { decide } from "../src/flight/decide.ts";
-import { NOW, setUp } from "./helpers.ts";
+import { csv, inView, report } from "../src/flight/report.ts";
+import { add, NOW, setUp } from "./helpers.ts";
 
 const ORIGIN = "https://shop.example";
 
@@ -37,6 +38,46 @@ test("repeats and events out of order count once", async () => {
 	await send(["served", "seen"]);
 	assert.deepEqual(totals(), { served: 1, seen: 1, clicks: 1 });
 	assert.deepEqual(refused(), { repeat: 2 });
+});
+
+test("time in view counts once, with the showing's seen, and only where the site counts it", async () => {
+	const { db, sqlite, shows, site } = await setUp();
+	const timed = () => ({ ...(sqlite.prepare("SELECT SUM(seen) AS seen, SUM(seconds) AS seconds, SUM(timed) AS timed FROM totals").get() as object) });
+	const send = async (events: string[], time: unknown, after = 20, token?: string) => {
+		const its = token ?? ((await shows()) as { token: string }).token;
+		await count(db, { v: 1, token: its, events, time }, ORIGIN, NOW + after);
+		return its;
+	};
+	// A site that didn't turn it on counts as it always did, whatever a message says.
+	await send(["served", "seen"], 7);
+	assert.deepEqual(timed(), { seen: 1, seconds: 0, timed: 0 });
+
+	await add(db, "sites", { timing: true }, site);
+	// Its settings are kept for a minute by a started Worker.
+	const later = 100;
+	const one = await send(["served", "seen"], 7, later);
+	assert.deepEqual(timed(), { seen: 2, seconds: 7, timed: 1 });
+	// The same again, and the click that follows, add no time.
+	await send(["served", "seen"], 7, later, one);
+	await send(["served", "seen", "click"], 9, later, one);
+	assert.deepEqual(timed(), { seen: 2, seconds: 7, timed: 1 });
+	// A showing can't have been in view for longer than it is old, a message without a time still counts as seen, and one served says no time.
+	await send(["served", "seen"], 10, 3);
+	assert.deepEqual(timed(), { seen: 3, seconds: 10, timed: 2 });
+	await send(["served", "seen"], undefined, later);
+	await send(["served"], 5, later);
+	assert.deepEqual(timed(), { seen: 4, seconds: 10, timed: 2 });
+	// Seen first without a time, as a script loaded before does: a later time isn't added to it.
+	const old = await send(["served", "seen"], undefined, later);
+	await send(["served", "seen", "click"], 6, later, old);
+	assert.deepEqual(timed(), { seen: 5, seconds: 10, timed: 2 });
+
+	const shown = await report(db, { sponsor: 0, from: "2027-01-01", to: "2027-01-31" });
+	assert.deepEqual([shown.total.seconds, shown.total.timed, inView(shown.total), inView({ seconds: 0, timed: 0 })], [10, 2, "5.0 s", ""]);
+	const file = csv("Northwind", shown);
+	assert.match(file, /Click rate,Time in view\r\n/);
+	assert.match(file, /\r\nTotal,,,,6,5,83\.3%,2,33\.3%,5\.0 s\r\n/);
+	assert.match(file, /Each showing counts up to 10 seconds\./);
 });
 
 test("seen or clicked within a second of the answer counts only as served, and later still can", async () => {

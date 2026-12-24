@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.36.0
+
+- **See whether a placement is better than your usual one.** A placement's screen shows its last 30 days beside the website's median placement: how often it was asked for an ad, how many it served, and the part that was seen and clicked. It takes three placements that have each been in use for 30 days.
+- **A price has some context.** Where a package's last 30 days are shown, one line says what its share of them would have been, such as 25% of the 10,000 times a page asked for an ad. It is about days that have been, always with those days, and never a promise.
+- **Sponsors see that line too** on your page for sponsors and in the media kit, for packages where **Show sponsors the last 30 days** is on. If you don't want it there, turn that off. A package without a share of its own, for some pages only or with a placement that is newer than 30 days has no such line, because it can't be known.
+- What a request's package said about its past is kept with the request, in the summary the sponsor can print.
+- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
+
 ## 0.35.0
 
 - **A calendar shows what you can still sell.** The Availability screen now opens on a month or a quarter, from today on. Each placement says what is free and when: in words, and as blocks over its days that are greener the more there is to sell. Its bookings are under that, each sponsor in a color of their own. Newsletter issues, posts and episodes are on the same calendar.

@@ -30,7 +30,7 @@ On the $5 plan, set one, because anyone can send requests to a public address. I
 - An HTML ad is one more request, which reads one row, and another for each of its files. A reader's browser keeps the page for a day and the files for a year.
 - A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
 - With several ads on a page, each request also reads one row for each sponsor who has a category.
-- A look at the media kit is one request, and reads as much as the page for sponsors: a row for each day, ad and placement of the last 30 days, and the bookings of the year ahead.
+- A look at the media kit is one request, and reads as much as the page for sponsors: a row for each day, ad and placement of the last 30 days and a few from the week before, and the bookings of the year ahead.
 - A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
 - A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
 - A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.

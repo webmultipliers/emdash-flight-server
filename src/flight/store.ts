@@ -412,6 +412,8 @@ export interface Lately {
 	served: number;
 	seen: number;
 	clicks: number;
+	/** Whether pages asked it for ads before those days too, so that all 30 of them say something. */
+	whole: boolean;
 	/** Each of those days with anything on it, in no order. */
 	days: { day: string; served: number; seen: number }[];
 }
@@ -421,17 +423,22 @@ export const LATELY = 30;
 /** What each placement did in the last 30 days, today included. One without an entry has done nothing. */
 export async function lately(db: D1Database, today: string, site = 0): Promise<Map<number, Lately>> {
 	await ready(db);
-	const { results } = await db
-		.prepare(
-			`SELECT placement_id AS id, day, SUM(requests) AS requests, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM (
-				SELECT placement_id, day, requests, 0 AS served, 0 AS seen, 0 AS clicks FROM requests WHERE day > ?1 AND requests > 0
-				UNION ALL SELECT placement_id, day, 0, served, seen, clicks FROM totals WHERE day > ?1 AND served > 0
+	const first = addDays(today, 1 - LATELY);
+	const [days, before] = await db.batch([
+		db
+			.prepare(
+				`SELECT placement_id AS id, day, SUM(requests) AS requests, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM (
+				SELECT placement_id, day, requests, 0 AS served, 0 AS seen, 0 AS clicks FROM requests WHERE day >= ?1 AND requests > 0
+				UNION ALL SELECT placement_id, day, 0, served, seen, clicks FROM totals WHERE day >= ?1 AND served > 0
 			) WHERE ?2 = 0 OR placement_id IN (SELECT id FROM placements WHERE site_id = ?2) GROUP BY placement_id, day`,
-		)
-		.bind(addDays(today, -LATELY), site)
-		.all<Omit<Lately, "since" | "days"> & { id: number; day: string }>();
+			)
+			.bind(first, site),
+		// A week is enough to see that it was in use, and reads little.
+		db.prepare("SELECT DISTINCT placement_id AS id FROM requests WHERE day > ?1 AND day <= ?2 AND requests > 0").bind(addDays(first, -7), first),
+	]);
+	const old = new Set((before.results as { id: number }[]).map((one) => one.id));
 	const did = new Map<number, Lately>();
-	for (const { id, day, requests, served, seen, clicks } of results) {
+	for (const { id, day, requests, served, seen, clicks } of days.results as (Omit<Lately, "since" | "days" | "whole"> & { id: number; day: string })[]) {
 		const one = did.get(id) ?? { since: day, requests: 0, served: 0, seen: 0, clicks: 0, days: [] };
 		did.set(id, {
 			since: day < one.since ? day : one.since,
@@ -439,6 +446,7 @@ export async function lately(db: D1Database, today: string, site = 0): Promise<M
 			served: one.served + served,
 			seen: one.seen + seen,
 			clicks: one.clicks + clicks,
+			whole: old.has(id),
 			days: [...one.days, { day, served, seen }],
 		});
 	}

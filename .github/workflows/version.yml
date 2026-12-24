@@ -1,0 +1,38 @@
+name: Version
+
+# In a copy of this template: puts the server on the version its owner chose
+# on the admin's Version screen. That opens an issue whose title says which.
+# Everything it does is in scripts/version.mjs, because an update can bring a
+# new script but GitHub doesn't let it change this file.
+
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write # the branch, and the merge
+  issues: write # the answer
+  actions: write # starts Checks on the branch
+
+jobs:
+  version:
+    if: github.repository != 'webmultipliers/emdash-flight-server' && startsWith(github.event.issue.title, 'Flight:')
+    concurrency:
+      group: version # here and not above, where anybody's issue would count
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - run: node scripts/version.mjs
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com

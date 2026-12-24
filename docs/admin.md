@@ -55,7 +55,8 @@ Each placement from request to click, what orders are worth, and a file for each
 - **People**: who else can sign in, and what each can do.
 - **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet.
 - **Claude**: how to let [Claude](claude.md) run the ad server with you.
-- **Backup**: [everything in one file](backup.md), [records from another ad server](importing.md), and [updates](updating.md).
+- **Backup**: [everything in one file](backup.md), and [records from another ad server](importing.md).
+- **Version**: [which version your server runs](updating.md), with buttons to update, go back or stay.
 
 **Settings**, at the end, are EmDash's own, such as the email test and how you sign in. The pencil below the menu hides pages you don't use and changes their order.
 
@@ -76,4 +77,4 @@ An administrator does everything. Anyone else gets one of three jobs, for every 
 1. Open **Server**, **People** and press **Open Users**. Invite them there as a Contributor.
 2. Back under **People**, choose their job and their sites.
 
-Until you choose a job, they see nothing. They never see anything of a site they don't work on. Sites, the script, backups, connections, Claude's access and People stay with administrators.
+Until you choose a job, they see nothing. They never see anything of a site they don't work on. Sites, the script, backups, the version, connections, Claude's access and People stay with administrators.

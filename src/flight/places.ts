@@ -2,7 +2,8 @@
 
 import type { Table } from "./store.ts";
 
-export type View = "backup" | "connections" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | "staff" | Table;
+export type View =
+	"backup" | "connections" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | "staff" | "version" | Table;
 
 /** A page in the admin's menu, in a folder or on its own. */
 interface MenuPage {
@@ -45,6 +46,7 @@ export const PAGES: MenuPage[] = [
 		{ view: "connections", label: "Connections", icon: "link" },
 		{ view: "claude", label: "Claude", icon: "robot" },
 		{ view: "backup", label: "Backup", icon: "download" },
+		{ view: "version", label: "Version", icon: "git-branch" },
 	]),
 ];
 

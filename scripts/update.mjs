@@ -2,6 +2,7 @@
  * Brings a later version of the template to a copy of it, as a branch.
  *
  *   pnpm run update             makes the branch here, for you to look at and push
+ *   pnpm run update 0.32.0      the same with one version, also an older one
  *   pnpm run update --propose   also pushes it and opens a pull request (.github/workflows/update.yml)
  *
  * A copy shares no history with the template, so git can't merge the two by
@@ -11,47 +12,49 @@
  * owner merges, unless updates.json says "automatic": true. Then the workflow
  * proposes a release once it is a few days old, and merges it on its next run
  * when the checks passed, nothing conflicts and there is nothing to do by hand.
+ * With "stay": true nothing is proposed. scripts/version.mjs does what the
+ * admin's Version screen asks for.
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
-import { isNewer, UPSTREAM } from "../src/flight/updates.ts";
+import { between, isNewer, marked, modeOf, notesIn, tooOld, UPSTREAM } from "../src/flight/updates.ts";
 
 const WORKFLOWS = ".github/workflows";
 /** How long a release is out before it installs by itself, in days, so that a bad one can be withdrawn. */
 const AGE = 3;
-/** How the changelog marks a step that every server needs from its operator. */
-const BY_HAND = /^- \*\*By hand:/m;
+const SETTINGS = "updates.json";
 
-class Stop extends Error {}
+export class Stop extends Error {}
 
-const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 }).trim();
+export const git = (...args) => execFileSync("git", args, { encoding: "utf8", maxBuffer: 1 << 28 }).trim();
 const lines = (text) => text.split("\n").filter(Boolean);
 
 /** What the changelog says about every version after one, up to another. */
-export function notesBetween(changelog, from, to) {
-	return changelog
-		.split(/^(?=## )/m)
-		.filter((section) => {
-			const version = /^## (\S+)/.exec(section)?.[1] ?? "";
-			return isNewer(version, from) && !isNewer(version, to);
-		})
-		.join("")
-		.trim();
-}
+export const notesBetween = (changelog, from, to) =>
+	between(notesIn(changelog), from, to)
+		.map((one) => `## ${one.version}\n\n${one.text}`)
+		.join("\n\n");
 
-/** Whether this copy installs updates by itself. */
-export function isAutomatic() {
-	const found = spawnSync("git", ["show", "HEAD:updates.json"], { encoding: "utf8" });
-	if (found.status !== 0) return false;
+/** What updates.json says. A copy without the file has none. */
+export function settings() {
+	const found = spawnSync("git", ["show", `HEAD:${SETTINGS}`], { encoding: "utf8" });
+	if (found.status !== 0) return {};
 	try {
-		return JSON.parse(found.stdout).automatic === true;
+		return JSON.parse(found.stdout) ?? {};
 	} catch {
 		throw new Stop('updates.json can\'t be read. It should say { "automatic": true } or { "automatic": false }.');
 	}
 }
+
+/** What this copy does when there is a new version: "offer", "automatic" or "stay". */
+export const mode = () => modeOf(settings());
+
+/** A tree with what updates.json should say. "stay" is only in it when it is on, as copies made before it have it. */
+export const withSettings = (tree, { automatic, stay }) =>
+	withFile(tree, SETTINGS, `${JSON.stringify({ ...settings(), automatic, stay: stay || undefined }, null, "\t")}\n`);
 
 /** The releases that are old enough to install by themselves. One marked as a pre-release was withdrawn. */
 export function ripe(releases, now) {
@@ -62,10 +65,12 @@ export function ripe(releases, now) {
 
 /**
  * Merge the newest release into a commit on a branch of its own. Null when there is nothing newer.
+ * With `to`, that version instead, also an older one: what came after it is taken out, and the copy's own changes stay.
+ * The server then stays on it, unless it is the newest, or the next look would bring the others back.
  *
- * @param {{ source?: string, keepWorkflows?: boolean, only?: (version: string, current: string) => boolean }} options
+ * @param {{ source?: string, keepWorkflows?: boolean, only?: (version: string, current: string) => boolean, to?: string }} options
  */
-export function prepare({ source = `https://github.com/${UPSTREAM}.git`, keepWorkflows = false, only = () => true } = {}) {
+export function prepare({ source = `https://github.com/${UPSTREAM}.git`, keepWorkflows = false, only = () => true, to = "" } = {}) {
 	const [major, minor] = (/(\d+)\.(\d+)/.exec(git("--version")) ?? []).slice(1).map(Number);
 	if (major < 2 || (major === 2 && minor < 40)) throw new Stop("This needs Git 2.40 or later.");
 
@@ -73,8 +78,12 @@ export function prepare({ source = `https://github.com/${UPSTREAM}.git`, keepWor
 	// Kept apart from the copy's own tags.
 	git("fetch", "--quiet", "--no-tags", source, "+refs/tags/v*:refs/flight/v*");
 	const versions = lines(git("for-each-ref", "--format=%(refname:lstrip=2)", "refs/flight/")).map((tag) => tag.slice(1));
-	const latest = versions.filter((one) => only(one, current)).reduce((best, one) => (isNewer(one, best) ? one : best), current);
+	const newestOf = (list) => list.reduce((best, one) => (isNewer(one, best) ? one : best), current);
+	const latest = to || newestOf(versions.filter((one) => only(one, current)));
 	if (latest === current) return null;
+	const isBack = isNewer(current, latest);
+	if (isBack && tooOld(latest)) throw new Stop(tooOld(latest));
+	if (to && !versions.includes(to)) throw new Stop(`Version ${to} was never released on its own. Choose the one before or after it.`);
 	if (!versions.includes(current)) {
 		throw new Stop(
 			`package.json says this copy is version ${current}, which was never released. Set "version" to the release it was made from, commit that, and run this again.`,
@@ -97,30 +106,54 @@ export function prepare({ source = `https://github.com/${UPSTREAM}.git`, keepWor
 		if (workflows.length > 0) tree = withFolderFrom("HEAD", tree, WORKFLOWS);
 	}
 
+	const stay = to !== "" && isNewer(newestOf(versions), to);
+	if (to) {
+		tree = withSettings(tree, { automatic: settings().automatic === true, stay });
+		conflicts = conflicts.filter((file) => file !== SETTINGS);
+	}
+
 	const branch = `flight-update-v${latest}`;
-	const commit = git("commit-tree", tree, "-p", "HEAD", "-m", `Update EmDash Flight Server from ${current} to ${latest}`);
-	return { current, latest, branch, commit, tree, conflicts, workflows, notes: notesBetween(git("show", `${next}:CHANGELOG.md`), current, latest) };
+	const commit = git("commit-tree", tree, "-p", "HEAD", "-m", titleOf(latest, isBack));
+	const notes = isBack
+		? notesBetween(git("show", `${base}:CHANGELOG.md`), latest, current)
+		: notesBetween(git("show", `${next}:CHANGELOG.md`), current, latest);
+	return { current, latest, isBack, stay, branch, commit, tree, conflicts, workflows, notes };
 }
 
-/** A tree with one folder as another commit has it. A commit without the folder takes it away. */
-function withFolderFrom(commit, tree, folder) {
+const titleOf = (version, isBack = false) => `${isBack ? "Go back to" : "Update"} EmDash Flight Server ${isBack ? "" : "to "}${version}`;
+
+/** Change a tree with an index of its own, so that the copy's files and index stay as they are. */
+function changed(tree, change) {
 	const index = { ...process.env, GIT_INDEX_FILE: `${git("rev-parse", "--absolute-git-dir")}/flight-update-index` };
 	const run = (args, input) => execFileSync("git", args, { encoding: "utf8", env: index, input }).trim();
 	run(["read-tree", tree]);
-	const now = run(["ls-files", "--", folder]);
-	if (now) run(["update-index", "--force-remove", "--stdin"], `${now}\n`);
-	const theirs = git("ls-tree", "-r", commit, "--", folder);
-	if (theirs) run(["update-index", "--index-info"], `${theirs}\n`);
+	change(run);
 	return run(["write-tree"]);
 }
 
-const list = (files) => files.map((file) => `- \`${file}\``).join("\n");
+/** A tree with one folder as another commit has it. A commit without the folder takes it away. */
+const withFolderFrom = (commit, tree, folder) =>
+	changed(tree, (run) => {
+		const now = run(["ls-files", "--", folder]);
+		if (now) run(["update-index", "--force-remove", "--stdin"], `${now}\n`);
+		const theirs = git("ls-tree", "-r", commit, "--", folder);
+		if (theirs) run(["update-index", "--index-info"], `${theirs}\n`);
+	});
+
+/** A tree with one file saying something else. */
+const withFile = (tree, path, text) =>
+	changed(tree, (run) => {
+		const blob = run(["hash-object", "-w", "--stdin"], text);
+		run(["update-index", "--add", "--cacheinfo", `100644,${blob},${path}`]);
+	});
+
+export const list = (files) => files.map((file) => `- \`${file}\``).join("\n");
 
 /** Why a version waits for the operator, also where updates install by themselves. Empty when it doesn't. */
 export function waitsFor({ current, latest, conflicts, notes }) {
 	if (conflicts.length > 0) return "You and the new version changed the same lines.";
 	if (current.split(".")[0] !== latest.split(".")[0]) return "It is a big step, so read what changed first.";
-	return BY_HAND.test(notes) ? "It has something to do by hand." : "";
+	return marked(notesIn(notes), "By hand").length > 0 ? "It has something to do by hand." : "";
 }
 
 /** What the pull request says. */
@@ -146,10 +179,8 @@ export function describe(update, automatic = false) {
 		.join("\n\n");
 }
 
-const titleOf = (version) => `Update EmDash Flight Server to ${version}`;
-
 /** GitHub's API for one repository. */
-function github({ repository, token, api = "https://api.github.com" }) {
+export function github({ repository, token, api = "https://api.github.com" }) {
 	const call = async (method, path, body) => {
 		const response = await fetch(`${api}/repos/${repository}${path}`, {
 			method,
@@ -240,7 +271,7 @@ export async function install(update, { isOpen, issue }, { repository, token, on
 }
 
 /** Every release of the template, as GitHub lists them. */
-async function releasesOf({ token, api = "https://api.github.com" }) {
+export async function releasesOf({ token, api = "https://api.github.com" }) {
 	const response = await fetch(`${api}/repos/${UPSTREAM}/releases?per_page=100`, {
 		headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "emdash-flight-server-update" },
 	});
@@ -251,7 +282,12 @@ async function releasesOf({ token, api = "https://api.github.com" }) {
 async function main() {
 	const proposing = process.argv.includes("--propose");
 	const [source, token, api] = [process.env.FLIGHT_SOURCE, process.env.GITHUB_TOKEN, process.env.GITHUB_API_URL];
-	const automatic = proposing && isAutomatic();
+	const to = process.argv
+		.slice(2)
+		.find((one) => /^v?\d/.test(one))
+		?.replace(/^v/, "");
+	if (!to && mode() === "stay") return say("This copy stays on its version: updates.json says so. Name a version to have it anyway.");
+	const automatic = proposing && mode() === "automatic";
 	let update;
 	if (automatic) {
 		const old = ripe(await releasesOf({ token, api }), Date.now());
@@ -260,8 +296,8 @@ async function main() {
 			prepare({ source, keepWorkflows: true, only: (one, current) => old.includes(one) && sameMajor(one, current) }) ??
 			prepare({ source, keepWorkflows: true, only: (one) => old.includes(one) });
 		if (!update) return say(`Nothing to install: this copy has the newest version, or the newest isn't ${AGE} days old yet.`);
-	} else update = prepare({ source, keepWorkflows: proposing });
-	if (!update) return say("This copy has the newest version.");
+	} else update = prepare({ source, keepWorkflows: proposing, to });
+	if (!update) return say(to ? `This copy is at ${to}.` : "This copy has the newest version.");
 	if (proposing) {
 		const options = {
 			automatic,
@@ -289,7 +325,7 @@ async function main() {
 	);
 }
 
-function say(text) {
+export function say(text) {
 	console.log(text);
 	if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${text}\n`);
 }

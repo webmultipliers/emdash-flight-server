@@ -102,9 +102,10 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/plugin.ts`        | What happens when something on a screen is pressed or saved                                     |
 | `src/flight/tools.ts`         | The tools Claude and other MCP clients call, over the same functions as the screens             |
 | `src/flight/library.ts`       | The media library's pictures that ads can use, and which ads use one                             |
-| `src/flight/updates.ts`       | Which version this is, and the daily look for a newer one                                       |
+| `src/flight/updates.ts`       | Which version this is, the daily look for a newer one, how far back a server can go (`BACK_TO`), and what the Version screen can ask for |
 | `scripts/update.mjs`          | Merges a newer version into a copy, as a branch or a pull request, or by itself (`docs/updating.md`) |
-| `updates.json`                | Whether a copy installs updates by itself. Off here, and always                                 |
+| `scripts/version.mjs`         | Does what the Version screen asks for, from an issue in the copy's repository: a version, newer or older, or what happens with new ones |
+| `updates.json`                | Whether a copy installs updates by itself (`automatic`) or stays on its version (`stay`). Both off here, and always |
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, sent without its comments and spaces      |
 | `scripts/smaller.mjs`         | Takes those out when the server is built. The tests run what it makes                           |
 | `scripts/menu.mjs`            | Puts Flight's pages first in the admin's menu, by changing EmDash's code as the server is built |
@@ -130,9 +131,12 @@ By subject. Read the ones for what you change.
 - It is an ad server for any website. Nothing here may assume a CMS, a theme or one customer's site, and no migration adds a record: FreeWP is one site among others, set up in the admin.
 - This repository is a template, and at least one live server deploys from it. No account's ID, address or secret goes in it. The databases, bucket and session store have no names in `cloudflare.config.ts`, so that two installations in one account never share data; a deploy keeps what the Worker is already bound to. Never rename those bindings: a deploy would start empty.
 - Copies of this template update from its releases. A pull request that changes what a server does raises `version` in `package.json` and adds a `## x.y.z` section to `CHANGELOG.md`, in words for someone who runs one, with anything to do by hand. Merged, it is released as a tag (`release.yml`). A tag is never moved or deleted: every copy at that version merges from it. In a copy, leave `version` alone.
-- Some servers install releases by themselves, three days after they come out (`install()` in `scripts/update.mjs`). A step that every operator has to do by hand starts its line in `CHANGELOG.md` with `- **By hand:**`, and such a release waits for them. To withdraw a bad release, mark it as a pre-release on GitHub, and release a fix.
-- The Update workflow runs `scripts/update.mjs` without installing anything, so what it imports from `src/` can't import a package.
-- An update can't change a copy's workflows, so `update.yml` only starts the script. A copy's own changes merge line by line: don't move or reformat files without a reason.
+- Some servers install releases by themselves, three days after they come out (`install()` in `scripts/update.mjs`). Each version in the changelog is released on its own, or the Version screen offers one that doesn't exist. A step that every operator has to do by hand starts its line in `CHANGELOG.md` with `- **By hand:**`, and such a release waits for them. To withdraw a bad release, mark it as a pre-release on GitHub, and release a fix.
+- Servers go back too, to any version from `BACK_TO` (`updates.ts`) on. Stored data only grows, so an older version runs with it, but it must also make sense of it: raise `BACK_TO` to the version being released when an older one would show or count something wrong. A test fails when EmDash brings changes to its own database, because an older EmDash has to start with those as well.
+- Two more lines in `CHANGELOG.md` are read by the Version screen. `- **Security:**` starts a fix that someone on an older version should know they lack. `- **Going back:**` starts what someone loses who goes back to before this version. Say them as they read there: "HTML ads don't show in an older version."
+- The Version screen's buttons only open an issue with a title (`titleFor()`), and `scripts/version.mjs` takes exact titles, from people who can change the repository. Copies keep the script of the version they run, so a title never changes. The server never gets a key to GitHub.
+- The Update and Version workflows run their scripts without installing anything, so what they import from `src/` can't import a package.
+- An update can't change a copy's workflows, so `update.yml` and `version.yml` only start their scripts. A copy's own changes merge line by line: don't move or reformat files without a reason.
 - `tests/fixtures/explain.json` holds cases for the deciding rules. They were first written for FreeWP's WordPress plugin.
 
 ### Setup and deploys

@@ -39,7 +39,7 @@ import {
 	type Flight,
 } from "./store.ts";
 import { dayIn, span, written } from "./time.ts";
-import { AUTOMATIC, newerVersion, UPSTREAM, VERSION } from "./updates.ts";
+import { MODE, newerVersion, UPSTREAM, VERSION } from "./updates.ts";
 
 /** One of the documents a server comes with (docs/), as HTML. */
 export interface Doc {
@@ -498,10 +498,12 @@ async function running({ all, db, person, emails }: Now): Promise<string> {
 		<h2 id="connections">Other tools</h2><p>${connections === 0 ? "Nothing is connected." : `${count(connections, "connection is", "connections are").replace(/^./, (first) => first.toUpperCase())} set up.`} A CRM can be told about requests and orders, and a spreadsheet can read results. ${to("connections", "Connections")}, <a href="/guide/docs/connections">how they work</a></p>
 		<p>Claude can run this server with you: book, pause, report. ${to("claude", "Connect Claude")}, <a href="/guide/docs/claude">what it can do</a></p>
 		<h2 id="updates">Updates</h2><p>It runs version ${VERSION}. ${newer ? `<strong>Version ${esc(newer)} is available.</strong> <a href="https://github.com/${UPSTREAM}/releases/tag/v${esc(newer)}">What changed</a>.` : "It knows of no newer one."} ${
-			AUTOMATIC
-				? "New versions install by themselves within a few days, unless one needs something from you."
-				: "A new version comes to your GitHub repository as a pull request, and nothing changes until you merge it."
-		} <a href="/guide/docs/updating">How updates work</a></p>
+			{
+				automatic: "New versions install by themselves within a few days, unless one needs something from you.",
+				offer: "A new version comes to your GitHub repository as a pull request, and nothing changes until you merge it.",
+				stay: "It stays on this version until you choose another.",
+			}[MODE]
+		} ${to("version", "Update, go back or stay")}, <a href="/guide/docs/updating">How updates work</a></p>
 		<h2 id="backup">Backup</h2><p>Everything can be downloaded as one file, and an empty server made from it. ${to("backup", "Backup")}, <a href="/guide/docs/backup">how to restore one</a></p>
 		<h2 id="cost">What it costs</h2><p>It runs in your own Cloudflare account, and Cloudflare bills you by use. <a href="/guide/docs/costs">What that comes to</a></p>`;
 }

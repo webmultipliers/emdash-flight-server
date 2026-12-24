@@ -2,6 +2,18 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.32.0
+
+- **You choose the version your server runs.** A new screen, **Version** under **Server**, shows what it runs, what is newer and what that changes, with buttons to update, to go back and to stay where you are. Nobody has to touch Cloudflare or revert anything in GitHub any more.
+- **A button opens an issue in your GitHub repository, already filled in. Create it to confirm.** The change is merged with your own changes and tested, and only installs if the tests pass. The issue says how it went. This server still holds no key to your code.
+- **Going back changes the software, never your records.** Orders and counts stay as they are. The server then stays on that version, also if updates install by themselves, until you choose another.
+- The screen says before you go back when an older version has a security problem, or lacks something you may use.
+- You can go back to 0.32.0 and later this way. An older version has no such screen, so for one of those [the way by hand](docs/updating.md#by-hand) is as it was.
+- Installing by itself is chosen on the same screen. What was under **Updates** on the Backup screen is there now.
+- `pnpm run update 0.33.0` makes a branch with one version, on your own computer.
+- To get the buttons on a server made before this version, copy one file into your repository. GitHub doesn't let an update add it. The Version screen has the two links for it.
+- Claude's tools are as they were, so Agent access stays on.
+
 ## 0.31.2
 
 - **The documentation is easier to find your way in.** The README is short now, and each job has a page of its own: the admin and who can do what, selling to sponsors, emails, Claude, and costs and limits. The guide at your server's own address has them too.

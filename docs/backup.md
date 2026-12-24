@@ -33,4 +33,4 @@ A new server takes a file of up to 50 MB, because Cloudflare gives it little mem
 
 ## Going back a few hours
 
-For a mistake on a server that still runs, a backup isn't the way. Cloudflare keeps every change to your databases for 30 days on the Workers Paid plan and 7 days on the free plan: see [Going back](updating.md#going-back). It doesn't keep pictures you deleted, or a server you deleted. For those you need a file.
+For a mistake on a server that still runs, a backup isn't the way. Cloudflare keeps every change to your databases for 30 days on the Workers Paid plan and 7 days on the free plan: see [The data](updating.md#the-data). It doesn't keep pictures you deleted, or a server you deleted. For those you need a file.

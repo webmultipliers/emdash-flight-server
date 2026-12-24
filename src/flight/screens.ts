@@ -38,9 +38,10 @@ import { requests } from "./screens/requests.ts";
 import { go } from "./screens/shared.ts";
 import { type Staff, staff } from "./screens/staff.ts";
 import { testing } from "./screens/test.ts";
+import { version } from "./screens/version.ts";
 import type { View } from "./places.ts";
 import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing } from "./store.ts";
-import type { Ran } from "./updates.ts";
+import type { Notes, Ran } from "./updates.ts";
 import { dayIn } from "./time.ts";
 
 export { adminPages, PAGES, type View } from "./places.ts";
@@ -75,9 +76,9 @@ export interface Details {
 	preview?: string;
 	/** On a placement's screen: the link to choose its spot, and what was chosen. */
 	pick?: (Pick & { token: string }) | null;
-	/** The version there is, on the Overview, when it is newer than this one. */
-	newer?: string;
-	/** On the Overview and the Backup screen: the versions this server ran, newest first. */
+	/** On the Overview and the Version screen: what the versions newer than this one change, the newest first. */
+	news?: Notes[];
+	/** On the Overview and the Version screen: the versions this server ran, newest first. */
 	ran?: Ran[];
 	/** On an order's screen: its private links. */
 	links?: Links;
@@ -108,12 +109,13 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
 	if (view === "overview") {
 		const [heading, ...rest] = overview(all, stood, today, now, server, details.guide ?? { asked: 0, filled: 0 }, given, details.lately, details.emails);
-		return [heading, ...(details.newer ? update(details.newer) : updated(details.ran ?? [], now)), ...rest];
+		return [heading, ...(details.news?.length ? update(details.news) : updated(details.ran ?? [], now)), ...rest];
 	}
 	if (view === "availability") return availability(all, now);
 	if (view === "deals") return dealing(all, today);
 	if (view === "test") return testing(all, stood, details.tested);
-	if (view === "backup") return backups(all, server, details.ran, details.imports);
+	if (view === "backup") return backups(all, server, details.imports);
+	if (view === "version") return version({ news: details.news, ran: details.ran });
 	if (view === "claude") return connecting(server);
 	if (view === "connections") return connections(all, details.connections ?? [], details.stripe ?? null, server);
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);

@@ -390,7 +390,8 @@ test("every list, form and record can be drawn", async () => {
 			view === "test" ||
 			view === "claude" ||
 			view === "connections" ||
-			view === "staff";
+			view === "staff" ||
+			view === "version";
 		const records = only ? [] : all[view].map((one) => one.id);
 		for (const id of [undefined, "new" as const, ...records]) {
 			const blocks = screen({ view, id }, all, { changes: [], days: [], images: [], report: shown, tested }, "https://flight.example", NOW);

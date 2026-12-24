@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import cloudflare from "@astrojs/cloudflare";
@@ -11,7 +12,7 @@ import emdash from "emdash/astro";
 import { flightFirst } from "./scripts/menu.mjs";
 import { smallerScripts } from "./scripts/smaller.mjs";
 import { adminPages } from "./src/flight/screens.ts";
-import { VERSION } from "./src/flight/updates.ts";
+import { notesIn, tooOld, VERSION } from "./src/flight/updates.ts";
 
 // The address emails come from, when Cloudflare sends them (docs/emails.md). cloudflare.config.ts reads it too.
 const from = process.env.EMAIL_FROM;
@@ -27,6 +28,11 @@ const repository = (() => {
 		return "";
 	}
 })();
+
+const here = (path) => new URL(path, import.meta.url);
+// What the Version screen says and offers: what each version changed that the server can go back past, and its buttons, once their workflow is there.
+const notes = notesIn(readFileSync(here("CHANGELOG.md"), "utf8")).filter((one) => !tooOld(one.version));
+const asks = existsSync(here(".github/workflows/version.yml"));
 
 export default defineConfig({
 	output: "server",
@@ -59,6 +65,9 @@ export default defineConfig({
 			],
 		}),
 	],
-	vite: { plugins: [smallerScripts, flightFirst], define: { __FLIGHT_REPOSITORY__: JSON.stringify(repository) } },
+	vite: {
+		plugins: [smallerScripts, flightFirst],
+		define: { __FLIGHT_REPOSITORY__: JSON.stringify(repository), __FLIGHT_ASKS__: JSON.stringify(asks), __FLIGHT_NOTES__: JSON.stringify(notes) },
+	},
 	devToolbar: { enabled: false },
 });

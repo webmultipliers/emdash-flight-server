@@ -41,6 +41,8 @@ export const KEPT: Record<string, string[]> = {
 	sponsor_requests: ["id"],
 	waitlist: ["id"],
 	proposals: ["id"],
+	agreement_asks: ["order_id"],
+	agreements: ["id"],
 	codes: ["id"],
 	packages: ["id"],
 	issues: ["id"],
@@ -270,7 +272,9 @@ export async function restore(
 					.prepare("INSERT INTO sqlite_sequence (name, seq) SELECT ?1, ?2 WHERE NOT EXISTS (SELECT 1 FROM sqlite_sequence WHERE name = ?1)")
 					.bind(table, highest),
 			]),
-		...["order_links", "bookings", "ad_answers"].map((table) => db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`)),
+		...["order_links", "bookings", "ad_answers", "agreement_asks", "agreements"].map((table) =>
+			db.prepare(`DELETE FROM ${table} WHERE order_id NOT IN (SELECT id FROM orders)`),
+		),
 		db.prepare("DELETE FROM proposals WHERE order_id <> 0 AND order_id NOT IN (SELECT id FROM orders)"),
 		db.prepare("UPDATE sponsor_requests SET order_id = NULL WHERE order_id NOT IN (SELECT id FROM orders)"),
 		// One from before 0.21.0 has no tracked links yet.

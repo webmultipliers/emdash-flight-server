@@ -9,6 +9,7 @@
  * that was saved starts again from the record.
  */
 
+import type { Papers } from "./agreements.ts";
 import type { Block } from "@emdash-cms/blocks/server";
 
 import type { Answer } from "./approvals.ts";
@@ -89,6 +90,8 @@ export interface Details {
 	links?: Links;
 	/** On a package's and an order's screen: the proposals made from it. On the Deals screen, all of them, without their links. */
 	proposals?: Proposal[];
+	/** On an order's screen: its insertion orders, and whom the last ones on its site named. */
+	papers?: Papers & { last: { publisher: string; sponsor: string } };
 	/** On an order's screen: what was recorded as paid. */
 	payments?: Payment[];
 	/** On an order's screen: the pages its sponsor opened to pay. */

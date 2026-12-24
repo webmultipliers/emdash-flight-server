@@ -125,12 +125,12 @@ export function pageNames(all: Records): Map<string, string> {
 	return names;
 }
 
-/** Where a flight shows within its placement, in a few words. */
-export function where(flight: Flight, all: Records): string {
+/** Where a flight shows within its placement, in a few words, or with every page and country named. */
+export function where(flight: Flight, all: Records, every = false): string {
 	const names = pageNames(all);
 	const said = (stored: string) => {
 		const keys = parts(stored);
-		return keys.length > 3 ? `${keys.length} pages` : keys.map((key) => names.get(key) ?? key).join(", ");
+		return keys.length > 3 && !every ? `${keys.length} pages` : keys.map((key) => names.get(key) ?? key).join(", ");
 	};
 	const pages = flight.pages === "" ? "Every page" : said(flight.pages);
 	const except = flight.except_pages === "" ? "" : ` except ${said(flight.except_pages)}`;
@@ -141,7 +141,7 @@ export function where(flight: Flight, all: Records): string {
 					.map((one) => DEVICES[one].toLowerCase())
 					.join(" and ")} only`;
 	const lands = parts(flight.countries).map(countryName);
-	const countries = lands.length === 0 ? "" : `, in ${lands.length > 3 ? `${lands.length} countries` : lands.join(" and ")} only`;
+	const countries = lands.length === 0 ? "" : `, in ${lands.length > 3 && !every ? `${lands.length} countries` : lands.join(" and ")} only`;
 	const times = timesOf(flight);
 	return pages + except + devices + countries + (times && `, ${times}`);
 }

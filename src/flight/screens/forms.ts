@@ -580,7 +580,11 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				picture("logo", "Logo on the pages sponsors see, from the media library (optional)", "No logo"),
 				input("color", "Color of the buttons on those pages (optional)", { placeholder: "#0a7d4b" }),
 				input("pitch", "What that page says first, such as who reads the site and how to pay (optional)", { multiline: true }),
-				input("terms", "Terms a sponsor accepts with a request (optional). Each request keeps the words it was sent with", { multiline: true }),
+				input(
+					"terms",
+					"Terms a sponsor accepts with a request or an insertion order (optional), such as how to pay and cancel. Each keeps the words it was accepted with",
+					{ multiline: true },
+				),
 			];
 		}
 	}

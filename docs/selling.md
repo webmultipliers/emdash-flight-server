@@ -104,6 +104,23 @@ A proposal books nothing. One from a package holds no days, and the screen tells
 
 Whoever has the link can read the price. **Replace its link** or **Turn its link off** stops the one you sent. **Sales**, **Deals** lists the proposals you made, without their links. People who can only read don't see the links at all. One is deleted a year after it ended.
 
+## Have a sponsor accept an insertion order
+
+An insertion order is one booking on one page, for a finance department: both businesses, the places, the share, the days, the price, when to pay and your terms.
+
+1. Write how to pay and how to cancel in the terms under **Inventory**, **Sites**, if you haven't. Everyone who accepts a document accepts those.
+2. Open the order. It needs a price, or to be complimentary, and a flight or a mention.
+3. Under **Insertion order**, open **Ask the sponsor to accept one**. Write both businesses as the document should name them, such as name, address and tax number. The next order starts with what you wrote here.
+4. Press **Ask for their acceptance**, and send the sponsor the **order link**.
+
+The sponsor reads it on their booking page and types their name. You get an email, and **the exact words are kept** with the name and the time. They can print it, and you can open it on the order's screen.
+
+**If you change the order's days, places, share or price**, or when it is paid, the page asks the sponsor to accept a new one. It has the next number, such as 12-2, and the old one stays as it was. Send them the link again, because nobody is emailed by itself. Another ad, a new name for a placement or a pause asks for nothing.
+
+A missing acceptance stops nothing: the ad runs when you authorize the order. It is a record of what was agreed, not a certified signature, and nobody checks who types the name. If you need more than that, ask someone who knows the law where you are.
+
+Each accepted document has a **fingerprint**, the SHA-256 of its exact words. The page links to those words, so anyone can work it out again and see that no letter changed.
+
 ## What happens to a request
 
 1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, up to 2 MB, for an image ad or a banner. They can't ask for days when the package's share of voice is already sold.

@@ -41,6 +41,8 @@ const TAKES: Record<string, Job> = {
 		answer: "sell",
 		offered: "sell",
 		unlist: "sell",
+		agree: "sell",
+		"agree-stop": "sell",
 		propose: "sell",
 		"proposal-new": "sell",
 		"proposal-off": "sell",
@@ -97,6 +99,10 @@ function read(action: string, value?: unknown): Asked {
 		case "payment":
 		case "renew":
 			return { verb, table: "orders", id: id(which) };
+		case "agree":
+			return { verb, table: "orders", id: id(which) };
+		case "agree-stop":
+			return { verb, table: "orders", id: id(value) };
 		// A proposal says what a package is, so whoever sells can write one without changing packages.
 		case "propose":
 			return { verb, table: table === "packages" ? "packages" : "orders", id: id(which), uses: true };

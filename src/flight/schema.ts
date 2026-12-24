@@ -623,6 +623,28 @@ export const MIGRATIONS: string[][] = [
 		"CREATE INDEX IF NOT EXISTS proposals_package ON proposals (package_id) WHERE package_id <> 0",
 		"CREATE INDEX IF NOT EXISTS proposals_order ON proposals (order_id) WHERE order_id <> 0",
 	],
+	// Insertion orders: whom an order's document names while its sponsor is asked to accept it, and those that were accepted, word for word.
+	[
+		`CREATE TABLE IF NOT EXISTS agreement_asks (
+			order_id INTEGER PRIMARY KEY,
+			site_id INTEGER NOT NULL,
+			publisher TEXT NOT NULL,
+			sponsor TEXT NOT NULL,
+			at INTEGER NOT NULL
+		)`,
+		"CREATE INDEX IF NOT EXISTS agreement_asks_site ON agreement_asks (site_id, at)",
+		`CREATE TABLE IF NOT EXISTS agreements (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			order_id INTEGER NOT NULL,
+			words TEXT NOT NULL,
+			hash TEXT NOT NULL,
+			deal TEXT NOT NULL,
+			name TEXT NOT NULL,
+			at INTEGER NOT NULL,
+			cleared INTEGER NOT NULL DEFAULT 0
+		)`,
+		"CREATE INDEX IF NOT EXISTS agreements_order ON agreements (order_id)",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

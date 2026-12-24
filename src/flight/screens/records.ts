@@ -46,6 +46,7 @@ import {
 	type Sponsor,
 	type Table,
 } from "../store.ts";
+import { agreeing } from "./agreements.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
@@ -1043,6 +1044,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					: []),
 				...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
+				...(details.papers ? agreeing(order, details.papers, all, given, day) : []),
 				...(details.proposals ? proposing("orders", id, details.proposals, all, given, server, day) : []),
 				...paying(order, details, all, given, day),
 				...renewing(order, all, given, day),
@@ -1333,7 +1335,7 @@ export function record(
 								value: id,
 								confirm: {
 									title: "Remove their personal details?",
-									text: "Their contacts, your notes, the proposals to them, the emails they were sent, and the email and message in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
+									text: "Their contacts, your notes, the proposals to them, the emails they were sent, the names on insertion orders, and the email and message in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
 									confirm: "Remove",
 									deny: "Cancel",
 									style: "danger",

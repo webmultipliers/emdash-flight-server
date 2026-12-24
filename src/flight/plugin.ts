@@ -30,6 +30,7 @@ import { attemptsOf, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
+import { askFor, lastParties, papersOf, stopAsking } from "./agreements.ts";
 import { isSource, propose, proposalsFrom, proposalsOn, setProposal } from "./proposals.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
@@ -61,6 +62,7 @@ import {
 	isArchivable,
 	setArchived,
 	viewsOf,
+	siteOf,
 } from "./store.ts";
 import { addDays, dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
@@ -220,6 +222,19 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			if (!isSource(table)) throw new Problem("A proposal is made from a package or an order.");
 			return { place: { view: table, id: Number(which) }, done: await propose(db, table, Number(which), interaction.values, actor, now) };
 		}
+		if (verb === "agree") {
+			const id = Number(which);
+			const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] } });
+			await askFor(
+				db,
+				all.orders.find((one) => one.id === id),
+				all,
+				interaction.values,
+				actor,
+				now,
+			);
+			return { place: { view: "orders", id }, done: "Their page asks for it now. Send them the order link." };
+		}
 		if (verb === "unlist") {
 			const ids = Array.isArray(interaction.values.waiting) ? interaction.values.waiting.map(Number) : [];
 			return { place: { view: "requests" }, done: `Removed: ${await unlist(db, ids, actor, now)}.` };
@@ -297,6 +312,9 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		case "offered":
 			await offered(db, Number(value), actor, now);
 			return { place: { view: "requests" }, done: "Noted. If the days are still free in 3 days, the next one gets a turn." };
+		case "agree-stop":
+			await stopAsking(db, Number(value), actor, now);
+			return { place: { view: "orders", id: Number(value) }, done: "Nobody is asked any longer. What was accepted stays." };
 		case "proposal-new":
 		case "proposal-off":
 		case "proposal-drop": {
@@ -451,6 +469,7 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
 		const [verb, view, id, on] = interaction.action_id.split(":");
 		if (verb === "payment" || verb === "renew") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "propose") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
 		if (verb === "change") return { view: "creatives", id: Number(on), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
@@ -618,6 +637,11 @@ export function createPlugin() {
 							: view === "deals"
 								? await proposalsOn(db, sites)
 								: undefined;
+					const booked = links && all.orders.find((each) => each.id === one?.id);
+					const papers = booked && {
+						...(await papersOf(db, booked.id)),
+						last: await lastParties(db, siteOf(booked, all)?.id ?? 0, booked.sponsor_id),
+					};
 					const sponsor = one?.view === "sponsors" ? all.sponsors.find((each) => each.id === one.id) : undefined;
 					const asked = sponsor ? (await requestsOf(db, sponsor)).filter((each) => !sites || sites.includes(each.site_id)) : undefined;
 					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
@@ -655,6 +679,7 @@ export function createPlugin() {
 							pick: spot,
 							links,
 							proposals,
+							papers,
 							payments: paid,
 							attempts,
 							stripe,

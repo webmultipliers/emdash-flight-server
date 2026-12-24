@@ -11,7 +11,7 @@ import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
 import { NEW_KEY, ready } from "./schema.ts";
 import { CEILING, COLOR, KEY, type Site } from "./sites.ts";
-import { MOST_EARLY, MOST_LESS, MOST_MORE, readSeasons, writeSeasons } from "./pricing.ts";
+import { MOST_EARLY, MOST_LESS, MOST_MORE, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
@@ -95,6 +95,8 @@ export interface Package {
 	rate: number | null;
 	/** What changes the price: months, such as "December +25%", asking some days ahead, and taking all of it together, in percent. */
 	seasons: string;
+	/** What it goes up by on days with little left, such as "last 25% +20%". */
+	rises: string;
 	early_days: number;
 	early_percent: number;
 	bundle: number;
@@ -616,7 +618,7 @@ export const readCode = (typed: string): string => typed.normalize("NFKC").repla
 const CODE_WORD = /^[A-Z0-9][A-Z0-9-]{2,22}[A-Z0-9]$/;
 
 /** What changes a package's price, and the rate its suggestion starts from. */
-function pricing(values: Values, currency: string): Pick<Package, "rate" | "seasons" | "early_days" | "early_percent" | "bundle"> {
+function pricing(values: Values, currency: string): Pick<Package, "rate" | "seasons" | "rises" | "early_days" | "early_percent" | "bundle"> {
 	const typed = text(values, "rate");
 	const rate = typed === "" ? null : toUnits(typed, currency);
 	if (typed !== "" && rate === null) throw new Problem("Write the rate as a number, such as 10.00.");
@@ -625,10 +627,14 @@ function pricing(values: Values, currency: string): Pick<Package, "rate" | "seas
 		throw new Problem(
 			`Write each month once, with what it adds or takes off, such as December +25%, July -20%. The most is ${MOST_MORE}% more and ${MOST_LESS}% less.`,
 		);
+	const rises = readRises(text(values, "rises"));
+	if (rises === null)
+		throw new Problem(`Write each last part once, from 1 to 99%, with what it adds, such as last 50% +10%, last 25% +20%. The most is ${MOST_MORE}% more.`);
 	const number = (name: string, most: number, what: string) => whole({ [name]: values[name] || 0 }, name, 0, most, what);
 	return {
 		rate,
 		seasons: writeSeasons(seasons),
+		rises: writeRises(rises),
 		early_days: number("early_days", MOST_EARLY, "The days ahead"),
 		early_percent: number("early_percent", MOST_LESS, "What asking early takes off"),
 		bundle: number("bundle", MOST_LESS, "What taking all of it together takes off"),
@@ -1080,6 +1086,7 @@ const LABELS: Record<string, string> = {
 	note: "note",
 	rate: "rate for the suggested price",
 	seasons: "seasons",
+	rises: "what the last free part costs",
 	early_days: "days ahead that are early",
 	early_percent: "percent off for asking early",
 	bundle: "percent off for all of it together",

@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.45.0
+
+- **The last free part of a day can cost more.** In a package, write what days with little left cost, such as `last 50% +10%, last 25% +20%`. It is off until you do.
+- **Sponsors see the price for exactly their days** before they send: a week that is nearly full costs more than one nobody has booked. The step that applied is kept with the request, such as "25% or less still free, 20% more for 3 of 7 days".
+- How much is free comes from your bookings, on the package's own pages. Drafts and days kept for a renewal count as taken. For a package with only newsletter issues, it is the free spots of each issue. The page never says who has the rest.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because packages have a new field.
+- **Going back:** An older version ignores this rule, and quotes every day at the same price.
+
 ## 0.44.0
 
 - **Discount codes.** Under **Sales**, **Discount codes**, make a word such as `SPRING10` that takes a percentage or an amount off, for some packages or all of a site's. It can end on a day and work a set number of times. Give it to a partner instead of making a package for them.

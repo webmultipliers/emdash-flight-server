@@ -66,12 +66,13 @@ The suggestion changes nothing. Type the price you want, and the screen says wha
 A package has one price, and can have rules that change it:
 
 - **Months that cost more or less**, such as `December +25%, July -20%`. They count for the days in that month: a package with 10 of its 30 days in December costs a third of those 25% more. For a package with only newsletter issues, the days of its issues count.
+- **Days with little left**, such as `last 50% +10%, last 25% +20%`: a day with half or less still free costs 10% more, and one with a quarter or less 20% more. Each day counts for the smallest part it fits in. How much is free is what your bookings leave on the package's own pages, in the placement with the least. Drafts count as taken while they hold their days. For a package with only newsletter issues, it is the part of an issue's spots that is free. A package that sells all the views never costs more this way, because its days are free or taken.
 - **Percent off for asking early**, when the first day is as many days ahead as you say.
 - **Percent off for taking all of it together**, for a package with more than one placement, or with a newsletter too. Its price is then what the parts cost one by one.
 
 The page for sponsors says these rules with the package. Once a sponsor chooses a first day, it shows the price for their days with each step, such as "December, 25% more for 10 of 30 days: +$25.00". Nobody can send a request at a price they haven't seen: if it is another one, the form shows it and asks them to send again.
 
-The price and its steps are kept with the request, on the sponsor's private page and in their summary. Changing a package later changes only what new requests are quoted.
+The price and its steps are kept with the request, on the sponsor's private page and in their summary. Changing a package later, or booking more on those days, changes only what new requests are quoted.
 
 ## Give someone a discount code
 

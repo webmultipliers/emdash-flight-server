@@ -472,6 +472,9 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				input("seasons", "Months that cost more or less, in percent (optional). They count for the days in that month", {
 					placeholder: "December +25%, July -20%",
 				}),
+				input("rises", "What days with little left cost more, in percent (optional). “last 25% +20%” is 20% more on days with 25% or less still free", {
+					placeholder: "last 50% +10%, last 25% +20%",
+				}),
 				percent("early_percent", "Percent off for asking early (0 is none)", MOST_LESS),
 				percent("early_days", "How many days ahead is early", MOST_EARLY),
 				percent("bundle", "Percent off for taking all of it together, when it has more than one placement, or a newsletter too (0 is none)", MOST_LESS),

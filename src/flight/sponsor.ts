@@ -34,6 +34,8 @@ import {
 	clean,
 	DAILY,
 	daysOf,
+	leftOf,
+	pagesOf,
 	heldUntil,
 	kindsOf,
 	LEAST,
@@ -46,7 +48,7 @@ import {
 	saySizes,
 	termsMark,
 } from "./requests.ts";
-import { askingPrice, isMoving, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
+import { askingPrice, isMoving, isRising, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
 import { loadOrder } from "./load.ts";
@@ -176,6 +178,8 @@ export interface Shop {
 	open: (one: Package, pages: string[]) => Span[];
 	/** The same in words, or empty when every day can be chosen. */
 	when: (one: Package, pages: string[]) => string;
+	/** How much of each day of a package is still free from a first day on, on some pages, in percent. */
+	left: (one: Package, pages: string[], starts: string) => number[];
 	/** What its placements did lately, for the packages that say so. */
 	did: Map<number, Lately>;
 }
@@ -226,8 +230,9 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 		if (free.length === 0 && one.newsletter_id && one.placements === "") return "no issues with a free spot right now";
 		return sayOpenings(free, today, heldUntil(one, pages, spots, bookings, today, issues));
 	};
+	const left = (one: Package, pages: string[], starts: string) => leftOf(one, pages, starts, spots, bookings, issues, taken.results as Taker[], today);
 	const did = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
-	return { site, spots, sold, newsletters, issues, today, open, when, did, codes: coded.results as Code[] };
+	return { site, spots, sold, newsletters, issues, today, open, when, left, did, codes: coded.results as Code[] };
 }
 
 async function offers(
@@ -250,7 +255,7 @@ async function offers(
 		const typed = readCode(url.searchParams.get("code") ?? "");
 		const tired = typed !== "" && (await guessing());
 		const code = tired ? undefined : codeOf(shop, from, typed);
-		const said = quoted(shop, from, url.searchParams.get("starts") ?? "", code);
+		const said = quoted(shop, from, url.searchParams.get("starts") ?? "", url.searchParams.get("page") ?? "", code);
 		const problem = typed === "" || code ? "" : tired ? TIRED : NO_CODE;
 		return Response.json(said && { quoted: markOf(from, said), lines: sayPrice(said), ...(problem && { problem }) }, {
 			headers: { "Cache-Control": "no-store" },
@@ -284,7 +289,7 @@ async function offers(
 	if (sent.get("fax")) return show(422, answers, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
 	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
 	// Nobody asks for something at a price they haven't seen. What the form says it was is only compared with the real one.
-	const its = quoted(shop, answers.package, answers.starts, code);
+	const its = quoted(shop, answers.package, answers.starts, answers.page, code);
 	const read = sent.get("quoted") ?? "";
 	if (its && read !== markOf(answers.package, its) && (read.startsWith(`${chosen.id} `) || its.total !== askingPrice(chosen).amount))
 		return show(
@@ -309,6 +314,7 @@ async function offers(
 		{ newsletters, open: issues },
 		pastOf(chosen, shop.did, today),
 		code,
+		freeOn(shop, chosen, answers.page, answers.starts),
 	);
 	// Someone else had the last use of the code in the meantime.
 	if (!made && code && !codeOf((await shopOf(db, key, now)) ?? shop, answers.package, answers.code)) return show(422, answers, { code: NO_CODE }, form);
@@ -317,11 +323,18 @@ async function offers(
 }
 
 /** What a package costs from some first day on, or null when it can't be said. */
-function quoted({ sold, issues, today }: Shop, id: string, starts: string, code?: Code): Quote | null {
+function quoted(shop: Shop, id: string, starts: string, picked: string, code?: Code): Quote | null {
+	const { sold, issues, today } = shop;
 	const one = sold.find((each) => String(each.id) === id);
 	if (!one || !isDay(starts) || starts <= today || starts > addDays(today, AHEAD)) return null;
-	return quote(one, daysOf(one, starts, issuesFrom(one, starts, issues)), today, code);
+	// How much is free depends on the page, so it waits for that.
+	if (isRising(one) && one.choose && !parts(one.pages).includes(picked)) return null;
+	const its = daysOf(one, starts, issuesFrom(one, starts, issues));
+	return quote(one, its, today, code, freeOn(shop, one, picked, starts));
 }
+
+/** How much of its days is free, where its price depends on that. */
+const freeOn = ({ left }: Shop, one: Package, picked: string, starts: string): number[] => (isRising(one) ? left(one, pagesOf(one, picked), starts) : []);
 
 /** What is wrong with a code, and never why: that would tell which ones there are. */
 const NO_CODE = "This code doesn’t work.";
@@ -484,7 +497,13 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 				</div>
 				${field("alt", "What the picture shows", "For people who can’t see it. Say any words that are in it")}`;
 	const count = Object.keys(problems).length;
-	const its = quoted(shop, filled.package || only, filled.starts ?? "", problems.code ? undefined : codeOf(shop, filled.package || only, filled.code ?? ""));
+	const its = quoted(
+		shop,
+		filled.package || only,
+		filled.starts ?? "",
+		filled.page ?? "",
+		problems.code ? undefined : codeOf(shop, filled.package || only, filled.code ?? ""),
+	);
 	return `${intro}
 		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? "One answer needs a change. Nothing was sent yet." : `${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
 		<form method="post" action="/${site.key}/sponsor"${pictures ? ' enctype="multipart/form-data"' : ""}>

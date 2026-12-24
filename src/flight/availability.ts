@@ -398,6 +398,27 @@ export function shares(placement: number, all: Records, today: string, span: Spa
 	return found;
 }
 
+/** How much of a spot's own pages is still free on each of some days, in percent, on the page where the least is. Holds count as sold. */
+export function leftOn(spot: Spot, bookings: Held[], days: string[]): number[] {
+	const voiced = bookings.filter((one) => one.placement === spot.placement && voiceOf(one) > 0);
+	const asked = visits(spot, voiced);
+	const known = new Map<string, number>();
+	return days.map((day) => {
+		const there = voiced.filter((one) => one.starts <= day && day <= one.ends);
+		const which = there.map((one) => voiced.indexOf(one)).join();
+		const before = known.get(which);
+		if (before !== undefined) return before;
+		const flights = there.map((one, index) => candidate(one, index));
+		const sold = asked.map((visit) => {
+			const { reasons } = explain(flights, "", visit);
+			return there.reduce((sum, one, index) => sum + (reasons.get(index) === "in" ? voiceOf(one) : 0), 0);
+		});
+		const left = Math.max(0, 100 - Math.max(0, ...sold));
+		known.set(which, left);
+		return left;
+	});
+}
+
 /** Everything a placement has to sell: what is gone today, the first day with something left, and this month and the next. */
 export interface Stock {
 	placement: number;

@@ -24,6 +24,7 @@ import type { Links } from "./links.ts";
 import type { Attempt, PayAccount } from "./pay.ts";
 import type { Pick } from "./pick.ts";
 import type { AdDid, Report } from "./report.ts";
+import type { Reported } from "./reports.ts";
 import { availability } from "./screens/availability.ts";
 import { backups } from "./screens/backup.ts";
 import { connecting } from "./screens/claude.ts";
@@ -93,6 +94,8 @@ export interface Details {
 	stripe?: PayAccount | null;
 	/** Where placements are listed or priced: what each did in the last 30 days. */
 	lately?: Map<number, Lately>;
+	/** On the Overview and a flight's screen: what readers reported lately. */
+	reported?: Reported[];
 	/** On a creative's screen: what its sponsor said about it. */
 	said?: Answer[];
 	/** On a sponsor's screen: what they asked for. */
@@ -113,7 +116,18 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
 	if (view === "overview") {
-		const [heading, ...rest] = overview(all, stood, today, now, server, details.guide ?? { asked: 0, filled: 0 }, given, details.lately, details.emails);
+		const [heading, ...rest] = overview(
+			all,
+			stood,
+			today,
+			now,
+			server,
+			details.guide ?? { asked: 0, filled: 0 },
+			given,
+			details.lately,
+			details.emails,
+			details.reported,
+		);
 		return [heading, ...(details.news?.length ? update(details.news) : updated(details.ran ?? [], now)), ...rest];
 	}
 	if (view === "deals") return dealing(all, today);

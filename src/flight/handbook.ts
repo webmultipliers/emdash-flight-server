@@ -481,6 +481,12 @@ function counting({ all, did }: Now): string {
 		<h2>What was left out</h2><p>${esc(leftOut(all.refused) || "Nothing so far.")}</p>
 		<p>An ad counts at most so many times of a kind in one placement in a day, to stop a flood: ${all.sites.map((one) => `${said(one.ceiling)} on ${esc(one.name)}`).join(", ") || "20,000"}.</p>
 		<h2>Your readers</h2><p>The script sets no cookie and stores nothing on their device. The server keeps totals, and nothing in them is about one person. <a href="/guide/docs/privacy">What it keeps, with words for your privacy policy</a></p>
+		<p>${(() => {
+			const asking = all.sites.filter((one) => one.why).map((one) => esc(one.name));
+			return asking.length > 0
+				? `Readers of ${asking.join(", ")} can press an ad’s label to learn who it is from, and report it with one of four reasons. A report reaches you by email and is on the Overview. Only how often each reason came is kept.`
+				: "Readers can ask why they see an ad, and report it, once you turn on <strong>Readers can ask why they see an ad</strong> on a site’s screen.";
+		})()}</p>
 		${open("reports", "Reports, and a file for each sponsor")}`;
 }
 

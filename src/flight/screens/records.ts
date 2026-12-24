@@ -21,6 +21,7 @@ import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
 import { type Beside, compared, sayShare } from "../past.ts";
 import { parts } from "../pages.ts";
 import { type AdDid, percent, rates } from "../report.ts";
+import { REPORTED_DAYS, sayReported } from "../reports.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
 import {
@@ -1083,6 +1084,15 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					],
 				},
 				...(its ? auditOf(its) : []),
+				...((details.reported ?? []).length > 0
+					? [
+							heading("Reported by readers"),
+							{
+								type: "section",
+								text: `In the last ${REPORTED_DAYS} days, readers pressed its label and said: ${sayReported(details.reported ?? [])}. Each is one showing, and nothing says who it was. Nothing was changed: look at the ad and its link.`,
+							} as Block,
+						]
+					: []),
 				heading("Day by day"),
 				...chart(details.days),
 				...(details.days.length > MOST_DAYS

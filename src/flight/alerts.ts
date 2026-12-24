@@ -35,8 +35,11 @@ const TOGETHER = 20;
 export const ADMINISTRATOR = 50;
 
 /** Add an alert. Put it in the batch of what it is about, right after it: it is added only if that changed something. */
-export function alerting(db: D1Database, { subject, text }: Alert, now: number): D1PreparedStatement {
-	return db.prepare("INSERT INTO alerts (at, next, subject, text) SELECT ?1, ?1, ?2, ?3 WHERE changes() > 0").bind(now, subject, text);
+export function alerting(db: D1Database, { subject, text }: Alert, now: number, only?: { sql: string; values: (string | number)[] }): D1PreparedStatement {
+	// Where it is about something that can happen often, `only` says when it is worth an email, with its values from ?4 on.
+	return db
+		.prepare(`INSERT INTO alerts (at, next, subject, text) SELECT ?1, ?1, ?2, ?3 WHERE changes() > 0${only ? ` AND (${only.sql})` : ""}`)
+		.bind(now, subject, text, ...(only?.values ?? []));
 }
 
 /** Whether any alert is due. One read, so the trigger can ask every minute. */

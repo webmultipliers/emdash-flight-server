@@ -29,6 +29,7 @@ import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { attemptsOf, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, readAsked, report } from "./report.ts";
+import { reported, REPORTED_DAYS } from "./reports.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { adminPages, PAGES, type Place, screen, type View } from "./screens.ts";
@@ -60,7 +61,7 @@ import {
 	setArchived,
 	viewsOf,
 } from "./store.ts";
-import { dayIn } from "./time.ts";
+import { addDays, dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
 import { newsOf, VERSION, versionsRun } from "./updates.ts";
 
@@ -623,6 +624,10 @@ export function createPlugin() {
 							attempts,
 							stripe,
 							lately: did,
+							reported:
+								view === "overview" || one?.view === "flights"
+									? await reported(db, addDays(today, -REPORTED_DAYS), one?.view === "flights" ? { flight: one.id } : { sites })
+									: undefined,
 							clicked,
 							clicks,
 							staff,

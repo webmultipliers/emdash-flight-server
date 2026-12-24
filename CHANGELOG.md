@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.39.0
+
+- **Readers can ask why they see an ad.** Turn on **Readers can ask why they see an ad** on a site's screen, and the label of each ad gets a small "i" and can be pressed. It opens a small box over the ad that says who the message is from, and that it was chosen for the page and nothing about the reader is kept.
+- **And report it.** **Report** offers four reasons: it is misleading, it is offensive, it doesn't work, it doesn't belong here. You get an email for the first report of a flight on a day, and the Overview and the flight's screen say how often each reason came in the last 30 days. A report changes nothing by itself, and there is no box to type in.
+- Nothing is kept about who reported: only how often each ad was reported for each reason on a day. Each showing can be reported once.
+- It is off for every site until you turn it on. Until a reader presses a label, a page loads nothing more, and an ad costs what it did.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because sites have a new field.
+
 ## 0.38.0
 
 - **A website can tell its readers who sponsors it.** Under **Inventory**, **Sites**, turn on **Page that names its sponsors**. The page says who the sponsors are now and who they were, which label their messages carry, and what is counted when a reader sees one. Its address is on the site's screen: link to it from your privacy policy or footer.

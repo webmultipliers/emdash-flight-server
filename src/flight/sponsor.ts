@@ -10,14 +10,31 @@
 
 import { acceptable, accept, type Ask, hashOf, LONGEST as LONGEST_IN, type Papers, papersOf, standsAt, type Words, writeWords } from "./agreements.ts";
 import { type Held, holding, HOLDS, type Sold, type Span } from "./availability.ts";
-import { type Answer, answerable, answersFor, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
+import {
+	type Answer,
+	answerable,
+	answersFor,
+	answersOn,
+	fieldOf,
+	MOST_VERSIONS,
+	NAMES,
+	readChange,
+	saidOf,
+	say as answerAd,
+	sentTogether,
+	shownAd,
+	type Wanted,
+	type Word,
+	wordsOf,
+} from "./approvals.ts";
+import { story, type Talk, talkOn, theyWrote } from "./talk.ts";
 import { holds } from "./ads.ts";
 import { audit, sayDue, sayGot, saySold, tellReasons, VERDICTS } from "./audit.ts";
 import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { balances, type Credit, creditsOf, sayBalance, usable } from "./credits.ts";
 import { codeOf as htmlOf, frameAddress, hasCode, SANDBOX } from "./html.ts";
-import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
+import { FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { invoicesOf } from "./invoices.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
@@ -26,7 +43,8 @@ import { canRenew, FOLLOWED, lapsed, missing, owing, priceIn, renewsUntil, renew
 import { type Page, parts } from "./pages.ts";
 import { sayShare } from "./past.ts";
 import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
-import { ACCEPTED, ASKED_KEY, MOST_PICTURE, type Picture, readPicture, showPicture } from "./pictures.ts";
+import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, readPrivate, readSizes, showPicture } from "./pictures.ts";
+import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
 import { FRAGMENT, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, inView, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
@@ -35,6 +53,7 @@ import {
 	type Answers,
 	ask,
 	clean,
+	cutsOf,
 	DAILY,
 	FORGET,
 	daysOf,
@@ -44,6 +63,7 @@ import {
 	kindsOf,
 	LEAST,
 	LONGEST,
+	MOST_FILES,
 	packageOpenings,
 	packageProblems,
 	readAnswers,
@@ -59,7 +79,7 @@ import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
 import { loadOrder } from "./load.ts";
 import { known } from "./follow.ts";
 import { weakSpots } from "./spots.ts";
-import { isWaiting, lacking, type Need, needsOf, timeLeft } from "./needs.ts";
+import { isOwn as isAsSent, isWaiting, lacking, type Need, needsOf, timeLeft } from "./needs.ts";
 import {
 	type Code,
 	type Creative,
@@ -91,6 +111,8 @@ const MOST_FORM = 20000;
 const LONGEST_NAME = LONGEST_IN.name;
 /** The same with a picture. It is more than a picture may be, so that most who send a large one are told so with their answers still there. */
 const MOST_UPLOAD = 6_000_000;
+/** How many of the last things about an ad are open. Earlier ones are a press away. */
+const RECENT = 4;
 
 export const esc = (value: string | number): string => String(value).replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`);
 
@@ -124,11 +146,13 @@ export async function sponsorPage(
 	pricer = "",
 	/** Whether this sender tried too many codes. Each question counts as a try. */
 	guessing: () => Promise<boolean> = async () => false,
+	/** What cuts one picture into every size (client/cut.js). The router gives it. */
+	cutter = "",
 ): Promise<Response> {
 	try {
 		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
-		return link ? await status(request, db, key, link, now, bucket, send) : await offers(request, db, key, sender, now, bucket, pricer, guessing);
+		return link ? await status(request, db, key, link, now, bucket, send) : await offers(request, db, key, sender, now, bucket, pricer, guessing, cutter);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
@@ -147,31 +171,39 @@ async function ownForm(request: Request): Promise<URLSearchParams | null> {
 
 interface Upload {
 	sent: URLSearchParams;
-	/** The file that came with it, read when it is a picture. */
-	picture: Picture | Uint8Array | null;
+	/** The files that came with it, each read when it is a picture. */
+	pictures: (Picture | Uint8Array)[];
+	/** The picture they were cut from, where the page cut them. */
+	original?: Picture | null;
 }
 
-/** The same for the form that can have a picture. "large" is one that was too long to read. */
+/** The same for the form that can have pictures. "large" is one that was too long to read. */
 async function ownUpload(request: Request): Promise<Upload | "large" | null> {
 	if (!isOwn(request) || !isForm(request, "multipart/form-data")) {
 		const sent = await ownForm(request);
-		return sent && { sent, picture: null };
+		return sent && { sent, pictures: [] };
 	}
 	const body = Number(request.headers.get("Content-Length") ?? 0) > MOST_UPLOAD ? null : await readBody(request, MOST_UPLOAD);
 	if (!body) return "large";
 	const form = await new Response(body, { headers: { "Content-Type": request.headers.get("Content-Type") as string } }).formData().catch(() => null);
 	if (!form) return null;
 	const sent = new URLSearchParams();
-	let [file, size]: [Uint8Array | null, number] = [null, 0];
+	const files: Uint8Array[] = [];
+	let [original, size]: [Uint8Array | null, number] = [null, 0];
 	for (const [name, value] of form as unknown as Iterable<[string, string | File]>) {
 		if (typeof value === "string") {
 			sent.append(name, value);
 			size += value.length;
-		} else if (name === "picture" && value.size > 0) file = new Uint8Array(await value.arrayBuffer());
+		} else if (name === "picture" && value.size > 0 && files.length < MOST_FILES) files.push(new Uint8Array(await value.arrayBuffer()));
+		else if (name === "original" && value.size > 0) original = new Uint8Array(await value.arrayBuffer());
 	}
 	if (size > MOST_FORM) return null;
-	return { sent, picture: file && (readPicture(file) ?? file) };
+	return { sent, pictures: files.map((file) => readPicture(file) ?? file), original: original && small(readPicture(original)) };
 }
+
+/** A picture that isn't too large to keep, or null. */
+const small = (one: Picture | null): Picture | null =>
+	one && one.data.byteLength <= MOST_PICTURE && Math.max(one.width, one.height) <= MOST_SIDE ? one : null;
 
 /** What a site offers sponsors, and what is still free of it. */
 export interface Shop {
@@ -255,6 +287,7 @@ async function offers(
 	bucket: R2Bucket,
 	pricer: string,
 	guessing: () => Promise<boolean>,
+	cutter: string,
 ): Promise<Response> {
 	const shop = await shopOf(db, key, now);
 	if (!shop?.site.enabled || !shop.site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
@@ -276,9 +309,11 @@ async function offers(
 		page(code, `Sponsor ${site.name}`, offerForm(shop, {}, {}, newKey(), "", terms, { wish, problems: wrong, why }), site, {
 			script: codes.length > 0 || sold.some(isMoving) ? pricer : "",
 		});
-	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") =>
-		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms), site, {
-			script: codes.length > 0 || sold.some(isMoving) ? pricer : "",
+	const cuts = sold.some((one) => pictured(one, spots)) ? cutter : "";
+	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "", theirs: Theirs | null = null, mine = "") =>
+		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms, undefined, theirs, mine), site, {
+			script: (codes.length > 0 || sold.some(isMoving) ? pricer : "") + cuts,
+			style: cuts && CUTTER,
 		});
 
 	if (request.method !== "POST" && url.searchParams.has("listed"))
@@ -288,18 +323,23 @@ async function offers(
 			`<h1>You’re on the list</h1><p>If your days come free and it is your turn, ${esc(site.name)} can write to you. Nothing is booked, and you pay nothing.</p><p><a href="/${site.key}/sponsor">Back to what is on offer</a></p>`,
 			site,
 		);
-	if (request.method !== "POST") return show(200, begun(url.searchParams), {}, newKey());
+	if (request.method !== "POST") {
+		const theirs = await theirsBy(db, url.searchParams.get("with") ?? "");
+		return show(200, { ...(theirs && again(theirs, url.searchParams.get("ad"))), ...begun(url.searchParams) }, {}, newKey(), "", theirs);
+	}
 
 	// Where no package takes a picture, none is read.
-	const upload = sold.some((one) => pictured(one, spots)) ? await ownUpload(request) : await ownForm(request).then((sent) => sent && { sent, picture: null });
+	const upload = sold.some((one) => pictured(one, spots))
+		? await ownUpload(request)
+		: await ownForm(request).then((sent): Upload | null => sent && { sent, pictures: [] });
 	if (upload === "large")
 		return say(
 			413,
-			"That picture is too large",
-			`Nothing was sent. Go back and choose one of up to ${MOST_PICTURE / 1_000_000} MB. Your answers are still there.`,
+			"That is too large",
+			`Nothing was sent. Go back and choose a picture of up to ${MOST_PICTURE / 1_000_000} MB. Your answers are still there.`,
 		);
 	if (!upload) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
-	const { sent, picture } = upload;
+	const { sent, pictures, original } = upload;
 	if (sent.has("wanted")) {
 		const { wish, problems, wanted, page: picked } = readWish(sent, sold, open, today);
 		if (!wanted || Object.keys(problems).length > 0) return joining(422, wish, problems);
@@ -308,28 +348,34 @@ async function offers(
 			return joining(429, wish, {}, `The list is full, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 		return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor?listed`, "Cache-Control": "no-store" } });
 	}
-	const { answers, problems } = readAnswers(sent, sold, spots, today, open, terms, picture);
+	// One of their own pictures, chosen again. The page sends the sizes it cut from it. Without its script, it goes as it is.
+	const theirs = await theirsBy(db, sent.get("with") ?? "");
+	const mine = theirs?.pictures.find((one) => String(one.id) === sent.get("mine"));
+	const whole = mine && pictures.length === 0 ? await readPrivate(bucket, mine.img) : null;
+	const { answers, problems, used } = readAnswers(sent, sold, spots, today, open, terms, whole ? [whole] : pictures);
 	const form = sent.get("form") ?? "";
+	const retry = (code: number, problems: Partial<Answers>, form: string, wrong = "") =>
+		show(code, answers, problems, form, wrong, theirs, String(mine?.id ?? ""));
 	answers.code = readCode(sent.get("code") ?? "").slice(0, 40);
 	const tired = answers.code !== "" && (await guessing());
 	const code = answers.code === "" || tired ? undefined : (codeOf(shop, answers.package, answers.code) ?? (await usedBy(db, shop, form, answers.code)));
 	if (answers.code !== "" && !code) problems.code = tired ? TIRED : NO_CODE;
-	if (Object.keys(problems).length > 0) return show(422, answers, problems, /^[a-f0-9]{32}$/.test(form) ? form : newKey());
+	if (Object.keys(problems).length > 0) return retry(422, problems, /^[a-f0-9]{32}$/.test(form) ? form : newKey());
 	// People never see this field, and programs fill in everything.
-	if (sent.get("fax")) return show(422, answers, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
+	if (sent.get("fax")) return retry(422, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
 	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
 	// Nobody asks for something at a price they haven't seen. What the form says it was is only compared with the real one.
 	const its = quoted(shop, answers.package, answers.starts, answers.page, code);
 	const read = sent.get("quoted") ?? "";
 	if (its && read !== markOf(answers.package, its) && (read.startsWith(`${chosen.id} `) || its.total !== askingPrice(chosen).amount))
-		return show(
+		return retry(
 			409,
-			answers,
 			{},
 			form,
 			`On these days it costs ${priceIn(its.total, its.currency)}. Nothing was sent yet. To ask for it at this price, send it again.`,
 		);
-	const file = answers.format !== "text" && picture && !(picture instanceof Uint8Array) ? { bucket, picture } : undefined;
+	const focus = /^\d{1,3} \d{1,3}$/.test(sent.get("focus") ?? "") ? (sent.get("focus") as string) : "";
+	const file = used.length > 0 ? { bucket, pictures: used, original, focus } : undefined;
 	const made = await ask(
 		db,
 		site,
@@ -345,10 +391,11 @@ async function offers(
 		pastOf(chosen, shop.did, today),
 		code,
 		freeOn(shop, chosen, answers.page, answers.starts),
+		theirs?.sponsor.id,
 	);
 	// Someone else had the last use of the code in the meantime.
-	if (!made && code && !codeOf((await shopOf(db, key, now)) ?? shop, answers.package, answers.code)) return show(422, answers, { code: NO_CODE }, form);
-	if (!made) return show(429, answers, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
+	if (!made && code && !codeOf((await shopOf(db, key, now)) ?? shop, answers.package, answers.code)) return retry(422, { code: NO_CODE }, form);
+	if (!made) return retry(429, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
 
@@ -399,11 +446,20 @@ const sayPrice = (one: Quote): string[] => [`On these days: ${priceIn(one.total,
 /** Whether a sponsor can send a picture for a package. */
 const pictured = (one: Package, spots: Placement[]): boolean => kindsOf(one, spots).formats.some((format) => format !== "text");
 
+/** What the form fills in for a sponsor who was here before: their name, and the words of one of their ads. */
+function again({ sponsor, ads }: Theirs, chosen: string | null): Partial<Answers> {
+	const ad = ads.find((one) => String(one.id) === chosen);
+	const { format, title, desc, ctatext, url, alt } = ad ?? {};
+	return { sponsored: ad?.sponsored || sponsor.name, website: sponsor.website, ...(ad && { format, title, desc, ctatext, url, alt }) };
+}
+
 /** What a link to the form fills in already, such as an ad tried on the media kit (kit.ts). It is only typed in: nothing is checked or sent before the button is pressed. */
 function begun(given: URLSearchParams): Partial<Answers> {
 	const its = given.get("package") ?? "";
-	const filled: Partial<Answers> = { package: its, page: given.get(`page-${its}`) ?? "", format: given.get("format") ?? "" };
-	for (const name of ["sponsored", "title", "desc", "ctatext"] as const) filled[name] = clean(given.get(name) ?? "").slice(0, LONGEST[name]);
+	const filled: Partial<Answers> = { package: its, page: given.get(`page-${its}`) ?? "" };
+	if (given.has("format")) filled.format = given.get("format") ?? "";
+	for (const name of ["sponsored", "title", "desc", "ctatext"] as const)
+		if (given.has(name)) filled[name] = clean(given.get(name) ?? "").slice(0, LONGEST[name]);
 	return filled;
 }
 
@@ -502,7 +558,17 @@ function waitingForm({ site, sold, open, today }: Shop, joining?: Joining): stri
 		</form></details>`;
 }
 
-function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong: string, terms: string, joining?: Joining): string {
+function offerForm(
+	shop: Shop,
+	filled: Partial<Answers>,
+	problems: Partial<Answers>,
+	form: string,
+	wrong: string,
+	terms: string,
+	joining?: Joining,
+	theirs: Theirs | null = null,
+	mine = "",
+): string {
 	const { site, spots, sold, today, when, codes } = shop;
 	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
 	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
@@ -535,7 +601,7 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 		const { offer, what, next, takes, free, rules, pays, renews, about, did } = telling(one, shop);
 		const hint = (words: string) => (words ? `<span class="hint">${words}</span>` : "");
 		return `<label class="package">
-				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
+				<input type="radio" name="package" value="${one.id}"${pictures ? ` data-cuts="${esc(JSON.stringify(cutsOf(one, spots)))}"` : ""}${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(asking(one))}</b></span>
 				${[hint(what), hint(offer), hint(next), pictures ? hint(takes) : "", hint(free), hint(rules), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
 			</label>`;
@@ -574,8 +640,9 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 		return `${sellsShare(one) ? box("share", `Share of the views, in percent, for ${one.name}`, `From 1 to ${one.voice}`, String(one.voice), "numeric") : ""}${box("price", `Your price in ${one.currency}, for ${one.name}`, `For all of it together${amount === null ? "" : `, from ${priceIn(amount, currency)} on`}`, "", "decimal")}`;
 	};
 	const uploading = (offered: string[], sizes: string[]) => `<div class="field picture">
+					${mineOf(theirs, mine)}
 					<label for="picture">Picture</label>
-					<p class="hint" id="picture-hint">${[
+					<p class="hint" id="picture-hint"><span data-plain>${[
 						"A PNG, JPEG, GIF or WebP of up to 2 MB.",
 						...(offered.includes("image")
 							? [
@@ -584,12 +651,13 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 							: []),
 						...(sizes.length > 0
 							? [
-									`<span class="for-banner">For a banner, exactly ${esc(saySizes(sizes))}${sizes.length > 1 ? ", as its package says" : ""}, or twice that for sharp screens.</span>`,
+									`<span class="for-banner">For a banner, exactly ${esc(saySizes(sizes))}${sizes.length > 1 ? ", as its package says" : ""}, or twice that for sharp screens.${sizes.length > 1 ? " You can choose several files at once, one for each size." : ""}</span>`,
 								]
 							: []),
-						`Only ${esc(site.name)} sees it until your request is accepted.`,
-					].join(" ")}</p>${problem("picture") || (count > 0 || wrong ? `<p class="problem">Choose your picture again. Browsers don’t keep it.</p>` : "")}
-					<input id="picture" name="picture" type="file" accept="${ACCEPTED}"${marks("picture", "yes")}${some("picture") ? "" : " required"}>
+					].join(
+						" ",
+					)}</span> Only ${esc(site.name)} sees it until your request is accepted.</p>${problem("picture") || (count > 0 || wrong ? `<p class="problem">Choose your picture again. Browsers don’t keep it.</p>` : "")}
+					<input id="picture" name="picture" type="file" accept="${ACCEPTED}"${sizes.length > 0 ? " multiple" : ""}${marks("picture", "yes")}${some("picture") || theirs?.pictures.length ? "" : " required"}>
 				</div>
 				${field("alt", "What the picture shows", "For people who can’t see it. Say any words that are in it")}`;
 	const count = Object.keys(problems).length;
@@ -603,7 +671,7 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 	return `${intro}
 		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? "One answer needs a change. Nothing was sent yet." : `${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
 		<form method="post" action="/${site.key}/sponsor"${pictures ? ' enctype="multipart/form-data"' : ""}>
-			<input type="hidden" name="form" value="${esc(form)}">
+			<input type="hidden" name="form" value="${esc(form)}">${theirs ? `<input type="hidden" name="with" value="${theirs.key}">` : ""}
 			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "") + (one.offers_until ? offering(one) : "")).join("")}</fieldset>
 			${field("starts", "First day", sold.some((one) => one.newsletter_id) ? "In a newsletter, you get the next issues with a free spot from this day on" : "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
 			${codes.length > 0 || filled.code ? field("code", "Discount code (optional)", "", 'type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"') : ""}
@@ -657,6 +725,19 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 		${waitingForm(shop, joining)}`;
 }
 
+/** The pictures a sponsor keeps, to choose one of again. */
+const mineOf = (theirs: Theirs | null, chosen: string): string =>
+	theirs === null || theirs.pictures.length === 0
+		? ""
+		: `<div class="mine" role="radiogroup" aria-label="Your pictures">
+					<label><input type="radio" name="mine" value=""${chosen === "" ? " checked" : ""}> <span>A new one</span></label>${theirs.pictures
+						.map(
+							(one) =>
+								`<label><input type="radio" name="mine" value="${one.id}"${chosen === String(one.id) ? " checked" : ""} data-src="/order/${theirs.key}?own=${one.id}"> <span><img src="/order/${theirs.key}?own=${one.id}" alt="${esc(one.name || `Your picture of ${one.img_width} × ${one.img_height}`)}" loading="lazy"></span></label>`,
+						)
+						.join("")}
+				</div>`;
+
 /** The kinds of ad, in a sponsor's words. */
 export const KINDS: Record<string, string> = {
 	text: "a message and a link",
@@ -687,10 +768,10 @@ async function status(request: Request, db: D1Database, key: string, link: strin
 	const replaced = (links.results as { key: string | null }[]).some((each) => each.key !== link);
 	if (!one || !site || one.site_id !== site.id || replaced)
 		return say(404, "There is no request here", "Check that you have the whole link. It may have been turned off, or the request deleted.");
-	if (url.searchParams.has("picture")) return showPicture(bucket, one.img);
+	if (url.searchParams.has("picture")) return showPicture(bucket, [one, ...readSizes(one.sizes)][Number(url.searchParams.get("picture"))]?.img ?? "");
 	if (url.searchParams.has("summary")) return summaryPage(one, site);
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
-	return bookingPage(request, db, booked, one, site, now, send);
+	return bookingPage(request, db, booked, one, site, now, send, bucket);
 }
 
 /** The page of one of an order's links. The one for results holds no more than that. */
@@ -702,6 +783,8 @@ export async function orderPage(
 	tooMany: () => Promise<boolean>,
 	now: number,
 	send: Send = fetch,
+	/** Where pictures are. The router gives it. */
+	bucket?: R2Bucket,
 ): Promise<Response> {
 	try {
 		const methods = kind === "order" ? ["GET", "HEAD", "POST"] : ["GET", "HEAD"];
@@ -715,7 +798,7 @@ export async function orderPage(
 		]);
 		const url = new URL(request.url);
 		if (kind === "order")
-			return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await bookingPage(request, db, booked, one, undefined, now, send);
+			return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await bookingPage(request, db, booked, one, undefined, now, send, bucket);
 		const { sponsor, where } = names(booked);
 		const stage = stageOf(booked, where, now);
 		const results = await resultsOf(db, booked, now);
@@ -829,8 +912,15 @@ function framedAd(ad: Creative, url: string): string {
 	return `<iframe title="${esc(ad.alt)}" sandbox="${SANDBOX}" referrerpolicy="no-referrer" loading="lazy" width="${width}" height="${height}" src="${esc(frameAddress("", ad.code ?? "", url))}"></iframe>`;
 }
 
-function box(words: (string | undefined)[], url: string, img = "", alt = "", frame = ""): string {
-	return `<div class="ad">${frame || !img ? frame : `<img src="${esc(img)}" alt="${esc(alt)}">`}<p>${words
+function box(words: (string | undefined)[], url: string, imgs: string | string[] = "", alt = "", frame = ""): string {
+	return `<div class="ad">${
+		frame ||
+		[imgs]
+			.flat()
+			.filter(Boolean)
+			.map((img, at) => `<img src="${esc(img)}" alt="${at === 0 ? esc(alt) : ""}">`)
+			.join("")
+	}<p>${words
 		.filter(Boolean)
 		.map((word) => esc(word as string))
 		.join("<br>")}</p><p class="hint">Opens ${esc(url)}</p></div>`;
@@ -839,8 +929,14 @@ function box(words: (string | undefined)[], url: string, img = "", alt = "", fra
 /** A request's own ad, with its picture from its private page until it is booked. */
 function askedAd(one: SponsorRequest, site: Site | undefined): string {
 	const { sponsored, title, desc, ctatext, alt } = served({ ...one, icon: "" });
-	const img = ASKED_KEY.test(one.img) && site ? `/${site.key}/sponsor/${one.key}?picture` : IMAGE_KEY.test(one.img) ? libraryPicture(one.img) : "";
-	return box([sponsored, title, desc, ctatext], one.url, img, alt);
+	const pictures = [one, ...readSizes(one.sizes)].map((cut: Cut, at) =>
+		ASKED_KEY.test(cut.img) && site
+			? `/${site.key}/sponsor/${one.key}?picture${at === 0 ? "" : `=${at}`}`
+			: IMAGE_KEY.test(cut.img)
+				? libraryPicture(cut.img)
+				: "",
+	);
+	return box([sponsored, title, desc, ctatext], one.url, pictures.filter(Boolean), alt);
 }
 
 const libraryPicture = (key: string | undefined): string => (key ? `/v1/image/${key}` : "");
@@ -1124,11 +1220,13 @@ async function startPaying(
 	}
 }
 
-/** A change to an ad that couldn't be kept, to fill its form in again. */
+/** What someone sent about an ad that couldn't be kept, to fill its form in again. */
 interface Unkept {
 	creative: number;
-	values: Partial<Record<Word, string>>;
-	note: string;
+	/** The change they asked for, version by version. */
+	typed?: Wanted[];
+	/** What they wrote under the ad. */
+	words?: string;
 	problems: string[];
 }
 
@@ -1141,10 +1239,16 @@ async function bookingPage(
 	site: Site | undefined,
 	now: number,
 	send: Send,
+	bucket?: R2Bucket,
 ): Promise<Response> {
 	const url = new URL(request.url);
 	const order = booked?.orders[0];
 	if (request.method !== "POST") {
+		const own = url.searchParams.get("own");
+		if (own !== null && order && bucket) {
+			const its = await db.prepare("SELECT img FROM sponsor_pictures WHERE id = ? AND sponsor_id = ?").bind(own, order.sponsor_id).first<{ img: string }>();
+			return showPicture(bucket, its?.img ?? "");
+		}
 		const which = url.searchParams.get("agreement");
 		if (which !== null && booked && order) return agreementPage(db, booked, order, which, url, now);
 		const paid = url.searchParams.get("paid");
@@ -1154,20 +1258,108 @@ async function bookingPage(
 			return new Response(null, { status: 303, headers: { Location: `${url.pathname}#payment`, "Cache-Control": "no-store" } });
 		return standingPage(db, booked, one, site, now, url, undefined, true);
 	}
-	const sent = await ownForm(request);
+	const upload = await ownUpload(request);
+	if (upload === "large") return say(413, "That picture is too large", `Nothing was kept. Go back and choose one of up to ${MOST_PICTURE / 1_000_000} MB.`);
+	const sent = upload?.sent;
+	if (order && bucket && (sent?.get("do") === "keep" || sent?.get("do") === "drop")) return shelving(db, bucket, order, upload as Upload, url, now);
 	if (sent?.get("do") === "accept" && booked && order) return accepting(db, booked, order, sent, url, now);
 	if (sent?.get("do") === "pay" && booked && order) return startPaying(db, booked, sent, site, url, now, send);
 	const ad = booked?.creatives.find((each) => String(each.id) === sent?.get("ad"));
 	if (!sent || !order || !ad || !answerable(order)) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+	const back = new Response(null, { status: 303, headers: { Location: `${url.pathname}#ad-${ad.id}`, "Cache-Control": "no-store" } });
+	const enough = () => say(429, "Too many answers today", "Your earlier ones were kept. Try again tomorrow.");
+	if (sent.get("do") === "write") {
+		const words = sent.get("words") ?? "";
+		try {
+			return (await theyWrote(db, order, ad, words, url.origin, now)) ? back : enough();
+		} catch (error) {
+			if (!(error instanceof Problem)) throw error;
+			return standingPage(db, booked, one, site, now, url, { creative: ad.id, words, problems: [error.message] });
+		}
+	}
 	if (sent.get("mark") !== (await termsMark(shownAd(ad))))
 		return say(409, "The ad has changed", "It was changed after you opened the page, so nothing was sent. Go back and reload the page to see it as it is now.");
 	const change = sent.get("do") === "change" ? readChange(sent, ad) : null;
 	if (change && change.problems.length > 0) return standingPage(db, booked, one, site, now, url, { creative: ad.id, ...change });
 	// Pressed twice, it is kept once.
-	const again = !change && saidOf(ad, await answersOf(db, order.id)).good !== undefined;
-	if (!again && !(await answerAd(db, order, ad, change, url.origin, now)))
-		return say(429, "Too many answers today", "Your earlier ones were kept. Try again tomorrow.");
-	return new Response(null, { status: 303, headers: { Location: `${url.pathname}#ad-${ad.id}`, "Cache-Control": "no-store" } });
+	const again =
+		!change &&
+		saidOf(
+			ad,
+			(await answersOn(db, ad.id)).filter((each) => each.order_id === order.id),
+		).good !== undefined;
+	return again || (await answerAd(db, order, ad, change?.versions ?? [], url.origin, now)) ? back : enough();
+}
+
+/** Keep one of a sponsor's own pictures, or forget one. */
+async function shelving(db: D1Database, bucket: R2Bucket, order: Order, { sent, pictures }: Upload, url: URL, now: number): Promise<Response> {
+	const back = new Response(null, { status: 303, headers: { Location: `${url.pathname}#again`, "Cache-Control": "no-store" } });
+	if (sent.get("do") === "drop") {
+		await dropPicture(db, bucket, order.sponsor_id, Number(sent.get("picture")) || 0);
+		return back;
+	}
+	const [one] = pictures;
+	const picture = one && !(one instanceof Uint8Array) ? small(one) : null;
+	if (!picture)
+		return say(
+			422,
+			one ? "That picture can’t be kept" : "There was no picture",
+			`Go back and choose a PNG, JPEG, GIF or WebP of up to ${MOST_PICTURE / 1_000_000} MB, and at most ${MOST_SIDE} pixels on each side.`,
+		);
+	if (await addPicture(db, bucket, order.sponsor_id, picture, clean(sent.get("name") ?? ""), now)) return back;
+	return say(409, "There is no more room", `You have ${MOST_KEPT} pictures here. Go back and remove one first.`);
+}
+
+/** What a sponsor can use again: their pictures, and the words of ads that ran. */
+function againBox({ key, pictures, ads }: Theirs, sites: Site[], path: string): string {
+	const open = sites.filter((site) => site.enabled && site.selling);
+	if (open.length === 0 && pictures.length === 0) return "";
+	const form = (site: Site, more = "") => `/${site.key}/sponsor?with=${key}${more}`;
+	return `<h2 id="again">Use it again</h2>
+		<p>Your pictures and words are kept for your next ad. Only you and the website can see them.</p>
+		${open.map((site) => `<p><a class="button" href="${form(site)}">Sponsor ${esc(site.name)} again</a></p>`).join("")}
+		${
+			pictures.length > 0
+				? `<h3>Your pictures and logos</h3><ul class="own">${pictures
+						.map(
+							(one) =>
+								`<li><img src="/order/${key}?own=${one.id}" alt="${esc(one.name || "Your picture")}" loading="lazy"><span>${one.name ? `${esc(one.name)}, ` : ""}${one.img_width} × ${one.img_height}</span><form method="post" action="${esc(path)}"><input type="hidden" name="do" value="drop"><input type="hidden" name="picture" value="${one.id}"><button class="quiet" aria-label="Remove ${esc(one.name || `the picture of ${one.img_width} × ${one.img_height}`)}">Remove</button></form></li>`,
+						)
+						.join("")}</ul>`
+				: ""
+		}
+		<details><summary>Add a picture or a logo</summary><form method="post" action="${esc(path)}" enctype="multipart/form-data"><input type="hidden" name="do" value="keep">
+			<div class="field"><label for="own">Picture</label><p class="hint">A PNG, JPEG, GIF or WebP of up to ${MOST_PICTURE / 1_000_000} MB</p><input id="own" name="picture" type="file" accept="${ACCEPTED}" required></div>
+			<div class="field"><label for="own-name">What you call it (optional)</label><input id="own-name" name="name" type="text" maxlength="80"></div>
+			<button class="quiet">Keep it</button></form></details>
+		${
+			ads.length > 0 && open.length > 0
+				? `<h3>Your words</h3><ul>${ads
+						.map(
+							(ad) =>
+								`<li>“${esc(saying(ad))}”: ${open.map((site) => `<a href="${form(site, `&amp;ad=${ad.id}`)}">use it again${open.length > 1 ? ` on ${esc(site.name)}` : ""}</a>`).join(", ")}</li>`,
+						)
+						.join("")}</ul>`
+				: ""
+		}`;
+}
+
+/** What a sponsor and the website wrote to each other about an ad, and what became of each change, and a box to write more. */
+function talkBox(ad: Creative, answers: Answer[], talk: Talk, name: string, path: string, unkept?: Unkept): string {
+	const lines = story(ad, answers, talk).map(
+		(one) =>
+			`<li><p class="hint">${one.side === "sponsor" ? "You" : esc(name)}, ${esc(date(new Date(one.at * 1000).toISOString().slice(0, 10)))}</p>${one.what ? `<p><strong>${esc(one.what)}</strong></p>` : ""}${paragraphs(one.words)}</li>`,
+	);
+	const written = unkept?.words !== undefined;
+	const old = lines.length - RECENT;
+	return `<div class="talk"><h3>About this ad</h3>
+		${old > 0 ? `<details><summary>${old === 1 ? "One earlier entry" : `${old} earlier entries`}</summary><ol>${lines.slice(0, old).join("")}</ol></details>` : ""}
+		${lines.length > 0 ? `<ol>${lines.slice(-RECENT).join("")}</ol>` : ""}
+		${written ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
+		<form method="post" action="${esc(path)}"><input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="do" value="write">
+			<div class="field"><label for="words-${ad.id}">Write to ${esc(name)} about this ad</label><textarea id="words-${ad.id}" name="words" rows="3" maxlength="${LONGEST.note}">${esc(unkept?.words ?? "")}</textarea></div>
+			<button class="quiet">Send</button>
+		</form></div>`;
 }
 
 /** One of the sponsor's ads, what they said about it, and the ways to say more. */
@@ -1180,9 +1372,14 @@ async function answering(
 	path: string,
 	now: number,
 	sizes: string[],
+	talk: Talk,
+	/** Whether it is as they sent it with their request, which needs no second yes. */
+	own: boolean,
+	/** Another size of an ad that is on the page already. */
+	alike: boolean,
 	unkept?: Unkept,
 ): Promise<string> {
-	const { good, change, dropped } = saidOf(ad, answers);
+	const { good, change, versions, dropped } = saidOf(ad, answers);
 	const mark = await termsMark(shownAd(ad));
 	const hidden = `<input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="mark" value="${mark}">`;
 	const id = (field: string) => `${field}-${ad.id}`;
@@ -1192,35 +1389,58 @@ async function answering(
 			: "";
 	const refused = dropped ? `<p class="box"><strong>${esc(name)} didn’t use your change.</strong>${dropped.reply ? ` ${esc(dropped.reply)}` : ""}</p>` : "";
 	const stands = change
-		? `<p class="box"><strong>Your change was sent.</strong> The ad stays as it is until ${esc(name)} answers.</p>`
+		? `<p class="box"><strong>${versions.length > 1 ? `Your ${versions.length} versions were sent.` : "Your change was sent."}</strong> The ad stays as it is until ${esc(name)} answers.</p>`
 		: good
-			? `<p class="box"><strong>${good.status === "used" ? "This is the ad as you wrote it" : "You approved this ad"}</strong>, on ${esc(date(new Date(good.at * 1000).toISOString().slice(0, 10)))}.</p>`
-			: `
+			? `<p class="box"><strong>${good.status === "used" ? `This is the ad as you wrote it${good.version > 1 || answers.some((one) => one !== good && sentTogether(one, good)) ? ` in version ${good.version}` : ""}` : "You approved this ad"}</strong>, on ${esc(date(new Date(good.at * 1000).toISOString().slice(0, 10)))}.</p>`
+			: own
+				? `<p class="box"><strong>This is the ad as you sent it.</strong></p>`
+				: `
 				<form method="post" action="${esc(path)}">${hidden}<input type="hidden" name="do" value="approve"><button>Approve this ad</button></form>`;
-	const wanted = unkept?.values ?? (change ? (JSON.parse(change.ad) as Ad) : ad);
-	const field = (name: Word) =>
-		`<div class="field"><label for="${id(name)}">${esc(NAMES[name])}</label>${
+	const asked = unkept?.typed ?? versions.map((one) => JSON.parse(one.ad) as Wanted);
+	const field = (name: Word, version: number) => {
+		const [key, value] = [fieldOf(name, version), esc((asked[version - 1] ?? ad)[name] ?? "")];
+		return `<div class="field"><label for="${id(key)}">${esc(NAMES[name])}</label>${
 			name === "desc"
-				? `<textarea id="${id(name)}" name="${name}" rows="3">${esc(wanted[name] ?? "")}</textarea>`
-				: `<input id="${id(name)}" name="${name}" type="${name === "url" ? "url" : "text"}" value="${esc(wanted[name] ?? "")}">`
+				? `<textarea id="${id(key)}" name="${key}" rows="3">${value}</textarea>`
+				: `<input id="${id(key)}" name="${key}" type="${name === "url" ? "url" : "text"}" value="${value}">`
 		}</div>`;
+	};
+	const isAsked = (version: number) => {
+		const one = asked[version - 1];
+		return one !== undefined && wordsOf(ad).some((name) => (one[name] ?? "") !== ad[name]);
+	};
+	const more = Array.from({ length: MOST_VERSIONS - 1 }, (_, at) => at + 2)
+		.map(
+			(version) =>
+				`<details${isAsked(version) ? " open" : ""}><summary>${version === 2 ? "Add a second version" : "Add a third version"}</summary>${wordsOf(ad)
+					.map((name) => field(name, version))
+					.join("")}</details>`,
+		)
+		.join("");
 	const { spots, unsure } = weakSpots(ad, ad.format === "html" ? ((await htmlOf(db, ad.code ?? ""))?.html ?? null) : null, sizes);
 	const link = (await known(db, [ad.url], now)).get(ad.url);
 	const weak = [...(link && (link.state === "broken" || link.state === "away") ? [{ about: "Link", says: link.says }] : []), ...spots];
 	// Advice before a yes. Once it is given, there is nothing left to weigh.
 	const look =
-		good || change || weak.length === 0
+		good || own || change || weak.length === 0
 			? ""
 			: `<div class="box"><h3>Worth a look before you approve</h3><ul>${weak.map((one) => `<li><strong>${esc(one.about)}</strong>: ${esc(one.says)}</li>`).join("")}</ul><p class="hint">You can approve it as it is. ${unsure.map(esc).join(" ")}</p></div>`;
-	return `<section id="ad-${ad.id}">${drawn}${place}${refused}${look}${stands}
-		<details${unkept ? " open" : ""}><summary>${change ? "Send a different change" : "Ask for a change"}</summary>
-			${unkept ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
+	const section = `<section id="ad-${ad.id}">${drawn}${place}${refused}${look}${stands}
+		<details${unkept?.typed ? " open" : ""}><summary>${change ? "Send a different change" : "Ask for a change"}</summary>
+			${unkept?.typed ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
 			<form method="post" action="${esc(path)}">${hidden}<input type="hidden" name="do" value="change">
-				${wordsOf(ad).map(field).join("")}
-				<div class="field"><label for="${id("note")}">Anything else, such as another picture (optional)</label><textarea id="${id("note")}" name="note" rows="3">${esc(unkept?.note ?? change?.note ?? "")}</textarea></div>
+				${wordsOf(ad)
+					.map((name) => field(name, 1))
+					.join("")}
+				<p class="hint">Can’t choose? Send up to ${MOST_VERSIONS} versions. ${esc(name)} uses one, or lets several take turns.</p>
+				${more}
 				<button>Send the change</button>
 			</form>
-		</details></section>`;
+		</details>
+		${talkBox(ad, answers, talk, name, path, unkept)}</section>`;
+	// It is open as long as something about it is to be done or read.
+	const quiet = alike && (good || own) && !change && !dropped && !unkept && story(ad, answers, talk).length === 0;
+	return quiet ? `<details><summary>The same ad in ${ad.img_width} × ${ad.img_height}</summary>${section}</details>` : section;
 }
 
 /** Where a request or a booking stands, for its sponsor. A booking the operator made has no request. */
@@ -1249,20 +1469,33 @@ async function standingPage(
 	const today = dayIn(now, booked?.sites[0]?.time_zone ?? "UTC");
 	let needs: Need[] = [];
 	if (booked && order && answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today)) {
-		const answers = await answersFor(
-			db,
-			booked.creatives.map((ad) => ad.id),
-		);
+		const ids = booked.creatives.map((ad) => ad.id);
+		const [answers, talk] = await Promise.all([answersFor(db, ids), talkOn(db, ids)]);
 		const sizes = [...new Set(booked.placements.flatMap((one) => parts(one.sizes)))];
 		needs = needsOf(order, { ...booked, requests: one ? [one] : [] }, answers, today);
 		const all = booked.creatives.map((ad, at) =>
-			answering(db, ad, ads[at], answers, name, pathname, now, sizes, unkept?.creative === ad.id ? unkept : undefined),
+			answering(
+				db,
+				ad,
+				ads[at],
+				answers,
+				name,
+				pathname,
+				now,
+				sizes,
+				talk,
+				isAsSent(order, ad, one ? [one] : []),
+				ad.format === "banner" && booked.creatives.slice(0, at).some((each) => shownSame(each, ad)),
+				unkept?.creative === ad.id ? unkept : undefined,
+			),
 		);
 		ads.splice(0, ads.length, ...(await Promise.all(all)));
 	}
 	const { starts, ends } = (order ?? one) as { starts: string; ends: string };
 	const papers = order && (await papersOf(db, order.id));
-	const shared = order && order.status !== "draft" ? (await linksOf(db, order.id)).results : null;
+	const links = order && (await linksOf(db, order.id));
+	const shared = order?.status === "draft" ? null : links?.results;
+	const theirs = order && order.kind !== "house" && links?.order ? await theirsBy(db, links.order) : null;
 	// The names a page has are its own site's.
 	const sites = site ? [site] : (booked?.sites ?? []);
 	const issues = booked ? sayIssues(booked.issues, booked.newsletters) : one?.agreed ? ((JSON.parse(one.agreed) as Agreed).issues ?? "") : "";
@@ -1282,6 +1515,7 @@ async function standingPage(
 		${order ? await invoiceBox(db, order) : ""}
 		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
+		${theirs ? againBox(theirs, booked?.sites ?? [], pathname) : ""}
 		<h2>Booking</h2>
 		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${issues ? `<dt>Newsletter</dt><dd>${esc(issues)}</dd>` : ""}${(
 			booked?.mentions ?? []
@@ -1295,6 +1529,10 @@ async function standingPage(
 		sites[0],
 	);
 }
+
+/** Whether two banners are the same ad in another size. */
+const shownSame = (one: Creative, other: Creative): boolean =>
+	(["format", "sponsored", "url", "alt"] as const).every((name) => one[name] === other[name]) && one.img !== other.img;
 
 /** What the ad still waits for, as the operator sees it too (needs.ts). */
 function needsBox(order: Order, needs: Need[], today: string): string {
@@ -1540,6 +1778,20 @@ export function page(
 	);
 }
 
+/** How the pictures of the form look that is sent with a script (client/cut.js). */
+const CUTTER = `
+.cutter > * { margin-block: 0.75rem; }
+.point { position: relative; display: inline-block; max-width: 100%; line-height: 0; cursor: crosshair; touch-action: none; }
+.point img { max-width: 100%; max-height: 20rem; border-radius: 0.375rem; }
+.point i { position: absolute; width: 1.75rem; height: 1.75rem; margin: -0.875rem; border: 3px solid #fff; border-radius: 50%; box-shadow: 0 0 0 2px #000, inset 0 0 0 1px #000; pointer-events: none; }
+.cutter label { display: flex; gap: 0.75rem; align-items: center; font-weight: 400; }
+.cutter input[type=range] { flex: 1; width: auto; margin: 0; padding: 0; border: 0; background: none; accent-color: var(--brand); }
+.cutter input[type=checkbox] { width: 1.125rem; height: 1.125rem; margin: 0; }
+.cutter input[type=color] { width: 3rem; height: 2rem; margin: 0; padding: 0.125rem; }
+.cutter figure { margin: 0 0 1rem; }
+.cutter canvas { display: block; max-width: 100%; height: auto; border: 1px solid var(--line); }
+`;
+
 const STYLE = `
 :root { color-scheme: light dark; --brand: CanvasText; --over: Canvas; --line: light-dark(#c9c9c9, #555); --quiet: light-dark(#595959, #b3b3b3); --wrong: light-dark(#b3261e, #ffb4ab); }
 * { box-sizing: border-box; }
@@ -1569,7 +1821,9 @@ input[type=date] { max-width: 14rem; }
 .box, .ad { padding: 1rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 .box { margin-block-end: 1rem; }
 .box h2, .box h3 { margin-block-start: 0; }
-.needs { padding: 0; list-style: none; }
+.needs, .talk ol { padding: 0; list-style: none; }
+.talk li { padding-block: 0.75rem; border-block-start: 1px solid var(--line); }
+.talk li p { margin-block: 0 0.25rem; overflow-wrap: anywhere; }
 .needs li { display: grid; grid-template-columns: 5rem 1fr; gap: 0.75rem; padding-block: 0.375rem; }
 .box > :last-child, .ad > :last-child { margin-block-end: 0; }
 .ad { margin-block-end: 0.75rem; }
@@ -1598,6 +1852,14 @@ dt { color: var(--quiet); }
 dd { margin: 0; }
 section { margin-block-end: 2rem; }
 details { margin-block: 0.75rem; }
+button.quiet { border: 1px solid var(--quiet); background: none; color: inherit; }
+.mine, .own { display: grid; grid-template-columns: repeat(auto-fill, minmax(8rem, 1fr)); gap: 0.75rem; margin: 0.5rem 0 1rem; padding: 0; list-style: none; }
+.mine label { display: flex; gap: 0.5rem; align-items: center; padding: 0.5rem; border: 1px solid var(--line); border-radius: 0.375rem; font-weight: 400; cursor: pointer; }
+.mine label:has(:checked) { border-color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }
+.mine img, .own img { display: block; width: 100%; height: 5rem; object-fit: contain; }
+.mine span { flex: 1; min-width: 0; }
+.own li { display: flex; flex-direction: column; gap: 0.5rem; justify-content: space-between; padding: 0.5rem; border: 1px solid var(--line); border-radius: 0.375rem; font-size: 0.875rem; }
+.own button { padding: 0.5rem 0.75rem; width: 100%; }
 .waiting { margin-block-start: 2.5rem; }
 summary { cursor: pointer; text-decoration: underline; }
 details[open] > summary { margin-block-end: 1rem; }

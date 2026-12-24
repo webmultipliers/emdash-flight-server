@@ -164,10 +164,10 @@ The sponsor reads what you get in return only on a proposal or an insertion orde
 
 ## What happens to a request
 
-1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, up to 2 MB, for an image ad or a banner. They can't ask for days when the package's share of voice is already sold.
+1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, for an image ad or a banner, and [one is enough for every size](#one-picture-in-every-size). They can't ask for days when the package's share of voice is already sold.
 2. **It waits under Requests.** Its picture stays private until you book it. A request holds no days.
 3. **You answer.** Press **Make it a draft booking**, and the sponsor, the ad, the order and its flights are made as a draft. It holds its days for 14 days, unless you choose otherwise. Or decline it. Then it is deleted after 90 days.
-4. **They approve their ad** on their private page, or ask for a change. A change waits for you on the ad's screen and never goes live by itself. A missing yes stops nothing. Both of you see [what the ad still needs](#what-an-ad-still-needs).
+4. **They approve their ad** on their private page, or ask for a change, in up to three versions. A change waits for you on the ad's screen and never goes live by itself. A missing yes stops nothing. See [versions of an ad, and the talk about it](#versions-of-an-ad-and-the-talk-about-it). Both of you see [what the ad still needs](#what-an-ad-still-needs).
 5. **They pay**, once you [connected Stripe](payments.md) or gave the order a **Payment link** to where you take payment, such as PayPal.
 6. **You set the order to Authorized**, and the ad runs on its days. A package can also go live by itself [once it is paid](payments.md#goes-live-once-it-is-paid).
 
@@ -189,6 +189,31 @@ An ad's screen and a new request have a part called **Worth a look**. It is advi
 - the ad's link. The server opens it once when you look at a new or changed ad, and says when it is broken or leads to another website. Many websites turn robots away. Then it says that it couldn't tell, and you open the link yourself. **Open the link again** looks once more.
 
 What wasn't looked at is said too, such as the words inside a picture. The sponsor sees the weak spots above the button that approves the ad.
+
+## One picture in every size
+
+A package can have placements of different sizes, such as a wide banner over the page and a tall one beside it. For that, turn on **Let sponsors send a picture** on the package.
+
+1. The sponsor chooses one picture in the form. A photo from a phone works.
+2. They press on what must stay in view, and see every size as it will be. A logo or a picture with words fits better whole, with a color beside it.
+3. They send it. You get each size, and see them all under the request.
+4. You book it. Each size becomes an ad of its own, in the placements that have room for it. Where a placement takes several sizes, readers get the one their page has room for.
+
+The picture is cut in the sponsor's browser, and only the sizes and the whole picture are sent, made smaller if it is large. A size that would look soft says so. Someone who has finished banners chooses them all at once instead, one file of up to 2 MB for each size. That is also how it works without JavaScript.
+
+**To use it again.** The sponsor's private page keeps the whole picture, the words of their ads that ran, and any logo they add, up to 30 pictures. **Sponsor … again** opens the form with them. Such a request says whose private page it came from. You see their pictures on the sponsor's screen, under **Pictures they keep**, and can copy one to your media library for an ad you make yourself.
+
+## Versions of an ad, and the talk about it
+
+A sponsor who can't choose sends up to three versions of their ad at once. On the ad's screen, under **Delivery**, **Creatives**, they stand beside the ad as it is.
+
+1. **See them side by side on the website** opens each one on a page of your website, as on a phone or on a computer. Nothing there is counted. Some websites don't let themselves be shown inside another page. Then open each version in a tab.
+2. Tick what runs: one version, or several that take turns. The ad as it is can go on beside them. With nothing ticked, it stays as it is.
+3. Write a note if you like, and press **Use what is ticked**.
+
+The first version you use goes in the ad itself. Every other one becomes a creative of its own, and takes turns with it wherever that order shows the ad, as often as the ad does. How often each shows is on the [flight's screen](admin.md). The sponsor gets no more views than before, and their page says which versions you used.
+
+**Under each ad, you and the sponsor write to each other.** On the ad's screen it is **Talk with the sponsor**, and on their page **About this ad**. What was asked, approved, used and changed is in the same place, in the order it happened. They never see who of you wrote something. You get an email when they write. They get one if your website [emails its sponsors](emails.md#emails-to-sponsors). Neither says what was written, only that there is something new.
 
 ## When the days are taken
 

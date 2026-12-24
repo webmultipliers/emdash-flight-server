@@ -1,5 +1,6 @@
 /** A list of each kind of record, as more than one screen shows them. */
 
+import { holds } from "../ads.ts";
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, FORMATS } from "../creative.ts";
@@ -170,7 +171,7 @@ export function creativeTable(creatives: Creative[], all: Records, list?: Listin
 				format: FORMATS[one.format] ?? one.format,
 				sponsor: name.sponsor(one.sponsor_id),
 				link: one.url,
-				flights: flights.length,
+				flights: all.flights.filter((flight) => holds(flight, one.id)).length,
 				...counts(total(flights)),
 				problems: creativeProblems(one).join(" "),
 			};

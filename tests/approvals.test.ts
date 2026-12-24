@@ -2,6 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { answerChange, answersOn } from "../src/flight/approvals.ts";
+import { preview, lookToken } from "../src/flight/preview.ts";
+import { story, talkOn, weWrote } from "../src/flight/talk.ts";
 import { deals } from "../src/flight/deals.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
@@ -31,7 +33,7 @@ async function booked() {
 		return ask({ method: "POST", headers: { Origin: from, "Content-Type": "application/x-www-form-urlencoded" }, body: new URLSearchParams(body).toString() });
 	};
 	const ad = async () => (await everything(db)).creatives[0];
-	const words = { sponsored: "Northwind", desc: "Hosting, managed.", ctatext: "Try it", url: "https://northwind.example/new", note: "" };
+	const words = { sponsored: "Northwind", desc: "Hosting, managed.", ctatext: "Try it", url: "https://northwind.example/new" };
 	const alerts = () => (sqlite.prepare("SELECT subject FROM alerts").all() as { subject: string }[]).map((one) => one.subject);
 	const latest = async () => (await history(db, "creatives", creative))[0];
 	return { ...records, ask, read, send, ad, words, alerts, latest };
@@ -65,9 +67,9 @@ test("a change waits for the operator while the ad stays as it is", async () => 
 	assert.equal((await latest()).what, "The sponsor’s change was used");
 	await assert.rejects(answerChange(db, change.id, true, "", ACTOR, NOW), /was answered/);
 
-	await send({ do: "change", ...words, note: "A <b>new</b> picture please" });
+	await send({ do: "change", ...words, desc: "A <b>new</b> message" });
 	const said = (await run("get", { db, library: db, bucket: r2().bucket, server: SERVER, actor: ACTOR, now: NOW }, { kind: "creatives", id: creative })) as any;
-	assert.equal(said.sponsor_said.changes_waiting[0].note, "A <b>new</b> picture please");
+	assert.equal(said.sponsor_said.changes_waiting[0].wants.desc, "A <b>new</b> message");
 	await answerChange(db, said.sponsor_said.changes_waiting[0].id, false, "Not <this> month.", ACTOR, NOW);
 	assert.match(await read(), /didn’t use your change\.<\/strong> Not &#60;this&#62; month/);
 });
@@ -83,19 +85,136 @@ test("what can't be used is said, and nothing comes from elsewhere", async () =>
 	assert.equal((await send({ do: "approve", ad: "99" })).status, 400);
 	assert.equal((await send({ do: "approve" }, SERVER, "old")).status, 409);
 	assert.equal((await ask({ method: "POST" }, "results")).status, 405, "the results page can't be answered from");
-	for (let many = 0; many < 20; many++) assert.equal((await send({ do: "change", ...words, note: `${many}` })).status, 303);
-	assert.equal((await send({ do: "change", ...words, note: "more" })).status, 429);
+	for (let many = 0; many < 20; many++) assert.equal((await send({ do: "change", ...words, desc: `Words ${many}` })).status, 303);
+	assert.equal((await send({ do: "change", ...words, desc: "More" })).status, 429);
 	assert.equal((sqlite.prepare("SELECT COUNT(*) AS many FROM ad_answers WHERE status = 'new'").get() as { many: number }).many, 1, "only the last one waits");
 	await add(db, "orders", { status: "cancelled" }, order);
 	assert.doesNotMatch(await read(), /Approve this ad|Ask for a change/);
 });
 
 test("the sponsor's page links to the ad in place while its preview works, and personal notes can be removed", async () => {
-	const { db, sponsor, creative, read, send, words } = await booked();
+	const { db, sponsor, creative, read, send } = await booked();
 	assert.doesNotMatch(await read(), /See it in place/);
 	await setPreview(db, creative, NOW + 1000, ACTOR, NOW, "https://shop.example/page");
 	assert.match(await read(), /href="https:\/\/shop\.example\/page#flight-preview=1\.\d+\.[a-f0-9]{64}"[^>]*>See it in place on Shop/);
-	await send({ do: "change", ...words, note: "Call Ada" });
+	await send({ do: "write", words: "Call Ada" });
+	await weWrote(db, creative, "We will, Ada", ACTOR, NOW);
+	assert.equal((await talkOn(db, [creative])).notes.length, 2);
 	await forget(db, sponsor, ACTOR, NOW);
-	assert.equal((await answersOn(db, creative))[0].note, "");
+	assert.deepEqual((await talkOn(db, [creative])).notes, []);
+});
+
+const second = (words: Record<string, string>, version: number) =>
+	Object.fromEntries(Object.entries(words).map(([name, value]) => [`${name}.${version}`, value]));
+
+test("several versions are sent together, and those that are used take turns", async () => {
+	const { db, creative, flight, order, read, send, ad, words, alerts } = await booked();
+	const now = await ad();
+	const as = { sponsored: now.sponsored, desc: now.desc, ctatext: now.ctatext, url: now.url };
+	// The second one is the ad as it is, so it is no version.
+	assert.equal((await send({ do: "change", ...words, ...second(as, 2), ...second({ ...words, desc: "Third" }, 3) })).status, 303);
+	const waiting = (await answersOn(db, creative)).sort((one, other) => one.id - other.id);
+	assert.deepEqual(
+		waiting.map((one) => [one.version, JSON.parse(one.ad).desc, one.status]),
+		[
+			[1, words.desc, "new"],
+			[2, "Third", "new"],
+		],
+	);
+	assert.equal(alerts().length, 1);
+	assert.match(await read(), /Your 2 versions were sent/);
+	assert.deepEqual((await ad()).desc, now.desc, "nothing goes live by itself");
+
+	await answerChange(db, waiting[0].id, { use: waiting.map((one) => one.id), keep: true }, "Both are good.", ACTOR, NOW);
+	const all = await everything(db);
+	const its = all.flights.find((one) => one.id === flight)!;
+	const made = all.creatives.filter((one) => one.id !== creative);
+	assert.deepEqual(made.map((one) => one.desc).sort(), ["Hosting, managed.", "Third"]);
+	assert.equal(
+		(await answersOn(db, creative)).every((one) => one.status === "used" && one.became > 0),
+		true,
+	);
+	assert.equal(all.creatives.find((one) => one.id === creative)?.desc, now.desc);
+	assert.deepEqual(its.more, `${waiting.map((_, at) => `${creative + 1 + at}:1`).join(",")}`);
+	const page = await read();
+	assert.match(page, /This is the ad as you wrote it in version 1/);
+	assert.match(page, /This is the ad as you wrote it in version 2/);
+	assert.match(page, /Used version 1 and 2, which take turns/);
+	assert.match(page, /Both are good\./);
+	assert.equal(all.orders.find((one) => one.id === order)?.id, order);
+});
+
+test("one version can be used alone, and none of what was already answered", async () => {
+	const { db, creative, send, ad, words, read } = await booked();
+	await send({ do: "change", ...words, ...second({ ...words, desc: "Second" }, 2) });
+	const [two, one] = await answersOn(db, creative);
+	await assert.rejects(answerChange(db, one.id, { use: [one.id, 999], keep: false }, "", ACTOR, NOW), /was answered/);
+	await answerChange(db, one.id, { use: [two.id], keep: false }, "", ACTOR, NOW);
+	assert.equal((await ad()).desc, "Second");
+	assert.equal((await everything(db)).creatives.length, 1);
+	assert.doesNotMatch(await read(), /didn’t use your change/);
+	await assert.rejects(answerChange(db, one.id, true, "", ACTOR, NOW), /was answered/);
+	const wrong = await (await send({ do: "change", ...words, ...second({ ...words, desc: "x".repeat(200) }, 2) })).text();
+	assert.match(wrong, /Version 2, Message: use 140 characters or fewer/);
+	assert.match(wrong, /name="desc\.2" rows="3">x{200}</, "what was typed is still there");
+});
+
+test("a flight that is full takes no more versions, and the change still waits", async () => {
+	const { db, sponsor, creative, flight, send, words } = await booked();
+	const more: number[] = [];
+	for (let at = 0; at < 5; at++) more.push(await add(db, "creatives", { ...words, sponsor_id: sponsor, format: "text", desc: `Ad ${at}` }));
+	await add(db, "flights", { more: more.map((id) => `${id}:1`).join(",") }, flight);
+	await send({ do: "change", ...words, ...second({ ...words, desc: "Second" }, 2) });
+	const waiting = (await answersOn(db, creative)).map((one) => one.id);
+	await assert.rejects(answerChange(db, waiting[0], { use: waiting, keep: false }, "", ACTOR, NOW), /at most 6 ads/);
+	assert.equal(
+		(await answersOn(db, creative)).every((one) => one.status === "new"),
+		true,
+	);
+});
+
+test("both sides write under the ad, and read one story", async () => {
+	const { db, creative, sqlite, read, send, alerts, words, ad } = await booked();
+	assert.equal((await send({ do: "write", words: "" })).status, 422);
+	assert.equal((await send({ do: "write", words: "Could it say <b>flour</b>? https://evil.example/" })).status, 303);
+	assert.equal((await send({ do: "write", words: "Could it say <b>flour</b>? https://evil.example/" })).status, 303, "pressed twice");
+	assert.deepEqual(alerts(), ["A sponsor wrote about their ad (order #1)"]);
+	assert.doesNotMatch(JSON.stringify(sqlite.prepare("SELECT * FROM alerts").all()), /flour|evil/, "an email never says what they wrote");
+	await weWrote(db, creative, "Yes. Send a change.", ACTOR, NOW + 5);
+	const page = await read();
+	assert.match(page, /Could it say &#60;b&#62;flour/);
+	assert.match(page, /Yes\. Send a change\./);
+	assert.equal(page.includes(ACTOR.name), false, "who of us wrote it stays here");
+	await send({ do: "change", ...words });
+	await answerChange(db, (await answersOn(db, creative))[0].id, true, "", ACTOR, NOW + 20);
+	await add(db, "creatives", { desc: "Fixed a typo." }, creative);
+	const lines = story(await ad(), await answersOn(db, creative), await talkOn(db, [creative]));
+	assert.deepEqual(
+		lines.map((one) => [one.side, one.what]).filter(([, what]) => what),
+		[
+			["sponsor", "Asked for a change"],
+			// The helper saves at an earlier second than the change was used.
+			["us", "Changed the ad"],
+			["us", "Used the change"],
+		],
+	);
+	for (let many = 0; many < 19; many++) await send({ do: "write", words: `More ${many}` });
+	assert.equal((await send({ do: "write", words: "Too much" })).status, 429);
+});
+
+test("a link of the people here shows a version in place while it waits", async () => {
+	const { db, creative, send, words } = await booked();
+	await send({ do: "change", ...words });
+	const [{ id }] = await answersOn(db, creative);
+	const site = (await everything(db)).sites[0];
+	const see = async (token: string, now = NOW) =>
+		(await preview(db, { v: 1, site: site.key, token }, `https://${site.domains[0]}`, now))?.fields as Record<string, string> | undefined;
+	const token = await lookToken(db, "a", id, NOW + 1000);
+	assert.equal((await see(token))?.desc, words.desc);
+	assert.notEqual((await see(await lookToken(db, "c", creative, NOW + 1000)))?.desc, words.desc);
+	assert.equal(await see(token, NOW + 1001), undefined, "it ends");
+	assert.equal(await see(token.replace(/^a/, "c")), undefined, "it is for that alone");
+	assert.equal(await see(token.replace(/^a/, "")), undefined);
+	await answerChange(db, id, false, "", ACTOR, NOW);
+	assert.equal(await see(token), undefined, "once it is answered, it shows nothing");
 });

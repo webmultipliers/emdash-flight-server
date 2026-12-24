@@ -12,7 +12,7 @@
  */
 
 import { alerting, type Mailer } from "./alerts.ts";
-import { type Answer, saidOf } from "./approvals.ts";
+import { type Answer, asking, saidOf } from "./approvals.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { creativeProblems, isWorded } from "./creative.ts";
 import { type Invoice, invoiceAddress } from "./invoices.ts";
@@ -26,6 +26,7 @@ import { addressesIn, type Kind, type Letter, LETTERS, MOST_PEOPLE, recipients }
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
 import { contactsOf, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
+import type { Note } from "./talk.ts";
 import { addDays, dayIn, hourIn, span, written } from "./time.ts";
 
 /** The hour results go out, where the site is. */
@@ -98,7 +99,7 @@ const stepsOf = (site: Site): number[] => (site.chase === "" ? [1] : site.chase.
  *
  * @param onTheWay The orders someone may just have paid, so that nobody is asked for money they sent.
  */
-export function wanted(all: Records, answers: Answer[], now: number, onTheWay = new Set<number>(), invoices: Billed[] = []): Wanted[] {
+export function wanted(all: Records, answers: Answer[], now: number, onTheWay = new Set<number>(), invoices: Billed[] = [], notes: Note[] = []): Wanted[] {
 	const list: Wanted[] = [];
 	for (const invoice of invoices) {
 		const [site, order] = [all.sites.find((one) => one.id === invoice.site_id), all.orders.find((one) => one.id === invoice.order_id)];
@@ -126,6 +127,17 @@ export function wanted(all: Records, answers: Answer[], now: number, onTheWay = 
 			if (days) list.push({ key: `report:${order.id}:${order.reports}:${days.ends}`, kind: "report", site, order, days, fresh: true });
 		}
 		if (!site.letters) continue;
+		for (const ad of adsIn(order, all)) {
+			// Only the latest thing said here, and not once they answered it. The email doesn't say what it is.
+			const its = notes.filter((one) => one.order_id === order.id && one.creative_id === ad.id);
+			const at = Math.max(
+				0,
+				...its.filter((one) => one.side === "us").map((one) => one.at),
+				...answers.filter((one) => one.order_id === order.id && one.creative_id === ad.id).map((one) => one.answered),
+			);
+			if (at > 0 && !its.some((one) => one.side === "sponsor" && one.at > at))
+				list.push({ key: `talk:${order.id}:${ad.id}:${at}`, kind: "talk", site, order, creative: ad.id, fresh: at > now - NEWS });
+		}
 		const flights = all.flights.filter((one) => one.order_id === order.id && one.enabled);
 		// Once it shows, it is late to ask.
 		if ((order.status === "draft" && !lapsed(order, today)) || (order.status === "authorized" && order.starts > today)) {
@@ -214,6 +226,12 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 				.filter(Boolean)
 				.join("\n"),
 			`${order.ad_due >= dayIn(now, site.time_zone) ? `Please answer by ${written(order.ad_due)}. ` : ""}Approve it, or ask for a change, on your private page:\n${page}#ad-${ad.id}`,
+		]);
+	}
+	if (kind === "talk") {
+		if (!page) return null;
+		return letter(`There is news about your ad on ${name}`, [
+			`${name} wrote something about your ad, or answered a change you asked for. Read it on your private page, and answer there:\n${page}#ad-${one.creative}`,
 		]);
 	}
 	if (kind === "ad") {
@@ -360,18 +378,23 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 		.bind(now - NEWS)
 		.all<Billed>();
 	const all = await load(db, { now, current: true, owed: true, ids: { orders: invoices.map((one) => one.order_id) } });
-	const [answers, begun, brought] = await db.batch([
-		db
-			.prepare("SELECT * FROM ad_answers WHERE creative_id IN (SELECT value FROM json_each(?)) ORDER BY id DESC")
-			.bind(JSON.stringify(all.creatives.map((one) => one.id))),
+	const [answers, begun, brought, talk] = await db.batch([
+		asking(
+			db,
+			all.creatives.map((one) => one.id),
+			50000,
+		),
 		db.prepare("SELECT key FROM meta WHERE key LIKE 'letters:%'"),
 		db.prepare("SELECT o.value AS id FROM imports, json_each(NULLIF(imports.made, ''), '$.orders') o WHERE imports.done > 0"),
+		db
+			.prepare("SELECT * FROM ad_notes WHERE order_id IN (SELECT value FROM json_each(?)) AND at > ?")
+			.bind(JSON.stringify(all.orders.map((one) => one.id)), now - NEWS),
 	]);
 	const stripe = (await payAccount(db)) !== null;
 	const imported = new Set((brought.results as { id: number }[]).map((one) => one.id));
 	// An ad from another ad server has run already, and an order that was over there is nothing new to its sponsor.
 	const old = ({ kind, order }: Wanted) => order !== undefined && imported.has(order.id) && (kind === "approve" || order.status === "completed");
-	const list = wanted(all, answers.results as Answer[], now, await onTheWay(db, now), invoices);
+	const list = wanted(all, answers.results as Answer[], now, await onTheWay(db, now), invoices, talk.results as Note[]);
 	// Every one ever written has a row, so only those that matter now are read.
 	const { results: before } = await db
 		.prepare(

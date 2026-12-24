@@ -209,7 +209,7 @@ function knowing({ site, spots, sold }: Shop): string {
 	const needs: Record<string, string> = {
 		text: `${words.charAt(0).toUpperCase()}${words.slice(1)}.`,
 		image: `The same, with a headline up to ${LIMITS.title} characters and a picture: 1200 × 628 is best, at least ${LEAST.width} × ${LEAST.height}, ${SHAPE} times as wide as it is high. ${file}.`,
-		banner: `One picture of exactly ${saySizes(sizes)}, or twice that for sharp screens. ${file}.`,
+		banner: `One good picture, which you cut into each size in the form: ${saySizes(sizes)}. Or a finished file of exactly each size, or twice that for sharp screens. ${file}.`,
 	};
 	return `<section id="needs"><h2>What your ad needs</h2><dl class="needs">${Object.keys(needs)
 		.filter(takes)
@@ -221,7 +221,7 @@ function knowing({ site, spots, sold }: Shop): string {
 			<li><strong>Your ad runs.</strong> Readers see it under the word “${esc(site.label)}”.</li>
 			<li><strong>You see what it did.</strong> Your own page shows it day by day, for as long as you have its link.</li>
 		</ol></section>
-		<section id="yours"><h2>Already a sponsor?</h2><p>Your private page has your booking, your ad and its results, and you can approve the ad or ask for a change there. Open the link you got when you sent your request. If you can’t find it, ask ${esc(site.name)} for it.</p></section>`;
+		<section id="yours"><h2>Already a sponsor?</h2><p>Your private page has your booking, your ad and its results, and you can approve the ad, ask for a change or write about it there. Open the link you got when you sent your request. If you can’t find it, ask ${esc(site.name)} for it.</p></section>`;
 }
 
 const STYLE = `

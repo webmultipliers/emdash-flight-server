@@ -59,6 +59,9 @@ const TAKES: Record<string, Job> = {
 		"link-again": "sell",
 		change: "sell",
 		"change-use": "sell",
+		choose: "sell",
+		talk: "sell",
+		take: "sell",
 	},
 	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell", move: "sell" },
 	...{ plan: "manage", pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
@@ -97,8 +100,12 @@ function read(action: string, value?: unknown): Asked {
 		case "save":
 			return { verb, table: table as Listed, id: id(which), added: which === "new" };
 		// What each of these changes doesn't depend on what the action says it does.
+		case "talk":
+			return { verb, table: "creatives", id: id(which) };
 		case "ads":
 			return { verb, table: "flights", id: id(which) };
+		case "take":
+			return { verb, table: "sponsors", id: id(which) };
 		case "plan":
 			return { verb, table: "newsletters", id: id(which) };
 		case "credit":
@@ -217,8 +224,8 @@ export async function permit(db: D1Database, person: Person, interaction: BlockI
 	if (asked.table && !asked.id && !asked.added) throw new Problem("That is gone.");
 	if (asked.verb === "answer" && asked.added && interaction.type === "form_submit")
 		for (const id of Array.isArray(interaction.values.requests) ? interaction.values.requests : []) about.push(["requests", Number(id)]);
-	if (asked.verb === "change" || asked.verb === "change-use") {
-		const id = asked.verb === "change" ? Number(action.split(":")[2]) : Number((value as { change?: unknown } | undefined)?.change);
+	if (["change", "choose", "change-use"].includes(asked.verb)) {
+		const id = asked.verb !== "change-use" ? Number(action.split(":")[2]) : Number((value as { change?: unknown } | undefined)?.change);
 		const change = await db.prepare("SELECT creative_id FROM ad_answers WHERE id = ?").bind(id).first<{ creative_id: number }>();
 		if (!change) throw new Problem("That change is gone.");
 		about.push(["creatives", change.creative_id]);

@@ -14,7 +14,9 @@ import { newKey } from "./links.ts";
 import { filled, issuesFrom, lastStart, sayIssues, type Taker } from "./newsletters.ts";
 import { fromUnits, priceIn, renewTime, toUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
-import { fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, samePicture, type Shelf, toLibrary } from "./pictures.ts";
+import { type Cut, fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, readSizes, samePicture, type Shelf, toLibrary } from "./pictures.ts";
+import { picturesOf, shelve } from "./shelf.ts";
+import { MOST_ADS } from "./ads.ts";
 import { askingPrice, quote, sayQuote } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
@@ -66,16 +68,43 @@ export const FORGET = 90;
 export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note" | "agree", string> &
 	Partial<Record<"format" | "title" | "alt" | "picture" | "code" | "price" | "share", string>>;
 
-/** The kinds of ad a sponsor can send for a package, and the sizes of a banner: what all of its placements take, because one ad goes in each. */
-export function kindsOf(one: Package, placements: Placement[]): { formats: string[]; sizes: string[] } {
+/** The most pictures read from one form. */
+export const MOST_FILES = 24;
+
+/** What one placement of a package takes: a banner in one of its sizes. */
+export interface Wants {
+	name: string;
+	sizes: string[];
+}
+
+/** The kinds of ad a sponsor can send for a package: what all of its placements take. A banner comes in the sizes they have, one of them at least for each. */
+export function kindsOf(one: Package, placements: Placement[]): { formats: string[]; sizes: string[]; wants: Wants[] } {
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
-	const sizes = parts(its[0]?.sizes ?? "").filter((size) => its.every((placement) => parts(placement.sizes).includes(size)));
+	const wants = its.map((placement) => ({ name: placement.name, sizes: parts(placement.sizes) }));
+	const sizes = [...new Set(wants.flatMap((each) => each.sizes))];
 	const takes = (format: string) => its.every((placement) => parts(placement.formats).includes(format));
 	// An HTML ad is a program, so a stranger can't send one.
 	const formats = Object.keys(FORMATS).filter(
-		(format) => format !== "html" && takes(format) && (format === "text" || one.pictures === 1) && (format !== "banner" || sizes.length > 0),
+		(format) =>
+			format !== "html" &&
+			takes(format) &&
+			(format === "text" || one.pictures === 1) &&
+			(format !== "banner" || (wants.length > 0 && wants.every((each) => each.sizes.length > 0))),
 	);
-	return { formats, sizes: formats.includes("banner") ? sizes : [] };
+	return formats.includes("banner") ? { formats, sizes, wants } : { formats, sizes: [], wants: [] };
+}
+
+/** The sizes one picture is cut into for a package, each with where it goes. A placement gets as many as one flight can hold. */
+export function cutsOf(one: Package, placements: Placement[]): Record<"image" | "banner", [string, string][]> {
+	const { formats, wants } = kindsOf(one, placements);
+	const most = Math.max(1, Math.min(MOST_ADS, Math.floor(MOST_FILES / Math.max(1, wants.length))));
+	const cuts = new Map<string, string[]>();
+	for (const { name, sizes } of wants) for (const size of sizes.slice(0, most)) cuts.set(size, [...(cuts.get(size) ?? []), name]);
+	const names = placements.filter((placement) => parts(one.placements).includes(String(placement.id))).map((placement) => placement.name);
+	return {
+		image: formats.includes("image") ? [[BEST, names.join(", ")]] : [],
+		banner: [...cuts].map(([size, where]) => [size, where.join(", ")]),
+	};
 }
 
 /** What keeps a package off its site's page, today. */
@@ -159,9 +188,9 @@ export function readAnswers(
 	today: string,
 	open: (one: Package, pages: string[]) => Span[],
 	terms = "",
-	/** The picture that came with it, or its file when that isn't one. */
-	picture: Picture | Uint8Array | null = null,
-): { answers: Answers; problems: Partial<Answers> } {
+	/** The pictures that came with it, each as its file when it isn't one. */
+	pictures: (Picture | Uint8Array)[] = [],
+): { answers: Answers; problems: Partial<Answers>; used: Picture[] } {
 	const names = ["package", "starts", "sponsored", "website", "email", "title", "desc", "ctatext", "url", "alt", "note", "agree"] as const;
 	const answers = Object.fromEntries(names.map((name) => [name, clean(sent.get(name) ?? "", name === "note")])) as Answers;
 	answers.sponsored = clean(answers.sponsored.replace(UNSEEN, ""));
@@ -174,7 +203,8 @@ export function readAnswers(
 		// Only what is sold as a part of the views has a share to ask for.
 		answers.share = sellsShare(chosen) ? clean(sent.get(`share-${chosen.id}`) ?? "") : "";
 	}
-	const { formats, sizes } = chosen ? kindsOf(chosen, placements) : { formats: Object.keys(FORMATS), sizes: [] };
+	const { formats, sizes, wants } = chosen ? kindsOf(chosen, placements) : { formats: Object.keys(FORMATS), sizes: [], wants: [] };
+	let used: Picture[] = [];
 	// Where there is only one kind, the form doesn't ask.
 	const asked = sent.get("format") ?? "";
 	const format = asked || (formats.length === 1 ? formats[0] : "text");
@@ -199,8 +229,9 @@ export function readAnswers(
 	}
 	if (chosen && !formats.includes(format)) problems.format = `${chosen.name} takes ${sayKinds(formats, sizes)}. Choose one of those.`;
 	else if (format !== "text") {
-		const wrong = pictureProblem(format, picture, sizes);
-		if (wrong) problems.picture = wrong;
+		const read = usedOf(format, pictures, wants);
+		if (typeof read === "string") problems.picture = read;
+		else used = read;
 	}
 	for (const name of ["website", "url"] as const)
 		if (!problems[name] && !isWebAddress(answers[name])) problems[name] = "Use a full web address, such as https://example.com/.";
@@ -225,7 +256,7 @@ export function readAnswers(
 		if (!free.some((one) => one.starts <= answers.starts && answers.starts <= one.ends))
 			problems.starts = `${chosen.newsletter_id ? "It can’t start then" : offer && sellsShare(chosen) ? `${answers.share}% of the views isn’t free on those days. Ask for less, or choose others` : "Those days are taken"}. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
 	}
-	return { answers, problems };
+	return { answers, problems, used };
 }
 
 /** Whether an offer for a package names a share of voice. */
@@ -244,6 +275,26 @@ export const saySizes = (sizes: string[]): string => sizes.map((size) => size.re
 export function sayKinds(formats: string[], sizes: string[]): string {
 	const said = formats.map((format) => ({ text: "text ads", image: "image ads", banner: `banners of ${saySizes(sizes)}` })[format] ?? format);
 	return said.length < 2 ? said.join("") : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`;
+}
+
+/** The size an image ad looks best in. */
+const BEST = "1200x628";
+
+/** The pictures an ad is made with: one, or a banner in each size that came. Or what is wrong with them. */
+function usedOf(format: string, pictures: (Picture | Uint8Array)[], wants: Wants[]): Picture[] | string {
+	const sizes = [...new Set(wants.flatMap((one) => one.sizes))];
+	const read = pictures.slice(0, MOST_FILES);
+	// One that doesn't fit is said, never left out without a word.
+	const some = format === "banner" ? read : read.slice(0, 1);
+	for (const one of some.length > 0 ? some : [null]) {
+		const wrong = pictureProblem(format, one, sizes);
+		if (wrong) return some.length > 1 ? wrong.replace(/^That/, "One") : wrong;
+	}
+	if (format !== "banner") return some as Picture[];
+	const sizeOf = (one: Picture) => bannerSize({ img_width: one.width, img_height: one.height }, sizes);
+	const its = [...new Map((some as Picture[]).map((one) => [sizeOf(one), one])).values()];
+	const without = wants.find((one) => !its.some((each) => one.sizes.includes(sizeOf(each))));
+	return without ? `There is no banner for ${without.name} yet. It takes ${saySizes(without.sizes)}, or twice that for sharp screens. Send one for each.` : its;
 }
 
 /** What is wrong with a picture for a kind of ad, or null. */
@@ -295,6 +346,10 @@ const KEPT = [
 	"img",
 	"img_width",
 	"img_height",
+	"sizes",
+	"original",
+	"focus",
+	"sent_by",
 	"note",
 ] as const;
 
@@ -389,12 +444,15 @@ export async function ask(
 	server: string,
 	now: number,
 	placements: Placement[] = [],
-	sent?: { bucket: R2Bucket; picture: Picture },
+	/** Its pictures, the first of them the one that is shown first, and the one they were cut from where the page cut them. */
+	sent?: { bucket: R2Bucket; pictures: Picture[]; original?: Picture | null; focus?: string },
 	letters: { newsletters: Newsletter[]; open: Issue[] } = { newsletters: [], open: [] },
 	past = "",
 	code?: Code,
 	/** How much of each of its days is still free (leftOf()). */
 	left: number[] = [],
+	/** The sponsor whose private page it was sent from, or 0. */
+	sentBy = 0,
 ): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", note } = answers;
@@ -435,8 +493,12 @@ export async function ask(
 		url,
 		alt,
 		img: "",
-		img_width: sent?.picture.width ?? 0,
-		img_height: sent?.picture.height ?? 0,
+		img_width: sent?.pictures[0].width ?? 0,
+		img_height: sent?.pictures[0].height ?? 0,
+		sizes: "",
+		original: "",
+		focus: sent?.focus ?? "",
+		sent_by: sentBy,
 		note,
 	};
 	const named = (keys: string[]) => keys.map((key) => site.pages.find((one) => one.key === key)?.name ?? key).join(", ");
@@ -462,7 +524,7 @@ export async function ask(
 		...(priced && priced.steps.length > 0 && { steps: sayQuote(priced) }),
 		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
 		...(past && { past }),
-		...(sent && { format, title, alt, picture: `${row.img_width} × ${row.img_height}` }),
+		...(sent && { format, title, alt, picture: sent.pictures.map((one) => `${one.width} × ${one.height}`).join(", ") }),
 	};
 	const day = new Date(now * 1000).toISOString().slice(0, 10);
 	if (sent) {
@@ -474,18 +536,22 @@ export async function ask(
 			.bind(day, sender, site.id)
 			.first<{ sent: number; waiting: number }>();
 		if (room && (room.sent >= DAILY || room.waiting >= (room.sent === 0 ? ROOM : WAITING))) return null;
-		row.img = await keepPicture(sent.bucket, sent.picture);
+		const keep = async (one: Picture): Promise<Cut> => ({ img: await keepPicture(sent.bucket, one), img_width: one.width, img_height: one.height });
+		const [first, ...others] = await Promise.all(sent.pictures.map(keep));
+		row.img = first.img;
+		row.sizes = others.length > 0 ? JSON.stringify(others) : "";
+		row.original = sent.original ? (await keep(sent.original)).img : "";
 	}
 	// One whose request isn't kept goes at once. tidyPictures() finds any this misses.
 	const drop = async () => {
-		if (sent) await sent.bucket.delete(row.img).catch((error) => console.error("[flight] A picture wasn't deleted yet:", error));
+		if (sent) await sent.bucket.delete(namesOf(row)).catch((error) => console.error("[flight] A picture wasn't deleted yet:", error));
 	};
 	const same = async () => {
 		const found = REQUEST_KEY.test(form) ? await db.prepare("SELECT * FROM sponsor_requests WHERE form = ?").bind(form).first<SponsorRequest>() : null;
 		return (
 			found && {
 				key: found.key,
-				is: found.site_id === site.id && KEPT.every((name) => (name === "img" ? samePicture(found.img, row.img) : found[name] === row[name])),
+				is: found.site_id === site.id && sameOnes(namesOf(found), namesOf(row)) && KEPT.every((name) => PICTURES.has(name) || found[name] === row[name]),
 			}
 		);
 	};
@@ -533,6 +599,12 @@ export async function ask(
 		throw error;
 	}
 }
+
+/** What holds the names of pictures. Each has one of its own every time it is sent. */
+const PICTURES = new Set<string>(["img", "sizes", "original"]);
+const namesOf = (one: Pick<SponsorRequest, "img" | "sizes" | "original">): string[] =>
+	[one.img, ...readSizes(one.sizes).map((cut) => cut.img), one.original].filter(Boolean);
+const sameOnes = (some: string[], others: string[]): boolean => some.length === others.length && some.every((one, at) => samePicture(one, others[at]));
 
 async function find(db: D1Database, id: number): Promise<SponsorRequest> {
 	await ready(db);
@@ -596,8 +668,12 @@ export async function bookRequest(
 	if (issues.some((issue) => !all.issues.some((other) => other.id === issue))) throw new Problem("One of its issues was deleted, so book it by hand.");
 	const { sponsored, website, format, title, desc, ctatext, url, alt, img_width, img_height, starts, ends, currency } = one;
 	const said = reply(words);
-	const img = one.img === "" ? "" : shelf ? await toLibrary(shelf, one, now) : null;
+	const named = { name: `request-${id}`, alt };
+	const img = one.img === "" ? "" : shelf ? await toLibrary(shelf, one, named, now) : null;
 	if (img === null) throw new Problem("Its picture is gone. Ask them for it, upload it to the media library and book it by hand.");
+	const sizes: Cut[] = [];
+	const made = [img];
+	const copied: string[] = [];
 	const values = {
 		...{ booking: `request ${id}`, sponsored, website, contact: one.email, desc, ctatext, url, starts, ends, currency },
 		...{ format, title, alt, img, img_width, img_height },
@@ -620,8 +696,23 @@ export async function bookRequest(
 	};
 	let kept = false;
 	try {
-		const { id: order, again } = await book(db, values, actor, now, "draft", [
-			db.prepare(`UPDATE sponsor_requests SET status = 'booked', reply = ?, answered = ?, img = ?, order_id = ${ORDER} WHERE id = ?`).bind(said, now, img, id),
+		for (const cut of shelf ? readSizes(one.sizes) : []) {
+			const its = await toLibrary(shelf as Shelf, cut, named, now);
+			// One that is gone is left out. Its placement says that it has no banner that fits.
+			if (!its) continue;
+			made.push(its);
+			sizes.push({ ...cut, img: its });
+		}
+		// What they cut the sizes from is worth more to them than the sizes. One of their own was only cut again.
+		const worth = one.original ? [{ img: one.original }] : one.focus ? [] : [one, ...readSizes(one.sizes)].filter((each) => each.img !== "");
+		const has = sponsor === null ? [] : await picturesOf(db, sponsor);
+		const own = shelf ? await shelve(db, shelf.bucket, worth, `(SELECT sponsor_id FROM orders WHERE id = ${ORDER})`, has, now) : { made: [], steps: [] };
+		copied.push(...own.made);
+		const steps = [
+			db
+				.prepare(`UPDATE sponsor_requests SET status = 'booked', reply = ?, answered = ?, img = ?, sizes = ?, original = '', order_id = ${ORDER} WHERE id = ?`)
+				.bind(said, now, img, sizes.length > 0 ? JSON.stringify(sizes) : "", id),
+			...own.steps,
 			db.prepare(`UPDATE orders SET package_id = ? WHERE id = ${ORDER}`).bind(one.package_id),
 			logged(db, id, "Booked as a draft", actor, now),
 			...others.flatMap((other) => [
@@ -632,11 +723,15 @@ export async function bookRequest(
 					.bind(now, other, id, one.offer_for),
 				logged(db, other, "Declined", actor, now, "WHERE changes() > 0"),
 			]),
-		]);
+		];
+		const { id: order, again } = await book(db, values, actor, now, "draft", steps, sizes);
 		kept = !again;
 		return order;
 	} finally {
-		if (!kept && img && shelf) await fromLibrary(shelf, img);
+		if (!kept && shelf) {
+			for (const each of made) await fromLibrary(shelf, each);
+			if (copied.length > 0) await shelf.bucket.delete(copied);
+		}
 	}
 }
 

@@ -2,8 +2,11 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
+import type { Own } from "../shelf.ts";
 import { NEWEST, onPage, PAGE } from "../load.ts";
-import { type Answer, NAMES, saidOf, wordsOf } from "../approvals.ts";
+import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
+import { story, talkedOn } from "../talk.ts";
+import { VERSIONS_PAGE } from "../versions.ts";
 import { type Code, codeNotes } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { auditOf, audits } from "./audit.ts";
@@ -49,6 +52,7 @@ import {
 	sayLately,
 	type Sponsor,
 	type Table,
+	siteOf,
 } from "../store.ts";
 import { ROLES } from "../sending.ts";
 import { agreeing } from "./agreements.ts";
@@ -722,78 +726,134 @@ function sharing(order: Order, links: Links, server: string, version: number): B
 	];
 }
 
+/** The sizes of pictures an ad's placements have. */
+const sizesFor = (creative: Creative, all: Records): string[] => [
+	...new Set(
+		all.placements
+			.filter((one) => all.flights.some((flight) => flight.placement_id === one.id && holds(flight, creative.id)))
+			.flatMap((one) => parts(one.sizes)),
+	),
+];
+
+/** The way to see what waits on the website itself, beside the ad as it is. */
+const inPlace = (creative: Creative, server: string, label: string): ActionElement => ({
+	type: "link",
+	label,
+	appearance: "secondary",
+	target: { kind: "external", url: `${server}${VERSIONS_PAGE}?creative=${creative.id}` },
+});
+
 /** What a sponsor said about an ad: a change that waits, or whether they approved it as it is now. */
-function answered(creative: Creative, all: Records, { said: answers = [], code, followed }: Details, given: Record<string, string>): Block[] {
-	const { version } = all;
-	const sizes = [
-		...new Set(
-			all.placements
-				.filter((one) => all.flights.some((flight) => flight.placement_id === one.id && holds(flight, creative.id)))
-				.flatMap((one) => parts(one.sizes)),
-		),
-	];
+function answered(
+	creative: Creative,
+	{ version }: Records,
+	{ said: answers = [], code, followed }: Details,
+	given: Record<string, string>,
+	sizes: string[],
+	server: string,
+): Block[] {
 	const look = (ad: Creative) => looking(ad, code?.html ?? null, sizes, followed);
 	const { good, changed } = saidOf(creative, answers);
-	const waiting = answers.filter((one) => one.status === "new");
+	const waiting = answers.filter((one) => one.status === "new" && one.creative_id === creative.id);
+	// The versions that were sent together are answered together.
+	const rounds = waiting
+		.filter((one) => one.version === 1)
+		.map((one) => waiting.filter((each) => sentTogether(each, one)).sort((each, other) => each.version - other.version));
 	const day = (one: Answer) => new Date(one.at * 1000).toISOString().slice(0, 10);
+	const asWanted = (one: Answer): Creative => {
+		const wanted = JSON.parse(one.ad) as Creative;
+		return { ...creative, ...Object.fromEntries(wordsOf(creative).map((name) => [name, wanted[name] ?? creative[name]])) };
+	};
 	return [
-		...waiting.flatMap((one): Block[] => {
-			const wanted = JSON.parse(one.ad) as Creative;
-			const action = `change:leave:${one.id}:${creative.id}`;
-			const reply = typed(given, action, "reply");
+		...rounds.flatMap((round): Block[] => {
+			const [one] = round;
+			const several = round.length > 1;
+			const wanted = round.map(asWanted);
+			const leave = `change:leave:${one.id}:${creative.id}`;
+			const choose = `choose:versions:${one.id}:${creative.id}`;
+			const reply = typed(given, leave, "reply");
 			const rows = wordsOf(creative)
-				.filter((name) => wanted[name] !== creative[name])
-				.map((name) => ({ what: NAMES[name], now: creative[name], wanted: wanted[name] }));
-			return [
-				{
-					type: "banner",
-					variant: "alert",
-					title: "The sponsor asked for a change",
-					description: `Sent on ${day(one)} from the page of order #${one.order_id}. Until you answer, the ad stays as it is.${one.note ? ` They wrote: ${one.note}` : ""}`,
-				},
-				...(rows.length > 0
+				.filter((name) => wanted.some((ad) => ad[name] !== creative[name]))
+				.map((name) => ({ what: NAMES[name], now: creative[name], ...Object.fromEntries(wanted.map((ad, at) => [`v${at + 1}`, ad[name]])) }));
+			const shown: Block[] =
+				rows.length > 0
 					? [
 							table(
 								[
 									{ key: "what", label: "What" },
 									{ key: "now", label: "Now" },
-									{ key: "wanted", label: "What they want" },
+									...round.map((each, at) => ({ key: `v${at + 1}`, label: several ? `Version ${each.version}` : "What they want" })),
 								],
 								rows,
 								"",
 							),
-							heading("Worth a look before you use it"),
-							look({ ...creative, ...Object.fromEntries(wordsOf(creative).map((name) => [name, wanted[name] ?? creative[name]])) }),
+							...wanted.flatMap((ad, at) => [heading(several ? `Worth a look in version ${round[at].version}` : "Worth a look before you use it"), look(ad)]),
 						]
-					: []),
+					: [];
+			const why = {
+				type: "text_input" as const,
+				action_id: "reply",
+				label: several ? "A note for the sponsor to read (optional)" : "Why, for the sponsor to read (optional)",
+				multiline: true,
+				initial_value: reply ?? typed(given, choose, "reply") ?? "",
+			};
+			return [
 				{
-					type: "actions",
-					elements: [
-						{
-							type: "button",
-							action_id: "change-use",
-							label: rows.length > 0 ? "Use these words" : "Mark it as done",
-							value: { id: creative.id, change: one.id },
-							style: "primary",
-						},
-					],
+					type: "banner",
+					variant: "alert",
+					title: several ? `The sponsor sent ${round.length} versions` : "The sponsor asked for a change",
+					description: `Sent on ${day(one)} from the page of order #${one.order_id}. Until you answer, the ad stays as it is.${one.note ? ` They wrote: ${one.note}` : ""}`,
 				},
-				{
-					type: "accordion",
-					label: "Leave the ad as it is",
-					block_id: `change-no-${one.id}-${version}`,
-					default_open: reply !== null,
-					blocks: [
-						{
-							type: "form",
-							block_id: `change-no-form-${one.id}-${version}`,
-							fields: [
-								{ type: "text_input", action_id: "reply", label: "Why, for the sponsor to read (optional)", multiline: true, initial_value: reply ?? "" },
-							],
-							submit: { label: "Don’t use the change", action_id: action },
-						},
-					],
-				},
+				...shown,
+				...(several
+					? ([
+							{ type: "actions", elements: [inPlace(creative, server, "See them side by side on the website")] },
+							{
+								type: "form",
+								block_id: `choose-${one.id}-${version}`,
+								fields: [
+									{
+										type: "checkbox",
+										action_id: "use",
+										label: "What runs: tick one, or several that take turns. With nothing ticked, the ad stays as it is",
+										options: [
+											...round.map((each, at) => ({
+												value: String(each.id),
+												label: `Version ${each.version}: ${wanted[at].title || wanted[at].desc || wanted[at].alt}`,
+											})),
+											{ value: "keep", label: "The ad as it is now, beside what is ticked" },
+										],
+										initial_value: (typed(given, choose, "use") ?? "").split(",").filter(Boolean),
+									},
+									why,
+								],
+								submit: { label: "Use what is ticked", action_id: choose },
+							},
+						] as Block[])
+					: ([
+							{
+								type: "actions",
+								elements: [
+									{
+										type: "button",
+										action_id: "change-use",
+										label: rows.length > 0 ? "Use these words" : "Mark it as done",
+										value: { id: creative.id, change: one.id },
+										style: "primary",
+									},
+									...(rows.length > 0 ? [inPlace(creative, server, "See it on the website")] : []),
+								],
+							},
+							{
+								type: "accordion",
+								label: "Leave the ad as it is",
+								block_id: `change-no-${one.id}-${version}`,
+								default_open: reply !== null,
+								blocks: [
+									{ type: "form", block_id: `change-no-form-${one.id}-${version}`, fields: [why], submit: { label: "Don’t use the change", action_id: leave } },
+								],
+							},
+						] as Block[])),
 			];
 		}),
 		...(good
@@ -807,6 +867,49 @@ function answered(creative: Creative, all: Records, { said: answers = [], code, 
 					heading("Worth a look", { type: "button", action_id: "link-again", label: "Open the link again", value: creative.id, style: "secondary" }),
 					look(creative),
 				]),
+	];
+}
+
+/** What was written about an ad and what became of it, and a box to write more. The sponsor reads the same on their page. */
+function talking(creative: Creative, all: Records, { said = [], talk }: Details, given: Record<string, string>): Block[] {
+	if (!talk) return [];
+	const lines = story(creative, said, talk);
+	const order = talkedOn(creative, all.orders, all);
+	if (lines.length === 0 && !order) return [];
+	const action = `talk:creatives:${creative.id}`;
+	const mailed = order && siteOf(order, all)?.letters;
+	return [
+		heading("Talk with the sponsor"),
+		// Without names for its columns it is drawn as a list, where long words aren't cut.
+		table(
+			[
+				{ key: "who", label: "" },
+				{ key: "words", label: "" },
+			],
+			lines.map((one) => ({
+				who: `${one.side === "sponsor" ? "The sponsor" : one.name || "You"}, ${brief(new Date(one.at * 1000).toISOString().slice(0, 10))}`,
+				words: [one.what, one.words].filter(Boolean).join(": "),
+			})),
+			"Nothing yet. What you write here is under the ad on their private page.",
+		),
+		...(order && !creative.archived
+			? [
+					{
+						type: "form",
+						block_id: `talk-${creative.id}-${lines.length}`,
+						fields: [
+							{
+								type: "text_input",
+								action_id: "words",
+								label: `Write to the sponsor, under the ad on the page of order #${order.id}. ${mailed ? "They get an email that there is something new, not what it says" : "This website sends its sponsors no emails, so tell them to look"}`,
+								multiline: true,
+								initial_value: typed(given, action, "words") ?? "",
+							},
+						],
+						submit: { label: "Send it", action_id: action },
+					} as Block,
+				]
+			: []),
 	];
 }
 
@@ -1010,6 +1113,36 @@ function getsOf(people: Contact[], { email, roles }: Contact, at: number): strin
 	return people.some((one) => one.roles.length > 0) || at === people.findIndex((one) => one.email !== "")
 		? "Everything"
 		: "None: only the first is emailed until someone has a role";
+}
+
+/** The pictures a sponsor keeps, to take some into the media library, where an ad can use them. */
+function keeping(sponsor: number, { pictures, page }: NonNullable<Details["own"]>, all: Records, server: string): Block[] {
+	const say = (one: Own) =>
+		`${one.name ? `${one.name}, ` : ""}${one.img_width} × ${one.img_height}, since ${brief(new Date(one.at * 1000).toISOString().slice(0, 10))}`;
+	return [
+		{
+			type: "accordion",
+			label: `Pictures they keep (${pictures.length})`,
+			block_id: `own-${sponsor}`,
+			default_open: false,
+			blocks: [
+				...(page ? pictures.map((one) => ({ type: "image", url: `${server}${page}?own=${one.id}`, alt: say(one), title: say(one) }) as Block) : []),
+				{
+					type: "form",
+					block_id: `take-${sponsor}-${all.version}`,
+					fields: [
+						{
+							type: "checkbox",
+							action_id: "pictures",
+							label: "Copy to your media library, where an ad can use them. The sponsor keeps theirs",
+							options: pictures.map((one) => ({ value: String(one.id), label: say(one) })),
+						},
+					],
+					submit: { label: "Copy these", action_id: `take:sponsors:${sponsor}` },
+				},
+			],
+		} as Block,
+	];
 }
 
 /** What was done with a sponsor so far, and who to write to. */
@@ -1439,7 +1572,8 @@ export function record(
 				]
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
-		...(creative ? answered(creative, all, details, given) : []),
+		...(view === "sponsors" && id !== undefined && details.own?.pictures.length ? keeping(id, details.own, all, server) : []),
+		...(creative ? answered(creative, all, details, given, sizesFor(creative, all), server) : []),
 		...(view === "prospects" ? pitching(all.prospects.find((one) => one.id === id) as Prospect, all, given, day) : []),
 		...(view === "codes" ? coding(all.codes.find((one) => one.id === id) as Discount, all, day, server) : []),
 		...(view === "packages" ? pricing(all.packages.find((one) => one.id === id) as Package, details.lately ?? new Map(), day) : []),
@@ -1460,6 +1594,7 @@ export function record(
 			submit: { label: "Save", action_id: `save:${view}:${id}` },
 		},
 		...related(view, id, all, stood, details, server, given, day),
+		...(creative ? talking(creative, all, details, given) : []),
 		heading("Changes"),
 		table(
 			[

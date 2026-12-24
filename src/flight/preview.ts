@@ -23,18 +23,38 @@ export async function previewToken(db: D1Database, creative: number, ends: numbe
 	return `${creative}.${ends}.${await sign(body, await keyOf(db))}`;
 }
 
+/**
+ * Links for whoever answers a sponsor's change, which only last a day: "a" shows
+ * a version that waits, and "c" the creative as it is, whether or not it has a
+ * link of its own.
+ */
+export const LOOK_DAYS = 1;
+export async function lookToken(db: D1Database, kind: "a" | "c", id: number, ends: number): Promise<string> {
+	return `${kind}${id}.${ends}.${await sign(`look.${kind}.${id}.${ends}`, await keyOf(db))}`;
+}
+
 /** The creative a link shows on this site, or null when the link or the asker isn't good. */
 export async function preview(db: D1Database, body: unknown, origin: string | null, now: number): Promise<{ ok: true; format: string; fields: Fields } | null> {
 	if (typeof body !== "object" || body === null) return null;
 	const { v, site: key, token } = body as Record<string, unknown>;
-	const found = typeof token === "string" ? /^(\d{1,15})\.(\d{1,12})\.([a-f0-9]{64})$/.exec(token) : null;
+	const found = typeof token === "string" ? /^([ac]?)(\d{1,15})\.(\d{1,12})\.([a-f0-9]{64})$/.exec(token) : null;
 	if (v !== 1 || typeof key !== "string" || !KEY.test(key) || !found) return null;
-	const [creative, ends] = [Number(found[1]), Number(found[2])];
-	if (ends <= now || !(await ours(db, `preview.${creative}.${ends}`, found[3]))) return null;
+	const [named, ends] = [Number(found[2]), Number(found[3])];
+	const kind = found[1];
+	if (ends <= now || !(await ours(db, `${kind ? `look.${kind}` : "preview"}.${named}.${ends}`, found[4]))) return null;
+
+	const wanted =
+		kind === "a"
+			? await db.prepare("SELECT creative_id, ad FROM ad_answers WHERE id = ? AND status = 'new'").bind(named).first<{ creative_id: number; ad: string }>()
+			: null;
+	if (kind === "a" && !wanted) return null;
+	const creative = wanted?.creative_id ?? named;
 
 	const [sites, ads, flights] = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
-		db.prepare("SELECT * FROM creatives WHERE id = ? AND preview_ends = ?").bind(creative, ends),
+		kind
+			? db.prepare("SELECT * FROM creatives WHERE id = ?").bind(creative)
+			: db.prepare("SELECT * FROM creatives WHERE id = ? AND preview_ends = ?").bind(creative, ends),
 		// Where it is booked on this site, for its link's tags.
 		db
 			.prepare(
@@ -44,7 +64,9 @@ export async function preview(db: D1Database, body: unknown, origin: string | nu
 			)
 			.bind(creative, key),
 	]);
-	const [row, ad] = [(sites.results as SiteRow[])[0], (ads.results as (Ad & { tags: number })[])[0]];
+	const row = (sites.results as SiteRow[])[0];
+	const its = (ads.results as (Ad & { tags: number })[])[0];
+	const ad = its && wanted ? { ...its, ...(JSON.parse(wanted.ad) as Partial<Ad>) } : its;
 	const booked = (flights.results as { placement: string; id: number; campaign: string }[])[0];
 	if (!row || !ad || !allows(toSite(row), origin)) return null;
 	const filling = { site: row.key, placement: booked?.placement ?? "preview", order: booked ? campaignOf(booked) : "preview" };

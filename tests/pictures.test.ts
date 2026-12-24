@@ -3,14 +3,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { adsOf } from "../src/flight/ads.ts";
+import { linksOf } from "../src/flight/links.ts";
+import { needsOf } from "../src/flight/needs.ts";
 import { bare } from "../src/flight/bare.ts";
 import { backup, restore } from "../src/flight/backup.ts";
 import { ASKED_KEY, MOST_PICTURE, readPicture, samePicture, tidyPictures } from "../src/flight/pictures.ts";
+import { picturesOf } from "../src/flight/shelf.ts";
+import { orderPage } from "../src/flight/sponsor.ts";
 import { bookRequest, declineRequest, deleteRequest, kindsOf, WAITING } from "../src/flight/requests.ts";
 import { ready } from "../src/flight/schema.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
-import type { Values } from "../src/flight/store.ts";
+import { forget, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { everything, ACTOR, add, d1, NOW, setUp, storage } from "./helpers.ts";
 import { DatabaseSync } from "node:sqlite";
@@ -147,16 +152,22 @@ test("what a camera wrote in a picture is taken out, and the picture stays as it
 test("a sponsor sends the kinds of ad that all of a package's placements take", async () => {
 	const { db, site, placement, pack, open, send } = await selling();
 	const all = await everything(db);
-	assert.deepEqual(kindsOf(all.packages[0], all.placements), { formats: ["text", "image", "banner"], sizes: ["300x250"] });
+	assert.deepEqual(kindsOf(all.packages[0], all.placements), {
+		formats: ["text", "image", "banner"],
+		sizes: ["300x250"],
+		wants: [{ name: "Top", sizes: ["300x250"] }],
+	});
 	const page = await (await open("/shop/sponsor")).text();
 	assert.ok(page.includes("multipart/form-data") && page.includes("Takes text ads, image ads and banners of 300 × 250"));
 
 	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side", formats: ["text", "banner"], sizes: ["728x90"] });
 	const both = await add(db, "packages", { name: "Both", placements: [String(placement), String(side)], days: 7, pictures: true });
-	assert.match(await wrong(await send({ package: both })), /Both takes text ads\. Choose one of those/);
+	assert.match(await wrong(await send({ package: both })), /Both takes text ads and banners of 728 × 90, 300 × 250\. Choose one of those/);
 	await add(db, "packages", { enabled: false }, both);
 	await add(db, "packages", { placements: [String(placement), String(side)] }, pack);
-	assert.deepEqual(kindsOf((await everything(db)).packages[0], (await everything(db)).placements).formats, ["text"], "no banner fits both");
+	assert.deepEqual(kindsOf((await everything(db)).packages[0], (await everything(db)).placements).formats, ["text", "banner"], "a banner for each");
+	await add(db, "placements", { formats: ["text"], sizes: [] }, side);
+	assert.deepEqual(kindsOf((await everything(db)).packages[0], (await everything(db)).placements).formats, ["text"]);
 	assert.equal((await (await open("/shop/sponsor")).text()).includes('type="file"'), false);
 	assert.equal((await send()).status, 400, "a page opened before that has to be reloaded");
 
@@ -220,7 +231,9 @@ test("a picture is private until it is booked, and then it is the library's", as
 	assert.ok((await (await open(path)).text()).includes(`/v1/image/${ad.img}`));
 	assert.equal((await open(`${path}?picture`)).status, 404);
 	await tidyPictures(db, bucket, NOW + 3601);
-	assert.deepEqual([...files.keys()], [ad.img]);
+	const [own] = await picturesOf(db, all.orders.find((one) => one.id === order)?.sponsor_id as number);
+	assert.deepEqual([...files.keys()].sort(), [ad.img, own.img].sort(), "what is left is the ad's, and the sponsor's own");
+	assert.equal(samePicture(own.img, key), true);
 });
 
 test("a booking that fails leaves nothing in the library, and a picture that is gone says so", async () => {
@@ -280,4 +293,130 @@ test("a backup has the pictures that wait, for the same private page", async () 
 	const made = await restore(next, other.library, other.bucket, file, NOW);
 	assert.deepEqual([made.pictures, made.missing], [1, 0]);
 	assert.deepEqual(other.files.get(key)?.data, files.get(key)?.data);
+});
+
+/** A package with two places: one takes a banner of either of two sizes, the other of one. */
+async function sizes() {
+	const its = await selling(["text", "banner"]);
+	const { db, site, placement, pack, bucket } = its;
+	await add(db, "placements", { sizes: ["728x90", "320x50"] }, placement);
+	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side", formats: ["banner"], sizes: ["300x250"] });
+	await add(db, "packages", { placements: [String(placement), String(side)] }, pack);
+	const post = (values: Values, files: Record<string, Uint8Array<ArrayBuffer>[]>) => {
+		const body = new FormData();
+		const said = { package: pack, starts: "2027-01-12", sponsored: "Contoso", website: "https://contoso.example/", email: "ada@contoso.example" };
+		for (const [name, value] of Object.entries({ ...said, format: "banner", url: "https://contoso.example/start", alt: "A pan", note: "", ...values }))
+			body.append(name, String(value));
+		for (const [name, some] of Object.entries(files)) for (const one of some) body.append(name, new Blob([one]), "x");
+		return its.open("/shop/sponsor", { method: "POST", headers: { Origin: SERVER }, body });
+	};
+	const order = (key: string, query = "", init: RequestInit = {}, at = NOW) =>
+		orderPage(new Request(`${SERVER}/order/${key}${query}`, init), db, "order", key, async () => false, at, fetch, bucket);
+	return { ...its, side, post, order };
+}
+
+test("one picture comes in every size its package needs, and each place gets the ones that fit", async () => {
+	const { db, files, shelved, bucket, library, open, post, placement, side } = await sizes();
+	const page = await (await open("/shop/sponsor")).text();
+	assert.ok(page.includes("[&#34;728x90&#34;,&#34;Top&#34;]") && page.includes("[&#34;300x250&#34;,&#34;Side&#34;]"), "the page knows what to cut");
+	assert.match(await wrong(await post({}, { picture: [png(728, 90)] })), /There is no banner for Side yet\. It takes 300 × 250/);
+	assert.match(await wrong(await post({}, { picture: [png(728, 90), png(301, 250)] })), /One picture is 301 × 250/);
+	assert.equal(files.size, 0);
+
+	const cut = [png(1456, 180), png(320, 50), png(600, 500), png(300, 250)];
+	const answer = await post({ focus: "20 80" }, { picture: cut, original: [png(2400, 1600)] });
+	assert.equal(answer.status, 303);
+	const path = String(answer.headers.get("Location"));
+	assert.equal(files.size, 4, "three sizes, one of each, and the whole picture");
+	for (const at of [0, 1, 2]) assert.equal((await open(`${path}?picture=${at}`)).status, 200);
+	assert.equal((await open(`${path}?picture=3`)).status, 404, "the whole picture is no part of the ad");
+	const again = await post({ focus: "20 80" }, { picture: cut, original: [png(2400, 1600)] });
+	assert.notEqual(again.headers.get("Location"), path, "another form is another request");
+	await tidyPictures(db, bucket, NOW + 3601);
+	assert.equal(files.size, 8, "a size that a request names stays");
+
+	const id = await bookRequest(db, 1, null, "", ACTOR, NOW, "", { library, bucket });
+	const all = await everything(db);
+	const its = (at: number) => {
+		const flight = all.flights.find((one) => one.order_id === id && one.placement_id === at)!;
+		return adsOf(flight).map((one) => {
+			const ad = all.creatives.find((each) => each.id === one.creative)!;
+			return `${ad.img_width}x${ad.img_height}`;
+		});
+	};
+	assert.deepEqual([its(placement), its(side)], [["1456x180", "320x50"], ["300x250"]]);
+	assert.equal(shelved.prepare("SELECT COUNT(*) AS n FROM media").get()?.n, 3);
+	const order = all.orders.find((one) => one.id === id)!;
+	assert.deepEqual(
+		(await picturesOf(db, order.sponsor_id)).map((one) => [one.img_width, one.img_height]),
+		[[2400, 1600]],
+		"they keep the whole picture, not its sizes",
+	);
+	assert.ok(needsOf(order, all, [], "2027-01-02").find((one) => one.what === "approved")?.done, "every size is as they sent it");
+});
+
+test("a sponsor uses their pictures and words again, and nobody else reaches them", async () => {
+	const { db, sqlite, files, bucket, library, post, open, order, site } = await sizes();
+	await post({}, { picture: [png(728, 90), png(300, 250)] });
+	const id = await bookRequest(db, 1, null, "", ACTOR, NOW, "", { library, bucket });
+	sqlite.exec(`UPDATE orders SET status = 'authorized' WHERE id = ${id}`);
+	const key = String((await linksOf(db, id)).order);
+	const theirs = async () => (await everything(db)).orders.find((one) => one.id === id)?.sponsor_id as number;
+	assert.equal((await picturesOf(db, await theirs())).length, 2, "finished banners are kept as they are");
+
+	const page = await (await order(key)).text();
+	assert.ok(page.includes(`/shop/sponsor?with=${key}"`) && page.includes("“A pan”"));
+	for (const { img } of await picturesOf(db, await theirs())) assert.equal(page.includes(img.slice(9, 41)), false, "nobody is told its name");
+	const form = await (await open(`/shop/sponsor?with=${key}`)).text();
+	assert.ok(form.includes('value="Contoso"') && form.includes(`/order/${key}?own=2`));
+	assert.equal(form.includes("ada@contoso.example"), false);
+	const stranger = await (await open(`/shop/sponsor?with=${"0".repeat(32)}`)).text();
+	assert.equal(stranger.includes("Contoso") || stranger.includes("own="), false);
+
+	const other = await add(db, "sponsors", { name: "Fabrikam" });
+	const theirsToo = await add(db, "orders", { sponsor_id: String(other), kind: "paid", status: "authorized", starts: "2027-01-01", ends: "2027-02-01" });
+	const otherKey = String((await linksOf(db, theirsToo)).order);
+	assert.deepEqual([(await order(key, "?own=1")).status, (await order(otherKey, "?own=1")).status], [200, 404]);
+
+	// Sent with the link, it says whose it is, and one of their own cut again isn't kept twice.
+	assert.equal((await post({ with: key, mine: 1, focus: "50 50" }, { picture: [png(728, 90, 9), png(300, 250, 9)] })).status, 303);
+	const [asked] = (await everything(db)).requests.filter((one) => one.status === "new");
+	assert.equal(asked.sent_by, await theirs());
+	await bookRequest(db, asked.id, asked.sent_by, "", ACTOR, NOW, "", { library, bucket });
+	assert.equal((await picturesOf(db, await theirs())).length, 2);
+
+	const send = (fields: Record<string, string>, picture?: Uint8Array<ArrayBuffer>) => {
+		const body = new FormData();
+		for (const [name, value] of Object.entries(fields)) body.set(name, value);
+		if (picture) body.set("picture", new Blob([picture]), "x");
+		return order(key, "", { method: "POST", headers: { Origin: SERVER }, body });
+	};
+	assert.equal((await send({ do: "keep", name: "Our logo" }, png(500, 500))).status, 303);
+	assert.equal((await send({ do: "keep" }, png(500, 500))).status, 303);
+	assert.deepEqual(
+		[(await picturesOf(db, await theirs())).length, (await picturesOf(db, await theirs()))[0].name],
+		[3, "Our logo"],
+		"the same one is kept once",
+	);
+	assert.equal((await send({ do: "keep" }, new TextEncoder().encode("<svg>"))).status, 422);
+
+	// They travel with a backup, and go when they are removed.
+	const file = new Uint8Array(await new Response(await backup(db, library, bucket, "1.0.0", NOW)).arrayBuffer());
+	const [fresh, store] = [d1(new DatabaseSync(":memory:")), storage()];
+	await ready(fresh);
+	assert.equal((await restore(fresh, store.library, store.bucket, file, NOW)).missing, 0);
+	assert.equal([...store.files.keys()].filter((one) => one.startsWith("sponsors/")).length, 3);
+
+	const before = files.size;
+	assert.equal((await send({ do: "drop", picture: "3" })).status, 303);
+	assert.equal(files.size, before - 1);
+	await order(otherKey, "", { method: "POST", headers: { Origin: SERVER }, body: new URLSearchParams({ do: "drop", picture: "1" }) });
+	assert.equal((await picturesOf(db, await theirs())).length, 2, "nobody removes another sponsor's");
+	await forget(db, await theirs(), ACTOR, NOW);
+	await tidyPictures(db, bucket, NOW + 3601);
+	assert.equal(
+		[...files.keys()].some((one) => one.startsWith("sponsors/")),
+		false,
+	);
+	assert.ok(site);
 });

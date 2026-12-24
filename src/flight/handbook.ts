@@ -370,7 +370,7 @@ function sponsors({ all, stood, now }: Now): string {
 		}
 		<h2>What a sponsor can see and do</h2>
 		<p>Sponsors have no account. Each order has two private links, and whoever has one can open it:</p>
-		<dl class="topics"><div><dt>The booking page</dt><dd>For the sponsor. It says where the booking stands, shows the ad and its results, and has your payment link. They approve their ad or ask for a change there. A change waits for you and never goes live by itself. Until the ad shows, a list says what it still needs, and the order’s screen has the same one.</dd></div>
+		<dl class="topics"><div><dt>The booking page</dt><dd>For the sponsor. It says where the booking stands, shows the ad and its results, and has your payment link. They approve their ad there, ask for a change in up to three versions, and write to you under it. A change waits for you and never goes live by itself. Until the ad shows, a list says what it still needs, and the order’s screen has the same one.</dd></div>
 			<div><dt>The results page</dt><dd>To pass on. It has the numbers and the ad, and no price or button.</dd></div></dl>
 		<p>Neither shows a tier, a problem or another sponsor, and a share only where you turn that on for the order. You can replace a link or turn it off on the order’s screen.</p>`;
 }

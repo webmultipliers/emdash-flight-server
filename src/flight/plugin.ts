@@ -44,6 +44,9 @@ import type { FlightEnv } from "./router.ts";
 import { adminPages, PAGES, type Place, screen, type View } from "./screens.ts";
 import { type Guide, guided, guiding, testable } from "./screens/guide.ts";
 import { onSites } from "./sites.ts";
+import { toLibrary } from "./pictures.ts";
+import { type Own, picturesOf } from "./shelf.ts";
+import { talkOn, weWrote } from "./talk.ts";
 import { canSee, fitting, jobLog, people, permit, reaches, setJob, whoIs } from "./staff.ts";
 import { load, isListed, type Want, wantOf } from "./load.ts";
 import {
@@ -78,6 +81,14 @@ import { newsOf, VERSION, versionsRun } from "./updates.ts";
 
 const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
 const isView = (value: unknown): value is View => isTable(value) || PAGES.some((page) => page.view === value);
+
+/** The pictures a sponsor keeps, with the private page of an order that shows them. */
+async function ownOf(db: D1Database, sponsor: number, all: Records): Promise<{ pictures: Own[]; page: string } | undefined> {
+	const pictures = await picturesOf(db, sponsor);
+	const order = pictures.length > 0 ? all.orders.find((one) => one.sponsor_id === sponsor) : undefined;
+	const key = order && (await linksOf(db, order.id)).order;
+	return { pictures, page: key ? `/order/${key}` : "" };
+}
 
 /** A place named by a button, or by the page's address. The dashboard's widget is the overview. */
 function toPlace(value: unknown): Place {
@@ -233,6 +244,32 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			const { reply = "" } = typedText(interaction.values);
 			const creative = await answerChange(db, Number(which), false, reply, actor, now);
 			return { place: { view: "creatives", id: creative }, done: "The ad stays as it is. Their page says so." };
+		}
+		if (verb === "choose") {
+			const ticked = (Array.isArray(interaction.values.use) ? interaction.values.use : []).map(String);
+			const use = ticked.filter((one) => one !== "keep").map(Number);
+			const creative = await answerChange(db, Number(which), { use, keep: ticked.includes("keep") }, typedText(interaction.values).reply ?? "", actor, now);
+			const done =
+				use.length === 0
+					? "The ad stays as it is. Their page says so."
+					: use.length > 1 || ticked.includes("keep")
+						? "Done. They take turns wherever this ad shows. How often is on the flight’s screen."
+						: "Done. The ad reads as in that version.";
+			return { place: { view: "creatives", id: creative }, done };
+		}
+		if (verb === "talk") {
+			await weWrote(db, Number(which), typedText(interaction.values).words ?? "", actor, now);
+			return { place: { view: "creatives", id: Number(which) }, done: "It is on their page." };
+		}
+		if (verb === "take") {
+			const ids = Array.isArray(interaction.values.pictures) ? interaction.values.pictures.map(Number) : [];
+			const sponsor = Number(which);
+			const some = (await picturesOf(db, sponsor)).filter((one) => ids.includes(one.id));
+			if (some.length === 0) throw new Problem("Choose the pictures to copy.");
+			const { name } = (await db.prepare("SELECT name FROM sponsors WHERE id = ?").bind(sponsor).first<{ name: string }>()) ?? { name: "" };
+			let copied = 0;
+			for (const one of some) if (await toLibrary({ library, bucket }, one, { name: `sponsor-${sponsor}-${one.id}`, alt: one.name || name }, now)) copied++;
+			return { place: { view: "sponsors", id: sponsor }, done: `In your media library: ${copied}.` };
 		}
 		if (verb === "letter") {
 			const { address = "", subject = "", text = "" } = typedText(interaction.values);
@@ -547,7 +584,9 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "propose") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
-		if (verb === "change") return { view: "creatives", id: Number(on), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "take") return { view: "sponsors", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "talk") return { view: "creatives", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "change" || verb === "choose") return { view: "creatives", id: Number(on), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
@@ -787,6 +826,8 @@ export function createPlugin() {
 							guide,
 							asked,
 							said,
+							own: sponsor && !closed && person.job !== "read" ? await ownOf(db, sponsor.id, all) : undefined,
+							talk: one?.view === "creatives" ? await talkOn(db, [one.id]) : undefined,
 							followed: opening && (await followed(db, opening, server, now)),
 							pick: spot,
 							links,

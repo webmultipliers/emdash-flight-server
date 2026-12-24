@@ -74,7 +74,14 @@ export function soldIn(order: Order, { flights, mentions }: Pick<Records, "fligh
 	return { flights: its(flights).filter((one) => one.enabled), mentions: its(mentions) };
 }
 
-export const orderPrice = (order: Order): string => (order.kind === "comp" ? "Free" : order.amount === null ? UNPRICED : priceIn(order.amount, order.currency));
+export const orderPrice = (order: Order): string =>
+	order.kind === "comp"
+		? order.trade
+			? `No money. In return: ${order.trade}`
+			: "Free"
+		: order.amount === null
+			? UNPRICED
+			: priceIn(order.amount, order.currency);
 
 /** What an order says to its sponsor, line by line. It holds nothing from the operator's own lists. */
 export function orderLines(order: Order, all: Records): [string, string][] {
@@ -113,7 +120,19 @@ export function orderLines(order: Order, all: Records): [string, string][] {
 export function dealOf(order: Order, all: Records): string {
 	const { flights, mentions } = soldIn(order, all);
 	return JSON.stringify([
-		[order.sponsor_id, order.kind, order.starts, order.ends, order.amount, order.currency, order.whole, order.prepaid, order.due, order.renew_days],
+		[
+			order.sponsor_id,
+			order.kind,
+			order.starts,
+			order.ends,
+			order.amount,
+			order.currency,
+			order.whole,
+			order.prepaid,
+			order.due,
+			order.renew_days,
+			...(order.kind === "comp" && order.trade ? [order.trade] : []),
+		],
 		flights.map((one) => [
 			...[one.placement_id, voiceOf(one), one.starts, one.ends, one.goal],
 			...[one.pages, one.except_pages, one.devices, one.countries, one.hours],

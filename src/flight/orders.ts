@@ -7,6 +7,11 @@ export const STATUSES: Record<string, string> = { draft: "Draft", authorized: "A
 export const PAYMENTS: Record<string, string> = { "": "Not set", unpaid: "Unpaid", paid: "Paid", overdue: "Overdue" };
 export const TIER_NAMES: Record<string, string> = { exclusive: "Exclusive", paid: "Paid", house: "House" };
 
+/** What an order brings: money, something else, nothing, or it is the site's own. Each is told apart, and never added to another. */
+export const BRINGS = { cash: "Cash", trade: "Trades", free: "Given free", house: "House" };
+export const bringing = (order: { kind: string; trade: string; trade_value: number | null }): keyof typeof BRINGS =>
+	order.kind === "house" ? "house" : order.kind === "paid" ? "cash" : order.trade !== "" || order.trade_value !== null ? "trade" : "free";
+
 /** Whether a flight of this tier may run under an order of this kind. */
 export function kindFits(tier: string, kind: string): boolean {
 	return tier === "house" ? kind === "house" : kind === "paid" || kind === "comp";

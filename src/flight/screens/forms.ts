@@ -176,7 +176,24 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				date("starts", "First day", today),
 				date("ends", "Last day (leave empty for no end)"),
 				date("held_until", "While it is a draft, hold its days until (leave empty for no end)"),
-				amount("Amount", "750.00"),
+				...["paid", "house"].map((kind): FormField => ({ ...amount("Amount", "750.00"), condition: { field: "kind", eq: kind } })),
+				...(
+					[
+						amount("What it would have cost (optional). Reports show it apart from money", "750.00"),
+						input("trade", "What you got for it, for a trade (empty is given free). Its sponsor reads this on an insertion order", {
+							placeholder: "Two mentions in their newsletter",
+						}),
+						{
+							type: "text_input",
+							action_id: "trade_value",
+							label: "What that is worth to you (optional). Only you see it",
+							placeholder: "500.00",
+							initial_value:
+								given.trade_value ??
+								(record && (record as Order).trade_value !== null ? fromUnits((record as Order).trade_value as number, (record as Order).currency) : ""),
+						},
+					] as FormField[]
+				).map((one): FormField => ({ ...one, condition: { field: "kind", eq: "comp" } })),
 				input("currency", "Currency", { or: "USD" }),
 				select("payment", "Payment: it never stops a flight. A due date makes it overdue by itself", options(PAYMENTS)),
 				date("due", "Payment due"),

@@ -202,6 +202,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		ends: "YYYY-MM-DD, or empty for no end",
 		amount: "such as 750.00",
 		currency: "",
+		trade: "for a comp order: what was received for it, in words; its sponsor reads it on an insertion order. Empty is given free",
+		trade_value: "what that is worth to the operator, such as 500.00, or empty when nobody said; only for reports",
 		payment: `${words(PAYMENTS)}, or empty`,
 		due: "YYYY-MM-DD",
 		reference: "a plain ID, never a link",
@@ -661,7 +663,7 @@ export const TOOLS: Record<string, Tool> = {
 				},
 				money: money(all.orders, asked),
 				money_note:
-					"part is what falls in these days when each price is spread evenly over its order's days, so months add up. amount is the same orders in full. Money is for the operator only. Never put it in anything a sponsor is sent.",
+					"part is what falls in these days when each price is spread evenly over its order's days, so months add up. amount is the same orders in full. For trades and what was given free, both are the value the operator stated, never money, and received is what they got for a trade. Never add cash, trades and what was given free together, or one currency to another. Money is for the operator only. Never put it in anything a sponsor is sent.",
 			};
 		},
 	}),

@@ -73,6 +73,8 @@ async function orders(db: D1Database, which: string, values: (string | number)[]
 			reference: one.reference,
 			renews: one.follows || "",
 			archived: one.archived ? "yes" : "no",
+			trade: one.trade,
+			trade_value: amount(one.trade_value, one.currency),
 		};
 	});
 }
@@ -192,7 +194,7 @@ const COLUMNS: Record<string, string[]> = {
 	links: ["day", "sponsor", "kind", "name", "address", "sent", "opened", "clicks", "automatic"],
 	orders: [
 		...["id", "name", "sponsor_id", "sponsor", "website", "contact", "site", "kind", "status", "starts", "ends", "amount", "currency", "paid", "owed"],
-		...["payment", "due", "reference", "renews", "archived"],
+		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value"],
 	],
 	payments: ["id", "day", "order_id", "order", "sponsor", "amount", "currency", "reference", "service", "service_id"],
 	requests: [

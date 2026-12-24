@@ -150,6 +150,18 @@ A missing acceptance stops nothing: the ad runs when you authorize the order. It
 
 Each accepted document has a **fingerprint**, the SHA-256 of its exact words. The page links to those words, so anyone can work it out again and see that no letter changed.
 
+## Give an ad away or trade it
+
+Not every ad is paid with money. An order of the kind **Comp or barter** can say what it was worth, so that a yearly report is honest about what was money and what wasn't.
+
+1. On the order, choose the kind **Comp or barter**.
+2. **What it would have cost** is the value you state for it. **What you got for it** makes it a trade, such as "Two mentions in their newsletter". Leave that empty for an ad you gave free. **What that is worth to you** is your own estimate.
+3. Under **Reports**, choose the days, such as a whole year, and open **Money**.
+
+Cash, trades and what you gave free have lines of their own, and each currency too. They are never added together. Under them is what you got for each trade. An order without a price or a value is counted on a line that says so, and never as 0.
+
+The sponsor reads what you get in return only on a proposal or an insertion order made from the order. The values are for you. What a trade means for your tax depends on where you are, so ask someone who knows.
+
 ## What happens to a request
 
 1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, up to 2 MB, for an image ad or a banner. They can't ask for days when the package's share of voice is already sold.

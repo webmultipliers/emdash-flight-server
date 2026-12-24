@@ -33,7 +33,7 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 | --- | --- | --- |
 | `results` | ad, placement and day | day, site, placement, sponsor, ad, served, seen, clicks, seconds, timed |
 | `links` | spot in a newsletter, post or episode | day, sponsor, kind, name, address, sent, opened, clicks, automatic |
-| `orders` | order | id, name, sponsor_id, sponsor, website, contact\*, site, kind, status, starts, ends, amount, currency, paid, owed, payment, due, reference, renews, archived |
+| `orders` | order | id, name, sponsor_id, sponsor, website, contact\*, site, kind, status, starts, ends, amount, currency, paid, owed, payment, due, reference, renews, archived, trade, trade_value |
 | `payments` | payment recorded | id, day, order_id, order, sponsor, amount, currency, reference, service, service_id |
 | `requests` | request | id, received, status, answered, order_id, sponsor, website, email\*, note\*, site, package, starts, ends, amount, currency |
 

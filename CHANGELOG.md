@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.51.0
+
+- **What free and traded ads are worth.** An order of the kind **Comp or barter** can say what it would have cost, what you got for it, and what that is worth to you.
+- **Three lines that are never added together.** **Reports**, **Money** shows cash, trades and what you gave free beside each other, each currency apart, and lists what you got for each trade. Choose a year for a yearly report.
+- **Nothing is made up.** Orders without a price or a value have a line that says so, instead of a 0. That is every free order you made before, until you fill it in. If you had put an amount on one, it counts as its stated value.
+- An insertion order for a trade says what you get in return, instead of "Free".
+- Connected tools get two more columns for orders, `trade` and `trade_value`.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because it can fill these in too.
+- **Going back:** An older version doesn't show what you got for a trade, and its insertion orders say "Free". What you wrote is there when you update again.
+
 ## 0.50.0
 
 - **Take offers for a package.** For a place that several sponsors want, set **Take offers until** on its package. Sponsors send their days, their share and their price on the usual form, and you choose after that day. A price in the package is the least they can offer.

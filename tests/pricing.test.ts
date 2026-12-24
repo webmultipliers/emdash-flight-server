@@ -119,21 +119,21 @@ test("nobody asks at a price they haven't read, and the price isn't taken from t
 	const page = await (await ask("/shop/sponsor")).text();
 	assert.ok(page.includes("It costs 20% more in January.") && page.includes("data-quote") && page.includes("<script nonce="));
 	assert.deepEqual(await (await ask(`/shop/sponsor?price=${pack}&starts=2027-01-12`)).json(), {
-		quoted: "36000 USD",
+		quoted: `${pack} 36000 USD`,
 		lines: ["On these days: $360.00", "Package: $300.00", "January, 20% more: +$60.00"],
 	});
 	for (const odd of [`price=${pack}&starts=x`, `price=${pack}&starts=2020-01-01`, "price=99&starts=2027-01-12"])
 		assert.equal(await (await ask(`/shop/sponsor?${odd}`)).json(), null, odd);
 
-	for (const quoted of ["", "1 USD", "30000 USD"]) {
+	for (const quoted of ["", `${pack} 1 USD`, `${pack} 30000 USD`, "99 36000 USD"]) {
 		const first = await send({ quoted });
 		assert.equal(first.status, 409, quoted);
 		const said = await first.text();
-		assert.ok(said.includes("On these days it costs $360.00. Nothing was sent yet.") && said.includes('name="quoted" value="36000 USD"'));
+		assert.ok(said.includes("On these days it costs $360.00. Nothing was sent yet.") && said.includes(`name="quoted" value="${pack} 36000 USD"`));
 	}
 	assert.equal((await everything(db)).requests.length, 0);
 
-	const sent = await send({ quoted: "36000 USD" });
+	const sent = await send({ quoted: `${pack} 36000 USD` });
 	assert.equal(sent.status, 303);
 	const [made] = (await everything(db)).requests;
 	assert.equal(made.amount, 36000);
@@ -149,9 +149,11 @@ test("nobody asks at a price they haven't read, and the price isn't taken from t
 });
 
 test("a package without rules asks nothing more of a sponsor", async () => {
-	const { ask, send } = await shop();
+	const { db, ask, send, pack } = await shop();
 	assert.equal((await (await ask("/shop/sponsor")).text()).includes("<script"), false);
-	assert.equal((await send({ quoted: "1 USD" })).status, 303, "it costs what the page says");
+	assert.equal((await send({ quoted: "99 1 USD" })).status, 303, "that was another package");
+	await add(db, "packages", { amount: "400" }, pack);
+	assert.equal((await send({ quoted: `${pack} 30000 USD` })).status, 409, "it costs more since they read it");
 });
 
 test("the rules are checked as they are saved, and Claude reads the suggestion", async () => {

@@ -239,7 +239,7 @@ async function offers(
 	const from = url.searchParams.get("price");
 	if (from !== null && request.method !== "POST") {
 		const said = quoted(shop, from, url.searchParams.get("starts") ?? "");
-		return Response.json(said && { quoted: markOf(said), lines: sayPrice(said) }, { headers: { "Cache-Control": "no-store" } });
+		return Response.json(said && { quoted: markOf(from, said), lines: sayPrice(said) }, { headers: { "Cache-Control": "no-store" } });
 	}
 	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") =>
 		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms), site, { script: sold.some(isMoving) ? pricer : "" });
@@ -265,7 +265,7 @@ async function offers(
 	// Nobody asks for something at a price they haven't seen. What the form says it was is only compared with the real one.
 	const its = quoted(shop, answers.package, answers.starts);
 	const read = sent.get("quoted") ?? "";
-	if (its && read !== markOf(its) && ((read !== "" && isMoving(chosen)) || its.total !== askingPrice(chosen).amount))
+	if (its && read !== markOf(answers.package, its) && (read.startsWith(`${chosen.id} `) || its.total !== askingPrice(chosen).amount))
 		return show(
 			409,
 			answers,
@@ -299,8 +299,8 @@ function quoted({ sold, issues, today }: Shop, id: string, starts: string): Quot
 	return quote(one, daysOf(one, starts, issuesFrom(one, starts, issues)), today);
 }
 
-/** A price as a form remembers which one was read. */
-const markOf = ({ total, currency }: Quote): string => `${total} ${currency}`;
+/** A price as a form remembers which one was read, and for which package. */
+const markOf = (id: string, { total, currency }: Quote): string => `${id} ${total} ${currency}`;
 
 /** A price for some days, line by line, the price itself first. */
 const sayPrice = (one: Quote): string[] => [`On these days: ${priceIn(one.total, one.currency)}`, ...sayQuote(one)];
@@ -450,7 +450,7 @@ function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answe
 			<input type="hidden" name="form" value="${esc(form)}">
 			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "")).join("")}</fieldset>
 			${field("starts", "First day", sold.some((one) => one.newsletter_id) ? "In a newsletter, you get the next issues with a free spot from this day on" : "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
-			<input type="hidden" name="quoted" value="${its ? markOf(its) : ""}">
+			<input type="hidden" name="quoted" value="${its ? markOf(filled.package || only, its) : ""}">
 			<p class="box quote" data-quote role="status"${its ? "" : " hidden"}>${
 				its
 					? sayPrice(its)

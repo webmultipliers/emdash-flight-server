@@ -37,6 +37,8 @@ async function screen(interaction) {
 	return data.blocks;
 }
 // Orders has a table of what is owed before its list.
+// A number in a list has a rate below it.
+const number = (said) => Number(String(said).split("\n")[0].replaceAll(",", ""));
 // A list can be in the first tab of its screen.
 const list = (page) =>
 	screen({ type: "page_load", page }).then(
@@ -107,8 +109,8 @@ await pool(SHOWINGS, 50, async (index) => {
 	expected.clicks += click;
 });
 await count("1.1.1.1.1.forged", ["served"]);
-const row = (await list("/orders")).find((one) => one.sponsor === counted);
-const actual = { served: row.served, seen: row.seen, clicks: row.clicks };
+const row = (await list("/orders")).find((one) => one.open.label.includes(` ${counted},`));
+const actual = { served: number(row.served), seen: number(row.seen), clicks: number(row.clicks) };
 console.log("Counts expected", expected, "and counted", actual);
 assert.deepEqual(actual, expected);
 

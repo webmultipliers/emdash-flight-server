@@ -46,6 +46,7 @@ import { brief } from "../time.ts";
 import {
 	besideWhole,
 	chart,
+	counts,
 	doubled,
 	go,
 	heading,
@@ -104,7 +105,7 @@ export function list(
 			};
 	const rows = {
 		orders: () => orderTable(onPage(all.orders, all.part), all, day),
-		flights: () => flightTable(onPage(stood, all.part), all, "No flights yet."),
+		flights: () => flightTable(onPage(stood, all.part), all, "No flights yet.", day),
 		creatives: () => creativeTable(onPage(all.creatives, all.part), all),
 		placements: () => placementTable(onPage(all.placements, all.part), all, did),
 		packages: () => packageTable(onPage(all.packages, all.part), all),
@@ -128,7 +129,7 @@ export function list(
 						website: one.website,
 						orders: orders.length,
 						creatives: all.creatives.filter((creative) => creative.sponsor_id === one.id).length,
-						...total(flights),
+						...counts(total(flights)),
 					};
 				}),
 				"No sponsors yet.",
@@ -733,7 +734,7 @@ function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
 	const line = (id: number, part: string) => ({
 		open: open("creatives", id, ad(id) ? name.creative(ad(id) as Creative) : ""),
 		part,
-		...(did.find((one) => one.creative_id === id) ?? { served: 0, seen: 0, clicks: 0 }),
+		...counts(did.find((one) => one.creative_id === id) ?? { served: 0, seen: 0, clicks: 0 }),
 		link: ad(id) ? linkOf(flight, all, id) : "",
 	});
 	return [
@@ -804,18 +805,15 @@ function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
 }
 
 function related(view: Table, id: number, all: Records, stood: Stood[], details: Details, server: string, given: Record<string, string>, day: string): Block[] {
-	const flights = (of: (one: Stood) => boolean): Block => flightTable(stood.filter(of), all, "No flights yet.");
+	const flights = (of: (one: Stood) => boolean, placed = true): Block => flightTable(stood.filter(of), all, "No flights yet.", day, placed);
 	switch (view) {
 		case "sponsors":
 			return [
 				heading("Orders", go("Add an order", { view: "orders", id: "new", given: { sponsor_id: String(id) } })),
-				without(
-					"sponsor",
-					orderTable(
-						all.orders.filter((one) => one.sponsor_id === id),
-						all,
-						day,
-					),
+				orderTable(
+					all.orders.filter((one) => one.sponsor_id === id),
+					all,
+					day,
 				),
 				heading("Creatives", go("Add a creative", { view: "creatives", id: "new", given: { sponsor_id: String(id), sponsored: named(all).sponsor(id) } })),
 				without(
@@ -904,10 +902,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				{ type: "context", text: sayLately([details.lately?.get(id)]) },
 				{ type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] },
 				heading(all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights`),
-				without(
-					"placement",
-					flights((flight) => flight.placement_id === id),
-				),
+				flights((flight) => flight.placement_id === id, false),
 			];
 		}
 		case "sites": {
@@ -946,7 +941,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 		case "flights": {
 			const daily = table(
 				[{ key: "day", label: "Day" }, ...NUMBERS],
-				details.days.map((one) => ({ ...one, day: brief(one.day) })),
+				details.days.map((one) => ({ day: brief(one.day), ...counts(one) })),
 				"Nothing counted yet.",
 			);
 			return [

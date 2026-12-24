@@ -6,25 +6,20 @@ import { CLICKS_NOTE } from "../clicks.ts";
 import { leftOut, money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
 import type { Records } from "../store.ts";
 import { brief } from "../time.ts";
-import { chart, NUMBERS, stats, table } from "./shared.ts";
+import { chart, counts, lines, NUMBERS, stats, table } from "./shared.ts";
 
 /** Rows added up by what they share, the most served first. */
-function grouped(rows: Row[], by: (row: Row) => Record<string, string>): Record<string, unknown>[] {
+function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) => By) {
 	const groups = new Map<string, Row[]>();
 	for (const row of rows) groups.set(JSON.stringify(by(row)), [...(groups.get(JSON.stringify(by(row))) ?? []), row]);
-	return [...groups.values()]
-		.map((group) => ({ ...by(group[0]), ...sum(group) }))
-		.sort((a, b) => b.served - a.served)
-		.map((one) => ({ ...one, seen_rate: percent(one.seen, one.served), click_rate: percent(one.clicks, one.served) }));
+	return [...groups.values()].map((group) => ({ ...by(group[0]), ...sum(group) })).sort((a, b) => b.served - a.served);
 }
-
-const RATES = [NUMBERS[0], NUMBERS[1], { key: "seen_rate", label: "Seen rate" }, NUMBERS[2], { key: "click_rate", label: "Click rate" }];
 
 /** Results for some days, a file for the sponsor, and what the orders are worth. */
 export function reports(all: Records, shown: Report, server: string): Block[] {
 	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
-	const byDay = (grouped(rows, (row) => ({ day: row.day })) as { day: string; served: number; seen: number }[]).sort((a, b) => b.day.localeCompare(a.day));
+	const byDay = grouped(rows, (row) => ({ day: row.day })).sort((a, b) => b.day.localeCompare(a.day));
 	return [
 		{ type: "header", text: "Reports" },
 		{
@@ -68,15 +63,13 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 								{ key: "placement", label: "Placement" },
 								{ key: "requests", label: "Requests", format: "number" },
 								{ key: "filled", label: "Filled", format: "number" },
-								{ key: "fill_rate", label: "Fill rate" },
-								...RATES,
+								...NUMBERS,
 							],
 							shown.path.map((one) => ({
 								...one,
 								placement: `${one.site}: ${one.placement}`,
-								fill_rate: percent(one.filled, one.requests),
-								seen_rate: percent(one.seen, one.served),
-								click_rate: percent(one.clicks, one.served),
+								filled: lines(one.filled.toLocaleString("en-US"), percent(one.filled, one.requests)),
+								...counts(one),
 							})),
 							"Nothing was asked for on these days.",
 						),
@@ -86,8 +79,11 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 					label: "Messages",
 					blocks: [
 						table(
-							[{ key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, ...RATES, { key: "message", label: "Message" }],
-							grouped(rows, (row) => ({ sponsor: row.sponsor, message: row.message, placement: `${row.site}: ${row.placement}` })),
+							[{ key: "sponsor", label: "Sponsor" }, { key: "placement", label: "Placement" }, ...NUMBERS, { key: "message", label: "Message" }],
+							grouped(rows, (row) => ({ sponsor: row.sponsor, message: row.message, placement: `${row.site}: ${row.placement}` })).map((one) => ({
+								...one,
+								...counts(one),
+							})),
 							"Nothing was counted on these days.",
 						),
 					],
@@ -96,8 +92,8 @@ export function reports(all: Records, shown: Report, server: string): Block[] {
 					label: "Days",
 					blocks: [
 						table(
-							[{ key: "day", label: "Day" }, ...RATES],
-							byDay.map((one) => ({ ...one, day: brief(one.day) })),
+							[{ key: "day", label: "Day" }, ...NUMBERS],
+							byDay.map((one) => ({ day: brief(one.day), ...counts(one) })),
 							"Nothing was counted on these days.",
 						),
 					],

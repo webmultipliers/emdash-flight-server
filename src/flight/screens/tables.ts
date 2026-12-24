@@ -9,37 +9,36 @@ import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import { type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Records } from "../store.ts";
 import { brief } from "../time.ts";
-import { money, named, NUMBERS, open, opens, pageNames, sells, stats, type Stood, table, total, when, where } from "./shared.ts";
+import { counts, lines, money, named, NUMBERS, open, opens, pageNames, sells, stats, type Stood, table, timing, total, where } from "./shared.ts";
 
-export function flightTable(flights: Stood[], all: Records, empty: string): Block {
+/** Eight columns at most: what belongs together is one cell, and what is usual, such as every page, isn't said. */
+export function flightTable(flights: Stood[], all: Records, empty: string, day: string, placed = true): Block {
 	const name = named(all);
+	const order = (one: Order) => {
+		const its = one.name.replace(`${name.sponsor(one.sponsor_id)}, `, "");
+		return `Order #${one.id}${its ? `, ${its}` : ""}`;
+	};
 	return table(
 		[
 			opens("Flight"),
-			{ key: "placement", label: "Placement" },
-			{ key: "state", label: "Now", format: "badge" },
-			{ key: "tier", label: "Share" },
-			{ key: "where", label: "Pages" },
+			{ key: "state", label: "Status", format: "badge" },
+			{ key: "where", label: placed ? "Where" : "Pages" },
 			{ key: "dates", label: "Dates" },
+			{ key: "tier", label: "Share" },
 			...NUMBERS,
-			{ key: "goal", label: "Goal" },
-			{ key: "problems", label: "Problems" },
 		],
 		flights.map((one) => {
-			const order = all.orders.find((each) => each.id === one.order_id);
+			const its = all.orders.find((each) => each.id === one.order_id);
 			const placement = all.placements.find((each) => each.id === one.placement_id);
+			const site = all.sites.length > 1 ? all.sites.find((each) => each.id === placement?.site_id)?.name : "";
+			const only = where(one, all).replace(/^Every page(, )?/, "");
 			return {
-				open: open("flights", one.id, order ? name.sponsor(order.sponsor_id) : ""),
-				placement: placement ? name.placement(placement) : "",
-				state: one.state,
+				open: open("flights", one.id, its ? name.sponsor(its.sponsor_id) : "", its && order(its)),
+				state: lines(one.state, one.problems.join(" ")),
+				where: placed ? lines(placement?.name, site, only && only[0].toUpperCase() + only.slice(1)) : where(one, all),
+				dates: timing(one.starts, one.ends, day),
 				tier: sells(one),
-				where: where(one, all),
-				dates: when(one.starts, one.ends),
-				served: one.served,
-				seen: one.seen,
-				clicks: one.clicks,
-				goal: one.goal > 0 ? `${Math.floor((one.served / one.goal) * 100)}% of ${one.goal.toLocaleString("en-US")}` : "",
-				problems: one.problems.join(" "),
+				...counts(one, one.goal > 0 ? `${Math.floor((one.served / one.goal) * 100)}% of ${one.goal.toLocaleString("en-US")}` : ""),
 			};
 		}),
 		empty,
@@ -51,38 +50,39 @@ export function orderTable(orders: Order[], all: Records, day: string): Block {
 	return table(
 		[
 			opens("Order"),
-			{ key: "sponsor", label: "Sponsor" },
 			{ key: "status", label: "Status", format: "badge" },
-			{ key: "kind", label: "Kind" },
-			{ key: "amount", label: "Amount" },
-			{ key: "payment", label: "Payment" },
+			{ key: "amount", label: "Price", format: "number" },
 			{ key: "dates", label: "Dates" },
 			{ key: "flights", label: "Flights", format: "number" },
 			...NUMBERS,
-			{ key: "cpm", label: "Per 1,000 served" },
 		],
 		orders.map((one) => {
 			const flights = all.flights.filter((flight) => flight.order_id === one.id);
-			const come = rates(one, total(flights), day);
+			const sums = total(flights);
+			const come = rates(one, sums, day);
+			const { state } = owing(one, day);
 			return {
-				open: open("orders", one.id, name.order(one)),
-				sponsor: name.sponsor(one.sponsor_id),
-				status: lapsed(one, day)
-					? "Hold ended"
-					: one.status === "draft" && one.held_until
-						? `Held until ${brief(one.held_until)}`
+				open: open("orders", one.id, name.order(one), ordered(one, all)),
+				status:
+					one.status === "draft" && one.held_until
+						? lapsed(one, day)
+							? lines("Hold ended", brief(one.held_until))
+							: lines("Held", `Until ${brief(one.held_until)}`)
 						: (STATUSES[one.status] ?? one.status),
-				kind: KINDS[one.kind] ?? one.kind,
-				amount: money(one),
-				payment: owing(one, day).state === PAYMENTS[""] ? "" : owing(one, day).state,
-				dates: when(one.starts, one.ends),
+				amount: one.kind === "paid" ? lines(money(one), state === PAYMENTS[""] ? "" : state) : (KINDS[one.kind] ?? one.kind),
+				dates: timing(one.starts, one.ends, day),
 				flights: flights.length,
-				...total(flights),
-				cpm: come?.served ? priceIn(come.served, one.currency) : "",
+				...counts(sums, come?.served ? `${priceIn(come.served, one.currency)} per 1,000` : ""),
 			};
 		}),
 		"No orders yet.",
 	);
+}
+
+/** Whose an order is, when its name doesn't say so. */
+function ordered(one: Order, all: Records): string {
+	const sponsor = named(all).sponsor(one.sponsor_id);
+	return one.name === "" || one.name.includes(sponsor) ? "" : sponsor;
 }
 
 /** The orders that aren't paid yet, the late ones first, how many they are, and what each currency adds up to. */
@@ -99,18 +99,14 @@ export function owedTable(all: Records, day: string): { many: number; blocks: Bl
 		table(
 			[
 				opens("Order"),
-				{ key: "sponsor", label: "Sponsor" },
 				{ key: "state", label: "Payment", format: "badge" },
-				{ key: "owed", label: "Still owed" },
-				{ key: "amount", label: "Of" },
+				{ key: "owed", label: "Still owed", format: "number" },
 				{ key: "due", label: "Due" },
 			],
 			owed.map(({ one, owed: units, state }) => ({
-				open: open("orders", one.id, name.order(one)),
-				sponsor: name.sponsor(one.sponsor_id),
+				open: open("orders", one.id, name.order(one), ordered(one, all)),
 				state,
-				owed: priceIn(units, one.currency),
-				amount: money(one),
+				owed: lines(priceIn(units, one.currency), units === one.amount ? "" : `Of ${money(one)}`),
 				due: one.due ? brief(one.due) : "No date",
 			})),
 			"",
@@ -139,7 +135,7 @@ export function creativeTable(creatives: Creative[], all: Records): Block {
 				sponsor: name.sponsor(one.sponsor_id),
 				link: one.url,
 				flights: flights.length,
-				...total(flights),
+				...counts(total(flights)),
 				problems: creativeProblems(one).join(" "),
 			};
 		}),

@@ -92,6 +92,7 @@
 	padding-inline: 0.5rem;
 }
 .flight-screen td {
+	vertical-align: top;
 	padding-block: 0.625rem;
 	overflow-wrap: break-word;
 }
@@ -175,6 +176,20 @@
 	text-decoration: underline;
 }
 
+/* A cell's second line explains its first. */
+.flight-screen .flight-more {
+	margin-top: 0.125rem;
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.8125rem;
+	line-height: 1.35;
+}
+.flight-screen .flight-more[data-value="Overdue"] {
+	color: var(--text-color-kumo-danger);
+}
+.flight-screen td[data-label="Status"] {
+	max-width: 15rem;
+}
+
 /* What stops or deletes something is red, and no louder than what is done every day. The question that follows is. */
 .flight-screen button[data-style="danger"] {
 	background: var(--color-kumo-base);
@@ -191,8 +206,11 @@
 }
 
 /* What a state means, by its color too. Its words always say it. */
-.flight-screen td[data-format="badge"] > * {
+.flight-screen td[data-format="badge"] {
 	--tone: var(--text-color-kumo-subtle);
+}
+.flight-screen td[data-format="badge"] > :not(.flight-lines),
+.flight-screen td[data-format="badge"] > .flight-lines > :first-child > * {
 	border: 0;
 	background: color-mix(in oklab, var(--tone) 12%, transparent);
 	color: var(--tone);
@@ -208,11 +226,10 @@
 		[data-value="Booked"],
 		[data-value="Sent"],
 		[data-value^="Shows"]
-	)
-	> * {
+	) {
 	--tone: var(--text-color-kumo-success);
 }
-.flight-screen td:is([data-value="Not running"], [data-value="Overdue"], [data-value="Not sent"], [data-value="Hold ended"]) > * {
+.flight-screen td:is([data-value="Not running"], [data-value="Overdue"], [data-value="Not sent"], [data-value="Hold ended"]) {
 	--tone: var(--text-color-kumo-danger);
 }
 .flight-screen
@@ -224,8 +241,7 @@
 		[data-value="Part paid"],
 		[data-value="Paused"],
 		[data-value="Order paused"]
-	)
-	> * {
+	) {
 	--tone: light-dark(oklch(48% 0.12 55), var(--text-color-kumo-warning));
 }
 .flight-screen
@@ -236,8 +252,7 @@
 		[data-value^="Waits for its"],
 		[data-value^="Starts"],
 		[data-value="Done for today"]
-	)
-	> * {
+	) {
 	--tone: var(--text-color-kumo-info);
 }
 
@@ -333,6 +348,7 @@
 	.flight-screen tbody td[data-format="element"] {
 		max-width: none;
 		justify-content: flex-start;
+		text-align: start;
 		padding-bottom: 0.375rem;
 		font-size: 1rem;
 	}
@@ -358,6 +374,35 @@
 	}
 	.flight-screen tbody td[data-label=""]:first-child {
 		color: var(--text-color-kumo-subtle);
+	}
+	/* Numbers beside each other are a row of their own at the end of the card, each below its name. */
+	.flight-screen tbody tr:has(td[data-format="number"] + td[data-format="number"]) {
+		display: flex;
+		flex-wrap: wrap;
+		column-gap: 0.5rem;
+	}
+	.flight-screen tbody tr:has(td[data-format="number"] + td[data-format="number"]) > td {
+		flex: 1 0 100%;
+	}
+	.flight-screen
+		tbody
+		tr:has(td[data-format="number"] + td[data-format="number"])
+		> td[data-format="number"]:is(td[data-format="number"] + td, :has(+ td[data-format="number"])) {
+		flex: 1 1 3.375rem;
+		min-width: min-content;
+		overflow-wrap: normal;
+		flex-direction: column;
+		justify-content: flex-start;
+		gap: 0;
+		margin-top: 0.375rem;
+		text-align: start;
+	}
+	.flight-screen
+		tbody
+		tr:has(td[data-format="number"] + td[data-format="number"])
+		> td[data-format="number"]:is(td[data-format="number"] + td, :has(+ td[data-format="number"]))::before {
+		max-width: none;
+		font-size: 0.8125rem;
 	}
 	.flight-screen > [data-block="fields"] > div {
 		grid-template-columns: 1fr;

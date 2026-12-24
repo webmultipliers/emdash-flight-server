@@ -9,7 +9,7 @@ import { AUTOMATIC, isNewer, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../
 import { booking } from "./forms.ts";
 import { arrived, type Guide, guide, guiding } from "./guide.ts";
 import { unread } from "./letters.ts";
-import { chart, clash, go, heading, named, open, opens, stats, type Stood, table, when } from "./shared.ts";
+import { chart, clash, counts, go, heading, named, NUMBERS, open, opens, stats, type Stood, table, timing } from "./shared.ts";
 import { flightTable } from "./tables.ts";
 
 const ENDS_SOON = 14;
@@ -108,23 +108,16 @@ export function overview(
 		...(doubles.length > 0
 			? some("doubles", "Sold more than there is", doubles, (rows) => table([opens("Flight"), { key: "said", label: "What to know" }], rows, ""))
 			: []),
-		...some("live", "Live now", live, (rows) => flightTable(rows, all, "Nothing is live.")),
+		...some("live", "Live now", live, (rows) => flightTable(rows, all, "Nothing is live.", today)),
 		...(ending.length > 0
 			? some("ending", `Ends within ${ENDS_SOON} days`, ending, (rows) =>
 					table(
-						[
-							opens("Flight"),
-							{ key: "placement", label: "Placement" },
-							{ key: "dates", label: "Dates" },
-							{ key: "served", label: "Served", format: "number" },
-							{ key: "clicks", label: "Clicks", format: "number" },
-						],
+						[opens("Flight"), { key: "placement", label: "Placement" }, { key: "dates", label: "Dates" }, ...NUMBERS],
 						rows.map((one) => ({
 							open: open("flights", one.id, sponsor(one)),
 							placement: placement(one),
-							dates: when(one.starts, one.ends),
-							served: one.served,
-							clicks: one.clicks,
+							dates: timing(one.starts, one.ends, today),
+							...counts(one),
 						})),
 						"",
 					),

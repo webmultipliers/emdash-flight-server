@@ -138,7 +138,7 @@ test("nobody sees anything of a site they don't work on", async () => {
 		for (const view of MINE) assert.match(JSON.stringify(await sam.visit(view, ids[view.slice(0, -1) as keyof typeof ids])), /Shop|Northwind/, view);
 		for (const view of ["backup", "connections", "claude", "staff"]) assert.equal((await sam.visit(view)).blocks[0].text, "Overview");
 	}
-	assert.match(JSON.stringify(await sam.visit("reports")), /"served":5|"value":5/);
+	assert.match(JSON.stringify(await sam.visit("reports")), /"served":"5"|"value":"5"/);
 });
 
 test("nobody changes anything of a site they don't work on", async () => {

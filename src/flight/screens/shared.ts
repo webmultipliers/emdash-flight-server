@@ -8,6 +8,7 @@ import { voiceOf } from "../engine.ts";
 import { PAGE } from "../load.ts";
 import { KINDS, priceIn } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
+import { percent } from "../report.ts";
 import type { Place } from "../screens.ts";
 import type { Creative, Flight, Issue, Mention, Order, Placement, Records, Standing } from "../store.ts";
 import { brief, dayIn } from "../time.ts";
@@ -32,6 +33,21 @@ export const when = (starts: string, ends: string): string => {
 	if (ends === "") return `From ${whole(starts)}`;
 	return starts === ends ? whole(starts) : `${whole(starts, starts.slice(0, 4) !== ends.slice(0, 4))} to ${whole(ends)}`;
 };
+
+/** A cell with a second line, smaller, for what explains the first. scripts/look.mjs draws them; elsewhere they are one line. */
+export const lines = (...said: (string | undefined)[]): string => said.filter(Boolean).join("\n");
+
+/** The days of a booking in a list, and below them how long that is from today. The year is left out when it is this one. */
+export function timing(starts: string, ends: string, today: string): string {
+	if (starts === "") return "";
+	const short = (day: string) => brief(day, day.slice(0, 4) !== today.slice(0, 4)).replaceAll(" ", "\u00a0");
+	const away = (day: string) => Math.round((Date.parse(day) - Date.parse(today)) / 86400000);
+	const days = (many: number) => (many === 1 ? "1 day" : `${many.toLocaleString("en-US")} days`);
+	const said = ends === "" ? `From ${short(starts)}` : starts === ends ? short(starts) : `${short(starts)} to ${short(ends)}`;
+	if (starts > today) return lines(said, `Starts in ${days(away(starts))}`);
+	if (ends === "") return lines(said, "No end");
+	return lines(said, ends < today ? `Ended ${days(-away(ends))} ago` : ends === today ? "Ends today" : `${days(away(ends))} left`);
+}
 
 /** The title of a part of a screen, with what can be done there. scripts/look.mjs draws it as one by its ID. */
 export const heading = (text: string, accessory?: ActionElement): Block => ({
@@ -121,6 +137,13 @@ export function total(flights: Flight[]) {
 	return { served: sum("served"), seen: sum("seen"), clicks: sum("clicks") };
 }
 
+/** Those numbers in a list, each with what explains it below: a rate, or what is said of the served ones. */
+export const counts = ({ served, seen, clicks }: { served: number; seen: number; clicks: number }, of = "") => {
+	const rate = (part: number) => (part > 0 ? percent(part, served) : "");
+	const said = (many: number) => many.toLocaleString("en-US");
+	return { served: lines(said(served), of), seen: lines(said(seen), rate(seen)), clicks: lines(said(clicks), rate(clicks)) };
+};
+
 /** Names in a row: Ada, Bo and Cy. */
 const listed = (names: string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 export const today = (placement: Placement | undefined, all: Records, now: number): string =>
@@ -204,20 +227,17 @@ export function table(
 export const without = (key: string, block: Block): Block =>
 	block.type === "table" ? { ...block, columns: block.columns.filter((one) => one.key !== key) } : block;
 
-/** A row's button, which is the name of its record. */
-export function open(view: Place["view"], id: number, name: string): ActionElement {
+/** A row's button, which is the name of its record, and what is said below it. */
+export function open(view: Place["view"], id: number, name: string, more = ""): ActionElement {
 	const letters = [...name.replace(/^#\d+ /, "")];
-	return go(
-		`#${id} ${
-			letters.length > LONG
-				? `${letters
-						.slice(0, LONG - 1)
-						.join("")
-						.trimEnd()}…`
-				: letters.join("")
-		}`.trim(),
-		{ view, id },
-	);
+	const short =
+		letters.length > LONG
+			? `${letters
+					.slice(0, LONG - 1)
+					.join("")
+					.trimEnd()}…`
+			: letters.join("");
+	return go(lines(`#${id} ${short}`.trim(), more), { view, id });
 }
 /** The column of those buttons, by what they name. */
 export const opens = (label: string) => ({ key: "open", label, format: "element" as const });

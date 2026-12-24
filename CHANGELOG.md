@@ -8,6 +8,7 @@ What each version changes for someone who runs a server, and anything to do afte
 - **On a phone, each row of a list is a card** with everything the row says. Before, you saw only its button, and had to slide the list sideways for the rest.
 - States have colors: green runs, red needs you, blue waits for its time, gray is off or over. Numbers line up at the right, dates read "Jan 5, 2027", and money has its sign, such as $1,350.50.
 - The first column of a list is the record's name, and it opens the record. It used to say "Open", with the name a second time beside it. A column that is empty in every row is left out.
+- **Flights and Orders have 8 columns, where they had up to 12.** What belongs together is in one cell, with the main thing first and what explains it below in gray: a status and its problem, a placement and its site, dates and the days left, what was served and how much of the goal that is, a price and whether it was paid. Reports and the other lists show rates below their numbers in the same way.
 - **A chart of what was served and seen each day** is on the Overview, in Reports and on a flight's screen.
 - Reports, Availability and Orders have tabs, so what you came for isn't below a long list. The orders that are owed are the second tab of Orders.
 - Forms use the room there is: two fields side by side on a wide screen. **Save** is the button that stands out. Buttons that stop or delete something are red words now, and deleting still asks first.

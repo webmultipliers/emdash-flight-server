@@ -38,6 +38,8 @@ async function screen(interaction) {
 	assert.notEqual(data.toast?.type, "error", data.toast?.message);
 	return data.blocks;
 }
+// A number in a list has a rate below it.
+const number = (said) => Number(String(said).split("\n")[0].replaceAll(",", ""));
 // A list can be in the first tab of its screen.
 const list = (page) =>
 	screen({ type: "page_load", page }).then(
@@ -106,8 +108,8 @@ for (const rate of STEPS) {
 	console.log(row.join(" | "));
 	if (part(asked, 0.95) > 3000) break;
 }
-const rows = (await list("/orders")).filter((one) => one.sponsor.endsWith(` ${run}`));
-const actual = rows.reduce((so, one) => so + one.seen, 0);
+const rows = (await list("/orders")).filter((one) => one.open.label.includes(` ${run},`));
+const actual = rows.reduce((so, one) => so + number(one.seen), 0);
 console.log(`Counted ${actual} of ${expected}`);
 assert.equal(actual, expected);
 process.exit(0);

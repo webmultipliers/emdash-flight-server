@@ -465,6 +465,7 @@ function selling({ all, server, person, now }: Now): string {
 					<p class="open">${person.job ? "" : `${to("sites", "Open its settings", site.id)}, `}${to("packages", "Packages")}</p></section>`;
 			})
 			.join("")}
+		<p>To offer something to one sponsor yourself, write a <strong>proposal</strong> from a package or a draft order: one page with a private link, to send or to print. It stays as you sent it. ${to("deals", "The proposals you made")}</p>
 		<h2>What happens to a request</h2>
 		<ol><li>A sponsor picks a package and a day, writes an ad and sends it. ${waiting > 0 ? `<strong>${count(waiting, "request waits", "requests wait").replace(/^./, (first) => first.toUpperCase())} for you now.</strong>` : "None waits for you now."} ${to("requests", "Requests")}</li>
 			<li>If the days they want are taken, they can leave an address on the <strong>waiting list</strong>. ${free > 0 ? `<strong>${count(free, "of them has free days now", "of them have free days now")}.</strong> ` : ""}When the days come free you hear of it, and offer them. ${to("requests", "Waiting list")}</li>

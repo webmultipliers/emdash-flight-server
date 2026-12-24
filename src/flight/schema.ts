@@ -606,6 +606,23 @@ export const MIGRATIONS: string[][] = [
 		"CREATE UNIQUE INDEX IF NOT EXISTS waitlist_once ON waitlist (package_id, page, starts, lower(email)) WHERE offered = 0",
 		"CREATE INDEX IF NOT EXISTS waitlist_site ON waitlist (site_id)",
 	],
+	// What was offered to one sponsor, in the words they read. It is written once. One of package_id and order_id says what it was made from.
+	[
+		`CREATE TABLE IF NOT EXISTS proposals (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL REFERENCES sites(id),
+			package_id INTEGER NOT NULL DEFAULT 0,
+			order_id INTEGER NOT NULL DEFAULT 0,
+			key TEXT UNIQUE,
+			sponsor TEXT NOT NULL,
+			price TEXT NOT NULL,
+			ends TEXT NOT NULL,
+			words TEXT NOT NULL,
+			at INTEGER NOT NULL
+		)`,
+		"CREATE INDEX IF NOT EXISTS proposals_package ON proposals (package_id) WHERE package_id <> 0",
+		"CREATE INDEX IF NOT EXISTS proposals_order ON proposals (order_id) WHERE order_id <> 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

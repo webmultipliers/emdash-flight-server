@@ -49,6 +49,7 @@ import {
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
+import { proposing } from "./proposals.ts";
 import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
 import { brief } from "../time.ts";
 import {
@@ -1042,6 +1043,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					: []),
 				...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
+				...(details.proposals ? proposing("orders", id, details.proposals, all, given, server, day) : []),
 				...paying(order, details, all, given, day),
 				...renewing(order, all, given, day),
 				...(all.letters.some((one) => one.order_id === id)
@@ -1129,6 +1131,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			];
 		}
 		case "packages":
+			return details.proposals ? proposing("packages", id, details.proposals, all, given, server, day) : [];
 		case "codes":
 			return [];
 		case "mentions":
@@ -1330,7 +1333,7 @@ export function record(
 								value: id,
 								confirm: {
 									title: "Remove their personal details?",
-									text: "Their contacts, your notes, the emails they were sent, and the email and message in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
+									text: "Their contacts, your notes, the proposals to them, the emails they were sent, and the email and message in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
 									confirm: "Remove",
 									deny: "Cancel",
 									style: "danger",

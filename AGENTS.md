@@ -40,7 +40,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person their menu (`menu.ts`), answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one, takes a file to import, and takes and shows an HTML ad |
 | `src/menu.ts`                 | What each person's menu leaves out, and replacing the one a server before 0.28.0 kept. Pure      |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, `GET /v1/html/<code>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, and the five sponsor pages |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `GET /v1/image/<key>`, `GET /v1/html/<code>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, the page that names a site's sponsors, and the five sponsor pages |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
@@ -92,6 +92,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/pick.ts`          | Choosing a placement's spot by clicking on the website: the link, and the spot until it is approved |
 | `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private pages of one request or order |
+| `src/flight/named.ts`         | The page where a site tells its readers who sponsors it, and how ads are labeled and counted     |
 | `src/flight/kit.ts`           | The media kit visitors see at the server's own address, and `client/kit.js`, which draws the ad as it is typed |
 | `src/flight/handbook.ts`      | The guide to this very server, for whoever is signed in, with a section for each sponsor        |
 | `src/flight/check.ts`         | Looks at one page of a website for its script and slots, for the guide to a first ad (`screens/guide.ts`) |
@@ -241,6 +242,7 @@ By subject. Read the ones for what you change.
 - What a camera wrote in a sponsor's picture is taken out as it is kept (`bare()`), but for its colors and which way up it is. A new kind of picture needs its own part there.
 - A site's page is off until `selling` is on, and so is its media kit (`kit.ts`), which never shows more than that page: `shopOf()` and `telling()` (`sponsor.ts`) are what both are made of.
 - A sponsor sees the share they were sold and got only on their own pages, where the operator turned it on for the order (`shares`), and in words that name nobody else (`tellReasons()`).
+- A site's page for its readers (`named.ts`) is off until `listing` is on, and names only sponsors with `listed`: a name and a website, never an order, a day, a price or a placement. Removing a sponsor's personal details takes them off it. What it says about counting is what `count.ts` and `clicks.ts` do: change its words with them.
 - A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.
 - UTM tags are public. They never hold an order's name, which is for the operator's own lists: only its campaign or number.
 - A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.

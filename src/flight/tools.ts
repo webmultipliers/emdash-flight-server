@@ -90,6 +90,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pages: "what its flights can be aimed at, one on a line: an address (/blog/*) or a key and value (topic:cooking), then a name",
 		enabled: "true or false",
 		selling: "true or false: whether it has a public page where sponsors ask for its packages",
+		listing: "true or false: whether it has a public page that tells readers who sponsors it; only sponsors with listed are on it",
 		pitch: "what that page says first",
 		logo: "an image's key, from the images tool, for the pages sponsors see",
 		color: "of the buttons on those pages, such as #0a7d4b",
@@ -135,6 +136,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		contact: "who to write to, one on a line: an email address, then who it is; the first is the main one",
 		notes: "for the operator only",
 		categories: "what they sell, with commas between, such as web hosting, email; two sponsors with one in common never show on a page together",
+		listed: "true or false: whether a site's public page that names its sponsors may name them",
 	},
 	creatives: {
 		sponsor_id: "",

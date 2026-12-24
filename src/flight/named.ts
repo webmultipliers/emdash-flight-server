@@ -1,0 +1,103 @@
+/**
+ * The page where a site tells its readers who sponsors it, how a sponsor's
+ * message is labeled and what is counted. It is off until the site turns it on,
+ * and names only the sponsors the operator chose to name: their name and their
+ * website, and nothing about what they bought.
+ */
+
+import { ready } from "./schema.ts";
+import { type SiteRow, toSite } from "./sites.ts";
+import { esc, page, say } from "./sponsor.ts";
+import { addDays, dayIn } from "./time.ts";
+
+/** How long a newsletter's or a post's sponsor counts as one of now, in days. */
+export const LATELY = 30;
+
+/** A sponsor as the page names them. */
+export interface Named {
+	name: string;
+	website: string;
+	/** Whether an ad of theirs runs on the site today, or was in its newsletter or a post lately. */
+	now: number;
+}
+
+/** The sponsors a site's page names: the ones of now first, each by name. A house order is the site's own, so it names nobody. */
+export async function namedOn(db: D1Database, site: number, today: string): Promise<Named[]> {
+	const here = "f.placement_id IN (SELECT id FROM placements WHERE site_id = ?1)";
+	// A mention is on the site of its newsletter, or on its own for a post or an episode.
+	const mentioned = (days: string) =>
+		`EXISTS (SELECT 1 FROM mentions m JOIN orders o ON o.id = m.order_id LEFT JOIN issues i ON i.id = m.issue_id LEFT JOIN newsletters n ON n.id = i.newsletter_id
+			WHERE o.sponsor_id = s.id AND o.kind <> 'house' AND o.status IN ('authorized', 'completed') AND COALESCE(n.site_id, m.site_id) = ?1 AND ${days.replaceAll("day", "COALESCE(i.day, m.day)")})`;
+	const { results } = await db
+		.prepare(
+			`SELECT name, website, now FROM (
+				SELECT s.name, s.website,
+					(EXISTS (SELECT 1 FROM flights f JOIN orders o ON o.id = f.order_id
+						WHERE o.sponsor_id = s.id AND ${here} AND f.enabled = 1 AND f.tier <> 'house' AND o.status = 'authorized'
+							AND MAX(f.starts, o.starts) <= ?2 AND (f.ends = '' OR f.ends >= ?2) AND (o.ends = '' OR o.ends >= ?2))
+						OR ${mentioned("day <> '' AND day <= ?2 AND day >= ?3")}) AS now,
+					(EXISTS (SELECT 1 FROM flights f JOIN orders o ON o.id = f.order_id
+						WHERE o.sponsor_id = s.id AND ${here} AND f.tier <> 'house' AND EXISTS (SELECT 1 FROM totals t WHERE t.flight_id = f.id AND t.served > 0))
+						OR ${mentioned("day <> '' AND day < ?3")}) AS before
+				FROM sponsors s WHERE s.listed = 1
+			) WHERE now OR before ORDER BY now DESC, name COLLATE NOCASE LIMIT 500`,
+		)
+		.bind(site, today, addDays(today, -LATELY))
+		.all<Named>();
+	return results;
+}
+
+/** A sponsor's name, as a link to their website where they have one. The address is checked again here, because a backup can bring any. */
+function line({ name, website }: Named): string {
+	const address = /^https?:\/\/[^\s"'<>]+$/i.test(website) ? website : "";
+	return `<li>${address ? `<a href="${esc(address)}" rel="sponsored nofollow noopener">${esc(name)}</a>` : esc(name)}</li>`;
+}
+
+/** The page's words. Pure. */
+export function namedWords(
+	site: { name: string; label: string; key: string; selling: boolean },
+	sponsors: Named[],
+	{ others, links }: { others: boolean; links: boolean },
+): string {
+	const [now, before] = [sponsors.filter((one) => one.now), sponsors.filter((one) => !one.now)];
+	return `<h1>Who sponsors ${esc(site.name)}</h1>
+<p>This page says who sponsors ${esc(site.name)}, how a sponsor’s message is marked, and what is counted when you see one.</p>
+<h2>Sponsors now</h2>
+${now.length > 0 ? `<ul>${now.map(line).join("")}</ul>` : "<p>No sponsor is named here right now.</p>"}
+${before.length > 0 ? `<h2>Earlier sponsors</h2><ul>${before.map(line).join("")}</ul>` : ""}
+<p class="hint">These are the sponsors ${esc(site.name)} names here, so there can be others. One of now has a message on the website today, or had one in its newsletter, a post or an episode in the last ${LATELY} days.</p>
+<h2>How a sponsor’s message is marked</h2>
+<p>Each one carries the label “${esc(site.label || "Sponsored")}”. ${esc(site.name)} decides what shows where. A sponsor buys a place for some days, and learns nothing about who reads it.</p>
+<h2>What is counted</h2>
+<p>How often each message is shown, seen and clicked, as totals for each day. The totals say nothing about you, and they are all a sponsor gets.</p>
+<p>No cookie is set for this, and nothing is stored on your device. Your IP address and the name of your browser are used for a moment to stop abuse, and the country you are in to choose a message. None of them is kept.</p>
+${others ? "<p>Some messages are made by the sponsor, and can load files from other companies, which then see your IP address and browser as any website does.</p>" : ""}
+${links ? "<p>A sponsor’s link in a newsletter, a post or a podcast passes through this server, which counts the click. To tell people from programs, it keeps a scrambled form of your shortened IP address and of your browser’s name, for about two hours at most.</p>" : ""}
+${site.selling ? `<p><a href="/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`;
+}
+
+/** Answer with a site's page, when it has turned one on. */
+export async function namedPage(request: Request, db: D1Database, key: string, tooMany: () => Promise<boolean>, now: number): Promise<Response> {
+	try {
+		if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET" } });
+		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		await ready(db);
+		const row = await db.prepare("SELECT * FROM sites WHERE key = ?").bind(key).first<SiteRow>();
+		const site = row && toSite(row);
+		if (!site?.enabled || !site.listing) return say(404, "There is no page here", "This site has no page about its sponsors.");
+		const [sponsors, has] = await Promise.all([
+			namedOn(db, site.id, dayIn(now, site.time_zone)),
+			db
+				.prepare(
+					`SELECT EXISTS (SELECT 1 FROM placements WHERE site_id = ?1 AND enabled = 1 AND (',' || formats || ',') LIKE '%,html,%') AS others,
+						(EXISTS (SELECT 1 FROM newsletters WHERE site_id = ?1) OR EXISTS (SELECT 1 FROM mentions WHERE site_id = ?1)) AS links`,
+				)
+				.bind(site.id)
+				.first<{ others: number; links: number }>(),
+		]);
+		return page(200, `Who sponsors ${site.name}`, namedWords(site, sponsors, { others: has?.others === 1, links: has?.links === 1 }), site);
+	} catch (error) {
+		console.error("[flight]", error);
+		return say(503, "Something went wrong", "Try again in a few minutes.");
+	}
+}

@@ -517,6 +517,8 @@ export const MIGRATIONS: string[][] = [
 	],
 	// Whether an order's sponsor sees the part of the views they were sold and got (audit.ts).
 	["ALTER TABLE orders ADD COLUMN shares INTEGER NOT NULL DEFAULT 0"],
+	// A site's page for its readers that names its sponsors, and the sponsors who are named on such pages.
+	["ALTER TABLE sites ADD COLUMN listing INTEGER NOT NULL DEFAULT 0", "ALTER TABLE sponsors ADD COLUMN listed INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.38.0
+
+- **A website can tell its readers who sponsors it.** Under **Inventory**, **Sites**, turn on **Page that names its sponsors**. The page says who the sponsors are now and who they were, which label their messages carry, and what is counted when a reader sees one. Its address is on the site's screen: link to it from your privacy policy or footer.
+- **You choose who is named.** A sponsor is on the page only once you turn on **Name them to readers** on their own screen, so ask them first. The page has their name and a link to their website, and nothing about what they bought. **Remove personal details** takes them off it.
+- The page is off for every site until you turn it on, and nobody is named until you choose them.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because sites and sponsors have a new field.
+
 ## 0.37.0
 
 - **Move a booking by dragging its bar** on the calendar under **Inventory**, **Availability**. It moves by whole days and keeps its length. Or press the bar, which also works on a phone and with a keyboard, and choose its first and last day.

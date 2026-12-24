@@ -13,6 +13,10 @@
  * - GET  /go/<key>          a tracked link, such as one in a newsletter
  * - GET  /data/<key>/<file>  what another program reads (feeds.ts)
  *
+ * One for a site's readers (named.ts):
+ *
+ * - /<site>/sponsors        who sponsors the site, and how their messages are labeled and counted
+ *
  * And five for sponsors, not for websites (sponsor.ts):
  *
  * - /<site>/sponsor         what the site offers, and the form to ask for it
@@ -43,6 +47,7 @@ import { keyOf } from "./key.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
+import { namedPage } from "./named.ts";
 import { orderPage, say, sponsorPage, stopPage } from "./sponsor.ts";
 import { hex } from "./tokens.ts";
 
@@ -75,6 +80,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 			clock(),
 			env.MEDIA,
 		);
+	const named = /^\/([a-z][a-z0-9-]{0,39})\/sponsors\/?$/.exec(pathname)?.[1];
+	if (named) return namedPage(request, env.FLIGHT_DB, named, () => tooMany(request, env, "sponsor"), clock());
 	const [, kind, key] = /^\/(order|results)\/([a-f0-9]{32})\/?$/.exec(pathname) ?? [];
 	if (isLinkKind(kind)) return orderPage(request, env.FLIGHT_DB, kind, key, () => tooMany(request, env, "sponsor"), clock());
 	const stop = /^\/stop\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];

@@ -19,6 +19,7 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 | What | Where from | Kept until |
 | --- | --- | --- |
 | Name, website, ads and orders | The form or you | You delete them. An order that counted anything stays, for your books |
+| Their name and website on a site's page for readers | You, by turning on **Name them to readers** | You turn it off, or press **Remove personal details** |
 | Who to write to, and your notes about them | The form or you | You press **Remove personal details** on the sponsor's screen |
 | Email address and message in a request | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
 | A picture they sent with a request | The form | Booked: it is in your media library, until you delete it there. Declined: 90 days after your answer. Deleted: within two hours. Until you book it, only you and they can open it. What a camera writes in the file, such as where and when a photo was taken, is taken out as it arrives |

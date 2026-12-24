@@ -105,6 +105,9 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/kit.ts`           | The media kit visitors see at the server's own address, and `client/kit.js`, which draws the ad as it is typed |
 | `src/flight/handbook.ts`      | The guide to this very server, for whoever is signed in, with a section for each sponsor        |
 | `src/flight/check.ts`         | Looks at one page of a website for its script and slots, for the guide to a first ad (`screens/guide.ts`) |
+| `src/flight/needs.ts`         | What an order's ad still waits for: one list for its sponsor, the operator and the reminder. Pure |
+| `src/flight/spots.ts`         | Weak spots in an ad, pointed out before it is approved. Pure                                    |
+| `src/flight/follow.ts`        | Whether an ad's link opens, and which addresses may be opened to find out                       |
 | `src/flight/html.ts`           | HTML ads: reading a zip, keeping the code (`ad_code`) and its files, and the page their frame gets |
 | `src/flight/client/frame.js`  | What runs first in that frame: the link, and telling the page that the ad is there, its height and its clicks |
 | `src/flight/bare.ts`          | Takes out what a camera wrote in a picture, such as where it was taken. Pure                     |
@@ -277,6 +280,8 @@ By subject. Read the ones for what you change.
 - A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.
 - `mailHtml()` (`block.ts`) uses a table and inline styles, because mail programs drop the rest. It sets no colors, so that a dark mailbox stays readable.
 - A sponsor's change to an ad never goes live by itself, and a missing yes never stops an ad.
+- What an ad still needs is said by `needsOf()` (`needs.ts`) everywhere, in words for both sides. A weak spot (`spots.ts`) or a broken link is advice: it never becomes a problem in `creativeProblems()`, which stops ads.
+- A link is opened only by `follow()`, for someone who works here and is looking at the ad, never for a sponsor's page (`known()`). `isPublic()` checks the first address and each redirect, and a test names every kind it refuses. Nothing of the page is read.
 - A deal's stage is never stored or set by hand: `deals()` works it out. The weekly email holds only what waits for the operator, and isn't sent when nothing does.
 - The pages sponsors see carry the site's name, logo and color, and never this product's. Both are checked again where they are written (`look()` in `sponsor.ts`), because a backup can bring any value.
 - A sponsor's contacts are lines of text (`contactsOf()`). The change log says that they or the notes changed, never what they say.
@@ -286,6 +291,7 @@ By subject. Read the ones for what you change.
 ### Emails
 
 - Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
+- Who at a sponsor gets an email is chosen by `recipients()` (`sending.ts`), from the words in brackets behind each contact. A new kind of email needs its role in `FOR`, or it goes to whoever has none.
 - `watch.ts` emails once when something starts and once when it is put right, never each hour.
 - `wanted()` (`letters.ts`) works out every email to a sponsor from the records, and its key keeps it from being written twice. When a site turns emails on, what already happened is skipped. Only results, chosen on an order, go out from a site that hasn't turned them on, and nothing does without an address for replies.
 - `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.

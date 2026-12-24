@@ -2,6 +2,9 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
+import type { Ad } from "../creative.ts";
+import type { Followed } from "../follow.ts";
+import { weakSpots } from "../spots.ts";
 import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
 import { countryName } from "../countries.ts";
 import { voiceOf } from "../engine.ts";
@@ -270,6 +273,26 @@ export interface Listing extends Pick<Part, "page" | "total" | "search" | "show"
 }
 
 /** A list. Opening a record comes first, so it stays in reach on a phone. With a name, whoever looks can choose its columns. */
+/** What could be better about an ad and whether its link opens, for whoever approves it. It is advice, so it never looks like a problem. */
+export function looking(ad: Ad, html: string | null, sizes: string[], links?: Map<string, Followed>): Block {
+	const { spots, unsure } = weakSpots(ad, html, sizes);
+	const link = links?.get(ad.url);
+	const rows = [
+		...(link ? [["Link", link.says]] : links ? [["Link", "It wasn’t opened, because it isn’t a full web address."]] : []),
+		...spots.map(({ about, says }) => [about, says]),
+		...(spots.length === 0 ? [["The rest", "Nothing else stands out."]] : []),
+		...unsure.map((one) => ["Not checked", one]),
+	];
+	return table(
+		[
+			{ key: "what", label: "" },
+			{ key: "said", label: "" },
+		],
+		rows.map(([what, said]) => ({ what, said })),
+		"",
+	);
+}
+
 export function table(columns: Column[], rows: Record<string, unknown>[], empty: string, name = "", list?: Listing): Block {
 	const says = ({ key }: Column) => rows.some((row) => row[key] !== undefined && row[key] !== null && row[key] !== "");
 	return {

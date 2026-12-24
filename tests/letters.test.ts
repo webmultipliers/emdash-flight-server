@@ -9,9 +9,9 @@ import { say } from "../src/flight/approvals.ts";
 import { recordPayment } from "../src/flight/billing.ts";
 import { correspond, letterDue, rememberServer, reportDays, sendLetter, sendLetters, skipLetter } from "../src/flight/letters.ts";
 import { ask, bookRequest, declineRequest, deleteRequest } from "../src/flight/requests.ts";
-import type { Letter } from "../src/flight/sending.ts";
+import { type Kind, type Letter, MOST_PEOPLE, recipients } from "../src/flight/sending.ts";
 import { stopPage } from "../src/flight/sponsor.ts";
-import { forget, type Order, type Values } from "../src/flight/store.ts";
+import { contactsOf, forget, type Order, type Values } from "../src/flight/store.ts";
 import { everything, ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
@@ -94,7 +94,7 @@ test("an answered request is one email, for the operator to read, change and sen
 	assert.deepEqual([second.kind, second.text.includes("Not a fit.")], ["declined", true]);
 	await send();
 	assert.deepEqual(sent, [], "it waits for the operator");
-	await assert.rejects(sendLetter(db, first.id, { address: "two@a.example, b@b.example", subject: "x", text: "x" }, NOW), /one email address/);
+	await assert.rejects(sendLetter(db, first.id, { address: "two@a.example, b at b.example", subject: "x", text: "x" }, NOW), /an email address/);
 	await sendLetter(db, first.id, { address: first.address, subject: "Hi\r\nBcc: x", text: "Mine" }, NOW);
 	assert.equal(await letterDue(db, NOW), true);
 	await Promise.all([send(), send()]);
@@ -308,4 +308,38 @@ test("the administrators are told that one waits, once, unless they are looking"
 	await correspond(db, NOW, true);
 	await mail();
 	assert.deepEqual([told.length, list().length], [1, 2]);
+});
+
+test("each email goes to who looks after it at the sponsor, and to everyone where nobody does", async () => {
+	const lines = (contact: string, kind: Kind) => recipients(contactsOf(contact), kind).join(" ");
+	const old = "Front desk\nada@x.example Ada (marketing)\nbo@x.example Bo";
+	for (const kind of ["pay", "approve", "report", "renew"] as const) assert.equal(lines(old, kind), "ada@x.example", "as before, until someone has a role");
+	const some = "ada@x.example Ada [Ads, results]\nbo@x.example [billing] Bo\ncy@x.example Cy";
+	assert.deepEqual(contactsOf(some)[1], { email: "bo@x.example", who: "Bo", roles: ["billing"] });
+	assert.equal(lines(some, "pay"), "bo@x.example cy@x.example");
+	assert.equal(lines(some, "approve"), "ada@x.example cy@x.example");
+	assert.equal(lines(some, "report"), "ada@x.example cy@x.example");
+	assert.equal(lines(some, "renew"), "cy@x.example");
+	assert.equal(lines("ada@x.example [ads]\nbo@x.example [billing]", "report"), "ada@x.example bo@x.example");
+	assert.deepEqual(
+		contactsOf("ada@x.example Ada [boss, ads]")[0],
+		{ email: "ada@x.example", who: "Ada [boss]", roles: ["ads"] },
+		"a word that is no role is kept, to be seen",
+	);
+	assert.equal(lines(Array.from({ length: 9 }, (_, at) => `p${at}@x.example [ads]`).join("\n"), "live").split(" ").length, MOST_PEOPLE);
+
+	const { db, list, change, send, sent, sponsor } = await office("auto");
+	await add(db, "sponsors", { contact: some }, sponsor);
+	await change({ status: "authorized", due: "2027-01-14" });
+	const pay = list().find((one) => one.kind === "pay") as Letter;
+	assert.equal(pay.address, "bo@x.example, cy@x.example");
+	await send(NOW + 3600);
+	assert.deepEqual(
+		sent.map(({ to, cc }) => [to, cc]),
+		[
+			["bo@x.example", ["cy@x.example"]],
+			["ada@x.example", ["cy@x.example"]],
+		],
+		"the payment, then that it is live",
+	);
 });

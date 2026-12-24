@@ -7,7 +7,7 @@ import { type Answer, NAMES, saidOf, wordsOf } from "../approvals.ts";
 import { type Code, codeNotes } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { auditOf, audits } from "./audit.ts";
-import { creativeProblems, IMAGE_KEY, isWorded, shapeNote } from "../creative.ts";
+import { creativeProblems, IMAGE_KEY, isWorded } from "../creative.ts";
 import type { Clicked } from "../clicks.ts";
 import { fitsOn } from "../credits.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
@@ -15,6 +15,7 @@ import { issueProblems } from "../newsletters.ts";
 import { fromUnits, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule } from "../orders.ts";
 import { renewsOn } from "../billing.ts";
 import { stoppedWord } from "../sites.ts";
+import { isWaiting, lacking, type Need, needsOf, timeLeft } from "../needs.ts";
 import { isPayableHere } from "../pay.ts";
 import { paymentPage } from "../stripe.ts";
 import { PICK_FRAGMENT, PICK_MINUTES } from "../pick.ts";
@@ -27,6 +28,7 @@ import { REPORTED_DAYS, sayReported } from "../reports.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
 import {
+	type Contact,
 	contactsOf,
 	type Code as Discount,
 	type Creative,
@@ -48,6 +50,7 @@ import {
 	type Sponsor,
 	type Table,
 } from "../store.ts";
+import { ROLES } from "../sending.ts";
 import { agreeing } from "./agreements.ts";
 import { crediting, makingUp, using } from "./credits.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
@@ -64,6 +67,7 @@ import {
 	doubled,
 	go,
 	heading,
+	looking,
 	named,
 	NUMBERS,
 	RATED,
@@ -719,7 +723,16 @@ function sharing(order: Order, links: Links, server: string, version: number): B
 }
 
 /** What a sponsor said about an ad: a change that waits, or whether they approved it as it is now. */
-function answered(creative: Creative, answers: Answer[], version: number, given: Record<string, string>): Block[] {
+function answered(creative: Creative, all: Records, { said: answers = [], code, followed }: Details, given: Record<string, string>): Block[] {
+	const { version } = all;
+	const sizes = [
+		...new Set(
+			all.placements
+				.filter((one) => all.flights.some((flight) => flight.placement_id === one.id && holds(flight, creative.id)))
+				.flatMap((one) => parts(one.sizes)),
+		),
+	];
+	const look = (ad: Creative) => looking(ad, code?.html ?? null, sizes, followed);
 	const { good, changed } = saidOf(creative, answers);
 	const waiting = answers.filter((one) => one.status === "new");
 	const day = (one: Answer) => new Date(one.at * 1000).toISOString().slice(0, 10);
@@ -749,6 +762,8 @@ function answered(creative: Creative, answers: Answer[], version: number, given:
 								rows,
 								"",
 							),
+							heading("Worth a look before you use it"),
+							look({ ...creative, ...Object.fromEntries(wordsOf(creative).map((name) => [name, wanted[name] ?? creative[name]])) }),
 						]
 					: []),
 				{
@@ -786,6 +801,12 @@ function answered(creative: Creative, answers: Answer[], version: number, given:
 			: changed
 				? [{ type: "context", text: "It was changed after the sponsor approved it, so their page asks them again." } as Block]
 				: []),
+		...(creative.archived
+			? []
+			: [
+					heading("Worth a look", { type: "button", action_id: "link-again", label: "Open the link again", value: creative.id, style: "secondary" }),
+					look(creative),
+				]),
 	];
 }
 
@@ -947,6 +968,50 @@ flight.cmd.push(() => {
 	};
 }
 
+/** What the ad of an order still waits for, as its sponsor sees it too. */
+function needing(order: Order, needs: Need[], day: string): Block[] {
+	const late = order.ad_due !== "" && order.ad_due < day && lacking(needs).length > 0;
+	return [
+		heading("What the ad still needs"),
+		...(late
+			? [
+					{
+						type: "banner",
+						variant: "alert",
+						title: `The ad was needed by ${brief(order.ad_due)}`,
+						description: "Nothing was cancelled. Ask them for what is missing, or give them another day in the form above.",
+					} as Block,
+				]
+			: []),
+		table(
+			[
+				{ key: "name", label: "Step" },
+				{ key: "state", label: "State", format: "badge" },
+				{ key: "says", label: "What is missing" },
+			],
+			needs.map((one) => ({ name: one.name, state: one.done ? "Done" : "Missing", says: one.says })),
+			"",
+		),
+		{
+			type: "context",
+			text: `${order.ad_due === "" ? "There is no last day for the ad. Set one in the form above, under Ad needed by." : late ? "" : `The last day for the ad is ${brief(order.ad_due)}: ${timeLeft(order.ad_due, day)}.`} Its sponsor sees this list on their page.`.trim(),
+		},
+	];
+}
+
+/** Which emails one of a sponsor's contacts gets, as recipients() (sending.ts) chooses. */
+function getsOf(people: Contact[], { email, roles }: Contact, at: number): string {
+	if (!email) return "None, without an address";
+	if (roles.length > 0)
+		return roles
+			.map((one) => ROLES[one])
+			.join(", ")
+			.replace(/^./, (first) => first.toUpperCase());
+	return people.some((one) => one.roles.length > 0) || at === people.findIndex((one) => one.email !== "")
+		? "Everything"
+		: "None: only the first is emailed until someone has a role";
+}
+
 /** What was done with a sponsor so far, and who to write to. */
 function together(sponsor: Sponsor, all: Records, day: string): Block[] {
 	const orders = all.orders.filter((one) => one.sponsor_id === sponsor.id);
@@ -964,11 +1029,20 @@ function together(sponsor: Sponsor, all: Records, day: string): Block[] {
 					[
 						{ key: "email", label: "Write to" },
 						{ key: "who", label: "Who" },
+						{ key: "gets", label: "Gets emails about" },
 					],
-					people.map((one) => ({ ...one })),
+					people.map((one, at) => ({ email: one.email, who: one.who, gets: getsOf(people, one, at) })),
 					"",
 				)
 			: { type: "context", text: "Nobody to write to yet. Add their contacts below." },
+		...(people.some((one) => one.who.includes("["))
+			? [
+					{
+						type: "context",
+						text: `Only these words in brackets choose emails: ${Object.keys(ROLES).join(", ")}. Something else is written behind ${people.find((one) => one.who.includes("["))?.email || "a contact"}.`,
+					} as Block,
+				]
+			: []),
 		stats([
 			{ label: "Orders", value: orders.length },
 			{ label: "Paid", value: adds((one) => owing(one, day).paid) },
@@ -1096,8 +1170,10 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			];
 		case "orders": {
 			const order = all.orders.find((one) => one.id === id) as Order;
+			const needs = details.said ? needsOf(order, all, details.said, day) : [];
 			const ready = all.placements.length > 0 && all.creatives.some((one) => one.sponsor_id === order.sponsor_id);
 			return [
+				...(isWaiting(order, needs, day) ? needing(order, needs, day) : []),
 				heading(
 					"Flights",
 					ready
@@ -1306,7 +1382,6 @@ export function record(
 	if ((view === "flights" || view === "mentions") && order) buttons.push(go("Open its order", { view: "orders", id: order.id }));
 	if (view === "creatives" || view === "sites") buttons.push(library(server));
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
-	const note = creative && shapeNote(creative);
 	const missing = creative?.format === "html" && details.code ? codeNotes(details.code.html) : [];
 	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, all.newsletters, day) : [];
 
@@ -1351,7 +1426,6 @@ export function record(
 			: []),
 		...(crowded.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at this issue again", description: crowded.join(" ") } as Block] : []),
 		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
-		...(note ? [{ type: "banner", variant: "default", title: "The image is cropped", description: note } as Block] : []),
 		...(missing.length > 0 ? [{ type: "banner", variant: "default", title: "What this ad loads", description: missing.join(" ") } as Block] : []),
 		...(creative?.format === "html" && !put?.on ? made(creative, details.code, server) : []),
 		...(flight
@@ -1365,7 +1439,7 @@ export function record(
 				]
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
-		...(creative ? answered(creative, details.said ?? [], all.version, given) : []),
+		...(creative ? answered(creative, all, details, given) : []),
 		...(view === "prospects" ? pitching(all.prospects.find((one) => one.id === id) as Prospect, all, given, day) : []),
 		...(view === "codes" ? coding(all.codes.find((one) => one.id === id) as Discount, all, day, server) : []),
 		...(view === "packages" ? pricing(all.packages.find((one) => one.id === id) as Package, details.lately ?? new Map(), day) : []),

@@ -25,7 +25,7 @@ import { inspect } from "./inspect.ts";
 import { sendLetter, skipLetter } from "./letters.ts";
 import { earned, MONTHS } from "./earned.ts";
 import { billable, billedSoFar, invoiceAddress, invoicesOf, writeInvoice, writeNote } from "./invoices.ts";
-import { LETTERS, MOST_STEPS, REPORTS, SENDING } from "./sending.ts";
+import { LETTERS, MOST_STEPS, REPORTS, ROLES, SENDING } from "./sending.ts";
 import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
@@ -182,7 +182,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 	sponsors: {
 		name: "",
 		website: "",
-		contact: "who to write to, one on a line: an email address, then who it is; the first is the main one",
+		contact: `who to write to, one on a line: an email address, who it is, and in brackets what they look after, such as [billing, ads]: ${words(ROLES)}. One without brackets gets every email; while nobody has any, only the first is emailed`,
 		billing: "whom their invoices are to: the business, its address and any tax number, each on a line; empty is the name",
 		notes: "for the operator only",
 		categories: "what they sell, with commas between, such as web hosting, email; two sponsors with one in common never show on a page together",
@@ -225,6 +225,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		prepaid: "true or false: whether a draft is authorized by itself, and so runs, once it is paid in full",
 		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
 		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
+		ad_due:
+			"the last day for its ad to be written, sent and approved, YYYY-MM-DD, or empty. Its sponsor reads it on their page and is reminded; it never stops an ad",
 		reports: `emails the sponsor their results: ${words(REPORTS)}, or empty for no`,
 		whole: "true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. It needs a flight in each",
 		shares: "true or false: whether its sponsor sees, with their results, the part of the views they were sold and got",
@@ -1026,7 +1028,7 @@ export const TOOLS: Record<string, Tool> = {
 		input: z.object({
 			email_id: id,
 			action: z.enum(["send", "leave"]),
-			to: z.string().optional(),
+			to: z.string().optional().describe("one address, or a few with commas between"),
 			subject: z.string().optional(),
 			text: z.string().optional(),
 		}),

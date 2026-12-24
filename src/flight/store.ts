@@ -4,7 +4,7 @@ import { ADS_OF, adsOf, HOLDS, holds, MOST_ADS, MOST_TURNS, readMore, writeMore 
 import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
 import { type Ad, CODE, DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isSized, isWebAddress, SIZE, slotSize } from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
-import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, SENDING } from "./sending.ts";
+import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
 import { ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
@@ -288,6 +288,8 @@ export interface Contact {
 	email: string;
 	/** Their name or job, or whatever else is on the line. */
 	who: string;
+	/** What they look after, from words in brackets such as [billing, ads]. None is everything. */
+	roles: Role[];
 }
 
 /** The people in a sponsor's contacts, the first one first. */
@@ -295,13 +297,25 @@ export function contactsOf(contact: string): Contact[] {
 	return contact
 		.split("\n")
 		.map((line) => {
-			const email = /[^\s@<>"',;:()]+@[^\s@<>"',;:()]+\.[^\s@<>"',;:()]+/.exec(line)?.[0] ?? "";
+			const email = /[^\s@<>"',;:()[\]]+@[^\s@<>"',;:()[\]]+\.[^\s@<>"',;:()[\]]+/.exec(line)?.[0] ?? "";
+			const roles = new Set<Role>();
+			// A word that is no role stays with the name, where it can be seen.
+			const rest = line.replace(/\[([^[\]]*)\]/g, (_, words: string) => {
+				const other = words.split(",").filter((word) => {
+					const role = word.trim().toLowerCase();
+					if (Object.hasOwn(ROLES, role)) roles.add(role as Role);
+					return role !== "" && !Object.hasOwn(ROLES, role);
+				});
+				return other.length > 0 ? `[${other.join(",").trim()}]` : "";
+			});
 			return {
 				email,
-				who: line
+				roles: [...roles],
+				who: rest
 					.replace(email, "")
 					.replace(/\s*(<>|\(\))/g, "")
-					.replace(/^[\s,;:]+|[\s,;:]+$/g, ""),
+					.replace(/^[\s,;:]+|[\s,;:]+$/g, "")
+					.replace(/\s{2,}/g, " "),
 			};
 		})
 		.filter((one) => one.email !== "" || one.who !== "");
@@ -345,6 +359,8 @@ export interface Order {
 	campaign: string;
 	/** The last day it holds its days as a draft, or empty for no end. */
 	held_until: string;
+	/** The last day for its ad to be written, sent and approved, or empty (needs.ts). It never stops an ad. */
+	ad_due: string;
 	/** The order it renews or makes up for, or 0. */
 	follows: number;
 	/** Where its sponsor pays, or empty. */
@@ -446,6 +462,8 @@ export interface Records {
 	refused: { reason: string; refused: number }[];
 	/** The changes sponsors asked for that wait for an answer (approvals.ts). */
 	proposed: { order_id: number; creative_id: number }[];
+	/** Orders whose last day for the ad passed with something missing, as watch.ts found, with that day: "ad:12:2027-03-01". */
+	missed: string[];
 	/** Emails to sponsors: the ones that need the operator first, then the latest. */
 	letters: Letter[];
 	/** What there is at all, wherever it is: how many orders, up to 2, and whether anything was served. */
@@ -1021,6 +1039,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!Object.hasOwn(STATUSES, status)) throw new Problem("Choose the order’s status.");
 		if (!Object.hasOwn(PAYMENTS, payment)) throw new Problem("That payment state isn’t known.");
 		if (due !== "" && !isDay(due)) throw new Problem("The payment date isn’t a date.");
+		const adDue = text(values, "ad_due");
+		if (adDue !== "" && !isDay(adDue)) throw new Problem("The last day for the ad isn’t a date.");
 		const { amount, currency } = price(values);
 		if (old && old.currency !== currency && (old.received > 0 || old.refunded > 0)) {
 			throw new Problem(`Payments in ${old.currency} were recorded for this order, so its currency can’t change. Remove them first.`);
@@ -1054,6 +1074,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			reference,
 			campaign: text(values, "campaign"),
 			held_until: until,
+			ad_due: adDue,
 			pay_url: pay,
 			reports,
 			whole: values.whole === true ? 1 : 0,
@@ -1221,6 +1242,7 @@ const LABELS: Record<string, string> = {
 	ceiling: "daily limit",
 	campaign: "campaign in its links",
 	held_until: "last day of its hold",
+	ad_due: "last day for its ad",
 	code: "code",
 	percent: "percent off",
 	uses: "how often it works",

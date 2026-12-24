@@ -10,13 +10,13 @@
 
 import { acceptable, accept, type Ask, hashOf, LONGEST as LONGEST_IN, type Papers, papersOf, standsAt, type Words, writeWords } from "./agreements.ts";
 import { type Held, holding, HOLDS, type Sold, type Span } from "./availability.ts";
-import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
+import { type Answer, answerable, answersFor, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
 import { holds } from "./ads.ts";
 import { audit, sayDue, sayGot, saySold, tellReasons, VERDICTS } from "./audit.ts";
 import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { balances, type Credit, creditsOf, sayBalance, usable } from "./credits.ts";
-import { frameAddress, hasCode, SANDBOX } from "./html.ts";
+import { codeOf as htmlOf, frameAddress, hasCode, SANDBOX } from "./html.ts";
 import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { invoicesOf } from "./invoices.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
@@ -57,6 +57,9 @@ import { askingPrice, isMoving, isRising, type Quote, quote, sayQuote, sayRules,
 import { ready } from "./schema.ts";
 import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
 import { loadOrder } from "./load.ts";
+import { known } from "./follow.ts";
+import { weakSpots } from "./spots.ts";
+import { isWaiting, lacking, type Need, needsOf, timeLeft } from "./needs.ts";
 import {
 	type Code,
 	type Creative,
@@ -1176,6 +1179,7 @@ async function answering(
 	name: string,
 	path: string,
 	now: number,
+	sizes: string[],
 	unkept?: Unkept,
 ): Promise<string> {
 	const { good, change, dropped } = saidOf(ad, answers);
@@ -1200,7 +1204,15 @@ async function answering(
 				? `<textarea id="${id(name)}" name="${name}" rows="3">${esc(wanted[name] ?? "")}</textarea>`
 				: `<input id="${id(name)}" name="${name}" type="${name === "url" ? "url" : "text"}" value="${esc(wanted[name] ?? "")}">`
 		}</div>`;
-	return `<section id="ad-${ad.id}">${drawn}${place}${refused}${stands}
+	const { spots, unsure } = weakSpots(ad, ad.format === "html" ? ((await htmlOf(db, ad.code ?? ""))?.html ?? null) : null, sizes);
+	const link = (await known(db, [ad.url], now)).get(ad.url);
+	const weak = [...(link && (link.state === "broken" || link.state === "away") ? [{ about: "Link", says: link.says }] : []), ...spots];
+	// Advice before a yes. Once it is given, there is nothing left to weigh.
+	const look =
+		good || change || weak.length === 0
+			? ""
+			: `<div class="box"><h3>Worth a look before you approve</h3><ul>${weak.map((one) => `<li><strong>${esc(one.about)}</strong>: ${esc(one.says)}</li>`).join("")}</ul><p class="hint">You can approve it as it is. ${unsure.map(esc).join(" ")}</p></div>`;
+	return `<section id="ad-${ad.id}">${drawn}${place}${refused}${look}${stands}
 		<details${unkept ? " open" : ""}><summary>${change ? "Send a different change" : "Ask for a change"}</summary>
 			${unkept ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
 			<form method="post" action="${esc(path)}">${hidden}<input type="hidden" name="do" value="change">
@@ -1235,9 +1247,17 @@ async function standingPage(
 				: stageOf(booked, name, now);
 	const ads = booked?.creatives.length ? adsOf(booked) : one ? [askedAd(one, site)] : [];
 	const today = dayIn(now, booked?.sites[0]?.time_zone ?? "UTC");
+	let needs: Need[] = [];
 	if (booked && order && answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today)) {
-		const answers = await answersOf(db, order.id);
-		const all = booked.creatives.map((ad, at) => answering(db, ad, ads[at], answers, name, pathname, now, unkept?.creative === ad.id ? unkept : undefined));
+		const answers = await answersFor(
+			db,
+			booked.creatives.map((ad) => ad.id),
+		);
+		const sizes = [...new Set(booked.placements.flatMap((one) => parts(one.sizes)))];
+		needs = needsOf(order, { ...booked, requests: one ? [one] : [] }, answers, today);
+		const all = booked.creatives.map((ad, at) =>
+			answering(db, ad, ads[at], answers, name, pathname, now, sizes, unkept?.creative === ad.id ? unkept : undefined),
+		);
 		ads.splice(0, ads.length, ...(await Promise.all(all)));
 	}
 	const { starts, ends } = (order ?? one) as { starts: string; ends: string };
@@ -1256,6 +1276,7 @@ async function standingPage(
 			shared ? ` To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a> instead.` : ""
 		}</p>
 		${papers ? agreementBox(papers, booked, name, today, pathname) : ""}
+		${order && isWaiting(order, needs, today) ? needsBox(order, needs, today) : ""}
 		${order && booked ? payingBox(order, name, today, pathname, await payingOf(db, order, unsure)) : ""}
 		${order && booked && order.kind !== "house" ? creditBox(order, await creditsOf(db, order.sponsor_id), name, today) : ""}
 		${order ? await invoiceBox(db, order) : ""}
@@ -1273,6 +1294,21 @@ async function standingPage(
 		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
 		sites[0],
 	);
+}
+
+/** What the ad still waits for, as the operator sees it too (needs.ts). */
+function needsBox(order: Order, needs: Need[], today: string): string {
+	const open = needs.some((one) => !one.done);
+	const until =
+		order.ad_due && lacking(needs).length > 0
+			? `<p>The last day for your ad ${order.ad_due < today ? "was" : "is"} <strong>${esc(date(order.ad_due))}</strong>${order.ad_due < today ? ". Nothing was cancelled, but please send what is missing" : `: ${timeLeft(order.ad_due, today)}`}.</p>`
+			: "";
+	return `<div class="box"><h2>${open ? "What your ad still needs" : "Your ad has everything it needs"}</h2>${until}<ul class="needs">${needs
+		.map(
+			(one) =>
+				`<li><strong>${one.done ? "Done" : "Missing"}</strong> <span>${one.what === "approved" ? "Your yes" : esc(one.name)}${one.says ? `. ${esc(one.says)}` : ""}</span></li>`,
+		)
+		.join("")}</ul></div>`;
 }
 
 const moment = (seconds: number): string => `${new Date(seconds * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
@@ -1532,7 +1568,9 @@ input[type=date] { max-width: 14rem; }
 .problem { color: var(--wrong); font-weight: 600; }
 .box, .ad { padding: 1rem; border: 1px solid var(--line); border-radius: 0.5rem; }
 .box { margin-block-end: 1rem; }
-.box h2 { margin-block-start: 0; }
+.box h2, .box h3 { margin-block-start: 0; }
+.needs { padding: 0; list-style: none; }
+.needs li { display: grid; grid-template-columns: 5rem 1fr; gap: 0.75rem; padding-block: 0.375rem; }
 .box > :last-child, .ad > :last-child { margin-block-end: 0; }
 .ad { margin-block-end: 0.75rem; }
 .ad img { display: block; max-width: 100%; height: auto; margin-block-end: 0.75rem; }

@@ -4,7 +4,7 @@ import type { Block, FormField } from "@emdash-cms/blocks/server";
 
 import { onPage } from "../load.ts";
 import { held, type Spot, taken, within } from "../availability.ts";
-import { FORMATS, IMAGE_KEY, saying, shapeNote } from "../creative.ts";
+import { FORMATS, IMAGE_KEY, saying } from "../creative.ts";
 import { voiceOf } from "../engine.ts";
 import { filled, takers } from "../newsletters.ts";
 import { priceIn } from "../orders.ts";
@@ -15,7 +15,7 @@ import type { Details, Place } from "../screens.ts";
 import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
 import { addDays, brief, dayIn } from "../time.ts";
 import { placeInLine } from "../waiting.ts";
-import { clashing, EMAILS, go, heading, type Listing, listing, named, open, opens, pageNames, table, today, when } from "./shared.ts";
+import { clashing, EMAILS, go, heading, type Listing, listing, looking, named, open, opens, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
@@ -124,7 +124,14 @@ export const namedAddress = (site: Records["sites"][number], server: string): st
 export const sponsorAddress = (site: Records["sites"][number], server: string): string => `${server}/${site.key}/sponsor`;
 
 /** What sponsors asked for, or one request and the two answers to it. */
-export function requests(id: Place["id"], all: Records, { changes, emails }: Details, given: Record<string, string>, server: string, now: number): Block[] {
+export function requests(
+	id: Place["id"],
+	all: Records,
+	{ changes, emails, followed }: Details,
+	given: Record<string, string>,
+	server: string,
+	now: number,
+): Block[] {
 	const one = all.requests.find((each) => each.id === id);
 	const site = all.sites.find((each) => each.id === one?.site_id);
 	if (!one || !site) {
@@ -215,7 +222,6 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 			.filter(Boolean)
 			.join(", ");
 	const picture = ASKED_KEY.test(one.img) ? `${address}?picture` : IMAGE_KEY.test(one.img) ? `${server}/v1/image/${one.img}` : "";
-	const cropped = shapeNote({ ...one, icon: "" });
 	const note: FormField = {
 		type: "text_input",
 		action_id: "reply",
@@ -384,8 +390,19 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 			? [
 					{
 						type: "context",
-						text: `Only you and they can open this picture. Booking it puts it in your media library.${cropped ? ` ${cropped}` : ""}`,
+						text: `Only you and they can open this picture. Booking it puts it in your media library.`,
 					} as Block,
+				]
+			: []),
+		...(one.status === "new" && one.format !== ""
+			? [
+					heading("Worth a look before you book it"),
+					looking(
+						{ ...one, icon: "" },
+						null,
+						all.placements.filter((each) => parts(one.placements).includes(String(each.id))).flatMap((each) => parts(each.sizes)),
+						followed,
+					),
 				]
 			: []),
 		...(one.status === "booked" ? [] : answer),

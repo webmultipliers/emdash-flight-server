@@ -13,6 +13,7 @@ import type { Papers } from "./agreements.ts";
 import type { Block } from "@emdash-cms/blocks/server";
 
 import type { Answer } from "./approvals.ts";
+import type { Followed } from "./follow.ts";
 import type { Audited } from "./audit.ts";
 import type { Payment } from "./billing.ts";
 import type { ClickDay, Clicked } from "./clicks.ts";
@@ -118,8 +119,10 @@ export interface Details {
 	lately?: Map<number, Lately>;
 	/** On the Overview and a flight's screen: what readers reported lately. */
 	reported?: Reported[];
-	/** On a creative's screen: what its sponsor said about it. */
+	/** On a creative's screen: what its sponsor said about it. On an order's: about all their ads. */
 	said?: Answer[];
+	/** On a creative's and a request's screen: whether the links there open. */
+	followed?: Map<string, Followed>;
 	/** On a sponsor's screen: what they asked for. */
 	asked?: SponsorRequest[];
 	/** On the Overview, until the first ad was served. */

@@ -19,6 +19,7 @@ Every administrator gets an email about:
 - a new request, and a sponsor's answer about their ad;
 - an ad that should run and doesn't, and when it is put right;
 - a website or placement that stopped asking for ads;
+- an ad that was needed by a day that is over, and still lacks something;
 - an order that ends within two weeks, and a sponsor whose time to [renew first](selling.md#let-a-sponsor-renew-first) is over;
 - a payment through Stripe, a dispute, or Stripe refusing your key;
 - a connected tool that couldn't be reached for two days;
@@ -31,9 +32,26 @@ On Mondays comes a summary of what waits for you, if anything does. It names the
 
 A site emails its sponsors only once you turn on **Emails to sponsors** on the site's screen, under **Inventory**, **Sites**. There you also give the address their answers go to. Without it, nothing is sent.
 
-- **What they get**: their request was accepted or declined, their ad waits for a yes, a payment is due within a week or late, on [the days you choose](payments.md#follow-up-on-late-payments), an [invoice](accounting.md#invoices) you wrote, their ad is live, and they can renew before anyone else gets the days after theirs.
+- **What they get**: their request was accepted or declined, their ad waits for a yes, something is still missing three days before [the day their ad is needed](selling.md#what-an-ad-still-needs), a payment is due within a week or late, on [the days you choose](payments.md#follow-up-on-late-payments), an [invoice](accounting.md#invoices) you wrote, their ad is live, and they can renew before anyone else gets the days after theirs.
 - **Who sends it**: you, after reading each one under **Sales**, **Emails**, or the server by itself, half an hour after writing it.
+- **Who gets each one**: the first contact of the sponsor, until you say who looks after what. See [the right person](#send-each-email-to-the-right-person).
 - **Results** are chosen on each order: every week, every month or once at the end. They go by themselves, also when the rest is off, and the weekly and monthly ones have a link that stops them. The site still needs an address for answers.
 - **Who they are from**: "EmDash Flight Server", unless you add a build variable `EMAIL_NAME` with a name of your own.
+
+### Send each email to the right person
+
+On the sponsor's screen, write what someone looks after behind their name, in square brackets:
+
+```text
+ada@example.com Ada, marketing [ads, results]
+accounts@example.com Accounts [billing]
+sam@example.com Sam, owner
+```
+
+- `billing`: payments that are due or late, and invoices.
+- `ads`: their ad waits for a yes or still needs something, and it is live.
+- `results`: how the ad did.
+
+Someone without brackets, such as Sam, gets all of these. Once somebody has a word in brackets, an email that is for nobody goes to every contact, and time to renew goes to those without brackets, or to everyone. An answer to a request goes to whoever sent it. An email goes to five people at most, and they see each other's addresses. The contacts' table says who gets what.
 
 An email that can't be sent is tried again, and then the administrators are told. One that comes back later isn't noticed: the next one to that address is refused, and the Emails screen says why.

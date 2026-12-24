@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.55.0
+
+- **Emails go to the right person at the sponsor.** Behind a contact, write in square brackets what they look after: `[billing]`, `[ads]` or `[results]`. Payments and invoices, the ad, and results then go to them. Someone without brackets gets everything. Until you write any, only the first contact is emailed, as before. [How it works](docs/emails.md#send-each-email-to-the-right-person).
+- **What an ad still needs.** Until it shows, the order's screen and the sponsor's page have the same list: the words, the picture, their yes and the payment. An order can have a last day for its ad, **Ad needed by**. The sponsor sees the days left and is reminded once, and you hear when the day is over. It cancels nothing and stops no ad.
+- **Worth a look.** Before you or the sponsor approve an ad, weak spots are pointed out: words that can be cut off, a picture that will look soft, a description that says nothing, colors too close together in an HTML ad. It is advice, and says what it didn't look at.
+- **Broken links are found before an ad runs.** When you look at a new or changed ad, the server opens its link once and says if it is broken or leads to another website. It opens only addresses on the public web and keeps nothing of the page. [What is kept](docs/privacy.md#your-sponsors).
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can set the last day for an ad.
+- **Going back:** An older version emails only the first contact of a sponsor, and shows no last day for an ad.
+
 ## 0.54.0
 
 - **Invoices.** Under **Invoices** on an order, write one for its price or its next part. It gets the next number, never changes, and has a page the sponsor can open and print. A credit note corrects it. Write your business and how to pay you on your site's form first, and a sponsor's address on theirs. You type the tax in the price yourself: nothing here works it out.

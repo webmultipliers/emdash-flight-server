@@ -457,7 +457,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				toggle("On", "Off shows nothing on the whole site."),
 				toggle(
 					"Page for sponsors",
-					"Anyone with its address can see this site’s packages and send you a request. Nothing runs until you book and authorize it.",
+					"Anyone can see this site’s packages, on a page of its own and in the media kit at this server’s address, and send you a request. Nothing runs until you book and authorize it.",
 					"selling",
 					"0",
 				),

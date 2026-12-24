@@ -8,7 +8,7 @@
  * the operator's records.
  */
 
-import { type Held, holding, HOLDS, type Sold } from "./availability.ts";
+import { type Held, holding, HOLDS, type Sold, type Span } from "./availability.ts";
 import { type Answer, answerable, answersOf, NAMES, readChange, saidOf, say as answerAd, shownAd, type Word, wordsOf } from "./approvals.ts";
 import { holds } from "./ads.ts";
 import { readBody } from "./body.ts";
@@ -29,6 +29,7 @@ import {
 	type Agreed,
 	type Answers,
 	ask,
+	clean,
 	DAILY,
 	heldUntil,
 	kindsOf,
@@ -71,10 +72,10 @@ const MOST_FORM = 20000;
 /** The same with a picture. It is more than a picture may be, so that most who send a large one are told so with their answers still there. */
 const MOST_UPLOAD = 6_000_000;
 
-const esc = (value: string | number): string => String(value).replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`);
+export const esc = (value: string | number): string => String(value).replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`);
 
 /** Typed words as paragraphs. */
-const paragraphs = (words: string): string =>
+export const paragraphs = (words: string): string =>
 	words
 		.split(/\n\s*\n/)
 		.filter((one) => one.trim() !== "")
@@ -86,7 +87,8 @@ const span = (starts: string, ends: string): string => {
 	const said = days(starts, ends);
 	return said.charAt(0).toUpperCase() + said.slice(1);
 };
-const price = (one: { amount: number | null; currency: string }): string => (one.amount === null ? "Price on request" : priceIn(one.amount, one.currency));
+export const price = (one: { amount: number | null; currency: string }): string =>
+	one.amount === null ? "Price on request" : priceIn(one.amount, one.currency);
 
 export async function sponsorPage(
 	request: Request,
@@ -147,7 +149,26 @@ async function ownUpload(request: Request): Promise<Upload | "large" | null> {
 	return { sent, picture: file && (readPicture(file) ?? file) };
 }
 
-async function offers(request: Request, db: D1Database, key: string, sender: () => Promise<string>, now: number, bucket: R2Bucket): Promise<Response> {
+/** What a site offers sponsors, and what is still free of it. */
+export interface Shop {
+	site: Site;
+	spots: Placement[];
+	/** The packages that can be asked for. */
+	sold: Package[];
+	newsletters: Newsletter[];
+	/** The issues to come with a free spot. */
+	issues: Issue[];
+	today: string;
+	/** The first days a package can start, on some pages. */
+	open: (one: Package, pages: string[]) => Span[];
+	/** The same in words, or empty when every day can be chosen. */
+	when: (one: Package, pages: string[]) => string;
+	/** What its placements did lately, for the packages that say so. */
+	did: Map<number, Lately>;
+}
+
+/** Read what a site offers, or null when there is no such site. Whether it is open to sponsors is for the caller to ask. */
+export async function shopOf(db: D1Database, key: string, now: number): Promise<Shop | null> {
 	await ready(db);
 	const its = "(SELECT id FROM sites WHERE key = ?)";
 	// The bookings that aren't over yet. A day's slack covers every time zone.
@@ -178,7 +199,7 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 			.bind(key, since),
 	]);
 	const site = (sites.results as SiteRow[]).map(toSite)[0];
-	if (!site?.enabled || !site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
+	if (!site) return null;
 	const spots = placements.results as Placement[];
 	const newsletters = letters.results as Newsletter[];
 	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots, newsletters).length === 0);
@@ -191,18 +212,20 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 		if (free.length === 0 && one.newsletter_id && one.placements === "") return "no issues with a free spot right now";
 		return sayOpenings(free, today, heldUntil(one, pages, spots, bookings, today, issues));
 	};
+	const did = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
+	return { site, spots, sold, newsletters, issues, today, open, when, did };
+}
+
+async function offers(request: Request, db: D1Database, key: string, sender: () => Promise<string>, now: number, bucket: R2Bucket): Promise<Response> {
+	const shop = await shopOf(db, key, now);
+	if (!shop?.site.enabled || !shop.site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
+	const { site, spots, sold, newsletters, issues, today, open } = shop;
 	const url = new URL(request.url);
 	const terms = await termsMark(site.terms);
-	const shows = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
 	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "") =>
-		page(
-			code,
-			`Sponsor ${site.name}`,
-			offerForm(site, spots, sold, today, when, { newsletters, open: issues }, shows, filled, problems, form, wrong, terms),
-			site,
-		);
+		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms), site);
 
-	if (request.method !== "POST") return show(200, { package: url.searchParams.get("package") ?? "" }, {}, newKey());
+	if (request.method !== "POST") return show(200, begun(url.searchParams), {}, newKey());
 
 	// Where no package takes a picture, none is read.
 	const upload = sold.some((one) => pictured(one, spots)) ? await ownUpload(request) : await ownForm(request).then((sent) => sent && { sent, picture: null });
@@ -229,20 +252,62 @@ async function offers(request: Request, db: D1Database, key: string, sender: () 
 /** Whether a sponsor can send a picture for a package. */
 const pictured = (one: Package, spots: Placement[]): boolean => kindsOf(one, spots).formats.some((format) => format !== "text");
 
-function offerForm(
-	site: Site,
-	spots: Placement[],
-	sold: Package[],
-	today: string,
-	when: (one: Package, pages: string[]) => string,
-	letters: { newsletters: Newsletter[]; open: Issue[] },
-	did: Map<number, Lately>,
-	filled: Partial<Answers>,
-	problems: Partial<Answers>,
-	form: string,
-	wrong: string,
-	terms: string,
-): string {
+/** What a link to the form fills in already, such as an ad tried on the media kit (kit.ts). It is only typed in: nothing is checked or sent before the button is pressed. */
+function begun(given: URLSearchParams): Partial<Answers> {
+	const its = given.get("package") ?? "";
+	const filled: Partial<Answers> = { package: its, page: given.get(`page-${its}`) ?? "", format: given.get("format") ?? "" };
+	for (const name of ["sponsored", "title", "desc", "ctatext"] as const) filled[name] = clean(given.get(name) ?? "").slice(0, LONGEST[name]);
+	return filled;
+}
+
+/** What a package is, line by line, as HTML: where and how long, the next issues, the kinds of ad, when it is free, when it is paid, and what its placements did. */
+export function telling(
+	one: Package,
+	{ site, spots, newsletters, issues, today, when, did }: Shop,
+): Record<"what" | "next" | "takes" | "free" | "pays" | "about" | "did", string> {
+	const where = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
+	const names = pageNames(site, parts(one.pages)).map((each) => each.name);
+	// With the whole page, nobody else is on it. The share says how often that is.
+	const part =
+		one.voice === 100
+			? `with no other sponsor ${one.whole ? "anywhere on the page" : "beside you"}`
+			: `${one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}${one.whole ? ", each time with the whole page to yourself" : ""}`;
+	const on = one.choose ? ", on one page you pick" : names.length > 0 ? `, on ${names.join(", ")}` : "";
+	const placed = where.length > 0 ? `${one.days === 1 ? "1 day" : `${one.days} days`} in ${where.join(", ")}${on}, ${part}` : "";
+	const newsletter = newsletters.find((each) => each.id === one.newsletter_id);
+	const mailed = newsletter ? `a spot in ${one.issues === 1 ? "one issue" : `${one.issues} issues`} of ${newsletter.name}` : "";
+	const next = newsletter ? issuesFrom(one, today, issues) : [];
+	const free = one.choose ? "" : when(one, parts(one.pages));
+	const { formats, sizes } = kindsOf(one, spots);
+	return {
+		what: esc(placed ? `${placed}${mailed && `, and ${mailed}`}` : `A${mailed.slice(1)}`),
+		next:
+			next.length > 0
+				? esc(
+						`Next with a free spot: ${next
+							.slice(0, 6)
+							.map((issue) => date(issue.day))
+							.join("; ")}`,
+					)
+				: "",
+		takes: esc(`Takes ${sayKinds(formats, sizes)}`),
+		free: esc(free.charAt(0).toUpperCase() + free.slice(1)),
+		pays: one.prepaid && one.amount !== null ? "You pay once your request is accepted, and your ad runs once it is paid." : "",
+		about: esc(one.about).replaceAll("\n", "<br>"),
+		did:
+			one.history && where.length > 0
+				? esc(
+						sayLately(
+							parts(one.placements).map((id) => did.get(Number(id))),
+							one.pages !== "",
+						),
+					)
+				: "",
+	};
+}
+
+function offerForm(shop: Shop, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong: string, terms: string): string {
+	const { site, spots, sold, today, when } = shop;
 	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
 	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
 
@@ -270,57 +335,13 @@ function offerForm(
 			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || some(name) || format !== "text" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) ? "" : " required"}>`}
 		</div>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
-	// With the whole page, nobody else is on it. The share says how often that is.
-	const part = ({ voice, whole }: Package) =>
-		voice === 100
-			? `with no other sponsor ${whole ? "anywhere on the page" : "beside you"}`
-			: `${voice > 0 ? `in ${voice}% of the views` : "taking turns with other sponsors"}${whole ? ", each time with the whole page to yourself" : ""}`;
 	const choice = (one: Package) => {
-		const where = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
-		const names = pageNames(site, parts(one.pages)).map((each) => each.name);
-		const on = one.choose ? `, on one page you pick` : names.length > 0 ? `, on ${esc(names.join(", "))}` : "";
-		const said = one.choose ? "" : when(one, parts(one.pages));
-		const { formats, sizes } = kindsOf(one, spots);
-		const placed = where.length > 0 ? `${one.days === 1 ? "1 day" : `${one.days} days`} in ${esc(where.join(", "))}${on}, ${esc(part(one))}` : "";
-		const newsletter = letters.newsletters.find((each) => each.id === one.newsletter_id);
-		const mailed = newsletter ? `a spot in ${one.issues === 1 ? "one issue" : `${one.issues} issues`} of ${esc(newsletter.name)}` : "";
-		const next = newsletter ? issuesFrom(one, today, letters.open) : [];
+		const { what, next, takes, free, pays, about, did } = telling(one, shop);
+		const hint = (words: string) => (words ? `<span class="hint">${words}</span>` : "");
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(price(one))}</b></span>
-				<span class="hint">${placed ? `${placed}${mailed && `, and ${mailed}`}` : `A${mailed.slice(1)}`}</span>${
-					next.length > 0
-						? `
-				<span class="hint">Next with a free spot: ${esc(
-					next
-						.slice(0, 6)
-						.map((issue) => date(issue.day))
-						.join("; "),
-				)}</span>`
-						: ""
-				}${
-					pictures
-						? `
-				<span class="hint">Takes ${esc(sayKinds(formats, sizes))}</span>`
-						: ""
-				}${
-					said
-						? `
-				<span class="hint">${esc(`${said.charAt(0).toUpperCase()}${said.slice(1)}`)}</span>`
-						: ""
-				}
-				${one.about ? `<span>${esc(one.about).replaceAll("\n", "<br>")}</span>` : ""}
-				${one.prepaid && one.amount !== null ? `<span class="hint">You pay once your request is accepted, and your ad runs once it is paid.</span>` : ""}
-				${
-					one.history && where.length > 0
-						? `<span class="hint">${esc(
-								sayLately(
-									parts(one.placements).map((id) => did.get(Number(id))),
-									one.pages !== "",
-								),
-							)}</span>`
-						: ""
-				}</span>
+				${[hint(what), hint(next), pictures ? hint(takes) : "", hint(free), hint(pays), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
 			</label>`;
 	};
 	/** The pages to pick from, each with when it is free. Its package is chosen above. */
@@ -409,14 +430,14 @@ function offerForm(
 }
 
 /** The kinds of ad, in a sponsor's words. */
-const KINDS: Record<string, string> = {
+export const KINDS: Record<string, string> = {
 	text: "a message and a link",
 	image: "a picture with a headline, a message and a link",
 	banner: "one picture that is the whole ad",
 };
 
 /** Some page keys with the names the site gave them. */
-const pageNames = (site: Site, keys: string[]): Page[] => keys.map((key) => site.pages.find((one) => one.key === key) ?? { key, name: key });
+export const pageNames = (site: Site, keys: string[]): Page[] => keys.map((key) => site.pages.find((one) => one.key === key) ?? { key, name: key });
 
 /** Where a request stands, as a heading and a sentence. */
 interface Stage {
@@ -588,7 +609,7 @@ function askedAd(one: SponsorRequest, site: Site | undefined): string {
 const libraryPicture = (key: string | undefined): string => (key ? `/v1/image/${key}` : "");
 
 /** An order's ads, each with the link its readers open. */
-const adsOf = (booked: Records): string[] =>
+export const adsOf = (booked: Records): string[] =>
 	booked.creatives.map((creative) => {
 		const { sponsored, title, desc, ctatext, img, alt } = served(creative);
 		const flight = booked.flights.find((one) => holds(one, creative.id));
@@ -773,7 +794,7 @@ function onward(url: string, site: Site | undefined): Response {
 		"To the payment page",
 		`<h1>To the payment page</h1><p>It opens by itself. If it doesn’t: <a href="${esc(url)}" rel="noreferrer">open it</a>.</p>`,
 		site,
-		`<meta http-equiv="refresh" content="0;url=${esc(url)}">`,
+		{ head: `<meta http-equiv="refresh" content="0;url=${esc(url)}">` },
 	);
 }
 
@@ -1025,8 +1046,25 @@ function look(site: Site | undefined): { style: string; icon: string; logo: stri
 
 export const say = (code: number, title: string, words: string): Response => page(code, title, `<h1>${esc(title)}</h1><p>${esc(words)}</p>`);
 
-/** The body is escaped by whoever wrote it. */
-function page(code: number, title: string, body: string, site?: Site, head = ""): Response {
+/** What a page has beyond the plain ones: its own styles and script, and what surrounds its main part. */
+export interface Extra {
+	/** What goes in its head, as HTML. */
+	head?: string;
+	style?: string;
+	script?: string;
+	before?: string;
+	after?: string;
+}
+
+/** The body is escaped by whoever wrote it. A script runs only when it is ours, by a word made for each answer. */
+export function page(
+	code: number,
+	title: string,
+	body: string,
+	site?: Site,
+	{ head = "", style: more = "", script = "", before = "", after = "" }: Extra = {},
+): Response {
+	const once = script && newKey();
 	const { style, icon, logo } = look(site);
 	return new Response(
 		`<!doctype html>
@@ -1037,10 +1075,10 @@ function page(code: number, title: string, body: string, site?: Site, head = "")
 		<meta name="robots" content="noindex">
 		<title>${esc(title)}</title>
 		${icon}${head}
-		<style>${STYLE}${style}</style>
+		<style>${STYLE}${more}${style}</style>
 	</head>
 	<body>
-		<main>${logo}${body}</main>
+		${before}<main>${logo}${body}</main>${after}${script && `<script nonce="${once}">${script}</script>`}
 	</body>
 </html>
 `,
@@ -1049,8 +1087,7 @@ function page(code: number, title: string, body: string, site?: Site, head = "")
 			headers: {
 				"Content-Type": "text/html; charset=utf-8",
 				"Cache-Control": "no-store",
-				"Content-Security-Policy":
-					"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+				"Content-Security-Policy": `default-src 'none'; ${script && `script-src 'nonce-${once}'; `}style-src 'unsafe-inline'; img-src 'self'${script && " blob:"}; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
 				// A private page's address goes to no other website.
 				"Referrer-Policy": "same-origin",
 				"X-Content-Type-Options": "nosniff",

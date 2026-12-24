@@ -196,6 +196,7 @@ export function overview(
 		...chart([...daily.values()]),
 		booking(all, today),
 		...lists,
+		{ type: "actions", elements: [link("How this server works", `${server}/`)] },
 		...(all.refused.length > 0 ? [{ type: "context", text: leftOut(all.refused) } as Block] : []),
 	];
 }

@@ -1,0 +1,78 @@
+/** The documents this version came with, as pages of the guide (flight/handbook.ts). Astro turns them into HTML when the server is built. */
+
+import type { MarkdownInstance } from "astro";
+
+import type { Docs } from "./flight/handbook.ts";
+import { UPSTREAM, VERSION } from "./flight/updates.ts";
+
+type Page = MarkdownInstance<Record<string, unknown>>;
+const pages: Record<string, () => Promise<Page>> = {
+	...import.meta.glob<Page>("../docs/*.md"),
+	...import.meta.glob<Page>(["../README.md", "../CHANGELOG.md"]),
+};
+/** The pictures as they are: Astro's own way to them needs a service this server doesn't have. */
+const pictures = import.meta.glob<string>("../docs/**/*.png", { query: "?url", import: "default", eager: true });
+
+/** What each is called in the menu, in this order. One that isn't named here comes last, under its own title. */
+const NAMES: Record<string, string> = {
+	start: "From nothing to a sold ad",
+	implementation: "For developers",
+	wordpress: "WordPress",
+	payments: "Taking payments",
+	privacy: "Privacy",
+	connections: "Connections",
+	importing: "Importing",
+	backup: "Backups",
+	updating: "Updating",
+	readme: "Costs, limits and setup",
+	changelog: "What changed",
+};
+const nameOf = (path: string): string => (path.split("/").at(-1) as string).replace(/\.\w+$/, "").toLowerCase();
+
+/** Links and pictures as they work here: a document in the guide, or the file on GitHub. */
+function linked(html: string, folder: string): string {
+	return (
+		html
+			.replace(/<img\s+src="([^"]*)"/g, (all, src: string) => {
+				const name = /([\w-]+)(?:\.[\w-]+)?\.(?:png|webp)/.exec(
+					decodeURIComponent(src)
+						.replace(/^.*?href=/, "")
+						.split(/[?&]/)[0],
+				)?.[1];
+				const found = Object.entries(pictures).find(([path]) => nameOf(path) === name)?.[1];
+				return found ? `<img src="${found}"` : all;
+			})
+			// One from somewhere else, such as a button's, says its words: the guide loads nothing from others.
+			.replace(/<img\s+src="https?:[^>]*?alt="([^"]*)"[^>]*>/g, "$1")
+			.replace(/href="(?!https?:|#|mailto:|\/)([^"#]+)(#[^"]*)?"/g, (_, path: string, at = "") => {
+				const name = nameOf(path);
+				if (path.endsWith(".md") && Object.hasOwn(NAMES, name)) return `href="/guide/docs/${name}${at}"`;
+				return `href="${new URL(path, `https://github.com/${UPSTREAM}/blob/v${VERSION}/${folder}`).href}${at}"`;
+			})
+	);
+}
+
+let read: Promise<Docs> | undefined;
+
+/** Every document, read once for each started Worker. */
+export function docs(): Promise<Docs> {
+	read ??= (async () => {
+		const all = await Promise.all(
+			Object.entries(pages).map(async ([path, get]) => {
+				const { compiledContent, getHeadings } = await get();
+				const [title, ...headings] = getHeadings();
+				const html = (await compiledContent()).replace(/<h1[^>]*>.*?<\/h1>/s, "");
+				const name = nameOf(path);
+				const doc = {
+					title: NAMES[name] ?? title?.text ?? name,
+					html: linked(html, path.startsWith("../docs/") ? "docs/" : ""),
+					headings: headings.filter((one) => one.depth === 2).map(({ slug, text }) => ({ slug, text })),
+				};
+				return [name, doc] as const;
+			}),
+		);
+		const place = (name: string) => (Object.keys(NAMES).indexOf(name) + 1 || 99) as number;
+		return Object.fromEntries(all.sort(([one], [other]) => place(one) - place(other)));
+	})();
+	return read;
+}

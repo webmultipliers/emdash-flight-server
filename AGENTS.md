@@ -1,4 +1,4 @@
-This is EmDash Flight Server, an ad server for any website. It runs on Cloudflare Workers and uses EmDash, a CMS built on Astro, for its admin. It has no content of its own: the only public page says what it is and links to the admin.
+This is EmDash Flight Server, an ad server for any website. It runs on Cloudflare Workers and uses EmDash, a CMS built on Astro, for its admin. It has no content of its own: its own address explains it, from its records: a media kit for visitors, and a guide for whoever is signed in.
 
 The product is "EmDash Flight Server" and its slug is `emdash-flight-server`. "Flight" is the short name, for its part of the admin and in running text. It was called FreeWP Flight before 0.8.3. Never change the Worker's name in `cloudflare.config.ts` on a server that is running: a deploy would go to a new, empty Worker.
 
@@ -20,7 +20,9 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 | `wrangler.jsonc`        | What the Deploy button reads, to ask for the setup code. Not what a server deploys from |
 | `seed/seed.json`        | What a new installation starts with: a title, and no content types            |
 | `src/live.config.ts`    | EmDash loader registration (boilerplate, needed even without content)         |
-| `src/pages/index.astro` | The one public page                                                           |
+| `src/pages/`            | The server's own address (`/`), the guide's other pages and `/media-kit`      |
+| `src/docs.ts`           | `README.md`, `CHANGELOG.md` and `docs/` as pages of the guide                 |
+| `src/guide.ts`          | Who may open the guide                                                        |
 
 ## Flight
 
@@ -83,6 +85,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/pick.ts`          | Choosing a placement's spot by clicking on the website: the link, and the spot until it is approved |
 | `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private pages of one request or order |
+| `src/flight/kit.ts`           | The media kit visitors see at the server's own address, and `client/kit.js`, which draws the ad as it is typed |
+| `src/flight/handbook.ts`      | The guide to this very server, for whoever is signed in, with a section for each sponsor        |
 | `src/flight/check.ts`         | Looks at one page of a website for its script and slots, for the guide to a first ad (`screens/guide.ts`) |
 | `src/flight/html.ts`           | HTML ads: reading a zip, keeping the code (`ad_code`) and its files, and the page their frame gets |
 | `src/flight/client/frame.js`  | What runs first in that frame: the link, and telling the page that the ad is there, its height and its clicks |
@@ -156,7 +160,9 @@ Rules that break things:
 - What a camera wrote in a sponsor's picture is taken out as it is kept (`bare()`), but for its colors and which way up it is. A new kind of picture needs its own part there.
 - UTM tags are public. They never hold an order's name, which is for the operator's own lists: only its campaign or number.
 - What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
-- A site's page is off until `selling` is on.
+- A site's page is off until `selling` is on, and so is its media kit (`kit.ts`), which never shows more than that page: `shopOf()` and `telling()` (`sponsor.ts`) are what both are made of.
+- The guide (`handbook.ts`) only reads, through `load()` with the person's sites, and links to the admin for every change. It says what the code does: a change to how ads are chosen, counted or sold changes its words too. A document in `docs/` appears in it by itself, and gets its name in `NAMES` (`src/docs.ts`).
+- A link to one record in the admin is `/_emdash/admin/plugins/flight/<page>?id=<n>`.
 - Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
 - A sponsorship is sold as a share of voice (`voice`, percent) for some days and pages, and gets that part of whatever traffic there is. `explain()` (`engine.ts`) is the one place the traffic is split: change what an ad gets there, never with a rule of its own somewhere else. Volume isn't what is sold; `rates()` (`report.ts`) says what a flat price came to.
 - Who is never beside whom is decided by `apart()` (`engine.ts`), from the owners of what the page shows (`beside`): two sponsors with a category in common, or anyone and an order that has the whole page (`whole`). The placements of a page choose in the order of `inOrder()`, or an ad would lose a part of what it was sold. Categories are read only when a page has more than one ad.

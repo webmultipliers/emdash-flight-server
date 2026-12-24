@@ -206,7 +206,7 @@ async function flooding(request: Request, env: FlightEnv, what: string): Promise
 }
 
 /** Whether this sender has sent too much in the last minute. Nothing about them is stored. */
-async function tooMany(request: Request, env: FlightEnv, what: string): Promise<boolean> {
+export async function tooMany(request: Request, env: FlightEnv, what: string): Promise<boolean> {
 	return !(await env.FLIGHT_LIMIT.limit({ key: `${what}:${await sender(request, env)}` })).success;
 }
 

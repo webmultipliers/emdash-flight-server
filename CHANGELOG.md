@@ -13,6 +13,18 @@ What each version changes for someone who runs a server, and anything to do afte
 - The payments file for other tools has two new columns at its end, `service` and `service_id`.
 - Nothing changes until you connect Stripe. If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because packages and orders have a new field.
 
+## 0.30.0
+
+- **Your server's own address explains it now.** It used to show only its name and a way to sign in.
+- **Visitors see a media kit**, made from your records: what you offer and at what price, when it is free, what your placements did in the last 30 days, and what an ad needs. They can write an ad there, see it in place on a computer and a phone, and go on to your request form with it filled in.
+- The media kit shows a website only if **Page for sponsors** is on for it, and nothing that page doesn't show. The numbers show only for packages that say what their placements did. **If that page is on already, your media kit is open after this update.** If it is off everywhere, visitors see what they saw before. **Media kit** in the guide shows it to you first.
+- **When you are signed in, the same address is a guide to your own server.** It says what runs and what waits for you, has the code for each of your websites to copy, shows who gets each placement now and why, and explains your numbers. The documentation is in it too, with your address and keys in its examples.
+- **Each sponsor has a section in the guide**: what they booked, where it shows and what it did, their ads, what is owed, who to write to, and the private links to send them.
+- People with a job see what their job and websites let them see. Someone who only reads gets no private links.
+- **Sponsors still need no account.** The media kit tells them to use their private link.
+- The Overview and EmDash's **View site** open the guide.
+- Claude's tools are as they were, so Agent access stays on.
+
 ## 0.29.0
 
 - **The admin stays readable with a lot in it.** It was tried with 42 sponsors, 95 orders and 173 flights. The Overview was 20 screens long then. Now each of its lists shows the first six, with a button for all of them.

@@ -49,7 +49,7 @@ test("a balance is the sum of its lines, and each line says why", async () => {
 	]);
 	assert.deepEqual(await has(), [{ currency: "USD", amount: 4000 }]);
 	const order = await read(next);
-	assert.deepEqual(owing(order, TODAY), { state: "Part paid", paid: 0, owed: 6000, late: false }, "credit is no money");
+	assert.deepEqual(owing(order, TODAY), { state: "Part paid", paid: 0, owed: 6000, now: 6000, due: "", late: false }, "credit is no money");
 	await endCredit(db, sponsor, 2, ACTOR, NOW);
 	assert.deepEqual(await has(), []);
 	const all = await creditsOf(db, sponsor);

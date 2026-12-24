@@ -114,7 +114,7 @@ export function orderTable(orders: Order[], all: Records, day: string, list?: Li
 			const flights = all.flights.filter((flight) => flight.order_id === one.id);
 			const sums = total(flights);
 			const come = rates(one, sums, day);
-			const { state, owed: units } = owing(one, day);
+			const { state, owed: units, due } = owing(one, day);
 			const { by, ...days } = timing(one.starts, one.ends, day);
 			const hold = one.status === "draft" && one.held_until !== "";
 			return {
@@ -128,10 +128,10 @@ export function orderTable(orders: Order[], all: Records, day: string, list?: Li
 				flights: flights.length,
 				held: hold ? brief(one.held_until) : "",
 				owed: units > 0 ? priceIn(units, one.currency) : "",
-				due: one.due ? brief(one.due) : "",
+				due: due ? brief(due) : "",
 				...counts(sums),
 				come: come?.served ? priceIn(come.served, one.currency) : "",
-				by: { ...by, amount: one.amount ?? 0, owed: units, due: one.due || "9", held: one.held_until, come: come?.served ?? 0 },
+				by: { ...by, amount: one.amount ?? 0, owed: units, due: due || "9", held: one.held_until, come: come?.served ?? 0 },
 			};
 		}),
 		"No orders yet.",

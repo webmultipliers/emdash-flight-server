@@ -23,7 +23,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	orders: [
 		["Days and pages", ["starts", "ends", "held_until", "renew_days", "whole"]],
 		["Price", ["amount", "trade", "trade_value", "currency"]],
-		["Payment", ["payment", "due", "pay_url", "reference", "prepaid"]],
+		["Payment", ["payment", "due", "parts", "pay_url", "reference", "prepaid", "deposit"]],
 		["For the sponsor", ["reports", "shares", "campaign"]],
 	],
 	packages: [
@@ -234,6 +234,10 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				input("currency", "Currency", { or: "USD" }),
 				select("payment", "Payment: it never stops a flight. A due date makes it overdue by itself", options(PAYMENTS)),
 				date("due", "Payment due"),
+				input("parts", "Paid in parts: the day and the amount of each on a line of its own. They add up to the price, and the last day becomes the one above", {
+					placeholder: "2027-01-15 250.00",
+					multiline: true,
+				}),
 				input("pay_url", "Payment link, such as one from PayPal. The sponsor sees it on their private page until it is paid, in place of paying with Stripe", {
 					placeholder: "https://",
 				}),
@@ -253,6 +257,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				},
 				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
 				toggle("Goes live once it is paid", "A draft is authorized by itself once it is paid in full. A payment never stops an ad.", "prepaid", "0"),
+				toggle("The first part is enough to go live", "For an order that goes live once it is paid, and is paid in parts.", "deposit", "0"),
 				toggle(
 					"Its results page shows the part of the views it was sold and got",
 					"With the reasons for a difference, and never who else was there.",

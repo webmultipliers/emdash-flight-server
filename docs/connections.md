@@ -33,12 +33,12 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 | --- | --- | --- |
 | `results` | ad, placement and day | day, site, placement, sponsor, ad, served, seen, clicks, seconds, timed |
 | `links` | spot in a newsletter, post or episode | day, sponsor, kind, name, address, sent, opened, clicks, automatic |
-| `orders` | order | id, name, sponsor_id, sponsor, website, contact\*, site, kind, status, starts, ends, amount, currency, paid, owed, payment, due, reference, renews, archived, trade, trade_value, credited |
+| `orders` | order | id, name, sponsor_id, sponsor, website, contact\*, site, kind, status, starts, ends, amount, currency, paid, owed, payment, due, reference, renews, archived, trade, trade_value, credited, next_due, next_owed |
 | `payments` | payment recorded | id, day, order_id, order, sponsor, amount, currency, reference, service, service_id |
 | `credits` | line of a sponsor's credit | id, day, what, credit_id, sponsor_id, sponsor, order_id, amount, currency, why, until |
 | `requests` | request | id, received, status, answered, order_id, sponsor, website, email\*, note\*, site, package, starts, ends, amount, currency |
 
-\* Only with **Contact details too**. `seconds` is how long an ad's showings stayed in view once they were seen, each up to 10, and `timed` how many showings that is of: both are 0 unless the website counts time in view. Money is in whole units, such as 250.5 for $250.50, and a payment given back is below zero. In `credits`, `what` is given, used, back or ended, `credit_id` is the line that gave it, and the amounts of a sponsor add up to their balance. Later versions can add columns, so read them by name and not by position.
+\* Only with **Contact details too**. `seconds` is how long an ad's showings stayed in view once they were seen, each up to 10, and `timed` how many showings that is of: both are 0 unless the website counts time in view. Money is in whole units, such as 250.5 for $250.50, and a payment given back is below zero. `next_due` and `next_owed` are what an order [paid in parts](payments.md#paid-in-parts) asks for now. In `credits`, `what` is given, used, back or ended, `credit_id` is the line that gave it, and the amounts of a sponsor add up to their balance. Later versions can add columns, so read them by name and not by position.
 
 ## Zapier, Make, n8n and others
 

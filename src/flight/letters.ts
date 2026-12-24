@@ -17,7 +17,7 @@ import { holds } from "./ads.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { creativeProblems, isWorded } from "./creative.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
-import { canRenew, lapsed, owing, priceIn, renewed, renewsUntil, shared } from "./orders.ts";
+import { canRenew, lapsed, owing, type Part, priceIn, renewed, renewsUntil, schedule, shared } from "./orders.ts";
 import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
 import { isPayableHere, payAccount } from "./pay.ts";
 import { ready } from "./schema.ts";
@@ -61,6 +61,7 @@ interface Wanted {
 	days?: { starts: string; ends: string };
 	/** What it is about, when an order has several. */
 	creative?: number;
+	part?: Part;
 }
 
 /** A short mark of what an ad says, so each wording is asked about once. */
@@ -128,9 +129,9 @@ export function wanted(all: Records, answers: Answer[], now: number): Wanted[] {
 			}
 		}
 		if (order.status === "draft") continue;
-		if (order.due !== "" && owing(order, today).owed > 0) {
-			if (today > order.due) list.push({ key: `late:${order.id}:${order.due}`, kind: "late", site, order, fresh: today <= addDays(order.due, 3) });
-			else if (today >= addDays(order.due, -BEFORE)) list.push({ key: `pay:${order.id}:${order.due}`, kind: "pay", site, order, fresh: true });
+		for (const part of schedule(order).filter((one) => one.day !== "" && one.owed > 0)) {
+			if (today > part.day) list.push({ key: `late:${order.id}:${part.day}`, kind: "late", site, order, part, fresh: today <= addDays(part.day, 3) });
+			else if (today >= addDays(part.day, -BEFORE)) list.push({ key: `pay:${order.id}:${part.day}`, kind: "pay", site, order, part, fresh: true });
 		}
 		if (flights.some((one) => ["Live", "Done for today"].includes(standing(one, all, now).state)))
 			list.push({ key: `live:${order.id}`, kind: "live", site, order, fresh: true });
@@ -197,15 +198,13 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 		]);
 	}
 	if (kind === "pay" || kind === "late") {
-		const owed = priceIn(owing(order, order.due).owed, order.currency);
-		return letter(
-			kind === "pay" ? `Payment for your ad on ${name}, due ${written(order.due)}` : `Payment for your ad on ${name} was due ${written(order.due)}`,
-			[
-				`${owed} for your ad on ${name} (${dates}) ${kind === "pay" ? "is" : "was"} due on ${written(order.due)}.${order.reference ? ` The reference is ${order.reference}.` : ""}`,
-				page && (order.pay_url || (stripe && isPayableHere(order, dayIn(now, site.time_zone)))) ? `You can pay from your private page:\n${page}` : "",
-				kind === "late" ? "If you have paid it already, reply and say so." : "",
-			],
-		);
+		const { day, owed: units } = one.part as Part;
+		const owed = priceIn(units, order.currency);
+		return letter(kind === "pay" ? `Payment for your ad on ${name}, due ${written(day)}` : `Payment for your ad on ${name} was due ${written(day)}`, [
+			`${owed} for your ad on ${name} (${dates}) ${kind === "pay" ? "is" : "was"} due on ${written(day)}.${order.reference ? ` The reference is ${order.reference}.` : ""}`,
+			page && (order.pay_url || (stripe && isPayableHere(order, dayIn(now, site.time_zone)))) ? `You can pay from your private page:\n${page}` : "",
+			kind === "late" ? "If you have paid it already, reply and say so." : "",
+		]);
 	}
 	if (kind === "live")
 		return letter(`Your ad on ${name} is live`, [

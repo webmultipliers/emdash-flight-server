@@ -5,7 +5,7 @@ import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
 import { type Ad, CODE, DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isSized, isWebAddress, SIZE, slotSize } from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
 import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
-import { ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
+import { ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
@@ -332,7 +332,10 @@ export interface Order {
 	trade: string;
 	trade_value: number | null;
 	payment: string;
+	/** With parts, the day the last one is due. */
 	due: string;
+	/** The parts it is paid in, as JSON, or empty (orders.ts). */
+	parts: string;
 	reference: string;
 	/** Its name in its links' UTM tags, or empty for its number. */
 	campaign: string;
@@ -353,6 +356,8 @@ export interface Order {
 	whole: number;
 	/** Whether a draft is authorized once it is paid in full. */
 	prepaid: number;
+	/** Whether the first part is enough for that. */
+	deposit: number;
 	/** How many days its sponsor has to renew before others are offered the days after it, or 0. */
 	renew_days: number;
 	/** Whether another order goes on from it, where it has such days (FOLLOWED in orders.ts). */
@@ -750,6 +755,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
 	if ("whole" in record) values.whole = Boolean(record.whole);
 	if ("prepaid" in record) values.prepaid = Boolean(record.prepaid);
+	if ("deposit" in record) Object.assign(values, { deposit: Boolean(record.deposit), parts: writeParts(partsOf(record), record.currency) });
 	if ("shares" in record) values.shares = Boolean(record.shares);
 	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
@@ -992,6 +998,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		}
 		if (old && old.credited > 0 && (old.sponsor_id !== sponsor || old.kind !== kind || old.currency !== currency))
 			throw new Problem("This order uses its sponsor’s credit, so its sponsor, kind and currency can’t change. Put the credit back first, under Payments.");
+		const parts = kind === "paid" ? readParts(text(values, "parts"), amount, currency) : [];
+		if (typeof parts === "string") throw new Problem(parts);
 		const until = holdEnd(values);
 		const pay = text(values, "pay_url");
 		if (pay !== "" && !isPayLink(pay)) throw new Problem("The payment link must be a full address that starts with https://.");
@@ -1010,7 +1018,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			trade: text(values, "trade"),
 			trade_value: units(values, "trade_value", currency, "what you got for it is worth"),
 			payment,
-			due,
+			due: parts.at(-1)?.[0] ?? due,
+			parts: parts.length > 0 ? JSON.stringify(parts) : "",
 			reference,
 			campaign: text(values, "campaign"),
 			held_until: until,
@@ -1018,6 +1027,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			reports,
 			whole: values.whole === true ? 1 : 0,
 			prepaid: values.prepaid === true ? 1 : 0,
+			deposit: values.deposit === true ? 1 : 0,
 			renew_days: renewDays(values),
 			shares: values.shares === true ? 1 : 0,
 		};
@@ -1250,6 +1260,8 @@ function difference(old: Row, row: Row): string {
 				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
 				if (name === "whole") return row.whole ? "the whole page, with no other sponsor beside it" : "no longer the whole page";
 				if (name === "prepaid") return row.prepaid ? "goes live once it is paid" : "no longer goes live by being paid";
+				if (name === "deposit") return row.deposit ? "its first part is enough to go live" : "goes live only once all of it is paid";
+				if (name === "parts") return row.parts ? "the parts it is paid in" : "no longer paid in parts";
 				if (name === "shares") return `the part sold and served ${row.shares ? "shown to" : "hidden from"} its sponsor`;
 				if (name === "tags") return `UTM tags on its link ${row.tags ? "turned on" : "turned off"}`;
 				if (name === "enabled") return row.enabled ? "turned on" : "turned off";

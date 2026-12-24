@@ -50,6 +50,21 @@ Without this choice, you authorize every order yourself, as before.
 
 A payment that came through Stripe can't be removed from its order. One you recorded by hand can.
 
+## Paid in parts
+
+A large booking can be paid in parts, each due on its own day.
+
+1. On the order, open **Payments**, then **Take it in parts**. Say when the first part is due, how many there are, a month apart, and whether the first is a deposit of some percent.
+2. To change a day or an amount, use the order's form, under **Payment**. The parts always add up to the price, so change both together.
+
+- The sponsor's page lists the parts, and the button pays the next one. When some are late, it pays all of those at once.
+- What comes in covers the parts from the first on, however it was paid. So do [credits](#credit-for-a-sponsor).
+- Each part gets its own [emails](emails.md) before and after its day, and is overdue by itself.
+- An order that goes live once it is paid waits for the whole price. Turn on **The first part is enough to go live** if the deposit is enough.
+- A renewal starts without parts, as it starts without a due date.
+
+Late parts never stop an ad.
+
 ## Credit for a sponsor
 
 When a booking got fewer views than it was sold, you can owe the sponsor a part of its price instead of money or a free renewal.

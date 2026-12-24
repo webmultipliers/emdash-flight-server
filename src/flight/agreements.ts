@@ -12,7 +12,7 @@
 import { alerting } from "./alerts.ts";
 import { answerable } from "./approvals.ts";
 import { voiceOf } from "./engine.ts";
-import { lapsed, priceIn, renewTime } from "./orders.ts";
+import { lapsed, partsOf, priceIn, renewTime } from "./orders.ts";
 import { clean } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { named, where } from "./screens/shared.ts";
@@ -83,6 +83,14 @@ export const orderPrice = (order: Order): string =>
 			? UNPRICED
 			: priceIn(order.amount, order.currency);
 
+/** When an order is paid, and in which parts. */
+function paidHow(order: Order): string {
+	const parts = order.kind === "paid" ? partsOf(order) : [];
+	const before = order.prepaid ? (order.deposit && parts.length > 0 ? "The first part before the ad runs" : "Before the ad runs") : "";
+	if (parts.length > 0) return [before, ...parts.map(([day, amount]) => `${priceIn(amount, order.currency)}, due ${written(day)}`)].filter(Boolean).join("\n");
+	return [before, order.due ? `Due ${written(order.due)}` : ""].filter(Boolean).join(". ");
+}
+
 /** What an order says to its sponsor, line by line. It holds nothing from the operator's own lists. */
 export function orderLines(order: Order, all: Records): [string, string][] {
 	const { flights, mentions } = soldIn(order, all);
@@ -108,7 +116,7 @@ export function orderLines(order: Order, all: Records): [string, string][] {
 			];
 		}),
 		...mentions.map((one): [string, string] => [MENTIONED[one.kind] ?? "Mention", name.mention(one)]),
-		["Payment", [order.prepaid ? "Before the ad runs" : "", order.due ? `Due ${written(order.due)}` : ""].filter(Boolean).join(". ")] as [string, string],
+		["Payment", paidHow(order)] as [string, string],
 		["Renewing", flights.length > 0 && long > 0 ? renewing(renewTime(long, order.renew_days)) : ""] as [string, string],
 	].filter(([, said]) => said !== "");
 }
@@ -132,6 +140,7 @@ export function dealOf(order: Order, all: Records): string {
 			order.due,
 			order.renew_days,
 			...(order.kind === "comp" && order.trade ? [order.trade] : []),
+			...(partsOf(order).length > 0 ? [order.parts, order.deposit] : []),
 		],
 		flights.map((one) => [
 			...[one.placement_id, voiceOf(one), one.starts, one.ends, one.goal],

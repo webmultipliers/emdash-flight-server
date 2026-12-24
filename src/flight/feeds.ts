@@ -53,7 +53,7 @@ async function orders(db: D1Database, which: string, values: (string | number)[]
 		.bind(...values)
 		.all<OrderRow>();
 	return results.map((one) => {
-		const { state, paid, owed } = owing(one, dayIn(now, one.time_zone ?? "UTC"));
+		const { state, paid, owed, now: next, due } = owing(one, dayIn(now, one.time_zone ?? "UTC"));
 		return {
 			id: one.id,
 			name: one.name,
@@ -78,6 +78,8 @@ async function orders(db: D1Database, which: string, values: (string | number)[]
 			trade: one.trade,
 			trade_value: amount(one.trade_value, one.currency),
 			credited: amount(one.credited, one.currency),
+			next_due: due,
+			next_owed: amount(next, one.currency),
 		};
 	});
 }
@@ -219,7 +221,7 @@ const COLUMNS: Record<string, string[]> = {
 	links: ["day", "sponsor", "kind", "name", "address", "sent", "opened", "clicks", "automatic"],
 	orders: [
 		...["id", "name", "sponsor_id", "sponsor", "website", "contact", "site", "kind", "status", "starts", "ends", "amount", "currency", "paid", "owed"],
-		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited"],
+		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited", "next_due", "next_owed"],
 	],
 	credits: ["id", "day", "what", "credit_id", "sponsor_id", "sponsor", "order_id", "amount", "currency", "why", "until"],
 	payments: ["id", "day", "order_id", "order", "sponsor", "amount", "currency", "reference", "service", "service_id"],

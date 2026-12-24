@@ -33,6 +33,7 @@ The menu has four folders, and Overview and Reports on their own.
   - Only an Authorized order runs. Pausing one stops it on every site.
   - A draft can hold its days until a date.
   - It keeps its payments and says what is owed. Sponsors pay through [Stripe](payments.md) or a payment link of your own.
+  - It can be [paid in parts](payments.md#paid-in-parts), such as a deposit and the rest later.
   - It can use [credit](payments.md#credit-for-a-sponsor) you gave its sponsor for a booking that fell short.
   - It is renewed in one step.
   - It can have the whole page, so that no other sponsor shows beside it.

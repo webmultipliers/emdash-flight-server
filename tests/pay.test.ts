@@ -452,6 +452,19 @@ test("credit closes the page that asks for the whole price, and waits for money 
 	assert.equal((await its()).credited, 5000);
 });
 
+test("a sponsor pays the next part, and then the one after it", async () => {
+	const { service, press, words, look, its, alerts } = await paying({ status: "draft", prepaid: true, deposit: true, parts: "2027-01-15 250.50\n2027-02-15 1000" });
+	assert.match(await words(), /<button>Pay \$250\.50<\/button>/);
+	await press();
+	assert.equal([...service.sessions.values()][0].amount_total, 25050);
+	service.pays();
+	await look();
+	await look();
+	assert.deepEqual([(await its()).received, (await its()).status], [25050, "authorized"]);
+	assert.match(alerts().at(-1) ?? "", /enough for it to go live.*\$1,000\.00 is still owed/);
+	assert.match(await words(), /<button>Pay \$1,000\.00<\/button>/);
+});
+
 test("currencies Stripe counts its own way arrive as the order says them", async () => {
 	for (const [currency, amount, units, asked] of [
 		["JPY", "5000", 5000, "5000"],

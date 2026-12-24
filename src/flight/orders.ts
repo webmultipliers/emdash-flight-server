@@ -1,6 +1,6 @@
 /** What an order allows, and how its money is written. Pure. */
 
-import { addDays } from "./time.ts";
+import { addDays, isDay } from "./time.ts";
 
 export const KINDS: Record<string, string> = { paid: "Paid", house: "House", comp: "Comp or barter" };
 export const STATUSES: Record<string, string> = { draft: "Draft", authorized: "Authorized", paused: "Paused", completed: "Completed", cancelled: "Cancelled" };
@@ -117,6 +117,96 @@ export function priceIn(units: number, currency: string): string {
 	return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(units / 10 ** (decimals(currency) ?? 2));
 }
 
+/** A part of an order's price, and what is still missing of it, in the currency's smallest unit. */
+export interface Part {
+	/** The day it is due, or empty. */
+	day: string;
+	amount: number;
+	owed: number;
+}
+
+/** What says how an order is paid. */
+export interface Payable {
+	kind: string;
+	status: string;
+	amount: number | null;
+	payment: string;
+	due: string;
+	parts: string;
+	received: number;
+	credited: number;
+}
+
+/** The most parts an order can be paid in. */
+export const MOST_PARTS = 36;
+
+/** The parts that were agreed, as they are stored. None when they don't add up to the price, which an older version can cause. */
+export function partsOf(order: Pick<Payable, "parts" | "amount">): [string, number][] {
+	const parts = order.parts === "" ? [] : (JSON.parse(order.parts) as [string, number][]);
+	return parts.reduce((sum, [, amount]) => sum + amount, 0) === order.amount ? parts : [];
+}
+
+/** Parts as they are typed: a day and an amount on each line. */
+export const writeParts = (parts: [string, number][], currency: string): string =>
+	parts.map(([day, amount]) => `${day} ${fromUnits(amount, currency)}`).join("\n");
+
+/** Parts as typed, or why they can't be read. */
+export function readParts(typed: string, amount: number | null, currency: string): [string, number][] | string {
+	const lines = typed.split(/[\n;]+/).flatMap((line) => line.trim() || []);
+	const parts: [string, number][] = [];
+	for (const line of lines) {
+		const [, day = "", units = ""] = /^(\S+)[\s:]+(\S+)$/.exec(line) ?? [];
+		const part = toUnits(units, currency);
+		if (!isDay(day) || !part) return `“${line}” isn’t a part of a payment. Write the day and the amount, such as 2027-01-15 250.00.`;
+		parts.push([day, part]);
+	}
+	if (parts.length > MOST_PARTS) return `An order can be paid in ${MOST_PARTS} parts at most.`;
+	if (parts.some(([day], at) => at > 0 && day <= parts[at - 1][0])) return "Put the parts in the order of their days, each on a day of its own.";
+	const sum = parts.reduce((all, [, one]) => all + one, 0);
+	if (parts.length > 0 && sum !== amount)
+		return amount === null
+			? "Give the order its price before its parts."
+			: `The parts add up to ${priceIn(sum, currency)}, and the price is ${priceIn(amount, currency)}. Change them together.`;
+	return parts;
+}
+
+/**
+ * A price in parts, a month apart, with the last one taking what doesn't
+ * divide. The first can be a deposit, as a percent of it all.
+ */
+export function splitPrice(amount: number, first: string, many: number, percent: number): [string, number][] {
+	const deposit = percent > 0 ? Math.round((amount * percent) / 100) : Math.floor(amount / many);
+	const each = many > 1 ? Math.floor((amount - deposit) / (many - 1)) : 0;
+	return Array.from({ length: many }, (_, at) => [monthsLater(first, at), at === 0 ? deposit : at === many - 1 ? amount - deposit - each * (many - 2) : each]);
+}
+
+/** The same day some months later, or the last one of a shorter month. */
+function monthsLater(day: string, months: number): string {
+	const [year, month, date] = day.split("-").map(Number);
+	const last = new Date(Date.UTC(year, month - 1 + months + 1, 0));
+	last.setUTCDate(Math.min(date, last.getUTCDate()));
+	return last.toISOString().slice(0, 10);
+}
+
+/** What is still missing of each part. What came in covers them from the first on, whichever one it was meant for. */
+export function schedule(order: Payable): Part[] {
+	const agreed = partsOf(order);
+	const covers = order.kind !== "paid" || order.status === "cancelled" || order.payment === "paid";
+	let left = order.received + order.credited;
+	return (agreed.length > 0 ? agreed : [[order.due, order.amount ?? 0] as [string, number]]).map(([day, amount]) => {
+		const owed = covers ? 0 : Math.max(0, amount - left);
+		left = Math.max(0, left - amount);
+		return { day, amount, owed };
+	});
+}
+
+/** What a draft that goes live once it is paid still needs for that: all of it, or its first part where the operator said that is enough. */
+export function missing(order: Payable & { prepaid: number; deposit: number }): number {
+	if (order.prepaid !== 1) return 0;
+	const parts = schedule(order);
+	return (order.deposit === 1 ? parts.slice(0, 1) : parts).reduce((sum, one) => sum + one.owed, 0);
+}
+
 /** What an order's price and payments say about it. */
 export interface Owing {
 	/** In a word or two, such as "Part paid". */
@@ -125,6 +215,10 @@ export interface Owing {
 	paid: number;
 	/** What is still to come, without what credit covers. */
 	owed: number;
+	/** What to pay now: every part that is late, or else the next one. All of it, when there are no parts. */
+	now: number;
+	/** The day that is or was due, or empty. */
+	due: string;
 	late: boolean;
 }
 
@@ -133,25 +227,26 @@ export interface Owing {
  * set to Paid is paid in full. Its due date makes it late by itself. Money given
  * back isn't owed again. Credit makes less owed, and is never money that came in.
  */
-export function owing(
-	order: { kind: string; status: string; amount: number | null; payment: string; due: string; received: number; refunded: number; credited: number },
-	today: string,
-): Owing {
+export function owing(order: Payable & { refunded: number }, today: string): Owing {
 	const price = Math.max(0, (order.amount ?? 0) - order.credited);
 	const received = order.payment === "paid" ? Math.max(price, order.received) : order.received;
 	const paid = received - order.refunded;
 	const nothing = order.kind !== "paid" || order.status === "cancelled" || order.payment === "paid";
 	const owed = nothing ? 0 : Math.max(0, price - received);
-	const late = owed > 0 && (order.payment === "overdue" || (order.due !== "" && order.due < today));
+	const open = schedule(order).filter((one) => one.owed > 0);
+	const passed = open.filter((one) => one.day !== "" && one.day < today);
+	const late = owed > 0 && (order.payment === "overdue" || passed.length > 0);
+	const next = passed.length > 0 ? passed : open.slice(0, 1);
+	const due = next[0]?.day ?? "";
 	const state = () => {
 		if (order.refunded > 0) return order.refunded >= received ? "Refunded" : "Part refunded";
 		if (received + order.credited > 0 && owed === 0) return received < price ? "Part paid" : "Paid";
 		if (late) return "Overdue";
 		if (received + order.credited > 0) return "Part paid";
 		if (order.payment === "paid") return "Paid";
-		return order.payment !== "" ? PAYMENTS[order.payment] : owed > 0 && order.due !== "" ? PAYMENTS.unpaid : PAYMENTS[""];
+		return order.payment !== "" ? PAYMENTS[order.payment] : owed > 0 && due !== "" ? PAYMENTS.unpaid : PAYMENTS[""];
 	};
-	return { state: state(), paid, owed, late };
+	return { state: state(), paid, owed, now: next.reduce((sum, one) => sum + one.owed, 0), due, late };
 }
 
 /** The part of an order's price that falls in some days, spread evenly over its own. Null without a price or a last day. */

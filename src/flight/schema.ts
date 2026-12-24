@@ -680,6 +680,8 @@ export const MIGRATIONS: string[][] = [
 		"CREATE INDEX credits_order ON credits (order_id)",
 		"CREATE INDEX credits_of ON credits (of_id)",
 	],
+	// The parts an order is paid in, as JSON: a day and an amount each. And whether the first one is enough to go live.
+	["ALTER TABLE orders ADD COLUMN parts TEXT NOT NULL DEFAULT ''", "ALTER TABLE orders ADD COLUMN deposit INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

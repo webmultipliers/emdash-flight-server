@@ -24,7 +24,7 @@ import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
 import type { Shelf } from "./pictures.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
-import { dropPayment, payments, recordPayment, renew } from "./billing.ts";
+import { dropPayment, payments, recordPayment, renew, splitOrder } from "./billing.ts";
 import { planIssues } from "./newsletters.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { attemptsOf, connectPay, disconnectPay, payAccount } from "./pay.ts";
@@ -196,6 +196,10 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			const about = table === "sponsors" ? { sponsor: Number(which) } : { order: Number(which) };
 			const sponsor = await giveCredit(db, about, interaction.values, actor, now, drawnAt(interaction.block_id));
 			return { place: { view: "sponsors", id: sponsor }, done: "They have it now. Their private page says so." };
+		}
+		if (verb === "split") {
+			await splitOrder(db, Number(which), typedText(interaction.values), actor, now, drawnAt(interaction.block_id));
+			return { place: { view: "orders", id: Number(which) }, done: "Split. Look at the parts under Payments." };
 		}
 		if (verb === "credit-use") {
 			await useCredit(db, Number(which), typedText(interaction.values).amount ?? "", actor, now, drawnAt(interaction.block_id));
@@ -500,7 +504,7 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
 		const [verb, view, id, on] = interaction.action_id.split(":");
 		if (verb === "credit") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
-		if (verb === "payment" || verb === "credit-use" || verb === "renew")
+		if (verb === "payment" || verb === "credit-use" || verb === "split" || verb === "renew")
 			return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };

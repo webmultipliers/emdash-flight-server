@@ -30,7 +30,7 @@ import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { balances, creditsOf, endCredit, giveCredit, returnCredit, shortfall, useCredit } from "./credits.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, suggested } from "./pricing.ts";
-import { ENDS_SOON, fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
+import { ENDS_SOON, fromUnits, KINDS, MOST_PARTS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, leftOut, money, rates, readAsked, report, sum } from "./report.ts";
@@ -207,6 +207,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		trade_value: "what that is worth to the operator, such as 500.00, or empty when nobody said; only for reports",
 		payment: `${words(PAYMENTS)}, or empty`,
 		due: "YYYY-MM-DD",
+		parts: `the parts it is paid in, up to ${MOST_PARTS}: a day and an amount on each line, such as 2027-01-15 250.00, in the order of their days. They add up to amount, so change both together, and due becomes the last day. Empty is all at once`,
+		deposit: "true or false: with prepaid and parts, whether the first part is enough for it to be authorized by itself",
 		reference: "a plain ID, never a link",
 		pay_url: "where the sponsor pays, https only; they see it on their private page until it is paid",
 		renew_days: `how many days its sponsor has to renew before others are offered the days after it, 0 to ${ENDS_SOON}; 0 is none. They count from two weeks before its last day`,
@@ -309,7 +311,13 @@ function told(table: Table, id: number, all: Records, now: number) {
 			fields,
 			archived,
 			follows: order.follows || undefined,
-			payment: { state: owed.state, paid: price(owed.paid), owed: price(owed.owed), credit_used: order.credited > 0 ? price(order.credited) : undefined },
+			payment: {
+				state: owed.state,
+				paid: price(owed.paid),
+				owed: price(owed.owed),
+				next: owed.now > 0 ? { amount: price(owed.now), due: owed.due || undefined, late: owed.late } : undefined,
+				credit_used: order.credited > 0 ? price(order.credited) : undefined,
+			},
 			effective_rates: come
 				? { per_day: price(come.day), per_1000_served: price(come.served), per_1000_seen: price(come.seen), per_click: price(come.click) }
 				: undefined,

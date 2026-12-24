@@ -3,12 +3,13 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { CLICKS_NOTE } from "../clicks.ts";
-import { inView, leftOut, money as worth, NOTE, percent, type Report, type Row, sum } from "../report.ts";
+import { inView, leftOut, money as worth, NOTE, percent, type Report, type Row, sum, trades } from "../report.ts";
+import { priceIn } from "../orders.ts";
 import type { Records } from "../store.ts";
 import type { Audited } from "../audit.ts";
 import { brief } from "../time.ts";
 import { audits } from "./audit.ts";
-import { chart, counts, RATED, stats, table } from "./shared.ts";
+import { chart, counts, heading, open, opens, RATED, stats, table } from "./shared.ts";
 
 /** Rows added up by what they share, the most served first. */
 function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) => By) {
@@ -21,6 +22,7 @@ function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) 
 export function reports(all: Records, shown: Report, delivery: { all: Audited[]; more: boolean } | undefined, server: string): Block[] {
 	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
+	const traded = trades(all.orders, shown);
 	const byDay = grouped(rows, (row) => ({ day: row.day })).sort((a, b) => b.day.localeCompare(a.day));
 	return [
 		{ type: "header", text: "Reports" },
@@ -134,21 +136,47 @@ export function reports(all: Records, shown: Report, delivery: { all: Audited[];
 				{
 					label: "Money",
 					blocks: [
-						{ type: "context", text: "Orders that run on these days. Only you see this." },
+						{
+							type: "context",
+							text: "Orders that run on these days. Cash, trades and what you gave free are never added together: a value you stated is no money. Only you see this.",
+						},
 						table(
 							[
-								{ key: "kind", label: "Kind" },
+								{ key: "what", label: "What it is" },
 								{ key: "orders", label: "Orders", format: "number" },
 								{ key: "part", label: "Part for these days" },
 								{ key: "amount", label: "Their full amounts" },
 								{ key: "paid", label: "Paid so far" },
+								{ key: "received", label: "What you got is worth" },
 							],
-							worth(all.orders, shown),
-							"No orders with an amount.",
+							worth(all.orders, shown).map((one) => ({ ...one })),
+							"No orders on these days.",
 						),
+						...(traded.length > 0
+							? [
+									heading("What you got for your trades"),
+									table(
+										[
+											opens("Order"),
+											{ key: "sponsor", label: "Sponsor" },
+											{ key: "trade", label: "What you got", long: true },
+											{ key: "worth", label: "It is worth" },
+											{ key: "value", label: "Yours would have cost" },
+										],
+										traded.map((one) => ({
+											open: open("orders", one.id, one.name || "Order"),
+											sponsor: all.sponsors.find((each) => each.id === one.sponsor_id)?.name ?? "",
+											trade: one.trade || "Not said",
+											worth: one.trade_value === null ? "No value stated" : priceIn(one.trade_value, one.currency),
+											value: one.amount === null ? "No value stated" : priceIn(one.amount, one.currency),
+										})),
+										"",
+									),
+								]
+							: []),
 						{
 							type: "context",
-							text: "The part for these days spreads each price evenly over its order’s days, so months add up. An order without a last day has no part.",
+							text: "The part for these days spreads each price evenly over its order’s days, so months add up. An order without a last day has no part. What you got for a trade is in full, so an order that runs into the next report is in both.",
 						},
 					],
 				},

@@ -257,7 +257,10 @@ function earning(order: Order, all: Records, day: string): Block[] {
 				{ label: "Per click", value: price(come.click) },
 			],
 		},
-		{ type: "context", text: `Its price is spread evenly over its days: ${price(come.earned)} so far. Only you see this.` },
+		{
+			type: "context",
+			text: `${order.kind === "comp" ? "What it would have cost" : "Its price"} is spread evenly over its days: ${price(come.earned)} so far. Only you see this.`,
+		},
 	];
 }
 

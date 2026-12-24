@@ -670,6 +670,8 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sponsor_requests ADD COLUMN offers_until TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE sponsor_requests ADD COLUMN offer_for INTEGER NOT NULL DEFAULT 0",
 	],
+	// What was received for an order that isn't paid with money, and what that is worth. Its own value is its amount.
+	["ALTER TABLE orders ADD COLUMN trade TEXT NOT NULL DEFAULT ''", "ALTER TABLE orders ADD COLUMN trade_value INTEGER"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

@@ -329,11 +329,11 @@ test("a sponsor's file holds their results and nothing else", async () => {
 	const { orders } = await everything(db);
 	assert.deepEqual(
 		money(orders, { ...asked, sponsor: 0 })
-			.map((one) => [one.kind, one.amount, one.paid])
+			.map((one) => [one.what, one.amount, one.paid])
 			.sort(),
 		[
-			["Comp or barter", "50.00 USD", ""],
-			["Paid", "1250.50 USD", "1250.50 USD"],
+			["Cash", "1250.50 USD", "1250.50 USD"],
+			["Given free", "50.00 USD", ""],
 		],
 	);
 	assert.deepEqual(money(orders, { sponsor: 0, from: "2027-03-01", to: "2027-03-31" }), []);

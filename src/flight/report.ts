@@ -7,7 +7,7 @@
 
 import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, saying } from "./creative.ts";
-import { fromUnits, KINDS, owing, partOf, shared } from "./orders.ts";
+import { bringing, BRINGS, fromUnits, owing, partOf, shared } from "./orders.ts";
 import { listOf } from "./scope.ts";
 import { ready } from "./schema.ts";
 import type { Order } from "./store.ts";
@@ -258,39 +258,78 @@ export function csv(name: string, { from, to, rows, total, more, refused, links 
 	return `\uFEFF${lines.map((line) => line.map(cell).join(",")).join("\r\n")}\r\n`;
 }
 
+/** One line of what orders are worth. */
+export interface Worth {
+	/** Cash, trades, what was given free, or the site's own. */
+	what: string;
+	orders: number;
+	/** In full, and the part that falls in the days. */
+	amount: string;
+	part: string;
+	paid: string;
+	/** What was received for trades is worth, in full. */
+	received: string;
+}
+
 /**
- * What the orders that run in these days are worth, each kind and currency apart:
- * in full, and the part that falls in these days. One without a last day has no
- * part. A draft or a cancelled order isn't worth anything yet.
+ * What the orders that run in these days are worth: cash, trades, what was
+ * given free and the site's own apart, and each currency too. Nothing is added
+ * from one to another. Those without an amount have a line that says so, never
+ * a 0. One without a last day has no part. A draft or a cancelled order isn't
+ * worth anything yet.
  */
-export function money(orders: Order[], { sponsor, from, to }: Asked): { kind: string; orders: number; amount: string; part: string; paid: string }[] {
-	const groups = new Map<string, { kind: string; currency: string; orders: number; amount: number; part: number; paid: number }>();
+export function money(orders: Order[], { sponsor, from, to }: Asked): Worth[] {
+	const groups = new Map<string, Order[]>();
+	const kinds = Object.keys(BRINGS) as (keyof typeof BRINGS)[];
 	for (const one of orders) {
 		const days = shared(one, { starts: from, ends: to });
-		if (
-			(sponsor !== 0 && one.sponsor_id !== sponsor) ||
-			!["authorized", "paused", "completed"].includes(one.status) ||
-			one.amount === null ||
-			days.starts > days.ends
-		)
-			continue;
-		const group = groups.get(`${one.kind} ${one.currency}`) ?? { kind: one.kind, currency: one.currency, orders: 0, amount: 0, part: 0, paid: 0 };
-		groups.set(`${one.kind} ${one.currency}`, {
-			...group,
-			orders: group.orders + 1,
-			amount: group.amount + one.amount,
-			part: group.part + (partOf(one, { starts: from, ends: to }) ?? 0),
-			paid: group.paid + owing(one, to).paid,
-		});
+		if ((sponsor !== 0 && one.sponsor_id !== sponsor) || !["authorized", "paused", "completed"].includes(one.status) || days.starts > days.ends) continue;
+		// The site's own ads need no price.
+		if (one.kind === "house" && one.amount === null) continue;
+		// A currency says nothing about an order without any amount.
+		const none = one.amount === null;
+		const key = JSON.stringify([kinds.indexOf(bringing(one)), Number(none), none && one.trade_value === null ? "" : one.currency]);
+		groups.set(key, [...(groups.get(key) ?? []), one]);
 	}
-	return [...groups.values()].map(({ kind, currency, orders: count, amount, part, paid }) => ({
-		kind: KINDS[kind] ?? kind,
-		orders: count,
-		amount: `${fromUnits(amount, currency)} ${currency}`,
-		part: `${fromUnits(part, currency)} ${currency}`,
-		paid: kind === "paid" ? `${fromUnits(paid, currency)} ${currency}` : "",
-	}));
+	return [...groups]
+		.sort(([a], [b]) => a.localeCompare(b))
+		.map(([key, some]): Worth => {
+			const [at, none, currency] = JSON.parse(key) as [number, number, string];
+			const kind = kinds[at];
+			const add = (of: (one: Order) => number | null) =>
+				`${fromUnits(
+					some.reduce((so, one) => so + (of(one) ?? 0), 0),
+					currency,
+				)} ${currency}`;
+			const unsaid = kind === "cash" ? "No price" : "No value stated";
+			const valued = some.filter((one) => one.trade_value !== null).length;
+			return {
+				what: BRINGS[kind],
+				orders: some.length,
+				amount: none ? unsaid : add((one) => one.amount),
+				part: none ? unsaid : add((one) => partOf(one, { starts: from, ends: to })),
+				paid: kind === "cash" && !none ? add((one) => owing(one, to).paid) : "",
+				received:
+					kind !== "trade"
+						? ""
+						: valued === 0
+							? "No value stated"
+							: `${add((one) => one.trade_value)}${valued < some.length ? `, and ${some.length - valued} without a value` : ""}`,
+			};
+		});
 }
+
+/** The trades that run in these days, with what was received for each. */
+export const trades = (orders: Order[], { sponsor, from, to }: Asked): Order[] =>
+	orders.filter((one) => {
+		const days = shared(one, { starts: from, ends: to });
+		return (
+			bringing(one) === "trade" &&
+			(sponsor === 0 || one.sponsor_id === sponsor) &&
+			["authorized", "paused", "completed"].includes(one.status) &&
+			days.starts <= days.ends
+		);
+	});
 
 /** What an order's flat price came to so far, in its currency's smallest unit. Null where there is nothing to divide by. */
 export interface Rates {

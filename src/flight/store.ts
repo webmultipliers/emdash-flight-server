@@ -325,8 +325,12 @@ export interface Order {
 	status: string;
 	starts: string;
 	ends: string;
+	/** Its price, or for one that isn't paid what it would have cost, as the operator says. */
 	amount: number | null;
 	currency: string;
+	/** What was received for one that isn't paid with money, and what that is worth to the operator, or null. */
+	trade: string;
+	trade_value: number | null;
 	payment: string;
 	due: string;
 	reference: string;
@@ -656,6 +660,14 @@ function price(values: Values): { amount: number | null; currency: string } {
 	return { amount, currency };
 }
 
+/** Another amount in the same currency, or null when nobody said. */
+function units(values: Values, name: string, currency: string, what: string): number | null {
+	const typed = text(values, name);
+	const value = typed === "" ? null : toUnits(typed, currency);
+	if (typed !== "" && value === null) throw new Problem(`Write ${what} as a number, such as 500.00.`);
+	return value;
+}
+
 /** A whole number in some bounds. */
 function whole(values: Values, name: string, least: number, most: number, what: string): number {
 	const value = Number(values[name]);
@@ -739,6 +751,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("shares" in record) values.shares = Boolean(record.shares);
 	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
+	if ("trade_value" in record) values.trade_value = record.trade_value === null ? "" : fromUnits(record.trade_value, record.currency);
 	if ("rate" in record) values.rate = record.rate === null ? "" : fromUnits(record.rate, record.currency);
 	return values;
 }
@@ -990,6 +1003,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			...term(values),
 			amount,
 			currency,
+			trade: text(values, "trade"),
+			trade_value: units(values, "trade_value", currency, "what you got for it is worth"),
 			payment,
 			due,
 			reference,
@@ -1179,6 +1194,8 @@ const LABELS: Record<string, string> = {
 	renew_days: "days to renew before others",
 	offers_until: "last day for offers",
 	pay_url: "payment link",
+	trade: "what was received for it",
+	trade_value: "worth of what was received",
 	letters: "emails to sponsors",
 	reply_to: "address for replies",
 	reports: "results by email",
@@ -1200,7 +1217,7 @@ function difference(old: Row, row: Row): string {
 		Object.fromEntries(
 			Object.entries(one).map(([name, value]) => [
 				name,
-				["amount", "rate"].includes(name) && value !== null ? fromUnits(Number(value), String(one.currency)) : value,
+				["amount", "rate", "trade_value"].includes(name) && value !== null ? fromUnits(Number(value), String(one.currency)) : value,
 			]),
 		);
 	const [from, to] = [amounts(old), amounts(row)];

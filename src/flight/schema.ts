@@ -482,6 +482,39 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE creatives ADD COLUMN size TEXT NOT NULL DEFAULT ''",
 		"CREATE INDEX IF NOT EXISTS creatives_code ON creatives (code) WHERE code <> ''",
 	],
+	[
+		// Payments through a service such as Stripe (pay.ts): the operator's account, the pages opened to pay on, and what came of them.
+		`CREATE TABLE IF NOT EXISTS pay_accounts (
+			id INTEGER PRIMARY KEY CHECK (id = 1),
+			secret TEXT NOT NULL,
+			live INTEGER NOT NULL,
+			at INTEGER NOT NULL,
+			looked INTEGER NOT NULL,
+			tries INTEGER NOT NULL DEFAULT 0,
+			error TEXT NOT NULL DEFAULT ''
+		)`,
+		`CREATE TABLE IF NOT EXISTS checkouts (
+			ref TEXT PRIMARY KEY,
+			order_id INTEGER NOT NULL,
+			session TEXT NOT NULL DEFAULT '',
+			amount INTEGER NOT NULL,
+			currency TEXT NOT NULL,
+			live INTEGER NOT NULL,
+			status TEXT NOT NULL,
+			error TEXT NOT NULL DEFAULT '',
+			at INTEGER NOT NULL,
+			ends INTEGER NOT NULL
+		)`,
+		"CREATE INDEX IF NOT EXISTS checkouts_order ON checkouts (order_id)",
+		"CREATE INDEX IF NOT EXISTS checkouts_waiting ON checkouts (status) WHERE status IN ('open', 'sent')",
+		"ALTER TABLE payments ADD COLUMN source TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE payments ADD COLUMN external TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE payments ADD COLUMN disputed TEXT NOT NULL DEFAULT ''",
+		"CREATE UNIQUE INDEX IF NOT EXISTS payments_external ON payments (external) WHERE external <> ''",
+		"ALTER TABLE packages ADD COLUMN prepaid INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE sponsor_requests ADD COLUMN prepaid INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN prepaid INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

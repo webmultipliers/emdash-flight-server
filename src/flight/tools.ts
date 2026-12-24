@@ -117,6 +117,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		voice: "the part of the traffic it sells, in percent; 0 splits what is left",
 		whole:
 			"true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. Its placements should be all the ones those pages have",
+		prepaid: "true or false: whether what is booked from it is authorized by itself once it is paid in full",
 		days: "how many it runs, 1 to 366",
 		amount: "such as 750.00; empty is a price to agree on",
 		currency: "",
@@ -162,6 +163,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		due: "YYYY-MM-DD",
 		reference: "a plain ID, never a link",
 		pay_url: "where the sponsor pays, https only; they see it on their private page until it is paid",
+		prepaid: "true or false: whether a draft is authorized by itself, and so runs, once it is paid in full",
 		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
 		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
 		reports: `emails the sponsor their results: ${words(REPORTS)}, or empty for no`,

@@ -63,6 +63,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/clicks.ts`        | Tracked links: where one goes, which clicks look like a person's, and adding them up            |
 | `src/flight/block.ts`         | The ad of one mention as HTML and as words, to paste into a newsletter. Pure                    |
 | `src/flight/billing.ts`       | Renews an order, and records its payments                                                       |
+| `src/flight/pay.ts`           | Payments through the publisher's own Stripe account: the key, a sponsor's way there and back, and what the trigger finds |
+| `src/flight/stripe.ts`        | What is asked of Stripe's API, and its answers in our words. Nothing else talks to Stripe        |
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
 | `src/flight/summary.ts`       | The weekly email with what waits for the operator                                               |
@@ -169,7 +171,11 @@ Rules that break things:
 - A draft holds its days until `held_until`, and `lapsed()` (`orders.ts`) is the one place that says when it no longer does. It never changes what is served.
 - What connections get is public to the tools that read it: the names of files, columns and message types, and what `webhook-id` means, only grow (`docs/connections.md`). A column with something about a person goes in `PERSONAL` (`feeds.ts`).
 - Messages to other tools are read from the change log and the requests, by how far each connection was told. So a change to a request or an order that writes no line in `changes` is one no tool hears of.
-- Flight never touches money. An order has a link to where its sponsor pays, and what the operator recorded. `owing()` (`orders.ts`) says what is owed. None of it stops or starts a flight.
+- Flight never touches money. A sponsor pays on Stripe's page, into the publisher's own account, or wherever an order's link goes. `owing()` (`orders.ts`) says what is owed. Nothing about a payment ever stops a flight: not a refund, a dispute or a late one. It starts one only where the operator chose `prepaid`, in `authorizing()` (`billing.ts`), once the whole amount is there and while the draft still holds its days.
+- Only a restricted Stripe key (`rk_`) is kept, in `pay_accounts`. It is in no screen, log, tool's answer or backup, and `Refused` (`stripe.ts`) never repeats what Stripe says about a key, which holds a part of it. A new thing to ask Stripe needs its permission in `PERMISSIONS`, and every publisher a new key: avoid it.
+- There is no webhook. A payment is found when its sponsor comes back, or by the trigger in Stripe's events, so both can find the same one, in any order and more than once: `payments.external` is unique, and everything `pay.ts` writes has to be safe to do twice.
+- An attempt to pay is in `checkouts` before Stripe is asked, and only a payment that names one is ours: the account can have a shop of its own. A payment of Stripe's can't be removed or typed by hand (`source`).
+- An amount goes to Stripe through `scale()`: it counts some currencies in other units than people do.
 - A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.
 - An import puts nothing live and emails nobody: what ran comes as a draft, and a flight that loses a limit comes turned off with the reason. What doesn't come is always said. Its records are checked by `clean()` (`store.ts`), so a new rule or field in `CLEAN` holds there too, and another program is read by a new file in `imports/` that returns a `Source`.
 - What a sponsor agreed to (`agreed`) is written once, in the words they read. Only removing personal details changes it.

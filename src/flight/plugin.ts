@@ -22,6 +22,7 @@ import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { dropPayment, payments, recordPayment, renew } from "./billing.ts";
 import { planIssues } from "./newsletters.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
+import { attemptsOf, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, readAsked, report } from "./report.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
@@ -136,6 +137,7 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			await chooseFor(db, Number(table), interaction.values);
 			return { place: { view: "backup" }, done: "This is what comes now." };
 		}
+		if (action === "stripe") return { place: { view: "connections" }, done: await connectPay(db, interaction.values, actor, now) };
 		if (verb === "connect") {
 			const id = which === "new" ? null : Number(which);
 			return { place: { view: "connections" }, done: await saveConnection(db, table, id, interaction.values, actor, now) };
@@ -202,7 +204,10 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 				return { place: request, done: "Declined. Their page says so." };
 			}
 			const order = await bookRequest(db, Number(which), sponsor === "new" ? null : Number(sponsor), reply, actor, now, until, { library, bucket });
-			return { place: { view: "orders", id: order }, done: "Booked as a draft. Authorize the order to run it." };
+			return {
+				place: { view: "orders", id: order },
+				done: "Booked as a draft. It runs once you authorize the order, or once it is paid if its package says so.",
+			};
 		}
 		if (verb !== "save" || !isTable(table)) return { place: page };
 		const known = which === "new" ? null : Number(which);
@@ -271,6 +276,8 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			return { place: { view: "connections" }, done: await setConnected(db, Number(value), action === "connect-on", actor, now) };
 		case "connect-key":
 			return { place: { view: "connections" }, done: await renewSecret(db, Number(value), actor, now) };
+		case "stripe-off":
+			return { place: { view: "connections" }, done: await disconnectPay(db, actor, now) };
 		case "connect-delete":
 			return { place: { view: "connections" }, done: await dropConnection(db, Number(value), actor, now) };
 		case "archive":
@@ -384,7 +391,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "staff") return { view: "staff" };
-		if (verb === "connect") return { view: "connections" };
+		if (verb === "connect" || verb === "stripe") return { view: "connections" };
 		if (verb === "import") return { view: "backup" };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
 		if (verb === "ads") return { view: "flights", id: Number(id) };
@@ -403,7 +410,8 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "block_action" && (interaction.action_id.startsWith("link-") || interaction.action_id === "payment-off"))
 		return { view: "orders", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("import-")) return { view: "backup" };
-	if (interaction.type === "block_action" && interaction.action_id.startsWith("connect-")) return { view: "connections" };
+	if (interaction.type === "block_action" && (interaction.action_id.startsWith("connect-") || interaction.action_id === "stripe-off"))
+		return { view: "connections" };
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
 	return { view: "overview" };
 }
@@ -524,6 +532,8 @@ export function createPlugin() {
 					const sponsor = one?.view === "sponsors" ? all.sponsors.find((each) => each.id === one.id) : undefined;
 					const asked = sponsor ? (await requestsOf(db, sponsor)).filter((each) => !sites || sites.includes(each.site_id)) : undefined;
 					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
+					const attempts = one?.view === "orders" ? await attemptsOf(db, one.id) : undefined;
+					const stripe = one?.view === "orders" || view === "connections" ? await payAccount(db) : undefined;
 					const did = ["placements", "packages", "sites", "overview"].includes(view) ? await lately(db, today) : undefined;
 					for (const id of did?.keys() ?? []) if (!all.placements.some((each) => each.id === id)) did?.delete(id);
 					const clicked = ["orders", "creatives", "issues", "mentions"].includes(view)
@@ -555,6 +565,8 @@ export function createPlugin() {
 							pick: spot,
 							links,
 							payments: paid,
+							attempts,
+							stripe,
 							lately: did,
 							clicked,
 							clicks,

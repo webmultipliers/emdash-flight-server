@@ -23,7 +23,8 @@ export class Outdated extends Problem {}
 
 export interface Actor {
 	name: string;
-	via: "screen" | "mcp" | "link";
+	/** "payment" is a payment service that says what happened (pay.ts). */
+	via: "screen" | "mcp" | "link" | "payment";
 	/** The sites they work on. Without them, every one. */
 	sites?: number[];
 }
@@ -80,6 +81,8 @@ export interface Package {
 	voice: number;
 	/** Whether it is the whole page: no other sponsor shows in any placement of a page with its ad. */
 	whole: number;
+	/** Whether what is booked from it is authorized once it is paid in full. */
+	prepaid: number;
 	days: number;
 	/** Empty is a price to agree on. */
 	amount: number | null;
@@ -154,6 +157,8 @@ export interface SponsorRequest {
 	pages: string;
 	voice: number;
 	whole: number;
+	/** Whether its order is authorized once it is paid in full. */
+	prepaid: number;
 	starts: string;
 	ends: string;
 	/** The issues it asked for, comma-separated, and the last day of its flights when that isn't its own. */
@@ -266,6 +271,8 @@ export interface Order {
 	refunded: number;
 	/** Whether it has the pages it shows on to itself. */
 	whole: number;
+	/** Whether a draft is authorized once it is paid in full. */
+	prepaid: number;
 	/** Whether it is put away: out of the lists, and still in the reports. */
 	archived: number;
 }
@@ -580,6 +587,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if (table === "sites") values.selling = (record as Site).selling;
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
 	if ("whole" in record) values.whole = Boolean(record.whole);
+	if ("prepaid" in record) values.prepaid = Boolean(record.prepaid);
 	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	return values;
@@ -700,6 +708,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			choose: Number(choose),
 			voice: voice(values),
 			whole: values.whole === true ? 1 : 0,
+			prepaid: values.prepaid === true ? 1 : 0,
 			days,
 			...price(values),
 			enabled: on(values),
@@ -786,6 +795,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			pay_url: pay,
 			reports,
 			whole: values.whole === true ? 1 : 0,
+			prepaid: values.prepaid === true ? 1 : 0,
 		};
 	},
 	flights(values, all) {
@@ -984,6 +994,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
 				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
 				if (name === "whole") return row.whole ? "the whole page, with no other sponsor beside it" : "no longer the whole page";
+				if (name === "prepaid") return row.prepaid ? "goes live once it is paid" : "no longer goes live by being paid";
 				if (name === "tags") return `UTM tags on its link ${row.tags ? "turned on" : "turned off"}`;
 				if (name === "enabled") return row.enabled ? "turned on" : "turned off";
 				return `${LABELS[name] ?? name} from ${said(from[name])} to ${said(to[name])}`;
@@ -1087,7 +1098,8 @@ const USED: Record<Table, string> = {
 	packages: "SELECT 1 WHERE 0",
 	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
 	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
-	orders: "SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1",
+	orders:
+		"SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1 UNION ALL SELECT 1 FROM checkouts WHERE order_id = ?1 AND status IN ('open', 'sent')",
 	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
 	newsletters: "SELECT 1 FROM issues WHERE newsletter_id = ?1 UNION ALL SELECT 1 FROM packages WHERE newsletter_id = ?1",
 	issues: "SELECT 1 FROM mentions WHERE issue_id = ?1",
@@ -1105,6 +1117,7 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, 'Deleted' WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, ONE[table], id),
+		...(table === "orders" ? [db.prepare("DELETE FROM checkouts WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM letters WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" || table === "creatives"
 			? [db.prepare(`DELETE FROM ad_answers WHERE ${ONE[table]}_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id)]
@@ -1265,9 +1278,21 @@ export async function book(
 					]),
 			db
 				.prepare(
-					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until, whole) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until, whole, prepaid) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				)
-				.bind(sponsor, text(values, "name"), kind, status, starts, ends, amount, currency, until, values.whole === true ? 1 : 0),
+				.bind(
+					sponsor,
+					text(values, "name"),
+					kind,
+					status,
+					starts,
+					ends,
+					amount,
+					currency,
+					until,
+					values.whole === true ? 1 : 0,
+					values.prepaid === true ? 1 : 0,
+				),
 			...placements.map(({ id }) =>
 				db
 					.prepare(

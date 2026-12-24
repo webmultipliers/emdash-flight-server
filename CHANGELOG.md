@@ -2,6 +2,17 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.31.0
+
+- **Sponsors can pay through your own Stripe account.** Connect it under **Server**, **Connections**. A sponsor then finds a **Pay** button on their private page and pays on Stripe's page, by card or whatever else you turned on in Stripe. The money goes straight to you. This software takes no part of it and never sees a card.
+- **An order says by itself that it is paid**, and you get an email. If a sponsor closes the page too early, the server finds the payment within about ten minutes. A bank payment that takes days shows as on its way, and its days are held until it arrives.
+- **Goes live once it is paid** is a new choice on a package and an order. A draft with it is authorized by itself when all of it is paid, also when you record the payment by hand. It is off everywhere until you turn it on. If the hold on its days ended before the payment came, the order waits for you.
+- **Refunds and disputes show on the order.** You make refunds in Stripe. A dispute emails you, and your ad goes on until you pause it.
+- You connect with a restricted key, which can't send your money anywhere. The screen says which permissions it needs and tries them before it keeps the key. Try it all first with a key from a Stripe sandbox. [docs/payments.md](docs/payments.md) has the steps.
+- An order's own **Payment link** goes on working, and is shown in place of the button.
+- The payments file for other tools has two new columns at its end, `service` and `service_id`.
+- Nothing changes until you connect Stripe. If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because packages and orders have a new field.
+
 ## 0.29.0
 
 - **The admin stays readable with a lot in it.** It was tried with 42 sponsors, 95 orders and 173 flights. The Overview was 20 screens long then. Now each of its lists shows the first six, with a button for all of them.

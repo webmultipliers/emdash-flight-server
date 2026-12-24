@@ -4,7 +4,7 @@
  * an order yet. The site's own (house) orders are no deal. Pure.
  */
 
-import { endsSoon, lapsed, renewed } from "./orders.ts";
+import { endsSoon, lapsed, owing, renewed } from "./orders.ts";
 import type { Order, Records, SponsorRequest } from "./store.ts";
 import { addDays, brief } from "./time.ts";
 
@@ -34,6 +34,9 @@ function dealOf(order: Order, all: Records, today: string): Omit<Deal, "order"> 
 			open: true,
 		};
 	if (order.status === "draft") {
+		if (!lapsed(order, today) && order.prepaid && owing(order, today).owed > 0)
+			// It is the sponsor's turn.
+			return { stage: "Held", waits: "", open: true };
 		if (!lapsed(order, today))
 			return {
 				stage: "Held",

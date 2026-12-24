@@ -39,7 +39,7 @@ export function renewed<T extends { id: number; follows: number; status: string;
 }
 
 /** How many decimals a currency has, or null when it isn't one. */
-function decimals(currency: string): number | null {
+export function decimals(currency: string): number | null {
 	if (!/^[A-Z]{3}$/.test(currency)) return null;
 	try {
 		return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;

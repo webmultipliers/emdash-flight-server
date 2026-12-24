@@ -20,6 +20,7 @@ import { stoppable, stopReports } from "./letters.ts";
 import { issuesFrom, openIssues, sayIssues, type Taker } from "./newsletters.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
+import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
 import { ACCEPTED, ASKED_KEY, MOST_PICTURE, type Picture, readPicture, showPicture } from "./pictures.ts";
 import { FRAGMENT, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, leftOut, NOTE, percent, sum } from "./report.ts";
@@ -56,6 +57,7 @@ import {
 	type Package,
 	type Placement,
 	placeOf,
+	Problem,
 	type Records,
 	RUNNING,
 	sayLately,
@@ -95,11 +97,12 @@ export async function sponsorPage(
 	tooMany: () => Promise<boolean>,
 	now: number,
 	bucket: R2Bucket,
+	send: Send = fetch,
 ): Promise<Response> {
 	try {
 		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
-		return link ? await status(request, db, key, link, now, bucket) : await offers(request, db, key, sender, now, bucket);
+		return link ? await status(request, db, key, link, now, bucket, send) : await offers(request, db, key, sender, now, bucket);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
@@ -307,6 +310,7 @@ function offerForm(
 						: ""
 				}
 				${one.about ? `<span>${esc(one.about).replaceAll("\n", "<br>")}</span>` : ""}
+				${one.prepaid && one.amount !== null ? `<span class="hint">You pay once your request is accepted, and your ad runs once it is paid.</span>` : ""}
 				${
 					one.history && where.length > 0
 						? `<span class="hint">${esc(
@@ -420,7 +424,7 @@ interface Stage {
 	means: string;
 }
 
-async function status(request: Request, db: D1Database, key: string, link: string, now: number, bucket: R2Bucket): Promise<Response> {
+async function status(request: Request, db: D1Database, key: string, link: string, now: number, bucket: R2Bucket, send: Send): Promise<Response> {
 	await ready(db);
 	const url = new URL(request.url);
 	const [requests, sites, links] = await db.batch([
@@ -437,7 +441,7 @@ async function status(request: Request, db: D1Database, key: string, link: strin
 	if (url.searchParams.has("picture")) return showPicture(bucket, one.img);
 	if (url.searchParams.has("summary")) return summaryPage(one, site);
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
-	return bookingPage(request, db, booked, one, site, now);
+	return bookingPage(request, db, booked, one, site, now, send);
 }
 
 /** The page of one of an order's links. The one for results holds no more than that. */
@@ -448,6 +452,7 @@ export async function orderPage(
 	key: string,
 	tooMany: () => Promise<boolean>,
 	now: number,
+	send: Send = fetch,
 ): Promise<Response> {
 	try {
 		const methods = kind === "order" ? ["GET", "HEAD", "POST"] : ["GET", "HEAD"];
@@ -461,7 +466,7 @@ export async function orderPage(
 		]);
 		const url = new URL(request.url);
 		if (kind === "order")
-			return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await bookingPage(request, db, booked, one, undefined, now);
+			return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await bookingPage(request, db, booked, one, undefined, now, send);
 		const { sponsor, where } = names(booked);
 		const stage = stageOf(booked, where, now);
 		const results = await resultsOf(db, booked, now);
@@ -517,6 +522,9 @@ function names({ creatives, sites }: Records): { sponsor: string; where: string 
 	};
 }
 
+/** Whether a draft only waits for its payment. */
+const unpaid = (order: Order): boolean => order.prepaid === 1 && owing(order, "").owed > 0;
+
 /** Where a booking stands, in the same words as the operator's screens, without their reasons. */
 function stageOf(booked: Records | null, name: string, now: number): Stage {
 	const order = booked?.orders[0];
@@ -529,8 +537,12 @@ function stageOf(booked: Records | null, name: string, now: number): Stage {
 					is: "Hold ended",
 					means: `${from} kept your days until ${date(order.held_until)}. Someone else can have them now, so ask ${name} if you still want them.`,
 				}
-			: { is: "On hold for you", means: `${from} is keeping your days until ${date(order.held_until)}. Your ad doesn’t run yet.` };
+			: {
+					is: "On hold for you",
+					means: `${from} is keeping your days until ${date(order.held_until)}. ${unpaid(order) ? "Your ad runs once it is paid." : "Your ad doesn’t run yet."}`,
+				};
 	}
+	if (order.status === "draft" && unpaid(order)) return { is: "Accepted", means: "Your ad runs once it is paid." };
 	if (order.status === "draft") return { is: "Accepted", means: `${from} is getting your ad ready. It doesn’t run yet.` };
 	if (order.status === "paused") return { is: "Paused", means: `${from} has paused your ad.` };
 	const states = booked.flights.map((flight) => standing(flight, booked, now).state);
@@ -711,15 +723,92 @@ async function onSite(db: D1Database, booked: Records): Promise<string> {
 	<p class="hint">${esc(NOTE)} ${esc(leftOut(left.results as { reason: string; refused: number }[]))}</p>`;
 }
 
-/** What is left to pay, and where. Flight only shows the operator's own link. */
-function payingBox(order: Order, name: string, today: string): string {
+/** What a sponsor can do about paying, besides a link the operator pasted. */
+interface Paying {
+	/** Whether Stripe is connected, and whether its key is for real payments. */
+	stripe: { live: boolean } | null;
+	/** Whether they paid from their bank and it takes some days. */
+	sent: boolean;
+	/** Whether they just paid, and Stripe couldn't be asked yet. */
+	unsure: boolean;
+}
+
+async function payingOf(db: D1Database, order: Order, unsure: boolean): Promise<Paying> {
+	const [stripe, attempts] = order.kind === "paid" ? await Promise.all([payAccount(db), attemptsOf(db, order.id)]) : [null, []];
+	return { stripe, sent: attempts.some((one) => one.status === "sent"), unsure };
+}
+
+/** What is left to pay, and where. */
+function payingBox(order: Order, name: string, today: string, path: string, { stripe, sent, unsure }: Paying): string {
 	const { owed, state } = owing(order, today);
-	if (order.kind !== "paid" || lapsed(order, today)) return "";
-	if (state === "Paid") return `<div class="box"><h2>Payment</h2><p>Paid. Thank you.</p></div>`;
-	if (order.pay_url === "" || owed === 0) return "";
-	return `<div class="box"><h2>Payment</h2><p>${esc(priceIn(owed, order.currency))}${order.due ? `, due ${esc(date(order.due))}` : ""}.</p>
-			<p><a class="button" href="${esc(order.pay_url)}" rel="noreferrer">Pay ${esc(priceIn(owed, order.currency))}</a></p>
-			<p class="hint">Opens ${esc(new URL(order.pay_url).hostname)}, where you pay ${esc(name)} directly. This page says it is paid once ${esc(name)} has marked it.</p></div>`;
+	const box = (words: string) => `<div class="box" id="payment"><h2>Payment</h2>${words}</div>`;
+	if (order.kind !== "paid") return "";
+	if (sent) return box(`<p>Your payment is on its way. Your bank can take some days, and this page says so once it is there.</p>`);
+	if (unsure && owed > 0) return box("<p>Thank you. Your payment is being checked, which can take ten minutes. Don’t pay again: reload this page then.</p>");
+	if (state === "Paid") return box("<p>Paid. Thank you.</p>");
+	if (state === "Refunded" || state === "Part refunded")
+		return box(`<p>${state === "Refunded" ? "Your payment was given back." : "Part of your payment was given back."}</p>`);
+	if (owed === 0 || lapsed(order, today)) return "";
+	const price = esc(priceIn(owed, order.currency));
+	const due = `<p>${price}${order.due ? `, due ${esc(date(order.due))}` : ""}.${order.status === "draft" && order.prepaid ? " Your ad runs once this is paid." : ""}</p>`;
+	if (order.pay_url !== "")
+		return box(`${due}
+			<p><a class="button" href="${esc(order.pay_url)}" rel="noreferrer">Pay ${price}</a></p>
+			<p class="hint">Opens ${esc(new URL(order.pay_url).hostname)}, where you pay ${esc(name)} directly. This page says it is paid once ${esc(name)} has marked it.</p>`);
+	if (!stripe || !isPayableHere(order, today))
+		return order.status === "draft" && order.prepaid ? box(`${due}<p class="hint">Ask ${esc(name)} how to pay.</p>`) : "";
+	return box(`${due}
+			<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="pay"><input type="hidden" name="owed" value="${owed} ${esc(order.currency)}"><p><button>Pay ${price}</button></p></form>
+			<p class="hint">${stripe.live ? "" : "This is a test: no money moves, and only Stripe’s test cards work. "}You pay ${esc(name)} on a page of Stripe, which takes the payment for them. This page says that it is paid when you come back.</p>`);
+}
+
+/**
+ * Send a sponsor on to pay. These pages let a form lead only to this server,
+ * which some browsers also hold against where the answer leads. So this is a
+ * page that goes on by itself.
+ */
+function onward(url: string, site: Site | undefined): Response {
+	return page(
+		200,
+		"To the payment page",
+		`<h1>To the payment page</h1><p>It opens by itself. If it doesn’t: <a href="${esc(url)}" rel="noreferrer">open it</a>.</p>`,
+		site,
+		`<meta http-equiv="refresh" content="0;url=${esc(url)}">`,
+	);
+}
+
+/** The button to pay was pressed. */
+async function startPaying(
+	db: D1Database,
+	booked: Records,
+	sent: URLSearchParams,
+	site: Site | undefined,
+	url: URL,
+	now: number,
+	send: Send,
+): Promise<Response> {
+	const order = booked.orders[0];
+	const home = new Response(null, { status: 303, headers: { Location: `${url.pathname}#payment`, "Cache-Control": "no-store" } });
+	const { owed } = owing(order, dayIn(now, booked.sites[0]?.time_zone ?? "UTC"));
+	if (owed === 0) return home;
+	if (sent.get("owed") !== `${owed} ${order.currency}`)
+		return say(
+			409,
+			"The price has changed",
+			"It was changed after you opened the page, so nothing was paid. Go back and reload the page to see it as it is now.",
+		);
+	try {
+		const to = await openPayment(db, order.id, site?.name ?? names(booked).where, `${url.origin}${url.pathname}`, now, send);
+		return to ? onward(to, site ?? booked.sites[0]) : home;
+	} catch (error) {
+		if (!(error instanceof Problem)) throw error;
+		return page(
+			503,
+			"You can’t pay right now",
+			`<h1>You can’t pay right now</h1><p>${esc(error.message)}</p><p><a href="${esc(url.pathname)}">Back to your booking</a></p>`,
+			site ?? booked.sites[0],
+		);
+	}
 }
 
 /** A change to an ad that couldn't be kept, to fill its form in again. */
@@ -738,11 +827,20 @@ async function bookingPage(
 	one: SponsorRequest | null,
 	site: Site | undefined,
 	now: number,
+	send: Send,
 ): Promise<Response> {
 	const url = new URL(request.url);
-	if (request.method !== "POST") return standingPage(db, booked, one, site, now, url);
-	const sent = await ownForm(request);
 	const order = booked?.orders[0];
+	if (request.method !== "POST") {
+		const paid = url.searchParams.get("paid");
+		if (!order || !paid) return standingPage(db, booked, one, site, now, url);
+		// Back from paying. Read again without it, the page says what came of it.
+		if (await cameBack(db, order.id, paid, now, send))
+			return new Response(null, { status: 303, headers: { Location: `${url.pathname}#payment`, "Cache-Control": "no-store" } });
+		return standingPage(db, booked, one, site, now, url, undefined, true);
+	}
+	const sent = await ownForm(request);
+	if (sent?.get("do") === "pay" && booked && order) return startPaying(db, booked, sent, site, url, now, send);
 	const ad = booked?.creatives.find((each) => String(each.id) === sent?.get("ad"));
 	if (!sent || !order || !ad || !answerable(order)) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
 	if (sent.get("mark") !== (await termsMark(shownAd(ad))))
@@ -809,6 +907,7 @@ async function standingPage(
 	now: number,
 	{ origin: server, pathname }: URL,
 	unkept?: Unkept,
+	unsure = false,
 ): Promise<Response> {
 	const order = booked?.orders[0];
 	const name = site?.name ?? (booked ? names(booked).where : "the website");
@@ -839,7 +938,7 @@ async function standingPage(
 		<p class="box"><strong>Keep this page’s address to yourself.</strong> It is the only way back here, and anyone who has it can see this page.${
 			shared ? ` To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a> instead.` : ""
 		}</p>
-		${order && booked ? payingBox(order, name, today) : ""}
+		${order && booked ? payingBox(order, name, today, pathname, await payingOf(db, order, unsure)) : ""}
 		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		<h2>Booking</h2>
@@ -872,6 +971,7 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 			it.where && `${it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"}${it.whole ? ", with no other sponsor on the page" : ""}`,
 		],
 		["Price", it.price],
+		["Payment", it.prepaid ? "Before the ad runs" : ""],
 		["Sponsor", it.sponsored],
 		["Kind of ad", FORMATS[it.format ?? ""] ?? ""],
 		["Picture", it.picture ?? ""],
@@ -926,7 +1026,7 @@ function look(site: Site | undefined): { style: string; icon: string; logo: stri
 export const say = (code: number, title: string, words: string): Response => page(code, title, `<h1>${esc(title)}</h1><p>${esc(words)}</p>`);
 
 /** The body is escaped by whoever wrote it. */
-function page(code: number, title: string, body: string, site?: Site): Response {
+function page(code: number, title: string, body: string, site?: Site, head = ""): Response {
 	const { style, icon, logo } = look(site);
 	return new Response(
 		`<!doctype html>
@@ -936,7 +1036,7 @@ function page(code: number, title: string, body: string, site?: Site): Response 
 		<meta name="viewport" content="width=device-width, initial-scale=1">
 		<meta name="robots" content="noindex">
 		<title>${esc(title)}</title>
-		${icon}
+		${icon}${head}
 		<style>${STYLE}${style}</style>
 	</head>
 	<body>

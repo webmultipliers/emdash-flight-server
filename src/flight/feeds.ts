@@ -136,11 +136,22 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 		case "payments": {
 			const { results } = await db
 				.prepare(
-					`SELECT p.id, p.day, p.order_id, p.amount, p.reference, o.currency, o.name, s.name AS sponsor FROM payments p JOIN orders o ON o.id = p.order_id JOIN sponsors s ON s.id = o.sponsor_id
+					`SELECT p.id, p.day, p.order_id, p.amount, p.reference, p.source, p.external, o.currency, o.name, s.name AS sponsor FROM payments p JOIN orders o ON o.id = p.order_id JOIN sponsors s ON s.id = o.sponsor_id
 					WHERE p.day BETWEEN ?1 AND ?2 ORDER BY p.day, p.id LIMIT ${limit}`,
 				)
 				.bind(from, to)
-				.all<{ id: number; day: string; order_id: number; amount: number; reference: string; currency: string; name: string; sponsor: string }>();
+				.all<{
+					id: number;
+					day: string;
+					order_id: number;
+					amount: number;
+					reference: string;
+					source: string;
+					external: string;
+					currency: string;
+					name: string;
+					sponsor: string;
+				}>();
 			return results.map((one) => ({
 				id: one.id,
 				day: one.day,
@@ -151,6 +162,8 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 				amount: amount(one.amount, one.currency),
 				currency: one.currency,
 				reference: one.reference,
+				service: one.source,
+				service_id: one.external,
 			}));
 		}
 		default: {
@@ -181,7 +194,7 @@ const COLUMNS: Record<string, string[]> = {
 		...["id", "name", "sponsor_id", "sponsor", "website", "contact", "site", "kind", "status", "starts", "ends", "amount", "currency", "paid", "owed"],
 		...["payment", "due", "reference", "renews", "archived"],
 	],
-	payments: ["id", "day", "order_id", "order", "sponsor", "amount", "currency", "reference"],
+	payments: ["id", "day", "order_id", "order", "sponsor", "amount", "currency", "reference", "service", "service_id"],
 	requests: [
 		...["id", "received", "status", "answered", "order_id", "sponsor", "website", "email", "note", "site", "package", "starts", "ends", "amount", "currency"],
 	],

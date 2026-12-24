@@ -32,7 +32,7 @@ An administrator does everything. Under **People**, give anyone else who signs i
 
 ## What it doesn't do
 
-- It takes no payment and sends no invoices. An order records what was agreed.
+- It sends no invoices and works out no tax. Sponsors can pay through your own Stripe account, and the money never passes through this software.
 - It connects to no ad network or exchange. You book every ad yourself.
 - It is made for direct sponsors, not large inventories. It was tested with 10,000 sponsors, orders and ads on one server: lists come in pages of 50 with a search, and what is over can be archived.
 - One flight counts at most 20,000 of each event in one placement in a day, to stop a flood. The Overview says when any were left out.
@@ -59,6 +59,7 @@ What uses more:
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
 - A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
 - Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
+- With Stripe connected, the server asks it for news once an hour, and every ten minutes while a sponsor is paying. That is a few requests and database rows each time.
 - An HTML ad is one more request, which reads one row, and another for each of its files. A reader's browser keeps the page for a day and the files for a year.
 - A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
 - With several ads on a page, each request also reads one row for each sponsor who has a category.
@@ -109,7 +110,7 @@ Sign in at `/_emdash/admin`. The menu has four folders, and a page of its own fo
 - **Reports**: each placement from request to click, and a file for each sponsor.
 - **Server**
   - **People**: who else can sign in, and what each can do on which sites.
-  - **Connections**: tell a CRM or your bookkeeping when a request arrives or an order changes, or let a spreadsheet read your results, orders and payments. See [docs/connections.md](docs/connections.md).
+  - **Connections**: take payments through your Stripe account, tell a CRM or your bookkeeping when a request arrives or an order changes, or let a spreadsheet read your results, orders and payments. See [docs/connections.md](docs/connections.md).
   - **Claude**: how to let Claude run the ad server with you.
   - **Backup**: everything in one file, how to make a new server from it, and how this one gets updates and goes back. See [docs/backup.md](docs/backup.md). It also brings your records from the FreeWP Flight plugin or Revive Adserver. See [docs/importing.md](docs/importing.md).
 - **Settings**: EmDash's own, such as the email test and how you sign in.
@@ -129,7 +130,7 @@ A site can have a page for sponsors at `/<site>/sponsor`. It is off until you tu
 
 A site can have terms that a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
 
-Flight takes no payment. An order can have a link to where you do, such as Stripe or PayPal, and its sponsor sees it until the order is paid. A sponsor can't ask for days when the package's share of voice is already sold. A request holds no days until you book it, and then for 14 days unless you choose otherwise.
+To let sponsors pay on their private page, connect your own Stripe account under **Connections**. The order then says by itself that it is paid, and a package can go live once it is. [docs/payments.md](docs/payments.md) has the steps. Without Stripe, an order can have a link to where you take payment, such as PayPal, and its sponsor sees it until the order is paid. A sponsor can't ask for days when the package's share of voice is already sold. A request holds no days until you book it, and then for 14 days unless you choose otherwise.
 
 [docs/privacy.md](docs/privacy.md) says what the server keeps about sponsors and readers and for how long, with words for your privacy policy.
 

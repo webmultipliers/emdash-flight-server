@@ -5,6 +5,7 @@ import { settle } from "./flight/clicks.ts";
 import { deliver } from "./flight/connections.ts";
 import { purge } from "./flight/count.ts";
 import { tidyCode } from "./flight/html.ts";
+import { lookForPayments } from "./flight/pay.ts";
 import { tidyPictures } from "./flight/pictures.ts";
 import { tidyImports } from "./flight/import.ts";
 import { correspond, letterDue, sendLetters } from "./flight/letters.ts";
@@ -41,6 +42,13 @@ export default class extends EmDashWorker {
 		// Clicks on tracked links are added up every ten minutes.
 		if (time.getUTCMinutes() % 10 === 0)
 			this.ctx.waitUntil(settle(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Clicks weren't added up:", error)));
+		// Stripe is asked as often while a sponsor is paying, and once an hour for refunds and disputes.
+		if (time.getUTCMinutes() % 10 === 0)
+			this.ctx.waitUntil(
+				lookForPayments(db, Math.floor(controller.scheduledTime / 1000), time.getUTCMinutes() === 0).catch((error) =>
+					console.error("[flight] Payments weren't looked for:", error),
+				),
+			);
 		if (time.getUTCMinutes() === 0) {
 			this.ctx.waitUntil(purge(db, Math.floor(controller.scheduledTime / 1000)));
 			this.ctx.waitUntil(

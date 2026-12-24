@@ -21,6 +21,7 @@ const docs = {
 		html: '<pre>&lt;script src="https://sponsors.example.com/example-magazine/flight.js">&lt;div data-flight="article-sidebar"></pre>',
 		headings: [],
 	},
+	admin: { title: "The admin", html: "<p>Sign in.</p>", headings: [] },
 };
 
 async function serving() {
@@ -95,6 +96,7 @@ test("the guide describes this server, with its own code and what runs", async (
 	for (const path of ["sponsors", "selling", "counting", "server"]) assert.ok(await guide(path), path);
 	const doc = await guide("docs/implementation");
 	assert.ok(doc?.includes(`${SERVER}/shop/flight.js`) && doc.includes('data-flight="top"'));
+	assert.ok(doc?.includes("The examples have") && !(await guide("docs/admin"))?.includes("The examples have"));
 	for (const path of ["nope", "sponsors/99", "sponsors/x", "sponsors/1/2", "websites/1", "docs", "docs/nope", "docs/constructor", "constructor"])
 		assert.equal(await guide(path), undefined, path);
 });

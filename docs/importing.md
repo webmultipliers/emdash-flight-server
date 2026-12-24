@@ -2,7 +2,7 @@
 
 You can bring your sponsors, ads, orders and flights from the FreeWP Flight plugin for WordPress, or from Revive Adserver. You choose a file, look at what it would become, and import it if you like what you see. Your old server isn't touched, so it can go on showing ads until you are ready.
 
-An administrator does this, in the admin under **Backup**, with **Choose a file**.
+An administrator does this, in the admin under **Server**, **Backup**, with **Choose a file**.
 
 ## 1. Get the file
 
@@ -37,7 +37,7 @@ Press **Import this**. All of it comes, or nothing does.
 - Pictures are copied from your old server, 20 at a time. If there are more, press **Copy more pictures** until they are all here, before you turn the old server off.
 - No sponsor is emailed about it.
 
-Then put this server's script on your website, as in [Your first ad](start.md). A placement's key is what its slot on the page names.
+Then put this server's script on your website, as in [From nothing to a sold ad](start.md#2-connect-your-website). A placement's key is what its slot on the page names.
 
 ## 4. Undo it
 
@@ -57,10 +57,10 @@ Then put this server's script on your website, as in [Your first ad](start.md). 
 ## What can't come
 
 - **What was counted.** Impressions and clicks stay in the old server. Keep its last reports.
-- **Ads made of HTML or a script**, and FreeWP Flight's custom creatives. This server shows pictures and text only. See [the security notes](../SECURITY.md).
+- **Ads made of HTML or a script**, and FreeWP Flight's custom creatives. An import brings only pictures and text. Add these yourself afterwards, as [HTML ads](implementation.md#html-ads).
 - **Limits it doesn't have**: how often one reader sees an ad, which needs a cookie, a number of ads a day, and Revive's delivery rules. A flight that had one comes turned off, and the list says which limit it was. Set what fits, such as its countries or pages, and turn it on.
 - **Prices for each click, sale or thousand views without a number.** There is no total to bring. Write what you agreed on the order.
 - **Zones for pop-ups, emails and videos.**
 - **Pictures inside Revive's database.** Upload those yourself.
 
-Flights for a WordPress category or tag need the page to say which one it is, such as `category:news`. [The guide for developers](implementation.md) shows how.
+Flights for a WordPress category or tag need the page to say which one it is, such as `category:news`. On WordPress, [the snippet](wordpress.md) does that. Elsewhere, [the guide for developers](implementation.md#targeting) shows how.

@@ -30,13 +30,15 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 
 A tool you connect under **Connections** can get orders, payments and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
 
+If you connect [Claude](claude.md) or another app to run the server with you, it can read what you can, sponsors' contact details and your notes included. What it does with them is under its own policy.
+
 A file you choose to import from another ad server is read, and what it says about sponsors is kept until you import it, put it away or a week has passed. The file itself isn’t kept.
 
 The server never sees a card or bank detail. If you connect Stripe, a sponsor who pays does so on Stripe's own page. The server tells Stripe the amount, the order's number, what is paid for and the address of the sponsor's private page, so that they can come back to it. What they type there, such as their email address, is between them, you and Stripe, and isn't kept here. Name Stripe in your privacy policy. Another payment link opens the service you chose, under its own policy.
 
 ## The people who run it
 
-The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under Users. What someone can do in Flight is kept under People, until you set it to Nothing or the server is gone.
+The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under **Server**, **People**, **Open Users**. What someone can do in Flight is kept under People, until you set it to Nothing or the server is gone.
 
 ## Copies
 
@@ -58,4 +60,4 @@ Change what doesn't fit, and have someone who knows your law read it.
 
 > **Sponsored messages.** Our site shows messages from sponsors. We count how often each is shown, seen and clicked. The counts are totals and say nothing about you. We set no cookies for this and store nothing on your device. Your IP address and browser name are used for a moment to stop abuse, and so is the country you are in, to choose a message. None of them is kept. The messages come from a server we run at Cloudflare. Sponsors' links in our newsletter and podcast pass through it too: it keeps a scrambled form of your address and browser name for about two hours at most, to tell people from programs, and then only the total.
 >
-> **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship, email you about it and keep our books. You can stop regular emails with your results from any of them. If we turn a request down, it is deleted within 90 days. [If you connected a tool with contact details: We also keep them in the tools we use for customers and books.] Write to us to see, correct or remove your details.
+> **If you ask to sponsor us.** We keep what you send in the form, such as your business, email address and message, to answer you, run your sponsorship, email you about it and keep our books. You can stop regular emails with your results from any of them. If we turn a request down, it is deleted within 90 days. [If you connected a tool with contact details: We also keep them in the tools we use for customers and books.] [If sponsors pay through Stripe: Payments go through Stripe, under its own privacy policy.] Write to us to see, correct or remove your details.

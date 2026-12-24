@@ -1,0 +1,79 @@
+# The admin
+
+Sign in at `/_emdash/admin` on your server's address. This page says what each screen is for, and who can do what. Without `/_emdash/admin`, the same address is a guide made from your own records: what runs and what waits for you, the code for each website, who gets each placement now, and a section for each sponsor.
+
+## The words it uses
+
+- A **site** is one of your websites. It has **placements**: places where ads go, such as a sidebar.
+- A **sponsor** has **creatives**, the ads readers see, and **orders**, what was agreed.
+- A **flight** puts a creative of an order in one placement, for some days. It can hold a few that take turns.
+- A **package** is what a site offers sponsors. A **request** is a sponsor asking for one.
+- A **newsletter** has **issues**, and each has spots for sponsors.
+
+An ad shows when its order is **Authorized**, today is one of its flight's days, and the page fits the flight.
+
+## The screens
+
+The menu has four folders, and Overview and Reports on their own.
+
+**Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
+
+### Sales
+
+- **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
+- **Deals**: where each one stands, from a request to its last payment, and what waits for you.
+- **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
+- **Packages**: some placements for some days, a spot in some issues of a newsletter, or both, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
+- **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
+
+### Delivery
+
+- **Orders**: what was agreed with a sponsor.
+  - Only an Authorized order runs. Pausing one stops it on every site.
+  - A draft can hold its days until a date.
+  - It keeps its payments and says what is owed. Sponsors pay through [Stripe](payments.md) or a payment link of your own.
+  - It is renewed in one step.
+  - It can have the whole page, so that no other sponsor shows beside it.
+  - It has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
+- **Flights**: what runs where. A flight has a share of voice, such as 25% of the views, or splits what others leave. It can be for some pages, devices, countries, weekdays and hours only.
+- **Creatives**: the ads themselves. The media library, with the pictures they use, opens from here.
+- **Test a request**: ask as a page would, and see why each flight wins or loses.
+
+### Inventory
+
+- **Sites**: your websites. A site's screen has the script and slots to put on it, its pages and targeting, its page for sponsors, and the UTM tags its ads' links get.
+- **Placements**: where ads can go, which kinds each takes, and how often it was asked for an ad in the last 30 days.
+- **Newsletters**: their issues, how many sponsors each takes, and who is in it. You send the newsletter with your own tool. This keeps what is sold, makes the ad to paste in, and counts clicks on its link. Sponsored posts and podcast episodes are on their order's screen.
+- **Availability**: how much of each placement is sold, on hold and left, this month and next, and what ends soon.
+
+### Reports
+
+Each placement from request to click, what orders are worth, and a file for each sponsor.
+
+### Server
+
+- **People**: who else can sign in, and what each can do.
+- **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet.
+- **Claude**: how to let [Claude](claude.md) run the ad server with you.
+- **Backup**: [everything in one file](backup.md), [records from another ad server](importing.md), and [updates](updating.md).
+
+**Settings**, at the end, are EmDash's own, such as the email test and how you sign in. The pencil below the menu hides pages you don't use and changes their order.
+
+## Lists
+
+Click a column's head to sort by it. **Columns** adds and hides columns, and your browser remembers your choice. Long lists have a search and come in pages of 50. What is over can be archived: it leaves the lists, and still counts in reports.
+
+## Letting others in
+
+An administrator does everything. Anyone else gets one of three jobs, for every site or for some:
+
+| Job | What they can do |
+| --- | --- |
+| Read only | See every screen about their sites, prices included, and change nothing |
+| Sell and book | Also requests, sponsors, creatives, orders, flights, payments and emails |
+| Sell, book and manage placements | Also placements, packages and newsletters |
+
+1. Open **Server**, **People** and press **Open Users**. Invite them there as a Contributor.
+2. Back under **People**, choose their job and their sites.
+
+Until you choose a job, they see nothing. They never see anything of a site they don't work on. Sites, the script, backups, connections, Claude's access and People stay with administrators.

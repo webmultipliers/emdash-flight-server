@@ -4,7 +4,7 @@
 
 Please report security problems privately, through GitHub's form: [Report a vulnerability](https://github.com/webmultipliers/emdash-flight-server/security/advisories/new). Don't open a public issue, pull request or discussion for one.
 
-Say what an attacker can do, on which commit, and how to reproduce it.
+Say what an attacker can do, on which version, and how to reproduce it.
 
 Only the latest version gets security fixes.
 
@@ -13,13 +13,17 @@ Only the latest version gets security fixes.
 This repository's own code, in particular what answers people who aren't signed in:
 
 - the setup code (`src/setup.ts`), which must keep a new installation closed to anyone without it;
-- the public addresses (`src/flight/router.ts`): the script, `/v1/decide`, `/v1/count`, `/v1/preview`, `/v1/pick` and `/v1/image/`;
+- the public addresses (`src/flight/router.ts`): the script, `/v1/decide`, `/v1/count`, `/v1/preview`, `/v1/pick`, `/v1/image/`, `/v1/html/` and the tracked links at `/go/`;
+- HTML ads (`src/flight/html.ts`), which are other people's programs: one must stay in its sandboxed frame, and never reach the page it is on, the admin or a reader's session;
 - the link to choose an ad's spot (`src/flight/pick.ts`), which may only propose one: nothing moves until an administrator, or someone who manages placements, approves it;
 - the addresses other tools read (`/data/`, `src/flight/feeds.ts`), which must open only the files that were turned on for their key, without contact details unless those were turned on too, and change nothing;
 - what someone who isn't an administrator can see and change (`src/flight/staff.ts`), above all of a site they don't work on;
+- the server's own address: the media kit (`src/flight/kit.ts`) must show only sites that are open to sponsors, and the guide (`src/flight/handbook.ts`) only what the person who is signed in may see;
+- payments (`src/flight/pay.ts`): nobody may make an order look paid, and the Stripe key must never leave the server but to Stripe;
 - the sponsor pages (`src/flight/sponsor.ts`, `src/flight/requests.ts`): a private page must show one request and its own order to someone with its link, and nothing a stranger types may run as code or go live by itself;
 - a decision, which must hold the winning creative and nothing about other candidates, tiers, weights, dates or money;
 - the tokens a count carries (`src/flight/tokens.ts`), which must be impossible to make up, change or count twice;
-- the script a website loads (`src/flight/client/flight.js`), which must write a sponsor's words as text only.
+- the script a website loads (`src/flight/client/flight.js`), which must write a sponsor's words as text only;
+- messages to other tools (`src/flight/connections.ts`), backups (`src/flight/backup.ts`) and Claude's tools (`src/flight/tools.ts`), which must hold no key or secret of the server.
 
 Report problems in EmDash or Cloudflare to those projects.

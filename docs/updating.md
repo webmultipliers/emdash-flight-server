@@ -9,6 +9,7 @@ Once a day, the **Update** workflow in your repository looks for a newer version
 1. Open the pull request in your repository and read what changed. Anything to do by hand is written there.
 2. Wait for its checks to pass.
 3. Merge it. Cloudflare deploys it, and the databases bring themselves up to date.
+4. If Claude or another app works with your server, and the notes say that its tools changed, switch **Agent access** for Flight off and on again under **Server**, **Claude**, **Turn the tools on**. Do it once the new version runs.
 
 To look right away, open **Actions**, **Update**, and press **Run workflow**.
 
@@ -22,7 +23,7 @@ If you closed an update without merging, you aren't asked about that version aga
 
 ## By itself
 
-An update can install without you opening GitHub again. Turn it on once: in the admin, open **Backup**, press **Install by itself**, change `false` to `true` in the file that opens, and press **Commit changes**. The file is `updates.json`, and `{ "automatic": true }` is all it says.
+An update can install without you opening GitHub again. Turn it on once: in the admin, open **Server**, **Backup**, press **Install by itself**, change `false` to `true` in the file that opens, and press **Commit changes**. The file is `updates.json`, and `{ "automatic": true }` is all it says.
 
 A release then goes like this:
 
@@ -58,7 +59,7 @@ An update never removes stored data, so the version before it still runs.
   pnpm exec cf d1 time-travel restore <database-id> --timestamp "2027-01-31T09:00:00Z"
   ```
 
-  The moment before each of the last updates is in the admin under **Backup**. This replaces everything recorded since, impressions and clicks included, so use it only when the data itself is wrong. It answers with a bookmark that undoes it. The IDs are in Cloudflare under D1: the one ending in `flight-db` has your sponsors, orders and counts, and the other has users and the media library's list.
+  The moment before each of the last updates is in the admin under **Server**, **Backup**. This replaces everything recorded since, impressions and clicks included, so use it only when the data itself is wrong. It answers with a bookmark that undoes it. The IDs are in Cloudflare under D1: the one ending in `flight-db` has your sponsors, orders and counts, and the other has users and the media library's list.
 
 ## Changing your copy
 
@@ -66,6 +67,16 @@ Change anything. Two things keep updates easy:
 
 - Leave `version` in `package.json` alone. It says which release your copy is at.
 - Put your own work in new files where you can. Fewer changed lines means fewer decisions later.
+
+[CONTRIBUTING.md](../CONTRIBUTING.md) says how to run it on your computer, and [AGENTS.md](../AGENTS.md) explains the code.
+
+### How a change reaches your server
+
+Connected to GitHub, Cloudflare builds and deploys each merge to your default branch, with `npm run build` and `npm run deploy`. A server set up before version 0.10.0 has `npx cf build` and `npx cf deploy --prebuilt --force` instead, which works as well.
+
+- **Check that the deploy command has `--force`**, if yours has one of its own under Settings, Build. Without it, Cloudflare refuses the next deploy after any change in its dashboard, such as adding `SETUP_CODE`. Your databases, storage and secrets stay as they are.
+- **Other settings you change in the dashboard** go back to what `cloudflare.config.ts` says.
+- **Other branches** get a build without a database. It shows that a branch builds, and can't be opened.
 
 ## What the check sends
 

@@ -6,7 +6,7 @@ import { onPage } from "../load.ts";
 import { type Letter, LETTERS } from "../sending.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records } from "../store.ts";
-import { go, type Listing, listing, open, opens, table } from "./shared.ts";
+import { EMAILS, go, type Listing, listing, open, opens, table } from "./shared.ts";
 
 const STATES: Record<Letter["status"], string> = { draft: "Waits for you", waiting: "In line", sent: "Sent", failed: "Not sent", skipped: "Left out" };
 
@@ -35,11 +35,11 @@ export function letterTable(list: Letter[], its?: Listing): Block {
 	);
 }
 
-const NONE = "Emails can’t be sent yet. The README says how to turn them on.";
+const NONE = "Emails can’t be sent yet.";
 
 export function letters(id: Place["id"], all: Records, { emails }: Details, given: Record<string, string>): Block[] {
 	const one = all.letters.find((each) => each.id === id);
-	const off: Block[] = emails?.on ? [] : [{ type: "banner", variant: "alert", title: "No mail service", description: NONE }];
+	const off: Block[] = emails?.on ? [] : [{ type: "banner", variant: "alert", title: "No mail service", description: NONE }, EMAILS];
 	if (!one) {
 		const [on, silent] = [all.sites.filter((site) => site.letters), all.sites.filter((site) => site.letters && !site.reply_to)];
 		return [

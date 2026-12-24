@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.31.2
+
+- **The documentation is easier to find your way in.** The README is short now, and each job has a page of its own: the admin and who can do what, selling to sponsors, emails, Claude, and costs and limits. The guide at your server's own address has them too.
+- Where the admin says that emails are off, a button opens the steps to turn them on.
+- The page about importing said that this server can't show HTML ads. It can since 0.27.0: an import leaves them out, and you add them by hand.
+- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
+
 ## 0.31.1
 
 - The steps to a Stripe key, under **Connections** and in the guide, use the names of the buttons in Stripe, and the button there opens your list of keys.
@@ -195,7 +202,7 @@ What each version changes for someone who runs a server, and anything to do afte
 - An email that couldn’t be sent is tried again, and then you are told. One that was sent and came back later isn’t noticed until the next one to that address, which Cloudflare then refuses.
 - **You hear the same day when a website goes quiet.** If a site, or one placement, has no requests for two hours or more when the same hours always had plenty, you get an email. A site with few readers is still told apart by the day, as before.
 - After updating: if you use Claude or another MCP client, open Plugins and switch Flight's Agent access off and on again, because there are new tools and fields.
-- Emails to sponsors go out the same way as yours, so set that up first: see Emails in the [README](README.md#emails). They come from “EmDash Flight Server” unless you add a build variable `EMAIL_NAME` with a name of your own.
+- Emails to sponsors go out the same way as yours, so set that up first: see [docs/emails.md](docs/emails.md). They come from “EmDash Flight Server” unless you add a build variable `EMAIL_NAME` with a name of your own.
 
 ## 0.13.0
 
@@ -291,7 +298,7 @@ What each version changes for someone who runs a server, and anything to do afte
 
 ## 0.7.0
 
-- **Room for more ads on the same Cloudflare plan.** An ad that is seen now takes two requests after the script instead of three, and writes four database rows instead of eight. By Cloudflare's published limits, that is about 25,000 ads a day on the free plan, twice as many as before, and about 3.3 million a month on the $5 plan. [What it costs](https://github.com/webmultipliers/emdash-flight-server/blob/main/README.md#what-it-costs) has the numbers, and how to set a spending limit.
+- **Room for more ads on the same Cloudflare plan.** An ad that is seen now takes two requests after the script instead of three, and writes four database rows instead of eight. By Cloudflare's published limits, that is about 25,000 ads a day on the free plan, twice as many as before, and about 3.3 million a month on the $5 plan. [What it costs](https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/costs.md) has the numbers, and how to set a spending limit.
 - An ad counts as served together with being seen, when it leaves the page, or after 30 seconds, whichever comes first. So served can show up in the reports up to half a minute later than before. A browser that crashes in that time isn't counted.
 - Flights that have ended no longer slow down a request for an ad.
 - Cloudflare no longer keeps a log of every request, which it bills by size. Errors are still logged.
@@ -301,7 +308,7 @@ What each version changes for someone who runs a server, and anything to do afte
 ## 0.6.0
 
 - **An email when a sponsor asks.** Every administrator gets one within a minute or so of a new request. It is off until the server can send email. The Requests screen says whether emails are on, and why one failed.
-- After updating, only if you want these emails: follow [Emails about new requests](https://github.com/webmultipliers/emdash-flight-server/blob/main/README.md#emails-about-new-requests). It takes a sending domain in Cloudflare, or another mail service, and a build variable, `EMAIL_FROM`, for Cloudflare's. Check your domain's DMARC record first.
+- After updating, only if you want these emails: follow [Emails about new requests](https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/emails.md). It takes a sending domain in Cloudflare, or another mail service, and a build variable, `EMAIL_FROM`, for Cloudflare's. Check your domain's DMARC record first.
 
 ## 0.5.0
 

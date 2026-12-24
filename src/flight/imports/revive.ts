@@ -148,7 +148,8 @@ export function readRevive(file: string): Source | null {
 		const campaign = campaigns.find((each) => each.campaignid === one.campaignid);
 		const sponsor = clients.find((each) => each.clientid === campaign?.clientid);
 		if (!sponsor) source.left.push({ what, why: "Its campaign or advertiser isn’t in the file." });
-		else if (kind === "html") source.left.push({ what, why: "It is made of HTML or a script from elsewhere. Only pictures and text are shown here." });
+		else if (kind === "html")
+			source.left.push({ what, why: "It is made of HTML or a script. An import brings only pictures and text, so add it yourself as an HTML ad." });
 		else if (kind !== "txt" && !SIZE.test(size(one))) source.left.push({ what, why: "It has no fixed size." });
 		else if (kind !== "txt" && !/\.(png|jpe?g|gif|webp|avif)(\?|$)/i.test(text(one, kind === "url" ? "imageurl" : "filename")))
 			source.left.push({ what, why: "It isn’t a picture that can be shown here." });

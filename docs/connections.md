@@ -2,7 +2,7 @@
 
 To let sponsors pay through your Stripe account, see [payments.md](payments.md). This page is about everything else.
 
-Under **Connections**, an administrator lets another tool know what happens on the server. It works in two ways, and neither can change anything here:
+Under **Server**, **Connections**, an administrator lets another tool know what happens on the server. It works in two ways, and neither can change anything here:
 
 - **Tell a tool when something changes.** The server sends a message to an address your tool gives you, when a request arrives or an order changes. Use it for a CRM, for bookkeeping, or for a message in your team's chat through Zapier, Make or n8n.
 - **Let a tool read your numbers.** The server gives you an address for each file, and the tool opens it whenever it likes. Use it for a spreadsheet or a dashboard.

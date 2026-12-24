@@ -16,15 +16,20 @@ const pictures = import.meta.glob<string>("../docs/**/*.png", { query: "?url", i
 /** What each is called in the menu, in this order. One that isn't named here comes last, under its own title. */
 const NAMES: Record<string, string> = {
 	start: "From nothing to a sold ad",
+	admin: "The admin",
+	selling: "Selling to sponsors",
+	payments: "Taking payments",
+	emails: "Emails",
 	implementation: "For developers",
 	wordpress: "WordPress",
-	payments: "Taking payments",
-	privacy: "Privacy",
-	connections: "Connections",
 	importing: "Importing",
+	connections: "Connections",
+	claude: "Claude",
+	privacy: "Privacy",
+	costs: "Costs and limits",
 	backup: "Backups",
 	updating: "Updating",
-	readme: "Costs, limits and setup",
+	readme: "Setting up a server",
 	changelog: "What changed",
 };
 const nameOf = (path: string): string => (path.split("/").at(-1) as string).replace(/\.\w+$/, "").toLowerCase();

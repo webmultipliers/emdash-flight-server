@@ -13,17 +13,17 @@ pnpm install
 pnpm dev
 ```
 
-Open http://localhost:4321/_emdash/admin and finish the setup. Add a site, a placement and a booking from the Overview. To see an ad on a page of your own, put that page's address, port included, on the site's list of domains.
+Open http://localhost:4321/_emdash/admin and finish the setup. A local server asks for no setup code. Add a site, a placement and a booking from the Overview. To see an ad on a page of your own, put that page's address, port included, on the site's list of domains.
 
 ## Finding your way
 
-[AGENTS.md](AGENTS.md) says what each file does and which rules break things when they aren't kept. It is for people and coding agents alike. [docs/implementation.md](docs/implementation.md) is the website's side.
+[AGENTS.md](AGENTS.md) says what each file does and which rules break things when they aren't kept. It is for people and coding agents alike. [docs/implementation.md](docs/implementation.md) is the website's side, and [docs/admin.md](docs/admin.md) what each screen is for.
 
-A few words you will meet:
+A few words you will meet in the code:
 
 - A **site** has **placements**, the places where ads can go.
 - A **sponsor** has **creatives**, what readers see, and **orders**, what was agreed.
-- A **flight** puts one creative of an order in one placement, for some days.
+- A **flight** puts a creative of an order, or a few that take turns, in one placement, for some days.
 - `sponsored`, `desc` and `ctatext` are the sponsor's name, the message and the link's text. The names come from OpenRTB Native, the ad industry's format.
 
 ## Before a pull request
@@ -34,12 +34,15 @@ pnpm test
 pnpm typecheck
 ```
 
-`pnpm format` lays out the code and points out mistakes. A pull request that skips it fails its checks.
+`pnpm format` lays out the code and points out mistakes. A pull request that skips it fails its checks, which also build the server.
 
-If you changed how ads are chosen or counted, run `pnpm proof` too, with `pnpm dev` running in another terminal.
+Two more need `pnpm dev` running in another terminal:
+
+- `pnpm proof`, if you changed how ads are chosen or counted. It counts 1,000 showings, pauses an order during traffic and times decisions.
+- `pnpm load`, if you changed what a request for an ad does. It measures how many readers a server keeps up with.
 
 - Keep it to one change, and add a test for it.
-- Change the docs that describe what you changed.
+- Change the [documents](README.md#documentation) that describe what you changed. They are also in every server's own guide.
 - If it changes what a server does, raise `version` in `package.json` and add a section to `CHANGELOG.md`, in words for someone who runs one. Changes to documents alone need neither.
 - Say so if it changes a tool in `src/flight/tools.ts`: servers with Claude connected have to approve the tools again.
 

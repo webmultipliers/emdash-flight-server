@@ -77,10 +77,23 @@ export function placeOf(list: Listing, change: { page?: number; search?: string;
 /** Named as Kumo names its badges. */
 type Tone = "success" | "error" | "warning" | "info" | "secondary";
 const TONES: Record<Exclude<Tone, "secondary">, string[]> = {
-	success: ["Live", "On", "Open", "Running", "Authorized", "Paid", "Booked", "Sent", "As sold", "More than sold", "Done"],
+	success: ["Can sign in", "Live", "On", "Open", "Running", "Authorized", "Paid", "Booked", "Sent", "As sold", "More than sold", "Done"],
 	error: ["Not running", "Overdue", "Not sent", "Hold ended"],
-	warning: ["Asked", "Waiting", "Waits for you", "Free now", "Follow up", "Unpaid", "Part paid", "Paused", "Order paused", "Less than sold", "Missing"],
-	info: ["Held", "Offered", "Draft", "Order draft", "In line", "Planned", "Scheduled", "Done for today", "Waits for its hours"],
+	warning: [
+		"Asked",
+		"Waiting",
+		"Waits for you",
+		"Free now",
+		"Follow up",
+		"Unpaid",
+		"Part paid",
+		"Paused",
+		"Order paused",
+		"Less than sold",
+		"Missing",
+		"Needs a link",
+	],
+	info: ["Held", "Invited", "Offered", "Draft", "Order draft", "In line", "Planned", "Scheduled", "Done for today", "Waits for its hours"],
 };
 /** What a state means, by its color too. Its words always say it. */
 export function toneOf(state: string): Tone {

@@ -9,6 +9,7 @@ Download one now and then, and before anything big, such as an update or a move.
 ## What isn't in it
 
 - **People's accounts**, their sign-ins and their connected apps. [Invite them again](admin.md#letting-others-in) on the new server, and choose their jobs again.
+- **What lets sponsors sign in**. Their [accounts](selling.md#let-a-sponsor-or-an-agency-sign-in) and the sponsors they are for are in the file, their passkeys aren't. Make each one a new link on the new server.
 - **The key to your Stripe account**. Connect it again on the new server, so that sponsors can pay there. What was paid is in the file.
 - **Connections** to other tools, because their keys are secrets. Add them again on the new server.
 - **Settings in Cloudflare**, such as the domain, `EMAIL_FROM` and the setup code.

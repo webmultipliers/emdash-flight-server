@@ -56,6 +56,7 @@ import {
 	siteOf,
 } from "../store.ts";
 import { ROLES } from "../sending.ts";
+import { accountTable } from "./accounts.ts";
 import { agreeing } from "./agreements.ts";
 import { crediting, makingUp, using } from "./credits.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
@@ -1574,6 +1575,12 @@ export function record(
 				]
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
+		...(view === "sponsors" && details.accounts
+			? [
+					heading("Who can sign in", go("Add an account", { view: "accounts", id: "new", given: { sponsor: String(id) } })),
+					accountTable(details.accounts, server, "Nobody. The private links on each order work without an account."),
+				]
+			: []),
 		...(view === "sponsors" && id !== undefined && details.own?.pictures.length ? keeping(id, details.own, all, server) : []),
 		...(creative ? answered(creative, all, details, given, sizesFor(creative, all), server) : []),
 		...(view === "prospects" ? pitching(all.prospects.find((one) => one.id === id) as Prospect, all, given, day) : []),

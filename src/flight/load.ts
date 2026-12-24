@@ -4,7 +4,7 @@
  * with its sponsor and a flight with its ads.
  */
 
-import { ADS_OF, adsOf, HOLDS, readMore } from "./ads.ts";
+import { ADS_OF, adsOf, HOLDS, holds, readMore } from "./ads.ts";
 import { CREDITED, FOLLOWED, INVOICED } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
@@ -653,24 +653,48 @@ export function wantOf({ view, id, given = {} }: { view: Listed; id?: number | "
 }
 
 /** One order and what it runs, and nothing of anyone else's. */
-export async function loadOrder(db: D1Database, id: number): Promise<Records> {
+export const loadOrder = (db: D1Database, id: number): Promise<Records> => loadOrders(db, [id]);
+
+/** What was read of several orders, for one of them. */
+export function onlyOrder(all: Records, id: number): Records {
+	const flights = all.flights.filter((one) => one.order_id === id);
+	const mentions = all.mentions.filter((one) => one.order_id === id);
+	const issues = all.issues.filter((one) => mentions.some((each) => each.issue_id === one.id));
+	const newsletters = all.newsletters.filter((one) => issues.some((each) => each.newsletter_id === one.id));
+	const placements = all.placements.filter((one) => flights.some((each) => each.placement_id === one.id));
+	const sites = [...placements, ...newsletters, ...mentions].map((one) => one.site_id);
+	return {
+		...all,
+		...{ flights, mentions, issues, newsletters, placements },
+		orders: all.orders.filter((one) => one.id === id),
+		sites: all.sites.filter((one) => sites.includes(one.id)),
+		creatives: all.creatives.filter((one) => flights.some((each) => holds(each, one.id)) || mentions.some((each) => each.creative_id === one.id)),
+	};
+}
+
+/** Some orders and what they run, and nothing of anyone else's. */
+export async function loadOrders(db: D1Database, ids: number[]): Promise<Records> {
 	await ready(db);
-	const its = (column: string) => `(SELECT ${column} FROM flights WHERE order_id = ?1)`;
-	const issuesOf = "SELECT issue_id FROM mentions WHERE order_id = ?1";
+	const these = "IN (SELECT value FROM json_each(?1))";
+	const id = JSON.stringify(ids);
+	const its = (column: string) => `(SELECT ${column} FROM flights WHERE order_id ${these})`;
+	const issuesOf = `SELECT issue_id FROM mentions WHERE order_id ${these}`;
 	const newslettersOf = `SELECT newsletter_id FROM issues WHERE id IN (${issuesOf})`;
 	const [orders, flights, creatives, placements, sites, newsletters, issues, mentions] = await db.batch([
-		db.prepare(billed("WHERE id = ?1")).bind(id),
-		db.prepare(counted("WHERE f.order_id = ?1")).bind(id),
-		db.prepare(`SELECT * FROM creatives WHERE id IN (${ADS_OF("f.order_id = ?1")}) OR id IN (SELECT creative_id FROM mentions WHERE order_id = ?1)`).bind(id),
+		db.prepare(billed(`WHERE id ${these}`)).bind(id),
+		db.prepare(counted(`WHERE f.order_id ${these}`)).bind(id),
+		db
+			.prepare(`SELECT * FROM creatives WHERE id IN (${ADS_OF(`f.order_id ${these}`)}) OR id IN (SELECT creative_id FROM mentions WHERE order_id ${these})`)
+			.bind(id),
 		db.prepare(`SELECT * FROM placements WHERE id IN ${its("placement_id")}`).bind(id),
 		db
 			.prepare(
-				`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")}) OR id IN (SELECT site_id FROM newsletters WHERE id IN (${newslettersOf})) OR id IN (SELECT site_id FROM mentions WHERE order_id = ?1)`,
+				`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")}) OR id IN (SELECT site_id FROM newsletters WHERE id IN (${newslettersOf})) OR id IN (SELECT site_id FROM mentions WHERE order_id ${these})`,
 			)
 			.bind(id),
 		db.prepare(`SELECT * FROM newsletters WHERE id IN (${newslettersOf})`).bind(id),
 		db.prepare(`SELECT * FROM issues WHERE id IN (${issuesOf}) ORDER BY day`).bind(id),
-		db.prepare("SELECT * FROM mentions WHERE order_id = ?1 ORDER BY id").bind(id),
+		db.prepare(`SELECT * FROM mentions WHERE order_id ${these} ORDER BY id`).bind(id),
 	]);
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),

@@ -40,7 +40,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person their menu (`menu.ts`), answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one, takes a file to import, and takes and shows an HTML ad |
 | `src/menu.ts`                 | What each person's menu leaves out, and replacing the one a server before 0.28.0 kept. Pure      |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `POST /v1/report`, `GET /v1/image/<key>`, `GET /v1/html/<code>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, the page that names a site's sponsors, a proposal's page `GET /proposal/<key>`, and the five sponsor pages |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `POST /v1/report`, `GET /v1/image/<key>`, `GET /v1/html/<code>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, the page that names a site's sponsors, a proposal's page `GET /proposal/<key>`, the five sponsor pages, and `/account` |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
@@ -105,6 +105,10 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/client/why.js`    | What a pressed label opens: who the ad is from, the reasons to report it, and hiding its sponsor. `flight.js` loads it only then |
 | `src/flight/client/pick.js`   | What the page opened with that link runs. `flight.js` loads it only there                       |
 | `src/flight/sponsor.ts`       | The pages a sponsor opens: a site's packages and form, and the private pages of one request or order |
+| `src/flight/accounts.ts`      | Sponsors' accounts: who has one, for which sponsors, what each opens, and the links they make a passkey with |
+| `src/flight/signin.ts`        | Signing in to one with a passkey, and making, adding and removing them                          |
+| `src/flight/portal.ts`        | Their pages under `/account`, over the same pages as the private links                          |
+| `src/flight/client/account.js` | Asks the browser for that passkey                                                               |
 | `src/flight/named.ts`         | The page where a site tells its readers who sponsors it, and how ads are labeled and counted     |
 | `src/flight/kit.ts`           | The media kit visitors see at the server's own address, and `client/kit.js`, which draws the ad as it is typed |
 | `src/flight/handbook.ts`      | The guide to this very server, for whoever is signed in, with a section for each sponsor        |
@@ -295,6 +299,9 @@ By subject. Read the ones for what you change.
 - A link to look at a version (`lookToken()`) is made only for whoever can answer it, lasts a day, and shows nothing once it is answered.
 - What an ad still needs is said by `needsOf()` (`needs.ts`) everywhere, in words for both sides. A weak spot (`spots.ts`) or a broken link is advice: it never becomes a problem in `creativeProblems()`, which stops ads.
 - A link is opened only by `follow()`, for someone who works here and is looking at the ad, never for a sponsor's page (`known()`). `isPublic()` checks the first address and each redirect, and a test names every kind it refuses. Nothing of the page is read.
+- A sponsor's account opens an order only through `opens()` (`accounts.ts`), asked with every request, and gets the page its private link shows (`showOrder()`). So a new page or action for sponsors goes there once, for both, and `tests/accounts.test.ts` tries it as accounts that aren't linked. An account never gets the key of the private page: `passFor()` (`shelf.ts`) stands in for it, and ends with the link.
+- Nobody gets in to an account but with a passkey or an unused link from an administrator. Never add an email that lets someone in, or a way around a lost passkey: it would be weaker than the passkey. Turning an account off deletes its passkeys, because one of them may be why. What is kept of links and sessions is a hash, and what lets anyone in is in `LEFT_OUT` (`backup.ts`). A new link is shown once, from `Outcome.key` (`plugin.ts`), never from a place.
+- Accounts are for administrators only and have no tool, so nothing that Claude reads can lead to someone getting in. The change log names no one of them.
 - A deal's stage is never stored or set by hand: `deals()` works it out. The weekly email holds only what waits for the operator, and isn't sent when nothing does.
 - The pages sponsors see carry the site's name, logo and color, and never this product's. Both are checked again where they are written (`look()` in `sponsor.ts`), because a backup can bring any value.
 - A sponsor's contacts are lines of text (`contactsOf()`). The change log says that they or the notes changed, never what they say.

@@ -369,10 +369,11 @@ function sponsors({ all, stood, now }: Now): string {
 						.join("")}</ul><p>Sponsors whose bookings ended a while ago are ${to("sponsors", "in the admin")}.</p>`
 		}
 		<h2>What a sponsor can see and do</h2>
-		<p>Sponsors have no account. Each order has two private links, and whoever has one can open it:</p>
+		<p>Sponsors need no account. Each order has two private links, and whoever has one can open it:</p>
 		<dl class="topics"><div><dt>The booking page</dt><dd>For the sponsor. It says where the booking stands, shows the ad and its results, and has your payment link. They approve their ad there, ask for a change in up to three versions, and write to you under it. A change waits for you and never goes live by itself. Until the ad shows, a list says what it still needs, and the order’s screen has the same one.</dd></div>
 			<div><dt>The results page</dt><dd>To pass on. It has the numbers and the ad, and no price or button.</dd></div></dl>
-		<p>Neither shows a tier, a problem or another sponsor, and a share only where you turn that on for the order. You can replace a link or turn it off on the order’s screen.</p>`;
+		<p>Neither shows a tier, a problem or another sponsor, and a share only where you turn that on for the order. You can replace a link or turn it off on the order’s screen.</p>
+		<p>Someone who comes back often, or an agency with several sponsors, can sign in instead and see all of their bookings in one place. An administrator gives them an account under Sales, Accounts. <a href="/guide/docs/selling#let-a-sponsor-or-an-agency-sign-in">How accounts work</a></p>`;
 }
 
 /** Everything about one sponsor, for whoever looks after them. */

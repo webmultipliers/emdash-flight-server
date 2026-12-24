@@ -10,7 +10,7 @@ Only the latest version gets security fixes.
 
 ## What is in scope
 
-This repository's own code, in particular what answers people who aren't signed in:
+This repository's own code, in particular what answers people who aren't signed in to the admin:
 
 - the setup code (`src/setup.ts`), which must keep a new installation closed to anyone without it;
 - the public addresses (`src/flight/router.ts`): the script, `/v1/decide`, `/v1/count`, `/v1/preview`, `/v1/pick`, `/v1/image/`, `/v1/html/` and the tracked links at `/go/`;
@@ -21,6 +21,7 @@ This repository's own code, in particular what answers people who aren't signed 
 - the server's own address: the media kit (`src/flight/kit.ts`) must show only sites that are open to sponsors, and the guide (`src/flight/handbook.ts`) only what the person who is signed in may see;
 - payments (`src/flight/pay.ts`): nobody may make an order look paid, and the Stripe key must never leave the server but to Stripe;
 - the sponsor pages (`src/flight/sponsor.ts`, `src/flight/requests.ts`): a private page must show one request and its own order to someone with its link, and nothing a stranger types may run as code or go live by itself;
+- sponsors' accounts (`src/flight/signin.ts`, `src/flight/accounts.ts`, `src/flight/portal.ts`): nobody may get in without a passkey of the account or an unused link from an administrator, an account must open only what it is linked to, on every page and with every form, and none may reach the admin;
 - opening an ad's link (`src/flight/follow.ts`): only an address on the public web may be opened, on every redirect too, never this server or a local network, and nothing of the page may be shown or kept;
 - a decision, which must hold the winning creative and nothing about other candidates, tiers, weights, dates or money;
 - the tokens a count carries (`src/flight/tokens.ts`), which must be impossible to make up, change or count twice;

@@ -1,0 +1,290 @@
+/**
+ * The pages of a sponsor's account (accounts.ts), for whoever signs in to it:
+ *
+ * - /account                    every booking of its sponsors, or the way in
+ * - /account/new/<key>          makes a passkey, with a link from an administrator
+ * - /account/key                what the browser and signin.ts say to each other
+ * - /account/orders/<order>     a booking's page, as its private link shows it
+ * - /account/results/<order>    the same for its results
+ *
+ * Whether an account opens an order is asked with every request (opens() in
+ * accounts.ts), and one it doesn't open looks like one that isn't there. A page
+ * is only changed by a form of this server, which every POST here is checked for.
+ */
+
+import { type Account, accountPage, anyone, linkedTo, opens, ROLES, shownTo } from "./accounts.ts";
+import { answersFor } from "./approvals.ts";
+import { readBody } from "./body.ts";
+import { saying } from "./creative.ts";
+import { loadOrders, onlyOrder } from "./load.ts";
+import { isWaiting, needsOf } from "./needs.ts";
+import { passFor } from "./shelf.ts";
+import {
+	askToEnter,
+	askToMake,
+	cookieFor,
+	dropPasskey,
+	enter,
+	invited,
+	LATELY,
+	leave,
+	type Maker,
+	MOST_PASSKEYS,
+	make,
+	noCookie,
+	passkeysOf,
+	type Session,
+	sessionOf,
+} from "./signin.ts";
+import { esc, type Extra, isOwn, names, ownForm, page, say, showOrder, span, stageOf } from "./sponsor.ts";
+import { Problem, type Records, type SponsorRequest } from "./store.ts";
+import type { Send } from "./stripe.ts";
+import { dayIn, written as date } from "./time.ts";
+
+/** How many bookings one page lists. */
+const LISTED = 50;
+/** The longest answer of a browser it reads, in bytes. */
+const MOST_ANSWER = 20_000;
+const OVER = ["Finished", "Cancelled", "Hold ended"];
+
+export interface Portal {
+	db: D1Database;
+	now: number;
+	tooMany: () => Promise<boolean>;
+	/** What asks for a passkey (client/account.js). The router gives it. */
+	script: string;
+	send?: Send;
+	bucket?: R2Bucket;
+}
+
+const seeOther = (to: string, cookie = ""): Response =>
+	new Response(null, { status: 303, headers: { Location: to, "Cache-Control": "no-store", ...(cookie && { "Set-Cookie": cookie }) } });
+const nothing = (): Response => say(404, "There is nothing here", "Check that you have the whole address.");
+
+/** Answer an address under /account. */
+export async function portal(request: Request, path: string, about: Portal): Promise<Response> {
+	const { db, now, tooMany } = about;
+	try {
+		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
+		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		if (!(await anyone(db))) return nothing();
+		if (path === "/key") return await talkKeys(request, db, now);
+		const link = /^\/new\/([a-f0-9]{64})$/.exec(path)?.[1];
+		if (link) return await making(request, link, about);
+		const [, kind, id] = /^\/(orders|results)\/(\d{1,15})$/.exec(path) ?? [];
+		if (path !== "" && !kind) return nothing();
+		const session = await sessionOf(request, db, now);
+		if (!session)
+			return request.method === "POST" ? say(401, "You are signed out", "Nothing was sent. Go back, reload the page and sign in.") : entrance(about.script);
+		if (!kind) return request.method === "POST" ? await settings(request, db, session, now) : await home(request, session, about);
+		return await booking(request, session, kind === "orders" ? "order" : "results", Number(id), about);
+	} catch (error) {
+		console.error("[flight]", error);
+		return say(503, "Something went wrong", "Try again in a few minutes.");
+	}
+}
+
+/** One booking, for an account that opens it. */
+async function booking(
+	request: Request,
+	session: Session,
+	kind: "order" | "results",
+	id: number,
+	{ db, now, send = fetch, bucket }: Portal,
+): Promise<Response> {
+	if (kind === "results" && request.method === "POST") return new Response(null, { status: 405, headers: { Allow: "GET" } });
+	if (!(await opens(db, session.account.id, id, kind))) return nothing();
+	return showOrder(request, db, kind, id, now, send, bucket, { pass: await passFor(db, session, id, now) });
+}
+
+/** What the script needs to know, and where it says what went wrong. */
+const asking = (what: "in" | "new" | "add", label: string, link = "", quiet = false): string =>
+	`<p data-passkey="${what}"${link && ` data-link="${link}"`} hidden><button type="button"${quiet ? ' class="quiet"' : ""}>${label}</button></p><p class="problem" role="alert" data-wrong="${what}"></p>`;
+const NO_SCRIPT =
+	"<noscript><p>Signing in needs JavaScript, because your browser asks your device for the passkey. A booking’s private link works without it.</p></noscript>";
+
+/** The way in. It stays at the address that was asked for, so that signing in leads there. */
+const entrance = (script: string): Response =>
+	page(
+		401,
+		"Sign in",
+		`<h1>Sign in</h1><p>See your bookings, ads and results in one place.</p>${asking("in", "Sign in with a passkey")}${NO_SCRIPT}
+		<p class="hint">Lost your passkey, or it isn’t found? Ask the website you sponsor for a new link. There is no other way in.</p>`,
+		undefined,
+		{ script },
+	);
+
+/** The page of a link to make a passkey with. */
+async function making(request: Request, link: string, { db, now, script }: Portal): Promise<Response> {
+	if (request.method === "POST") return new Response(null, { status: 405, headers: { Allow: "GET" } });
+	const found = await invited(db, link, now);
+	if (!found)
+		return say(
+			404,
+			"This link doesn’t work any more",
+			"It works once, and for three days. If you have a passkey already, sign in at /account. Otherwise ask for a new link.",
+		);
+	const some = await linkedTo(db, found.account.id);
+	const has = (await passkeysOf(db, found.account.id)).length > 0;
+	return page(
+		200,
+		"Make your passkey",
+		`<h1>Make your passkey</h1><p>This account is for ${esc(found.account.name)}${some.length > 0 ? `. It opens the bookings of ${esc(some.map((one) => one.name).join(", "))}` : ""}.</p>
+		<p>A passkey takes the place of a password. Your device keeps it, and asks for your face, your finger or your code when you sign in.</p>
+		${has ? '<p class="box"><strong>It replaces the ones you have.</strong> Every earlier passkey of this account stops working, and it is signed out everywhere else.</p>' : ""}
+		${asking("new", "Make a passkey", link)}${NO_SCRIPT}
+		<p class="hint">Not you? Close this page. Whoever uses this link gets into the account.</p>`,
+		undefined,
+		{ script },
+	);
+}
+
+/** What the script asks and answers. Anything that goes wrong is said in words for the person. */
+async function talkKeys(request: Request, db: D1Database, now: number): Promise<Response> {
+	const answer = (status: number, body: object, cookie = "") =>
+		Response.json(body, { status, headers: { "Cache-Control": "no-store", ...(cookie && { "Set-Cookie": cookie }) } });
+	if (request.method !== "POST") return new Response(null, { status: 405, headers: { Allow: "POST" } });
+	if (!isOwn(request) || !(request.headers.get("Content-Type") ?? "").startsWith("application/json"))
+		return answer(400, { problem: "Reload the page and try again." });
+	const read = await readBody(request, MOST_ANSWER);
+	let body: { what?: unknown; link?: unknown; answer?: unknown };
+	try {
+		body = JSON.parse(new TextDecoder().decode(read ?? new Uint8Array())) ?? {};
+	} catch {
+		return answer(400, { problem: "Reload the page and try again." });
+	}
+	const url = new URL(request.url);
+	const { what, link, answer: response } = body;
+	try {
+		if (what === "in") {
+			if (response === undefined) return answer(200, await askToEnter(db, url, now));
+			return answer(200, { done: true }, cookieFor(url, await enter(db, url, response, now)));
+		}
+		let by: Maker;
+		if (what === "new") {
+			const invite = await invited(db, link, now);
+			if (!invite) return answer(403, { problem: "This link was used already, or is too old. Ask for a new one." });
+			by = { invite };
+		} else if (what === "add") {
+			const session = await sessionOf(request, db, now);
+			if (!session) return answer(401, { problem: "You are signed out. Reload the page and sign in." });
+			if (session.at <= now - LATELY) return answer(403, { problem: "Sign out and in again first. It shows that it is you." });
+			by = { session };
+		} else return answer(400, { problem: "Reload the page and try again." });
+		if (response === undefined) return answer(200, await askToMake(db, url, by, now));
+		const key = await make(db, url, by, response, now);
+		return answer(200, { done: true }, key ? cookieFor(url, key) : "");
+	} catch (error) {
+		if (!(error instanceof Problem)) throw error;
+		return answer(403, { problem: error.message });
+	}
+}
+
+/** Signing out, and which passkeys there are. */
+async function settings(request: Request, db: D1Database, session: Session, now: number): Promise<Response> {
+	const sent = await ownForm(request);
+	const url = new URL(request.url);
+	try {
+		if (sent?.get("do") === "out") {
+			await leave(db, session, false);
+			return seeOther("/account", noCookie(url));
+		}
+		if (sent?.get("do") === "others") await leave(db, session, true);
+		else if (sent?.get("do") === "drop") await dropPasskey(db, session, sent.get("passkey") ?? "", now);
+		else return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+		return seeOther("/account#passkeys");
+	} catch (error) {
+		if (!(error instanceof Problem)) throw error;
+		return say(409, "Nothing was changed", error.message);
+	}
+}
+
+const LIST = `
+.bookings { margin: 0 0 1rem; padding: 0; list-style: none; }
+.bookings li { padding: 1rem; margin-block-end: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+.bookings li > :last-child { margin-block-end: 0; }
+.bookings h3 { margin: 0 0 0.25rem; font-size: 1.0625rem; }
+.bookings p { margin-block-end: 0.25rem; }
+.keys { padding: 0; list-style: none; }
+.keys li { display: flex; flex-wrap: wrap; gap: 0.5rem 1rem; align-items: center; justify-content: space-between; padding-block: 0.75rem; border-block-start: 1px solid var(--line); }
+.actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block: 1rem; }
+`;
+
+/** Every booking of an account, by sponsor, and how it signs in. */
+async function home(request: Request, session: Session, { db, now, script }: Portal): Promise<Response> {
+	const { account } = session;
+	const before = /^\d{1,15}$/.exec(new URL(request.url).searchParams.get("before") ?? "")?.[0] ?? "0";
+	const [linked, shown] = await Promise.all([linkedTo(db, account.id), shownTo(db, account.id, Number(before), LISTED)]);
+	const all = await loadOrders(db, shown.orders);
+	const [requests, answers] = await Promise.all([
+		db.prepare("SELECT * FROM sponsor_requests WHERE order_id IN (SELECT value FROM json_each(?))").bind(JSON.stringify(shown.orders)).all<SponsorRequest>(),
+		answersFor(
+			db,
+			all.creatives.map((one) => one.id),
+		),
+	]);
+	const listed = shown.orders.map((id) => {
+		const booked = onlyOrder(all, id);
+		const its = requests.results.filter((one) => one.order_id === id);
+		const sponsor = booked.orders[0].sponsor_id;
+		const role = linked.find((one) => one.sponsor === sponsor)?.role;
+		const { where } = names(booked);
+		const stage = stageOf(booked, where, now);
+		const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
+		const waits =
+			role === "order" &&
+			!OVER.includes(stage.is) &&
+			isWaiting(booked.orders[0], needsOf(booked.orders[0], { ...booked, requests: its }, answers, today), today);
+		return { sponsor, over: OVER.includes(stage.is), html: line(booked, where, stage.is, waits, role === "order") };
+	});
+	const list = (some: typeof listed) => `<ul class="bookings">${some.map((one) => one.html).join("")}</ul>`;
+	const parts = linked.map(({ sponsor, name, role }) => {
+		const its = listed.filter((one) => one.sponsor === sponsor);
+		const over = its.filter((one) => one.over);
+		const on = its.filter((one) => !one.over);
+		return `<section><h2>${esc(name)}</h2>${role === "results" ? `<p class="hint">${ROLES.results}</p>` : ""}${on.length > 0 ? list(on) : `<p>${before === "0" ? "Nothing is booked now." : "Nothing more is booked."}</p>`}${
+			over.length > 0 ? `<details${on.length === 0 ? " open" : ""}><summary>Over (${over.length})</summary>${list(over)}</details>` : ""
+		}</section>`;
+	});
+	// With bookings on a single website, it looks like that website's own pages.
+	const extra: Extra = { script, style: LIST };
+	return page(
+		200,
+		"Your bookings",
+		`<header><p class="hint">${esc(account.name)}</p><h1>Your bookings</h1></header>
+		${parts.length > 0 ? parts.join("") : "<p>This account isn’t linked to a sponsor at the moment. Ask the website you sponsor.</p>"}
+		${before !== "0" || shown.more ? `<p>${before !== "0" ? '<a href="/account">Latest bookings</a> ' : ""}${shown.more ? `<a href="/account?before=${shown.orders.at(-1)}">Earlier bookings</a>` : ""}</p>` : ""}
+		${await signedIn(db, session, account)}`,
+		all.sites.length === 1 ? all.sites[0] : undefined,
+		extra,
+	);
+}
+
+/** One booking in the list. It is named by its ad, because an order's own name is for the operator. */
+function line(booked: Records, where: string, stage: string, waits: boolean, whole: boolean): string {
+	const [order] = booked.orders;
+	const ad = booked.creatives.map(saying).find(Boolean) || "Your ad";
+	const sum = (name: "seen" | "clicks") => booked.flights.reduce((so, one) => so + one[name], 0).toLocaleString("en-US");
+	const counted = booked.flights.some((one) => one.served > 0)
+		? `<p class="hint">Seen ${sum("seen")} times, clicked ${sum("clicks")} times on the website</p>`
+		: "";
+	return `<li><h3><a href="${accountPage(whole ? "order" : "results", order.id)}">${esc(ad)}</a></h3><p>${esc(stage)} on ${esc(where)}${waits ? ". <strong>It waits for you.</strong>" : ""}</p>
+		<p class="hint">${esc(span(order.starts, order.ends))}</p>${counted}${whole && order.status !== "draft" ? `<p><a href="${accountPage("results", order.id)}">Results</a></p>` : ""}</li>`;
+}
+
+async function signedIn(db: D1Database, session: Session, account: Account): Promise<string> {
+	const passkeys = await passkeysOf(db, account.id);
+	const day = (seconds: number) => esc(date(new Date(seconds * 1000).toISOString().slice(0, 10)));
+	const form = (what: string, label: string, more = "") =>
+		`<form method="post" action="/account"><input type="hidden" name="do" value="${what}">${more}<button class="quiet">${label}</button></form>`;
+	return `<section id="passkeys"><h2>How you sign in</h2>
+		<p>Make a second passkey on another device, so that losing one doesn’t lock you out.</p>
+		<ul class="keys">${passkeys
+			.map(
+				(one) =>
+					`<li><span>Made ${day(one.at)}, last used ${day(one.used)}${one.id === session.passkey ? ". You are signed in with it" : ""}</span>${one.id === session.passkey ? "" : form("drop", "Remove", `<input type="hidden" name="passkey" value="${esc(one.id)}">`)}</li>`,
+			)
+			.join("")}</ul>
+		${passkeys.length < MOST_PASSKEYS ? asking("add", "Add a passkey", "", true) : ""}
+		<div class="actions">${form("out", "Sign out")}${form("others", "Sign out everywhere else")}</div></section>`;
+}

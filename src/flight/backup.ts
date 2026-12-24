@@ -5,7 +5,8 @@
  *
  * It holds sponsors' details and the keys of private links, so only
  * administrators get it (middleware.ts). It leaves out what proves that this
- * server sent an ad, and people's accounts, which are EmDash's.
+ * server sent an ad, people's accounts, which are EmDash's, and what lets a
+ * sponsor sign in: who may is in it, and they get a new link.
  */
 
 import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
@@ -60,6 +61,8 @@ export const KEPT: Record<string, string[]> = {
 	issues: ["id"],
 	newsletters: ["id"],
 	placements: ["id"],
+	account_sponsors: ["account_id", "sponsor_id"],
+	accounts: ["id"],
 	sponsors: ["id"],
 	sites: ["id"],
 	imports: ["id"],
@@ -80,6 +83,10 @@ export const LEFT_OUT = [
 	"connections",
 	"pay_accounts",
 	"followed",
+	"account_passkeys",
+	"account_invites",
+	"account_sessions",
+	"account_answers",
 ];
 
 /** The rows in one file of a backup. */

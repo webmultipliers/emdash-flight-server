@@ -1,6 +1,6 @@
 # Selling to sponsors
 
-A website can have a page where sponsors pick a package, write their ad and send it to you. They need no account, and nothing runs until you say so. It is off until you turn it on.
+A website can have a page where sponsors pick a package, write their ad and send it to you. They need no account, though you can [give them one](#let-a-sponsor-or-an-agency-sign-in), and nothing runs until you say so. It is off until you turn it on.
 
 ## Open the page
 
@@ -273,6 +273,31 @@ Each order has two private links, also one you booked yourself. Whoever has a li
 - **The results page** has only the numbers and the ad, so they can pass it on.
 
 Neither shows a problem or another sponsor, and neither shows a share unless you turn that on for the order, [as below](#did-they-get-what-they-bought). On the order's screen you can copy either link, replace it or turn it off.
+
+## Let a sponsor or an agency sign in
+
+The two private links are enough for most sponsors. Someone who comes back often, or an agency that looks after several sponsors, can have an **account** instead: one sign-in that shows every booking, ad and result of the sponsors you link to it. You decide who gets one. Nobody can make an account by themselves, and it never opens the admin.
+
+1. Under **Sales**, **Accounts**, press **Add an account**. Give it a name, choose the first sponsor and what they can do for them:
+   - **Everything on the booking’s page**: approve ads, pay, ask for changes and all else that the booking page has.
+   - **Results only**: the numbers and the ad.
+2. Link more sponsors on the account's screen, each with its own choice.
+3. Press **Make a link** and send it to them. It works once and for three days, and is shown to you only now. With it, they make a **passkey**: their device keeps it and asks for their face, their finger or their code. There is no password.
+4. Later they sign in at `/account` on your server's address. You get an email when a link is used.
+
+**Send a link only to an address or a number you know is theirs.** Whoever opens it gets into the account.
+
+**When you get that email and it wasn't them**, turn the account off.
+
+**A draft you still work on** isn't in the account until its sponsor has something to do: it came from their request, runs once it is paid, or has an insertion order to accept. Someone who only sees results never sees a draft.
+
+**When someone loses their passkey**, make a new link on the account's screen. Be sure that it is them who asks: call them, or write to an address you already had. Once the link is used, their earlier passkeys stop working and they are signed out everywhere else. If the device was stolen, turn the account off and on first: that ends its passkeys at once. There is no other way back in, by email or otherwise. They can prevent it by adding a second passkey on another device.
+
+**When your server moves to another address**, passkeys made at the old one don't work there. Each account's screen says so. Make everyone a new link.
+
+**To take access away**, unlink one sponsor, or turn the account off. Both work from their next click. Turning it off also ends its passkeys for good, so do that at once when you think someone else got in. To let its owner back in, turn it on and make a new link. Private links, such as those for results and invoices or of a request they sent, are separate and go on working: replace those on the order.
+
+An account nobody signed in to for a year is deleted. The sponsors and their orders stay.
 
 ## Did they get what they bought?
 

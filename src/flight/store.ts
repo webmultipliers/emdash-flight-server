@@ -1506,6 +1506,9 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 		...(table === "sponsors"
 			? [db.prepare("DELETE FROM sponsor_pictures WHERE sponsor_id = ?1 AND NOT EXISTS (SELECT 1 FROM sponsors WHERE id = ?1)").bind(id)]
 			: []),
+		...(table === "sponsors"
+			? [db.prepare("DELETE FROM account_sponsors WHERE sponsor_id = ?1 AND NOT EXISTS (SELECT 1 FROM sponsors WHERE id = ?1)").bind(id)]
+			: []),
 		...(table === "orders" || table === "creatives"
 			? ["ad_answers", "ad_notes"].map((its) =>
 					db.prepare(`DELETE FROM ${its} WHERE ${ONE[table]}_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id),
@@ -1572,6 +1575,16 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 				WHERE id IN (SELECT value FROM json_each(?))`,
 			)
 			.bind(ids),
+		// Whoever signed in for them no longer does. An account that was for nobody else goes, and signin.ts lets nobody in without one.
+		db
+			.prepare(
+				"DELETE FROM accounts WHERE id IN (SELECT account_id FROM account_sponsors WHERE sponsor_id = ?1) AND id NOT IN (SELECT account_id FROM account_sponsors WHERE sponsor_id <> ?1)",
+			)
+			.bind(id),
+		db.prepare("DELETE FROM account_sponsors WHERE sponsor_id = ?").bind(id),
+		...["account_passkeys", "account_sessions", "account_invites"].map((name) =>
+			db.prepare(`DELETE FROM ${name} WHERE account_id NOT IN (SELECT id FROM accounts)`),
+		),
 		// A picture can show a person. Those in ads stay with the ads.
 		db.prepare("DELETE FROM sponsor_pictures WHERE sponsor_id = ?").bind(id),
 		// Of a change they asked for, what it was and what it cost stays with the order.

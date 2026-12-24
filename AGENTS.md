@@ -231,7 +231,7 @@ By subject. Read the ones for what you change.
 ### The admin's screens
 
 - A page's place in the menu is its folder in `PAGES`; EmDash takes one level of folders. EmDash has no setting to list a plugin first, so `scripts/menu.mjs` changes its built code. An update of EmDash can undo that: `tests/menu.test.ts` fails first, and a server still builds, with EmDash's own order. `pnpm dev` always shows that order.
-- Flight's screens are React pages (`adminEntry` in `astro.config.mjs`), made of Kumo, the parts EmDash's admin is made of. The server still answers with Block Kit blocks and decides everything: what is shown, sorted and allowed. Kumo's version in `package.json` has to be the one EmDash's admin asks for, or the browser loads two: `tests/look.test.ts` checks it. A state with a new word needs its color in `toneOf()` (`src/admin/table.ts`). Check a screen on a phone's width and in the dark too.
+- Flight's screens are React pages (`adminEntry` in `astro.config.mjs`), made of Kumo, the parts EmDash's admin is made of. The server still answers with Block Kit blocks and decides everything: what is shown, sorted and allowed. Kumo's version in `package.json` has to be the one EmDash's admin asks for, or the browser loads two: `tests/look.test.ts` checks it. A state with a new word needs its color in `toneOf()` (`src/admin/table.ts`). Check a screen on a phone's width and in the dark too. The `flight-screens` skill says how, and what a good screen is.
 - Every list is `table()` (`screens/shared.ts`), so all of them work the same way. Its first column is `opens()`, the record's name as its button, which stays in sight as the rest scrolls sideways. A column says one fact. About six show, and the others are `extra()`: whoever wants one ticks it under Columns, which their browser remembers by the list's name and the column's key. A row's `by` holds what a column is sorted by where its words won't do, such as dates and money.
 - A list that can be long is searched, sorted and paged by the database, in `LISTS` (`load.ts`): a sort there needs a column that can be read without reading everything, which `tests/scale.test.ts` times. The views of the flights list are what `standing()` says (`viewsOf()` in `store.ts`), never a rule of their own.
 - The calendar works out nothing: its numbers are `shares()` and `filled()`. What it shows is said in words first, because on a phone the days scroll sideways. Color only repeats those words: green is what is free, a hold has stripes and its word, and a sponsor's color is `TONES`. It starts today, and what is over is in the reports.
@@ -317,6 +317,7 @@ By subject. Read the ones for what you change.
 
 Agent skills are in `.agents/skills/`. Load them when working on specific tasks:
 
+- **flight-screens** -- How a screen of the admin, a page for sponsors or anything a reader sees should look and read, which part to build it from, and how to check it with pictures. Load it before changing any of them.
 - **creating-plugins** -- EmDash plugins: hooks, routes, MCP tools and the admin's Block Kit. Flight's screens and tools are one. Start here.
 - **emdash-cli** -- CLI commands for content management, seeding, type generation, and visual editing flow.
 

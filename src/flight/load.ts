@@ -5,7 +5,7 @@
  */
 
 import { ADS_OF, adsOf, HOLDS, readMore } from "./ads.ts";
-import { CREDITED, FOLLOWED } from "./orders.ts";
+import { CREDITED, FOLLOWED, INVOICED } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { listOf, within } from "./scope.ts";
@@ -133,6 +133,7 @@ const counted = (
 export const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) AS received,
 	(SELECT COALESCE(-SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount < 0) AS refunded,
 	${CREDITED("o.id")} AS credited,
+	${INVOICED("o.id")} AS invoiced,
 	${FOLLOWED} AS followed FROM orders o ${which}`;
 
 /** How each kind is read, given which ones. Its own table is f for a flight, and o for an order. */

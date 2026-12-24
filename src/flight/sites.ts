@@ -35,6 +35,15 @@ export interface Site {
 	chase: string;
 	/** After how many days the administrators are told that it is late, or 0. */
 	chase_tell: number;
+	/** Whom its invoices are from, with an address and any tax number, or empty (invoices.ts). */
+	business: string;
+	/** How to pay one, or empty. */
+	pay_to: string;
+	/** What its tax is called there, or empty. */
+	tax_label: string;
+	/** What its invoices' numbers start with, or empty for its key. And the least the next number can be. */
+	invoice_prefix: string;
+	invoice_first: number;
 	/** The most of one kind, such as seen, that a flight counts in one placement in a day. */
 	ceiling: number;
 }
@@ -51,6 +60,9 @@ export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "
 
 /** The least, the usual and the most a site's daily limit can be. The usual is far above most sites' days, so it only stops a flood. */
 export const CEILING = { least: 1000, usual: 20000, most: 10_000_000 };
+
+/** The longest each part of an invoice can be, in characters. */
+export const PAPER = { business: 500, pay_to: 500, tax_label: 40, invoice_prefix: 20, billing: 500, note: 500 };
 
 /** A color as a site keeps it. */
 export const COLOR = /^#[0-9a-f]{6}$/;

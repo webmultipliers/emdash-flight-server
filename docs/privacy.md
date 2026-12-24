@@ -39,8 +39,11 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 | The start of the IP address that sent a request or joined the waiting list, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
 | Payments: amount, day and a reference. For one through Stripe, Stripe's number for it and whether it was disputed | You, or your Stripe account | You remove the payment. One through Stripe stays as long as the order |
 | Credit: how much, when, and why in words the sponsor reads | You | As long as the sponsor. Write nothing personal in the reason |
+| Their business and address for invoices | You | You press **Remove personal details** |
+| Invoices and credit notes: the number, both businesses, what was billed and your note | You | As long as the order. **Remove personal details** leaves only the sponsor's name of who it was for, and clears the notes. If your law asks you to keep invoices as they were sent, save them first |
+| The name of someone who gets a share of what you earn, and how much | You | You press **Remove a name** under Reports, Shares. The amounts stay under a number |
 
-A tool you connect under **Connections** can get orders, payments, credit and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
+A tool you connect under **Connections** can get orders, payments, credit, invoices and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
 
 If you connect [Claude](claude.md) or another app to run the server with you, it can read what you can, sponsors' contact details and your notes included. What it does with them is under its own policy.
 
@@ -60,7 +63,7 @@ The change log says who changed what, by name, for as long as the server exists.
 
 ## When someone asks to be removed
 
-1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, your notes, the email address and messages in their requests, their place on the waiting list, a prospect of the same name or email address, the proposals from their orders or with their name on them, their notes on ads, their names on insertion orders and the emails to them, and stops their results by email. Their ads, orders and totals stay.
+1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, their address for invoices and on them, your notes, the email address and messages in their requests, their place on the waiting list, a prospect of the same name or email address, the proposals from their orders or with their name on them, their notes on ads, their names on insertion orders and the emails to them, and stops their results by email. Their ads, orders and totals stay.
 2. If they never became a sponsor, delete them under **Prospects** if they are there. Then open their request under **Requests** and delete it. If they are on the waiting list on that screen, remove them there. If you made a proposal for them, **Deals** lists it: open what it was made from, and press **Delete it**.
 3. If you turned on contact details for a connection, remove them in that tool too.
 4. If the sponsor's name is a person's name, change the name too.

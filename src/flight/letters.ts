@@ -16,6 +16,7 @@ import { type Answer, saidOf } from "./approvals.ts";
 import { holds } from "./ads.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { creativeProblems, isWorded } from "./creative.ts";
+import { type Invoice, invoiceAddress } from "./invoices.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
 import { canRenew, lapsed, owing, type Part, priceIn, renewed, renewsUntil, schedule, shared } from "./orders.ts";
 import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
@@ -62,7 +63,11 @@ interface Wanted {
 	/** What it is about, when an order has several. */
 	creative?: number;
 	part?: Part;
+	invoice?: Billed;
 }
+
+/** An invoice or a credit note, as its email needs it. */
+type Billed = Pick<Invoice, "id" | "order_id" | "site_id" | "kind" | "code" | "key" | "amount" | "currency" | "due" | "at">;
 
 /** A short mark of what an ad says, so each wording is asked about once. */
 const markOf = (ad: string): string => {
@@ -92,8 +97,12 @@ const stepsOf = (site: Site): number[] => (site.chase === "" ? [1] : site.chase.
  *
  * @param onTheWay The orders someone may just have paid, so that nobody is asked for money they sent.
  */
-export function wanted(all: Records, answers: Answer[], now: number, onTheWay = new Set<number>()): Wanted[] {
+export function wanted(all: Records, answers: Answer[], now: number, onTheWay = new Set<number>(), invoices: Billed[] = []): Wanted[] {
 	const list: Wanted[] = [];
+	for (const invoice of invoices) {
+		const [site, order] = [all.sites.find((one) => one.id === invoice.site_id), all.orders.find((one) => one.id === invoice.order_id)];
+		if (site?.letters && order) list.push({ key: `invoice:${invoice.id}`, kind: "invoice", site, order, invoice, fresh: invoice.at > now - NEWS });
+	}
 	for (const request of all.requests) {
 		const site = all.sites.find((one) => one.id === request.site_id);
 		if (!site?.letters || request.status === "new" || request.email === "") continue;
@@ -220,6 +229,16 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 			kind === "late" ? "If you have paid it already, reply and say so." : "",
 		]);
 	}
+	if (one.invoice) {
+		const { kind: what, code, key, amount, currency, due } = one.invoice;
+		const said = priceIn(amount, currency);
+		return letter(what === "invoice" ? `Invoice ${code} from ${name}` : `Credit note ${code} from ${name}`, [
+			what === "invoice"
+				? `Here is invoice ${code}, for your ad on ${name} (${dates}). It comes to ${said}${due ? `, and is due on ${written(due)}` : ""}.`
+				: `Here is credit note ${code}. It takes ${said} off an invoice for your ad on ${name} (${dates}).`,
+			`Read it, print it or save it as a PDF. You can pass this link on:\n${invoiceAddress(server, key ?? "")}`,
+		]);
+	}
 	if (kind === "live")
 		return letter(`Your ad on ${name} is live`, [
 			`Your ad is showing on ${name}: ${dates}.`,
@@ -326,7 +345,14 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 		.bind(now - KEEP)
 		.run();
 	if (!on || !server) return;
-	const all = await load(db, { now, current: true, owed: true });
+	const { results: invoices } = await db
+		.prepare(
+			`SELECT id, order_id, site_id, kind, code, key, amount, currency, due, at FROM invoices WHERE key IS NOT NULL
+			AND (id > (SELECT COALESCE(MAX(id), 0) - 200 FROM invoices) AND at > ? OR id IN (SELECT CAST(substr(key, 9) AS INTEGER) FROM letters WHERE status IN ('draft', 'waiting') AND kind = 'invoice'))`,
+		)
+		.bind(now - NEWS)
+		.all<Billed>();
+	const all = await load(db, { now, current: true, owed: true, ids: { orders: invoices.map((one) => one.order_id) } });
 	const [answers, begun, brought] = await db.batch([
 		db
 			.prepare("SELECT * FROM ad_answers WHERE creative_id IN (SELECT value FROM json_each(?)) ORDER BY id DESC")
@@ -338,7 +364,7 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 	const imported = new Set((brought.results as { id: number }[]).map((one) => one.id));
 	// An ad from another ad server has run already, and an order that was over there is nothing new to its sponsor.
 	const old = ({ kind, order }: Wanted) => order !== undefined && imported.has(order.id) && (kind === "approve" || order.status === "completed");
-	const list = wanted(all, answers.results as Answer[], now, await onTheWay(db, now));
+	const list = wanted(all, answers.results as Answer[], now, await onTheWay(db, now), invoices);
 	// Every one ever written has a row, so only those that matter now are read.
 	const { results: before } = await db
 		.prepare(

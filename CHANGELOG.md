@@ -2,6 +2,18 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.54.0
+
+- **Invoices.** Under **Invoices** on an order, write one for its price or its next part. It gets the next number, never changes, and has a page the sponsor can open and print. A credit note corrects it. Write your business and how to pay you on your site's form first, and a sponsor's address on theirs. You type the tax in the price yourself: nothing here works it out.
+- **Shares for other people.** Give a writer or whoever sold a package a percent of what a placement or package earns. **Reports**, **Shares** says what each is due of every month, and what stays with you. A closed month never changes. You pay them yourself, and only administrators see it.
+- **Files for QuickBooks Online and Xero.** Name your accounts once, under **Reports**, **Earned by month**, and each month that is over has a journal to import, and its invoices if you like. They follow the columns each program asks for, but haven't been tried with a real account yet, so import one small month first.
+- All three are in the new guide [Invoices, shares and your books](docs/accounting.md).
+- A site that emails its sponsors also sends them each invoice you write. As with every email there, you can read it first.
+- Connected tools can read one more file, `invoices`, and orders have one more column, `invoiced`.
+- **Fixed:** A correction under **Earned by month** could say "#1 Order #1" for its order.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can write invoices and credit notes.
+- **Going back:** An older version shows no invoices, shares or accounting files, and doesn't take addresses out of invoices when you remove a sponsor's personal details. A month that closes while you run one has no shares.
+
 ## 0.53.0
 
 - **Credit for a sponsor.** When a booking got fewer views than it was sold, you can owe its sponsor a part of the price, to use on another booking. The order's screen suggests the amount, from the days it fell short. Every part that is given, used, put back or ended has a line that says why, and the sponsor sees their balance on their private page. Credit is never money, so no report counts it as cash.

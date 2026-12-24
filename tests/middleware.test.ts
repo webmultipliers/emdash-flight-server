@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { saveBooks } from "../src/flight/books.ts";
 import { ADMINISTRATOR } from "../src/flight/alerts.ts";
 import { add, setUp } from "./helpers.ts";
 import { env } from "./platform.ts";
@@ -137,4 +138,16 @@ test("a file from another ad server is taken from an administrator, on this serv
 		next: "/_emdash/admin/plugins/flight/backup",
 	});
 	assert.equal(await waits(), 1);
+});
+
+test("the files for an accounting program are for administrators", async () => {
+	const { db } = await setUp();
+	Object.assign(env, { FLIGHT_DB: db });
+	const file = "/_emdash/admin/flight-books.csv?file=journal&month=2026-01&currency=USD";
+	assert.equal((await visit(file, person(ADMINISTRATOR - 1))).status, 403);
+	assert.equal((await visit(file, person(ADMINISTRATOR))).status, 404);
+	await saveBooks(db, { program: "xero", received: "1", balances: "2", income: "3", credits: "4", tax: "x" });
+	const sent = await visit(file, person(ADMINISTRATOR));
+	assert.equal(sent.headers.get("Content-Disposition"), 'attachment; filename="xero-journal-2026-01-usd.csv"');
+	assert.equal(sent.headers.get("Cache-Control"), "no-store");
 });

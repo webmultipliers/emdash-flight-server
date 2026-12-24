@@ -35,6 +35,7 @@ The menu has four folders, and Overview and Reports on their own.
   - It keeps its payments and says what is owed. Sponsors pay through [Stripe](payments.md) or a payment link of your own.
   - It can be [paid in parts](payments.md#paid-in-parts), such as a deposit and the rest later.
   - It can use [credit](payments.md#credit-for-a-sponsor) you gave its sponsor for a booking that fell short.
+  - It can have [invoices](accounting.md#invoices).
   - It is renewed in one step.
   - It can have the whole page, so that no other sponsor shows beside it.
   - It has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
@@ -51,7 +52,7 @@ The menu has four folders, and Overview and Reports on their own.
 
 ### Reports
 
-Each placement from request to click, whether each booking [got what it was sold](selling.md#did-they-get-what-they-bought), what orders are worth, and a file for each sponsor.
+Each placement from request to click, whether each booking [got what it was sold](selling.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
 
 ### Server
 

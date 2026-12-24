@@ -98,6 +98,8 @@ Under **Reports**, **Earned by month** shows twelve months, up to the last day y
 - An order that was cancelled earned the days before that. If you agreed on less, change its price, and the rest comes back as a correction.
 - An order that never ends, or has no price, isn't in it. Trades and free ads are under **Money**. An order from an [import](importing.md) counts from the month you imported it.
 
+[Shares for other people](accounting.md#shares-for-other-people) and the [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are made of these numbers.
+
 The months before you updated to 0.53.0 were closed that day, as the orders were then. A payment you record later for an earlier day changes the money of that month, not what was earned.
 
 ## When something is wrong
@@ -107,4 +109,4 @@ The months before you updated to 0.53.0 were closed that day, as the orders were
 
 ## What it doesn't do
 
-It sends no invoices, works out no tax, and keeps no cards to charge again. Each renewal is paid like a first order.
+It works out no tax, and keeps no cards to charge again. For invoices, see [accounting.md](accounting.md). Each renewal is paid like a first order.

@@ -692,6 +692,37 @@ export const MIGRATIONS: string[][] = [
 	],
 	// On which days after a payment was due its sponsor is emailed again, and after how many the operator is told (letters.ts).
 	["ALTER TABLE sites ADD COLUMN chase TEXT NOT NULL DEFAULT ''", "ALTER TABLE sites ADD COLUMN chase_tell INTEGER NOT NULL DEFAULT 0"],
+	// Invoices and credit notes (invoices.ts). One is never changed or deleted, so a site's numbers have no gaps.
+	[
+		`CREATE TABLE invoices (id INTEGER PRIMARY KEY AUTOINCREMENT, site_id INTEGER NOT NULL, order_id INTEGER NOT NULL, sponsor_id INTEGER NOT NULL, kind TEXT NOT NULL, of_id INTEGER NOT NULL DEFAULT 0,
+			number INTEGER NOT NULL, code TEXT NOT NULL UNIQUE, key TEXT UNIQUE, amount INTEGER NOT NULL, tax INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL, day TEXT NOT NULL, due TEXT NOT NULL DEFAULT '',
+			words TEXT NOT NULL, at INTEGER NOT NULL, UNIQUE (site_id, number))`,
+		"CREATE INDEX invoices_order ON invoices (order_id)",
+		"CREATE INDEX invoices_sponsor ON invoices (sponsor_id)",
+		"CREATE INDEX invoices_day ON invoices (day)",
+		"ALTER TABLE sites ADD COLUMN business TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sites ADD COLUMN pay_to TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sites ADD COLUMN tax_label TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sites ADD COLUMN invoice_prefix TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sites ADD COLUMN invoice_first INTEGER NOT NULL DEFAULT 1",
+		"ALTER TABLE sponsors ADD COLUMN billing TEXT NOT NULL DEFAULT ''",
+	],
+	// Who gets a part of what orders earned, and what each was due once a month was closed (shares.ts). A line of these is never changed.
+	[
+		"CREATE TABLE payees (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, at INTEGER NOT NULL)",
+		`CREATE TABLE shares (id INTEGER PRIMARY KEY AUTOINCREMENT, payee_id INTEGER NOT NULL, record TEXT NOT NULL, record_id INTEGER NOT NULL, part INTEGER NOT NULL, starts TEXT NOT NULL,
+			at INTEGER NOT NULL, actor TEXT NOT NULL)`,
+		"CREATE INDEX shares_record ON shares (record_id, record)",
+		`CREATE TABLE dues (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, payee_id INTEGER NOT NULL, month TEXT NOT NULL, of_month TEXT NOT NULL,
+			amount INTEGER NOT NULL, currency TEXT NOT NULL)`,
+		"CREATE INDEX dues_month ON dues (month)",
+		"CREATE INDEX dues_order ON dues (order_id)",
+		// The package something was asked for from, or 0, because a package can have shares of its own.
+		"ALTER TABLE sponsor_requests ADD COLUMN package_id INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN package_id INTEGER NOT NULL DEFAULT 0",
+	],
+	// What the operator's accounting program calls its accounts (books.ts), as JSON. There is one row at most.
+	["CREATE TABLE books (id INTEGER PRIMARY KEY, names TEXT NOT NULL)"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

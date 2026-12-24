@@ -24,6 +24,7 @@ import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
 import { sendLetter, skipLetter } from "./letters.ts";
 import { earned, MONTHS } from "./earned.ts";
+import { billable, billedSoFar, invoiceAddress, invoicesOf, writeInvoice, writeNote } from "./invoices.ts";
 import { LETTERS, MOST_STEPS, REPORTS, SENDING } from "./sending.ts";
 import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
@@ -106,6 +107,11 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		chase: `the days after a payment was due on which its sponsor is emailed again, up to ${MOST_STEPS}, such as 1,7,14, until it is paid; empty is once, on the next day. It needs letters`,
 		chase_tell: "after how many days the administrators are emailed that a payment is late; 0 is never. It needs no letters",
 		terms: "what a sponsor accepts with a request; each request keeps the words it was sent with",
+		business: "whom its invoices are from: the operator's business, its address and any tax number, each on a line",
+		pay_to: "how to pay an invoice, printed on it",
+		tax_label: "the name of the tax on its invoices, such as VAT 20%",
+		invoice_prefix: "what its invoice numbers start with; empty is its key",
+		invoice_first: "the least the next invoice number can be",
 		ceiling: `the most of one kind an ad counts in one placement in a day, to stop a flood: ${CEILING.usual} unless changed`,
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
@@ -177,6 +183,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		name: "",
 		website: "",
 		contact: "who to write to, one on a line: an email address, then who it is; the first is the main one",
+		billing: "whom their invoices are to: the business, its address and any tax number, each on a line; empty is the name",
 		notes: "for the operator only",
 		categories: "what they sell, with commas between, such as web hosting, email; two sponsors with one in common never show on a page together",
 		listed: "true or false: whether a site's public page that names its sponsors may name them",
@@ -319,6 +326,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 				paid: price(owed.paid),
 				owed: price(owed.owed),
 				next: owed.now > 0 ? { amount: price(owed.now), due: owed.due || undefined, late: owed.late } : undefined,
+				invoiced: order.invoiced !== 0 ? price(order.invoiced) : undefined,
 				credit_used: order.credited > 0 ? price(order.credited) : undefined,
 			},
 			effective_rates: come
@@ -833,6 +841,50 @@ export const TOOLS: Record<string, Tool> = {
 				})),
 				fell_short_by: order && short ? `${fromUnits(short, order.currency)} ${order.currency}` : undefined,
 				order: order && told("orders", order.id, all, now),
+			};
+		},
+	}),
+	invoice: tool({
+		description:
+			"Invoices and credit notes of an order: numbered documents with a private link, to send to a sponsor. look lists them, and says what can be billed next. write makes an invoice for the next part, or for all that is left. correct takes something back from one with a credit note. None can be changed or deleted, and each takes the next number of its site, so ask the operator before anything but look. The price holds any tax: never work out a tax yourself. They change nothing about what an order owes.",
+		input: z.object({
+			do: z.enum(["look", "write", "correct"]),
+			order_id: id,
+			what: z.enum(["part", "rest"]).default("part").describe("For write: the next part of an order paid in parts, or all that wasn't billed yet"),
+			due: day.optional().describe("For write. Without it, the day that was agreed"),
+			invoice_id: id.optional().describe("For correct: which one, from look"),
+			amount: z.string().default("").describe("For correct: what to take back, such as 50.00, with its tax"),
+			tax: z.string().default("").describe("The tax in the amount, such as 20.00, as the operator says it. Empty is none"),
+			tax_label: z.string().default("").describe("For write: the name of that tax, such as VAT 20%. Empty is the site's own"),
+			note: z.string().default("").describe("For write, words on it. For correct, what it corrects. The sponsor reads this"),
+		}),
+		destructive: true,
+		async run({ db, actor, now, server }, { do: what, order_id: which, invoice_id: one, what: part, ...values }) {
+			if (what === "write") await writeInvoice(db, which, { ...values, what: part, due: values.due ?? "" }, actor, now);
+			if (what === "correct") {
+				if (!one) throw new Problem("Give the invoice to correct.");
+				await writeNote(db, which, one, values, actor, now);
+			}
+			const all = await load(db, { now, whole: { orders: [which] } });
+			const order = all.orders.find((each) => each.id === which);
+			if (!order) throw new Problem(`There is no order ${which}.`);
+			const docs = await invoicesOf(db, which);
+			const said = (units: number, currency: string) => `${fromUnits(units, currency)} ${currency}`;
+			const left = billable(order, billedSoFar(docs));
+			return {
+				note: UNTRUSTED,
+				documents: docs.map((each) => ({
+					...{ id: each.id, number: each.code, kind: each.kind === "invoice" ? "invoice" : "credit note", corrects: each.of_id || undefined },
+					...{
+						day: each.day,
+						due: each.due || undefined,
+						amount: said(each.amount, each.currency),
+						tax: each.tax > 0 ? said(each.tax, each.currency) : undefined,
+					},
+					link: each.key ? invoiceAddress(server, each.key) : undefined,
+				})),
+				next_part: left?.part ? { amount: said(left.part.amount, order.currency), due: left.part.due } : undefined,
+				not_billed_yet: left ? said(left.rest.amount, order.currency) : undefined,
 			};
 		},
 	}),

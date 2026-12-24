@@ -18,6 +18,7 @@ import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { balances, type Credit, creditsOf, sayBalance, usable } from "./credits.ts";
 import { frameAddress, hasCode, SANDBOX } from "./html.ts";
 import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
+import { invoicesOf } from "./invoices.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
 import { issuesFrom, openIssues, sayIssues, type Taker } from "./newsletters.ts";
@@ -1020,6 +1021,18 @@ function creditBox(order: Order, lines: Credit[], name: string, today: string): 
 	}</div>`;
 }
 
+/** The invoices and credit notes of a booking, those whose link is on. */
+async function invoiceBox(db: D1Database, order: Order): Promise<string> {
+	const docs = (await invoicesOf(db, order.id)).filter((one) => one.key !== null);
+	if (docs.length === 0) return "";
+	return `<div class="box" id="invoices"><h2>Invoices</h2><ul>${docs
+		.map(
+			(one) =>
+				`<li><a href="/invoice/${one.key}">${one.kind === "invoice" ? "Invoice" : "Credit note"} ${esc(one.code)}</a>, ${esc(date(one.day))}: ${esc(priceIn(one.amount, one.currency))}</li>`,
+		)
+		.join("")}</ul></div>`;
+}
+
 async function payingOf(db: D1Database, order: Order, unsure: boolean): Promise<Paying> {
 	const [stripe, attempts] = order.kind === "paid" ? await Promise.all([payAccount(db), attemptsOf(db, order.id)]) : [null, []];
 	return { stripe, sent: attempts.some((one) => one.status === "sent"), unsure };
@@ -1245,6 +1258,7 @@ async function standingPage(
 		${papers ? agreementBox(papers, booked, name, today, pathname) : ""}
 		${order && booked ? payingBox(order, name, today, pathname, await payingOf(db, order, unsure)) : ""}
 		${order && booked && order.kind !== "house" ? creditBox(order, await creditsOf(db, order.sponsor_id), name, today) : ""}
+		${order ? await invoiceBox(db, order) : ""}
 		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		<h2>Booking</h2>

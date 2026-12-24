@@ -4,7 +4,7 @@ import { ADS_OF, adsOf, HOLDS, holds, MOST_ADS, MOST_TURNS, readMore, writeMore 
 import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
 import { type Ad, CODE, DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isSized, isWebAddress, SIZE, slotSize } from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
-import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
+import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, SENDING } from "./sending.ts";
 import { ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
@@ -802,6 +802,11 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const [letters, reply] = [text(values, "letters"), text(values, "reply_to")];
 		if (!Object.hasOwn(SENDING, letters)) throw new Problem("Choose whether this site’s sponsors are emailed.");
 		if (reply !== "" && !EMAIL.test(reply)) throw new Problem("The address for replies isn’t an email address, such as name@example.com.");
+		const steps = text(values, "chase")
+			.split(/[\s,]+/)
+			.filter(Boolean);
+		if (steps.length > MOST_STEPS || steps.some((one) => !/^\d{1,3}$/.test(one) || Number(one) < 1 || Number(one) > LATEST_STEP))
+			throw new Problem(`Write the days after a payment was due as up to ${MOST_STEPS} numbers from 1 to ${LATEST_STEP}, such as 1, 7, 14.`);
 		if (terms.length > MOST_TERMS) throw new Problem(`The terms are over ${MOST_TERMS.toLocaleString("en-US")} characters.`);
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
@@ -824,6 +829,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			color,
 			letters,
 			reply_to: reply,
+			chase: [...new Set(steps.map(Number))].sort((a, b) => a - b).join(","),
+			chase_tell: whole({ chase_tell: 0, ...values }, "chase_tell", 0, LATEST_STEP, "The days until you are told"),
 			ceiling: values.ceiling === undefined || values.ceiling === "" ? CEILING.usual : whole(values, "ceiling", CEILING.least, CEILING.most, "The daily limit"),
 		};
 	},
@@ -1212,6 +1219,8 @@ const LABELS: Record<string, string> = {
 	trade_value: "worth of what was received",
 	letters: "emails to sponsors",
 	reply_to: "address for replies",
+	chase: "days a late payment is followed up on",
+	chase_tell: "days until you are told of a late payment",
 	reports: "results by email",
 	newsletter_id: "newsletter",
 	issues: "issues it has a spot in",

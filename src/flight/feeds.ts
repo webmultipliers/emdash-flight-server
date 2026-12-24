@@ -8,10 +8,12 @@
  */
 
 import type { Credit } from "./credits.ts";
+import { earnedLines, openMonth } from "./earned.ts";
 import { billed } from "./load.ts";
 import { fromUnits, KINDS, owing, STATUSES } from "./orders.ts";
 import { cell, MOST_ROWS, report } from "./report.ts";
 import { ready } from "./schema.ts";
+import { FOR_SITE } from "./scope.ts";
 import { contactsOf, type Order, type SponsorRequest } from "./store.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
 
@@ -22,6 +24,7 @@ export const FILES: Record<string, string> = {
 	orders: "Orders, with what was paid and is owed",
 	payments: "Payments recorded",
 	credits: "Credit given to sponsors, used and ended",
+	earned: "What each order earned, month by month",
 	requests: "Requests from sponsors",
 };
 
@@ -37,17 +40,11 @@ const contact = (text: string): string =>
 
 type OrderRow = Order & { sponsor: string; website: string; contact: string; site: string | null; time_zone: string | null };
 
-/** In SQL: the site an order is on, by its first flight, or its first mention. */
-const SITE = (column: string) => `(SELECT ${column} FROM sites WHERE id = COALESCE(
-	(SELECT p.site_id FROM flights f JOIN placements p ON p.id = f.placement_id WHERE f.order_id = o.id ORDER BY f.id LIMIT 1),
-	(SELECT COALESCE(n.site_id, m.site_id) FROM mentions m LEFT JOIN issues i ON i.id = m.issue_id LEFT JOIN newsletters n ON n.id = i.newsletter_id WHERE m.order_id = o.id ORDER BY m.id LIMIT 1)
-))`;
-
 /** Orders as they are told, the oldest first. `which` is the end of a statement about orders, as o. */
 async function orders(db: D1Database, which: string, values: (string | number)[], people: boolean, now: number): Promise<Told[]> {
 	const { results } = await db
 		.prepare(
-			`SELECT o.*, s.name AS sponsor, s.website, s.contact, ${SITE("name")} AS site, ${SITE("time_zone")} AS time_zone
+			`SELECT o.*, s.name AS sponsor, s.website, s.contact, ${FOR_SITE("name")} AS site, ${FOR_SITE("time_zone")} AS time_zone
 			FROM (${billed("")}) o JOIN sponsors s ON s.id = o.sponsor_id ${which}`,
 		)
 		.bind(...values)
@@ -195,6 +192,26 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 				until: one.ends,
 			}));
 		}
+		case "earned": {
+			const lines = await earnedLines(db, from.slice(0, 7), to.slice(0, 7), now, undefined, limit);
+			const { results } = await db
+				.prepare("SELECT o.id, o.name, s.name AS sponsor FROM orders o JOIN sponsors s ON s.id = o.sponsor_id WHERE o.id IN (SELECT value FROM json_each(?))")
+				.bind(JSON.stringify([...new Set(lines.map((one) => one.order_id))]))
+				.all<{ id: number; name: string; sponsor: string }>();
+			const known = new Map(results.map((one) => [one.id, one]));
+			const open = openMonth(now);
+			return lines.map((one) => ({
+				month: one.month,
+				order_id: one.order_id,
+				order: known.get(one.order_id)?.name ?? "",
+				sponsor: known.get(one.order_id)?.sponsor ?? "",
+				amount: amount(one.amount, one.currency),
+				currency: one.currency,
+				of_month: one.of,
+				why: one.why,
+				closed: one.month < open ? "yes" : "no",
+			}));
+		}
 		default: {
 			const all = await report(db, { sponsor: 0, from, to });
 			if (file === "links")
@@ -224,6 +241,7 @@ const COLUMNS: Record<string, string[]> = {
 		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited", "next_due", "next_owed"],
 	],
 	credits: ["id", "day", "what", "credit_id", "sponsor_id", "sponsor", "order_id", "amount", "currency", "why", "until"],
+	earned: ["month", "order_id", "order", "sponsor", "amount", "currency", "of_month", "why", "closed"],
 	payments: ["id", "day", "order_id", "order", "sponsor", "amount", "currency", "reference", "service", "service_id"],
 	requests: [
 		...["id", "received", "status", "answered", "order_id", "sponsor", "website", "email", "note", "site", "package", "starts", "ends", "amount", "currency"],

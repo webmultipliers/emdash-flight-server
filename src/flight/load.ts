@@ -466,7 +466,12 @@ function first(db: D1Database, want: Want, part: Part | undefined, today: string
 		add("prospects", `WHERE id IN (SELECT id FROM prospects ORDER BY next = '', next, id DESC LIMIT ${CHOICES})`);
 		add("letters", "WHERE status IN ('draft', 'waiting', 'failed')");
 	}
-	if (want.owed) add("orders", `WHERE ${OWED}`);
+	if (want.owed) {
+		add("orders", `WHERE ${OWED}`);
+		// Whose site it is for follows from these, also long after it ended.
+		add("flights", `WHERE f.order_id IN (SELECT o.id FROM orders o WHERE ${OWED})`);
+		add("mentions", `WHERE order_id IN (SELECT o.id FROM orders o WHERE ${OWED})`);
+	}
 	if (want.ahead) {
 		add("issues", "WHERE day >= ?1", addDays(today, -1));
 		add("mentions", "WHERE issue_id IN (SELECT id FROM issues WHERE day >= ?1)", addDays(today, -1));

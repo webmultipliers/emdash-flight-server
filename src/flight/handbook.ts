@@ -337,7 +337,7 @@ function ads({ all, stood }: Now): string {
 		<p>Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. A pause works at the next request.</p>
 		<h2>Your placements now</h2>${placed.join("") || "<p>There is no placement yet.</p>"}
 		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Test a request")}
-		<h2>Did a booking get what it was sold?</h2><p>For days that are over, Reports compares the part each booking was sold with the part it got, and says why they differ. An order’s own screen has the same.</p>${open("reports", "Open Reports")}`;
+		<h2>Did a booking get what it was sold?</h2><p>For days that are over, Reports compares the part each booking was sold with the part it got, and says why they differ. An order’s own screen has the same, and can give its sponsor <a href="/guide/docs/payments#credit-for-a-sponsor">credit</a> for what is missing.</p>${open("reports", "Open Reports")}`;
 }
 
 /** When an order is, and what it came to. */
@@ -471,7 +471,7 @@ function selling({ all, server, person, now }: Now): string {
 		<ol><li>A sponsor picks a package and a day, writes an ad and sends it. ${waiting > 0 ? `<strong>${count(waiting, "request waits", "requests wait").replace(/^./, (first) => first.toUpperCase())} for you now.</strong>` : "None waits for you now."} ${to("requests", "Requests")}</li>
 			<li>If the days they want are taken, they can leave an address on the <strong>waiting list</strong>. ${free > 0 ? `<strong>${count(free, "of them has free days now", "of them have free days now")}.</strong> ` : ""}When the days come free you hear of it, and offer them. ${to("requests", "Waiting list")}</li>
 			<li>You book it, which makes the order and its flights as a draft, or decline it. A draft holds its days.</li>
-			<li>They pay from their private page, once you <a href="/guide/docs/payments">connected your Stripe account</a>. Or you agree on payment yourself, and the order can have the link to where they pay.</li>
+			<li>They pay from their private page, once you <a href="/guide/docs/payments">connected your Stripe account</a>. Or you agree on payment yourself, and the order can have the link to where they pay. It can be <a href="/guide/docs/payments#paid-in-parts">paid in parts</a>, such as a deposit first.</li>
 			<li>You authorize the order, and it runs on its days. With <strong>Goes live once it is paid</strong>, that happens by itself.</li>
 			<li>Near its last day you hear of it, to ask whether they go on. With <strong>days to renew first</strong>, the days after it are offered to nobody else until those are over.</li></ol>`;
 }

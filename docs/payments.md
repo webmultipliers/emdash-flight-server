@@ -65,6 +65,17 @@ A large booking can be paid in parts, each due on its own day.
 
 Late parts never stop an ad.
 
+## Follow up on late payments
+
+On a site's screen, under **Emails to sponsors**:
+
+- **Late payments** is the days after a payment was due on which its sponsor is emailed, such as `1, 7, 14`. Left empty, they get one, on the next day. It needs [emails to sponsors](emails.md) on, and you can still read each one first.
+- **Tell me after so many days** emails the administrators that a payment is late. It works without emails to sponsors too.
+
+Each goes once, for each part of an order [paid in parts](#paid-in-parts), and they stop when it is paid. While money is on its way through Stripe, or the page to pay on was open a moment ago, nobody is asked for it.
+
+A late payment never stops an ad. To stop one, pause its order.
+
 ## Credit for a sponsor
 
 When a booking got fewer views than it was sold, you can owe the sponsor a part of its price instead of money or a free renewal.
@@ -76,6 +87,18 @@ When a booking got fewer views than it was sold, you can owe the sponsor a part 
 The sponsor's screen has the balance, and a line for each part that was given, used, put back or ended. No line is ever changed. Credit can't be used twice, and what ends first is used first.
 
 Credit is never money. It isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order.
+
+## What you earned in each month
+
+Under **Reports**, **Earned by month** shows twelve months, up to the last day you chose.
+
+- **Earned** spreads the price of each paid order evenly over its days, whatever day it was paid. The parts of an order add up to its price.
+- **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. Credit is no money.
+- A month closes when it is over in every time zone, and what was earned in it never changes after that. When one of its orders changes later, the difference goes into the month that is open then, as a correction that says which order and what changed.
+- An order that was cancelled earned the days before that. If you agreed on less, change its price, and the rest comes back as a correction.
+- An order that never ends, or has no price, isn't in it. Trades and free ads are under **Money**. An order from an [import](importing.md) counts from the month you imported it.
+
+The months before you updated to 0.53.0 were closed that day, as the orders were then. A payment you record later for an earlier day changes the money of that month, not what was earned.
 
 ## When something is wrong
 

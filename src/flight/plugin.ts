@@ -11,6 +11,7 @@ import { asksOf } from "./places.ts";
 import { clash, named, when } from "./screens/shared.ts";
 import { check } from "./check.ts";
 import { creditsOf, endCredit, giveCredit, returnCredit, useCredit } from "./credits.ts";
+import { earned } from "./earned.ts";
 import { clickDays, clicksSoFar } from "./clicks.ts";
 import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } from "./import.ts";
 import { connectionsOf, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "./connections.ts";
@@ -644,6 +645,7 @@ export function createPlugin() {
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 					const asking = readAsked(place.given ?? {}, today);
 					const shown = view === "reports" ? await report(db, asking, sites) : undefined;
+					const byMonth = view === "reports" ? await earned(db, asking, now, sites) : undefined;
 					const audits =
 						view === "reports"
 							? await audit(db, asking, now, sites)
@@ -711,6 +713,7 @@ export function createPlugin() {
 							images: pictures,
 							code: code ?? undefined,
 							report: shown,
+							earned: byMonth,
 							audit: audits,
 							tested,
 							preview: token,

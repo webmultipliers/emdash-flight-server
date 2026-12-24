@@ -2,6 +2,18 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.53.0
+
+- **Credit for a sponsor.** When a booking got fewer views than it was sold, you can owe its sponsor a part of the price, to use on another booking. The order's screen suggests the amount, from the days it fell short. Every part that is given, used, put back or ended has a line that says why, and the sponsor sees their balance on their private page. Credit is never money, so no report counts it as cash.
+- **Orders paid in parts.** Under **Payments** on an order, **Take it in parts** makes a deposit and payments a month apart, and you can change each day and amount. The sponsor's page lists the parts and lets them pay the next one through Stripe. An order that goes live once it is paid still waits for the whole price, unless you turn on **The first part is enough to go live**. Your Stripe key stays as it is.
+- **What you earned in each month.** **Reports** has a new tab, **Earned by month**: each price spread over its order's days, with the money that came in beside it. A month closes when it is over and never changes after that. A later change to one of its orders is a correction in the open month that says what was changed. Your earlier months are closed on the day you update, as your orders are then.
+- **Follow up on late payments.** A site can choose on which days after a payment was due its sponsor is emailed, and after how many days you are told. Both are off until you choose them, and a late payment never stops an ad.
+- An email about a payment is looked at once more right before it goes, so nobody is asked for money that arrived in the meantime, or that is on its way through Stripe.
+- **Fixed:** A sponsor whose order ended more than two weeks ago wasn't emailed about a payment that was late.
+- Connected tools can read two more files, `credits` and `earned`, and orders have three more columns: `credited`, `next_due` and `next_owed`.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can give and use credit, and set parts and reminders.
+- **Going back:** From this version on, the buttons don't go back to an older one. It would ask sponsors for the whole price of an order that credit covers or that is paid in parts.
+
 ## 0.52.0
 
 - **Forms are easier to read.** A field has a short name over it, and what explains it is in small print under it, so two fields side by side stay in line. Nothing was renamed: **Last day (leave empty for no end)** is now **Last day**, with "Leave empty for no end." under it.

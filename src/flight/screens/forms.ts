@@ -6,7 +6,7 @@ import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
 import { TIERS } from "../engine.ts";
-import { REPORTS, SENDING } from "../sending.ts";
+import { LATEST_STEP, REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
 import { filled, takers } from "../newsletters.ts";
 import { MOST_EARLY, MOST_LESS } from "../pricing.ts";
@@ -35,7 +35,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	sites: [
 		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing"]],
 		["Selling", ["selling", "listing", "logo", "color", "pitch", "terms"]],
-		["Emails to sponsors", ["letters", "reply_to"]],
+		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
 	],
 };
 
@@ -660,6 +660,17 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					options(SENDING),
 				),
 				input("reply_to", "Address their replies go to. Sponsors see it, and nothing is sent without it", { placeholder: "sponsors@example.com" }),
+				input("chase", "Late payments: the days after one was due on which its sponsor is emailed, until it is paid (left empty, once on the next day)", {
+					placeholder: "1, 7, 14",
+				}),
+				{
+					type: "number_input",
+					action_id: "chase_tell",
+					label: "Tell me after so many days: an email to the administrators that a payment is late. A late payment never stops an ad (0 is never)",
+					min: 0,
+					max: LATEST_STEP,
+					initial_value: Number(value("chase_tell", "0")),
+				},
 				{
 					type: "number_input",
 					action_id: "ceiling",

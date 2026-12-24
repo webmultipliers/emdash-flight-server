@@ -23,7 +23,8 @@ import { deals } from "./deals.ts";
 import { TIERS } from "./engine.ts";
 import { inspect } from "./inspect.ts";
 import { sendLetter, skipLetter } from "./letters.ts";
-import { LETTERS, REPORTS, SENDING } from "./sending.ts";
+import { earned, MONTHS } from "./earned.ts";
+import { LETTERS, MOST_STEPS, REPORTS, SENDING } from "./sending.ts";
 import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
@@ -102,6 +103,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		color: "of the buttons on those pages, such as #0a7d4b",
 		letters: `whether its sponsors are emailed about their request, ad and payments: ${words(SENDING)}, or empty for no`,
 		reply_to: "the email address sponsors' replies go to; nothing is sent without it",
+		chase: `the days after a payment was due on which its sponsor is emailed again, up to ${MOST_STEPS}, such as 1,7,14, until it is paid; empty is once, on the next day. It needs letters`,
+		chase_tell: "after how many days the administrators are emailed that a payment is late; 0 is never. It needs no letters",
 		terms: "what a sponsor accepts with a request; each request keeps the words it was sent with",
 		ceiling: `the most of one kind an ad counts in one placement in a day, to stop a flood: ${CEILING.usual} unless changed`,
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
@@ -642,7 +645,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	report: tool({
 		description:
-			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, whether each booking got the part of the views it was sold and why not, clicks on tracked links in newsletters, posts and episodes, and what orders are worth. Without days, this month so far.",
+			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, whether each booking got the part of the views it was sold and why not, clicks on tracked links in newsletters, posts and episodes, what orders are worth, and what was earned month by month. Without days, this month so far.",
 		input: z.object({ sponsor_id: id.optional(), from: day.optional(), to: day.optional() }),
 		destructive: false,
 		async run({ db, now }, { sponsor_id: sponsor, from, to }) {
@@ -652,7 +655,11 @@ export const TOOLS: Record<string, Tool> = {
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
 			const all = await load(db, { now, during: asked });
-			const [{ rows, total, more, refused, path, links }, delivery] = await Promise.all([report(db, asked), audit(db, asked, now)]);
+			const [{ rows, total, more, refused, path, links }, delivery, byMonth] = await Promise.all([
+				report(db, asked),
+				audit(db, asked, now),
+				earned(db, asked, now),
+			]);
 			return {
 				note: UNTRUSTED,
 				...asked,
@@ -671,6 +678,28 @@ export const TOOLS: Record<string, Tool> = {
 					more: delivery.more,
 				},
 				money: money(all.orders, asked),
+				earned_by_month: {
+					note: `The ${MONTHS} months up to the last day. Each paid order's price is spread evenly over its days. earned holds corrections, which are what later changes to orders moved in months that were closed. came_in and given_back are money by the day it moved. credit_used is no money. A month never changes once it is closed.`,
+					open_month: byMonth.open,
+					months: byMonth.months.map((one) => ({
+						...{
+							month: one.month,
+							currency: one.currency,
+							earned: fromUnits(one.own + one.changed, one.currency),
+							corrections: fromUnits(one.changed, one.currency),
+						},
+						...{ came_in: fromUnits(one.came, one.currency), given_back: fromUnits(-one.back, one.currency), credit_used: fromUnits(one.credit, one.currency) },
+					})),
+					corrections: byMonth.corrections
+						.slice(0, 100)
+						.map((one) => ({
+							order_id: one.order_id,
+							counted_in: one.month,
+							about: one.of,
+							amount: `${fromUnits(one.amount, one.currency)} ${one.currency}`,
+							why: one.why,
+						})),
+				},
 				money_note:
 					"part is what falls in these days when each price is spread evenly over its order's days, so months add up. amount is the same orders in full. For trades and what was given free, both are the value the operator stated, never money, and received is what they got for a trade. Never add cash, trades and what was given free together, or one currency to another. Money is for the operator only. Never put it in anything a sponsor is sent.",
 			};

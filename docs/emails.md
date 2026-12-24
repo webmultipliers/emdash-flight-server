@@ -31,7 +31,7 @@ On Mondays comes a summary of what waits for you, if anything does. It names the
 
 A site emails its sponsors only once you turn on **Emails to sponsors** on the site's screen, under **Inventory**, **Sites**. There you also give the address their answers go to. Without it, nothing is sent.
 
-- **What they get**: their request was accepted or declined, their ad waits for a yes, a payment is due within a week or late, their ad is live, and they can renew before anyone else gets the days after theirs.
+- **What they get**: their request was accepted or declined, their ad waits for a yes, a payment is due within a week or late, on [the days you choose](payments.md#follow-up-on-late-payments), their ad is live, and they can renew before anyone else gets the days after theirs.
 - **Who sends it**: you, after reading each one under **Sales**, **Emails**, or the server by itself, half an hour after writing it.
 - **Results** are chosen on each order: every week, every month or once at the end. They go by themselves, also when the rest is off, and the weekly and monthly ones have a link that stops them. The site still needs an address for answers.
 - **Who they are from**: "EmDash Flight Server", unless you add a build variable `EMAIL_NAME` with a name of your own.

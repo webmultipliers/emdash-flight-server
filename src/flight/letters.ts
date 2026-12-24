@@ -84,8 +84,15 @@ export function reportDays(order: Order, today: string, after = 0): { starts: st
 	return days.starts > days.ends ? null : days;
 }
 
-/** Every email there should be now. Pure. */
-export function wanted(all: Records, answers: Answer[], now: number): Wanted[] {
+/** On which days after a payment was due its sponsor is emailed. */
+const stepsOf = (site: Site): number[] => (site.chase === "" ? [1] : site.chase.split(",").map(Number));
+
+/**
+ * Every email there should be now. Pure.
+ *
+ * @param onTheWay The orders someone may just have paid, so that nobody is asked for money they sent.
+ */
+export function wanted(all: Records, answers: Answer[], now: number, onTheWay = new Set<number>()): Wanted[] {
 	const list: Wanted[] = [];
 	for (const request of all.requests) {
 		const site = all.sites.find((one) => one.id === request.site_id);
@@ -129,9 +136,16 @@ export function wanted(all: Records, answers: Answer[], now: number): Wanted[] {
 			}
 		}
 		if (order.status === "draft") continue;
-		for (const part of schedule(order).filter((one) => one.day !== "" && one.owed > 0)) {
-			if (today > part.day) list.push({ key: `late:${order.id}:${part.day}`, kind: "late", site, order, part, fresh: today <= addDays(part.day, 3) });
-			else if (today >= addDays(part.day, -BEFORE)) list.push({ key: `pay:${order.id}:${part.day}`, kind: "pay", site, order, part, fresh: true });
+		for (const part of onTheWay.has(order.id) ? [] : schedule(order).filter((one) => one.day !== "" && one.owed > 0)) {
+			// Only the latest step, so one that still waits for the operator gives way to the next.
+			const step = stepsOf(site).findLast((days) => today >= addDays(part.day, days));
+			if (step !== undefined)
+				list.push({
+					...{ key: `late:${order.id}:${part.day}${step === 1 ? "" : `:${step}`}`, kind: "late", site, order, part },
+					fresh: today <= addDays(part.day, step + 2),
+				});
+			else if (today <= part.day && today >= addDays(part.day, -BEFORE))
+				list.push({ key: `pay:${order.id}:${part.day}`, kind: "pay", site, order, part, fresh: true });
 		}
 		if (flights.some((one) => ["Live", "Done for today"].includes(standing(one, all, now).state)))
 			list.push({ key: `live:${order.id}`, kind: "live", site, order, fresh: true });
@@ -324,7 +338,7 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 	const imported = new Set((brought.results as { id: number }[]).map((one) => one.id));
 	// An ad from another ad server has run already, and an order that was over there is nothing new to its sponsor.
 	const old = ({ kind, order }: Wanted) => order !== undefined && imported.has(order.id) && (kind === "approve" || order.status === "completed");
-	const list = wanted(all, answers.results as Answer[], now);
+	const list = wanted(all, answers.results as Answer[], now, await onTheWay(db, now));
 	// Every one ever written has a row, so only those that matter now are read.
 	const { results: before } = await db
 		.prepare(
@@ -418,6 +432,78 @@ function whyNot(error: unknown): { said: string; final: boolean } {
 	return { said: said.slice(0, 300) || "The mail service gave no reason.", final: /E_VALIDATION_ERROR|E_DELIVERY_FAILED/.test(said) };
 }
 
+/**
+ * Orders whose sponsor may just have paid: the bank still sends the money, or
+ * the page to pay on was open lately and Stripe wasn't asked yet, or can't be.
+ */
+async function onTheWay(db: D1Database, now: number): Promise<Set<number>> {
+	const { results } = await db
+		.prepare(
+			`SELECT DISTINCT order_id FROM checkouts WHERE status = 'sent'
+			OR (status = 'open' AND session <> '' AND (ends > ? OR EXISTS (SELECT 1 FROM pay_accounts WHERE tries > 0 OR error <> '')))`,
+		)
+		.bind(now - 3600)
+		.all<{ order_id: number }>();
+	return new Set(results.map((one) => one.order_id));
+}
+
+/** Look at emails about money once more right before they go: some were written half an hour ago, and it may be paid since. */
+async function stillOwed(db: D1Database, now: number): Promise<void> {
+	const { results } = await db
+		.prepare("SELECT id, key, order_id FROM letters WHERE status = 'waiting' AND next <= ? AND kind IN ('pay', 'late')")
+		.bind(now)
+		.all<{ id: number; key: string; order_id: number }>();
+	if (results.length === 0) return;
+	const [{ orders }, sent] = await Promise.all([load(db, { now, ids: { orders: results.map((one) => one.order_id) } }), onTheWay(db, now)]);
+	const steps = results.flatMap(({ id, key, order_id }) => {
+		const order = orders.find((one) => one.id === order_id);
+		const owed = order && schedule(order).some((one) => one.day === key.split(":")[2] && one.owed > 0);
+		if (!owed) return db.prepare("DELETE FROM letters WHERE id = ? AND status = 'waiting'").bind(id);
+		return sent.has(order_id) ? db.prepare("UPDATE letters SET next = ? WHERE id = ? AND status = 'waiting'").bind(now + PAUSE, id) : [];
+	});
+	if (steps.length > 0) await db.batch(steps);
+}
+
+/** Tell the administrators of a payment that is late for as many days as its site says, once for each. */
+export async function tellLate(db: D1Database, now: number): Promise<void> {
+	await ready(db);
+	if (!(await db.prepare("SELECT 1 FROM sites WHERE chase_tell > 0 LIMIT 1").first())) return;
+	const [all, sent, told] = await Promise.all([
+		load(db, { now, owed: true }),
+		onTheWay(db, now),
+		db.prepare("SELECT key FROM meta WHERE key LIKE 'late:%'").all<{ key: string }>(),
+	]);
+	const before = new Set(told.results.map((one) => one.key));
+	const still = new Set<string>();
+	const steps: D1PreparedStatement[] = [];
+	for (const order of all.orders) {
+		const site = siteOf(order, all);
+		if (!site || site.chase_tell === 0 || order.status === "draft") continue;
+		const today = dayIn(now, site.time_zone);
+		for (const part of schedule(order)) {
+			if (part.owed === 0 || part.day === "" || today < addDays(part.day, site.chase_tell)) continue;
+			const key = `late:${order.id}:${part.day}`;
+			still.add(key);
+			if (before.has(key) || sent.has(order.id)) continue;
+			const sponsor = all.sponsors.find((one) => one.id === order.sponsor_id)?.name ?? "A sponsor";
+			steps.push(
+				db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT DO NOTHING").bind(key, String(now)),
+				alerting(
+					db,
+					{
+						subject: `${sponsor} still owes ${priceIn(part.owed, order.currency)}`,
+						text: `It was due on ${written(part.day)}, for order #${order.id} on ${site.name}. The ad goes on until you pause the order. If it was paid another way, record it on the order’s screen, under Payments.`,
+					},
+					now,
+				),
+			);
+		}
+	}
+	// What was paid is forgotten.
+	for (const key of before) if (!still.has(key)) steps.push(db.prepare("DELETE FROM meta WHERE key = ?").bind(key));
+	if (steps.length > 0) await db.batch(steps);
+}
+
 /** Send what is due. What can't be sent is tried again, less and less often, and then the operator is told. */
 export async function sendLetters(db: D1Database, mailer: Mailer, now: number): Promise<void> {
 	await ready(db);
@@ -435,6 +521,7 @@ export async function sendLetters(db: D1Database, mailer: Mailer, now: number): 
 		.all<{ id: number }>();
 	if (old.length > 0) await db.batch(old.flatMap(({ id }) => failed(id, "It waited for three days and couldn’t be sent, so it may be out of date.")));
 	if (!mailer.isAvailable()) return;
+	await stillOwed(db, now);
 	// Taken before they are sent, so a second trigger at the same time finds none.
 	const { results } = await db
 		.prepare(

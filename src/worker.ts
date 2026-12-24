@@ -5,11 +5,12 @@ import { settle } from "./flight/clicks.ts";
 import { deliver } from "./flight/connections.ts";
 import { purge } from "./flight/count.ts";
 import { endCredits } from "./flight/credits.ts";
+import { closeMonths } from "./flight/earned.ts";
 import { tidyCode } from "./flight/html.ts";
 import { lookForPayments } from "./flight/pay.ts";
 import { tidyPictures } from "./flight/pictures.ts";
 import { tidyImports } from "./flight/import.ts";
-import { correspond, letterDue, sendLetters } from "./flight/letters.ts";
+import { correspond, letterDue, sendLetters, tellLate } from "./flight/letters.ts";
 import { handleFlight, type FlightEnv } from "./flight/router.ts";
 import { checkForUpdate, noteVersion } from "./flight/updates.ts";
 import { summarize } from "./flight/summary.ts";
@@ -67,6 +68,12 @@ export default class extends EmDashWorker {
 			this.ctx.waitUntil(watch(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The hourly check failed:", error)));
 			this.ctx.waitUntil(
 				watchWaiting(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The waiting list wasn't looked at:", error)),
+			);
+			this.ctx.waitUntil(
+				tellLate(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Late payments weren't told:", error)),
+			);
+			this.ctx.waitUntil(
+				closeMonths(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The month wasn't closed:", error)),
 			);
 			this.ctx.waitUntil(
 				endCredits(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Old credit wasn't ended:", error)),

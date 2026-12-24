@@ -18,6 +18,7 @@ import type { Payment } from "./billing.ts";
 import type { ClickDay, Clicked } from "./clicks.ts";
 import type { Connection } from "./connections.ts";
 import type { Credit } from "./credits.ts";
+import type { Earned } from "./earned.ts";
 import type { Code } from "./html.ts";
 import type { Importing } from "./import.ts";
 import type { Tested } from "./inspect.ts";
@@ -73,6 +74,7 @@ export interface Details {
 	code?: Code;
 	/** On the Reports screen. */
 	report?: Report;
+	earned?: Earned;
 	/** On the Reports screen, an order's and a flight's: whether each booking got what it was sold. */
 	audit?: { all: Audited[]; more: boolean };
 	/** On the screen that tests a request. Null when there is no placement to test. */
@@ -148,7 +150,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);
 	if (view === "letters") return letters(id, all, details, given);
 	if (view === "requests") return requests(id, all, details, given, server, now);
-	if (view === "reports") return details.report ? reports(all, details.report, details.audit, server) : [];
+	if (view === "reports") return details.report ? reports(all, details.report, details.audit, server, details.earned) : [];
 	if (id === "new") {
 		return [
 			{ type: "header", text: `New ${ONE[view]}` },

@@ -4,10 +4,11 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import { CLICKS_NOTE } from "../clicks.ts";
 import { inView, leftOut, money as worth, NOTE, percent, type Report, type Row, sum, trades } from "../report.ts";
+import { type Earned, MONTHS } from "../earned.ts";
 import { priceIn } from "../orders.ts";
 import type { Records } from "../store.ts";
 import type { Audited } from "../audit.ts";
-import { brief } from "../time.ts";
+import { brief, inMonth } from "../time.ts";
 import { audits } from "./audit.ts";
 import { chart, counts, heading, open, opens, RATED, stats, table } from "./shared.ts";
 
@@ -18,8 +19,75 @@ function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) 
 	return [...groups.values()].map((group) => ({ ...by(group[0]), ...sum(group) })).sort((a, b) => b.served - a.served);
 }
 
+/** What was earned in each month, beside the money that came in, and what changed afterwards. */
+function byMonth({ months, open: still, corrections }: Earned, all: Records): Block[] {
+	const said = (units: number, currency: string) => (units === 0 ? "" : priceIn(units, currency));
+	return [
+		{
+			type: "context",
+			text: `The ${MONTHS} months up to the last day above. Each price is spread evenly over its order’s days, whatever day it was paid. Only you see this.`,
+		},
+		table(
+			[
+				{ key: "month", label: "Month" },
+				{ key: "earned", label: "Earned", format: "number" },
+				{ key: "changed", label: "Of that, corrections", format: "number" },
+				{ key: "came", label: "Money that came in", format: "number" },
+				{ key: "back", label: "Given back", format: "number" },
+				{ key: "credit", label: "Credit used", format: "number" },
+			],
+			months.map((one) => ({
+				month: `${inMonth(one.month)}${one.month === still ? " (still open)" : ""}`,
+				earned: priceIn(one.own + one.changed, one.currency),
+				changed: said(one.changed, one.currency),
+				came: said(one.came, one.currency),
+				back: said(-one.back, one.currency),
+				credit: said(one.credit, one.currency),
+				by: { month: one.month, earned: one.own + one.changed, changed: one.changed, came: one.came, back: -one.back, credit: one.credit },
+			})),
+			"No paid order ran in these months.",
+		),
+		{
+			type: "context",
+			text: "A month is closed when it is over, and what was earned in it never changes after that. If one of its orders changes later, the difference is a correction in the month that is open then. Money is told by the day it came in. Credit is no money, and the orders that used it are earned in full.",
+		},
+		...(corrections.length > 0
+			? [
+					heading("Corrections"),
+					table(
+						[
+							opens("Order"),
+							{ key: "sponsor", label: "Sponsor" },
+							{ key: "month", label: "Counted in" },
+							{ key: "of", label: "About" },
+							{ key: "amount", label: "Amount", format: "number" },
+							{ key: "why", label: "What changed", long: true },
+						],
+						corrections.slice(0, 200).map((one) => ({
+							open:
+								all.orders.some((each) => each.id === one.order_id) || one.sponsor
+									? open("orders", one.order_id, `Order #${one.order_id}`)
+									: `Order #${one.order_id}`,
+							sponsor: one.sponsor,
+							month: inMonth(one.month),
+							of: inMonth(one.of),
+							amount: priceIn(one.amount, one.currency),
+							why: one.why,
+							by: { month: one.month, of: one.of, amount: one.amount },
+						})),
+						"",
+					),
+				]
+			: []),
+		{
+			type: "context",
+			text: "An order without a price or a last day isn’t in it, because its price can’t be spread. One that was cancelled earned the days before that.",
+		},
+	];
+}
+
 /** Results for some days, a file for the sponsor, and what the orders are worth. */
-export function reports(all: Records, shown: Report, delivery: { all: Audited[]; more: boolean } | undefined, server: string): Block[] {
+export function reports(all: Records, shown: Report, delivery: { all: Audited[]; more: boolean } | undefined, server: string, month?: Earned): Block[] {
 	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
 	const traded = trades(all.orders, shown);
@@ -180,6 +248,7 @@ export function reports(all: Records, shown: Report, delivery: { all: Audited[];
 						},
 					],
 				},
+				{ label: "Earned by month", blocks: month ? byMonth(month, all) : [] },
 			],
 		},
 		{

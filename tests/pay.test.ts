@@ -453,7 +453,12 @@ test("credit closes the page that asks for the whole price, and waits for money 
 });
 
 test("a sponsor pays the next part, and then the one after it", async () => {
-	const { service, press, words, look, its, alerts } = await paying({ status: "draft", prepaid: true, deposit: true, parts: "2027-01-15 250.50\n2027-02-15 1000" });
+	const { service, press, words, look, its, alerts } = await paying({
+		status: "draft",
+		prepaid: true,
+		deposit: true,
+		parts: "2027-01-15 250.50\n2027-02-15 1000",
+	});
 	assert.match(await words(), /<button>Pay \$250\.50<\/button>/);
 	await press();
 	assert.equal([...service.sessions.values()][0].amount_total, 25050);

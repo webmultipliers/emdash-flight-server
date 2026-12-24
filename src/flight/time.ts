@@ -78,3 +78,7 @@ export const span = (starts: string, ends: string): string =>
 /** A day in a list, such as Jan 5, 2027. */
 export const brief = (day: string, year = true): string =>
 	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", ...(year && { year: "numeric" }) });
+
+/** A month as people write it, from the first letters of a day: 2027-01 is January 2027. */
+export const inMonth = (month: string): string =>
+	new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));

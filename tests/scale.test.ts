@@ -231,3 +231,23 @@ test("what is over is archived, stays in reports and can be brought back", async
 	);
 	assert.deepEqual(await listed("sponsors"), [sponsor], "a new booking brings its sponsor back");
 });
+
+test("the calendar draws 10,000 bookings that are all still to come", async () => {
+	const { db, site } = await setUp();
+	for (let one = 2; one <= 40; one++) await add(db, "placements", { site_id: String(site), name: `Spot ${one}`, key: `spot-${one}` });
+	const n = `WITH RECURSIVE n(i) AS (SELECT 100 UNION ALL SELECT i + 1 FROM n WHERE i < ${MANY + 99})`;
+	const day = (from: string) => `date('${from}', '+' || (i / 12) || ' days')`;
+	for (const insert of [
+		`INSERT INTO orders (id, sponsor_id, name, kind, status, starts, ends, currency) SELECT i, 1, 'Campaign ' || i, 'paid', 'authorized', ${day("2027-01-10")}, ${day("2027-01-17")}, 'USD' FROM n`,
+		"INSERT INTO flights (id, order_id, creative_id, placement_id, tier, voice, starts, ends) SELECT i, i, 1, 1 + i % 40, 'sponsorship', CASE WHEN i % 3 THEN 20 ELSE 0 END, '2027-01-01', '' FROM n",
+	])
+		await db.prepare(`${n} ${insert}`).run();
+	const all = await load(db, { now: NOW, current: true, ahead: true });
+	assert.ok(all.flights.length >= MANY);
+	for (const given of [{}, { by: "quarter", from: "2027-04-01", day: "2027-05-05" }] as Record<string, string>[]) {
+		const began = performance.now();
+		const drawn = JSON.stringify(screen({ view: "availability", given }, all, { changes: [], days: [], images: [] }, "https://ads.example", NOW));
+		assert.ok(drawn.length < 400_000, `it is ${drawn.length} long`);
+		assert.ok(performance.now() - began < 5000, `it took ${performance.now() - began} ms`);
+	}
+});

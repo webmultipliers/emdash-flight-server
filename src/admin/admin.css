@@ -260,6 +260,437 @@
 	background: var(--color-kumo-brand);
 }
 
+/* The calendar: each row says what is free, beside its days or over them. The days scroll sideways where they don't fit, and the words stay. */
+.flight-calendar {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	--day: 1.75rem;
+	--green: light-dark(oklch(90% 0.09 155), oklch(42% 0.09 155));
+	--free-ink: light-dark(oklch(32% 0.08 155), oklch(94% 0.06 155));
+	--out: light-dark(oklch(94% 0.004 260), oklch(27% 0.006 260));
+	--held: light-dark(oklch(80% 0.13 80), oklch(62% 0.12 75));
+	--stripes: repeating-linear-gradient(135deg, var(--held) 0 4px, transparent 4px 7px);
+}
+.flight-calendar[data-by="quarter"] {
+	--day: 0.45rem;
+}
+.flight-calendar .flight-tools h3 {
+	margin-inline: 0.25rem auto;
+	font-size: 1.0625rem;
+	font-weight: 600;
+}
+.flight-span {
+	container-type: inline-size;
+	overflow-x: auto;
+	overscroll-behavior-x: contain;
+	font-variant-numeric: tabular-nums;
+}
+.flight-span > * {
+	--side: 0rem;
+	min-width: max(100%, calc(var(--day) * var(--days) + var(--side) + 1.5rem));
+	width: 100%;
+	padding: 0.875rem 0.75rem;
+	border-top: 1px solid var(--color-kumo-line);
+}
+.flight-span > .flight-dates {
+	padding-block: 0.375rem;
+	border-top: 0;
+	background: var(--color-kumo-tint);
+}
+.flight-lane {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+}
+.flight-aside,
+.flight-chosen {
+	position: sticky;
+	inset-inline-start: 0.75rem;
+	width: calc(100cqi - 1.5rem);
+}
+.flight-aside {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.25rem 0.5rem;
+}
+.flight-aside h4 {
+	font-weight: 600;
+}
+.flight-aside p {
+	flex-basis: 100%;
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.8125rem;
+}
+.flight-head {
+	padding: 0.0625rem 0.5rem;
+	border-radius: 999px;
+	background: var(--out);
+	font-size: 0.75rem;
+	font-weight: 600;
+	white-space: nowrap;
+}
+.flight-head:is([data-is="free"], [data-is="part"]) {
+	background: var(--green);
+	color: var(--free-ink);
+}
+.flight-head[data-is="out"] {
+	color: var(--text-color-kumo-subtle);
+}
+.flight-days {
+	position: relative;
+	display: grid;
+	grid-template-columns: repeat(var(--days), minmax(0, 1fr));
+}
+.flight-days[data-rows] {
+	grid-template-rows: 2rem repeat(var(--rows), 1.625rem);
+	row-gap: 0.25rem;
+}
+.flight-lane .flight-days {
+	grid-template-rows: 2rem;
+}
+/* Behind a row: weekends, where a week starts, today. */
+.flight-rest,
+.flight-first,
+.flight-now {
+	grid-row: 1 / -1;
+	margin-block: -0.25rem;
+	pointer-events: none;
+}
+.flight-rest {
+	background: color-mix(in oklch, var(--color-kumo-tint) 70%, transparent);
+}
+.flight-first {
+	border-inline-start: 1px dashed var(--color-kumo-line);
+}
+.flight-calendar[data-by="quarter"] .flight-first {
+	border-inline-start-style: solid;
+}
+.flight-now {
+	z-index: 3;
+	border-inline-start: 2px solid var(--color-kumo-brand);
+}
+.flight-dates .flight-now {
+	grid-row: 1;
+	position: relative;
+	margin-block: 0 -0.375rem;
+	align-self: end;
+	height: 0.5rem;
+}
+.flight-now > i {
+	position: absolute;
+	inset: auto auto 100% -2px;
+	padding: 0 0.375rem;
+	border-radius: 0.25rem 0.25rem 0.25rem 0;
+	background: var(--color-kumo-brand);
+	color: white;
+	font-size: 0.625rem;
+	font-style: normal;
+	font-weight: 700;
+	line-height: 1.4;
+	white-space: nowrap;
+}
+.flight-calendar[data-by="month"] .flight-now > i {
+	display: none;
+}
+/* The months over the weeks of a quarter. */
+.flight-months {
+	margin-block-end: 0.125rem;
+}
+.flight-months > span {
+	padding: 0.125rem 0.5rem;
+	border-inline-start: 1px solid var(--color-kumo-line);
+	font-size: 0.75rem;
+	font-weight: 600;
+}
+.flight-months > span:first-child {
+	border-inline-start-color: transparent;
+}
+/* The day a hold runs out: a diamond on its bar. */
+.flight-until {
+	z-index: 2;
+	align-self: center;
+	justify-self: end;
+	width: 0.625rem;
+	height: 0.625rem;
+	margin-inline-end: -0.3125rem;
+	border: 1.5px solid var(--color-kumo-base);
+	background: var(--held);
+	rotate: 45deg;
+	pointer-events: none;
+}
+.flight-booked small {
+	color: var(--text-color-kumo-subtle);
+	font-size: inherit;
+}
+/* What is free, as blocks: the greener, the more there is to sell. */
+.flight-run {
+	position: relative;
+	grid-row: 1;
+	display: flex;
+	align-items: center;
+	min-width: 0;
+	margin-inline: 1px;
+	border-radius: 0.375rem;
+	color: var(--free-ink);
+	font-size: 0.75rem;
+}
+.flight-run[data-is="free"] {
+	background: var(--green);
+}
+.flight-run[data-is="part"] {
+	background: color-mix(in oklab, var(--green) calc(25% + var(--free) * 0.6%), var(--color-kumo-base));
+}
+.flight-run[data-is="out"] {
+	background: var(--out);
+	color: var(--text-color-kumo-subtle);
+}
+.flight-run[data-is="plan"] {
+	background: light-dark(oklch(91% 0.05 250), oklch(38% 0.07 250));
+	color: inherit;
+}
+.flight-run[data-is="over"] {
+	background: repeating-linear-gradient(135deg, var(--color-kumo-line) 0 1px, transparent 1px 6px);
+	opacity: 0.6;
+}
+.flight-run > b {
+	position: sticky;
+	inset-inline-start: 0.75rem;
+	max-width: 100%;
+	overflow: hidden;
+	padding-inline: 0.5rem;
+	font-weight: 600;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+.flight-run > i {
+	position: absolute;
+	inset: auto 0 0;
+	height: 0.3125rem;
+	border-radius: 0 0 0.375rem 0.375rem;
+	background: var(--stripes);
+}
+.flight-run[data-small] {
+	justify-content: center;
+}
+.flight-run[data-small] > b {
+	position: static;
+	padding-inline: 0;
+}
+.flight-day,
+.flight-date {
+	position: relative;
+	min-width: 0;
+	cursor: pointer;
+}
+.flight-day {
+	z-index: 1;
+	grid-row: 1;
+	border-radius: 0.375rem;
+}
+.flight-date {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.125rem;
+	padding-block: 0.25rem;
+	border-radius: 0.375rem;
+	font-size: 0.75rem;
+	white-space: nowrap;
+}
+.flight-date > small {
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.625rem;
+	line-height: 1;
+}
+.flight-date > span {
+	display: grid;
+	place-items: center;
+	min-width: 1.375rem;
+	height: 1.375rem;
+	border-radius: 999px;
+}
+.flight-date[data-weekend] > span {
+	color: var(--text-color-kumo-subtle);
+}
+.flight-date[data-today] > span {
+	padding-inline: 0.25rem;
+	background: var(--color-kumo-brand);
+	color: white;
+	font-weight: 700;
+}
+.flight-date:hover,
+.flight-date[aria-pressed="true"] {
+	background: var(--color-kumo-line);
+}
+.flight-day:is(:hover, [aria-pressed="true"]) {
+	z-index: 2;
+	outline: 2px solid var(--color-kumo-brand);
+	outline-offset: -1px;
+}
+.flight-calendar :is(.flight-day, .flight-date, .flight-booked):focus-visible {
+	z-index: 4;
+	outline: 2px solid var(--text-color-kumo-default);
+	outline-offset: -2px;
+}
+/* A booking: its sponsor's color, with a stronger edge where it really starts. */
+.flight-booked {
+	--hue: calc(210 + var(--tone) * 40);
+	--edge: light-dark(oklch(58% 0.15 var(--hue)), oklch(74% 0.13 var(--hue)));
+	z-index: 1;
+	min-width: 0;
+	margin-inline: 1px;
+	border-radius: 0.375rem;
+	border-inline-start: 3px solid var(--edge);
+	background: light-dark(oklch(93% 0.04 var(--hue)), oklch(33% 0.06 var(--hue)));
+	font-size: 0.75rem;
+	text-align: start;
+	cursor: pointer;
+}
+.flight-booked:hover {
+	background: light-dark(oklch(88% 0.065 var(--hue)), oklch(40% 0.08 var(--hue)));
+}
+.flight-booked[data-began] {
+	border-inline-start: 0;
+	border-start-start-radius: 0;
+	border-end-start-radius: 0;
+	margin-inline-start: 0;
+}
+.flight-booked[data-goes] {
+	border-start-end-radius: 0;
+	border-end-end-radius: 0;
+	margin-inline-end: 0;
+}
+.flight-booked[data-held] {
+	border: 1px dashed var(--edge);
+	background: transparent;
+}
+.flight-booked[data-paused] {
+	--edge: var(--color-kumo-line);
+	background: var(--out);
+	color: var(--text-color-kumo-subtle);
+}
+.flight-booked > span {
+	position: sticky;
+	inset-inline-start: 0.75rem;
+	display: inline-block;
+	max-width: min(100%, calc(100cqi - 1.5rem));
+	overflow: hidden;
+	padding-inline: 0.375rem;
+	text-overflow: ellipsis;
+	vertical-align: middle;
+	white-space: nowrap;
+}
+.flight-booked b {
+	font-weight: 600;
+}
+.flight-booked em {
+	margin-inline-end: 0.375rem;
+	padding: 0 0.3125rem;
+	border-radius: 0.25rem;
+	background: var(--held);
+	color: oklch(25% 0.05 80);
+	font-size: 0.6875rem;
+	font-style: normal;
+	font-weight: 600;
+}
+.flight-booked[data-paused] em {
+	background: var(--color-kumo-line);
+	color: inherit;
+}
+p.flight-more {
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.8125rem;
+}
+/* With room for it, a row's name is beside its days, and the days say the rest. */
+@container (min-width: 58rem) {
+	.flight-span > * {
+		--side: 12.5rem;
+	}
+	.flight-calendar[data-by="month"] .flight-span > * {
+		--day: 1.375rem;
+	}
+	.flight-span > .flight-dates {
+		padding-inline-start: calc(var(--side) + 0.75rem);
+	}
+	.flight-lane {
+		display: grid;
+		grid-template-columns: var(--side) minmax(0, 1fr);
+		gap: 0.5rem 0;
+		align-items: start;
+	}
+	.flight-lane > * {
+		grid-column: 2;
+	}
+	.flight-lane > .flight-aside:not(.flight-more) {
+		grid-column: 1;
+		width: auto;
+		padding-inline-end: 0.75rem;
+		flex-direction: column;
+		align-items: flex-start;
+	}
+	.flight-lane > .flight-aside p {
+		display: -webkit-box;
+		overflow: hidden;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 3;
+	}
+	.flight-lane > .flight-chosen {
+		grid-column: 1 / -1;
+		width: auto;
+	}
+	.flight-lane > .flight-more {
+		position: static;
+		width: auto;
+	}
+}
+.flight-chosen {
+	padding: 0.75rem;
+	border: 1px solid var(--color-kumo-line);
+	border-radius: 0.5rem;
+	background: var(--color-kumo-tint);
+}
+.flight-chosen h4 {
+	font-weight: 600;
+}
+.flight-chosen li {
+	padding-block: 0.375rem;
+}
+.flight-chosen li span {
+	display: block;
+	color: var(--text-color-kumo-subtle);
+	overflow-wrap: anywhere;
+}
+.flight-key {
+	max-width: 90ch;
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.8125rem;
+}
+.flight-key > span {
+	margin-inline-end: 1rem;
+	white-space: nowrap;
+}
+.flight-key > span::before {
+	content: "";
+	display: inline-block;
+	width: 0.875rem;
+	height: 0.875rem;
+	margin-inline-end: 0.375rem;
+	border-radius: 0.25rem;
+	background: var(--out);
+	vertical-align: -0.125rem;
+}
+.flight-key > [data-is="free"]::before {
+	background: var(--green);
+}
+.flight-key > [data-is="part"]::before {
+	background: color-mix(in oklab, var(--green) 50%, var(--color-kumo-base));
+}
+.flight-key > [data-is="held"]::before {
+	background: var(--stripes);
+}
+
 /* What something is, part by part. */
 .flight-said {
 	border: 1px solid var(--color-kumo-line);

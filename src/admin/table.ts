@@ -1,5 +1,6 @@
 /** What the admin's table works out: which columns show, in what order rows are, and the color of a state. Pure. */
 
+import type { Mark, Shown } from "../flight/calendar.ts";
 import type { Column, Listing, Sorted } from "../flight/screens/shared.ts";
 
 export type Row = Record<string, unknown> & { by?: Sorted };
@@ -85,4 +86,44 @@ export function toneOf(state: string): Tone {
 export function partOf(words: string): number | null {
 	const said = /^([\d.]+)%/.exec(words);
 	return said ? Math.min(100, Number(said[1])) : null;
+}
+
+/** Where the calendar goes when something about it changes. */
+export function dayPlace(shown: Shown, change: Partial<Record<"by" | "from" | "day" | "lane", string> & Pick<Shown, "site" | "page">>) {
+	const { by, from, site, page, day, lane } = { ...shown, from: shown.starts, ...change };
+	const given = { by, from, site: site > 0 ? String(site) : "", page: page > 1 ? String(page) : "", day, lane: day ? lane : "" };
+	return { view: "availability", given: Object.fromEntries(Object.entries(given).filter(([, value]) => value !== "")) };
+}
+
+/** Cells that say the same, as one: so a week that is sold out is one block and not seven. */
+export interface Run {
+	/** Its first and last cell, from 0 on. */
+	from: number;
+	to: number;
+	mark: Mark;
+	/** What it says where there is little room. */
+	short: string;
+	is: "free" | "part" | "out" | "plan" | "over";
+}
+
+/** A row's cells as runs. Without `joined` every cell stays by itself, and one that says nothing is left out. */
+export function runsOf(cells: Mark[], joined: boolean): Run[] {
+	const runs: Run[] = [];
+	cells.forEach((mark, at) => {
+		const last = runs.at(-1);
+		const same =
+			last &&
+			last.to === at - 1 &&
+			(mark === null ? last.mark === null : last.mark?.free === mark.free && last.mark.sold === mark.sold && last.mark.held === mark.held);
+		if (joined && same) last.to = at;
+		else if (mark || joined)
+			runs.push({
+				from: at,
+				to: at,
+				mark,
+				short: !mark ? "" : joined ? `${mark.free}%` : mark.long.split(" ")[0].replace("Full", "0"),
+				is: !mark ? "over" : mark.free < 0 ? "plan" : mark.free === 100 ? "free" : mark.free === 0 ? "out" : "part",
+			});
+	});
+	return runs;
 }

@@ -12,6 +12,7 @@ import { keyOf, ours } from "./key.ts";
 import { orderAt } from "./links.ts";
 import { type Cut, keepPicture, type Picture, readPrivate, samePicture } from "./pictures.ts";
 import { ready } from "./schema.ts";
+import type { Session } from "./signin.ts";
 import type { Creative } from "./store.ts";
 import { sign } from "./tokens.ts";
 
@@ -53,16 +54,17 @@ const PASS = 3 * 3600;
  * What someone who is signed in uses instead of a private page's key, which
  * would go on working when their account no longer does (accounts.ts).
  */
-export async function passFor(db: D1Database, account: number, order: number, now: number): Promise<string> {
-	const body = `${account}.${order}.${now + PASS}`;
+export async function passFor(db: D1Database, session: Session, order: number, now: number): Promise<string> {
+	const body = `${session.account.id}.${order}.${now + PASS}.${session.hash}`;
 	return `${body}.${await sign(`again.${body}`, await keyOf(db))}`;
 }
 
-/** The order a pass is for, while it and the account's link to the sponsor hold. */
+/** The order a pass is for, while it, the session it was made in and the account's link to the sponsor hold. */
 async function passed(db: D1Database, pass: string, now: number): Promise<number | null> {
-	const [, body, account, order, ends, signature] = /^((\d{1,15})\.(\d{1,15})\.(\d{1,12}))\.([a-f0-9]{64})$/.exec(pass) ?? [];
+	const [, body, account, order, ends, session, signature] = /^((\d{1,15})\.(\d{1,15})\.(\d{1,12})\.([a-f0-9]{64}))\.([a-f0-9]{64})$/.exec(pass) ?? [];
 	if (!body || Number(ends) <= now || !(await ours(db, `again.${body}`, signature))) return null;
-	return (await opens(db, Number(account), Number(order), "order")) ? Number(order) : null;
+	const open = await db.prepare("SELECT 1 FROM account_sessions WHERE hash = ? AND account_id = ? AND ends > ?").bind(session, Number(account), now).first();
+	return open && (await opens(db, Number(account), Number(order), "order")) ? Number(order) : null;
 }
 
 /** Whose private page a key is of, with what they can use again, or null. */

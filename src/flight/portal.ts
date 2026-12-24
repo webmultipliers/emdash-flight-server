@@ -87,14 +87,14 @@ export async function portal(request: Request, path: string, about: Portal): Pro
 /** One booking, for an account that opens it. */
 async function booking(
 	request: Request,
-	{ account }: Session,
+	session: Session,
 	kind: "order" | "results",
 	id: number,
 	{ db, now, send = fetch, bucket }: Portal,
 ): Promise<Response> {
 	if (kind === "results" && request.method === "POST") return new Response(null, { status: 405, headers: { Allow: "GET" } });
-	if (!(await opens(db, account.id, id, kind))) return nothing();
-	return showOrder(request, db, kind, id, now, send, bucket, { pass: await passFor(db, account.id, id, now) });
+	if (!(await opens(db, session.account.id, id, kind))) return nothing();
+	return showOrder(request, db, kind, id, now, send, bucket, { pass: await passFor(db, session, id, now) });
 }
 
 /** What the script needs to know, and where it says what went wrong. */

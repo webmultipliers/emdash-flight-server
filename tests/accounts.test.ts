@@ -19,6 +19,7 @@ import {
 import { linksOf, setLink } from "../src/flight/links.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
 import { passFor, theirsBy } from "../src/flight/shelf.ts";
+import { sessionOf } from "../src/flight/signin.ts";
 import { forget, remove } from "../src/flight/store.ts";
 import { ACTOR, add, r2, setUp } from "./helpers.ts";
 import { env as bindings } from "./platform.ts";
@@ -301,6 +302,9 @@ test("a draft the operator still works on isn't there, and one the sponsor has t
 		assert.equal((await one.see("/account")).text.includes(`/${order}"`), false);
 	}
 	asking(sqlite, draft);
+	const only = await member(mine.sponsor, "results", "Only results");
+	assert.equal((await only.see(`/account/results/${draft}`)).status, 404);
+	assert.equal((await only.see("/account")).text.includes(`/${draft}"`), false);
 	assert.equal((await one.see(`/account/orders/${draft}`)).status, 200);
 });
 
@@ -340,6 +344,20 @@ test("a new link takes the place of a lost passkey, and signs out whoever has it
 	assert.equal((await ana.make(link)).done, true);
 	assert.equal((await ana.see("/account")).status, 200);
 	assert.equal((await thief.see("/account")).status, 401);
+	assert.equal((await thief.enter(thief.device)).status, 403);
+});
+
+test("turning an account off locks out whoever got in, also once it is on again for its owner", async () => {
+	const { db, sqlite, member, browser, sponsor } = await server();
+	// Someone else used the link, so the only passkey is theirs.
+	const thief = await member(sponsor);
+	await setAccount(db, thief.id, false, ACTOR, now());
+	assert.equal(sqlite.prepare("SELECT * FROM account_passkeys").all().length, 0);
+	await setAccount(db, thief.id, true, ACTOR, now());
+	assert.equal((await thief.see("/account")).status, 401);
+	const link = await invite(db, thief.id, ACTOR, now());
+	assert.equal((await thief.enter(thief.device)).status, 403, "while the owner's link waits, too");
+	assert.equal((await browser().make(link)).done, true);
 	assert.equal((await thief.enter(thief.device)).status, 403);
 });
 
@@ -465,14 +483,21 @@ test("without accounts there is no page to sign in on, and no passkey, link or s
 test("a pass to use a sponsor's pictures again ends with the account's link", async () => {
 	const { db, sponsored, member } = await server();
 	const [mine, other] = [await sponsored("Aster"), await sponsored("Birch")];
-	const { id } = await member(mine.sponsor);
-	const pass = await passFor(db, id, mine.order, now());
+	const ana = await member(mine.sponsor);
+	const { id } = ana;
+	const session = await sessionOf(new Request(`${SERVER}/account`, { headers: { Cookie: ana.cookie() } }), db, now());
+	assert.ok(session);
+	const pass = await passFor(db, session, mine.order, now());
 	assert.equal((await theirsBy(db, pass, now()))?.sponsor.name, "Aster");
 	assert.equal(await theirsBy(db, pass.replace(`.${mine.order}.`, `.${other.order}.`), now()), null);
-	assert.equal(await theirsBy(db, await passFor(db, id, other.order, now()), now()), null);
+	assert.equal(await theirsBy(db, await passFor(db, session, other.order, now()), now()), null);
 	assert.equal(await theirsBy(db, pass, now() + 3 * 3600), null);
 	await linkSponsor(db, id, { sponsor: mine.sponsor, role: "results" }, ACTOR, now());
 	assert.equal(await theirsBy(db, pass, now()), null);
+	await linkSponsor(db, id, { sponsor: mine.sponsor, role: "order" }, ACTOR, now());
+	assert.ok(await theirsBy(db, pass, now()));
+	await ana.send("/account", { do: "out" });
+	assert.equal(await theirsBy(db, pass, now()), null, "it ends with the session too");
 });
 
 test("an account goes with its sponsor's personal details, and one that also has others stays", async () => {

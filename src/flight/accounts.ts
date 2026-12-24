@@ -61,13 +61,16 @@ const SHOWN = `o.kind <> 'house' AND (
 	OR (o.status = 'draft' AND (o.prepaid = 1 OR EXISTS (SELECT 1 FROM agreement_asks WHERE order_id = o.id)))
 	OR (o.status = 'cancelled' AND EXISTS (SELECT 1 FROM totals WHERE flight_id IN (SELECT id FROM flights WHERE order_id = o.id))))`;
 
+/** Whoever only gets results has none of a draft, where `s` is the account's link. */
+const FOR_ROLE = "(s.role = 'order' OR o.status <> 'draft')";
+
 /** Whether an account opens this page of an order. */
 export async function opens(db: D1Database, account: number, order: number, kind: Role): Promise<boolean> {
 	await ready(db);
 	const found = await db
 		.prepare(
 			`SELECT s.role FROM orders o JOIN account_sponsors s ON s.sponsor_id = o.sponsor_id JOIN accounts a ON a.id = s.account_id
-			WHERE a.id = ?1 AND a.enabled = 1 AND o.id = ?2 AND ${SHOWN}`,
+			WHERE a.id = ?1 AND a.enabled = 1 AND o.id = ?2 AND ${FOR_ROLE} AND ${SHOWN}`,
 		)
 		.bind(account, order)
 		.first<{ role: string }>();
@@ -93,7 +96,7 @@ export async function shownTo(db: D1Database, account: number, before: number, m
 	const { results } = await db
 		.prepare(
 			`SELECT o.id FROM orders o JOIN account_sponsors s ON s.sponsor_id = o.sponsor_id
-			WHERE s.account_id = ?1 AND (?2 = 0 OR o.id < ?2) AND ${SHOWN} ORDER BY o.id DESC LIMIT ?3`,
+			WHERE s.account_id = ?1 AND (?2 = 0 OR o.id < ?2) AND ${FOR_ROLE} AND ${SHOWN} ORDER BY o.id DESC LIMIT ?3`,
 		)
 		.bind(account, before, most + 1)
 		.all<{ id: number }>();
@@ -241,19 +244,20 @@ export async function invite(db: D1Database, id: number, actor: Actor, now: numb
 	return key;
 }
 
-/** Everything that lets an account in now. Its passkeys stay, unless they are asked for too. */
-const shut = (db: D1Database, id: number, passkeys: boolean) =>
-	["account_sessions", "account_invites", ...(passkeys ? ["account_passkeys"] : [])].map((table) =>
-		db.prepare(`DELETE FROM ${table} WHERE account_id = ?`).bind(id),
-	);
+/** Everything that lets an account in. */
+const shut = (db: D1Database, id: number) =>
+	["account_sessions", "account_invites", "account_passkeys"].map((table) => db.prepare(`DELETE FROM ${table} WHERE account_id = ?`).bind(id));
 
-/** Turn an account off, which signs it out everywhere, or on again with the passkeys it had. */
+/**
+ * Turn an account off, or on again. Its passkeys go as it is turned off: one of
+ * them may be why, and turning it on to make a new link would let that one in.
+ */
 export async function setAccount(db: D1Database, id: number, on: boolean, actor: Actor, now: number): Promise<void> {
 	await find(db, id);
 	await db.batch([
 		db.prepare("UPDATE accounts SET enabled = ?1 WHERE id = ?2 AND enabled <> ?1").bind(on ? 1 : 0, id),
 		logged(db, id, on ? "Turned on" : "Turned off", actor, now),
-		...(on ? [] : shut(db, id, false)),
+		...(on ? [] : shut(db, id)),
 	]);
 }
 
@@ -263,7 +267,7 @@ export async function dropAccount(db: D1Database, id: number, actor: Actor, now:
 		db.prepare("DELETE FROM accounts WHERE id = ?").bind(id),
 		logged(db, id, "Deleted", actor, now),
 		db.prepare("DELETE FROM account_sponsors WHERE account_id = ?").bind(id),
-		...shut(db, id, true),
+		...shut(db, id),
 	]);
 }
 

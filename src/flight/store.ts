@@ -1582,7 +1582,9 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 			)
 			.bind(id),
 		db.prepare("DELETE FROM account_sponsors WHERE sponsor_id = ?").bind(id),
-		db.prepare("DELETE FROM account_passkeys WHERE account_id NOT IN (SELECT id FROM accounts)"),
+		...["account_passkeys", "account_sessions", "account_invites"].map((name) =>
+			db.prepare(`DELETE FROM ${name} WHERE account_id NOT IN (SELECT id FROM accounts)`),
+		),
 		// A picture can show a person. Those in ads stay with the ads.
 		db.prepare("DELETE FROM sponsor_pictures WHERE sponsor_id = ?").bind(id),
 		// Of a change they asked for, what it was and what it cost stays with the order.

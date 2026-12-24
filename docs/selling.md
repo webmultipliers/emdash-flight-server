@@ -287,13 +287,15 @@ The two private links are enough for most sponsors. Someone who comes back often
 
 **Send a link only to an address or a number you know is theirs.** Whoever opens it gets into the account.
 
-**A draft you still work on** isn't in the account until its sponsor has something to do: it came from their request, runs once it is paid, or has an insertion order to accept.
+**When you get that email and it wasn't them**, turn the account off.
 
-**When someone loses their passkey**, make a new link on the account's screen. Be sure that it is them who asks: call them, or write to an address you already had. Once the link is used, their earlier passkeys stop working and they are signed out everywhere else. There is no other way back in, by email or otherwise. They can prevent it by adding a second passkey on another device.
+**A draft you still work on** isn't in the account until its sponsor has something to do: it came from their request, runs once it is paid, or has an insertion order to accept. Someone who only sees results never sees a draft.
+
+**When someone loses their passkey**, make a new link on the account's screen. Be sure that it is them who asks: call them, or write to an address you already had. Once the link is used, their earlier passkeys stop working and they are signed out everywhere else. If the device was stolen, turn the account off and on first: that ends its passkeys at once. There is no other way back in, by email or otherwise. They can prevent it by adding a second passkey on another device.
 
 **When your server moves to another address**, passkeys made at the old one don't work there. Each account's screen says so. Make everyone a new link.
 
-**To take access away**, unlink one sponsor, or turn the account off. Both work from their next click. Private links you or they passed on, such as those for results and invoices, are separate and go on working: replace those on the order.
+**To take access away**, unlink one sponsor, or turn the account off. Both work from their next click. Turning it off also ends its passkeys for good, so do that at once when you think someone else got in. To let its owner back in, turn it on and make a new link. Private links, such as those for results and invoices or of a request they sent, are separate and go on working: replace those on the order.
 
 An account nobody signed in to for a year is deleted. The sponsors and their orders stay.
 

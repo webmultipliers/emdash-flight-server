@@ -364,7 +364,13 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		case "account-on":
 		case "account-off":
 			await setAccount(db, Number(value), action === "account-on", actor, now);
-			return { place: { view: "accounts", id: Number(value) }, done: action === "account-on" ? "It is on again." : "It is off, and signed out everywhere." };
+			return {
+				place: { view: "accounts", id: Number(value) },
+				done:
+					action === "account-on"
+						? "It is on again. Make a link, so that they can sign in."
+						: "It is off. Nobody can sign in to it, and its passkeys are gone.",
+			};
 		case "account-unlink": {
 			const { id, sponsor } = value as { id: number; sponsor: number };
 			await unlinkSponsor(db, Number(id), Number(sponsor), actor, now);

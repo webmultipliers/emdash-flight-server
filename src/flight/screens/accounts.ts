@@ -156,7 +156,7 @@ function account(one: Listed, all: Records, given: Record<string, string>, serve
 								one.passkeys.length > 0
 									? {
 											title: "Make a new link?",
-											text: "It is for someone who lost their passkey, or whose passkey is for another address. Once it is used, all their earlier passkeys stop working. Be sure that it is them who asks: call them, or write to an address you already had.",
+											text: "It is for someone who lost their passkey, or whose passkey is for another address. Once it is used, all their earlier passkeys stop working. If someone else may have one, turn the account off first, which ends them now. Be sure that it is them who asks: call them, or write to an address you already had.",
 										}
 									: undefined,
 							),
@@ -216,7 +216,7 @@ function account(one: Listed, all: Records, given: Record<string, string>, serve
 				one.enabled
 					? press("account-off", "Turn it off", one.id, {
 							title: "Turn it off?",
-							text: "They are signed out everywhere, and can’t sign in until you turn it on again.",
+							text: "They are signed out everywhere, and their passkeys stop working for good. To let them in again, turn it on and make a new link.",
 						})
 					: press("account-on", "Turn it on", one.id),
 				press("account-delete", "Delete", one.id, {

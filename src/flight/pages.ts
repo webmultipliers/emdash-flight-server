@@ -146,6 +146,8 @@ export interface Visit {
 	hour?: number;
 	/** Whose ads the page shows already, in its other placements. */
 	beside?: Neighbor[];
+	/** The sponsors this reader asked their browser not to show. */
+	hidden?: number[];
 }
 
 /** A sponsor with an ad on the page. */

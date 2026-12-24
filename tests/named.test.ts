@@ -107,5 +107,10 @@ test("the page's words escape a name, drop an address that isn't one, and say wh
 	assert.match(html, /can load files from other companies/);
 	assert.match(html, /for about two hours at most/);
 	assert.match(html, /<a href="\/shop\/sponsor">Sponsor Shop/);
+	assert.match(html, /Nothing is stored on your device\./);
+	assert.match(
+		namedWords({ ...site, why: true }, [], { others: false, links: false }),
+		/your browser remembers that for the website, and nothing else is stored/,
+	);
 	assert.doesNotMatch(namedWords({ ...site, selling: false }, [], { others: false, links: false }), /other companies|two hours|\/shop\/sponsor/);
 });

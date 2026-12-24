@@ -35,6 +35,7 @@ export type Why =
 	| "full"
 	| "rival"
 	| "own"
+	| "hidden"
 	| "spare"
 	| "unknown";
 
@@ -137,6 +138,8 @@ export interface Facts {
 	before: { flight_id: number; served: number }[];
 	/** What was over the most one ad counts in a day. */
 	ceiling: { day: string; flight_id: number }[];
+	/** The days on which a reader's browser had been asked not to show its sponsor. */
+	hidden: { day: string; flight_id: number }[];
 }
 
 /** The longest an audit looks back, in days. */
@@ -231,6 +234,7 @@ export function audited(facts: Facts): Audited[] {
 	const asked = new Map(facts.requests.map((one) => [`${one.day} ${one.placement_id}`, one]));
 	const busy = new Set([...facts.requests.filter((one) => one.requests > 0), ...facts.totals].map((one) => one.day));
 	const over = new Set(facts.ceiling.map((one) => `${one.day} ${one.flight_id}`));
+	const unwanted = new Set(facts.hidden.map((one) => `${one.day} ${one.flight_id}`));
 	const sells = new Map(facts.categories.map((one) => [one.id, parts(one.categories)]));
 	const neighbor = ({ sponsor_id: sponsor, whole }: OrderThen) => ({ sponsor, whole: whole === 1, categories: sells.get(sponsor) ?? [] });
 
@@ -361,6 +365,7 @@ export function audited(facts: Facts): Audited[] {
 			else if (spent && less) why.add(spent);
 			if (over.has(`${day} ${one.id}`)) why.add("ceiling");
 			if (crowd && less) why.add("crowd");
+			if (less && unwanted.has(`${day} ${one.id}`)) why.add("hidden");
 			if (spare && got !== null && got > due) why.add("spare");
 			const sponsors: string[] = [];
 			if (less) {
@@ -427,6 +432,7 @@ const SAYS: Record<Why, [string, string]> = {
 	aimed: ["Bookings for some pages, devices or countries only were sold on top", "The spot was shared with more advertisers on some pages"],
 	full: ["All of it was sold to others, so nothing was left to split", "Nothing was left to share"],
 	rival: ["A sponsor it is never beside was on the website", "An advertiser yours is never shown beside was on the website"],
+	hidden: ["Readers had asked their browser not to show this sponsor", "Some readers chose not to see your ads"],
 	own: ["Another flight of its order showed there", "Another of your ads showed there"],
 	spare: ["Nobody else took the rest", "Part of the spot wasn’t sold, and you had it too"],
 	unknown: ["Nothing that was kept says why. Test a request to see what happens now", "The website can tell you more"],
@@ -520,7 +526,7 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 	const days = Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, index) => addDays(from, index));
 	const ids = JSON.stringify(about);
 	const PLACES = "(SELECT id FROM placements WHERE site_id = ?1)";
-	const [placements, requests, totals, categories, ceiling] = await db.batch([
+	const [placements, requests, totals, categories, ceiling, hidden] = await db.batch([
 		db.prepare("SELECT id, enabled FROM placements WHERE site_id = ?1").bind(site.id),
 		// Each day and placement is found by its key, so other sites' rows aren't read.
 		db
@@ -538,6 +544,9 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 			.prepare(
 				`SELECT DISTINCT day, flight_id FROM refused WHERE day BETWEEN ?2 AND ?3 AND site_id = ?1 AND reason = 'ceiling' AND flight_id IN (SELECT value FROM json_each(?4))`,
 			)
+			.bind(site.id, from, to, ids),
+		db
+			.prepare(`SELECT day, flight_id FROM hidden_totals WHERE day BETWEEN ?2 AND ?3 AND site_id = ?1 AND flight_id IN (SELECT value FROM json_each(?4))`)
 			.bind(site.id, from, to, ids),
 	]);
 	const counted = totals.results as Facts["totals"];
@@ -589,5 +598,6 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 		totals: counted,
 		before: before.results as Facts["before"],
 		ceiling: ceiling.results as Facts["ceiling"],
+		hidden: hidden.results as Facts["hidden"],
 	};
 }

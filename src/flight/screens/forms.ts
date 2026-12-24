@@ -481,7 +481,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				),
 				toggle(
 					"Readers can ask why they see an ad",
-					"The label on each ad becomes a button. It says who the sponsor is and that nothing about the reader was used or kept, and lets them report the ad to you with one of a few reasons.",
+					"The label on each ad becomes a button. It says who the sponsor is and that nothing about the reader was used or kept, and lets them report the ad to you with one of a few reasons, or stop seeing that sponsor here, which their own browser remembers.",
 					"why",
 					"0",
 				),

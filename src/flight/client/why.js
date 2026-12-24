@@ -1,9 +1,11 @@
 /**
  * What a pressed label opens, on a website whose readers can ask why they see
  * an ad, in a small box over it: who it is from, that nothing about the reader was kept, and a way to
- * report it with one of a few reasons. flight.js loads this only when a label
- * is pressed, and gives it what it needs. It sets no cookie, stores nothing,
- * and sends only the showing's own code and the reason.
+ * report it with one of a few reasons, or to stop seeing its sponsor here.
+ * flight.js loads this only when a label is pressed, and gives it what it
+ * needs. It sets no cookie, and sends only the showing's own code and the
+ * reason. A sponsor the reader hides is remembered by their browser, for this
+ * website, and the panel says so.
  */
 (() => {
 	const STYLE = `
@@ -29,10 +31,15 @@
 	};
 
 	/** Open what is behind a label, or close it when it is open. Every word is written as text. */
-	document.currentScript.open = ({ server, site, label, box, token, sponsor }) => {
+	document.currentScript.open = ({ server, site, label, box, token, sponsor, code, hidden, hide }) => {
+		/** What the reader hid while this was open. Its ad goes when the panel closes, so that what was pressed can be read and undone. */
+		let pressed = null;
 		const close = () => {
 			box.querySelector(".why")?.remove();
 			label.setAttribute("aria-expanded", "false");
+			if (pressed) {
+				hide(pressed);
+			}
 		};
 		if (box.querySelector(".why")) {
 			close();
@@ -86,7 +93,37 @@
 			buttons.replaceChildren(...Object.entries(REASONS).map(([reason, words]) => button(words, () => send(reason))), done);
 			buttons.firstChild.focus();
 		};
-		buttons.append(button("Report", ask), done);
+		const name = sponsor || "this sponsor";
+		const first = () => {
+			const others = hidden().filter((one) => one.code !== code);
+			buttons.replaceChildren(
+				button("Report", ask),
+				...(code ? [button(`Hide ${name}`, stop)] : []),
+				...(others.length > 0 ? [button(others.length === 1 ? `Show ${others[0].name} again` : `Show the ${others.length} I hid again`, again)] : []),
+				done,
+			);
+		};
+		const stop = () => {
+			pressed = [...hidden().filter((one) => one.code !== code), { code, name }];
+			said.textContent = `You won’t see ${name} on ${site} in this browser. Only your browser remembers that.`;
+			buttons.replaceChildren(
+				button("Undo", () => {
+					pressed = null;
+					said.textContent = "";
+					first();
+					buttons.firstChild.focus();
+				}),
+				done,
+			);
+			buttons.firstChild.focus();
+		};
+		const again = () => {
+			hide([]);
+			said.textContent = "Your browser forgot them. They can show again.";
+			first();
+			done.focus();
+		};
+		first();
 		panel.append(
 			make(
 				"p",

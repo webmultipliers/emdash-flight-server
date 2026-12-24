@@ -96,6 +96,7 @@ export type Reason =
 	| "size"
 	| "alone"
 	| "rival"
+	| "hidden"
 	| "full"
 	| "house"
 	| "smaller"
@@ -107,8 +108,11 @@ export function outBy(flight: Candidate, today: string, visit: Visit): Reason | 
 	if (!TIERS.includes(flight.tier) || flight.share <= 0 || flight.problems.length > 0) return "invalid";
 	if (flight.starts > today) return "not-started";
 	if (flight.ends !== "" && flight.ends < today) return "ended";
-	return flight.spent ?? ruledOut(flight.rules, visit) ?? apart(flight.owner, visit.beside);
+	return flight.spent ?? ruledOut(flight.rules, visit) ?? apart(flight.owner, visit.beside) ?? unwanted(flight.owner, visit.hidden);
 }
+
+/** A reader's own choice comes last, so that it is only counted where the ad could have shown. */
+const unwanted = (owner?: Neighbor, hidden: number[] = []): Reason | null => (owner !== undefined && hidden.includes(owner.sponsor) ? "hidden" : null);
 
 /** Why a sponsor can't be on a page with the ones who are: one of them has it to themselves, or they compete. */
 function apart(owner?: Neighbor, beside: Neighbor[] = []): Reason | null {

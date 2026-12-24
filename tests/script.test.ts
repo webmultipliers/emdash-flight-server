@@ -19,6 +19,7 @@ interface Asked {
 	site: string;
 	device: string;
 	placements: { id: string; keys: string[]; sizes: string[] }[];
+	hidden?: string[];
 }
 
 /** A page's own side of a test: its address, its markup, what runs before the script, and more of the site's settings. */
@@ -497,6 +498,75 @@ test("where a site lets readers ask, the label is a button that says who the ad 
 	(ad()?.querySelector(".why") as HTMLElement).dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
 	assert.equal(ad()?.querySelector(".why"), null);
 	close();
+});
+
+test("a reader hides a sponsor: the browser remembers it, says so with each question, and forgets it when asked", async () => {
+	const answer = { keep: false, token: "t", format: "text", fields: WORDS, sponsor: "0123456789abcdef" };
+	const { window, asked, ad, close } = await page(answer, undefined, { site: { why: "Shop" } });
+	assert.equal("hidden" in asked[0], false, "nothing is said while nothing is hidden");
+	const open = async () => {
+		(ad()?.querySelector(".label") as HTMLButtonElement).click();
+		const loaded = window.document.querySelector("script[src]") as HTMLScriptElement;
+		if (!("open" in loaded)) {
+			Object.defineProperty(window.document, "currentScript", { get: () => loaded, configurable: true });
+			window.eval(WHY);
+			loaded.dispatchEvent(new window.Event("load"));
+		}
+		await rest();
+		return ad()?.querySelector(".why") as HTMLElement;
+	};
+	const words = (panel: HTMLElement) => [...panel.querySelectorAll("button")].map((one) => one.textContent);
+	const press = (panel: HTMLElement, text: string) =>
+		([...panel.querySelectorAll("button")].find((one) => one.textContent === text) as HTMLButtonElement).click();
+
+	let panel = await open();
+	assert.deepEqual(words(panel), ["Report", "Hide Northwind", "Close"]);
+	press(panel, "Hide Northwind");
+	assert.match(panel.querySelector('[role="status"]')?.textContent ?? "", /You won’t see Northwind on Shop in this browser\. Only your browser remembers that/);
+	assert.deepEqual(words(panel), ["Undo", "Close"]);
+	// Undone before the panel closes, nothing was kept or asked.
+	press(panel, "Undo");
+	press(panel, "Close");
+	assert.equal(window.localStorage.length, 0);
+	assert.equal(asked.length, 1);
+
+	panel = await open();
+	press(panel, "Hide Northwind");
+	press(panel, "Close");
+	await rest(50);
+	assert.deepEqual(JSON.parse(window.localStorage.getItem("flight:hidden") ?? ""), [{ code: "0123456789abcdef", name: "Northwind" }]);
+	assert.deepEqual(asked.at(-1)?.hidden, ["0123456789abcdef"], "its place is asked about again, with what is hidden");
+	assert.equal(asked.length, 2);
+	assert.deepEqual([...window.flight.hidden()], ["Northwind"]);
+	assert.equal(window.document.cookie, "");
+	close();
+
+	// On another page of the website the browser still knows, and another sponsor's ad offers to show them again.
+	const next = await page({ ...answer, sponsor: "f".repeat(16), fields: { ...WORDS, sponsored: "Contoso" } }, undefined, {
+		site: { why: "Shop" },
+		before: 'localStorage.setItem("flight:hidden", JSON.stringify([{ code: "0123456789abcdef", name: "Northwind" }, { code: 5 }, "x"]))',
+	});
+	assert.deepEqual(next.asked[0].hidden, ["0123456789abcdef"]);
+	(next.ad()?.querySelector(".label") as HTMLButtonElement).click();
+	const loaded = next.window.document.querySelector("script[src]") as HTMLScriptElement;
+	Object.defineProperty(next.window.document, "currentScript", { get: () => loaded, configurable: true });
+	next.window.eval(WHY);
+	loaded.dispatchEvent(new next.window.Event("load"));
+	await rest();
+	panel = next.ad()?.querySelector(".why") as HTMLElement;
+	assert.deepEqual(words(panel), ["Report", "Hide Contoso", "Show Northwind again", "Close"]);
+	press(panel, "Show Northwind again");
+	assert.equal(next.window.localStorage.length, 0);
+	assert.deepEqual([...next.window.flight.hidden()], []);
+	assert.deepEqual(words(panel), ["Report", "Hide Contoso", "Close"]);
+	next.close();
+
+	// A site that didn't turn it on never reads what the browser keeps.
+	const off = await page(answer, undefined, {
+		before: 'localStorage.setItem("flight:hidden", JSON.stringify([{ code: "0123456789abcdef", name: "Northwind" }]))',
+	});
+	assert.equal("hidden" in off.asked[0], false);
+	off.close();
 });
 
 test("a preview's label isn't pressed: there is no showing to report", async () => {

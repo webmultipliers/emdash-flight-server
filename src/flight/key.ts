@@ -8,7 +8,7 @@
  */
 
 import { ready } from "./schema.ts";
-import { LIFE, open, type Showing, signed } from "./tokens.ts";
+import { LIFE, open, type Showing, sign, signed } from "./tokens.ts";
 
 /** How long a started Worker keeps the key before it looks for a newer one, in seconds. */
 const FRESH = 300;
@@ -19,6 +19,8 @@ const OLD = "secret.";
 interface Keys {
 	secret: string;
 	old: { secret: string; until: number }[];
+	/** What a sponsor's name for a reader's browser is made with. Replacing the key leaves it, so that what readers hid stays hidden. */
+	hide: string;
 	/** When it was read, by this Worker's clock. */
 	at: number;
 }
@@ -29,13 +31,14 @@ const looking = new WeakSet<D1Database>();
 async function read(db: D1Database): Promise<Keys> {
 	await ready(db);
 	const { results } = await db
-		.prepare(`SELECT key, value FROM meta WHERE key = 'secret' OR (key > '${OLD}' AND key < 'secret/')`)
+		.prepare(`SELECT key, value FROM meta WHERE key IN ('secret', 'hide') OR (key > '${OLD}' AND key < 'secret/')`)
 		.all<{ key: string; value: string }>();
 	const secret = results.find((row) => row.key === "secret")?.value;
 	if (!secret) throw new Error("The Flight database has no token secret.");
 	return {
 		secret,
-		old: results.filter((row) => row.key !== "secret").map((row) => ({ secret: row.value, until: Number(row.key.slice(OLD.length)) })),
+		hide: results.find((row) => row.key === "hide")?.value ?? "",
+		old: results.filter((row) => row.key.startsWith(OLD)).map((row) => ({ secret: row.value, until: Number(row.key.slice(OLD.length)) })),
 		at: Date.now() / 1000,
 	};
 }
@@ -64,6 +67,19 @@ async function keys(db: D1Database): Promise<Keys> {
 
 /** The key that signs now. */
 export const keyOf = async (db: D1Database): Promise<string> => (await keys(db)).secret;
+
+/**
+ * A sponsor's name for a reader's browser, which remembers the ones its reader
+ * hid: it says no number of ours, and is the same for as long as this database
+ * is. Null on a database that can't make one yet.
+ */
+export async function codeOf(db: D1Database, sponsor: number): Promise<string | null> {
+	const { hide } = await keys(db);
+	return hide === "" ? null : (await sign(`sponsor.${sponsor}`, hide)).slice(0, CODE);
+}
+const CODE = 16;
+/** Whether something is such a name. */
+export const isCode = (one: unknown): one is string => typeof one === "string" && /^[0-9a-f]{16}$/.test(one);
 
 /** Whether one of our keys signed a text, now or before it was replaced. */
 export async function ours(db: D1Database, text: string, signature: string): Promise<boolean> {

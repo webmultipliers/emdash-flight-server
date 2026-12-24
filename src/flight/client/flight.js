@@ -2,7 +2,9 @@
  * Flight's script: finds a site's placements, asks what each shows, and draws
  * it: words as text, pictures from the server, and an ad with HTML of its own
  * only in a sandboxed frame. It decides nothing, and is never told what else could have run.
- * It sets no cookies and stores nothing on the reader's device.
+ * It sets no cookies. The one thing it keeps on a reader's device is what the
+ * reader pressed: the sponsors they asked not to see on this website, where the
+ * site lets them (unwanted).
  *
  * Served as /<site>/flight.js with the site's own settings written in. A page
  * marks its slots (data-flight), or defines them with window.flight:
@@ -126,6 +128,37 @@
 		return window.innerWidth < 768 ? "phone" : window.innerWidth <= 1024 ? "tablet" : "desktop";
 	}
 
+	/** Where this browser keeps the sponsors its reader asked not to see on this website. */
+	const HIDDEN = "flight:hidden";
+	const MOST_HIDDEN = 30;
+	/** Those sponsors, each with the name the server gave for it and the one the reader saw. Read only where the site lets readers hide one. */
+	let unwanted = [];
+	if (config.why) {
+		try {
+			const kept = JSON.parse(window.localStorage.getItem(HIDDEN)) ?? [];
+			unwanted = kept.filter((one) => typeof one?.code === "string" && typeof one.name === "string").slice(0, MOST_HIDDEN);
+		} catch {
+			// A browser that keeps nothing hides them until the page goes.
+		}
+	}
+	/** Remember another list of them, and ask again for the ads of the ones it adds. */
+	function hide(list) {
+		unwanted = list.slice(-MOST_HIDDEN);
+		try {
+			if (unwanted.length > 0) {
+				window.localStorage.setItem(HIDDEN, JSON.stringify(unwanted));
+			} else {
+				window.localStorage.removeItem(HIDDEN);
+			}
+		} catch {
+			// As above.
+		}
+		const gone = [...showings].filter(([, showing]) => unwanted.some((one) => one.code === showing.code)).map(([element]) => element);
+		if (gone.length > 0) {
+			api.request(gone);
+		}
+	}
+
 	function ask(element) {
 		return { id: element.dataset.flight, token: showings.get(element)?.token, keys: keys(element), sizes: sizes(element) };
 	}
@@ -187,6 +220,7 @@
 					device: device(),
 					placements: elements.map(ask),
 					shown: others.map(([, showing]) => showing.token),
+					...(unwanted.length > 0 && { hidden: unwanted.map((one) => one.code) }),
 				}),
 			});
 			const answer = await response.json();
@@ -424,7 +458,7 @@
 	const DRAWN = { text: textAd, image: imageAd, banner: bannerAd, html: htmlAd };
 
 	/** Draw a message: the label first, every word as text, in styles of its own. */
-	function draw(element, { token, format, fields }) {
+	function draw(element, { token, format, fields, sponsor: code }) {
 		const message = document.createElement("flight-message");
 		message.setAttribute("role", "group");
 		message.setAttribute("aria-label", config.label);
@@ -450,7 +484,9 @@
 			label.type = "button";
 			label.title = "Why am I seeing this?";
 			label.setAttribute("aria-expanded", "false");
-			label.addEventListener("click", () => explain({ site: config.why, label, box, token, sponsor: fields.sponsored ?? "" }));
+			label.addEventListener("click", () =>
+				explain({ site: config.why, label, box, token, sponsor: fields.sponsored ?? "", code, hidden: () => unwanted, hide }),
+			);
 		}
 		box.append(label, DRAWN[format](fields, link));
 		root.append(box);
@@ -459,7 +495,7 @@
 		}
 
 		const about = { format, sponsor: fields.sponsored ?? "", size: fields.size };
-		const showing = { token, message, element, about, drawn: Date.now(), events: new Set(), told: new Set(), owed: 0, due: 0, unwatch() {}, stop() {} };
+		const showing = { token, code, message, element, about, drawn: Date.now(), events: new Set(), told: new Set(), owed: 0, due: 0, unwatch() {}, stop() {} };
 		// A click, the keyboard, or the middle button, on the words or the picture.
 		const listen = (one) => {
 			one.addEventListener("click", () => happened(showing, "click"));
@@ -842,6 +878,10 @@
 			}
 			work();
 		},
+		/** The sponsors this reader asked not to see here, as the reader saw their names. */
+		hidden: () => unwanted.map((one) => one.name),
+		/** Show them again. */
+		unhide: () => hide([]),
 		/** Take slots out of use, before the page removes them or for good. */
 		destroySlots(some) {
 			for (const element of slots(some)) {

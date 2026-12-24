@@ -33,6 +33,7 @@ import { balances, creditsOf, endCredit, giveCredit, returnCredit, shortfall, us
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, suggested } from "./pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, MOST_PARTS, owing, PAYMENTS, STATUSES } from "./orders.ts";
+import { readSizes } from "./pictures.ts";
 import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, leftOut, money, rates, readAsked, report, sum } from "./report.ts";
@@ -908,10 +909,11 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				total: part?.total,
-				requests: onPage(requests, part).map(({ key: _, agreed, answered: ___, img, at, amount, ...one }) => ({
+				requests: onPage(requests, part).map(({ key: _, agreed, answered: ___, img, sizes, original: ____, focus: _____, at, amount, ...one }) => ({
 					...one,
 					price_steps: agreed ? (JSON.parse(agreed) as Agreed).steps : undefined,
 					has_picture: img !== "",
+					pictures: img === "" ? undefined : 1 + readSizes(sizes).length,
 					sent: new Date(at * 1000).toISOString(),
 					amount: amount === null ? null : fromUnits(amount, one.currency),
 				})),

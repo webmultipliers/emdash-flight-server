@@ -9,6 +9,7 @@ import { holds } from "./ads.ts";
 import { type Answer, saidOf } from "./approvals.ts";
 import { type Ad, CODE, isWebAddress, isWorded } from "./creative.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
+import { readSizes } from "./pictures.ts";
 import type { Creative, Order, Records, SponsorRequest } from "./store.ts";
 import { addDays, written } from "./time.ts";
 
@@ -39,7 +40,9 @@ export const adsIn = (order: Order, all: Pick<Records, "creatives" | "flights" |
 export const isOwn = (order: Order, ad: Creative, requests: SponsorRequest[]): boolean =>
 	requests.some(
 		(one) =>
-			one.order_id === order.id && (["format", "sponsored", "title", "desc", "ctatext", "url", "alt", "img"] as const).every((name) => one[name] === ad[name]),
+			one.order_id === order.id &&
+			(["format", "sponsored", "title", "desc", "ctatext", "url", "alt"] as const).every((name) => one[name] === ad[name]) &&
+			[one.img, ...readSizes(one.sizes).map((cut) => cut.img)].includes(ad.img),
 	);
 
 /** The words an ad has none of yet, by the names a sponsor knows them by. */

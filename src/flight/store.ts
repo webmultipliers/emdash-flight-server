@@ -2,7 +2,20 @@
 
 import { ADS_OF, adsOf, HOLDS, holds, MOST_ADS, MOST_TURNS, readMore, writeMore } from "./ads.ts";
 import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
-import { type Ad, CODE, DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isSized, isWebAddress, SIZE, slotSize } from "./creative.ts";
+import {
+	type Ad,
+	bannerSize,
+	CODE,
+	DEFAULT_FORMATS,
+	creativeProblems,
+	FORMATS,
+	IMAGE_KEY,
+	isPayLink,
+	isSized,
+	isWebAddress,
+	SIZE,
+	slotSize,
+} from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
 import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
 import { ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
@@ -254,6 +267,12 @@ export interface SponsorRequest {
 	img: string;
 	img_width: number;
 	img_height: number;
+	/** Its other sizes, as JSON (readSizes() in pictures.ts), the picture they were cut from, and the point that stays in view, such as "50 30". */
+	sizes: string;
+	original: string;
+	focus: string;
+	/** The sponsor whose private page it was sent from, or 0. */
+	sent_by: number;
 	note: string;
 	status: "new" | "booked" | "declined";
 	/** What the operator answered, for the sponsor to read. */
@@ -1460,6 +1479,9 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 		...(table === "orders" ? [db.prepare("DELETE FROM letters WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM agreement_asks WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM proposals WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
+		...(table === "sponsors"
+			? [db.prepare("DELETE FROM sponsor_pictures WHERE sponsor_id = ?1 AND NOT EXISTS (SELECT 1 FROM sponsors WHERE id = ?1)").bind(id)]
+			: []),
 		...(table === "orders" || table === "creatives"
 			? ["ad_answers", "ad_notes"].map((its) =>
 					db.prepare(`DELETE FROM ${its} WHERE ${ONE[table]}_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id),
@@ -1522,10 +1544,12 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 			.bind(emails, sponsor.name.trim()),
 		db
 			.prepare(
-				`UPDATE sponsor_requests SET email = '', note = '', reply = '', agreed = CASE agreed WHEN '' THEN '' ELSE json_set(agreed, '$.email', '', '$.note', '') END
+				`UPDATE sponsor_requests SET email = '', note = '', reply = '', original = '', agreed = CASE agreed WHEN '' THEN '' ELSE json_set(agreed, '$.email', '', '$.note', '') END
 				WHERE id IN (SELECT value FROM json_each(?))`,
 			)
 			.bind(ids),
+		// A picture can show a person. Those in ads stay with the ads.
+		db.prepare("DELETE FROM sponsor_pictures WHERE sponsor_id = ?").bind(id),
 		db.prepare("UPDATE ad_answers SET note = '', reply = '' WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?)").bind(id),
 		db
 			.prepare(
@@ -1583,6 +1607,8 @@ export async function book(
 	now: number,
 	status: "authorized" | "draft" = "authorized",
 	also: D1PreparedStatement[] = [],
+	/** More sizes of its banner. Each becomes an ad of its own, in the flights whose placement takes it. */
+	sizes: { img: string; img_width: number; img_height: number }[] = [],
 ): Promise<{ id: number; again: boolean }> {
 	const wanted = Array.isArray(values.issues) ? values.issues.map(Number) : [];
 	const all = await load(db, { now, sites: actor.sites, ids: { ...naming(values), issues: wanted } });
@@ -1631,6 +1657,18 @@ export async function book(
 	if (!Object.hasOwn(FORMATS, ad.format) || (ad.format === "html" && !creative))
 		throw new Problem("Choose a text ad, an image ad or a banner. An HTML ad is added under Creatives first.");
 	if (ad.img !== "" && !IMAGE_KEY.test(ad.img)) throw new Problem("Choose a picture from the media library.");
+	const cuts = [{ img: ad.img, img_width: Number(values.img_width) || 0, img_height: Number(values.img_height) || 0 }, ...(creative ? [] : sizes)];
+	/** In SQL: the ID of one of them. They are made one after the other, so the last one has the highest. */
+	const madeAs = (at: number) => `(SELECT MAX(id) - ${cuts.length - 1 - at} FROM creatives)`;
+	const adsFor = (placement: Placement) => {
+		const taken = new Set<string>();
+		const fits = cuts.flatMap((cut, at) => {
+			const size = bannerSize(cut, parts(placement.sizes));
+			return size === "" || taken.has(size) ? [] : taken.add(size) && [at];
+		});
+		// With none that fits, it says so itself (adProblems()).
+		return ad.format === "banner" && fits.length > 0 ? fits.slice(0, MOST_ADS) : [0];
+	};
 	const named = name || crypto.randomUUID();
 	const SPONSOR = "(SELECT id FROM sponsors WHERE name = ?)";
 	try {
@@ -1642,16 +1680,16 @@ export async function book(
 			db.prepare("UPDATE sponsors SET archived = 0 WHERE name = ? AND archived = 1").bind(sponsor),
 			...(creative
 				? []
-				: [
+				: cuts.map((cut) =>
 						db
 							.prepare(
 								`INSERT INTO creatives (sponsor_id, format, sponsored, title, desc, ctatext, url, alt, img, img_width, img_height) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 							)
 							.bind(
 								...[sponsor, ad.format, text(values, "sponsored") || sponsor, text(values, "title"), text(values, "desc"), text(values, "ctatext")],
-								...[text(values, "url"), text(values, "alt"), ad.img, Number(values.img_width) || 0, Number(values.img_height) || 0],
+								...[text(values, "url"), text(values, "alt"), cut.img, cut.img_width, cut.img_height],
 							),
-					]),
+					)),
 			db
 				.prepare(
 					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until, whole, prepaid, renew_days) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -1670,20 +1708,22 @@ export async function book(
 					values.prepaid === true ? 1 : 0,
 					renewDays(values),
 				),
-			...placements.map(({ id }) =>
-				db
+			...placements.map((placement) => {
+				const [first, ...rest] = adsFor(placement);
+				const also = rest.length > 0 ? rest.map((at) => `${madeAs(at)} || ':1'`).join(" || ',' || ") : "''";
+				return db
 					.prepare(
 						`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours)
-						VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						VALUES (${ORDER}, COALESCE(?, ${madeAs(first)}), ?, COALESCE(?, ${also}), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 					)
 					.bind(
-						...[creative?.id ?? null, turns, more, id, tier, sold, part, count, starts, placed],
+						...[creative?.id ?? null, turns, creative ? more : null, placement.id, tier, sold, part, count, starts, placed],
 						...[aimed.pages, aimed.except_pages, aimed.devices, aimed.countries, aimed.weekdays, aimed.hours],
-					),
-			),
+					);
+			}),
 			...issues.map(({ id }) =>
 				db
-					.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, key) VALUES (${ORDER}, COALESCE(?, (SELECT MAX(id) FROM creatives)), ?, ${NEW_KEY})`)
+					.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, key) VALUES (${ORDER}, COALESCE(?, ${madeAs(0)}), ?, ${NEW_KEY})`)
 					.bind(creative?.id ?? null, id),
 			),
 			db

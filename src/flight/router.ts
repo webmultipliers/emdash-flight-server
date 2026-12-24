@@ -35,6 +35,7 @@ import { waitUntil } from "cloudflare:workers";
 import script from "./client/flight.js?raw";
 import frame from "./client/frame.js?raw";
 import picker from "./client/pick.js?raw";
+import cutter from "./client/cut.js?raw";
 import pricer from "./client/price.js?raw";
 import why from "./client/why.js?raw";
 import { readBody } from "./body.ts";
@@ -93,11 +94,12 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 			fetch,
 			pricer,
 			async () => !(await env.SETUP_LIMIT.limit({ key: `code:${await sender(request, env)}` })).success,
+			cutter,
 		);
 	const named = /^\/([a-z][a-z0-9-]{0,39})\/sponsors\/?$/.exec(pathname)?.[1];
 	if (named) return namedPage(request, env.FLIGHT_DB, named, () => tooMany(request, env, "sponsor"), clock());
 	const [, kind, key] = /^\/(order|results)\/([a-f0-9]{32})\/?$/.exec(pathname) ?? [];
-	if (isLinkKind(kind)) return orderPage(request, env.FLIGHT_DB, kind, key, () => tooMany(request, env, "sponsor"), clock());
+	if (isLinkKind(kind)) return orderPage(request, env.FLIGHT_DB, kind, key, () => tooMany(request, env, "sponsor"), clock(), fetch, env.MEDIA);
 	const stop = /^\/stop\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
 	if (stop) return stopPage(request, env.FLIGHT_DB, stop, () => tooMany(request, env, "sponsor"), clock());
 	const paper = /^\/invoice\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];

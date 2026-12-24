@@ -1,7 +1,8 @@
 /**
  * The pictures sponsors send with a request. Each is kept under a name nobody
  * is told, and shown only on the request's private page, until the operator
- * books it. Then it goes to EmDash's media library like any other.
+ * books it. Then it goes to EmDash's media library like any other. The ones a
+ * sponsor keeps to use again (shelf.ts) stay as private as that.
  */
 
 import { bare } from "./bare.ts";
@@ -12,6 +13,9 @@ import { ready } from "./schema.ts";
 /** Where they are in the bucket. Its names never look like the library's, so /v1/image/ doesn't serve one. */
 const ASKED = "requests/";
 export const ASKED_KEY = /^requests\/[a-f0-9]{32}-([a-f0-9]{32})\.(png|jpg|gif|webp)$/;
+/** Where the ones are that a sponsor keeps. An older version deletes what it doesn't know under requests/, so it is another place. */
+const OWN = "sponsors/";
+const PRIVATE_KEY = /^(?:requests|sponsors)\/[a-f0-9]{32}-([a-f0-9]{32})\.(png|jpg|gif|webp)$/;
 
 /** The largest one, in bytes. */
 export const MOST_PICTURE = 2_000_000;
@@ -31,6 +35,30 @@ export interface Picture {
 	width: number;
 	height: number;
 }
+
+/** One size of an ad's picture. */
+export interface Cut {
+	img: string;
+	img_width: number;
+	img_height: number;
+}
+
+/** The sizes a request has besides its first, as they are stored. */
+export function readSizes(stored: string): Cut[] {
+	try {
+		const all = JSON.parse(stored || "[]") as Cut[];
+		return Array.isArray(all) ? all : [];
+	} catch {
+		return [];
+	}
+}
+
+/** The private pictures that some records name. */
+export const privateKeys = (records: Record<string, unknown>[]): string[] =>
+	records
+		.flatMap((one) => [one.img, one.original, ...readSizes(String(one.sizes ?? "")).map((cut) => cut.img)])
+		.map((key) => String(key ?? ""))
+		.filter((key) => PRIVATE_KEY.test(key));
 
 /** The bucket and EmDash's database, for what goes into the media library. */
 export interface Shelf {
@@ -74,21 +102,27 @@ export function readPicture(data: Uint8Array): Picture | null {
 }
 
 /** Keep a picture, without what its camera wrote beside it, and return the name it has. Its end is the picture's own, so the same one sent twice can be told. */
-export async function keepPicture(bucket: R2Bucket, picture: Picture): Promise<string> {
+export async function keepPicture(bucket: R2Bucket, picture: Picture, where: "requests/" | "sponsors/" = ASKED): Promise<string> {
 	const data = bare(picture.data, picture.type);
 	const hash = new Uint8Array(await crypto.subtle.digest("SHA-256", data as Uint8Array<ArrayBuffer>));
 	const mark = Array.from(hash.slice(0, 16), (byte) => byte.toString(16).padStart(2, "0")).join("");
-	const key = `${ASKED}${newKey()}-${mark}.${picture.type}`;
+	const key = `${where}${newKey()}-${mark}.${picture.type}`;
 	await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[picture.type] } });
 	return key;
 }
 
 /** Whether two names are of the same picture. */
-export const samePicture = (one: string, other: string): boolean => one === other || (ASKED_KEY.exec(one)?.[1] ?? "-") === ASKED_KEY.exec(other)?.[1];
+export const samePicture = (one: string, other: string): boolean => one === other || (PRIVATE_KEY.exec(one)?.[1] ?? "-") === PRIVATE_KEY.exec(other)?.[1];
 
-/** A request's picture, for its private page only. */
+/** Read a private picture again, or null when it is gone. */
+export async function readPrivate(bucket: R2Bucket, key: string): Promise<Picture | null> {
+	const file = PRIVATE_KEY.test(key) ? await bucket.get(key) : null;
+	return file && readPicture(new Uint8Array(await file.arrayBuffer()));
+}
+
+/** A private picture, for its private page only. */
 export async function showPicture(bucket: R2Bucket, key: string): Promise<Response> {
-	const type = ASKED_KEY.exec(key)?.[2];
+	const type = PRIVATE_KEY.exec(key)?.[2];
 	const file = type ? await bucket.get(key) : null;
 	if (!type || !file) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
 	return new Response(file.body, {
@@ -138,18 +172,19 @@ export async function addToLibrary(
 	return key;
 }
 
-/** Copy a request's picture to the media library, and return its key there. Null when it is gone. */
+/** Copy a private picture to the media library, and return its key there. Null when it is gone. */
 export async function toLibrary(
 	shelf: Shelf,
-	{ id, img, img_width: width, img_height: height, alt }: { id: number; img: string; img_width: number; img_height: number; alt: string },
+	{ img, img_width: width, img_height: height }: Cut,
+	{ name, alt }: { name: string; alt: string },
 	now: number,
 ): Promise<string | null> {
-	const type = ASKED_KEY.exec(img)?.[2] as Picture["type"] | undefined;
+	const type = PRIVATE_KEY.exec(img)?.[2] as Picture["type"] | undefined;
 	const file = type ? await shelf.bucket.get(img) : null;
 	if (!type || !file) return null;
 	// One that was sent before 0.26.2 still has all that came with it.
 	const data = bare(new Uint8Array(await file.arrayBuffer()), type);
-	return addToLibrary(shelf, { data, type, width, height }, { name: `request-${id}`, alt }, now);
+	return addToLibrary(shelf, { data, type, width, height }, { name, alt }, now);
 }
 
 /** Take back a picture that was put in the library for a booking that wasn't made. */
@@ -159,16 +194,27 @@ export async function fromLibrary({ library, bucket }: Shelf, key: string): Prom
 	await bucket.delete(key);
 }
 
-/** Delete the pictures whose request was booked, deleted or forgotten, or never came to be. */
+/** In SQL: every private picture that something names, by where it is. */
+const NAMED = {
+	[ASKED]: `SELECT img FROM sponsor_requests WHERE img <> '' UNION ALL SELECT original FROM sponsor_requests WHERE original <> ''
+		UNION ALL SELECT json_extract(each.value, '$.img') FROM sponsor_requests r, json_each(r.sizes) each WHERE r.sizes <> '' AND json_extract(each.value, '$.img') IS NOT NULL`,
+	[OWN]: "SELECT img FROM sponsor_pictures",
+};
+
+/** Delete the pictures whose request was booked, deleted or forgotten, or never came to be, and those a sponsor no longer keeps. */
 export async function tidyPictures(db: D1Database, bucket: R2Bucket, now: number): Promise<void> {
 	await ready(db);
+	for (const [prefix, named] of Object.entries(NAMED)) await tidy(db, bucket, now, prefix, named);
+}
+
+async function tidy(db: D1Database, bucket: R2Bucket, now: number, prefix: string, named: string): Promise<void> {
 	let cursor: string | undefined;
 	do {
-		const found = await bucket.list({ prefix: ASKED, cursor });
+		const found = await bucket.list({ prefix, cursor });
 		const old = found.objects.filter((one) => one.uploaded.getTime() / 1000 < now - SOON).map((one) => one.key);
 		if (old.length > 0) {
 			const { results } = await db
-				.prepare("SELECT value AS key FROM json_each(?) WHERE value NOT IN (SELECT img FROM sponsor_requests WHERE img <> '')")
+				.prepare("SELECT value AS key FROM json_each(?) WHERE value NOT IN (" + named + ")")
 				.bind(JSON.stringify(old))
 				.all<{ key: string }>();
 			if (results.length > 0) await bucket.delete(results.map((one) => one.key));

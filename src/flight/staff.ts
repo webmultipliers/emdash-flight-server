@@ -61,6 +61,7 @@ const TAKES: Record<string, Job> = {
 		"change-use": "sell",
 		choose: "sell",
 		talk: "sell",
+		take: "sell",
 	},
 	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell", move: "sell" },
 	...{ plan: "manage", pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
@@ -103,6 +104,8 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "creatives", id: id(which) };
 		case "ads":
 			return { verb, table: "flights", id: id(which) };
+		case "take":
+			return { verb, table: "sponsors", id: id(which) };
 		case "plan":
 			return { verb, table: "newsletters", id: id(which) };
 		case "credit":

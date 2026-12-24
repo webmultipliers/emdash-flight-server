@@ -209,7 +209,7 @@ function knowing({ site, spots, sold }: Shop): string {
 	const needs: Record<string, string> = {
 		text: `${words.charAt(0).toUpperCase()}${words.slice(1)}.`,
 		image: `The same, with a headline up to ${LIMITS.title} characters and a picture: 1200 × 628 is best, at least ${LEAST.width} × ${LEAST.height}, ${SHAPE} times as wide as it is high. ${file}.`,
-		banner: `One picture of exactly ${saySizes(sizes)}, or twice that for sharp screens. ${file}.`,
+		banner: `One good picture, which you cut into each size in the form: ${saySizes(sizes)}. Or a finished file of exactly each size, or twice that for sharp screens. ${file}.`,
 	};
 	return `<section id="needs"><h2>What your ad needs</h2><dl class="needs">${Object.keys(needs)
 		.filter(takes)

@@ -10,7 +10,7 @@
 
 import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
 import { FILE_KEY } from "./html.ts";
-import { ASKED_KEY } from "./pictures.ts";
+import { privateKeys } from "./pictures.ts";
 import { MIGRATIONS, NEW_KEY, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { type Entry, unzip, zip } from "./zip.ts";
@@ -48,6 +48,7 @@ export const KEPT: Record<string, string[]> = {
 	creatives: ["id"],
 	ad_code: ["key"],
 	sponsor_requests: ["id"],
+	sponsor_pictures: ["id"],
 	waitlist: ["id"],
 	proposals: ["id"],
 	agreement_asks: ["order_id"],
@@ -115,6 +116,7 @@ pictures.json   what the media library says about each picture
 pictures/       the pictures themselves
 ads/            the files of HTML ads. Their pages are in data/ad_code
 requests/       pictures sponsors sent with requests you haven't booked, by the names in data/sponsor_requests
+sponsors/       pictures sponsors keep to use again, by the names in data/sponsor_pictures
 
 Amounts of money are in the currency's smallest unit, such as cents. Times are in seconds since 1970, in UTC.
 
@@ -156,9 +158,12 @@ async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket
 		const file = await bucket.get(name);
 		if (file) yield { name, data: new Uint8Array(await file.arrayBuffer()) };
 	}
-	const { results: asked } = await db.prepare("SELECT img FROM sponsor_requests WHERE img <> '' ORDER BY id").all<{ img: string }>();
-	for (const { img } of asked) {
-		const file = ASKED_KEY.test(img) ? await bucket.get(img) : null;
+	const asked = await db.batch<Rows[number]>([
+		db.prepare("SELECT img, original, sizes FROM sponsor_requests WHERE img <> '' ORDER BY id"),
+		db.prepare("SELECT img FROM sponsor_pictures ORDER BY id"),
+	]);
+	for (const img of new Set(asked.flatMap(({ results }) => privateKeys(results)))) {
+		const file = await bucket.get(img);
 		if (file) yield { name: img, data: new Uint8Array(await file.arrayBuffer()) };
 	}
 }
@@ -254,7 +259,7 @@ export async function restore(
 		else missing++;
 	}
 	for (const [name, data] of files) if (FILE_KEY.test(name)) await bucket.put(name, data, { httpMetadata: { contentType: "application/octet-stream" } });
-	const asked = (tables.find(([table]) => table === "sponsor_requests")?.[1] ?? []).map((one) => String(one.img ?? "")).filter((one) => ASKED_KEY.test(one));
+	const asked = tables.filter(([table]) => table === "sponsor_requests" || table === "sponsor_pictures").flatMap(([, rows]) => privateKeys(rows));
 	for (const key of asked) {
 		const data = files.get(key);
 		if (data) await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[key.split(".").at(-1) ?? ""] } });

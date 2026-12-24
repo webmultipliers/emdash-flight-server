@@ -9,7 +9,7 @@ import { voiceOf } from "../engine.ts";
 import { filled, takers } from "../newsletters.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
-import { ASKED_KEY } from "../pictures.ts";
+import { ASKED_KEY, type Cut, readSizes } from "../pictures.ts";
 import { type Agreed, FORGET, HOLD, nameKey, rivalsOf } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
@@ -195,7 +195,15 @@ export function requests(
 	const full = all.placements
 		.filter((placement) => one.status !== "booked" && parts(one.placements).includes(String(placement.id)))
 		.flatMap((placement) => {
-			const spot: Spot = { sponsor: known?.id ?? 0, placement: placement.id, tier: "paid", voice: one.voice, pages: parts(one.pages), except: [], devices: [] };
+			const spot: Spot = {
+				sponsor: known?.id ?? one.sent_by,
+				placement: placement.id,
+				tier: "paid",
+				voice: one.voice,
+				pages: parts(one.pages),
+				except: [],
+				devices: [],
+			};
 			const day = today(placement, all, now);
 			const spans = within(taken(spot, held(all, day)), {
 				starts: one.starts > day ? one.starts : day,
@@ -221,7 +229,12 @@ export function requests(
 		]
 			.filter(Boolean)
 			.join(", ");
-	const picture = ASKED_KEY.test(one.img) ? `${address}?picture` : IMAGE_KEY.test(one.img) ? `${server}/v1/image/${one.img}` : "";
+	const pictures = [one, ...readSizes(one.sizes)].flatMap((cut: Cut, at) =>
+		ASKED_KEY.test(cut.img) ? [`${address}?picture${at === 0 ? "" : `=${at}`}`] : IMAGE_KEY.test(cut.img) ? [`${server}/v1/image/${cut.img}`] : [],
+	);
+	const [picture] = pictures;
+	/** Whose private page it came from, which nobody else has. */
+	const by = all.sponsors.find((each) => each.id === one.sent_by);
 	const note: FormField = {
 		type: "text_input",
 		action_id: "reply",
@@ -230,7 +243,8 @@ export function requests(
 		initial_value: given.reply ?? "",
 	};
 	const answer: Block[] = [
-		...(known
+		...(by ? [{ type: "context", text: `It was sent from the private page of one of ${by.name}’s bookings, so whoever sent it has that link.` } as Block] : []),
+		...(known && known !== by
 			? [
 					{
 						type: "banner",
@@ -253,7 +267,7 @@ export function requests(
 					action_id: "sponsor",
 					label: "Book it for",
 					options: [{ value: "new", label: `A new sponsor: ${one.sponsored}` }, ...all.sponsors.map((each) => ({ value: String(each.id), label: each.name }))],
-					initial_value: given.sponsor ?? "new",
+					initial_value: given.sponsor ?? (by ? String(by.id) : "new"),
 				},
 				{
 					type: "date_input",
@@ -373,7 +387,10 @@ export function requests(
 				["Message", one.desc],
 				["Link text", one.ctatext],
 				["Opens", one.url],
-				["Picture", one.img_width ? `${one.img_width} × ${one.img_height}` : ""],
+				[
+					pictures.length > 1 ? "Pictures" : "Picture",
+					one.img_width ? [one, ...readSizes(one.sizes)].map((cut: Cut) => `${cut.img_width} × ${cut.img_height}`).join(", ") : "",
+				],
 				["Picture shows", one.alt],
 				["Email", one.email],
 				["Website", one.website],
@@ -385,12 +402,26 @@ export function requests(
 				.map(([what, said]) => ({ what, said })),
 			"",
 		),
-		...(picture ? [{ type: "image", url: picture, alt: one.alt } as Block] : []),
+		...pictures.slice(0, 1).map((url) => ({ type: "image", url, alt: one.alt }) as Block),
+		...(pictures.length > 1
+			? [
+					{
+						type: "accordion",
+						label: `Its other sizes (${pictures.length - 1})`,
+						block_id: `sizes-${one.id}`,
+						default_open: false,
+						blocks: pictures.slice(1).map((url) => ({ type: "image", url, alt: one.alt }) as Block),
+					} as Block,
+				]
+			: []),
 		...(picture && one.status === "new"
 			? [
 					{
 						type: "context",
-						text: `Only you and they can open this picture. Booking it puts it in your media library.`,
+						text:
+							pictures.length > 1
+								? "Only you and they can open these pictures. Booking it puts them in your media library, each as an ad where its size fits."
+								: "Only you and they can open this picture. Booking it puts it in your media library.",
 					} as Block,
 				]
 			: []),

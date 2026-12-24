@@ -102,7 +102,13 @@ export function chart(days: { day: string; served: number; seen: number }[]): Bl
 export function named(all: Records) {
 	const sponsor = (id: number) => all.sponsors.find((one) => one.id === id)?.name ?? `Sponsor ${id}`;
 	const order = (one: Order) => `#${one.id} ${one.name || `${sponsor(one.sponsor_id)}, ${KINDS[one.kind] ?? one.kind}`}`;
-	const creative = (one: Creative) => one.name || one.title || one.desc || one.alt || `Creative ${one.id}`;
+	// The sizes of one banner say the same, so each says which it is.
+	const creative = (one: Creative) =>
+		one.name ||
+		one.title ||
+		one.desc ||
+		(one.alt && `${one.alt}${one.format === "banner" && one.img_width ? ` (${one.img_width} × ${one.img_height})` : ""}`) ||
+		`Creative ${one.id}`;
 	const placement = (one: Placement) => `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
 	const issue = (one: Issue) =>
 		`${all.newsletters.find((each) => each.id === one.newsletter_id)?.name ?? "Newsletter"}, ${brief(one.day)}${one.name ? `: ${one.name}` : ""}`;

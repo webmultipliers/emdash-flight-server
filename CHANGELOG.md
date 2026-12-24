@@ -6,8 +6,12 @@ What each version changes for someone who runs a server, and anything to do afte
 
 - **Several versions of an ad.** A sponsor can send up to three at once. You see them beside the ad as it is, side by side on your own website, as on a phone and on a computer. Use one, or let several take turns. Nothing goes live by itself, and the sponsor sees which ones you used. [How it works](docs/selling.md#versions-of-an-ad-and-the-talk-about-it).
 - **The talk about an ad stays with the ad.** You and the sponsor write to each other under it, and what was asked, approved, used and changed is in the same place on both sides. It takes the place of the one note that came with a change; earlier notes are still there. Each side is emailed that there is something new, never what it says. **Remove personal details** deletes all of it.
+- **One good picture fills every size.** Under a request, a sponsor chooses one picture, presses on what must stay in view and sees it cut into every banner size the package needs. The cutting is done in their browser, so a large photo from a phone works too. Without JavaScript, they send a finished file for each size. Booking it puts each size in the placements that take it. [How it works](docs/selling.md#one-picture-in-every-size).
+- **Packages with different banner sizes.** A package whose placements take different sizes now takes banners too, one for each. Before, all of its placements had to share a size. If such a package lets sponsors send a picture, its page offers banners after this update.
+- **Sponsors use their pictures and words again.** What they sent with a booking is kept on their private page, with logos they add. **Sponsor … again** there opens the form with their name, pictures and earlier words. You see the pictures on the sponsor's screen, and can copy one to your media library. **Remove personal details** deletes them.
+- An ad that is as its sponsor sent it no longer asks them to approve it.
 - If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can use several versions and read the talk about an ad.
-- **Going back:** An older version doesn't show what was written under an ad, and uses only one version of a change.
+- **Going back:** An older version doesn't show what was written under an ad, and uses only one version of a change. Of a request you haven't booked, it keeps only the first size of the picture.
 
 ## 0.55.0
 

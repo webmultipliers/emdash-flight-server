@@ -114,6 +114,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/client/frame.js`  | What runs first in that frame: the link, and telling the page that the ad is there, its height and its clicks |
 | `src/flight/bare.ts`          | Takes out what a camera wrote in a picture, such as where it was taken. Pure                     |
 | `src/flight/pictures.ts`      | The pictures sponsors send: reading one, keeping it private, and its way to the media library   |
+| `src/flight/shelf.ts`         | What a sponsor can use again: the pictures they keep, and the words of their ads that ran       |
+| `src/flight/client/cut.js`    | Cuts one picture into every size in the request form, before it is sent                         |
 | `src/flight/requests.ts`      | Checks and keeps a request, and books, declines or deletes it                                   |
 | `src/flight/proposals.ts`     | Proposals: what is offered to one sponsor, written down once, its private link and its page        |
 | `src/flight/prospects.ts`     | Prospects: who the operator wants to pitch, following up, becoming a sponsor, and their end       |
@@ -272,6 +274,8 @@ By subject. Read the ones for what you change.
 - A prospect (`prospects`) never asked to be here: nothing is ever sent to them, `difference()` (`store.ts`) logs which field changed and never what it says, and `forgetProspects()` ends them. As a sponsor they are no prospect any more (`enlist()`), so nothing about them is kept twice.
 - Someone on the waiting list wants days, and is no request: they are in `waitlist`, and `turns()` (`waiting.ts`) says whose turn it is, from the same openings as the page for sponsors. It books, holds and sends nothing. One turn is one email to the operator, which never holds the address, and what is free is asked again every hour (`watchWaiting()`).
 - A picture a stranger sent is private until its request is booked. Its key in `MEDIA` starts with `requests/`, which `IMAGE_KEY` never matches, and is told to nobody: no page, tool or email holds it, because EmDash serves any key someone knows. What it is follows from its bytes (`readPicture()`), never from what the sender says. `tidyPictures()` deletes every one no request names, so nothing else has to.
+- A banner comes in several sizes: a request's first is `img` and the others are in `sizes` (`readSizes()`), and `book()` makes an ad of each, in the flights whose placement takes it. The cutting is done in the browser (`client/cut.js`), because a Worker has no time for it, and what comes is checked by its bytes like any file.
+- What a sponsor keeps to use again (`shelf.ts`) is reached only with the private page of one of their orders. Its pictures are under `sponsors/` in `MEDIA`, as private as a request's, and `NAMED` (`pictures.ts`) says which ones something still names: a new place that names one goes in there, or it is deleted.
 - What a camera wrote in a sponsor's picture is taken out as it is kept (`bare()`), but for its colors and which way up it is. A new kind of picture needs its own part there.
 - A site's page is off until `selling` is on, and so is its media kit (`kit.ts`), which never shows more than that page: `shopOf()` and `telling()` (`sponsor.ts`) are what both are made of.
 - A sponsor sees the share they were sold and got only on their own pages, where the operator turned it on for the order (`shares`), and in words that name nobody else (`tellReasons()`).

@@ -2,6 +2,7 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
+import type { Own } from "../shelf.ts";
 import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
 import { story, talkedOn } from "../talk.ts";
@@ -1114,6 +1115,36 @@ function getsOf(people: Contact[], { email, roles }: Contact, at: number): strin
 		: "None: only the first is emailed until someone has a role";
 }
 
+/** The pictures a sponsor keeps, to take some into the media library, where an ad can use them. */
+function keeping(sponsor: number, { pictures, page }: NonNullable<Details["own"]>, all: Records, server: string): Block[] {
+	const say = (one: Own) =>
+		`${one.name ? `${one.name}, ` : ""}${one.img_width} × ${one.img_height}, since ${brief(new Date(one.at * 1000).toISOString().slice(0, 10))}`;
+	return [
+		{
+			type: "accordion",
+			label: `Pictures they keep (${pictures.length})`,
+			block_id: `own-${sponsor}`,
+			default_open: false,
+			blocks: [
+				...(page ? pictures.map((one) => ({ type: "image", url: `${server}${page}?own=${one.id}`, alt: say(one), title: say(one) }) as Block) : []),
+				{
+					type: "form",
+					block_id: `take-${sponsor}-${all.version}`,
+					fields: [
+						{
+							type: "checkbox",
+							action_id: "pictures",
+							label: "Copy to your media library, where an ad can use them. The sponsor keeps theirs",
+							options: pictures.map((one) => ({ value: String(one.id), label: say(one) })),
+						},
+					],
+					submit: { label: "Copy these", action_id: `take:sponsors:${sponsor}` },
+				},
+			],
+		} as Block,
+	];
+}
+
 /** What was done with a sponsor so far, and who to write to. */
 function together(sponsor: Sponsor, all: Records, day: string): Block[] {
 	const orders = all.orders.filter((one) => one.sponsor_id === sponsor.id);
@@ -1541,6 +1572,7 @@ export function record(
 				]
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
+		...(view === "sponsors" && id !== undefined && details.own?.pictures.length ? keeping(id, details.own, all, server) : []),
 		...(creative ? answered(creative, all, details, given, sizesFor(creative, all), server) : []),
 		...(view === "prospects" ? pitching(all.prospects.find((one) => one.id === id) as Prospect, all, given, day) : []),
 		...(view === "codes" ? coding(all.codes.find((one) => one.id === id) as Discount, all, day, server) : []),

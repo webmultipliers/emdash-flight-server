@@ -737,6 +737,15 @@ export const MIGRATIONS: string[][] = [
 		"CREATE TABLE ad_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, creative_id INTEGER NOT NULL, order_id INTEGER NOT NULL, at INTEGER NOT NULL, side TEXT NOT NULL, name TEXT NOT NULL DEFAULT '', words TEXT NOT NULL)",
 		"CREATE INDEX ad_notes_creative ON ad_notes (creative_id)",
 		"CREATE INDEX ad_notes_order ON ad_notes (order_id)",
+		// Every size of a request's banner but the first, as JSON (Cut in pictures.ts), the picture they were cut from, and the point that stays in view.
+		"ALTER TABLE sponsor_requests ADD COLUMN sizes TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN original TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN focus TEXT NOT NULL DEFAULT ''",
+		// The sponsor whose private page it was sent from, or 0.
+		"ALTER TABLE sponsor_requests ADD COLUMN sent_by INTEGER NOT NULL DEFAULT 0",
+		// The pictures a sponsor can use again (shelf.ts).
+		"CREATE TABLE sponsor_pictures (id INTEGER PRIMARY KEY AUTOINCREMENT, sponsor_id INTEGER NOT NULL, at INTEGER NOT NULL, name TEXT NOT NULL DEFAULT '', img TEXT NOT NULL, img_width INTEGER NOT NULL, img_height INTEGER NOT NULL)",
+		"CREATE INDEX sponsor_pictures_sponsor ON sponsor_pictures (sponsor_id)",
 	],
 ];
 

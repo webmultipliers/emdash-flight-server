@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.31.1
+
+- The steps to a Stripe key, under **Connections** and in the guide, use the names of the buttons in Stripe, and the button there opens your list of keys.
+- Nothing to do after updating. Claude's tools are as they were in 0.31.0.
+
 ## 0.31.0
 
 - **Sponsors can pay through your own Stripe account.** Connect it under **Server**, **Connections**. A sponsor then finds a **Pay** button on their private page and pays on Stripe's page, by card or whatever else you turned on in Stripe. The money goes straight to you. This software takes no part of it and never sees a card.

@@ -7,7 +7,7 @@ You need a Stripe account that can take payments. Stripe charges its usual fees.
 ## Connect your account
 
 1. In the admin, open **Server**, **Connections**, and open **Connect your Stripe account**.
-2. Press **Make the key in Stripe**. Choose to make a **restricted key**, and give it these permissions and no others:
+2. Press **Make the key in Stripe**. It opens your API keys there. Press **Create secret key** and choose **custom permissions**, not full access. Set these, and leave the others at **None**:
 
    | Permission | What it is for |
    | --- | --- |
@@ -16,7 +16,8 @@ You need a Stripe account that can take payments. Stripe charges its usual fees.
    | Disputes: Read | Telling you about a dispute |
    | Events: Read | Finding payments when a sponsor doesn't come back |
 
-3. Paste the key, which starts with `rk_live_`, and press **Connect Stripe**. The server tries it first, and says which permission is missing if one is.
+3. Press **Create key** and copy it, because Stripe shows it only once.
+4. Back in the admin, paste the key, which starts with `rk_live_`, and press **Connect Stripe**. The server tries it first, and says which permission is missing if one is.
 
 The key can't send your money anywhere or read your customers' cards. It is kept on your server only, and never shown again. A key that starts with `sk_` can do everything in your account, so the server refuses it.
 

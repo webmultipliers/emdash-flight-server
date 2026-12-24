@@ -3,7 +3,7 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { onPage } from "../load.ts";
-import { type Letter, LETTERS } from "../sending.ts";
+import { type Letter, LETTERS, MOST_PEOPLE } from "../sending.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records } from "../store.ts";
 import { EMAILS, go, type Listing, listing, open, opens, table } from "./shared.ts";
@@ -106,7 +106,7 @@ export function letters(id: Place["id"], all: Records, { emails }: Details, give
 					{
 						type: "form",
 						block_id: `letter-${one.id}-${one.at}-${one.status}`,
-						fields: [said("To", "address"), said("Subject", "subject"), said("Email", "text", true)],
+						fields: [said(`To (up to ${MOST_PEOPLE} addresses, with commas between)`, "address"), said("Subject", "subject"), said("Email", "text", true)],
 						submit: { label: "Send it", action_id: `letter:send:${one.id}` },
 					} as Block,
 					{

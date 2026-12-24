@@ -1,0 +1,139 @@
+/**
+ * What the ad of an order still waits for: its words, its picture, a yes and
+ * the money. The sponsor's page, the order's screen and the reminder all read
+ * this one list, so both sides see the same. It only says what is missing.
+ * Nothing here ever stops an ad. Pure.
+ */
+
+import { holds } from "./ads.ts";
+import { type Answer, saidOf } from "./approvals.ts";
+import { type Ad, CODE, isWebAddress, isWorded } from "./creative.ts";
+import { lapsed, owing, priceIn } from "./orders.ts";
+import type { Creative, Order, Records, SponsorRequest } from "./store.ts";
+import { addDays, written } from "./time.ts";
+
+/** One thing an ad needs. */
+export interface Need {
+	what: "words" | "picture" | "approved" | "paid";
+	/** What it is called on both sides. */
+	name: string;
+	done: boolean;
+	/** What is missing or how it stands, in words for both sides. */
+	says: string;
+	/** Whether the next step is the sponsor's. */
+	theirs: boolean;
+}
+
+/** The last days before its deadline on which a sponsor is reminded of what is missing. */
+export const REMIND = 3;
+
+/** The ads an order shows, or will. */
+export const adsIn = (order: Order, all: Pick<Records, "creatives" | "flights" | "mentions">): Creative[] =>
+	all.creatives.filter(
+		(ad) =>
+			all.flights.some((one) => one.order_id === order.id && one.enabled && holds(one, ad.id)) ||
+			all.mentions.some((one) => one.order_id === order.id && one.creative_id === ad.id),
+	);
+
+/** Whether an ad is still word for word what its sponsor wrote in their request, which needs no second yes. */
+export const isOwn = (order: Order, ad: Creative, requests: SponsorRequest[]): boolean =>
+	requests.some(
+		(one) =>
+			one.order_id === order.id && (["format", "sponsored", "title", "desc", "ctatext", "url", "alt", "img"] as const).every((name) => one[name] === ad[name]),
+	);
+
+/** The words an ad has none of yet, by the names a sponsor knows them by. */
+function wordless(ad: Ad): string[] {
+	const pictured = ad.format !== "text";
+	return [
+		isWorded(ad.format) && ad.sponsored === "" && "the business name",
+		ad.format === "image" && ad.title === "" && "the headline",
+		ad.format === "text" && ad.desc === "" && "the message",
+		isWorded(ad.format) && ad.ctatext === "" && "the link’s text",
+		!isWebAddress(ad.url) && "the address it opens",
+		pictured && ad.alt === "" && "what it shows, for people who can’t see it",
+	].filter((one): one is string => one !== false);
+}
+
+const isPictured = (ad: Ad): boolean => (ad.format === "html" ? CODE.test(ad.code ?? "") : ad.img !== "");
+
+/** Several things as a sentence lists them. */
+const list = (some: string[]): string => (some.length < 2 ? (some[0] ?? "") : `${some.slice(0, -1).join(", ")} and ${some.at(-1)}`);
+
+/** Everything an order's ad needs, in the order it is done. */
+export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights" | "mentions" | "requests">, answers: Answer[], today: string): Need[] {
+	const ads = adsIn(order, all);
+	const several = ads.length > 1;
+	const missing = [...new Set(ads.flatMap(wordless))];
+	const pictured = ads.filter((one) => one.format !== "text");
+	const left = pictured.filter((one) => !isPictured(one)).length;
+	const stands = ads.map((ad) => ({ ...saidOf(ad, answers), own: isOwn(order, ad, all.requests) }));
+	const waiting = stands.some((one) => one.change);
+	const agreed = ads.length > 0 && !waiting && stands.every((one) => one.good || one.own);
+	const needs: Need[] = [
+		{
+			what: "words",
+			name: "The words",
+			done: ads.length > 0 && missing.length === 0,
+			says: ads.length === 0 ? "There is no ad yet." : missing.length > 0 ? `Missing: ${list(missing)}.` : "",
+			theirs: true,
+		},
+	];
+	if (pictured.length > 0) {
+		const code = pictured.every((one) => one.format === "html");
+		needs.push({
+			what: "picture",
+			name: code ? "The file" : "The picture",
+			done: left === 0,
+			says: left === 0 ? "" : pictured.length > 1 ? `${left} of ${pictured.length} are missing.` : code ? "The HTML is missing." : "The picture is missing.",
+			theirs: true,
+		});
+	}
+	needs.push({
+		what: "approved",
+		name: "The sponsor’s yes",
+		done: agreed,
+		says: agreed ? "" : waiting ? "A change they asked for waits for an answer." : several ? "Not every ad is approved yet." : "The ad isn’t approved yet.",
+		theirs: !waiting,
+	});
+	if (order.kind === "paid" && order.amount) {
+		const owed = owing(order, today);
+		// In parts, what is due later isn't missing yet.
+		const later = owed.paid > 0 && !owed.late && owed.due > today;
+		needs.push({
+			what: "paid",
+			name: "The payment",
+			done: owed.owed === 0 || later,
+			says:
+				owed.owed === 0
+					? ""
+					: `${priceIn(owed.now, order.currency)} ${owed.late ? "was" : "is"} ${owed.due ? `${later ? "next, due" : "due"} on ${written(owed.due)}` : "still to be paid"}.`,
+			theirs: true,
+		});
+	}
+	return needs;
+}
+
+/** Whether the list still says something: until the ad shows, and as long as there is nothing to show. */
+export function isWaiting(order: Order, needs: Need[], today: string): boolean {
+	if (order.kind === "house" || !["draft", "authorized", "paused"].includes(order.status) || lapsed(order, today)) return false;
+	if (order.ends !== "" && order.ends < today) return false;
+	return order.status === "draft" || order.starts > today || needs.some((one) => !one.done && (one.what === "words" || one.what === "picture"));
+}
+
+/** What the ad itself lacks. Its deadline is about that, and never about money. */
+export const lacking = (needs: Need[]): Need[] => needs.filter((one) => !one.done && one.what !== "paid");
+
+/** How long there is until the last day for an ad, in words. */
+export function timeLeft(day: string, today: string): string {
+	const left = Math.round((Date.parse(day) - Date.parse(today)) / 86400000);
+	return left < 0 ? "that day is over" : left === 0 ? "that is today" : left === 1 ? "that is tomorrow" : `${left} days left`;
+}
+
+/** Whether a sponsor is to be reminded now. What waits for the operator is no reason. */
+export const remindable = (order: Order, needs: Need[], today: string): boolean =>
+	order.ad_due !== "" && today <= order.ad_due && today >= addDays(order.ad_due, -REMIND) && lacking(needs).some((one) => one.theirs);
+
+/** Whether the last day for an order's ad passed with something missing. */
+export const missed = (order: Order, needs: Need[], today: string): boolean =>
+	order.ad_due !== "" && order.ad_due < today && isWaiting(order, needs, today) && lacking(needs).length > 0;

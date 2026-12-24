@@ -535,9 +535,9 @@ test("removing one sponsor's details leaves a request that was booked for anothe
 test("a sponsor has several contacts, and what they asked for is found by any of them", async () => {
 	const { db, sponsor, link } = await selling();
 	assert.deepEqual(contactsOf("ada@contoso.example Ada, marketing\n\nBo <bo@contoso.example>, billing\n555-0100"), [
-		{ email: "ada@contoso.example", who: "Ada, marketing" },
-		{ email: "bo@contoso.example", who: "Bo, billing" },
-		{ email: "", who: "555-0100" },
+		{ email: "ada@contoso.example", who: "Ada, marketing", roles: [] },
+		{ email: "bo@contoso.example", who: "Bo, billing", roles: [] },
+		{ email: "", who: "555-0100", roles: [] },
 	]);
 	await link();
 	await add(db, "sponsors", { contact: "bo@contoso.example Bo\nADA@contoso.example Ada", notes: "Likes January." }, sponsor);

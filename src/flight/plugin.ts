@@ -5,7 +5,7 @@ import type { Block, BlockInteraction, BlockResponse } from "@emdash-cms/blocks/
 import { definePlugin } from "emdash";
 
 import { alertError } from "./alerts.ts";
-import { answerChange, answersOn } from "./approvals.ts";
+import { answerChange, answersFor, answersOn } from "./approvals.ts";
 import { orderDays } from "./calendar.ts";
 import { asksOf } from "./places.ts";
 import { clash, named, when } from "./screens/shared.ts";
@@ -20,7 +20,8 @@ import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } f
 import { connectionsOf, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "./connections.ts";
 import { adsOf, writeMore } from "./ads.ts";
 import { audit } from "./audit.ts";
-import { LIMITS } from "./creative.ts";
+import { type Ad, LIMITS } from "./creative.ts";
+import { followed, forgetLink } from "./follow.ts";
 import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
 import { inspect } from "./inspect.ts";
 import { replaceKey } from "./key.ts";
@@ -449,6 +450,11 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			await dropPayment(db, Number(id), Number(payment), actor, now);
 			return { place: { view: "orders", id: Number(id) }, done: "Removed." };
 		}
+		case "link-again": {
+			const ad = (await load(db, { now, sites: actor.sites, ids: { creatives: [Number(value)] } })).creatives.find((one) => one.id === Number(value));
+			if (ad) await forgetLink(db, ad.url);
+			return { place: { view: "creatives", id: Number(value) } };
+		}
 		case "preview-off":
 			await setPreview(db, Number(value), 0, actor, now);
 			return { place: { view: "creatives", id: Number(value) }, done: "The preview link no longer works." };
@@ -564,7 +570,8 @@ function same(interaction: BlockInteraction): Place {
 		return { view: "placements", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id === "change-use")
 		return { view: "creatives", id: Number((interaction.value as { id: number }).id) };
-	if (interaction.type === "block_action" && interaction.action_id === "preview-off") return { view: "creatives", id: Number(interaction.value) };
+	if (interaction.type === "block_action" && (interaction.action_id === "preview-off" || interaction.action_id === "link-again"))
+		return { view: "creatives", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "pick-drop") return { view: "placements", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "offered") return { view: "requests" };
 	if (interaction.type === "block_action" && interaction.action_id === "enlist") return { view: "prospects", id: Number(interaction.value) };
@@ -699,7 +706,21 @@ export function createPlugin() {
 							? { on: ctx.email !== undefined, error: await alertError(db) }
 							: undefined;
 					const ends = one?.view === "creatives" ? (all.creatives.find((each) => each.id === one.id)?.preview_ends ?? 0) : 0;
-					const said = one?.view === "creatives" ? await answersOn(db, one.id) : undefined;
+					const said =
+						one?.view === "creatives"
+							? await answersOn(db, one.id)
+							: one?.view === "orders"
+								? await answersFor(
+										db,
+										all.creatives.map((ad) => ad.id),
+									)
+								: undefined;
+					const looked = one?.view === "creatives" || one?.view === "requests" ? all[one.view].find((each) => each.id === one.id) : undefined;
+					// Whoever only reads doesn't make the server open anything.
+					const opening =
+						looked && person.job !== "read" && !("archived" in looked && looked.archived) && !("status" in looked && looked.status !== "new")
+							? [looked.url, ...(said ?? []).flatMap((each) => (each.status === "new" ? [(JSON.parse(each.ad) as Ad).url] : []))]
+							: undefined;
 					const code = one?.view === "creatives" ? await codeOf(db, all.creatives.find((each) => each.id === one.id)?.code ?? "") : undefined;
 					const versions = (view === "overview" && !person.job) || view === "version";
 					const news = versions ? await newsOf(db) : undefined;
@@ -766,6 +787,7 @@ export function createPlugin() {
 							guide,
 							asked,
 							said,
+							followed: opening && (await followed(db, opening, server, now)),
 							pick: spot,
 							links,
 							proposals,

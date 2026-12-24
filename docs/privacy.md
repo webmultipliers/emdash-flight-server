@@ -27,13 +27,14 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 | Name, website, ads and orders | The form or you | You delete them. An order that counted anything stays, for your books |
 | Their name and website on a site's page for readers | You, by turning on **Name them to readers** | You turn it off, or press **Remove personal details** |
 | Someone you want to pitch: name, website, who to write to, where you know them from, and your notes | You | A year after your last touch, or after the follow-up you planned, or until you delete them. As a sponsor, they are kept like one |
-| Who to write to, and your notes about them | The form or you | You press **Remove personal details** on the sponsor's screen |
+| Who to write to, which emails each person gets, and your notes about them | The form or you | You press **Remove personal details** on the sponsor's screen |
 | Email address and message in a request or an offer | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
 | Email address on the waiting list, with the package and the days they wanted | The form | 90 days after you offered them the days, or after the first day they wanted, or until you remove them |
 | The name on a proposal, with your note and what you offered | You | A year after the day it held until, or until you delete it |
 | The name someone typed to accept an insertion order, when, and how you named their business in it | Their private page, and you | As long as the order. **Remove personal details** takes out both, and keeps what was agreed and when |
 | A picture they sent with a request | The form | Booked: it is in your media library, until you delete it there. Declined: 90 days after your answer. Deleted: within two hours. Until you book it, only you and they can open it. What a camera writes in the file, such as where and when a photo was taken, is taken out as it arrives |
 | What they said about their ad: a yes, or a change and a note | Their private page | As long as the order or ad. **Remove personal details** clears the notes |
+| Whether an ad's link opened, and the name of the website where it ended | The server, which opens it when you look at the ad | A month. Nothing of the page is read or kept |
 | Emails to them: the address and the words | The server | 90 days after they were written or sent. The date and what it was about stay as long as the order |
 | What they agreed to: the package, the days, the price, the terms and when | The form | As long as the request. Removing personal details takes out the email address and message, and keeps the rest |
 | The start of the IP address that sent a request or joined the waiting list, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
@@ -48,6 +49,8 @@ A tool you connect under **Connections** can get orders, payments, credit, invoi
 If you connect [Claude](claude.md) or another app to run the server with you, it can read what you can, sponsors' contact details and your notes included. What it does with them is under its own policy.
 
 A file you choose to import from another ad server is read, and what it says about sponsors is kept until you import it, put it away or a week has passed. The file itself isn’t kept.
+
+When you look at a new or changed ad, the server opens its link, so the sponsor's website sees one visit. It comes from Cloudflare's network and calls itself `LinkCheck`, with no name of yours or of your server in it.
 
 The server never sees a card or bank detail. If you connect Stripe, a sponsor who pays does so on Stripe's own page. The server tells Stripe the amount, the order's number, what is paid for and the address of the sponsor's private page, so that they can come back to it. What they type there, such as their email address, is between them, you and Stripe, and isn't kept here. Name Stripe in your privacy policy. Another payment link opens the service you chose, under its own policy.
 

@@ -71,6 +71,16 @@ export async function answersOf(db: D1Database, order: number): Promise<Answer[]
 	return (await db.prepare("SELECT * FROM ad_answers WHERE order_id = ? ORDER BY id DESC LIMIT 100").bind(order).all<Answer>()).results;
 }
 
+/** What was said about some ads, through whatever order, the latest first. */
+export async function answersFor(db: D1Database, creatives: number[]): Promise<Answer[]> {
+	await ready(db);
+	const { results } = await db
+		.prepare("SELECT * FROM ad_answers WHERE creative_id IN (SELECT value FROM json_each(?)) ORDER BY id DESC LIMIT 500")
+		.bind(JSON.stringify(creatives))
+		.all<Answer>();
+	return results;
+}
+
 export interface Said {
 	/** The answer that agrees with the ad as it is now: an approval, or a change of theirs that was used. */
 	good?: Answer;

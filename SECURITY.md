@@ -21,6 +21,7 @@ This repository's own code, in particular what answers people who aren't signed 
 - the server's own address: the media kit (`src/flight/kit.ts`) must show only sites that are open to sponsors, and the guide (`src/flight/handbook.ts`) only what the person who is signed in may see;
 - payments (`src/flight/pay.ts`): nobody may make an order look paid, and the Stripe key must never leave the server but to Stripe;
 - the sponsor pages (`src/flight/sponsor.ts`, `src/flight/requests.ts`): a private page must show one request and its own order to someone with its link, and nothing a stranger types may run as code or go live by itself;
+- opening an ad's link (`src/flight/follow.ts`): only an address on the public web may be opened, on every redirect too, never this server or a local network, and nothing of the page may be shown or kept;
 - a decision, which must hold the winning creative and nothing about other candidates, tiers, weights, dates or money;
 - the tokens a count carries (`src/flight/tokens.ts`), which must be impossible to make up, change or count twice;
 - the script a website loads (`src/flight/client/flight.js`), which must write a sponsor's words as text only;

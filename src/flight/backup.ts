@@ -76,6 +76,7 @@ export const LEFT_OUT = [
 	"staff",
 	"connections",
 	"pay_accounts",
+	"followed",
 ];
 
 /** The rows in one file of a backup. */

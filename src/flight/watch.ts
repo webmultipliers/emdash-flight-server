@@ -1,11 +1,15 @@
 /**
- * Three checks, once an hour: an ad that should run but doesn't, a website that
- * stopped asking for ads, and an order that ends soon. Each is one email when it
+ * Four checks, once an hour: an ad that should run but doesn't, a website that
+ * stopped asking for ads, an order that ends soon, and an ad that was needed by
+ * now and isn't there. Each is one email when it
  * starts, and the first two are one more when they are put right.
  */
 
 import { ADS_OF } from "./ads.ts";
 import { alerting, type Alert } from "./alerts.ts";
+import { answersFor } from "./approvals.ts";
+import { load } from "./load.ts";
+import { adsIn, lacking, missed, needsOf } from "./needs.ts";
 import { canRenew, endsSoon, renewed, renewsUntil } from "./orders.ts";
 import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
@@ -24,7 +28,7 @@ import {
 	type Sponsor,
 	standing,
 } from "./store.ts";
-import { addDays, dayIn } from "./time.ts";
+import { addDays, dayIn, written } from "./time.ts";
 import { shopOf } from "./sponsor.ts";
 import { lookAgain, sitesWaiting } from "./waiting.ts";
 
@@ -59,6 +63,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		requests: [],
 		refused: [],
 		proposed: [],
+		missed: [],
 		letters: [],
 		newsletters: newsletters.results as Newsletter[],
 		issues: issues.results as Issue[],
@@ -166,6 +171,38 @@ async function problems(
 	return { found, live };
 }
 
+/** How long after it passed the last day for an ad is still looked at, in days. */
+const LATE = 60;
+
+/** The orders whose ad was needed by a day that is over, and still lacks something. */
+async function lateAds(db: D1Database, now: number): Promise<Map<string, Alert>> {
+	const found = new Map<string, Alert>();
+	const latest = new Date(now * 1000).toISOString().slice(0, 10);
+	const { results } = await db
+		.prepare("SELECT id FROM orders WHERE ad_due <> '' AND ad_due <= ?1 AND ad_due >= ?2 AND status IN ('draft', 'authorized', 'paused')")
+		.bind(latest, addDays(latest, -LATE))
+		.all<{ id: number }>();
+	if (results.length === 0) return found;
+	const all = await load(db, { now, whole: { orders: results.map((one) => one.id) } });
+	const orders = all.orders.filter((one) => results.some((each) => each.id === one.id));
+	const answers = await answersFor(db, [...new Set(orders.flatMap((order) => adsIn(order, all).map((ad) => ad.id)))]);
+	for (const order of orders) {
+		const today = dayIn(now, siteOf(order, all)?.time_zone ?? "UTC");
+		const needs = needsOf(order, all, answers, today);
+		if (!missed(order, needs, today)) continue;
+		const sponsor = all.sponsors.find((one) => one.id === order.sponsor_id)?.name ?? "A sponsor";
+		found.set(`ad:${order.id}:${order.ad_due}`, {
+			subject: `${sponsor}’s ad was needed by ${written(order.ad_due)}`,
+			text: `Something is still missing for order #${order.id}:\n${lacking(needs)
+				.map((one) => `- ${one.name}. ${one.says}`)
+				.join(
+					"\n",
+				)}\n\nNothing was cancelled, and a missing yes never stops an ad. Its screen under Orders has the whole list, and you can give them another day there.`,
+		});
+	}
+	return found;
+}
+
 /** Look at everything once, and add an alert for what is new and for what was put right. */
 export async function watch(db: D1Database, now: number): Promise<void> {
 	await ready(db);
@@ -174,6 +211,7 @@ export async function watch(db: D1Database, now: number): Promise<void> {
 	const pulse = await takePulse(db, now);
 	const { results: before } = await db.prepare("SELECT key, subject FROM watched").all<{ key: string; subject: string }>();
 	const { found, live } = await problems(db, all, pulse, new Set(before.map((one) => one.key)), now);
+	for (const [key, alert] of await lateAds(db, now)) found.set(key, alert);
 	const steps = [
 		// One that is there already changes nothing, so it adds no email.
 		...[...found]

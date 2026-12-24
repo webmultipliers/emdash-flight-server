@@ -167,11 +167,28 @@ The sponsor reads what you get in return only on a proposal or an insertion orde
 1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, up to 2 MB, for an image ad or a banner. They can't ask for days when the package's share of voice is already sold.
 2. **It waits under Requests.** Its picture stays private until you book it. A request holds no days.
 3. **You answer.** Press **Make it a draft booking**, and the sponsor, the ad, the order and its flights are made as a draft. It holds its days for 14 days, unless you choose otherwise. Or decline it. Then it is deleted after 90 days.
-4. **They approve their ad** on their private page, or ask for a change. A change waits for you on the ad's screen and never goes live by itself. A missing yes stops nothing.
+4. **They approve their ad** on their private page, or ask for a change. A change waits for you on the ad's screen and never goes live by itself. A missing yes stops nothing. Both of you see [what the ad still needs](#what-an-ad-still-needs).
 5. **They pay**, once you [connected Stripe](payments.md) or gave the order a **Payment link** to where you take payment, such as PayPal.
 6. **You set the order to Authorized**, and the ad runs on its days. A package can also go live by itself [once it is paid](payments.md#goes-live-once-it-is-paid).
 
 [Emails](emails.md) can tell you about new requests, and sponsors about each step.
+
+## What an ad still needs
+
+Until an ad shows, the order's screen and the sponsor's page have the same short list: the words, the picture, the sponsor's yes and the payment. Each is done or missing, and says what is missing in plain words.
+
+Give the order a last day for its ad under **Ad needed by**. The sponsor sees how many days are left. If your site [emails its sponsors](emails.md#emails-to-sponsors), they are reminded once, three days before, of what is still missing. When the day is over and something is missing, you get an email, and it waits for you under **Sales**, **Deals**. **Nothing is cancelled**, and a missing yes never stops an ad.
+
+### Weak spots, and whether the link works
+
+An ad's screen and a new request have a part called **Worth a look**. It is advice, and stops nothing:
+
+- words so long that a phone can cut them off, several words in capitals, repeated punctuation, and a link that only says "Click here";
+- a picture with the wrong shape or too few pixels, and one without a description, or with one that says nothing;
+- in an HTML ad, text whose color is too close to its background. Colors are compared only with the backgrounds in the ad's own code, or with white where it has none;
+- the ad's link. The server opens it once when you look at a new or changed ad, and says when it is broken or leads to another website. Many websites turn robots away. Then it says that it couldn't tell, and you open the link yourself. **Open the link again** looks once more.
+
+What wasn't looked at is said too, such as the words inside a picture. The sponsor sees the weak spots above the button that approves the ad.
 
 ## When the days are taken
 

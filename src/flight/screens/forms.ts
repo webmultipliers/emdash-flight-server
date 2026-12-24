@@ -21,7 +21,7 @@ import { named, options, pageNames } from "./shared.ts";
 /** The parts of a long form, by its fields. A field no part names stays on top, and each part keeps the order its fields are written in below. */
 const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	orders: [
-		["Days and pages", ["starts", "ends", "held_until", "renew_days", "whole"]],
+		["Days and pages", ["starts", "ends", "held_until", "ad_due", "renew_days", "whole"]],
 		["Price", ["amount", "trade", "trade_value", "currency"]],
 		["Payment", ["payment", "due", "parts", "pay_url", "reference", "prepaid", "deposit"]],
 		["For the sponsor", ["reports", "shares", "campaign"]],
@@ -126,10 +126,14 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 			return [
 				input("name", "Name"),
 				input("website", "Website", { placeholder: "https://" }),
-				input("contact", "Contacts, one on a line: an email address, then who it is. The first is the one to write to", {
-					multiline: true,
-					placeholder: "ada@example.com Ada, marketing",
-				}),
+				input(
+					"contact",
+					"Contacts, one on a line: an email address, who it is, and in brackets which emails they get: billing, ads or results. Without any brackets, only the first is emailed",
+					{
+						multiline: true,
+						placeholder: "ada@example.com Ada, marketing [ads, results]",
+					},
+				),
 				input("billing", "Invoices to: their business as an invoice names it, with its address and any tax number (left empty, only the name above)", {
 					multiline: true,
 				}),
@@ -217,6 +221,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				date("starts", "First day", today),
 				date("ends", "Last day (leave empty for no end)"),
 				date("held_until", "Hold its days until, while it is a draft (leave empty for no end)"),
+				date("ad_due", "Ad needed by: the last day for its words, its picture and its sponsor’s yes. They are reminded, and it never stops an ad (optional)"),
 				...["paid", "house"].map((kind): FormField => ({ ...amount("Amount", "750.00"), condition: { field: "kind", eq: kind } })),
 				...(
 					[

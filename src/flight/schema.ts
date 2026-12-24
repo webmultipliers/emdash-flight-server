@@ -723,6 +723,10 @@ export const MIGRATIONS: string[][] = [
 	],
 	// What the operator's accounting program calls its accounts (books.ts), as JSON. There is one row at most.
 	["CREATE TABLE books (id INTEGER PRIMARY KEY, names TEXT NOT NULL)"],
+	// The last day for an order's ad: its words, its picture and its sponsor's yes. Empty is none.
+	["ALTER TABLE orders ADD COLUMN ad_due TEXT NOT NULL DEFAULT ''"],
+	// Whether the links of ads opened, as of some days ago (follow.ts). Nothing of the pages is in it.
+	["CREATE TABLE followed (url TEXT PRIMARY KEY, at INTEGER NOT NULL, state TEXT NOT NULL, says TEXT NOT NULL)"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

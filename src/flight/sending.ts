@@ -1,17 +1,36 @@
 /** What an email to a sponsor is, and what can be chosen about them. letters.ts writes and sends them. Pure, and asks for no other file. */
 
-export type Kind = "booked" | "declined" | "approve" | "pay" | "late" | "live" | "renew" | "report" | "invoice";
+export type Kind = "booked" | "declined" | "approve" | "pay" | "late" | "ad" | "live" | "renew" | "report" | "invoice";
 export const LETTERS: Record<Kind, string> = {
 	booked: "Request accepted",
 	declined: "Request declined",
 	approve: "Ad to approve",
 	pay: "Payment due",
 	late: "Payment late",
+	ad: "Ad still needs something",
 	live: "Ad is live",
 	renew: "Time to renew",
 	report: "Results",
 	invoice: "Invoice",
 };
+
+/** What someone at a sponsor can look after. It is written behind their address in brackets, such as [billing, ads]. */
+export type Role = "billing" | "ads" | "results";
+export const ROLES: Record<Role, string> = { billing: "payments and invoices", ads: "the ad and its deadlines", results: "results" };
+
+/** Who each email is for. What isn't here is for whoever has no role. A request's answer goes to whoever sent it. */
+export const FOR: Partial<Record<Kind, Role>> = {
+	pay: "billing",
+	late: "billing",
+	invoice: "billing",
+	approve: "ads",
+	ad: "ads",
+	live: "ads",
+	report: "results",
+};
+
+/** The most people one email goes to. */
+export const MOST_PEOPLE = 5;
 
 /** What a site can choose, and what an order can. */
 export const SENDING: Record<string, string> = {
@@ -35,6 +54,7 @@ export interface Letter {
 	site_id: number;
 	/** When it was written, or put in line again, in seconds. */
 	at: number;
+	/** Who it goes to, with commas between when they are several. */
 	address: string;
 	subject: string;
 	text: string;
@@ -53,3 +73,25 @@ export const LATEST_STEP = 180;
 
 /** An email address on its own. */
 export const EMAIL = /^[^\s@<>"',;:]+@[^\s@<>"',;:]+\.[^\s@<>"',;:.]+$/;
+
+/** The addresses in a field, or null when something in it isn't one, or there are too many. */
+export function addressesIn(text: string): string[] | null {
+	const list = [...new Set(text.split(",").map((one) => one.trim()))].filter(Boolean);
+	return list.length > 0 && list.length <= MOST_PEOPLE && list.every((one) => EMAIL.test(one)) ? list : null;
+}
+
+/**
+ * Who at a sponsor gets an email of some kind.
+ *
+ * Until someone has a role it is the first contact alone, as it always was.
+ * From then on it goes to those who look after it and those without a role,
+ * and to everyone where that is nobody: an email to the wrong person is read,
+ * and one to nobody isn't.
+ */
+export function recipients(contacts: { email: string; roles: Role[] }[], kind: Kind): string[] {
+	const people = contacts.filter((one) => EMAIL.test(one.email));
+	if (!people.some((one) => one.roles.length > 0)) return people.slice(0, 1).map((one) => one.email);
+	const role = FOR[kind];
+	const its = people.filter((one) => one.roles.length === 0 || (role !== undefined && one.roles.includes(role)));
+	return [...new Set((its.length > 0 ? its : people).map((one) => one.email))].slice(0, MOST_PEOPLE);
+}

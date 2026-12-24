@@ -13,16 +13,16 @@
 
 import { alerting, type Mailer } from "./alerts.ts";
 import { type Answer, saidOf } from "./approvals.ts";
-import { holds } from "./ads.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { creativeProblems, isWorded } from "./creative.ts";
 import { type Invoice, invoiceAddress } from "./invoices.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
 import { canRenew, lapsed, owing, type Part, priceIn, renewed, renewsUntil, schedule, shared } from "./orders.ts";
 import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
+import { adsIn, isOwn, lacking, type Need, needsOf, remindable, timeLeft } from "./needs.ts";
 import { isPayableHere, payAccount } from "./pay.ts";
 import { ready } from "./schema.ts";
-import { EMAIL, type Kind, type Letter, LETTERS } from "./sending.ts";
+import { addressesIn, type Kind, type Letter, LETTERS, MOST_PEOPLE, recipients } from "./sending.ts";
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
 import { contactsOf, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
@@ -64,6 +64,7 @@ interface Wanted {
 	creative?: number;
 	part?: Part;
 	invoice?: Billed;
+	needs?: Need[];
 }
 
 /** An invoice or a credit note, as its email needs it. */
@@ -128,18 +129,13 @@ export function wanted(all: Records, answers: Answer[], now: number, onTheWay = 
 		const flights = all.flights.filter((one) => one.order_id === order.id && one.enabled);
 		// Once it shows, it is late to ask.
 		if ((order.status === "draft" && !lapsed(order, today)) || (order.status === "authorized" && order.starts > today)) {
-			for (const ad of all.creatives.filter(
-				(one) => flights.some((flight) => holds(flight, one.id)) || all.mentions.some((each) => each.order_id === order.id && each.creative_id === one.id),
-			)) {
+			const needs = needsOf(order, all, answers, today);
+			if (remindable(order, needs, today)) list.push({ key: `ad:${order.id}:${order.ad_due}`, kind: "ad", site, order, needs, fresh: true });
+			for (const ad of adsIn(order, all)) {
 				// A renewal of an ad they approved needs no second yes.
 				const { good, change } = saidOf(ad, answers);
 				// What they wrote in their own request needs no yes.
-				const own = all.requests.some(
-					(one) =>
-						one.order_id === order.id &&
-						(["format", "sponsored", "title", "desc", "ctatext", "url", "alt", "img"] as const).every((name) => one[name] === ad[name]),
-				);
-				if (good || change || own || creativeProblems(ad).length > 0) continue;
+				if (good || change || isOwn(order, ad, all.requests) || creativeProblems(ad).length > 0) continue;
 				const said = markOf(JSON.stringify([ad.format, ad.sponsored, ad.title, ad.desc, ad.ctatext, ad.url, ad.alt, ad.img, ad.icon]));
 				list.push({ key: `approve:${order.id}:${ad.id}:${said}`, kind: "approve", site, order, creative: ad.id, fresh: true });
 			}
@@ -164,11 +160,11 @@ export function wanted(all: Records, answers: Answer[], now: number, onTheWay = 
 	return list;
 }
 
-/** Who an email goes to: the sponsor's first contact, or whoever sent the request. */
-function addressOf({ order, request }: Wanted, all: Records): string {
+/** Who an email goes to: the sponsor's contacts it is for (`recipients()`), or whoever sent the request. */
+function addressOf({ kind, order, request }: Wanted, all: Records): string {
 	if (request) return request.email;
 	const contact = all.sponsors.find((one) => one.id === order?.sponsor_id)?.contact ?? "";
-	return contactsOf(contact).find((one) => EMAIL.test(one.email))?.email ?? all.requests.find((one) => one.order_id === order?.id)?.email ?? "";
+	return recipients(contactsOf(contact), kind).join(", ") || (all.requests.find((one) => one.order_id === order?.id)?.email ?? "");
 }
 
 interface Words {
@@ -217,7 +213,18 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 			[ad.sponsored, ad.format === "image" ? ad.title : "", isWorded(ad.format) ? ad.desc : "", isWorded(ad.format) ? ad.ctatext : "", ad.url]
 				.filter(Boolean)
 				.join("\n"),
-			`Approve it, or ask for a change, on your private page:\n${page}#ad-${ad.id}`,
+			`${order.ad_due >= dayIn(now, site.time_zone) ? `Please answer by ${written(order.ad_due)}. ` : ""}Approve it, or ask for a change, on your private page:\n${page}#ad-${ad.id}`,
+		]);
+	}
+	if (kind === "ad") {
+		const today = dayIn(now, site.time_zone);
+		return letter(`Your ad on ${name} is needed by ${written(order.ad_due)}`, [
+			`Your ad on ${name} is booked for ${dates}. The last day for it is ${written(order.ad_due)}: ${timeLeft(order.ad_due, today)}.`,
+			`What is still missing:\n${lacking(one.needs ?? [])
+				.map((need) => `- ${need.what === "approved" ? "Your yes" : need.name}. ${need.says}`)
+				.join("\n")}`,
+			page ? `Your private page shows the ad, and you can write it, change it and approve it there:\n${page}` : "",
+			"A picture can be sent as an answer to this email.",
 		]);
 	}
 	if (kind === "pay" || kind === "late") {
@@ -562,7 +569,8 @@ export async function sendLetters(db: D1Database, mailer: Mailer, now: number): 
 			continue;
 		}
 		try {
-			await mailer.send({ to: address, replyTo, subject, text }, "flight");
+			const [to, ...cc] = address.split(", ");
+			await mailer.send({ to, ...(cc.length > 0 ? { cc } : {}), replyTo, subject, text }, "flight");
 		} catch (error) {
 			console.error("[flight] An email to a sponsor couldn't be sent:", error);
 			const { said, final } = whyNot(error);
@@ -580,8 +588,9 @@ const GONE = "That email was sent, or isn’t needed any more.";
 /** Send one as the operator wants it to read. The trigger does it within a minute. */
 export async function sendLetter(db: D1Database, id: number, words: { address: string; subject: string; text: string }, now: number): Promise<void> {
 	await ready(db);
-	const [address, subject, text] = [words.address.trim(), words.subject.replace(/\s+/g, " ").trim(), words.text.replace(/\r\n?/g, "\n").trim()];
-	if (!EMAIL.test(address)) throw new Problem("Use one email address, such as name@example.com.");
+	const address = addressesIn(words.address)?.join(", ");
+	const [subject, text] = [words.subject.replace(/\s+/g, " ").trim(), words.text.replace(/\r\n?/g, "\n").trim()];
+	if (!address) throw new Problem(`Use an email address, such as name@example.com, or up to ${MOST_PEOPLE} with commas between.`);
 	if (subject === "" || text === "") throw new Problem("The email needs a subject and some words.");
 	if (subject.length > LONGEST_SUBJECT || text.length > LONGEST_TEXT)
 		throw new Problem(`Use ${LONGEST_SUBJECT} characters or fewer in the subject, and ${LONGEST_TEXT.toLocaleString("en-US")} in the email.`);

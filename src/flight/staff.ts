@@ -36,7 +36,8 @@ const RANK: Job[] = ["read", "sell", "manage"];
 /** The least that each press or form takes. */
 const TAKES: Record<string, Job> = {
 	...{ go: "read", report: "read", test: "read" },
-	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", pause: "sell", resume: "sell", "link-new": "sell", "link-off": "sell" },
+	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", credit: "sell", "credit-use": "sell" },
+	...{ "credit-back": "sell", "credit-end": "sell", pause: "sell", resume: "sell", "link-new": "sell", "link-off": "sell" },
 	...{
 		answer: "sell",
 		offered: "sell",
@@ -98,7 +99,12 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "flights", id: id(which) };
 		case "plan":
 			return { verb, table: "newsletters", id: id(which) };
+		case "credit":
+			return { verb, table: table === "sponsors" ? "sponsors" : "orders", id: id(which) };
+		case "credit-end":
+			return { verb, table: "sponsors", id: id(about.id) };
 		case "payment":
+		case "credit-use":
 		case "renew":
 			return { verb, table: "orders", id: id(which) };
 		case "agree":
@@ -134,6 +140,7 @@ function read(action: string, value?: unknown): Asked {
 		case "link-new":
 		case "link-off":
 		case "payment-off":
+		case "credit-back":
 			return { verb, table: "orders", id: id(about.id) };
 		case "letter-skip":
 			return { verb, table: "letters", id: id(value) };

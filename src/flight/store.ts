@@ -347,6 +347,8 @@ export interface Order {
 	/** What was recorded as paid and given back (billing.ts), in the currency's smallest unit. */
 	received: number;
 	refunded: number;
+	/** What its sponsor's credit covers of it (credits.ts). */
+	credited: number;
 	/** Whether it has the pages it shows on to itself. */
 	whole: number;
 	/** Whether a draft is authorized once it is paid in full. */
@@ -988,6 +990,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (old && old.currency !== currency && (old.received > 0 || old.refunded > 0)) {
 			throw new Problem(`Payments in ${old.currency} were recorded for this order, so its currency can’t change. Remove them first.`);
 		}
+		if (old && old.credited > 0 && (old.sponsor_id !== sponsor || old.kind !== kind || old.currency !== currency))
+			throw new Problem("This order uses its sponsor’s credit, so its sponsor, kind and currency can’t change. Put the credit back first, under Payments.");
 		const until = holdEnd(values);
 		const pay = text(values, "pay_url");
 		if (pay !== "" && !isPayLink(pay)) throw new Problem("The payment link must be a full address that starts with https://.");
@@ -1357,10 +1361,11 @@ const USED: Record<Table, string> = {
 		"SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM waitlist WHERE package_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE package_id = ?1 AND package_id <> 0 UNION ALL SELECT 1 FROM prospects WHERE package_id = ?1 AND package_id <> 0",
 	codes: "SELECT 1 FROM sponsor_requests WHERE code_id = ?1",
 	prospects: "SELECT 1 WHERE 0",
-	sponsors: "SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1",
+	sponsors:
+		"SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM credits WHERE sponsor_id = ?1",
 	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
 	orders:
-		"SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1 UNION ALL SELECT 1 FROM checkouts WHERE order_id = ?1 AND status IN ('open', 'sent') UNION ALL SELECT 1 FROM agreements WHERE order_id = ?1",
+		"SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1 UNION ALL SELECT 1 FROM checkouts WHERE order_id = ?1 AND status IN ('open', 'sent') UNION ALL SELECT 1 FROM agreements WHERE order_id = ?1 UNION ALL SELECT 1 FROM credits WHERE order_id = ?1",
 	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
 	newsletters: "SELECT 1 FROM issues WHERE newsletter_id = ?1 UNION ALL SELECT 1 FROM packages WHERE newsletter_id = ?1",
 	issues: "SELECT 1 FROM mentions WHERE issue_id = ?1",

@@ -1,6 +1,6 @@
 /** What the operator does with an order there already: renew it, and record its payments. What a payment service says goes the same way (pay.ts). */
 
-import { fromUnits, toUnits } from "./orders.ts";
+import { CREDITED, fromUnits, toUnits } from "./orders.ts";
 import { openIssues, takers } from "./newsletters.ts";
 import { NEW_KEY } from "./schema.ts";
 import { load } from "./load.ts";
@@ -127,7 +127,7 @@ export async function payments(db: D1Database, order: number): Promise<Payment[]
 
 /**
  * Authorize an order that goes live once it is paid, when it just was. It goes
- * in the batch of a payment, right after it, and does nothing when that kept
+ * in the batch of a payment, or of credit that was used, right after it, and does nothing when that kept
  * nothing. Days whose hold ended may be someone else's, so those wait for the
  * operator.
  */
@@ -135,7 +135,7 @@ export const authorizing = (db: D1Database, id: number, today: string, actor: Ac
 	db
 		.prepare(
 			`UPDATE orders SET status = 'authorized' WHERE changes() > 0 AND id = ?1 AND status = 'draft' AND prepaid = 1 AND kind = 'paid' AND (held_until = '' OR held_until >= ?2)
-			AND amount <= (SELECT SUM(amount) FROM payments WHERE order_id = ?1 AND amount > 0)`,
+			AND amount <= (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = ?1 AND amount > 0) + ${CREDITED("?1")}`,
 		)
 		.bind(id, today),
 	db
@@ -165,7 +165,7 @@ export async function recordPayment(
 		db
 			.prepare(
 				`INSERT INTO payments (order_id, day, amount, reference) SELECT ?1, ?2, ?3, ?4 WHERE ?3 > 0 OR
-				(SELECT COALESCE(SUM(p.amount), 0) + CASE WHEN o.payment = 'paid' THEN MAX(0, COALESCE(o.amount, 0) - COALESCE(SUM(CASE WHEN p.amount > 0 THEN p.amount END), 0)) ELSE 0 END
+				(SELECT COALESCE(SUM(p.amount), 0) + CASE WHEN o.payment = 'paid' THEN MAX(0, COALESCE(o.amount, 0) - ${CREDITED("o.id")} - COALESCE(SUM(CASE WHEN p.amount > 0 THEN p.amount END), 0)) ELSE 0 END
 					FROM orders o LEFT JOIN payments p ON p.order_id = o.id WHERE o.id = ?1) + ?3 >= 0`,
 			)
 			.bind(id, day, back ? -amount : amount, reference.trim()),

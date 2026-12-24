@@ -15,6 +15,7 @@ import { holds } from "./ads.ts";
 import { audit, sayDue, sayGot, saySold, tellReasons, VERDICTS } from "./audit.ts";
 import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
+import { balances, type Credit, creditsOf, sayBalance, usable } from "./credits.ts";
 import { frameAddress, hasCode, SANDBOX } from "./html.ts";
 import { type Ad, FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
@@ -1005,6 +1006,20 @@ interface Paying {
 	unsure: boolean;
 }
 
+/** The credit a sponsor has, and what of it their order uses. It names no other order. */
+function creditBox(order: Order, lines: Credit[], name: string, today: string): string {
+	const has = usable(lines, today);
+	if (order.credited === 0 && has.length === 0) return "";
+	const used = order.credited > 0 ? `<p>${esc(priceIn(order.credited, order.currency))} of your credit is used on this booking.</p>` : "";
+	return `<div class="box" id="credit"><h2>Your credit</h2>${used}${
+		has.length === 0
+			? ""
+			: `<p>You have ${esc(sayBalance(balances(lines, today)))} to use on a booking with ${esc(name)}:</p><ul>${has
+					.map((one) => `<li>${esc(priceIn(one.rest, one.currency))}${one.ends ? `, until ${esc(date(one.ends))}` : ""}. ${esc(one.why)}</li>`)
+					.join("")}</ul><p class="hint">Tell ${esc(name)} when you want to use it. It can’t be paid out.</p>`
+	}</div>`;
+}
+
 async function payingOf(db: D1Database, order: Order, unsure: boolean): Promise<Paying> {
 	const [stripe, attempts] = order.kind === "paid" ? await Promise.all([payAccount(db), attemptsOf(db, order.id)]) : [null, []];
 	return { stripe, sent: attempts.some((one) => one.status === "sent"), unsure };
@@ -1219,6 +1234,7 @@ async function standingPage(
 		}</p>
 		${papers ? agreementBox(papers, booked, name, today, pathname) : ""}
 		${order && booked ? payingBox(order, name, today, pathname, await payingOf(db, order, unsure)) : ""}
+		${order && booked && order.kind !== "house" ? creditBox(order, await creditsOf(db, order.sponsor_id), name, today) : ""}
 		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		<h2>Booking</h2>

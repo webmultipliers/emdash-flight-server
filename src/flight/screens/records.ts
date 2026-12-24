@@ -9,6 +9,7 @@ import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { auditOf, audits } from "./audit.ts";
 import { creativeProblems, IMAGE_KEY, isWorded, shapeNote } from "../creative.ts";
 import type { Clicked } from "../clicks.ts";
+import { fitsOn } from "../credits.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { issueProblems } from "../newsletters.ts";
 import { fromUnits, lapsed, owing, priceIn, renewed, renewsUntil } from "../orders.ts";
@@ -48,6 +49,7 @@ import {
 	type Table,
 } from "../store.ts";
 import { agreeing } from "./agreements.ts";
+import { crediting, makingUp, using } from "./credits.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
@@ -267,7 +269,7 @@ function earning(order: Order, all: Records, day: string): Block[] {
 /** What came in for an order, and the form to record more. */
 function paying(
 	order: Order,
-	{ payments: recorded = [], attempts = [], stripe }: Pick<Details, "payments" | "attempts" | "stripe">,
+	{ payments: recorded = [], attempts = [], stripe, credits = [] }: Pick<Details, "payments" | "attempts" | "stripe" | "credits">,
 	all: Records,
 	given: Record<string, string>,
 	day: string,
@@ -276,7 +278,7 @@ function paying(
 	const { state, owed } = owing(order, day);
 	const said = (units: number) => priceIn(units, order.currency);
 	const action = `payment:orders:${order.id}`;
-	const again = typed(given, action, "amount") !== null;
+	const again = [action, `credit-use:orders:${order.id}`].some((one) => typed(given, one, "amount") !== null);
 	const sent = attempts.find((one) => one.status === "sent");
 	const failed = attempts[0]?.status === "failed" ? attempts[0] : undefined;
 	const [, dispute] = recorded.map((one) => one.disputed.split(":")).find((one) => one.length === 2 && one[1] !== "won") ?? [];
@@ -327,10 +329,11 @@ function paying(
 			: []),
 		{
 			type: "accordion",
-			label: `Payments: ${state.toLowerCase()}${owed > 0 && order.amount !== null ? `, ${said(owed)} to come` : ""}`,
+			label: `Payments: ${state.toLowerCase()}${owed > 0 && order.amount !== null ? `, ${said(owed)} to come` : ""}${fitsOn(order, credits, day) > 0 ? ", and there is credit to use" : ""}`,
 			block_id: `payments-${order.id}-${all.version}`,
-			default_open: recorded.length > 0 || again,
+			default_open: recorded.length > 0 || order.credited > 0 || again,
 			blocks: [
+				...using(order, credits, all.version, given, day),
 				...recorded.map(
 					(one): Block => ({
 						type: "section",
@@ -1012,6 +1015,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					all,
 					day,
 				),
+				...(details.credits ? crediting(all.sponsors.find((one) => one.id === id) as Sponsor, details.credits, all, given, day) : []),
 				heading("Creatives", go("Add a creative", { view: "creatives", id: "new", given: { sponsor_id: String(id), sponsored: named(all).sponsor(id) } })),
 				without(
 					"sponsor",
@@ -1047,6 +1051,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					details.clicked,
 				),
 				...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
+				...(details.credits ? makingUp(order, details.credits, details.audit?.all ?? [], all, given, day) : []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),
 				...(details.papers ? agreeing(order, details.papers, all, given, day) : []),
 				...(details.proposals ? proposing("orders", id, details.proposals, all, given, server, day) : []),

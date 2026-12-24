@@ -27,6 +27,7 @@ export const KEPT: Record<string, string[]> = {
 	changes: ["id"],
 	creative_words: ["creative_id", "ended"],
 	payments: ["id"],
+	credits: ["id"],
 	checkouts: ["ref"],
 	ad_answers: ["id"],
 	letters: ["id"],

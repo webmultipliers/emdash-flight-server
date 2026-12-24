@@ -84,6 +84,9 @@ export function renewed<T extends { id: number; follows: number; status: string;
 /** The same in SQL, for an order as o that has a time to renew first. The others are never asked about. */
 export const FOLLOWED = `(o.renew_days > 0 AND EXISTS (SELECT 1 FROM orders n WHERE n.follows = o.id AND n.follows <> 0 AND n.status <> 'cancelled' AND (n.kind <> 'comp' OR o.kind = 'comp')))`;
 
+/** The same way, what an order has of its sponsor's credit (credits.ts). */
+export const CREDITED = (id: string): string => `(SELECT COALESCE(-SUM(amount), 0) FROM credits WHERE order_id = ${id} AND kind IN ('used', 'back'))`;
+
 /** How many decimals a currency has, or null when it isn't one. */
 export function decimals(currency: string): number | null {
 	if (!/^[A-Z]{3}$/.test(currency)) return null;
@@ -120,7 +123,7 @@ export interface Owing {
 	state: string;
 	/** What came in and stayed, in the currency's smallest unit. */
 	paid: number;
-	/** What is still to come. */
+	/** What is still to come, without what credit covers. */
 	owed: number;
 	late: boolean;
 }
@@ -128,13 +131,13 @@ export interface Owing {
 /**
  * Whether an order is paid, from what was recorded and what was set by hand. One
  * set to Paid is paid in full. Its due date makes it late by itself. Money given
- * back isn't owed again.
+ * back isn't owed again. Credit makes less owed, and is never money that came in.
  */
 export function owing(
-	order: { kind: string; status: string; amount: number | null; payment: string; due: string; received: number; refunded: number },
+	order: { kind: string; status: string; amount: number | null; payment: string; due: string; received: number; refunded: number; credited: number },
 	today: string,
 ): Owing {
-	const price = order.amount ?? 0;
+	const price = Math.max(0, (order.amount ?? 0) - order.credited);
 	const received = order.payment === "paid" ? Math.max(price, order.received) : order.received;
 	const paid = received - order.refunded;
 	const nothing = order.kind !== "paid" || order.status === "cancelled" || order.payment === "paid";
@@ -142,9 +145,9 @@ export function owing(
 	const late = owed > 0 && (order.payment === "overdue" || (order.due !== "" && order.due < today));
 	const state = () => {
 		if (order.refunded > 0) return order.refunded >= received ? "Refunded" : "Part refunded";
-		if (received > 0 && owed === 0) return received < price ? "Part paid" : "Paid";
+		if (received + order.credited > 0 && owed === 0) return received < price ? "Part paid" : "Paid";
 		if (late) return "Overdue";
-		if (received > 0) return "Part paid";
+		if (received + order.credited > 0) return "Part paid";
 		if (order.payment === "paid") return "Paid";
 		return order.payment !== "" ? PAYMENTS[order.payment] : owed > 0 && order.due !== "" ? PAYMENTS.unpaid : PAYMENTS[""];
 	};

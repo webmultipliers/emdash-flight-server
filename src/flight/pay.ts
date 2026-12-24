@@ -179,6 +179,29 @@ async function close(db: D1Database, account: Kept, one: Attempt, now: number, s
 	await settle(db, await closePage(account.secret, one.session, now, send), now);
 }
 
+/**
+ * Close the pages an order's sponsor can pay on, because what it owes is about
+ * to change. False when one can't be, or was paid and the money isn't there yet.
+ */
+export async function closePages(db: D1Database, order: number, now: number, send: Send = fetch): Promise<boolean> {
+	await ready(db);
+	const { results } = await db
+		.prepare("SELECT * FROM checkouts WHERE order_id = ? AND (status = 'sent' OR (status = 'open' AND ends > ?))")
+		.bind(order, now)
+		.all<Attempt>();
+	if (results.length === 0) return true;
+	const account = await kept(db);
+	if (!account || results.some((one) => one.status === "sent")) return false;
+	try {
+		for (const one of results) await close(db, account, one, now, send);
+	} catch (error) {
+		if (!(error instanceof Refused)) throw error;
+		console.error("[flight] A payment page wasn't closed:", error.message);
+		return false;
+	}
+	return (await db.prepare("SELECT 1 FROM checkouts WHERE order_id = ? AND status = 'sent'").bind(order).first()) === null;
+}
+
 /** Write down that Stripe didn't answer as it should, and tell the operator once. */
 async function failed(db: D1Database, account: Kept, error: Refused, now: number): Promise<void> {
 	const tries = error.kind === "key" ? TRIES : account.tries + 1;

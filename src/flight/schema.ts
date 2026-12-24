@@ -672,6 +672,14 @@ export const MIGRATIONS: string[][] = [
 	],
 	// What was received for an order that isn't paid with money, and what that is worth. Its own value is its amount.
 	["ALTER TABLE orders ADD COLUMN trade TEXT NOT NULL DEFAULT ''", "ALTER TABLE orders ADD COLUMN trade_value INTEGER"],
+	// Credit a sponsor was given, and each part of it that was used, put back or ended (credits.ts). A line is never changed.
+	[
+		`CREATE TABLE credits (id INTEGER PRIMARY KEY AUTOINCREMENT, sponsor_id INTEGER NOT NULL, order_id INTEGER NOT NULL DEFAULT 0, of_id INTEGER NOT NULL DEFAULT 0, kind TEXT NOT NULL,
+			amount INTEGER NOT NULL, currency TEXT NOT NULL, why TEXT NOT NULL DEFAULT '', ends TEXT NOT NULL DEFAULT '', day TEXT NOT NULL, at INTEGER NOT NULL, actor TEXT NOT NULL DEFAULT '')`,
+		"CREATE INDEX credits_sponsor ON credits (sponsor_id)",
+		"CREATE INDEX credits_order ON credits (order_id)",
+		"CREATE INDEX credits_of ON credits (of_id)",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

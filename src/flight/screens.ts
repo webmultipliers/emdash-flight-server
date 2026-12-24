@@ -17,6 +17,7 @@ import type { Audited } from "./audit.ts";
 import type { Payment } from "./billing.ts";
 import type { ClickDay, Clicked } from "./clicks.ts";
 import type { Connection } from "./connections.ts";
+import type { Credit } from "./credits.ts";
 import type { Code } from "./html.ts";
 import type { Importing } from "./import.ts";
 import type { Tested } from "./inspect.ts";
@@ -94,6 +95,8 @@ export interface Details {
 	papers?: Papers & { last: { publisher: string; sponsor: string } };
 	/** On an order's screen: what was recorded as paid. */
 	payments?: Payment[];
+	/** On an order's and a sponsor's screen: every line of the sponsor's credit. */
+	credits?: Credit[];
 	/** On an order's screen: the pages its sponsor opened to pay. */
 	attempts?: Attempt[];
 	/** On an order's screen and the Connections screen: the Stripe account that is connected. */

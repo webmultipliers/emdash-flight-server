@@ -50,6 +50,18 @@ Without this choice, you authorize every order yourself, as before.
 
 A payment that came through Stripe can't be removed from its order. One you recorded by hand can.
 
+## Credit for a sponsor
+
+When a booking got fewer views than it was sold, you can owe the sponsor a part of its price instead of money or a free renewal.
+
+1. On the order, under **Did it get what it was sold?**, open **Give credit**. Where the order fell short, it suggests an amount: the part of the price for the views it didn't get, on the days that are over. Change it as you like. You can also give credit on the sponsor's own screen, for no order.
+2. Say why, and the last day to use it if there is one. The sponsor reads both on the page of each of their bookings.
+3. On a renewal or any other paid order of theirs, open **Payments** and use it. The order then owes that much less, and one that [goes live once it is paid](#goes-live-once-it-is-paid) does so when credit and money cover all of it.
+
+The sponsor's screen has the balance, and a line for each part that was given, used, put back or ended. No line is ever changed. Credit can't be used twice, and what ends first is used first.
+
+Credit is never money. It isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order.
+
 ## When something is wrong
 
 - **Sponsors can't pay right now** on the Connections screen means that Stripe refused the key or couldn't be reached. You get one email about it. Give the server another key, and it catches up on what it missed. Stripe keeps that for 30 days.

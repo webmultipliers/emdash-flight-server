@@ -27,6 +27,7 @@ import { LETTERS, REPORTS, SENDING } from "./sending.ts";
 import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
+import { balances, creditsOf, endCredit, giveCredit, returnCredit, shortfall, useCredit } from "./credits.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, suggested } from "./pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
@@ -308,7 +309,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 			fields,
 			archived,
 			follows: order.follows || undefined,
-			payment: { state: owed.state, paid: price(owed.paid), owed: price(owed.owed) },
+			payment: { state: owed.state, paid: price(owed.paid), owed: price(owed.owed), credit_used: order.credited > 0 ? price(order.credited) : undefined },
 			effective_rates: come
 				? { per_day: price(come.day), per_1000_served: price(come.served), per_1000_seen: price(come.seen), per_click: price(come.click) }
 				: undefined,
@@ -754,6 +755,50 @@ export const TOOLS: Record<string, Tool> = {
 		async run({ db, actor, now }, { order_id: which, refund, ...rest }) {
 			await recordPayment(db, which, { ...rest, back: refund }, actor, now);
 			return { note: UNTRUSTED, order: told("orders", which, await load(db, wantOf({ view: "orders", id: which }, now)), now) };
+		},
+	}),
+	credit: tool({
+		description:
+			"A sponsor's credit: what the operator owes them for a booking that fell short, to use on another order. look says the balance, each line, and what an order fell short by. give adds some, and the sponsor reads why and until when on their private page. use puts some on an order that still owes, which can put a draft live when it goes live once paid. put_back returns what an order used. end takes away what is left of one. It is never money. Ask the operator before anything but look.",
+		input: z.object({
+			do: z.enum(["look", "give", "use", "put_back", "end"]),
+			sponsor_id: id.optional().describe("For look, give and end"),
+			order_id: id.optional().describe("For use and put_back. With give, the order it makes up for. With look, the order to look at"),
+			amount: z.string().default("").describe("For give and use, such as 50.00, in the order's currency or the one given"),
+			currency: z.string().default("").describe("For give without an order, such as USD"),
+			why: z.string().default("").describe("For give: why, in words the sponsor reads"),
+			ends: day.optional().describe("For give: the last day it can be used. Without it, there is no end"),
+			credit_id: id.optional().describe("For end: which one, from look"),
+		}),
+		destructive: true,
+		async run({ db, actor, now }, { do: what, sponsor_id: whose, order_id: which, credit_id: one, amount, currency, why, ends }) {
+			if (["use", "put_back"].includes(what) && !which) throw new Problem("Give the order.");
+			if (what === "give" && !which && !whose) throw new Problem("Give a sponsor or an order.");
+			if (what === "give")
+				await giveCredit(db, which ? { order: which } : { sponsor: whose as number }, { amount, currency, why, ends: ends ?? "" }, actor, now);
+			if (what === "use") await useCredit(db, which as number, amount, actor, now);
+			if (what === "put_back") await returnCredit(db, which as number, actor, now);
+			if (what === "end") {
+				if (!whose || !one) throw new Problem("Give the sponsor and the credit.");
+				await endCredit(db, whose, one, actor, now);
+			}
+			const all = await load(db, { now, whole: { orders: which ? [which] : [] }, ids: { sponsors: whose ? [whose] : [] } });
+			const order = all.orders.find((each) => each.id === which);
+			const sponsor = order?.sponsor_id ?? whose;
+			if (!sponsor || !all.sponsors.some((each) => each.id === sponsor)) throw new Problem("There is no such sponsor or order.");
+			const lines = await creditsOf(db, sponsor);
+			const short = order && shortfall(order, (await audit(db, { order: order.id }, now)).all, lines);
+			return {
+				note: UNTRUSTED,
+				sponsor_id: sponsor,
+				balance: balances(lines, dayIn(now, all.sites[0]?.time_zone ?? "UTC")).map((each) => `${fromUnits(each.amount, each.currency)} ${each.currency}`),
+				lines: lines.slice(0, MOST).map((each) => ({
+					...{ id: each.id, day: each.day, what: each.kind, credit_id: each.of_id || each.id, order_id: each.order_id || undefined },
+					...{ amount: `${fromUnits(each.amount, each.currency)} ${each.currency}`, why: each.why, ends: each.ends || undefined },
+				})),
+				fell_short_by: order && short ? `${fromUnits(short, order.currency)} ${order.currency}` : undefined,
+				order: order && told("orders", order.id, all, now),
+			};
 		},
 	}),
 	requests: tool({

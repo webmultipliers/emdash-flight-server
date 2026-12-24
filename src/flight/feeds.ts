@@ -7,6 +7,7 @@
  * administrator turned them on for that connection.
  */
 
+import type { Credit } from "./credits.ts";
 import { billed } from "./load.ts";
 import { fromUnits, KINDS, owing, STATUSES } from "./orders.ts";
 import { cell, MOST_ROWS, report } from "./report.ts";
@@ -20,6 +21,7 @@ export const FILES: Record<string, string> = {
 	links: "Newsletters, posts and episodes, with their clicks",
 	orders: "Orders, with what was paid and is owed",
 	payments: "Payments recorded",
+	credits: "Credit given to sponsors, used and ended",
 	requests: "Requests from sponsors",
 };
 
@@ -75,6 +77,7 @@ async function orders(db: D1Database, which: string, values: (string | number)[]
 			archived: one.archived ? "yes" : "no",
 			trade: one.trade,
 			trade_value: amount(one.trade_value, one.currency),
+			credited: amount(one.credited, one.currency),
 		};
 	});
 }
@@ -168,6 +171,28 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 				service_id: one.external,
 			}));
 		}
+		case "credits": {
+			const { results } = await db
+				.prepare(
+					`SELECT c.*, s.name AS sponsor FROM credits c JOIN sponsors s ON s.id = c.sponsor_id WHERE c.day BETWEEN ?1 AND ?2 ORDER BY c.day, c.id LIMIT ${limit}`,
+				)
+				.bind(from, to)
+				.all<Credit & { sponsor: string }>();
+			return results.map((one) => ({
+				id: one.id,
+				day: one.day,
+				what: one.kind,
+				credit_id: one.of_id || one.id,
+				sponsor_id: one.sponsor_id,
+				sponsor: one.sponsor,
+				order_id: one.order_id || "",
+				// Below 0 where it takes from the balance.
+				amount: amount(one.amount, one.currency),
+				currency: one.currency,
+				why: one.why,
+				until: one.ends,
+			}));
+		}
 		default: {
 			const all = await report(db, { sponsor: 0, from, to });
 			if (file === "links")
@@ -194,8 +219,9 @@ const COLUMNS: Record<string, string[]> = {
 	links: ["day", "sponsor", "kind", "name", "address", "sent", "opened", "clicks", "automatic"],
 	orders: [
 		...["id", "name", "sponsor_id", "sponsor", "website", "contact", "site", "kind", "status", "starts", "ends", "amount", "currency", "paid", "owed"],
-		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value"],
+		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited"],
 	],
+	credits: ["id", "day", "what", "credit_id", "sponsor_id", "sponsor", "order_id", "amount", "currency", "why", "until"],
 	payments: ["id", "day", "order_id", "order", "sponsor", "amount", "currency", "reference", "service", "service_id"],
 	requests: [
 		...["id", "received", "status", "answered", "order_id", "sponsor", "website", "email", "note", "site", "package", "starts", "ends", "amount", "currency"],

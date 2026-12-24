@@ -4,6 +4,7 @@ import { due, sendAlerts } from "./flight/alerts.ts";
 import { settle } from "./flight/clicks.ts";
 import { deliver } from "./flight/connections.ts";
 import { purge } from "./flight/count.ts";
+import { endCredits } from "./flight/credits.ts";
 import { tidyCode } from "./flight/html.ts";
 import { lookForPayments } from "./flight/pay.ts";
 import { tidyPictures } from "./flight/pictures.ts";
@@ -66,6 +67,9 @@ export default class extends EmDashWorker {
 			this.ctx.waitUntil(watch(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The hourly check failed:", error)));
 			this.ctx.waitUntil(
 				watchWaiting(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The waiting list wasn't looked at:", error)),
+			);
+			this.ctx.waitUntil(
+				endCredits(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Old credit wasn't ended:", error)),
 			);
 			this.ctx.waitUntil(
 				correspond(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Emails to sponsors failed:", error)),

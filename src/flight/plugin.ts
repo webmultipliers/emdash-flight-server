@@ -10,6 +10,7 @@ import { orderDays } from "./calendar.ts";
 import { asksOf } from "./places.ts";
 import { clash, named, when } from "./screens/shared.ts";
 import { check } from "./check.ts";
+import { creditsOf, endCredit, giveCredit, returnCredit, useCredit } from "./credits.ts";
 import { clickDays, clicksSoFar } from "./clicks.ts";
 import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } from "./import.ts";
 import { connectionsOf, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "./connections.ts";
@@ -190,6 +191,15 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			const { amount = "", day = "", reference = "" } = typedText(interaction.values);
 			await recordPayment(db, Number(which), { amount, day, reference, back: interaction.values.back === true }, actor, now);
 			return { place: { view: "orders", id: Number(which) }, done: "Recorded." };
+		}
+		if (verb === "credit") {
+			const about = table === "sponsors" ? { sponsor: Number(which) } : { order: Number(which) };
+			const sponsor = await giveCredit(db, about, interaction.values, actor, now, drawnAt(interaction.block_id));
+			return { place: { view: "sponsors", id: sponsor }, done: "They have it now. Their private page says so." };
+		}
+		if (verb === "credit-use") {
+			await useCredit(db, Number(which), typedText(interaction.values).amount ?? "", actor, now, drawnAt(interaction.block_id));
+			return { place: { view: "orders", id: Number(which) }, done: "Used on this order." };
 		}
 		if (verb === "change") {
 			const { reply = "" } = typedText(interaction.values);
@@ -388,6 +398,16 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		case "forget":
 			await forget(db, Number(value), actor, now);
 			return { place: { view: "sponsors", id: Number(value) }, done: "Their personal details are gone." };
+		case "credit-back": {
+			const { id } = value as { id: number };
+			await returnCredit(db, Number(id), actor, now);
+			return { place: { view: "orders", id: Number(id) }, done: "The credit is the sponsor’s again." };
+		}
+		case "credit-end": {
+			const { id, credit } = value as { id: number; credit: number };
+			await endCredit(db, Number(id), Number(credit), actor, now);
+			return { place: { view: "sponsors", id: Number(id) }, done: "Nothing is left of it." };
+		}
 		case "payment-off": {
 			const { id, payment } = value as { id: number; payment: number };
 			await dropPayment(db, Number(id), Number(payment), actor, now);
@@ -479,7 +499,9 @@ async function look(db: D1Database, all: Records, page: string | undefined, serv
 function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
 		const [verb, view, id, on] = interaction.action_id.split(":");
-		if (verb === "payment" || verb === "renew") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "credit") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
+		if (verb === "payment" || verb === "credit-use" || verb === "renew")
+			return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "propose") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
@@ -509,9 +531,11 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "block_action" && interaction.action_id === "pick-drop") return { view: "placements", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "offered") return { view: "requests" };
 	if (interaction.type === "block_action" && interaction.action_id === "enlist") return { view: "prospects", id: Number(interaction.value) };
+	if (interaction.type === "block_action" && interaction.action_id === "credit-end")
+		return { view: "sponsors", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id === "forget") return { view: "sponsors", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "letter-skip") return { view: "letters", id: Number(interaction.value) };
-	if (interaction.type === "block_action" && (interaction.action_id.startsWith("link-") || interaction.action_id === "payment-off"))
+	if (interaction.type === "block_action" && (interaction.action_id.startsWith("link-") || ["payment-off", "credit-back"].includes(interaction.action_id)))
 		return { view: "orders", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("import-")) return { view: "backup" };
 	if (interaction.type === "block_action" && (interaction.action_id.startsWith("connect-") || interaction.action_id === "stripe-off"))
@@ -658,6 +682,9 @@ export function createPlugin() {
 					const sponsor = one?.view === "sponsors" ? all.sponsors.find((each) => each.id === one.id) : undefined;
 					const asked = sponsor ? (await requestsOf(db, sponsor)).filter((each) => !sites || sites.includes(each.site_id)) : undefined;
 					const paid = one?.view === "orders" ? await payments(db, one.id) : undefined;
+					// A balance says what every site of theirs gave, so it is only for whoever works on all of them.
+					const owner = sponsor?.id ?? (one?.view === "orders" ? all.orders.find((each) => each.id === one.id)?.sponsor_id : undefined);
+					const credits = owner && !(await reaches(db, person, "sponsors", owner)) ? await creditsOf(db, owner) : undefined;
 					const attempts = one?.view === "orders" ? await attemptsOf(db, one.id) : undefined;
 					const stripe = one?.view === "orders" || view === "connections" ? await payAccount(db) : undefined;
 					const did = ["placements", "packages", "sites", "overview"].includes(view) ? await lately(db, today) : undefined;
@@ -694,6 +721,7 @@ export function createPlugin() {
 							proposals,
 							papers,
 							payments: paid,
+							credits,
 							attempts,
 							stripe,
 							lately: did,

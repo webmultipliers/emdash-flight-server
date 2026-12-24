@@ -4,14 +4,15 @@
  * too, so that the Tab key goes from row to row and not through every day.
  */
 
-import { Button, LayerCard, Pagination, Select, Tabs } from "@cloudflare/kumo";
+import { Button, Input, LayerCard, Pagination, Select, Tabs } from "@cloudflare/kumo";
 import { CaretLeftIcon, CaretRightIcon, XIcon } from "@phosphor-icons/react";
 import type { ActionElement } from "@emdash-cms/blocks";
-import { type CSSProperties, type KeyboardEvent, type ReactNode, useEffect, useRef } from "react";
+import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
 
-import type { CalendarBlock, Cell, Lane, Shown } from "../flight/calendar.ts";
+import type { Bar, CalendarBlock, Cell, Lane, Shown } from "../flight/calendar.ts";
+import { asksOf } from "../flight/places.ts";
 import type { Send } from "./Table.tsx";
-import { dayPlace, runsOf, wordsOf } from "./table.ts";
+import { dayPlace, runsOf, shift, shortDay, wordsOf } from "./table.ts";
 
 /** A record's name, which opens it. */
 function Open({ to, send, className = "flight-open" }: { to: ActionElement; send: Send; className?: string }) {
@@ -57,6 +58,134 @@ function Days({ label, chosen, rows = 0, children }: { label: string; chosen: st
 	);
 }
 
+/** A move that isn't saved yet: the flight, and its days as they would be. */
+interface Moving {
+	lane: string;
+	bar: Bar;
+	starts: string;
+	ends: string;
+}
+
+/**
+ * A booking's bar. Pressed, it asks where to move it, which also works with a keyboard and on a phone.
+ * Dragged with a mouse, it moves by whole days: a finger scrolls the days instead.
+ */
+function Booking({ bar, days, onPress, onDrop }: { bar: Bar; days: number; onPress: () => void; onDrop: (by: number) => void }) {
+	const drag = useRef<{ x: number; day: number } | null>(null);
+	const dropped = useRef(false);
+	const [at, setAt] = useState<{ by: number; day: number } | null>(null);
+	const { starts, ends } = bar.move;
+	const down = (event: PointerEvent<HTMLButtonElement>) => {
+		const grid = event.currentTarget.parentElement;
+		if (event.pointerType === "touch" || event.button !== 0 || !grid) return;
+		drag.current = { x: event.clientX, day: grid.getBoundingClientRect().width / days };
+		event.currentTarget.setPointerCapture(event.pointerId);
+	};
+	const move = (event: PointerEvent<HTMLButtonElement>) => {
+		if (!drag.current) return;
+		const by = Math.round((event.clientX - drag.current.x) / drag.current.day);
+		setAt(by === 0 ? null : { by, day: drag.current.day });
+	};
+	const up = () => {
+		if (!drag.current) return;
+		drag.current = null;
+		if (at) {
+			// The click that follows a drag isn't a press.
+			dropped.current = true;
+			onDrop(at.by);
+		}
+		setAt(null);
+	};
+	return (
+		<button
+			type="button"
+			className="flight-booked"
+			style={
+				{
+					gridColumn: `${bar.from} / ${bar.to + 1}`,
+					gridRow: bar.line + 1,
+					"--tone": bar.tone,
+					...(at && { translate: `${at.by * at.day}px` }),
+				} as CSSProperties
+			}
+			data-held={bar.held}
+			data-paused={bar.paused}
+			data-began={bar.began}
+			data-goes={bar.goes}
+			data-moving={at ? true : undefined}
+			title={`${bar.says}. Press or drag to move it`}
+			aria-label={`${wordsOf(bar.open)}. ${bar.says}. Press to move it`}
+			onPointerDown={down}
+			onPointerMove={move}
+			onPointerUp={up}
+			onPointerCancel={() => {
+				drag.current = null;
+				setAt(null);
+			}}
+			onClick={() => {
+				if (dropped.current) dropped.current = false;
+				else onPress();
+			}}
+		>
+			<span>
+				{at ? (
+					<b>
+						{shortDay(shift(starts, at.by))}
+						{ends ? ` to ${shortDay(shift(ends, at.by))}` : " on"}
+					</b>
+				) : (
+					<>
+						{(bar.held || bar.paused) && <em>{bar.held ? "Hold" : "Paused"}</em>}
+						<b>{bar.name}</b> {bar.part}
+						{bar.goes && bar.last && <small> to {bar.last}</small>}
+					</>
+				)}
+			</span>
+		</button>
+	);
+}
+
+/** Where a booking goes: its days to type or to step through, and what to know before a promised one moves. */
+function Mover({ moving, set, save, close, send }: { moving: Moving; set: (to: Moving) => void; save: () => void; close: () => void; send: Send }) {
+	const { move, name, part } = moving.bar;
+	const whose = `${name}, ${part.toLowerCase()}`;
+	const same = moving.starts === move.starts && moving.ends === move.ends;
+	const step = (by: number) => set({ ...moving, starts: shift(moving.starts, by), ends: moving.ends && shift(moving.ends, by) });
+	return (
+		<section className="flight-chosen flight-mover" aria-label={`Move ${whose}`}>
+			<div className="flight-heading">
+				<h4>Move {whose}</h4>
+				<Button variant="ghost" size="sm" shape="square" icon={XIcon} aria-label="Don’t move it" onClick={close} />
+			</div>
+			<div className="flight-tools">
+				<Input type="date" label="First day" value={moving.starts} onChange={({ target: { value } }) => value && set({ ...moving, starts: value })} />
+				{move.ends && (
+					<Input
+						type="date"
+						label="Last day"
+						value={moving.ends}
+						min={moving.starts}
+						onChange={({ target: { value } }) => value && set({ ...moving, ends: value })}
+					/>
+				)}
+				<Button icon={CaretLeftIcon} onClick={() => step(-1)}>
+					A day earlier
+				</Button>
+				<Button icon={CaretRightIcon} onClick={() => step(1)}>
+					A day later
+				</Button>
+			</div>
+			{move.promised && <p className="flight-asks">{asksOf(move.promised, name)}</p>}
+			<div className="flight-tools">
+				<Button variant="primary" disabled={same} onClick={save}>
+					{same ? "Choose other days" : `Move to ${shortDay(moving.starts)}${moving.ends ? ` to ${shortDay(moving.ends)}` : " on"}`}
+				</Button>
+				<Open to={moving.bar.open} send={send} />
+			</div>
+		</section>
+	);
+}
+
 function Chosen({ chosen, close, send }: { chosen: NonNullable<CalendarBlock["chosen"]>; close: () => void; send: Send }) {
 	return (
 		<section className="flight-chosen" aria-label={chosen.title}>
@@ -82,10 +211,26 @@ function Chosen({ chosen, close, send }: { chosen: NonNullable<CalendarBlock["ch
 }
 
 export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) {
-	const { title, shown, before, after, sites, days, today, months, cells, lanes, total, size, chosen } = block;
+	const { title, shown, before, after, sites, days, today, months, cells, lanes, total, size, chosen, seen } = block;
 	const move = (change: Partial<Record<"by" | "from" | "day" | "lane", string> & Pick<Shown, "site" | "page">>) =>
 		send({ type: "block_action", action_id: "go:availability", value: dayPlace(shown, change) });
 	const close = () => move({ day: "" });
+	// A move in the making is this screen's own, until it is saved: the server hears of it once.
+	const [moving, setMoving] = useState<Moving | null>(null);
+	const saveMove = ({ bar, starts, ends }: Moving, sure: boolean) => {
+		setMoving(null);
+		send({
+			type: "block_action",
+			action_id: "move",
+			value: { id: bar.move.flight, starts, ends, seen, sure, given: dayPlace(shown, {}).given },
+		});
+	};
+	/** A draft is moved where it is dropped. A booking that was promised asks first. */
+	const drop = (lane: string, bar: Bar, by: number) => {
+		const to = { lane, bar, starts: shift(bar.move.starts, by), ends: bar.move.ends && shift(bar.move.ends, by) };
+		if (bar.move.promised) setMoving(to);
+		else saveMove(to, false);
+	};
 	/** Where each cell starts among the days, from 1 on. */
 	const starts: number[] = [];
 	cells.forEach((_, index) => {
@@ -171,28 +316,15 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 						);
 					})}
 					{lane.bars.map((bar) => (
-						<button
+						<Booking
 							key={`${bar.line}-${bar.from}`}
-							type="button"
-							className="flight-booked"
-							style={{ gridColumn: `${bar.from} / ${bar.to + 1}`, gridRow: bar.line + 1, "--tone": bar.tone } as CSSProperties}
-							data-held={bar.held}
-							data-paused={bar.paused}
-							data-began={bar.began}
-							data-goes={bar.goes}
-							title={bar.says}
-							aria-label={`${wordsOf(bar.open)}. ${bar.says}`}
-							onClick={() => {
-								const { action_id, value } = bar.open as { action_id: string; value: unknown };
-								send({ type: "block_action", action_id, value });
-							}}
-						>
-							<span>
-								{(bar.held || bar.paused) && <em>{bar.held ? "Hold" : "Paused"}</em>}
-								<b>{bar.name}</b> {bar.part}
-								{bar.goes && bar.last && <small> to {bar.last}</small>}
-							</span>
-						</button>
+							bar={bar}
+							days={days}
+							onPress={() =>
+								setMoving(moving?.bar.move.flight === bar.move.flight ? null : { lane: lane.key, bar, starts: bar.move.starts, ends: bar.move.ends })
+							}
+							onDrop={(by) => drop(lane.key, bar, by)}
+						/>
 					))}
 					{lane.bars.map(
 						(bar) =>
@@ -207,6 +339,7 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 					)}
 				</Days>
 				{lane.more > 0 && <p className="flight-aside flight-more">And {lane.more} more. Press a day to see all of its bookings.</p>}
+				{moving?.lane === lane.key && <Mover moving={moving} set={setMoving} save={() => saveMove(moving, true)} close={() => setMoving(null)} send={send} />}
 				{chosen && shown.lane === lane.key && <Chosen chosen={chosen} close={close} send={send} />}
 			</div>
 		);
@@ -291,7 +424,7 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 					<span data-is="part">Partly free</span>
 					<span data-is="out">Sold out</span>
 					<span data-is="held">On hold</span>
-					Press a day to see what is booked. A sponsor has the same color in every row. What is free is counted
+					Press a day to see what is booked. Drag a booking to move it, or press it. A sponsor has the same color in every row. What is free is counted
 					{shown.by === "quarter" && " on the fullest day of each week, and"} on the page where the most is sold, so other pages can have more. House ads aren’t
 					here: they fill what is free.
 				</p>

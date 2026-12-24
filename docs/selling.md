@@ -26,6 +26,7 @@ With several sites, `/?site=<site>` is the address of each. While you are signed
 - **Press a day** to see who has it, who holds it and whose last day it is. Press it in the row at the top to see that for everything at once.
 - **Newsletters** show each issue with the spots it has left. Sponsored posts and podcast episodes have a row too.
 - **Under the calendar** is what ends between today and the last day shown, and what is on hold, with the day each hold ends. The sponsors whose booking ends are the ones to ask about renewing.
+- **To move a booking, drag its bar** to other days, or press it and choose its first and last day, which is how it works on a phone. A hold moves at once. A booking that was promised to its sponsor asks first, because their order page will show the new days. The order's days go along with its flight. If the order has other flights, change its days on the order first.
 
 When ads are for some pages only, a placement's number is for the page where the most is sold, so other pages can have more left. Sponsors without a share of their own share the rest, so they don't take any of the number. House ads aren't on the calendar: they fill what is free. It only looks at bookings and never guesses how many views there will be.
 

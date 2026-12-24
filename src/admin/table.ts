@@ -95,6 +95,11 @@ export function dayPlace(shown: Shown, change: Partial<Record<"by" | "from" | "d
 	return { view: "availability", given: Object.fromEntries(Object.entries(given).filter(([, value]) => value !== "")) };
 }
 
+/** A day some days later, or earlier. */
+export const shift = (day: string, by: number): string => new Date(Date.parse(`${day}T00:00:00Z`) + by * 86400000).toISOString().slice(0, 10);
+/** A day in a few letters: Jan 5. */
+export const shortDay = (day: string): string => new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+
 /** Cells that say the same, as one: so a week that is sold out is one block and not seven. */
 export interface Run {
 	/** Its first and last cell, from 0 on. */

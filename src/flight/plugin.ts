@@ -6,6 +6,9 @@ import { definePlugin } from "emdash";
 
 import { alertError } from "./alerts.ts";
 import { answerChange, answersOn } from "./approvals.ts";
+import { orderDays } from "./calendar.ts";
+import { asksOf } from "./places.ts";
+import { clash, named, when } from "./screens/shared.ts";
 import { check } from "./check.ts";
 import { clickDays, clicksSoFar } from "./clicks.ts";
 import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } from "./import.ts";
@@ -233,6 +236,43 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			await approvePick(db, Number(id), String(seen), actor, now);
 			return { place: { view: "placements", id: Number(id) }, done: "The ad goes there now. Pages show it within five minutes." };
 		}
+		case "move": {
+			const { id, starts, ends, seen, sure, given } = value as { id: number; starts: unknown; ends: unknown; seen: unknown; sure?: unknown; given?: unknown };
+			const found = await load(db, { now, sites: actor.sites, ids: { flights: [Number(id)] } });
+			const one = found.flights.find((each) => each.id === Number(id));
+			if (!one) throw new Problem("That flight is gone.");
+			const all = await load(db, { now, sites: actor.sites, whole: { orders: [one.order_id] } });
+			const flight = all.flights.find((each) => each.id === one.id);
+			const order = all.orders.find((each) => each.id === one.order_id);
+			if (!flight || !order) throw new Problem("That flight is gone.");
+			// A booking that was promised is moved only by someone who read what that changes.
+			const asks = asksOf(order.status, named(all).sponsor(order.sponsor_id));
+			if (asks && sure !== true) throw new Problem(`Nothing was moved. ${asks}`);
+			// Without what was seen, nothing is known to be the newest: a move could undo a pause's change.
+			if (!Number.isInteger(seen)) throw new Problem("Nothing was moved. Open the calendar again.");
+			const to = { starts: String(starts ?? ""), ends: String(ends ?? "") };
+			// A flight shows only on its order's days, so those go along, or the bar would stay where it was.
+			const days = orderDays(order, flight, to);
+			if (days && all.flights.some((each) => each.order_id === order.id && each.id !== flight.id))
+				throw new Problem(
+					`Nothing was moved. ${named(all).order(order)} runs ${when(order.starts, order.ends).replaceAll("\u00a0", " ").toLowerCase()} and has other flights, so change its days on the order first.`,
+				);
+			// Both are looked at before either is written, so one doesn't move without the other.
+			const newer = await db
+				.prepare("SELECT record FROM changes WHERE id > ?1 AND ((record = 'flight' AND record_id = ?2) OR (record = 'order' AND record_id = ?3)) LIMIT 1")
+				.bind(Number(seen), flight.id, order.id)
+				.first<{ record: string }>();
+			if (newer) throw new Outdated(`This ${newer.record} was changed since you opened the calendar, so nothing was moved. This is how it is now.`);
+			if (days) await save(db, "orders", order.id, days, actor, now, Number(seen));
+			await save(db, "flights", flight.id, to, actor, now, Number(seen));
+			// The same words as the flight's own screen, when it is in another booking's way now.
+			const after = await load(db, { now, sites: actor.sites, current: true, ahead: true });
+			const moved = after.flights.find((each) => each.id === flight.id);
+			return {
+				place: { ...toPlace({ view: "availability", given }), view: "availability" },
+				done: `Moved: ${when(to.starts, to.ends).replaceAll("\u00a0", " ")}. ${moved ? clash(moved, after, now) : ""}`.trim(),
+			};
+		}
 		case "pick-drop":
 			await dropPick(db, Number(value));
 			return { place: { view: "placements", id: Number(value) }, done: "Nothing was changed." };
@@ -400,6 +440,9 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedText(interaction.values) };
 	}
 	if (interaction.type === "block_action" && ["delete", "archive", "bring-back"].includes(interaction.action_id)) return toPlace(interaction.value);
+	// A move that is refused leaves the calendar where it was.
+	if (interaction.type === "block_action" && interaction.action_id === "move")
+		return { ...toPlace({ view: "availability", given: (interaction.value as { given?: unknown }).given }), view: "availability" };
 	if (interaction.type === "block_action" && interaction.action_id === "pick-use")
 		return { view: "placements", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id === "change-use")
@@ -488,7 +531,7 @@ export function createPlugin() {
 						if (!(error instanceof Problem)) throw error;
 						place = same(interaction);
 						// What was typed goes: saved again, it would undo the change it missed.
-						if (error instanceof Outdated) place = { view: place.view, id: place.id };
+						if (error instanceof Outdated && place.view !== "availability") place = { view: place.view, id: place.id };
 						toast = { type: "error", message: error.message };
 					}
 

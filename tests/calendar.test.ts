@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { dayPlace, runsOf } from "../src/admin/table.ts";
-import { bookedIn, calendar, cellsOf, headOf, lined, sayFree, shownIn } from "../src/flight/calendar.ts";
+import { bookedIn, calendar, cellsOf, headOf, lined, orderDays, sayFree, shownIn } from "../src/flight/calendar.ts";
 import { load } from "../src/flight/load.ts";
 import { screen } from "../src/flight/screens.ts";
 import { add, everything, NOW, setUp } from "./helpers.ts";
@@ -184,4 +184,19 @@ test("the calendar goes to one place, and forgets a row without a day", () => {
 	const shown = { ...shownIn({ from: "2027-03-01", by: "quarter" }, "2027-01-10"), site: 2, day: "2027-03-16", lane: "placements-1", page: 3 };
 	assert.deepEqual(dayPlace(shown, { day: "" }), { view: "availability", given: { by: "quarter", from: "2027-01-01", site: "2", page: "3" } });
 	assert.deepEqual(dayPlace(shown, { site: 0, page: 1 }).given, { by: "quarter", from: "2027-01-01", day: "2027-03-16", lane: "placements-1" });
+});
+
+test("an order's days go along with its flight's: the same ones where it ran on them, and otherwise only what it lacks", () => {
+	const order = { starts: "2027-01-10", ends: "2027-01-20" };
+	// The usual booking: the order and its flight have the same days, with or without the flight naming them.
+	assert.deepEqual(orderDays(order, order, { starts: "2027-01-08", ends: "2027-01-18" }), { starts: "2027-01-08", ends: "2027-01-18" });
+	assert.deepEqual(orderDays(order, { starts: "", ends: "" }, { starts: "2027-01-12", ends: "2027-01-15" }), { starts: "2027-01-12", ends: "2027-01-15" });
+	assert.equal(orderDays(order, order, order), undefined);
+	// A flight on a part of its order moves inside it, and the order grows only where the flight leaves it.
+	const part = { starts: "2027-01-12", ends: "2027-01-14" };
+	assert.equal(orderDays(order, part, { starts: "2027-01-15", ends: "2027-01-17" }), undefined);
+	assert.deepEqual(orderDays(order, part, { starts: "2027-01-18", ends: "2027-01-22" }), { starts: "2027-01-10", ends: "2027-01-22" });
+	assert.deepEqual(orderDays(order, part, { starts: "2027-01-05", ends: "" }), { starts: "2027-01-05", ends: "" });
+	// An order without a last day has room for any.
+	assert.equal(orderDays({ starts: "2027-01-10", ends: "" }, part, { starts: "2027-01-18", ends: "2027-03-01" }), undefined);
 });

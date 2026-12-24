@@ -163,6 +163,7 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["pick", () => sam.submit(`pick:${theirs.placements}`, { page: "https://secret.example/" })],
 		["pick-use", () => sam.press("pick-use", { id: theirs.placements, seen: "" })],
 		["pick-drop", () => sam.press("pick-drop", theirs.placements)],
+		["move", () => sam.press("move", { id: theirs.flights, starts: day(2), ends: day(9), seen: 1e9, sure: true })],
 		["ads", () => sam.submit(`ads:flights:${theirs.flights}`, { add: String(creative) })],
 		["plan", () => sam.submit(`plan:newsletters:${theirs.newsletters}`, { starts: day(9), every: "7", many: 2 })],
 		["change", () => sam.submit("change:leave:1", { reply: "No" })],
@@ -230,7 +231,7 @@ test("nobody changes anything of a site they don't work on", async () => {
 });
 
 test("each job does what it includes, and no more", async () => {
-	const { sam, db, job, order, orderValues, sponsor, creative, placement, site } = await two();
+	const { sam, db, job, order, orderValues, sponsor, creative, placement, site, flight } = await two();
 	await job("read");
 	const before = await stored(db);
 	for (const view of VIEWS) {
@@ -245,6 +246,7 @@ test("each job does what it includes, and no more", async () => {
 		() => sam.submit(`save:orders:${order}`, { name: "x" }),
 		() => sam.submit("save:sponsors:new", { name: "x" }),
 		() => sam.press("delete", { view: "creatives", id: creative }),
+		() => sam.press("move", { id: flight, starts: day(2), ends: "", seen: 1e9, sure: true }),
 	])
 		assert.equal((await attempt()).toast?.type, "error");
 	assert.equal(await stored(db), before);
@@ -298,4 +300,79 @@ test("a job is given by an administrator, for sites that are there", async () =>
 	await job("sell");
 	sqlite.exec("UPDATE staff SET job = 'boss'");
 	assert.match(JSON.stringify(await sam.visit("orders")), /You don’t have a job/, "a job this version doesn't know gives nothing");
+});
+
+test("a booking moves on the calendar: a draft at once, a promised one when it is sure, and never over a newer change", async () => {
+	const { ada, sam, db, job, put, flight, order, orderValues, flightValues } = await two();
+	interface Drawn {
+		type: string;
+		seen: number;
+		lanes: { bars: { move: { flight: number; starts: string; ends: string; promised?: string } }[] }[];
+	}
+	const barOf = async (which: number) => {
+		const { blocks } = await ada.visit("availability", undefined, { from: day(10) });
+		const drawn = (blocks as unknown as Drawn[]).find((one) => one.type === "calendar");
+		const move = drawn?.lanes.flatMap((one) => one.bars).find((one) => one.move.flight === which)?.move;
+		return move && { ...move, seen: drawn?.seen };
+	};
+	const days = async (which: number) => ({
+		...(await db.prepare("SELECT starts, ends FROM flights WHERE id = ?").bind(which).first<{ starts: string; ends: string }>()),
+	});
+
+	// What was promised to a sponsor says so, and stays where it is until someone is sure.
+	const promised = await barOf(flight);
+	assert.equal(promised?.promised, "authorized");
+	const before = await days(flight);
+	const unsure = await ada.press("move", { id: flight, starts: day(3), ends: "", seen: promised?.seen });
+	assert.match(unsure.toast?.message ?? "", /^Nothing was moved\. This order is authorized/);
+	assert.deepEqual(await days(flight), before);
+	assert.equal((await ada.press("move", { id: flight, starts: day(3), ends: "", seen: "newest", sure: true })).toast?.type, "error", "without what was seen");
+
+	const moved = await ada.press("move", { id: flight, starts: day(3), ends: "", seen: promised?.seen, sure: true, given: { by: "quarter" } });
+	assert.match(moved.toast?.message ?? "", /^Moved: From /);
+	assert.deepEqual(await days(flight), { starts: day(3), ends: "" });
+	assert.equal(moved.blocks.find((one) => one.type === "header")?.text, "Availability", "it stays on the calendar");
+	const log = await db
+		.prepare("SELECT actor, what FROM changes WHERE record = 'flight' AND record_id = ? ORDER BY id DESC")
+		.bind(flight)
+		.first<{ actor: string; what: string }>();
+	assert.equal(log?.actor, "ada@example.com");
+	assert.match(log?.what ?? "", /first day/i);
+
+	// The same bar again, as it was drawn before that move: someone else's change is never undone.
+	const stale = await ada.press("move", { id: flight, starts: day(5), ends: "", seen: promised?.seen, sure: true });
+	assert.match(stale.toast?.message ?? "", /was changed since you opened the calendar, so nothing was moved/);
+	assert.equal(stale.blocks.find((one) => one.type === "header")?.text, "Availability", "a move that is refused stays there too");
+	assert.deepEqual(await days(flight), { starts: day(3), ends: "" });
+
+	// A draft promised nothing, so it moves where it is dropped. A day that isn't one is refused.
+	const draft = await put("orders", { ...orderValues, status: "draft", name: "Maybe", starts: day(1), ends: day(30) });
+	const held = await put("flights", { ...flightValues, order_id: String(draft), starts: day(4), ends: day(10) });
+	const bar = await barOf(held);
+	assert.deepEqual([bar?.starts, bar?.ends, bar?.promised], [day(4), day(10), undefined]);
+	assert.equal((await ada.press("move", { id: held, starts: "soon", ends: day(12), seen: bar?.seen })).toast?.type, "error");
+	assert.match((await ada.press("move", { id: held, starts: day(6), ends: day(12), seen: bar?.seen })).toast?.message ?? "", /^Moved: /);
+	assert.deepEqual(await days(held), { starts: day(6), ends: day(12) });
+	const daysOf = async (which: number) => ({ ...(await db.prepare("SELECT starts, ends FROM orders WHERE id = ?").bind(which).first()) });
+	assert.deepEqual(await daysOf(draft), { starts: day(1), ends: day(30) }, "an order that already has those days stays as it is");
+	// A flight shows only on its order's days, so the order gets the ones it lacks.
+	const out = await ada.press("move", { id: held, starts: day(20), ends: day(40), seen: (await barOf(held))?.seen });
+	assert.match(out.toast?.message ?? "", /^Moved: /);
+	assert.deepEqual(await daysOf(draft), { starts: day(1), ends: day(40) }, "and grows where it doesn't");
+	// With another flight, the order's days aren't this one's to change.
+	await put("flights", { ...flightValues, order_id: String(draft), starts: day(4), ends: day(10) });
+	const wide = await ada.press("move", { id: held, starts: day(20), ends: day(50), seen: (await barOf(held))?.seen });
+	assert.match(wide.toast?.message ?? "", /^Nothing was moved\. .*has other flights, so change its days on the order first/);
+	assert.deepEqual(await days(held), { starts: day(20), ends: day(40) });
+	assert.match((await ada.press("move", { id: held, starts: day(22), ends: day(38), seen: (await barOf(held))?.seen })).toast?.message ?? "", /^Moved: /);
+	assert.deepEqual(await days(held), { starts: day(22), ends: day(38) });
+
+	// Someone who sells moves it too, and someone who only reads doesn't.
+	await job("sell");
+	const theirs = await barOf(held);
+	assert.match((await sam.press("move", { id: held, starts: day(7), ends: day(13), seen: theirs?.seen })).toast?.message ?? "", /^Moved: /);
+	await job("read");
+	assert.equal((await sam.press("move", { id: held, starts: day(8), ends: day(14), seen: 1e9 })).toast?.type, "error");
+	assert.deepEqual(await days(held), { starts: day(7), ends: day(13) });
+	assert.equal(order > 0, true);
 });

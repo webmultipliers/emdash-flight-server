@@ -52,3 +52,9 @@ export const PAGES: MenuPage[] = [
 
 /** The same, as EmDash takes them. */
 export const adminPages = () => PAGES.map(({ view, label, icon, group }) => ({ path: `/${view}`, label, icon, ...(group && { group }) }));
+
+/** What moving a booking on the calendar asks first, where its order isn't a draft: what its sponsor will see change. */
+export const asksOf = (status: string, sponsor: string): string =>
+	status === "draft"
+		? ""
+		: `This order is ${status}, so ${sponsor} was promised these days. Their order page will show the new ones, and their ad shows on them. Emails that were sent keep the old days.`;

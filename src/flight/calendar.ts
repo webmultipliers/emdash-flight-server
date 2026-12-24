@@ -36,10 +36,26 @@ export interface Cell extends Span {
 	days: number;
 	weekend?: true;
 	today?: true;
+	/** The letter of its weekday, where each cell is a day. */
+	letter?: string;
+	/** A week starts here, or a month where each cell is a week: a line is drawn before it. */
+	first?: true;
 }
 
 /** What one row says of a cell. Null is a day that is over, or without anything to sell. */
-export type Mark = { sold: number; held: number; says: string; mark: string } | null;
+export type Mark = {
+	sold: number;
+	held: number;
+	/** The part that is free, of 100, which gives it its color. Under 0 where nothing is for sale: only what is planned. */
+	free: number;
+	says: string;
+	/** What is free, as short as it gets and in a few words. The short one is empty where it is as the cell before. */
+	mark: string;
+	long: string;
+} | null;
+
+/** How many colors sponsors take turns with. */
+export const TONES = 6;
 
 /** A booking over its days. */
 export interface Bar {
@@ -52,6 +68,14 @@ export interface Bar {
 	held?: true;
 	paused?: true;
 	says: string;
+	/** Its sponsor and its part, which is what its bar says. */
+	name: string;
+	part: string;
+	/** Its sponsor's color, so that one sponsor looks the same in every row. */
+	tone: number;
+	/** It began before the first day shown, or goes on after the last. */
+	began?: true;
+	goes?: true;
 }
 
 export interface Lane {
@@ -62,6 +86,10 @@ export interface Lane {
 	free: string;
 	/** What else there is to know. */
 	note: string;
+	/** The same in a few words, for a glance, and how good that is for someone who sells. */
+	head: { says: string; is: "free" | "part" | "out" | "none" };
+	/** Days that are the same are drawn as one. Not where each cell is something of its own, like an issue. */
+	joined?: true;
 	cells: Mark[];
 	bars: Bar[];
 	/** How many bookings have no bar here, because there are so many. */
@@ -131,12 +159,25 @@ export function cellsOf({ by, starts, ends }: Pick<Shown, "by" | "starts" | "end
 				? new Date(`${one.starts}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", weekday: "long", month: "long", day: "numeric" })
 				: when(one.starts, one.ends),
 		...(by === "month" && weekday(one.starts) > 4 && { weekend: true as const }),
+		...(by === "month" && { letter: "MTWTFSS"[weekday(one.starts)] }),
+		...(one.starts !== starts && (by === "month" ? weekday(one.starts) === 0 : one.starts.slice(8) <= "07") && { first: true as const }),
 		...(one.starts <= today && today <= one.ends && { today: true as const }),
 	}));
 }
 
 const left = (free: number) => (free === 100 ? "All of it" : free === 0 ? "Nothing" : `${free}%`);
 const spanned = ({ starts, ends }: Span) => (starts === ends ? brief(starts, false) : `${brief(starts, false)} to ${brief(ends, false)}`);
+
+const count = (some: number, what: string) => `${some} ${what}${some === 1 ? "" : "s"}`;
+
+/** What is free on some days, at a glance: the least and the most of it. */
+export function headOf(free: number[]): Lane["head"] {
+	if (free.length === 0) return { says: "", is: "none" };
+	const [least, most] = [Math.min(...free), Math.max(...free)];
+	if (most === 0) return { says: "Sold out", is: "out" };
+	if (least === 100) return { says: "All free", is: "free" };
+	return { says: least === most ? `${least}% free` : `${least}% to ${most}% free`, is: "part" };
+}
 
 /** What is free on some days, in words: each part of them, or the least and the most where there are many. */
 export function sayFree(days: Shares[]): string {
@@ -250,7 +291,9 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 					return {
 						sold,
 						held: drafts,
+						free,
 						mark: same ? "" : mark,
+						long: free === 100 ? "All free" : free === 0 ? "Sold out" : `${free}% free`,
 						says: `${left(free)}${there.length > 1 ? " is free on its fullest day" : " is free"}, ${sold}% sold${drafts > 0 ? `, ${drafts}% on hold` : ""}`,
 					};
 				});
@@ -266,6 +309,11 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 							from: many({ starts: shown.starts, ends: one.starts }),
 							to: many({ starts: shown.starts, ends: one.ends }),
 							line: one.line,
+							name: name.sponsor(one.order.sponsor_id),
+							part: sayPart(one),
+							tone: one.order.sponsor_id % TONES,
+							...(one.starts > whole.starts && { began: true as const }),
+							...(one.ends < whole.ends && { goes: true as const }),
 							says: `${name.sponsor(one.order.sponsor_id)}, ${sayPart(one).toLowerCase()}, ${when(whole.starts, whole.ends === FOREVER ? "" : whole.ends)}${sayHold(one.order) && `. ${sayHold(one.order)}`}`,
 							...(one.order.status === "draft" && { held: true as const }),
 							...(one.order.status === "paused" && { paused: true as const }),
@@ -276,6 +324,8 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 					name: several ? name.placement(placement) : placement.name,
 					open: open("placements", placement.id, several ? name.placement(placement) : placement.name),
 					free: sayFree(days),
+					head: headOf(days.map((one) => one.free)),
+					joined: true as const,
 					note: splitting > 0 ? `${splitting === 1 ? "One sponsor shares" : `Up to ${splitting} sponsors share`} the rest` : "",
 					cells: marks,
 					bars,
@@ -328,6 +378,18 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 									? `${here.length === 1 ? "Its issue is" : `All ${here.length} issues are`} full`
 									: `Spots free: ${days.join(", ")}${free.length > SAID ? ` and ${free.length - SAID} more issues` : ""}`,
 						note: "",
+						head:
+							here.length === 0
+								? { says: "", is: "none" as const }
+								: free.length === 0
+									? { says: "Full", is: "out" as const }
+									: {
+											says: `${count(
+												free.reduce((sum, one) => sum + spots(one).free, 0),
+												"spot",
+											)} free`,
+											is: free.length === here.length ? ("free" as const) : ("part" as const),
+										},
 						cells: cells.map((cell) => {
 							const some = inside(cell);
 							if (some.length === 0) return null;
@@ -337,7 +399,9 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 							return {
 								sold: Math.round((sum("sold") / most) * 100),
 								held: Math.round((sum("promised") / most) * 100),
+								free: Math.round((sum("free") / most) * 100),
 								mark: String(sum("free")),
+								long: sum("free") === 0 ? "Full" : `${sum("free")} free`,
 								says: some.map((one) => `${name.issue(one)}: ${say(one)}`).join(". "),
 							};
 						}),
@@ -370,12 +434,20 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 						open: null,
 						free: here.length === 0 ? "None is planned" : `${here.length === 1 ? "One is" : `${here.length} are`} planned`,
 						note: "",
+						head: { says: here.length === 0 ? "" : `${here.length} planned`, is: "none" as const },
 						cells: cells.map((cell) => {
 							const some = inside(cell);
 							if (some.length === 0) return null;
 							const drafts = some.filter((one) => orders.get(one.order_id)?.status === "draft").length;
 							const part = Math.round((drafts / some.length) * 100);
-							return { sold: 100 - part, held: part, mark: String(some.length), says: some.map((one) => `${name.mention(one)}, ${say(one)}`).join(". ") };
+							return {
+								sold: 100 - part,
+								held: part,
+								free: -1,
+								mark: String(some.length),
+								long: `${some.length} planned`,
+								says: some.map((one) => `${name.mention(one)}, ${say(one)}`).join(". "),
+							};
 						}),
 						bars: [],
 						more: 0,

@@ -3,8 +3,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { dayPlace } from "../src/admin/table.ts";
-import { bookedIn, calendar, cellsOf, lined, sayFree, shownIn } from "../src/flight/calendar.ts";
+import { dayPlace, runsOf } from "../src/admin/table.ts";
+import { bookedIn, calendar, cellsOf, headOf, lined, sayFree, shownIn } from "../src/flight/calendar.ts";
 import { load } from "../src/flight/load.ts";
 import { screen } from "../src/flight/screens.ts";
 import { add, everything, NOW, setUp } from "./helpers.ts";
@@ -39,6 +39,36 @@ test("what is free is said in a few words, however often it changes", () => {
 	assert.equal(sayFree([day(1, 0)]), "Nothing is free");
 	assert.equal(sayFree([day(1, 100), day(2, 40), day(3, 40), day(4, 0)]), "Free: all of it Mar 1; 40% Mar 2 to Mar 3; nothing Mar 4");
 	assert.equal(sayFree([10, 0, 60, 20, 60, 30, 20].map((free, at) => day(at + 1, free))), "Free: from nothing to 60%, the most Mar 3 and Mar 5");
+});
+
+test("a row says at a glance how much is free, and draws days that are the same as one", () => {
+	assert.deepEqual(headOf([]), { says: "", is: "none" });
+	assert.deepEqual(headOf([0, 0]), { says: "Sold out", is: "out" });
+	assert.deepEqual(headOf([100, 100]), { says: "All free", is: "free" });
+	assert.deepEqual(headOf([40, 40]), { says: "40% free", is: "part" });
+	assert.deepEqual(headOf([0, 100]), { says: "0% to 100% free", is: "part" });
+	const mark = (free: number, held = 0) => ({ sold: 100 - free - held, held, free, says: "", mark: "", long: `${free} free` });
+	// What is over is one block too, and a hold starts another.
+	assert.deepEqual(
+		runsOf([null, null, mark(50), mark(50), mark(50, 10), mark(0)], true).map((one) => [one.from, one.to, one.is]),
+		[
+			[0, 1, "over"],
+			[2, 3, "part"],
+			[4, 4, "part"],
+			[5, 5, "out"],
+		],
+	);
+	// An issue is something of its own: two beside each other stay two, and a week without one is left out.
+	assert.deepEqual(
+		runsOf([mark(100), mark(100), null, { ...mark(-1), long: "3 planned" }], false).map((one) => [one.from, one.to, one.is, one.short]),
+		[
+			[0, 0, "free", "100"],
+			[1, 1, "free", "100"],
+			[3, 3, "plan", "3"],
+		],
+	);
+	assert.equal(cellsOf(shownIn({ from: "2027-03-01" }, "2027-01-10"), "2027-01-10")[7].first, true);
+	assert.equal(cellsOf(shownIn({ from: "2027-03-01" }, "2027-01-10"), "2027-01-10")[7].letter, "M");
 });
 
 test("no bar covers another", () => {
@@ -88,11 +118,20 @@ test("one screen says what is free in a month, who has a day, and what ends befo
 	assert.equal(spot?.free, "Free: all of it Mar 1 to Mar 9; 30% Mar 10 to Mar 31");
 	assert.deepEqual(
 		[spot?.cells[0]?.mark, spot?.cells[1]?.mark, spot?.cells[9]],
-		["100%", "", { sold: 0, held: 70, mark: "30%", says: "30% is free, 0% sold, 70% on hold" }],
+		["100%", "", { sold: 0, held: 70, free: 30, mark: "30%", long: "30% free", says: "30% is free, 0% sold, 70% on hold" }],
 	);
 	assert.deepEqual(
-		spot?.bars.map((one) => [one.from, one.to, one.held]),
-		[[10, 31, true]],
+		spot?.bars.map((one) => [one.from, one.to, one.held, one.part, one.began, one.goes]),
+		[[10, 31, true, "70%", undefined, true]],
+	);
+	// At a glance: the least and the most, and days that are the same as one block.
+	assert.deepEqual(spot?.head, { says: "30% to 100% free", is: "part" });
+	assert.deepEqual(
+		runsOf(spot?.cells ?? [], true).map((one) => [one.from, one.to, one.is, one.short]),
+		[
+			[0, 8, "free", "100%"],
+			[9, 30, "part", "30%"],
+		],
 	);
 	assert.equal(lanes.find((one) => one.key.startsWith("newsletters"))?.free, "Spots free: Mar 16 (1)");
 	assert.equal(lanes.find((one) => one.key.startsWith("mentions"))?.free, "One is planned");

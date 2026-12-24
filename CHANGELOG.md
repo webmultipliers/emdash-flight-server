@@ -4,7 +4,7 @@ What each version changes for someone who runs a server, and anything to do afte
 
 ## 0.35.0
 
-- **A calendar shows what you can still sell.** The Availability screen now opens on a month or a quarter, from today on. Each placement says in words what is free and when, with its days and its bookings under that. Newsletter issues, posts and episodes are on the same calendar.
+- **A calendar shows what you can still sell.** The Availability screen now opens on a month or a quarter, from today on. Each placement says what is free and when: in words, and as blocks over its days that are greener the more there is to sell. Its bookings are under that, each sponsor in a color of their own. Newsletter issues, posts and episodes are on the same calendar.
 - **Press a day** to see who has it, who holds it and who it ends for. Press it at the top to see that for all placements at once.
 - Under the calendar is what ends before the month or quarter is over, and what is on hold. Choose March, and you see what is free in March and what ends before then.
 - What the screen said before is in the calendar now, so the tables with this month and the next are gone.

@@ -20,8 +20,9 @@ With several sites, `/?site=<site>` is the address of each. While you are signed
 
 **Inventory**, **Availability** is a calendar of what you can still sell. It opens on this month. The arrows go to the next ones, and **Quarter** shows three months at once.
 
-- **Each placement says what is free**, such as "Free: all of it Mar 1 to Mar 9; 30% Mar 10 to Mar 31". Its days are under that: the colored part is sold, the striped part is on hold, and the number is what is left. In a quarter it is the fullest day of each week.
-- **A bar is a booking** over its days. Press it to open the order.
+- **Each placement says what is free**, such as "Free: all of it Mar 1 to Mar 9; 30% Mar 10 to Mar 31", and in a few words beside its name, such as "30% to 100% free".
+- **The blocks over its days say the same.** Green is free, and the greener the more: "All free", "30% free". Gray is sold out. Stripes along the bottom are the part that is on hold. In a quarter it is the fullest day of each week. Days that are over are hatched, and a blue line is today.
+- **A bar is a booking** over its days, with its sponsor and its share. A sponsor has the same color in every row. A dashed bar is on hold, a gray one is paused, and a bar without a round end goes on before or after what is shown. Press it to open the order.
 - **Press a day** to see who has it, who holds it and whose last day it is. Press it in the row at the top to see that for everything at once.
 - **Newsletters** show each issue with the spots it has left. Sponsored posts and podcast episodes have a row too.
 - **Under the calendar** is what ends between today and the last day shown, and what is on hold, with the day each hold ends. The sponsors whose booking ends are the ones to ask about renewing.

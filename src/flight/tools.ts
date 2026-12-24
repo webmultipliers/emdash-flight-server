@@ -131,6 +131,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		currency: "",
 		rate: "what 1,000 seen ads are worth to the operator, such as 10.00, or empty; the suggested price starts from it, and sponsors never see it",
 		seasons: `months that cost more or less, such as December +25%, July -20%; up to ${MOST_MORE}% more and ${MOST_LESS}% less, for the days in that month`,
+		rises: `what it costs more on days with little still free, such as last 50% +10%, last 25% +20%; a day counts for the smallest part it fits in, up to ${MOST_MORE}% more. It needs no share of its own: how much is free comes from the bookings`,
 		early_percent: `the percent off for asking early_days ahead or more, 0 to ${MOST_LESS}; 0 is none`,
 		early_days: `0 to ${MOST_EARLY}`,
 		bundle: `the percent off for taking all of it together, 0 to ${MOST_LESS}; it counts when there is more than one placement, or a newsletter too`,

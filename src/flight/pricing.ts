@@ -1,7 +1,7 @@
 /**
  * What a package costs on some days, and what a first price could be. Pure.
  *
- * The rules of a package (its bundle, seasons and early days) make the price a
+ * The rules of a package (its bundle, seasons, last free part and early days) make the price a
  * sponsor is quoted, step by step, and each step is said. They are worked out
  * here for the page and again when a request comes in: a price is never taken
  * from a form. A suggestion is only for the operator, comes from what has been
@@ -43,9 +43,31 @@ export function readSeasons(typed: string): Season[] | null {
 export const writeSeasons = (seasons: Season[]): string =>
 	seasons.map(([month, percent]) => `${MONTHS[month - 1]} ${percent > 0 ? "+" : ""}${percent}%`).join(", ");
 
+/** The last part that is free on a day, in percent, and what it adds to the price. */
+export type Rise = [last: number, percent: number];
+
+/** Read what the last free part of a day costs, as it is typed, such as "last 50% +10%, last 25% +20%". Null when some of it makes no sense. */
+export function readRises(typed: string): Rise[] | null {
+	const rises = new Map<number, number>();
+	for (const one of typed.split(/[,;\n]/).map((each) => each.trim())) {
+		if (one === "") continue;
+		const found = /^(?:last\s*)?(\d{1,2})\s*%?\s*:?\s*\+\s*(\d{1,3})\s*%?$/i.exec(one);
+		const [last, percent] = found ? [Number(found[1]), Number(found[2])] : [0, 0];
+		if (last === 0 || rises.has(last) || percent > MOST_MORE) return null;
+		if (percent > 0) rises.set(last, percent);
+	}
+	return [...rises].sort(([a], [b]) => b - a);
+}
+
+/** The same as they are kept. */
+export const writeRises = (rises: Rise[]): string => rises.map(([last, percent]) => `last ${last}% +${percent}%`).join(", ");
+
 const change = (percent: number): string => `${Math.abs(percent)}% ${percent > 0 ? "more" : "less"}`;
 
-export type Priced = Pick<Package, "amount" | "currency" | "days" | "placements" | "newsletter_id" | "bundle" | "seasons" | "early_days" | "early_percent">;
+export type Priced = Pick<
+	Package,
+	"amount" | "currency" | "days" | "placements" | "newsletter_id" | "bundle" | "seasons" | "rises" | "early_days" | "early_percent"
+>;
 
 /** What the price is for taking all of it together, or 0: one thing alone is no bundle. */
 const bundled = (one: Priced): number => (parts(one.placements).length + (one.newsletter_id ? 1 : 0) > 1 ? one.bundle : 0);
@@ -80,11 +102,12 @@ export interface Quote {
 
 /**
  * The price of a package on some days, and how it comes about. A season counts
- * for the days in it. Null where the price is to be agreed on.
+ * for the days in it, and so does what a day costs once little of it is free. Null where the price is to be agreed on.
  *
  * @param days Every day it runs, or the days of its issues when it has no placement.
+ * @param left How much of each of those days is still free, in percent. Only a package whose last part costs more needs it.
  */
-export function quote(one: Priced, days: string[], today: string, code?: Discount): Quote | null {
+export function quote(one: Priced, days: string[], today: string, code?: Discount, left: number[] = []): Quote | null {
 	if (one.amount === null) return null;
 	const steps: Step[] = [];
 	let total = one.amount;
@@ -96,11 +119,19 @@ export function quote(one: Priced, days: string[], today: string, code?: Discoun
 	const together = bundled(one);
 	if (together > 0) add(`Taking all of it together, ${change(-together)}`, -Math.round((total * together) / 100));
 	const before = total;
+	const some = (why: string, percent: number, its: number) => {
+		if (its === 0) return;
+		const which = its < days.length ? ` for ${its} of ${days.length} ${one.placements === "" ? "issues" : "days"}` : "";
+		add(`${why}${which}`, Math.round((before * percent * its) / (100 * days.length)));
+	};
 	for (const [month, percent] of readSeasons(one.seasons) ?? []) {
-		const its = days.filter((day) => Number(day.slice(5, 7)) === month).length;
-		if (its === 0) continue;
-		const some = its < days.length ? ` for ${its} of ${days.length} ${one.placements === "" ? "issues" : "days"}` : "";
-		add(`${MONTHS[month - 1]}, ${change(percent)}${some}`, Math.round((before * percent * its) / (100 * days.length)));
+		some(`${MONTHS[month - 1]}, ${change(percent)}`, percent, days.filter((day) => Number(day.slice(5, 7)) === month).length);
+	}
+	// A day counts for the smallest part it fits in.
+	const rises = readRises(one.rises) ?? [];
+	for (const [at, [last, percent]] of rises.entries()) {
+		const next = rises[at + 1]?.[0] ?? -1;
+		some(`${last}% or less still free, ${change(percent)}`, percent, left.filter((free) => free <= last && free > next).length);
 	}
 	if (one.early_percent > 0 && days.length > 0 && addDays(today, one.early_days) <= days[0])
 		add(`Asking ${one.early_days} days ahead or more, ${change(-one.early_percent)}`, -Math.round((total * one.early_percent) / 100));
@@ -115,7 +146,11 @@ export const askingPrice = (one: Priced): { amount: number | null; currency: str
 });
 
 /** Whether the price depends on the days. */
-export const isMoving = (one: Priced): boolean => one.amount !== null && (one.early_percent > 0 || (readSeasons(one.seasons) ?? []).length > 0);
+export const isMoving = (one: Priced): boolean =>
+	one.amount !== null && (one.early_percent > 0 || (readSeasons(one.seasons) ?? []).length > 0 || isRising(one));
+
+/** Whether it depends on how much of them is free. */
+export const isRising = (one: Priced): boolean => one.amount !== null && (readRises(one.rises) ?? []).length > 0;
 
 const signed = (by: number, currency: string): string => `${by > 0 ? "+" : "−"}${priceIn(Math.abs(by), currency)}`;
 
@@ -130,6 +165,9 @@ export function sayRules(one: Priced): string {
 	return [
 		bundled(one) > 0 ? `This is ${change(-bundled(one))} than ${priceIn(one.amount, one.currency)}, for taking all of it together.` : "",
 		seasons.length > 0 ? `It costs ${seasons.join(", ")}.` : "",
+		...(readRises(one.rises) ?? []).map(
+			([last, percent]) => `${one.placements === "" ? "Issues" : "Days"} with ${last}% or less still free cost ${change(percent)}.`,
+		),
 		one.early_percent > 0 ? `Ask ${one.early_days} days ahead or more, and it is ${change(-one.early_percent)}.` : "",
 	]
 		.filter(Boolean)

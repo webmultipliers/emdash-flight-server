@@ -8,10 +8,10 @@
  */
 
 import { alerting } from "./alerts.ts";
-import { type Held, openings, type Span, taken } from "./availability.ts";
+import { type Held, leftOn, openings, type Span, taken } from "./availability.ts";
 import { bannerSize, FORMATS, isWebAddress, LIMITS } from "./creative.ts";
 import { newKey } from "./links.ts";
-import { issuesFrom, lastStart, sayIssues } from "./newsletters.ts";
+import { filled, issuesFrom, lastStart, sayIssues, type Taker } from "./newsletters.ts";
 import { fromUnits, priceIn, renewTime } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, samePicture, type Shelf, toLibrary } from "./pictures.ts";
@@ -239,7 +239,7 @@ function pictureProblem(format: string, picture: Picture | Uint8Array | null, si
 }
 
 /** The pages a package is for, or the one that was picked. */
-const pagesOf = (one: Package, page: string): string[] => (one.choose ? [page] : parts(one.pages));
+export const pagesOf = (one: Package, page: string): string[] => (one.choose ? [page] : parts(one.pages));
 
 const KEPT = [
 	"package",
@@ -318,6 +318,26 @@ export interface Agreed {
 export const daysOf = (one: Package, starts: string, issues: Issue[]): string[] =>
 	one.placements === "" ? issues.map((issue) => issue.day) : Array.from({ length: one.days }, (_, at) => addDays(starts, at));
 
+/** How much of each day a package runs from a first one on (daysOf()) is still free, in percent, in the placement or issue where the least is. */
+export function leftOf(
+	one: Package,
+	pages: string[],
+	starts: string,
+	placements: Placement[],
+	bookings: Held[],
+	issues: Issue[],
+	some: Taker[],
+	today: string,
+): number[] {
+	const its = issuesFrom(one, starts, issues);
+	if (one.placements === "") return its.map((issue) => (100 * filled(issue, some, today).open) / issue.spots);
+	const days = daysOf(one, starts, its);
+	const each = placements
+		.filter((placement) => parts(one.placements).includes(String(placement.id)))
+		.map((placement) => leftOn({ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice, pages, except: [], devices: [] }, bookings, days));
+	return days.map((_, at) => Math.min(...each.map((left) => left[at])));
+}
+
 /** Which terms a form was opened with, so nobody accepts words they weren't shown. */
 export async function termsMark(terms: string): Promise<string> {
 	if (terms === "") return "";
@@ -344,6 +364,8 @@ export async function ask(
 	letters: { newsletters: Newsletter[]; open: Issue[] } = { newsletters: [], open: [] },
 	past = "",
 	code?: Code,
+	/** How much of each of its days is still free (leftOf()). */
+	left: number[] = [],
 ): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", note } = answers;
@@ -354,7 +376,7 @@ export async function ask(
 	const starts = placed ? answers.starts : (issues[0]?.day ?? answers.starts);
 	const today = dayIn(now, site.time_zone);
 	// Worked out here again. What the form said is never asked.
-	const priced = quote(chosen, daysOf(chosen, answers.starts, issues), today, code);
+	const priced = quote(chosen, daysOf(chosen, answers.starts, issues), today, code, left);
 	const row = {
 		package: chosen.name,
 		placements: chosen.placements,

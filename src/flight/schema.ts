@@ -587,6 +587,8 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sponsor_requests ADD COLUMN code_id INTEGER NOT NULL DEFAULT 0",
 		"CREATE INDEX IF NOT EXISTS sponsor_requests_code ON sponsor_requests (code_id) WHERE code_id <> 0",
 	],
+	// What a package's price goes up by on days with little left, such as "last 25% +20%".
+	["ALTER TABLE packages ADD COLUMN rises TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

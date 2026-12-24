@@ -67,6 +67,7 @@ test("a code comes off last, and never takes a price below nothing", () => {
 		seasons: "January +10%",
 		early_days: 0,
 		early_percent: 0,
+		rises: "",
 	};
 	const code = { code: "SPRING10", percent: 10, amount: null, currency: "USD" };
 	const its = quote(pack, ["2027-01-12"], "2027-01-10", code);

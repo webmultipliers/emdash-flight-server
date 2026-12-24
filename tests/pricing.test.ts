@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { askingPrice, type Priced, quote, readSeasons, sayQuote, sayRules, suggested, writeSeasons } from "../src/flight/pricing.ts";
+import { askingPrice, type Priced, quote, readRises, readSeasons, sayQuote, sayRules, suggested, writeRises, writeSeasons } from "../src/flight/pricing.ts";
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
 import type { Lately, Values } from "../src/flight/store.ts";
@@ -12,7 +12,18 @@ import { run } from "../src/flight/tools.ts";
 import { add, everything, NOW, r2, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
-const plain: Priced = { amount: 30000, currency: "USD", days: 10, placements: "1", newsletter_id: 0, bundle: 0, seasons: "", early_days: 0, early_percent: 0 };
+const plain: Priced = {
+	amount: 30000,
+	currency: "USD",
+	days: 10,
+	placements: "1",
+	newsletter_id: 0,
+	bundle: 0,
+	seasons: "",
+	early_days: 0,
+	early_percent: 0,
+	rises: "",
+};
 const from = (day: string, many = 10) => Array.from({ length: many }, (_, at) => addDays(day, at));
 
 test("seasons are read as people type them, and kept one way", () => {
@@ -169,4 +180,71 @@ test("the rules are checked as they are saved, and Claude reads the suggestion",
 	assert.ok(got.includes('"rate":"12.50"') && got.includes('"seasons":"December +25%"') && got.includes("suggested_price"), got);
 	const shown = JSON.stringify(screen({ view: "packages", id: pack }, all, { changes: [], days: [] } as never, SERVER, NOW));
 	assert.match(shown, /A price from the last 30 days/);
+});
+
+test("what the last free part costs is read as people type it, and a day counts for the smallest part it fits in", () => {
+	assert.equal(writeRises(readRises("25%: +20, last 50 % + 10%") ?? []), "last 50% +10%, last 25% +20%");
+	assert.deepEqual(readRises(""), []);
+	for (const wrong of ["25%", "last 0% +5%", "last 100% +5%", "last 25% -5%", "25 +5, 25 +6", "25 +301"]) assert.equal(readRises(wrong), null, wrong);
+	const one = { ...plain, rises: "last 50% +10%, last 25% +20%" };
+	const its = quote(one, from("2027-01-11"), "2027-01-10", undefined, [100, 51, 50, 26, 25, 25, 25, 0, 100, 100]);
+	assert.ok(its);
+	assert.deepEqual(sayQuote(its), [
+		"Package: $300.00",
+		"50% or less still free, 10% more for 2 of 10 days: +$6.00",
+		"25% or less still free, 20% more for 4 of 10 days: +$24.00",
+	]);
+	assert.equal(sayRules(one), "Days with 50% or less still free cost 10% more. Days with 25% or less still free cost 20% more.");
+});
+
+test("two sponsors who ask for other days are quoted other prices, by what is booked then on the package's pages", async () => {
+	const { db, site, sponsor, creative, placement, pack, ask, send } = await shop({ voice: 25, rises: "last 30% +20%" });
+	await add(db, "sites", { selling: true, pages: "/a/* = A\n/b/* = B" }, site);
+	const book = async (name: string, status: string, pages: string[], ends: string, more: Values = {}) => {
+		const order = await add(db, "orders", { name, sponsor_id: String(sponsor), kind: "paid", status, starts: "2027-01-11", ends, currency: "USD", ...more });
+		await add(db, "flights", {
+			...{ order_id: String(order), creative_id: String(creative), placement_id: String(placement), tier: "paid" },
+			...{ voice: 35, starts: "2027-01-11", ends, pages },
+		});
+	};
+	const price = async (starts: string, id = pack, page = "") =>
+		((await (await ask(`/shop/sponsor?price=${id}&starts=${starts}&page=${encodeURIComponent(page)}`)).json()) as { lines: string[] } | null)?.lines;
+	assert.deepEqual(await price("2027-01-12"), ["On these days: $300.00"]);
+	await book("Everywhere", "authorized", [], "2027-01-14");
+	assert.deepEqual(await price("2027-01-12"), ["On these days: $300.00"], "65% is free");
+	await book("On A", "draft", ["/a/*"], "2027-01-14");
+	const some = ["On these days: $325.71", "Package: $300.00", "30% or less still free, 20% more for 3 of 7 days: +$25.71"];
+	assert.deepEqual(await price("2027-01-12"), some, "a draft counts, on the page with the least left");
+	assert.deepEqual(await price("2027-01-20"), ["On these days: $300.00"]);
+
+	const picks = await add(db, "packages", {
+		...{ name: "One page", placements: [String(placement)], days: 7, amount: "300", currency: "usd" },
+		...{ voice: 25, rises: "last 30% +20%", pages: ["/a/*", "/b/*"], choose: true },
+	});
+	assert.equal(await price("2027-01-12", picks), undefined, "it depends on the page");
+	assert.deepEqual(await price("2027-01-12", picks, "/a/*"), some);
+	assert.deepEqual(await price("2027-01-12", picks, "/b/*"), ["On these days: $300.00"]);
+
+	assert.equal((await send()).status, 409, "they haven't read it");
+	const sent = await send({ quoted: `${pack} 32571 USD` });
+	assert.equal(sent.status, 303);
+	const [kept] = (await everything(db)).requests;
+	assert.equal(kept.amount, 32571);
+	assert.deepEqual(JSON.parse(kept.agreed).steps, some.slice(1), "the step that applied is kept");
+	const page = await (await ask("/shop/sponsor")).text();
+	assert.ok(!page.includes("Northwind"), "never by whom");
+});
+
+test("an issue with few spots left costs more", async () => {
+	const { db, site, order, ask } = await shop();
+	const newsletter = await add(db, "newsletters", { site_id: String(site), name: "The Letter", spots: 4 });
+	const issues = await Promise.all(["2027-01-14", "2027-01-21"].map((day) => add(db, "issues", { newsletter_id: String(newsletter), day, spots: 4 })));
+	const pack = await add(db, "packages", {
+		...{ name: "Two issues", placements: [], days: 7, amount: "100", currency: "usd", rises: "last 75% +50%" },
+		...{ newsletter_id: String(newsletter), issues: 2 },
+	});
+	const lines = async () => ((await (await ask(`/shop/sponsor?price=${pack}&starts=2027-01-12`)).json()) as { lines: string[] }).lines;
+	assert.equal((await lines())[0], "On these days: $100.00");
+	await add(db, "mentions", { order_id: String(order), issue_id: String(issues[1]), url: "https://northwind.example/" });
+	assert.deepEqual(await lines(), ["On these days: $125.00", "Package: $100.00", "75% or less still free, 50% more for 1 of 2 issues: +$25.00"]);
 });

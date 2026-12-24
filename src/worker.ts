@@ -1,5 +1,6 @@
 import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
+import { tidyAccounts } from "./flight/accounts.ts";
 import { due, sendAlerts } from "./flight/alerts.ts";
 import { settle } from "./flight/clicks.ts";
 import { deliver } from "./flight/connections.ts";
@@ -64,6 +65,9 @@ export default class extends EmDashWorker {
 			);
 			this.ctx.waitUntil(
 				summarize(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The weekly summary failed:", error)),
+			);
+			this.ctx.waitUntil(
+				tidyAccounts(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] Accounts weren't tidied:", error)),
 			);
 			this.ctx.waitUntil(watch(db, Math.floor(controller.scheduledTime / 1000)).catch((error) => console.error("[flight] The hourly check failed:", error)));
 			this.ctx.waitUntil(

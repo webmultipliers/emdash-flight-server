@@ -780,6 +780,18 @@ export const MIGRATIONS: string[][] = [
 		"CREATE INDEX IF NOT EXISTS order_changes_status ON order_changes (status)",
 		"ALTER TABLE checkouts ADD COLUMN change_id INTEGER NOT NULL DEFAULT 0",
 	],
+	// Who signs in for which sponsors (accounts.ts), and what lets them in (signin.ts), which no backup holds.
+	[
+		"CREATE TABLE accounts (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, handle TEXT NOT NULL, enabled INTEGER NOT NULL DEFAULT 1, at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)",
+		"CREATE TABLE account_sponsors (account_id INTEGER NOT NULL, sponsor_id INTEGER NOT NULL, role TEXT NOT NULL, PRIMARY KEY (account_id, sponsor_id))",
+		"CREATE INDEX account_sponsors_sponsor ON account_sponsors (sponsor_id)",
+		"CREATE TABLE account_passkeys (id TEXT PRIMARY KEY, account_id INTEGER NOT NULL, public_key TEXT NOT NULL, algorithm INTEGER NOT NULL, counter INTEGER NOT NULL, host TEXT NOT NULL, at INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0)",
+		"CREATE INDEX account_passkeys_account ON account_passkeys (account_id)",
+		"CREATE TABLE account_invites (account_id INTEGER PRIMARY KEY, hash TEXT NOT NULL UNIQUE, ends INTEGER NOT NULL)",
+		"CREATE TABLE account_sessions (hash TEXT PRIMARY KEY, account_id INTEGER NOT NULL, passkey TEXT NOT NULL, at INTEGER NOT NULL, ends INTEGER NOT NULL)",
+		"CREATE INDEX account_sessions_account ON account_sessions (account_id)",
+		"CREATE TABLE account_answers (hash TEXT PRIMARY KEY, ends INTEGER NOT NULL)",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

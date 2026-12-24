@@ -391,6 +391,7 @@ test("every list, form and record can be drawn", async () => {
 			view === "claude" ||
 			view === "connections" ||
 			view === "staff" ||
+			view === "accounts" ||
 			view === "version";
 		const records = only ? [] : all[view].map((one) => one.id);
 		for (const id of [undefined, "new" as const, ...records]) {
@@ -399,7 +400,7 @@ test("every list, form and record can be drawn", async () => {
 			assert.equal(
 				blocks.some((block) => block.type === "form"),
 				// The Overview has the guide's own form until an ad was served.
-				view === "overview" || view === "reports" || view === "test" || (!only && id !== undefined),
+				view === "overview" || view === "reports" || view === "test" || ((!only || view === "accounts") && id !== undefined),
 				`${view} ${id}`,
 			);
 		}

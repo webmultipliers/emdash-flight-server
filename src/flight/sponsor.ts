@@ -126,7 +126,7 @@ export const paragraphs = (words: string): string =>
 		.join("");
 
 /** Some days, where a sentence starts with them. */
-const span = (starts: string, ends: string): string => {
+export const span = (starts: string, ends: string): string => {
 	const said = days(starts, ends);
 	return said.charAt(0).toUpperCase() + said.slice(1);
 };
@@ -161,11 +161,11 @@ export async function sponsorPage(
 }
 
 /** Whether one of these pages sent it. A form on another website can't send its readers' answers here. */
-const isOwn = (request: Request): boolean => request.headers.get("Origin") === new URL(request.url).origin;
+export const isOwn = (request: Request): boolean => request.headers.get("Origin") === new URL(request.url).origin;
 const isForm = (request: Request, kind: string): boolean => (request.headers.get("Content-Type") ?? "").startsWith(kind);
 
 /** A form one of these pages sent, or null. */
-async function ownForm(request: Request): Promise<URLSearchParams | null> {
+export async function ownForm(request: Request): Promise<URLSearchParams | null> {
 	const body = isOwn(request) && isForm(request, "application/x-www-form-urlencoded") ? await readBody(request, MOST_FORM) : null;
 	return body && new URLSearchParams(new TextDecoder().decode(body));
 }
@@ -325,7 +325,7 @@ async function offers(
 			site,
 		);
 	if (request.method !== "POST") {
-		const theirs = await theirsBy(db, url.searchParams.get("with") ?? "");
+		const theirs = await theirsBy(db, url.searchParams.get("with") ?? "", now);
 		return show(200, { ...(theirs && again(theirs, url.searchParams.get("ad"))), ...begun(url.searchParams) }, {}, newKey(), "", theirs);
 	}
 
@@ -350,7 +350,7 @@ async function offers(
 		return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor?listed`, "Cache-Control": "no-store" } });
 	}
 	// One of their own pictures, chosen again. The page sends the sizes it cut from it. Without its script, it goes as it is.
-	const theirs = await theirsBy(db, sent.get("with") ?? "");
+	const theirs = await theirsBy(db, sent.get("with") ?? "", now);
 	const mine = theirs?.pictures.find((one) => String(one.id) === sent.get("mine"));
 	const whole = mine && pictures.length === 0 ? await readPrivate(bucket, mine.img) : null;
 	const { answers, problems, used } = readAnswers(sent, sold, spots, today, open, terms, whole ? [whole] : pictures);
@@ -734,7 +734,7 @@ const mineOf = (theirs: Theirs | null, chosen: string): string =>
 					<label><input type="radio" name="mine" value=""${chosen === "" ? " checked" : ""}> <span>A new one</span></label>${theirs.pictures
 						.map(
 							(one) =>
-								`<label><input type="radio" name="mine" value="${one.id}"${chosen === String(one.id) ? " checked" : ""} data-src="/order/${theirs.key}?own=${one.id}"> <span><img src="/order/${theirs.key}?own=${one.id}" alt="${esc(one.name || `Your picture of ${one.img_width} × ${one.img_height}`)}" loading="lazy"></span></label>`,
+								`<label><input type="radio" name="mine" value="${one.id}"${chosen === String(one.id) ? " checked" : ""} data-src="${theirs.page}?own=${one.id}"> <span><img src="${theirs.page}?own=${one.id}" alt="${esc(one.name || `Your picture of ${one.img_width} × ${one.img_height}`)}" loading="lazy"></span></label>`,
 						)
 						.join("")}
 				</div>`;
@@ -793,29 +793,56 @@ export async function orderPage(
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
 		const order = await orderAt(db, kind, key);
 		if (order === null) return say(404, "There is nothing here", "Check that you have the whole link. It may have been turned off.");
-		const [booked, one] = await Promise.all([
-			loadOrder(db, order),
-			db.prepare("SELECT * FROM sponsor_requests WHERE order_id = ?").bind(order).first<SponsorRequest>(),
-		]);
-		const url = new URL(request.url);
-		if (kind === "order")
-			return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await bookingPage(request, db, booked, one, undefined, now, send, bucket);
-		const { sponsor, where } = names(booked);
-		const stage = stageOf(booked, where, now);
-		const results = await resultsOf(db, booked, now);
-		return page(
-			200,
-			`Results: ${sponsor} on ${where}`,
-			`<header><p class="hint">${esc(sponsor)} on ${esc(where)}</p><h1>Results</h1><p>${esc(stage.is)}. ${esc(span(booked.orders[0].starts, booked.orders[0].ends))}.</p></header>
-			${results || "<p>The ad hasn’t started, so there are no results yet.</p>"}
-			<h2>The ad</h2>${adsOf(booked).join("")}
-			${results ? `<p class="hint shown">To keep this or send it on, print the page, or save it as a PDF from your browser’s print screen.</p><p class="hint printed">From ${esc(where)}, ${esc(date(dayIn(now, booked.sites[0]?.time_zone ?? "UTC")))}.</p>` : ""}`,
-			booked.sites[0],
-		);
+		return await showOrder(request, db, kind, order, now, send, bucket);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Try again in a few minutes.");
 	}
+}
+
+/** Someone who opened a booking by signing in, instead of with its private link. */
+export interface Visitor {
+	/** What they use its pictures and words again with (shelf.ts). */
+	pass: string;
+}
+
+/** The way back, for someone who is signed in. */
+const homeward = (by: Visitor | undefined): string => (by ? '<p class="shown"><a href="/account">All bookings</a></p>' : "");
+
+/**
+ * An order's page, for someone who may see it: the caller asked that. Its
+ * forms and links stay at the address it was opened at, so it is the same for
+ * a private link and an account.
+ */
+export async function showOrder(
+	request: Request,
+	db: D1Database,
+	kind: LinkKind,
+	order: number,
+	now: number,
+	send: Send,
+	bucket?: R2Bucket,
+	by?: Visitor,
+): Promise<Response> {
+	const [booked, one] = await Promise.all([
+		loadOrder(db, order),
+		db.prepare("SELECT * FROM sponsor_requests WHERE order_id = ?").bind(order).first<SponsorRequest>(),
+	]);
+	const url = new URL(request.url);
+	if (kind === "order")
+		return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await bookingPage(request, db, booked, one, undefined, now, send, bucket, by);
+	const { sponsor, where } = names(booked);
+	const stage = stageOf(booked, where, now);
+	const results = await resultsOf(db, booked, now);
+	return page(
+		200,
+		`Results: ${sponsor} on ${where}`,
+		`${homeward(by)}<header><p class="hint">${esc(sponsor)} on ${esc(where)}</p><h1>Results</h1><p>${esc(stage.is)}. ${esc(span(booked.orders[0].starts, booked.orders[0].ends))}.</p></header>
+			${results || "<p>The ad hasn’t started, so there are no results yet.</p>"}
+			<h2>The ad</h2>${adsOf(booked).join("")}
+			${results ? `<p class="hint shown">To keep this or send it on, print the page, or save it as a PDF from your browser’s print screen.</p><p class="hint printed">From ${esc(where)}, ${esc(date(dayIn(now, booked.sites[0]?.time_zone ?? "UTC")))}.</p>` : ""}`,
+		booked.sites[0],
+	);
 }
 
 /** Where the link in an email with results leads. Mail services open links by themselves, so only the button stops them. */
@@ -847,7 +874,7 @@ export async function stopPage(request: Request, db: D1Database, key: string, to
 }
 
 /** Who an order's ads are from, as readers see it, and the websites they are on. */
-function names({ creatives, sites }: Records): { sponsor: string; where: string } {
+export function names({ creatives, sites }: Records): { sponsor: string; where: string } {
 	const list = sites.map((site) => site.name);
 	return {
 		sponsor: creatives.find((one) => one.sponsored)?.sponsored ?? "Your ad",
@@ -868,7 +895,7 @@ function keeping(order: Order, booked: Records, name: string, now: number): stri
 }
 
 /** Where a booking stands, in the same words as the operator's screens, without their reasons. */
-function stageOf(booked: Records | null, name: string, now: number): Stage {
+export function stageOf(booked: Records | null, name: string, now: number): Stage {
 	const order = booked?.orders[0];
 	const from = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
 	if (!booked || !order || order.status === "cancelled") return { is: "Cancelled", means: "This booking was cancelled." };
@@ -1249,9 +1276,11 @@ async function bookingPage(
 	now: number,
 	send: Send,
 	bucket?: R2Bucket,
+	by?: Visitor,
 ): Promise<Response> {
 	const url = new URL(request.url);
 	const order = booked?.orders[0];
+	const standing = (unkept?: Unkept, unsure = false) => standingPage(db, booked, one, site, now, url, unkept, unsure, by);
 	if (request.method !== "POST") {
 		const own = url.searchParams.get("own");
 		if (own !== null && order && bucket) {
@@ -1267,11 +1296,11 @@ async function bookingPage(
 		}
 		if (url.searchParams.has("change") && booked && order) return changePage(db, booked, site?.name ?? names(booked).where, url, now);
 		const paid = url.searchParams.get("paid");
-		if (!order || !paid) return standingPage(db, booked, one, site, now, url);
+		if (!order || !paid) return standing();
 		// Back from paying. Read again without it, the page says what came of it.
 		if (await cameBack(db, order.id, paid, now, send))
 			return new Response(null, { status: 303, headers: { Location: `${url.pathname}#payment`, "Cache-Control": "no-store" } });
-		return standingPage(db, booked, one, site, now, url, undefined, true);
+		return standing(undefined, true);
 	}
 	const upload = await ownUpload(request);
 	if (upload === "large") return say(413, "That picture is too large", `Nothing was kept. Go back and choose one of up to ${MOST_PICTURE / 1_000_000} MB.`);
@@ -1293,13 +1322,13 @@ async function bookingPage(
 			return (await theyWrote(db, order, ad, words, url.origin, now)) ? back : enough();
 		} catch (error) {
 			if (!(error instanceof Problem)) throw error;
-			return standingPage(db, booked, one, site, now, url, { creative: ad.id, words, problems: [error.message] });
+			return standing({ creative: ad.id, words, problems: [error.message] });
 		}
 	}
 	if (sent.get("mark") !== (await termsMark(shownAd(ad))))
 		return say(409, "The ad has changed", "It was changed after you opened the page, so nothing was sent. Go back and reload the page to see it as it is now.");
 	const change = sent.get("do") === "change" ? readChange(sent, ad) : null;
-	if (change && change.problems.length > 0) return standingPage(db, booked, one, site, now, url, { creative: ad.id, ...change });
+	if (change && change.problems.length > 0) return standing({ creative: ad.id, ...change });
 	// Pressed twice, it is kept once.
 	const again =
 		!change &&
@@ -1330,7 +1359,7 @@ async function shelving(db: D1Database, bucket: R2Bucket, order: Order, { sent, 
 }
 
 /** What a sponsor can use again: their pictures, and the words of ads that ran. */
-function againBox({ key, pictures, ads }: Theirs, sites: Site[], path: string): string {
+function againBox({ key, page: own, pictures, ads }: Theirs, sites: Site[], path: string): string {
 	const open = sites.filter((site) => site.enabled && site.selling);
 	if (open.length === 0 && pictures.length === 0) return "";
 	const form = (site: Site, more = "") => `/${site.key}/sponsor?with=${key}${more}`;
@@ -1342,7 +1371,7 @@ function againBox({ key, pictures, ads }: Theirs, sites: Site[], path: string): 
 				? `<h3>Your pictures and logos</h3><ul class="own">${pictures
 						.map(
 							(one) =>
-								`<li><img src="/order/${key}?own=${one.id}" alt="${esc(one.name || "Your picture")}" loading="lazy"><span>${one.name ? `${esc(one.name)}, ` : ""}${one.img_width} × ${one.img_height}</span><form method="post" action="${esc(path)}"><input type="hidden" name="do" value="drop"><input type="hidden" name="picture" value="${one.id}"><button class="quiet" aria-label="Remove ${esc(one.name || `the picture of ${one.img_width} × ${one.img_height}`)}">Remove</button></form></li>`,
+								`<li><img src="${own}?own=${one.id}" alt="${esc(one.name || "Your picture")}" loading="lazy"><span>${one.name ? `${esc(one.name)}, ` : ""}${one.img_width} × ${one.img_height}</span><form method="post" action="${esc(path)}"><input type="hidden" name="do" value="drop"><input type="hidden" name="picture" value="${one.id}"><button class="quiet" aria-label="Remove ${esc(one.name || `the picture of ${one.img_width} × ${one.img_height}`)}">Remove</button></form></li>`,
 						)
 						.join("")}</ul>`
 				: ""
@@ -1472,6 +1501,7 @@ async function standingPage(
 	{ origin: server, pathname }: URL,
 	unkept?: Unkept,
 	unsure = false,
+	by?: Visitor,
 ): Promise<Response> {
 	const order = booked?.orders[0];
 	const name = site?.name ?? (booked ? names(booked).where : "the website");
@@ -1484,7 +1514,7 @@ async function standingPage(
 			: one?.status === "declined"
 				? { is: "Declined", means: `${name} can’t run this one.` }
 				: stageOf(booked, name, now);
-	const ads = booked?.creatives.length ? adsOf(booked) : one ? [askedAd(one, site)] : [];
+	const ads = booked?.creatives.length ? adsOf(booked) : one ? [askedAd(one, by ? undefined : site)] : [];
 	const today = dayIn(now, booked?.sites[0]?.time_zone ?? "UTC");
 	let needs: Need[] = [];
 	if (booked && order && answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today)) {
@@ -1514,7 +1544,8 @@ async function standingPage(
 	const papers = order && (await papersOf(db, order.id));
 	const links = order && (await linksOf(db, order.id));
 	const shared = order?.status === "draft" ? null : links?.results;
-	const theirs = order && order.kind !== "house" && links?.order ? await theirsBy(db, links.order) : null;
+	const again = by ? by.pass : links?.order;
+	const theirs = order && order.kind !== "house" && again ? await theirsBy(db, again, now) : null;
 	// The names a page has are its own site's.
 	const sites = site ? [site] : (booked?.sites ?? []);
 	const issues = booked ? sayIssues(booked.issues, booked.newsletters) : one?.agreed ? ((JSON.parse(one.agreed) as Agreed).issues ?? "") : "";
@@ -1522,11 +1553,17 @@ async function standingPage(
 	return page(
 		unkept ? 422 : 200,
 		`${stage.is}: your ad on ${name}`,
-		`<header><p class="hint">Your ad on ${esc(name)}</p><h1>${esc(stage.is)}</h1><p>${esc(stage.means)}</p></header>
+		`${homeward(by)}<header><p class="hint">Your ad on ${esc(name)}</p><h1>${esc(stage.is)}</h1><p>${esc(stage.means)}</p></header>
 		${one?.reply ? `<div class="box"><h2>From ${esc(name)}</h2>${paragraphs(one.reply)}</div>` : ""}
-		<p class="box"><strong>Keep this page’s address to yourself.</strong> It is the only way back here, and anyone who has it can see this page.${
-			shared ? ` To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a> instead.` : ""
-		}</p>
+		${
+			by && !shared
+				? ""
+				: `<p class="box">${by ? "" : "<strong>Keep this page’s address to yourself.</strong> It is the only way back here, and anyone who has it can see this page. "}${
+						shared
+							? `To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a>${by ? ", which they open without signing in" : " instead"}.`
+							: ""
+					}</p>`
+		}
 		${papers ? agreementBox(papers, booked, name, today, pathname) : ""}
 		${order && isWaiting(order, needs, today) ? needsBox(order, needs, today) : ""}
 		${order && booked ? payingBox(order, name, today, pathname, await payingOf(db, order, unsure)) : ""}

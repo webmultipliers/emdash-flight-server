@@ -3,7 +3,20 @@
 import type { Table } from "./store.ts";
 
 export type View =
-	"backup" | "connections" | "deals" | "letters" | "overview" | "availability" | "requests" | "reports" | "test" | "claude" | "staff" | "version" | Table;
+	| "backup"
+	| "connections"
+	| "deals"
+	| "letters"
+	| "overview"
+	| "availability"
+	| "requests"
+	| "reports"
+	| "test"
+	| "claude"
+	| "staff"
+	| "version"
+	| "accounts"
+	| Table;
 
 /** A page in the admin's menu, in a folder or on its own. */
 interface MenuPage {
@@ -26,6 +39,7 @@ export const PAGES: MenuPage[] = [
 		{ view: "deals", label: "Deals", icon: "list" },
 		{ view: "prospects", label: "Prospects", icon: "user-plus" },
 		{ view: "sponsors", label: "Sponsors", icon: "users" },
+		{ view: "accounts", label: "Accounts", icon: "key" },
 		{ view: "packages", label: "Packages", icon: "tag" },
 		{ view: "codes", label: "Discount codes", icon: "tag" },
 		{ view: "letters", label: "Emails", icon: "envelope" },

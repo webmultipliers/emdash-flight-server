@@ -28,11 +28,16 @@
  * - /stop/<key>             stops the results a sponsor gets by email
  * - /proposal/<key>         what one sponsor was offered, as it was sent
  * - /invoice/<key>          an invoice or a credit note, as it was written
+ *
+ * And for a sponsor who signs in (portal.ts):
+ *
+ * - /account                every booking of the sponsors their account is for
  */
 
 import { waitUntil } from "cloudflare:workers";
 
 import script from "./client/flight.js?raw";
+import account from "./client/account.js?raw";
 import frame from "./client/frame.js?raw";
 import picker from "./client/pick.js?raw";
 import cutter from "./client/cut.js?raw";
@@ -56,6 +61,7 @@ import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import { namedPage } from "./named.ts";
 import { invoicePage } from "./invoices.ts";
+import { portal } from "./portal.ts";
 import { proposalPage } from "./proposals.ts";
 import { report } from "./reports.ts";
 import { orderPage, say, sponsorPage, stopPage } from "./sponsor.ts";
@@ -106,6 +112,11 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (paper) return invoicePage(request, env.FLIGHT_DB, paper, () => tooMany(request, env, "sponsor"));
 	const offer = /^\/proposal\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
 	if (offer) return proposalPage(request, env.FLIGHT_DB, offer, () => tooMany(request, env, "sponsor"), clock());
+	const signed = /^\/account(?:\/?|(\/(?:key|new\/[a-f0-9]{64}|orders\/\d{1,15}|results\/\d{1,15}))\/?)$/.exec(pathname);
+	if (signed) {
+		const about = { db: env.FLIGHT_DB, now: clock(), tooMany: () => tooMany(request, env, "account"), script: account, bucket: env.MEDIA };
+		return portal(request, signed[1] ?? "", about);
+	}
 	const link = /^\/go\/([a-z0-9-]{3,40})(\/[a-z]+)?\/?$/i.exec(pathname);
 	if (link && (link[2] === undefined || link[2] === `/${TRAP}`)) return go(request, env, link[1].toLowerCase(), link[2] !== undefined);
 	const read = /^\/data\/([a-f0-9]{32})\/([a-z]{1,20})\.(csv|json)$/.exec(pathname);

@@ -10,6 +10,7 @@
  */
 
 import type { Asking } from "./screens/amending.ts";
+import type { Listed } from "./accounts.ts";
 import type { Papers } from "./agreements.ts";
 import type { Block } from "@emdash-cms/blocks/server";
 
@@ -37,6 +38,7 @@ import type { Proposal } from "./proposals.ts";
 import type { Listing } from "./screens/invoices.ts";
 import type { AdDid, Report } from "./report.ts";
 import type { Reported } from "./reports.ts";
+import { accounts } from "./screens/accounts.ts";
 import { availability } from "./screens/availability.ts";
 import { backups } from "./screens/backup.ts";
 import { connecting } from "./screens/claude.ts";
@@ -136,6 +138,10 @@ export interface Details {
 	asked?: SponsorRequest[];
 	/** On the Overview, until the first ad was served. */
 	guide?: Guide;
+	/** On the Accounts screen, and for administrators on a sponsor's: who can sign in. */
+	accounts?: Listed[];
+	/** The link that was just made for one of them. */
+	invite?: string;
 	/** On the People screen. */
 	staff?: Staff;
 	/** On the Connections screen. */
@@ -170,6 +176,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (view === "version") return version({ news: details.news, ran: details.ran });
 	if (view === "claude") return connecting(server);
 	if (view === "connections") return connections(all, details.connections ?? [], details.stripe ?? null, server);
+	if (view === "accounts") return accounts(id, all, details.accounts ?? [], given, server, details.invite);
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);
 	if (view === "letters") return letters(id, all, details, given);
 	if (view === "requests") return requests(id, all, details, given, server, now);

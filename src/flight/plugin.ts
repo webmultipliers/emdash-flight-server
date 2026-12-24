@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import type { Block, BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server";
 import { definePlugin } from "emdash";
 
+import { accountsOf, addAccount, dropAccount, invite, inviteAddress, linkSponsor, renameAccount, setAccount, unlinkSponsor } from "./accounts.ts";
 import { alertError } from "./alerts.ts";
 import { answerAmendment, readPrice, waitingOn } from "./amend.ts";
 import { answerChange, answersFor, answersOn } from "./approvals.ts";
@@ -135,6 +136,8 @@ function readTurns(flight: Flight, values: Values): Values {
 interface Outcome {
 	place: Place;
 	done?: string;
+	/** A link to make a passkey with. It is in no place, because a place can come from an address. */
+	key?: string;
 }
 
 /** Copy pictures of an import, and say how far that got. The records are here already, so a failure here is only about the pictures. */
@@ -324,6 +327,15 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			await touch(db, Number(which), interaction.values, actor, now, drawnAt(interaction.block_id));
 			return { place: { view: "prospects", id: Number(which) }, done: "Written down." };
 		}
+		if (verb === "account") {
+			if (table !== "new") await renameAccount(db, Number(table), interaction.values, actor, now);
+			const id = table === "new" ? await addAccount(db, interaction.values, actor, now) : Number(table);
+			return { place: { view: "accounts", id }, done: table === "new" ? "Added. Make a link next, so that they can sign in." : "Saved." };
+		}
+		if (verb === "account-link") {
+			await linkSponsor(db, Number(table), interaction.values, actor, now);
+			return { place: { view: "accounts", id: Number(table) }, done: "Saved." };
+		}
 		if (verb === "unlist") {
 			const ids = Array.isArray(interaction.values.waiting) ? interaction.values.waiting.map(Number) : [];
 			return { place: { view: "requests" }, done: `Removed: ${await unlist(db, ids, actor, now)}.` };
@@ -347,6 +359,20 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 				place: { view: "orders", id: "new", given: await enlist(db, Number(value), actor, now) },
 				done: "They are a sponsor now. This is their first order: add it as a draft, or leave it for later.",
 			};
+		case "account-invite":
+			return { place: { view: "accounts", id: Number(value) }, done: "The link is ready to copy.", key: await invite(db, Number(value), actor, now) };
+		case "account-on":
+		case "account-off":
+			await setAccount(db, Number(value), action === "account-on", actor, now);
+			return { place: { view: "accounts", id: Number(value) }, done: action === "account-on" ? "It is on again." : "It is off, and signed out everywhere." };
+		case "account-unlink": {
+			const { id, sponsor } = value as { id: number; sponsor: number };
+			await unlinkSponsor(db, Number(id), Number(sponsor), actor, now);
+			return { place: { view: "accounts", id: Number(id) }, done: "Unlinked." };
+		}
+		case "account-delete":
+			await dropAccount(db, Number(value), actor, now);
+			return { place: { view: "accounts" }, done: "Deleted." };
 		case "test-ad": {
 			const { again } = await bookTest(db, actor, now);
 			return { place: { view: "overview" }, done: again ? "Today’s test ad is already there, under Flights." : "The test ad is there until midnight." };
@@ -557,6 +583,7 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	const sponsor = (name: string) => [Number(given[name]) || 0];
 	if (view === "overview" || view === "deals") return { now, current: true };
 	if (view === "availability") return { now, current: true, ahead: true };
+	if (view === "accounts") return { now, choices: ["sponsors"], ids: { sponsors: sponsor("sponsor") } };
 	if (view === "test") return { now, current: true, choices: ["sponsors"], ids: { sponsors: sponsor("beside") } };
 	if (view === "reports") {
 		const its = await load(db, { now, sites });
@@ -602,6 +629,8 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "staff") return { view: "staff" };
+		if (verb.startsWith("account"))
+			return { view: "accounts", id: view === "new" ? view : Number(view), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "share" || verb === "books") return { view: "reports", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "connect" || verb === "stripe") return { view: "connections" };
 		if (verb === "import") return { view: "backup" };
@@ -627,6 +656,8 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "block_action" && interaction.action_id === "enlist") return { view: "prospects", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "credit-end")
 		return { view: "sponsors", id: Number((interaction.value as { id: number }).id) };
+	if (interaction.type === "block_action" && interaction.action_id.startsWith("account-"))
+		return { view: "accounts", id: Number((interaction.value as { id?: number } | null)?.id ?? interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "payee-forget") return { view: "reports" };
 	if (interaction.type === "block_action" && interaction.action_id === "forget") return { view: "sponsors", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "letter-skip") return { view: "letters", id: Number(interaction.value) };
@@ -701,10 +732,12 @@ export function createPlugin() {
 					const read = async (where: Place) => load(db, { ...(await wanting(db, where, now, sites)), sites });
 					let place: Place;
 					let toast: BlockResponse["toast"];
+					let key: string | undefined;
 					try {
 						await permit(db, person, interaction, now);
 						const outcome = await act(bindings, interaction, { name: ctx.user?.email ?? "unknown", via: "screen", sites }, now);
 						place = outcome.place;
+						key = outcome.key;
 						if (outcome.done) toast = { type: "success", message: outcome.done };
 						await rememberServer(db, new URL(ctx.request.url).origin);
 						// What was just answered or booked can be told to its sponsor right away.
@@ -860,6 +893,8 @@ export function createPlugin() {
 							clicked,
 							clicks,
 							staff,
+							accounts: !person.job && (view === "accounts" || sponsor) ? await accountsOf(db, now, sponsor?.id) : undefined,
+							invite: key && inviteAddress(server, key),
 							imports: view === "backup" ? await importing(db, now) : undefined,
 							connections: view === "connections" ? await connectionsOf(db) : undefined,
 						},

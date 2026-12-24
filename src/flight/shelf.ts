@@ -3,14 +3,17 @@
  * the words of the ads they ran. The pictures are kept here, as private as
  * those of a request (pictures.ts). The words are read from the ads themselves,
  * so nothing is kept twice. Whoever has the private page of one of a sponsor's
- * orders reaches both, and nobody else.
+ * orders reaches both, or an account that opens it, and nobody else.
  */
 
+import { accountPage, opens } from "./accounts.ts";
 import { adsOf } from "./ads.ts";
+import { keyOf, ours } from "./key.ts";
 import { orderAt } from "./links.ts";
 import { type Cut, keepPicture, type Picture, readPrivate, samePicture } from "./pictures.ts";
 import { ready } from "./schema.ts";
 import type { Creative } from "./store.ts";
+import { sign } from "./tokens.ts";
 
 /** The most pictures one sponsor keeps. */
 export const MOST_KEPT = 30;
@@ -33,17 +36,39 @@ export async function picturesOf(db: D1Database, sponsor: number): Promise<Own[]
 
 /** A sponsor as someone with the private page of one of their orders sees them. */
 export interface Theirs {
-	/** The key of that page. */
+	/** The key of that page, or a pass that works as one for a while. */
 	key: string;
+	/** Its address on this server, which shows their pictures. */
+	page: string;
 	sponsor: { id: number; name: string; website: string };
 	pictures: Own[];
 	/** Ads of theirs that ran, for their words. */
 	ads: Creative[];
 }
 
+/** How long a pass to use something again works, in seconds: long enough to fill in the form. */
+const PASS = 3 * 3600;
+
+/**
+ * What someone who is signed in uses instead of a private page's key, which
+ * would go on working when their account no longer does (accounts.ts).
+ */
+export async function passFor(db: D1Database, account: number, order: number, now: number): Promise<string> {
+	const body = `${account}.${order}.${now + PASS}`;
+	return `${body}.${await sign(`again.${body}`, await keyOf(db))}`;
+}
+
+/** The order a pass is for, while it and the account's link to the sponsor hold. */
+async function passed(db: D1Database, pass: string, now: number): Promise<number | null> {
+	const [, body, account, order, ends, signature] = /^((\d{1,15})\.(\d{1,15})\.(\d{1,12}))\.([a-f0-9]{64})$/.exec(pass) ?? [];
+	if (!body || Number(ends) <= now || !(await ours(db, `again.${body}`, signature))) return null;
+	return (await opens(db, Number(account), Number(order), "order")) ? Number(order) : null;
+}
+
 /** Whose private page a key is of, with what they can use again, or null. */
-export async function theirsBy(db: D1Database, key: string): Promise<Theirs | null> {
-	const order = /^[a-f0-9]{32}$/.test(key) ? await orderAt(db, "order", key) : null;
+export async function theirsBy(db: D1Database, key: string, now: number): Promise<Theirs | null> {
+	const linked = /^[a-f0-9]{32}$/.test(key) ? await orderAt(db, "order", key) : null;
+	const order = linked ?? (await passed(db, key, now));
 	if (order === null) return null;
 	const sponsor = await db
 		.prepare("SELECT id, name, website FROM sponsors WHERE id = (SELECT sponsor_id FROM orders WHERE id = ?)")
@@ -66,6 +91,7 @@ export async function theirsBy(db: D1Database, key: string): Promise<Theirs | nu
 	};
 	return {
 		key,
+		page: linked === null ? accountPage("order", order) : `/order/${key}`,
 		sponsor,
 		pictures: await picturesOf(db, sponsor.id),
 		ads: (ads.results as Creative[]).filter((ad) => ran.has(ad.id) && fresh(ad)).slice(0, LATEST),

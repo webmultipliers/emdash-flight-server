@@ -319,6 +319,7 @@ export async function undoImport(db: D1Database, { library, bucket }: Shelf, id:
 			...["letters", "order_changes", "ad_answers", "ad_notes", "order_links", "proposals", "agreement_asks"].map((table) =>
 				db.prepare(`DELETE FROM ${table} WHERE order_id IN (SELECT value FROM json_each(?1, '$.orders'))`).bind(ids),
 			),
+			db.prepare("DELETE FROM account_sponsors WHERE sponsor_id IN (SELECT value FROM json_each(?1, '$.sponsors'))").bind(ids),
 			// With anything left, this breaks, and all of it stays.
 			db
 				.prepare(

@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.58.0
+
+- **Sponsors and agencies can sign in.** Under **Sales**, **Accounts**, give someone one sign-in for one sponsor or several. It shows every booking, ad and result of those sponsors in one place, and what waits for them. For each sponsor you choose whether they can do everything on the booking’s page or only see results. It is optional: private links go on working for everyone, and there is no page to sign in on until you add an account. [How it works](docs/selling.md#let-a-sponsor-or-an-agency-sign-in).
+- **With a passkey, and nothing else.** You make a link that works once, for three days, and they make a passkey with it. Someone who lost theirs gets a new link from you, which replaces all their earlier ones. You are emailed whenever a link is used. If your server moves to another address, make each account a new link.
+- These accounts never open the admin. Only administrators can add or change them.
+- **Remove personal details** deletes the account of someone who was only there for that sponsor. A backup holds accounts without what lets anyone in. [What is kept](docs/privacy.md#your-sponsors).
+- **Going back:** Nobody can sign in as a sponsor in an older version. Private links work as before.
+
 ## 0.57.0
 
 - **Sponsors change a running order themselves.** Turn it on for a package, and the private page of its orders has **Change this booking**: more or less of the views, a break that moves the end, or another picture. They see the price for the days that are left first. More is made once it is paid through Stripe, and less becomes credit. You say on the package how far that goes without you. It is off until you turn it on. [How it works](docs/selling.md#changes-while-an-ad-runs).

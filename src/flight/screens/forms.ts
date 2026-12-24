@@ -9,6 +9,7 @@ import { TIERS } from "../engine.ts";
 import { REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
 import { filled, takers } from "../newsletters.ts";
+import { MOST_EARLY, MOST_LESS } from "../pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
 import { type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Records, type Table } from "../store.ts";
@@ -46,6 +47,14 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 		action_id: field,
 		label,
 		min: 0,
+		initial_value: Number(value(field, "0")),
+	});
+	const percent = (field: string, label: string, max: number): FormField => ({
+		type: "number_input",
+		action_id: field,
+		label,
+		min: 0,
+		max,
 		initial_value: Number(value(field, "0")),
 	});
 	const toggle = (label: string, description: string, field = "enabled", or = "1"): FormField => ({
@@ -425,6 +434,20 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 				{ type: "number_input", action_id: "days", label: "Days it runs in its placements", min: 1, max: 366, initial_value: Number(value("days", "30")) },
 				amount("Price (leave empty to agree on one)", "750.00"),
 				input("currency", "Currency", { or: "USD" }),
+				{
+					type: "text_input",
+					action_id: "rate",
+					label: "What 1,000 seen ads are worth to you (optional). This screen suggests a price from it, and sponsors never see it",
+					placeholder: "10.00",
+					initial_value:
+						given.rate ?? (record && (record as Package).rate !== null ? fromUnits((record as Package).rate as number, (record as Package).currency) : ""),
+				},
+				input("seasons", "Months that cost more or less, in percent (optional). They count for the days in that month", {
+					placeholder: "December +25%, July -20%",
+				}),
+				percent("early_percent", "Percent off for asking early (0 is none)", MOST_LESS),
+				percent("early_days", "How many days ahead is early", MOST_EARLY),
+				percent("bundle", "Percent off for taking all of it together, when it has more than one placement, or a newsletter too (0 is none)", MOST_LESS),
 				{
 					type: "number_input",
 					action_id: "renew_days",

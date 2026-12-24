@@ -18,7 +18,8 @@ import { isPayableHere } from "../pay.ts";
 import { paymentPage } from "../stripe.ts";
 import { PICK_FRAGMENT, PICK_MINUTES } from "../pick.ts";
 import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
-import { type Beside, compared, sayShare } from "../past.ts";
+import { suggested } from "../pricing.ts";
+import { type Beside, compared, period, sayShare } from "../past.ts";
 import { parts } from "../pages.ts";
 import { type AdDid, percent, rates } from "../report.ts";
 import { REPORTED_DAYS, sayReported } from "../reports.ts";
@@ -531,6 +532,47 @@ export function history(all: Records, did: Map<number, Lately> = new Map(), one?
 				{ type: "context", text: "Asked for: each time a page wanted an ad there. This is what happened, not a promise." },
 			],
 		},
+	];
+}
+
+/** What a package's price could be, with each step. It changes nothing by itself. */
+function pricing(one: Package, did: Map<number, Lately>, day: string): Block[] {
+	const { steps, price, comes, missing } = suggested(one, did);
+	return [
+		heading("A price from the last 30 days"),
+		...(missing ? [{ type: "context", text: missing } as Block] : []),
+		...(price !== null ? [stats([{ label: "Suggested price", value: priceIn(price, one.currency) }])] : []),
+		...(steps.length > 0
+			? [
+					table(
+						[
+							{ key: "what", label: "Step" },
+							{ key: "is", label: "Comes to", format: "number" },
+						],
+						steps,
+						"",
+					),
+				]
+			: []),
+		...(steps.length > 0 && one.rate === null
+			? [{ type: "section", text: "Say below what 1,000 seen ads are worth to you, and the price is suggested here." } as Block]
+			: []),
+		...(comes !== null
+			? [
+					{
+						type: "section",
+						text: `Its price of ${priceIn(one.amount as number, one.currency)} comes to about ${priceIn(comes, one.currency)} for 1,000 seen.`,
+					} as Block,
+				]
+			: []),
+		...(steps.length > 0
+			? [
+					{
+						type: "context",
+						text: `From ${period(day)}. This is what happened, not a promise. It changes no price: type the one you want below. Only you see this.`,
+					} as Block,
+				]
+			: []),
 	];
 }
 
@@ -1215,6 +1257,7 @@ export function record(
 			: []),
 		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
 		...(creative ? answered(creative, details.said ?? [], all.version, given) : []),
+		...(view === "packages" ? pricing(all.packages.find((one) => one.id === id) as Package, details.lately ?? new Map(), day) : []),
 		...(view === "packages"
 			? history(
 					all,

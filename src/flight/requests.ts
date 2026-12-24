@@ -15,11 +15,12 @@ import { issuesFrom, lastStart, sayIssues } from "./newsletters.ts";
 import { fromUnits, priceIn, renewTime } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, samePicture, type Shelf, toLibrary } from "./pictures.ts";
+import { quote, sayQuote } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
 import { type Actor, book, ELSEWHERE, type Issue, type Newsletter, ORDER, type Package, type Placement, Problem, type SponsorRequest } from "./store.ts";
-import { addDays, isDay, written } from "./time.ts";
+import { addDays, dayIn, isDay, written } from "./time.ts";
 
 /** The most one sender may ask for in a day. */
 export const DAILY = 10;
@@ -272,6 +273,8 @@ export interface Agreed {
 	/** The last day on the website, when an issue comes after it. */
 	placed_until?: string;
 	price: string;
+	/** How that price came about, rule by rule, in the words they read. Requests from before 0.43.0, and those without a rule, don't say. */
+	steps?: string[];
 	/** Whether the ad runs only once it is paid. Requests from before 0.31.0 don't say. */
 	prepaid?: boolean;
 	/** The days they really have to renew before others are offered the days after theirs. Requests from before 0.42.0 don't say. */
@@ -296,6 +299,10 @@ export interface Agreed {
 	/** When, in seconds. */
 	at: number;
 }
+
+/** Every day a package runs from a first one on, or the days of its issues when that is all it has. */
+export const daysOf = (one: Package, starts: string, issues: Issue[]): string[] =>
+	one.placements === "" ? issues.map((issue) => issue.day) : Array.from({ length: one.days }, (_, at) => addDays(starts, at));
 
 /** Which terms a form was opened with, so nobody accepts words they weren't shown. */
 export async function termsMark(terms: string): Promise<string> {
@@ -330,6 +337,8 @@ export async function ask(
 	// One for issues alone lasts from the first to the last of them.
 	const placed = chosen.placements === "" ? "" : addDays(answers.starts, chosen.days - 1);
 	const starts = placed ? answers.starts : (issues[0]?.day ?? answers.starts);
+	// Worked out here again. What the form said is never asked.
+	const priced = quote(chosen, daysOf(chosen, answers.starts, issues), dayIn(now, site.time_zone));
 	const row = {
 		package: chosen.name,
 		placements: chosen.placements,
@@ -342,7 +351,7 @@ export async function ask(
 		ends: last > placed ? last : placed,
 		issues: issues.map((one) => one.id).join(","),
 		placed_until: placed && last > placed ? placed : "",
-		amount: chosen.amount,
+		amount: priced?.total ?? null,
 		currency: chosen.currency,
 		sponsored,
 		website,
@@ -377,6 +386,7 @@ export async function ask(
 			.map((one) => one.name)
 			.join(", "),
 		price: row.amount === null ? "Price on request" : priceIn(row.amount, row.currency),
+		...(priced && priced.steps.length > 0 && { steps: sayQuote(priced) }),
 		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
 		...(past && { past }),
 		...(sent && { format, title, alt, picture: `${row.img_width} × ${row.img_height}` }),

@@ -11,6 +11,7 @@ import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
 import { NEW_KEY, ready } from "./schema.ts";
 import { CEILING, COLOR, KEY, type Site } from "./sites.ts";
+import { MOST_EARLY, MOST_LESS, MOST_MORE, readSeasons, writeSeasons } from "./pricing.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
@@ -89,6 +90,13 @@ export interface Package {
 	/** Empty is a price to agree on. */
 	amount: number | null;
 	currency: string;
+	/** What 1,000 seen ads are worth to the operator, in the smallest unit. Only for the price that is suggested (pricing.ts). */
+	rate: number | null;
+	/** What changes the price: months, such as "December +25%", asking some days ahead, and taking all of it together, in percent. */
+	seasons: string;
+	early_days: number;
+	early_percent: number;
+	bundle: number;
 	enabled: number;
 	/** Whether sponsors see what its placements did lately. */
 	history: number;
@@ -573,6 +581,26 @@ function whole(values: Values, name: string, least: number, most: number, what: 
 	return value;
 }
 
+/** What changes a package's price, and the rate its suggestion starts from. */
+function pricing(values: Values, currency: string): Pick<Package, "rate" | "seasons" | "early_days" | "early_percent" | "bundle"> {
+	const typed = text(values, "rate");
+	const rate = typed === "" ? null : toUnits(typed, currency);
+	if (typed !== "" && rate === null) throw new Problem("Write the rate as a number, such as 10.00.");
+	const seasons = readSeasons(text(values, "seasons"));
+	if (seasons === null)
+		throw new Problem(
+			`Write each month once, with what it adds or takes off, such as December +25%, July -20%. The most is ${MOST_MORE}% more and ${MOST_LESS}% less.`,
+		);
+	const number = (name: string, most: number, what: string) => whole({ [name]: values[name] || 0 }, name, 0, most, what);
+	return {
+		rate,
+		seasons: writeSeasons(seasons),
+		early_days: number("early_days", MOST_EARLY, "The days ahead"),
+		early_percent: number("early_percent", MOST_LESS, "What asking early takes off"),
+		bundle: number("bundle", MOST_LESS, "What taking all of it together takes off"),
+	};
+}
+
 /** The time to renew first starts when an order nears its end, so more days than that would be cut off. */
 const renewDays = (values: Values): number => whole({ days: values.renew_days || 0 }, "days", 0, ENDS_SOON, "The days to renew first");
 
@@ -615,6 +643,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("shares" in record) values.shares = Boolean(record.shares);
 	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
+	if ("rate" in record) values.rate = record.rate === null ? "" : fromUnits(record.rate, record.currency);
 	return values;
 }
 
@@ -740,6 +769,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			renew_days: renewDays(values),
 			days,
 			...price(values),
+			...pricing(values, price(values).currency),
 			enabled: on(values),
 			history: values.history === true ? 1 : 0,
 			pictures: values.pictures === true ? 1 : 0,
@@ -987,6 +1017,11 @@ const LABELS: Record<string, string> = {
 	ceiling: "daily limit",
 	campaign: "campaign in its links",
 	held_until: "last day of its hold",
+	rate: "rate for the suggested price",
+	seasons: "seasons",
+	early_days: "days ahead that are early",
+	early_percent: "percent off for asking early",
+	bundle: "percent off for all of it together",
 	renew_days: "days to renew before others",
 	pay_url: "payment link",
 	letters: "emails to sponsors",
@@ -1007,7 +1042,12 @@ const LABELS: Record<string, string> = {
 function difference(old: Row, row: Row): string {
 	const said = (value: string | number | null | undefined) => (value === "" || value === null || value === undefined ? "empty" : `“${value}”`);
 	const amounts = (one: Row): Row =>
-		"amount" in one ? { ...one, amount: one.amount === null ? null : fromUnits(Number(one.amount), String(one.currency)) } : one;
+		Object.fromEntries(
+			Object.entries(one).map(([name, value]) => [
+				name,
+				["amount", "rate"].includes(name) && value !== null ? fromUnits(Number(value), String(one.currency)) : value,
+			]),
+		);
 	const [from, to] = [amounts(old), amounts(row)];
 	return (
 		Object.keys(row)

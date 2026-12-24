@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.43.0
+
+- **A first price for a package, with the sum.** A package's screen starts from the last 30 days: how often a page asked for an ad there, the package's share of that, its days, and how many of the ads were seen. Say what 1,000 seen ads are worth to you, and it suggests a price. If the package has a price already, it says what that comes to for 1,000 seen. It changes no price, and only you see it.
+- **Prices that depend on the days.** A package can cost more or less in some months, such as `December +25%`, less for a sponsor who asks some days ahead, and less for taking several placements together. All of it is off until you set it.
+- **Sponsors see the price for their days, and why.** Once they choose a first day, the form shows the price with each step. The server works it out again when the request comes in, and nobody can ask at a price they haven't seen. The steps are kept with the request and in the summary a sponsor can print.
+- Requests and orders there already keep their price, whatever you change in a package.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because packages have new fields.
+- **Going back:** An older version quotes every sponsor the package's plain price, without its months and discounts.
+
 ## 0.42.0
 
 - **A sponsor can renew before their place is offered.** Give a package or an order a number of days to renew first, up to 14. The days after their ad are then kept for them, and nobody else can ask for those days until their time to answer is over. It is off until you set it.

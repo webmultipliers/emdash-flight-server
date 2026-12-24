@@ -11,7 +11,7 @@ import { addDays, span } from "./time.ts";
 /** How many placements a site needs before one of them can be called usual. */
 const ENOUGH = 3;
 
-const period = (today: string) => span(addDays(today, 1 - LATELY), today);
+export const period = (today: string) => span(addDays(today, 1 - LATELY), today);
 
 /** One number of a placement and of the usual one. Shares are in percent, and null where nothing was served. */
 export interface Beside {
@@ -60,7 +60,7 @@ export function compared(placement: Placement, placements: Placement[], did: Map
 }
 
 /** To two digits, because the exact number would say more than anyone knows. */
-const about = (many: number): string => {
+export const about = (many: number): string => {
 	const step = 10 ** Math.max(0, Math.floor(Math.log10(many)) - 1);
 	return (Math.round(many / step) * step).toLocaleString("en-US");
 };

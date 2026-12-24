@@ -20,6 +20,7 @@ import { leftOut, NOTE, sum } from "./report.ts";
 import { packageProblems } from "./requests.ts";
 import { sells, where } from "./screens/shared.ts";
 import type { Site } from "./sites.ts";
+import { askingPrice } from "./pricing.ts";
 import { adsOf, esc, page, price } from "./sponsor.ts";
 import { JOBS, type Person, reaches } from "./staff.ts";
 import {
@@ -454,7 +455,7 @@ function selling({ all, server, person }: Now): string {
 							: `<ul>${its
 									.map((one) => {
 										const problems = packageProblems(one, all.placements, all.newsletters);
-										return `<li><strong>${to("packages", one.name, one.id)}</strong>, ${esc(price(one))}. ${!one.enabled ? "It is off." : problems.length > 0 ? `<b>Sponsors can’t see it:</b> ${esc(problems.join(" "))}` : one.history ? "The kit says what its placements did lately." : "The kit doesn’t say what its placements did. You can turn that on in the package."}</li>`;
+										return `<li><strong>${to("packages", one.name, one.id)}</strong>, ${esc(price(askingPrice(one)))}. ${!one.enabled ? "It is off." : problems.length > 0 ? `<b>Sponsors can’t see it:</b> ${esc(problems.join(" "))}` : one.history ? "The kit says what its placements did lately." : "The kit doesn’t say what its placements did. You can turn that on in the package."}</li>`;
 									})
 									.join("")}</ul>`
 					}

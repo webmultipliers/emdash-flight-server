@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.34.0
+
+- **A calendar shows what you can still sell.** The Availability screen now opens on a month or a quarter, from today on. Each placement says in words what is free and when, with its days and its bookings under that. Newsletter issues, posts and episodes are on the same calendar.
+- **Press a day** to see who has it, who holds it and who it ends for. Press it at the top to see that for all placements at once.
+- Under the calendar is what ends before the month or quarter is over, and what is on hold. Choose March, and you see what is free in March and what ends before then.
+- What the screen said before is in the calendar now, so the tables with this month and the next are gone.
+- The screen stays fast with thousands of bookings still to come.
+- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
+
 ## 0.33.0
 
 - **See whether each sponsor got what they bought.** An order's and a flight's screen now compare the share of the views that was sold with the share that was served, day by day, and say why they differ: a pause, a goal that was reached, more than 100% sold, a competitor on the page, a website nobody visited. The new tab **Sold and served** on the Reports screen has every booking at once.

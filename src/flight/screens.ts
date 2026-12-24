@@ -108,13 +108,14 @@ export interface Details {
 }
 
 export function screen({ view, id, given = {} }: Place, all: Records, details: Details, server: string, now: number): Block[] {
+	// It says nothing of what each flight does, which takes long to tell of thousands.
+	if (view === "availability") return availability(all, given, now);
 	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
 	if (view === "overview") {
 		const [heading, ...rest] = overview(all, stood, today, now, server, details.guide ?? { asked: 0, filled: 0 }, given, details.lately, details.emails);
 		return [heading, ...(details.news?.length ? update(details.news) : updated(details.ran ?? [], now)), ...rest];
 	}
-	if (view === "availability") return availability(all, now);
 	if (view === "deals") return dealing(all, today);
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "backup") return backups(all, server, details.imports);

@@ -309,6 +309,17 @@ export function rivals(flight: number, all: Records, today: string): Rival[] {
 	}));
 }
 
+const promised = new WeakMap<Records, Set<number>>();
+/** The flights of drafts. */
+function draftsIn(all: Records): Set<number> {
+	const before = promised.get(all);
+	if (before) return before;
+	const orders = new Set(all.orders.filter((one) => one.status === "draft").map((one) => one.id));
+	const found = new Set(all.flights.filter((one) => orders.has(one.order_id)).map((one) => one.id));
+	promised.set(all, found);
+	return found;
+}
+
 /** What a placement has sold on some days, in percent, on the page where most of it is. */
 export interface Shares extends Span {
 	sold: number;
@@ -326,7 +337,7 @@ export function shares(placement: number, all: Records, today: string, span: Spa
 		held(all, today).filter((one) => one.placement === placement),
 		span,
 	);
-	const drafts = new Set(all.flights.filter((one) => all.orders.some((order) => order.id === one.order_id && order.status === "draft")).map((one) => one.id));
+	const drafts = draftsIn(all);
 	const everywhere: Spot = { sponsor: 0, placement, tier: "paid", voice: 0, pages: [], except: [], devices: [] };
 	const on = (day: string): Omit<Shares, keyof Span> => {
 		const there = near.filter((one) => one.starts <= day && day <= one.ends);

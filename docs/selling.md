@@ -16,6 +16,18 @@ Turning the page on also opens a media kit at the server's own address. It has y
 
 With several sites, `/?site=<site>` is the address of each. While you are signed in, `/media-kit` shows what visitors see, and sites that aren't open yet.
 
+## What is free
+
+**Inventory**, **Availability** is a calendar of what you can still sell. It opens on this month. The arrows go to the next ones, and **Quarter** shows three months at once.
+
+- **Each placement says what is free**, such as "Free: all of it Mar 1 to Mar 9; 30% Mar 10 to Mar 31". Its days are under that: the colored part is sold, the striped part is on hold, and the number is what is left. In a quarter it is the fullest day of each week.
+- **A bar is a booking** over its days. Press it to open the order.
+- **Press a day** to see who has it, who holds it and whose last day it is. Press it in the row at the top to see that for everything at once.
+- **Newsletters** show each issue with the spots it has left. Sponsored posts and podcast episodes have a row too.
+- **Under the calendar** is what ends between today and the last day shown, and what is on hold, with the day each hold ends. The sponsors whose booking ends are the ones to ask about renewing.
+
+When ads are for some pages only, a placement's number is for the page where the most is sold, so other pages can have more left. Sponsors without a share of their own share the rest, so they don't take any of the number. House ads aren't on the calendar: they fill what is free. It only looks at bookings and never guesses how many views there will be.
+
 ## What happens to a request
 
 1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, up to 2 MB, for an image ad or a banner. They can't ask for days when the package's share of voice is already sold.

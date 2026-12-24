@@ -354,6 +354,10 @@ export function listing(all: Records): Listing | undefined {
 	};
 }
 
+/** The placements that can be sold: those that are on, on a site that is. */
+export const opened = (all: Records): Placement[] =>
+	all.placements.filter((one) => one.enabled && all.sites.some((site) => site.id === one.site_id && site.enabled));
+
 /** What a flight was sold, in a word or two. */
 export const sells = (one: Flight): string => (one.tier === "house" ? "House" : voiceOf(one) > 0 ? `${voiceOf(one)}%` : "Splits the rest");
 

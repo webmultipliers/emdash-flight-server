@@ -65,6 +65,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/scope.ts`         | Which records belong to a site, in SQL, for people who work on some sites only. Pure             |
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/availability.ts`  | Which days are sold and which bookings clash, by putting them through `engine.ts`. Pure          |
+| `src/flight/calendar.ts`      | The calendar on the Availability screen: its months and quarters, its rows and what a day holds. Pure |
 | `src/flight/newsletters.ts`   | Which issues of a newsletter have a spot left, which ones a booking gets, and planning them     |
 | `src/flight/clicks.ts`        | Tracked links: where one goes, which clicks look like a person's, and adding them up            |
 | `src/flight/block.ts`         | The ad of one mention as HTML and as words, to paste into a newsletter. Pure                    |
@@ -114,6 +115,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/admin/index.tsx`         | Flight's pages in the admin, in React: gets a screen's blocks from the server, sends what is pressed, and remembers how a list was left |
 | `src/admin/Blocks.tsx`        | Draws those blocks. What isn't drawn here is drawn by EmDash's own Block Kit                    |
 | `src/admin/Table.tsx`         | The table of every list, made of Kumo's parts. `table.ts` holds its rules, pure                 |
+| `src/admin/Calendar.tsx`      | Draws that calendar, for `Blocks.tsx`                                                            |
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
 | `scripts/proof.mjs`           | Counts 1,000 showings, pauses an order during traffic and times decisions, against a dev server (`pnpm proof`) |
 | `scripts/preview-output.mjs`  | Puts a branch's build where Cloudflare's preview finds it. Never on main                       |
@@ -216,6 +218,7 @@ By subject. Read the ones for what you change.
 - Flight's screens are React pages (`adminEntry` in `astro.config.mjs`), made of Kumo, the parts EmDash's admin is made of. The server still answers with Block Kit blocks and decides everything: what is shown, sorted and allowed. Kumo's version in `package.json` has to be the one EmDash's admin asks for, or the browser loads two: `tests/look.test.ts` checks it. A state with a new word needs its color in `toneOf()` (`src/admin/table.ts`). Check a screen on a phone's width and in the dark too.
 - Every list is `table()` (`screens/shared.ts`), so all of them work the same way. Its first column is `opens()`, the record's name as its button, which stays in sight as the rest scrolls sideways. A column says one fact. About six show, and the others are `extra()`: whoever wants one ticks it under Columns, which their browser remembers by the list's name and the column's key. A row's `by` holds what a column is sorted by where its words won't do, such as dates and money.
 - A list that can be long is searched, sorted and paged by the database, in `LISTS` (`load.ts`): a sort there needs a column that can be read without reading everything, which `tests/scale.test.ts` times. The views of the flights list are what `standing()` says (`viewsOf()` in `store.ts`), never a rule of their own.
+- The calendar works out nothing: its numbers are `shares()` and `filled()`. What it shows is said in words first, because on a phone the days scroll sideways. It starts today, and what is over is in the reports.
 - The title of a part of a screen is `heading()`, numbers are `stats()`, and days are written with `when()` or `brief()`. A list on the Overview is cut at `MOST`, and a screen with several long lists has tabs.
 - A form that can't be saved stays filled in: `same()` (`plugin.ts`) says where, and a smaller form on a record's screen reads what was typed with `typed()` (`screens/shared.ts`), because the record's own form can have a field of the same name.
 - Nothing reads all records. `load()` takes what is wanted (`Want`, `wantOf()` in `load.ts`), and a screen that needs more asks for it there, or it silently misses records. `tests/scale.test.ts` compares screens with ones that read everything, and opens them with 10,000 of each. A list of records is drawn from `onPage()`, never from everything that was read: the others are only there because something names them.

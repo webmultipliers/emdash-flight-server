@@ -1,5 +1,6 @@
 /** What the admin's table works out: which columns show, in what order rows are, and the color of a state. Pure. */
 
+import type { Shown } from "../flight/calendar.ts";
 import type { Column, Listing, Sorted } from "../flight/screens/shared.ts";
 
 export type Row = Record<string, unknown> & { by?: Sorted };
@@ -85,4 +86,11 @@ export function toneOf(state: string): Tone {
 export function partOf(words: string): number | null {
 	const said = /^([\d.]+)%/.exec(words);
 	return said ? Math.min(100, Number(said[1])) : null;
+}
+
+/** Where the calendar goes when something about it changes. */
+export function dayPlace(shown: Shown, change: Partial<Record<"by" | "from" | "day" | "lane", string> & Pick<Shown, "site" | "page">>) {
+	const { by, from, site, page, day, lane } = { ...shown, from: shown.starts, ...change };
+	const given = { by, from, site: site > 0 ? String(site) : "", page: page > 1 ? String(page) : "", day, lane: day ? lane : "" };
+	return { view: "availability", given: Object.fromEntries(Object.entries(given).filter(([, value]) => value !== "")) };
 }

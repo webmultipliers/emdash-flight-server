@@ -199,7 +199,9 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			return { place: { view: "sponsors", id: sponsor }, done: "They have it now. Their private page says so." };
 		}
 		if (verb === "split") {
-			await splitOrder(db, Number(which), typedText(interaction.values), actor, now, drawnAt(interaction.block_id));
+			// Numbers come as numbers.
+			const [first, many, percent] = ["first", "many", "percent"].map((name) => String(interaction.values[name] ?? ""));
+			await splitOrder(db, Number(which), { first, many, percent }, actor, now, drawnAt(interaction.block_id));
 			return { place: { view: "orders", id: Number(which) }, done: "Split. Look at the parts under Payments." };
 		}
 		if (verb === "credit-use") {

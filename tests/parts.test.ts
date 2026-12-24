@@ -8,6 +8,7 @@ import { giveCredit, useCredit } from "../src/flight/credits.ts";
 import { correspond } from "../src/flight/letters.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { missing, owing, readParts, schedule, splitPrice } from "../src/flight/orders.ts";
+import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
 import { rememberServer } from "../src/flight/letters.ts";
 import { history, type Order, type Values } from "../src/flight/store.ts";
@@ -158,4 +159,11 @@ test("each part has its own emails", async () => {
 			.map((one) => one.key),
 		[`pay:${id}:2027-02-15`],
 	);
+});
+
+test("the order's form shows the parts as they are typed", async () => {
+	const { db, id } = await parted();
+	const drawn = JSON.stringify(screen({ view: "orders", id }, await everything(db), { changes: [], days: [], images: [], payments: [] }, SERVER, NOW));
+	assert.ok(drawn.includes(JSON.stringify(PARTS.replaceAll(" 500", " 500.00"))));
+	assert.match(drawn, /Payments: unpaid, \$1,250\.50 to come, the next \$250\.50 due Jan 15/);
 });

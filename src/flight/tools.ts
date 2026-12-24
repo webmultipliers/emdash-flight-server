@@ -690,15 +690,13 @@ export const TOOLS: Record<string, Tool> = {
 						},
 						...{ came_in: fromUnits(one.came, one.currency), given_back: fromUnits(-one.back, one.currency), credit_used: fromUnits(one.credit, one.currency) },
 					})),
-					corrections: byMonth.corrections
-						.slice(0, 100)
-						.map((one) => ({
-							order_id: one.order_id,
-							counted_in: one.month,
-							about: one.of,
-							amount: `${fromUnits(one.amount, one.currency)} ${one.currency}`,
-							why: one.why,
-						})),
+					corrections: byMonth.corrections.slice(0, 100).map((one) => ({
+						order_id: one.order_id,
+						counted_in: one.month,
+						about: one.of,
+						amount: `${fromUnits(one.amount, one.currency)} ${one.currency}`,
+						why: one.why,
+					})),
 				},
 				money_note:
 					"part is what falls in these days when each price is spread evenly over its order's days, so months add up. amount is the same orders in full. For trades and what was given free, both are the value the operator stated, never money, and received is what they got for a trade. Never add cash, trades and what was given free together, or one currency to another. Money is for the operator only. Never put it in anything a sponsor is sent.",

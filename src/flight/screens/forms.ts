@@ -10,7 +10,7 @@ import { LATEST_STEP, REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
 import { filled, takers } from "../newsletters.ts";
 import { MOST_EARLY, MOST_LESS } from "../pricing.ts";
-import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, STATUSES, TIER_NAMES } from "../orders.ts";
+import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, partsOf, STATUSES, TIER_NAMES, writeParts } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
 import { type Code, type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Prospect, type Records, type Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
@@ -234,10 +234,14 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				input("currency", "Currency", { or: "USD" }),
 				select("payment", "Payment: it never stops a flight. A due date makes it overdue by itself", options(PAYMENTS)),
 				date("due", "Payment due"),
-				input("parts", "Paid in parts: the day and the amount of each on a line of its own. They add up to the price, and the last day becomes the one above", {
+				{
+					type: "text_input",
+					action_id: "parts",
+					label: "Paid in parts: the day and the amount of each on a line of its own. They add up to the price, and the last day becomes the one above",
 					placeholder: "2027-01-15 250.00",
 					multiline: true,
-				}),
+					initial_value: given.parts ?? (record ? writeParts(partsOf(record as Order), (record as Order).currency) : ""),
+				},
 				input("pay_url", "Payment link, such as one from PayPal. The sponsor sees it on their private page until it is paid, in place of paying with Stripe", {
 					placeholder: "https://",
 				}),

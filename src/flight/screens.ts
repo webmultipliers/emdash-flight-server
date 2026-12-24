@@ -18,6 +18,7 @@ import type { Payment } from "./billing.ts";
 import type { ClickDay, Clicked } from "./clicks.ts";
 import type { Connection } from "./connections.ts";
 import type { Credit } from "./credits.ts";
+import type { Bookish } from "./books.ts";
 import type { Earned } from "./earned.ts";
 import type { Sharing } from "./shares.ts";
 import type { Code } from "./html.ts";
@@ -80,6 +81,8 @@ export interface Details {
 	earned?: Earned;
 	/** The same, for administrators: who gets a part of it. */
 	sharing?: Sharing;
+	/** For administrators: the files for their accounting program. */
+	books?: Bookish;
 	/** On the Reports screen, an order's and a flight's: whether each booking got what it was sold. */
 	audit?: { all: Audited[]; more: boolean };
 	/** On the screen that tests a request. Null when there is no placement to test. */
@@ -160,7 +163,15 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (view === "requests") return requests(id, all, details, given, server, now);
 	if (view === "reports")
 		return details.report
-			? reports(all, details.report, details.audit, server, details.earned, details.written, details.sharing && { ...details.sharing, given })
+			? reports(
+					all,
+					details.report,
+					details.audit,
+					server,
+					details.earned,
+					details.written,
+					details.sharing && { ...details.sharing, given, books: details.books },
+				)
 			: [];
 	if (id === "new") {
 		return [

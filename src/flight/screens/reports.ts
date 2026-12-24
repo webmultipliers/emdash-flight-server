@@ -7,11 +7,13 @@ import { inView, leftOut, money as worth, NOTE, percent, type Report, type Row, 
 import { type Earned, MONTHS } from "../earned.ts";
 import { invoiceTable, type Listing } from "./invoices.ts";
 import { priceIn } from "../orders.ts";
+import type { Bookish } from "../books.ts";
 import type { Sharing } from "../shares.ts";
 import type { Records } from "../store.ts";
 import type { Audited } from "../audit.ts";
 import { brief, inMonth } from "../time.ts";
 import { audits } from "./audit.ts";
+import { accounting } from "./books.ts";
 import { splitting } from "./shares.ts";
 import { chart, counts, heading, open, opens, RATED, stats, table } from "./shared.ts";
 
@@ -97,7 +99,7 @@ export function reports(
 	server: string,
 	month?: Earned,
 	papers?: Listing,
-	shared?: Sharing & { given: Record<string, string> },
+	shared?: Sharing & { given: Record<string, string>; books?: Bookish },
 ): Block[] {
 	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
@@ -259,7 +261,10 @@ export function reports(
 						},
 					],
 				},
-				{ label: "Earned by month", blocks: month ? byMonth(month, all) : [] },
+				{
+					label: "Earned by month",
+					blocks: month ? [...byMonth(month, all), ...(shared?.books && sponsor === 0 ? accounting(shared.books, month, server, shared.given) : [])] : [],
+				},
 				{ label: "Invoices", blocks: papers ? invoiceTable(papers) : [] },
 				...(month && shared ? [{ label: "Shares", blocks: splitting(month, shared, all, shared.given) }] : []),
 			],

@@ -15,6 +15,7 @@ import { env } from "cloudflare:workers";
 import { UserRepository } from "emdash";
 
 import { ADMINISTRATOR } from "./flight/alerts.ts";
+import { booksFile } from "./flight/books.ts";
 import { backup, isEmpty, MOST_FILE, restore } from "./flight/backup.ts";
 import { frameAddress, hasCode, MOST_ZIP, SANDBOX, upload } from "./flight/html.ts";
 import { MOST_IMPORT, readImport } from "./flight/import.ts";
@@ -299,6 +300,19 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 		const db = (env as unknown as FlightEnv).FLIGHT_DB;
 		const person = await whoIs(db, user);
 		return person ? sponsorFile(url, db, person) : new Response(null, { status: 403 });
+	}
+
+	if (path === `${ADMIN}/flight-books.csv`) {
+		if (user.role < ADMINISTRATOR) return new Response(null, { status: 403 });
+		const file = await booksFile((env as unknown as FlightEnv).FLIGHT_DB, url.searchParams, Math.floor(Date.now() / 1000));
+		if (typeof file === "string") return new Response(file, { status: 404 });
+		return new Response(file.text, {
+			headers: {
+				"Content-Type": "text/csv; charset=utf-8",
+				"Content-Disposition": `attachment; filename="${file.name}"`,
+				"Cache-Control": "no-store",
+			},
+		});
 	}
 
 	try {

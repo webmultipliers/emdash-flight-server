@@ -11,6 +11,7 @@ import { asksOf } from "./places.ts";
 import { clash, named, when } from "./screens/shared.ts";
 import { check } from "./check.ts";
 import { creditsOf, endCredit, giveCredit, returnCredit, useCredit } from "./credits.ts";
+import { bookish, saveBooks } from "./books.ts";
 import { closeMonths, earned, openMonth } from "./earned.ts";
 import { forgetPayee, setShare, sharing } from "./shares.ts";
 import { invoicesIn, invoicesOf, setInvoice, writeInvoice, writeNote } from "./invoices.ts";
@@ -213,6 +214,10 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 					? await writeInvoice(db, order, interaction.values, actor, now)
 					: await writeNote(db, order, Number(action.split(":")[3]), interaction.values, actor, now);
 			return { place: { view: "orders", id: order }, done: `${code} is written. Send its link, or print it.` };
+		}
+		if (verb === "books") {
+			await saveBooks(db, interaction.values);
+			return { place: { view: "reports" }, done: "Saved. The files are under Earned by month." };
 		}
 		if (verb === "share") {
 			// What was due before is written down first, so that a new share never reaches it.
@@ -541,7 +546,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "staff") return { view: "staff" };
-		if (verb === "share") return { view: "reports", given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "share" || verb === "books") return { view: "reports", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "connect" || verb === "stripe") return { view: "connections" };
 		if (verb === "import") return { view: "backup" };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
@@ -679,6 +684,7 @@ export function createPlugin() {
 					const byMonth = view === "reports" ? await earned(db, asking, now, sites) : undefined;
 					// What others are paid is between them and the administrators.
 					const shared = view === "reports" && !person.job ? await sharing(db, openMonth(now), now) : undefined;
+					const kept = shared ? await bookish(db, now) : undefined;
 					const audits =
 						view === "reports"
 							? await audit(db, asking, now, sites)
@@ -750,6 +756,7 @@ export function createPlugin() {
 							report: shown,
 							earned: byMonth,
 							sharing: shared,
+							books: kept,
 							audit: audits,
 							tested,
 							preview: token,

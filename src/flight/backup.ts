@@ -34,6 +34,7 @@ export const KEPT: Record<string, string[]> = {
 	payees: ["id"],
 	shares: ["id"],
 	dues: ["id"],
+	books: ["id"],
 	checkouts: ["ref"],
 	ad_answers: ["id"],
 	letters: ["id"],

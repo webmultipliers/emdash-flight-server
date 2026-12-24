@@ -721,6 +721,8 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sponsor_requests ADD COLUMN package_id INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE orders ADD COLUMN package_id INTEGER NOT NULL DEFAULT 0",
 	],
+	// What the operator's accounting program calls its accounts (books.ts), as JSON. There is one row at most.
+	["CREATE TABLE books (id INTEGER PRIMARY KEY, names TEXT NOT NULL)"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

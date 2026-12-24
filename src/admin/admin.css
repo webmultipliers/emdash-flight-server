@@ -599,6 +599,29 @@
 	background: var(--color-kumo-line);
 	color: inherit;
 }
+.flight-booked {
+	touch-action: pan-x pan-y;
+	cursor: grab;
+}
+.flight-booked[data-moving] {
+	z-index: 5;
+	box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+	cursor: grabbing;
+	opacity: 0.92;
+}
+.flight-mover .flight-tools {
+	align-items: end;
+	margin-block-start: 0.5rem;
+}
+.flight-asks {
+	max-width: 70ch;
+	margin-block-start: 0.5rem;
+	padding: 0.5rem 0.75rem;
+	border-inline-start: 3px solid var(--held);
+	border-radius: 0.25rem;
+	background: color-mix(in oklab, var(--held) 18%, var(--color-kumo-base));
+	font-size: 0.875rem;
+}
 p.flight-more {
 	color: var(--text-color-kumo-subtle);
 	font-size: 0.8125rem;

@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.37.0
+
+- **Move a booking by dragging its bar** on the calendar under **Inventory**, **Availability**. It moves by whole days and keeps its length. Or press the bar, which also works on a phone and with a keyboard, and choose its first and last day.
+- **A hold moves where you drop it.** A booking whose order is authorized, paused or over was promised to its sponsor, so the calendar first says what they will see change, and moves it once you press the button.
+- **The order's days go along** where its flight leaves them, because a flight only shows on its order's days. An order with several flights isn't changed this way: the calendar says to change its days on the order first.
+- A move is never saved over a change someone else made after you opened the calendar, and each move is in the change log with your name. People with the job **Sales** can move bookings on their sites.
+- If the new days are in another booking's way, the message that it moved says so, in the words of the flight's own screen.
+- Nothing to do after updating. Claude's tools are as they were, so Agent access stays on.
+
 ## 0.36.0
 
 - **See whether a placement is better than your usual one.** A placement's screen shows its last 30 days beside the website's median placement: how often it was asked for an ad, how many it served, and the part that was seen and clicked. It takes three placements that have each been in use for 30 days.

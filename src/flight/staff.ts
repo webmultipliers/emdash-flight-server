@@ -38,7 +38,7 @@ const TAKES: Record<string, Job> = {
 	...{ go: "read", report: "read", test: "read" },
 	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", pause: "sell", resume: "sell", "link-new": "sell", "link-off": "sell" },
 	...{ answer: "sell", letter: "sell", "letter-skip": "sell", ads: "sell", preview: "sell", "preview-off": "sell", change: "sell", "change-use": "sell" },
-	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell" },
+	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell", move: "sell" },
 	...{ plan: "manage", pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
 };
 /** The least that a change to each kind of record takes. A site is an administrator's. */
@@ -105,6 +105,8 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "creatives", id: id(value) };
 		case "pick-use":
 			return { verb, table: "placements", id: id(about.id) };
+		case "move":
+			return { verb, table: "flights", id: id(about.id) };
 		case "pick-drop":
 			return { verb, table: "placements", id: id(value) };
 		default:

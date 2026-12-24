@@ -10,7 +10,7 @@ import type { ActionElement } from "@emdash-cms/blocks/server";
 import { FOREVER, type Held, held, type Shares, shares, type Span, within } from "./availability.ts";
 import { voiceOf } from "./engine.ts";
 import { filled, takers } from "./newsletters.ts";
-import { lapsed } from "./orders.ts";
+import { lapsed, shared } from "./orders.ts";
 import { named, open, opened, when } from "./screens/shared.ts";
 import type { Issue, Mention, Order, Records } from "./store.ts";
 import { addDays, brief, dayIn, isDay, weekday, written } from "./time.ts";
@@ -80,6 +80,17 @@ export interface Bar {
 	last: string;
 	/** The day among those shown on which its hold runs out, from 1 on, or 0. */
 	until: number;
+	/** What moving it takes: its flight and its days as they are stored, without a last day where it has none. */
+	move: Move;
+}
+
+/** A flight as its bar is moved. */
+export interface Move {
+	flight: number;
+	starts: string;
+	ends: string;
+	/** Its order's status where that isn't a draft: its sponsor was promised these days, so a move asks first (`asksOf()`). */
+	promised?: string;
 }
 
 export interface Lane {
@@ -114,6 +125,8 @@ export interface CalendarBlock {
 	today: number;
 	/** The months over the days, where there are several. */
 	months: { name: string; from: number; to: number }[];
+	/** The newest change there was when this was drawn: a move after another change to its booking is refused. */
+	seen: number;
 	cells: Cell[];
 	lanes: Lane[];
 	total: number;
@@ -255,6 +268,21 @@ export function lined<T extends Span>(some: T[]): (T & { line: number })[] {
 	});
 }
 
+/** What to say before a booking that isn't a draft is moved. Empty for a draft: nobody was promised its days. */
+type Days = { starts: string; ends: string };
+
+/**
+ * The days an order needs for its flight to show on all of its new ones, or nothing where it has them already.
+ * An order that ran on the flight's own days keeps doing so; another one only grows.
+ */
+export function orderDays(order: Days, flight: Days, to: Days): Days | undefined {
+	const was = shared(flight, order);
+	if (was.starts === order.starts && was.ends === order.ends) return to.starts === order.starts && to.ends === order.ends ? undefined : to;
+	const starts = to.starts < order.starts ? to.starts : order.starts;
+	const ends = order.ends === "" || to.ends === "" ? "" : to.ends > order.ends ? to.ends : order.ends;
+	return starts === order.starts && ends === order.ends ? undefined : { starts, ends };
+}
+
 export function calendar(all: Records, booked: Booked[], given: Record<string, string>, now: number): CalendarBlock {
 	const name = named(all);
 	const at = dayAt(all, now);
@@ -323,6 +351,12 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 							...(one.starts > whole.starts && { began: true as const }),
 							...(one.ends < whole.ends && { goes: true as const }),
 							last: whole.ends === FOREVER ? "" : brief(whole.ends, false),
+							move: {
+								flight: one.flight,
+								starts: whole.starts,
+								ends: whole.ends === FOREVER ? "" : whole.ends,
+								...(one.order.status !== "draft" && { promised: one.order.status }),
+							},
 							until: one.order.status === "draft" && one.until >= shown.starts && one.until <= shown.ends ? many({ starts: shown.starts, ends: one.until }) : 0,
 							says: `${name.sponsor(one.order.sponsor_id)}, ${sayPart(one).toLowerCase()}, ${when(whole.starts, whole.ends === FOREVER ? "" : whole.ends)}${sayHold(one.order) && `. ${sayHold(one.order)}`}`,
 							...(one.order.status === "draft" && { held: true as const }),
@@ -498,6 +532,7 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 		sites: several ? all.sites.map(({ id, name }) => ({ id, name })) : [],
 		days: many(shown),
 		today: today >= starts && today <= ends ? many({ starts, ends: today }) : 0,
+		seen: all.version,
 		months:
 			by === "month"
 				? []

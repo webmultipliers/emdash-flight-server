@@ -5,7 +5,11 @@ The product is "EmDash Flight Server" and its slug is `emdash-flight-server`. "F
 ## Commands
 
 ```bash
+pnpm install
 pnpm dev              # Start the Astro dev server
+pnpm format           # Lay out the code and point out mistakes
+pnpm test
+pnpm typecheck
 npx emdash types      # Regenerate TypeScript types from a running site
 ```
 
@@ -109,115 +113,166 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/admin/Blocks.tsx`        | Draws those blocks. What isn't drawn here is drawn by EmDash's own Block Kit                    |
 | `src/admin/Table.tsx`         | The table of every list, made of Kumo's parts. `table.ts` holds its rules, pure                 |
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
+| `scripts/proof.mjs`           | Counts 1,000 showings, pauses an order during traffic and times decisions, against a dev server (`pnpm proof`) |
+| `scripts/preview-output.mjs`  | Puts a branch's build where Cloudflare's preview finds it. Never on main                       |
 | `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |
 
 A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
 
 A new field needs a migration in `schema.ts`, its check in `CLEAN` (`store.ts`) and its input in `fields()` (`screens/forms.ts`).
 
-Rules that break things:
+## Rules that break things
 
-- Stored data only grows. A migration adds; it never renames or removes a table or column, so the previous version still runs after a rollback. `tests/schema.test.ts` checks it.
-- A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
-- A flight's first ad is its `creative_id` and the others are in `more` (`ads.ts`): ask `adsOf()` or `holds()`, never `creative_id` alone. The traffic is split between flights first, then `adOf()` draws one of the winner's ads, so more ads never get a sponsor more.
-- `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
-- A page's place in the menu is its folder in `PAGES`; EmDash takes one level of folders. EmDash has no setting to list a plugin first, so `scripts/menu.mjs` changes its built code. An update of EmDash can undo that: `tests/menu.test.ts` fails first, and a server still builds, with EmDash's own order. `pnpm dev` always shows that order.
-- Flight's screens are React pages (`adminEntry` in `astro.config.mjs`), made of Kumo, the parts EmDash's admin is made of. The server still answers with Block Kit blocks and decides everything: what is shown, sorted and allowed. Kumo's version in `package.json` has to be the one EmDash's admin asks for, or the browser loads two: `tests/look.test.ts` checks it. A state with a new word needs its color in `toneOf()` (`src/admin/table.ts`). Check a screen on a phone's width and in the dark too.
-- Every list is `table()` (`screens/shared.ts`), so all of them work the same way. Its first column is `opens()`, the record's name as its button, which stays in sight as the rest scrolls sideways. A column says one fact. About six show, and the others are `extra()`: whoever wants one ticks it under Columns, which their browser remembers by the list's name and the column's key. A row's `by` holds what a column is sorted by where its words won't do, such as dates and money.
-- A list that can be long is searched, sorted and paged by the database, in `LISTS` (`load.ts`): a sort there needs a column that can be read without reading everything, which `tests/scale.test.ts` times. The views of the flights list are what `standing()` says (`viewsOf()` in `store.ts`), never a rule of their own.
-- The title of a part of a screen is `heading()`, numbers are `stats()`, and days are written with `when()` or `brief()`. A list on the Overview is cut at `MOST`, and a screen with several long lists has tabs.
-- A form that can't be saved stays filled in: `same()` (`plugin.ts`) says where, and a smaller form on a record's screen reads what was typed with `typed()` (`screens/shared.ts`), because the record's own form can have a field of the same name.
-- A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
-- Nothing reads all records. `load()` takes what is wanted (`Want`, `wantOf()` in `load.ts`), and a screen that needs more asks for it there, or it silently misses records. `tests/scale.test.ts` compares screens with ones that read everything, and opens them with 10,000 of each. A list of records is drawn from `onPage()`, never from everything that was read: the others are only there because something names them.
-- Whoever can sign in reaches the admin's route, and `staff.ts` decides what they get. An action or a screen that isn't named there takes an administrator. A new one that others need goes in `TAKES` (and `read()`, which says whose record it changes), and in the tests in `tests/staff.test.ts`, which try every action against another site.
-- What someone with only some sites reads goes through `load()` with `sites`, and what they save through `actor.sites`. Anything read another way on a screen has to be limited to their sites by itself, as `report()` is.
-- An order, a sponsor and a creative have no site of their own. `within()` (`scope.ts`) says whose they are by where they are used, and `beyond()` which are also used elsewhere, so that a change would reach there. Its steps are named one after the other, not nested: D1 refuses a statement more than 100 deep, and the SQLite of the tests doesn't.
-- Archiving hides a record from lists and forms, and nothing else: reports, results pages and links go on. Only what is over is archived, and nothing under an archived record is saved until it is brought back.
-- Everything about a showing counts on the day it was decided, in its site's time zone, however late it comes.
-- A banner counts once its picture has loaded. A `seen` or `click` within a second of the answer isn't counted (`count.ts`).
-- `standing()` in `store.ts` says in words what `decide.ts` does. Change both; `tests/records.test.ts` holds them together.
-- A save refuses only what can't be stored or would break another record. Anything else is saved and named as a problem.
-- What a page is has two sources (`pages.ts`): its address, matched in the browser against the site's list (`matcher()`), and targeting it sets (`topic:cooking`). Only the keys that fit are sent, never the address. Flights store keys, so a site never renames one.
-- The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
-- An image ad's pictures are uploads in EmDash's media library, stored in a creative by their key and served to websites by Flight's own address, not EmDash's. EmDash's menu shows the library only when there are content types, so the Creatives screens link to it.
-- An HTML ad is someone else's program on this server's address, which is the admin's too. So `serveHtml()` answers with `sandbox` in its content security policy, never `allow-same-origin`. It may load from any HTTPS address, as on other ad servers, so third-party tags work. Its frame has the same sandbox everywhere: websites, sponsors' pages, the admin. Its files are stored so that EmDash's own address gives them out as nothing that opens.
-- A creative names its code (`code`) by what is in it, so code never changes and browsers can keep it. Only `coded()` and `upload()` (`html.ts`) make that name: one from a form or a tool is dropped. `tidyCode()` deletes what no creative names.
-- The page believes a frame's message only from that frame's window, and counts it as served at `ready`. What the ad's page and `flight.js` say to each other is public too (`docs/implementation.md`).
-- A picture that a creative uses can't be deleted. EmDash has no hook for it, so `src/middleware.ts` wraps `handleMediaDelete`, which the admin and the MCP tool both call.
-- Reports show what an ad said on each day. `save()` keeps the old words in `creative_words` with every change, and `report()` reads them.
-- An ad isn't replaced while the keyboard is on its link (`hold()` in `client/flight.js`).
-- A goal counts served impressions. `spentBy()` (`engine.ts`) stops a flight at its goal, and for the day at today's part of it; a message already drawn stays past today's part.
-- A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.
-- A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview`). Sites depend on those names, so they never change.
-- The page's side is public: the `data-flight*` attributes, `window.flight`, the `flight:*` events and the two POST addresses. Websites depend on them, so they only grow. `docs/implementation.md` is their guide: change it with them.
+By subject. Read the ones for what you change.
+
+### The product and its releases
+
 - It is an ad server for any website. Nothing here may assume a CMS, a theme or one customer's site, and no migration adds a record: FreeWP is one site among others, set up in the admin.
-- The MCP tools are named `flight__<name>` at `/_emdash/api/mcp`, and an administrator turns them on under Plugins. EmDash keeps that consent by each tool's name, words, route, input and danger: a change to any of them, even a word of a description, turns every tool off until it is switched off and on again. Say so in the pull request.
-- A tool that can put something live, stop it or delete it is `destructive`, so clients ask first. `book` makes only drafts, so it isn't, and its `booking` name makes it safe to call twice.
-- A new field needs its line in `FIELDS` (`tools.ts`) too. A tool's answer that holds words someone typed carries `UNTRUSTED`.
-- Strangers write requests. One stays out of the sponsors, creatives and orders until the operator books it, always as a draft, and never under an existing sponsor unless the operator chose them (`nameKey()` compares names). A private link's key is made by the server, never taken from a form. The sponsor pages escape everything as it is written (`esc()`), and work without JavaScript.
-- A private page's address is its only key. The page shows one request and its own order (`loadOrder()`), never a problem, tier, share or another sponsor. The results page can be passed on, so it holds no price and no way to change anything, or to reach the order's page.
-- A picture a stranger sent is private until its request is booked. Its key in `MEDIA` starts with `requests/`, which `IMAGE_KEY` never matches, and is told to nobody: no page, tool or email holds it, because EmDash serves any key someone knows. What it is follows from its bytes (`readPicture()`), never from what the sender says. `tidyPictures()` deletes every one no request names, so nothing else has to.
-- What a camera wrote in a sponsor's picture is taken out as it is kept (`bare()`), but for its colors and which way up it is. A new kind of picture needs its own part there.
-- UTM tags are public. They never hold an order's name, which is for the operator's own lists: only its campaign or number.
-- What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
-- A site's page is off until `selling` is on, and so is its media kit (`kit.ts`), which never shows more than that page: `shopOf()` and `telling()` (`sponsor.ts`) are what both are made of.
-- The guide (`handbook.ts`) only reads, through `load()` with the person's sites, and links to the admin for every change. It says what the code does: a change to how ads are chosen, counted or sold changes its words too. A document in `docs/` appears in it by itself, and gets its name in `NAMES` (`src/docs.ts`).
-- A link to one record in the admin is `/_emdash/admin/plugins/flight/<page>?id=<n>`.
-- Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
-- A sponsorship is sold as a share of voice (`voice`, percent) for some days and pages, and gets that part of whatever traffic there is. `explain()` (`engine.ts`) is the one place the traffic is split: change what an ad gets there, never with a rule of its own somewhere else. Volume isn't what is sold; `rates()` (`report.ts`) says what a flat price came to.
-- Who is never beside whom is decided by `apart()` (`engine.ts`), from the owners of what the page shows (`beside`): two sponsors with a category in common, or anyone and an order that has the whole page (`whole`). The placements of a page choose in the order of `inOrder()`, or an ad would lose a part of what it was sold. Categories are read only when a page has more than one ad.
-- A `whole` order is drawn once for a page, in its first placement. What it wins there it has everywhere, so its share of voice is a share of pages.
-- Availability has no rules of its own: it asks `explain()`. It only warns and advises, and never changes what a request is answered. Drafts and paused orders hold their days. The page for sponsors says which days are free, never who has the others.
-- A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.
-- Clicks on tracked links are an estimate, and are never added to what is counted on a website. What looks automatic is shown beside them, never hidden (`judge()` in `clicks.ts`), and what the operator types, such as opens, is named as theirs. There is no picture that tracks opens.
-- A tracked link works for as long as its mention exists, whatever became of the order, because the email is in people's mailboxes. So `/go/` redirects also when the sender is over the limit, and only leaves out the count.
-- `link_visits` holds a scrambled address, for two hours or so at most. It is never in a backup, a report or a tool's answer.
-- `mailHtml()` (`block.ts`) uses a table and inline styles, because mail programs drop the rest. It sets no colors, so that a dark mailbox stays readable.
-- A migration can't fill in a value (`tests/schema.test.ts`). What old records need is filled in by `noteVersion()` (`updates.ts`), and again when a backup is restored.
-- A draft holds its days until `held_until`, and `lapsed()` (`orders.ts`) is the one place that says when it no longer does. It never changes what is served.
-- What connections get is public to the tools that read it: the names of files, columns and message types, and what `webhook-id` means, only grow (`docs/connections.md`). A column with something about a person goes in `PERSONAL` (`feeds.ts`).
-- Messages to other tools are read from the change log and the requests, by how far each connection was told. So a change to a request or an order that writes no line in `changes` is one no tool hears of.
-- Flight never touches money. A sponsor pays on Stripe's page, into the publisher's own account, or wherever an order's link goes. `owing()` (`orders.ts`) says what is owed. Nothing about a payment ever stops a flight: not a refund, a dispute or a late one. It starts one only where the operator chose `prepaid`, in `authorizing()` (`billing.ts`), once the whole amount is there and while the draft still holds its days.
-- Only a restricted Stripe key (`rk_`) is kept, in `pay_accounts`. It is in no screen, log, tool's answer or backup, and `Refused` (`stripe.ts`) never repeats what Stripe says about a key, which holds a part of it. A new thing to ask Stripe needs its permission in `PERMISSIONS`, and every publisher a new key: avoid it.
-- There is no webhook. A payment is found when its sponsor comes back, or by the trigger in Stripe's events, so both can find the same one, in any order and more than once: `payments.external` is unique, and everything `pay.ts` writes has to be safe to do twice.
-- An attempt to pay is in `checkouts` before Stripe is asked, and only a payment that names one is ours: the account can have a shop of its own. A payment of Stripe's can't be removed or typed by hand (`source`).
-- An amount goes to Stripe through `scale()`: it counts some currencies in other units than people do.
-- A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.
-- An import puts nothing live and emails nobody: what ran comes as a draft, and a flight that loses a limit comes turned off with the reason. What doesn't come is always said. Its records are checked by `clean()` (`store.ts`), so a new rule or field in `CLEAN` holds there too, and another program is read by a new file in `imports/` that returns a `Source`.
-- What a sponsor agreed to (`agreed`) is written once, in the words they read. Only removing personal details changes it.
-- Something new that is kept about a person needs its line in `docs/privacy.md` and its place in `forget()` (`store.ts`), and an end.
-- `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.
-- `wanted()` (`letters.ts`) works out every email to a sponsor from the records, and its key keeps it from being written twice. When a site turns emails on, what already happened is skipped. Only results, chosen on an order, go out from a site that hasn't turned them on, and nothing does without an address for replies.
-- A sponsor's change to an ad never goes live by itself, and a missing yes never stops an ad.
-- The page behind the link that stops results stops them only when its button is pressed: mail services open links by themselves.
-- A deal's stage is never stored or set by hand: `deals()` works it out. The weekly email holds only what waits for the operator, and isn't sent when nothing does.
-- The pages sponsors see carry the site's name, logo and color, and never this product's. Both are checked again where they are written (`look()` in `sponsor.ts`), because a backup can bring any value.
-- A sponsor's contacts are lines of text (`contactsOf()`). The change log says that they or the notes changed, never what they say.
-- `watch.ts` emails once when something starts and once when it is put right, never each hour.
-- A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
-- Sign with `keyOf()` and check with `prove()` or `ours()` (`key.ts`), never with a key kept somewhere else: each started Worker holds a copy, and the key can be replaced at any time.
-- A reader's country comes from Cloudflare with each request (`countryIn()` in `router.ts`). It is used to choose an ad, and is never stored, logged or sent back. A flight for some countries doesn't show where the country isn't known.
-- Don't turn on Cloudflare's cache in front of the Worker (`cache` in its settings): it keeps pages that don't forbid it, and the admin's don't all say so. A started Worker keeps a site's script for a minute instead (`serveScript()`).
-- Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
-- Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. One of a flight's later ads costs a fifth. `README.md` (What it costs) promises what that adds up to: change it with them, and say in the pull request what a change adds.
-- A link to choose a spot only proposes one, and the page shows no ads while it is open, so nothing is counted. Approving goes through `save()`, for exactly the spot the administrator saw.
-- `spotAfter()` in `client/flight.js` is the one place that finds a spot in an article. `client/pick.js` gets it from there, so that the box is where the ad will be.
-- A flight's hours are whole hours of the week in its site's time zone (`opens()` in `pages.ts`). Decisions, tests of a request and availability all ask it. Availability takes every week as a whole, so it can warn about a short booking that falls between two others' hours.
-- `docs/start.md` is for people who don't write code. Its pictures and button names follow the screens: change them together.
-- `flight.js` sends `served` with `seen`, or alone when the page or the ad goes, or after 30 seconds.
+- This repository is a template, and at least one live server deploys from it. No account's ID, address or secret goes in it. The databases, bucket and session store have no names in `cloudflare.config.ts`, so that two installations in one account never share data; a deploy keeps what the Worker is already bound to. Never rename those bindings: a deploy would start empty.
 - Copies of this template update from its releases. A pull request that changes what a server does raises `version` in `package.json` and adds a `## x.y.z` section to `CHANGELOG.md`, in words for someone who runs one, with anything to do by hand. Merged, it is released as a tag (`release.yml`). A tag is never moved or deleted: every copy at that version merges from it. In a copy, leave `version` alone.
 - Some servers install releases by themselves, three days after they come out (`install()` in `scripts/update.mjs`). A step that every operator has to do by hand starts its line in `CHANGELOG.md` with `- **By hand:**`, and such a release waits for them. To withdraw a bad release, mark it as a pre-release on GitHub, and release a fix.
 - The Update workflow runs `scripts/update.mjs` without installing anything, so what it imports from `src/` can't import a package.
 - An update can't change a copy's workflows, so `update.yml` only starts the script. A copy's own changes merge line by line: don't move or reformat files without a reason.
 - `tests/fixtures/explain.json` holds cases for the deciding rules. They were first written for FreeWP's WordPress plugin.
-- This repository is a template, and at least one live server deploys from it. No account's ID, address or secret goes in it. The databases, bucket and session store have no names in `cloudflare.config.ts`, so that two installations in one account never share data; a deploy keeps what the Worker is already bound to. Never rename those bindings: a deploy would start empty.
+
+### Setup and deploys
+
 - Until there is an administrator, `src/setup.ts` answers every address but Flight's own, whatever the address is, and limits how often a code can be tried. Don't make it match addresses. It is off in development.
 - A deploy needs `--force`. The databases have no IDs in the config, so after any change in Cloudflare's dashboard `cf deploy` takes them for a conflict and stops. With it, the bindings are still inherited and secrets kept.
 - `SETUP_CODE` isn't declared in `cloudflare.config.ts`: a declared secret has to exist before a deploy, and a server that is set up doesn't need one.
 - `wrangler.jsonc` is there only so that Cloudflare's Deploy button asks for the setup code, and for branch previews of copies made with it. It names no database or storage, or the button would make a second set. Servers deploy from `cloudflare.config.ts` with `cf`. `tests/deploy.test.ts` holds the two together.
 - A branch preview has no database, bucket, trigger or rate limit (`cloudflare.config.ts`): it proves that the branch builds and uploads, and can't open the site. `cf previews deploy` creates no resources, so real previews would need theirs made first and named by ID.
 
-Checks: `pnpm lint` (`pnpm format` lays out the code), `pnpm test` (the rules, tokens, limits, records, screens and the script), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions. `.github/workflows/checks.yml` runs the first three and the build on every pull request.
+### Stored data
+
+- Stored data only grows. A migration adds; it never renames or removes a table or column, so the previous version still runs after a rollback. `tests/schema.test.ts` checks it.
+- A migration can't fill in a value (`tests/schema.test.ts`). What old records need is filled in by `noteVersion()` (`updates.ts`), and again when a backup is restored.
+- A save refuses only what can't be stored or would break another record. Anything else is saved and named as a problem.
+- A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
+- Archiving hides a record from lists and forms, and nothing else: reports, results pages and links go on. Only what is over is archived, and nothing under an archived record is saved until it is brought back.
+- A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.
+- An import puts nothing live and emails nobody: what ran comes as a draft, and a flight that loses a limit comes turned off with the reason. What doesn't come is always said. Its records are checked by `clean()` (`store.ts`), so a new rule or field in `CLEAN` holds there too, and another program is read by a new file in `imports/` that returns a `Source`.
+
+### Choosing an ad
+
+- A decision answers with the winning creative and nothing else. Other candidates, tiers, weights and dates never leave the server.
+- A flight's first ad is its `creative_id` and the others are in `more` (`ads.ts`): ask `adsOf()` or `holds()`, never `creative_id` alone. The traffic is split between flights first, then `adOf()` draws one of the winner's ads, so more ads never get a sponsor more.
+- A sponsorship is sold as a share of voice (`voice`, percent) for some days and pages, and gets that part of whatever traffic there is. `explain()` (`engine.ts`) is the one place the traffic is split: change what an ad gets there, never with a rule of its own somewhere else. Volume isn't what is sold; `rates()` (`report.ts`) says what a flat price came to.
+- Who is never beside whom is decided by `apart()` (`engine.ts`), from the owners of what the page shows (`beside`): two sponsors with a category in common, or anyone and an order that has the whole page (`whole`). The placements of a page choose in the order of `inOrder()`, or an ad would lose a part of what it was sold. Categories are read only when a page has more than one ad.
+- A `whole` order is drawn once for a page, in its first placement. What it wins there it has everywhere, so its share of voice is a share of pages.
+- Availability has no rules of its own: it asks `explain()`. It only warns and advises, and never changes what a request is answered. Drafts and paused orders hold their days. The page for sponsors says which days are free, never who has the others.
+- A goal counts served impressions. `spentBy()` (`engine.ts`) stops a flight at its goal, and for the day at today's part of it; a message already drawn stays past today's part.
+- A flight's hours are whole hours of the week in its site's time zone (`opens()` in `pages.ts`). Decisions, tests of a request and availability all ask it. Availability takes every week as a whole, so it can warn about a short booking that falls between two others' hours.
+- A draft holds its days until `held_until`, and `lapsed()` (`orders.ts`) is the one place that says when it no longer does. It never changes what is served.
+- What a page is has two sources (`pages.ts`): its address, matched in the browser against the site's list (`matcher()`), and targeting it sets (`topic:cooking`). Only the keys that fit are sent, never the address. Flights store keys, so a site never renames one.
+- A reader's country comes from Cloudflare with each request (`countryIn()` in `router.ts`). It is used to choose an ad, and is never stored, logged or sent back. A flight for some countries doesn't show where the country isn't known.
+- `standing()` in `store.ts` says in words what `decide.ts` does. Change both; `tests/records.test.ts` holds them together.
+- A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
+
+### Counting
+
+- Everything about a showing counts on the day it was decided, in its site's time zone, however late it comes.
+- A banner counts once its picture has loaded. A `seen` or `click` within a second of the answer isn't counted (`count.ts`).
+- `flight.js` sends `served` with `seen`, or alone when the page or the ad goes, or after 30 seconds.
+- `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
+- Reports show what an ad said on each day. `save()` keeps the old words in `creative_words` with every change, and `report()` reads them.
+- What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
+- Clicks on tracked links are an estimate, and are never added to what is counted on a website. What looks automatic is shown beside them, never hidden (`judge()` in `clicks.ts`), and what the operator types, such as opens, is named as theirs. There is no picture that tracks opens.
+- A tracked link works for as long as its mention exists, whatever became of the order, because the email is in people's mailboxes. So `/go/` redirects also when the sender is over the limit, and only leaves out the count.
+- `link_visits` holds a scrambled address, for two hours or so at most. It is never in a backup, a report or a tool's answer.
+
+### Costs and speed
+
+- Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. One of a flight's later ads costs a fifth. `docs/costs.md` promises what that adds up to, and `README.md` repeats the sum: change it with them, and say in the pull request what a change adds.
+- Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
+- Don't turn on Cloudflare's cache in front of the Worker (`cache` in its settings): it keeps pages that don't forbid it, and the admin's don't all say so. A started Worker keeps a site's script for a minute instead (`serveScript()`).
+
+### On the website
+
+- The page's side is public: the `data-flight*` attributes, `window.flight`, the `flight:*` events and the two POST addresses. Websites depend on them, so they only grow. `docs/implementation.md` is their guide: change it with them.
+- The script writes a creative's words as text, never as HTML, sets no cookie and stores nothing on the reader's device.
+- An ad isn't replaced while the keyboard is on its link (`hold()` in `client/flight.js`).
+- A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview`). Sites depend on those names, so they never change.
+- A link to choose a spot only proposes one, and the page shows no ads while it is open, so nothing is counted. Approving goes through `save()`, for exactly the spot the administrator saw.
+- `spotAfter()` in `client/flight.js` is the one place that finds a spot in an article. `client/pick.js` gets it from there, so that the box is where the ad will be.
+
+### Pictures and HTML ads
+
+- An image ad's pictures are uploads in EmDash's media library, stored in a creative by their key and served to websites by Flight's own address, not EmDash's. EmDash's menu shows the library only when there are content types, so the Creatives screens link to it.
+- A picture that a creative uses can't be deleted. EmDash has no hook for it, so `src/middleware.ts` wraps `handleMediaDelete`, which the admin and the MCP tool both call.
+- An HTML ad is someone else's program on this server's address, which is the admin's too. So `serveHtml()` answers with `sandbox` in its content security policy, never `allow-same-origin`. It may load from any HTTPS address, as on other ad servers, so third-party tags work. Its frame has the same sandbox everywhere: websites, sponsors' pages, the admin. Its files are stored so that EmDash's own address gives them out as nothing that opens.
+- A creative names its code (`code`) by what is in it, so code never changes and browsers can keep it. Only `coded()` and `upload()` (`html.ts`) make that name: one from a form or a tool is dropped. `tidyCode()` deletes what no creative names.
+- The page believes a frame's message only from that frame's window, and counts it as served at `ready`. What the ad's page and `flight.js` say to each other is public too (`docs/implementation.md`).
+
+### The admin's screens
+
+- A page's place in the menu is its folder in `PAGES`; EmDash takes one level of folders. EmDash has no setting to list a plugin first, so `scripts/menu.mjs` changes its built code. An update of EmDash can undo that: `tests/menu.test.ts` fails first, and a server still builds, with EmDash's own order. `pnpm dev` always shows that order.
+- Flight's screens are React pages (`adminEntry` in `astro.config.mjs`), made of Kumo, the parts EmDash's admin is made of. The server still answers with Block Kit blocks and decides everything: what is shown, sorted and allowed. Kumo's version in `package.json` has to be the one EmDash's admin asks for, or the browser loads two: `tests/look.test.ts` checks it. A state with a new word needs its color in `toneOf()` (`src/admin/table.ts`). Check a screen on a phone's width and in the dark too.
+- Every list is `table()` (`screens/shared.ts`), so all of them work the same way. Its first column is `opens()`, the record's name as its button, which stays in sight as the rest scrolls sideways. A column says one fact. About six show, and the others are `extra()`: whoever wants one ticks it under Columns, which their browser remembers by the list's name and the column's key. A row's `by` holds what a column is sorted by where its words won't do, such as dates and money.
+- A list that can be long is searched, sorted and paged by the database, in `LISTS` (`load.ts`): a sort there needs a column that can be read without reading everything, which `tests/scale.test.ts` times. The views of the flights list are what `standing()` says (`viewsOf()` in `store.ts`), never a rule of their own.
+- The title of a part of a screen is `heading()`, numbers are `stats()`, and days are written with `when()` or `brief()`. A list on the Overview is cut at `MOST`, and a screen with several long lists has tabs.
+- A form that can't be saved stays filled in: `same()` (`plugin.ts`) says where, and a smaller form on a record's screen reads what was typed with `typed()` (`screens/shared.ts`), because the record's own form can have a field of the same name.
+- Nothing reads all records. `load()` takes what is wanted (`Want`, `wantOf()` in `load.ts`), and a screen that needs more asks for it there, or it silently misses records. `tests/scale.test.ts` compares screens with ones that read everything, and opens them with 10,000 of each. A list of records is drawn from `onPage()`, never from everything that was read: the others are only there because something names them.
+- A link to one record in the admin is `/_emdash/admin/plugins/flight/<page>?id=<n>`.
+
+### People and what they see
+
+- Whoever can sign in reaches the admin's route, and `staff.ts` decides what they get. An action or a screen that isn't named there takes an administrator. A new one that others need goes in `TAKES` (and `read()`, which says whose record it changes), and in the tests in `tests/staff.test.ts`, which try every action against another site.
+- What someone with only some sites reads goes through `load()` with `sites`, and what they save through `actor.sites`. Anything read another way on a screen has to be limited to their sites by itself, as `report()` is.
+- An order, a sponsor and a creative have no site of their own. `within()` (`scope.ts`) says whose they are by where they are used, and `beyond()` which are also used elsewhere, so that a change would reach there. Its steps are named one after the other, not nested: D1 refuses a statement more than 100 deep, and the SQLite of the tests doesn't.
+
+### Sponsors, requests and orders
+
+- Strangers write requests. One stays out of the sponsors, creatives and orders until the operator books it, always as a draft, and never under an existing sponsor unless the operator chose them (`nameKey()` compares names). A private link's key is made by the server, never taken from a form. The sponsor pages escape everything as it is written (`esc()`), and work without JavaScript.
+- A private page's address is its only key. The page shows one request and its own order (`loadOrder()`), never a problem, tier, share or another sponsor. The results page can be passed on, so it holds no price and no way to change anything, or to reach the order's page.
+- A picture a stranger sent is private until its request is booked. Its key in `MEDIA` starts with `requests/`, which `IMAGE_KEY` never matches, and is told to nobody: no page, tool or email holds it, because EmDash serves any key someone knows. What it is follows from its bytes (`readPicture()`), never from what the sender says. `tidyPictures()` deletes every one no request names, so nothing else has to.
+- What a camera wrote in a sponsor's picture is taken out as it is kept (`bare()`), but for its colors and which way up it is. A new kind of picture needs its own part there.
+- A site's page is off until `selling` is on, and so is its media kit (`kit.ts`), which never shows more than that page: `shopOf()` and `telling()` (`sponsor.ts`) are what both are made of.
+- A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.
+- UTM tags are public. They never hold an order's name, which is for the operator's own lists: only its campaign or number.
+- A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.
+- `mailHtml()` (`block.ts`) uses a table and inline styles, because mail programs drop the rest. It sets no colors, so that a dark mailbox stays readable.
+- A sponsor's change to an ad never goes live by itself, and a missing yes never stops an ad.
+- A deal's stage is never stored or set by hand: `deals()` works it out. The weekly email holds only what waits for the operator, and isn't sent when nothing does.
+- The pages sponsors see carry the site's name, logo and color, and never this product's. Both are checked again where they are written (`look()` in `sponsor.ts`), because a backup can bring any value.
+- A sponsor's contacts are lines of text (`contactsOf()`). The change log says that they or the notes changed, never what they say.
+- What a sponsor agreed to (`agreed`) is written once, in the words they read. Only removing personal details changes it.
+- Something new that is kept about a person needs its line in `docs/privacy.md` and its place in `forget()` (`store.ts`), and an end.
+
+### Emails
+
+- Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
+- `watch.ts` emails once when something starts and once when it is put right, never each hour.
+- `wanted()` (`letters.ts`) works out every email to a sponsor from the records, and its key keeps it from being written twice. When a site turns emails on, what already happened is skipped. Only results, chosen on an order, go out from a site that hasn't turned them on, and nothing does without an address for replies.
+- `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.
+- The page behind the link that stops results stops them only when its button is pressed: mail services open links by themselves.
+
+### Payments
+
+- Flight never touches money. A sponsor pays on Stripe's page, into the publisher's own account, or wherever an order's link goes. `owing()` (`orders.ts`) says what is owed. Nothing about a payment ever stops a flight: not a refund, a dispute or a late one. It starts one only where the operator chose `prepaid`, in `authorizing()` (`billing.ts`), once the whole amount is there and while the draft still holds its days.
+- Only a restricted Stripe key (`rk_`) is kept, in `pay_accounts`. It is in no screen, log, tool's answer or backup, and `Refused` (`stripe.ts`) never repeats what Stripe says about a key, which holds a part of it. A new thing to ask Stripe needs its permission in `PERMISSIONS`, and every publisher a new key: avoid it.
+- There is no webhook. A payment is found when its sponsor comes back, or by the trigger in Stripe's events, so both can find the same one, in any order and more than once: `payments.external` is unique, and everything `pay.ts` writes has to be safe to do twice.
+- An attempt to pay is in `checkouts` before Stripe is asked, and only a payment that names one is ours: the account can have a shop of its own. A payment of Stripe's can't be removed or typed by hand (`source`).
+- An amount goes to Stripe through `scale()`: it counts some currencies in other units than people do.
+
+### Claude and other tools
+
+- The MCP tools are named `flight__<name>` at `/_emdash/api/mcp`, and an administrator turns them on under Plugins. EmDash keeps that consent by each tool's name, words, route, input and danger: a change to any of them, even a word of a description, turns every tool off until it is switched off and on again. Say so in the pull request.
+- A tool that can put something live, stop it or delete it is `destructive`, so clients ask first. `book` makes only drafts, so it isn't, and its `booking` name makes it safe to call twice.
+- A new field needs its line in `FIELDS` (`tools.ts`) too. A tool's answer that holds words someone typed carries `UNTRUSTED`.
+- What connections get is public to the tools that read it: the names of files, columns and message types, and what `webhook-id` means, only grow (`docs/connections.md`). A column with something about a person goes in `PERSONAL` (`feeds.ts`).
+- Messages to other tools are read from the change log and the requests, by how far each connection was told. So a change to a request or an order that writes no line in `changes` is one no tool hears of.
+- Sign with `keyOf()` and check with `prove()` or `ours()` (`key.ts`), never with a key kept somewhere else: each started Worker holds a copy, and the key can be replaced at any time.
+
+### Documents
+
+- The guide (`handbook.ts`) only reads, through `load()` with the person's sites, and links to the admin for every change. It says what the code does: a change to how ads are chosen, counted or sold changes its words too. A document in `docs/` appears in it by itself, and gets its name in `NAMES` (`src/docs.ts`).
+- Each document in `docs/` is about one job, for whoever runs a server. `README.md` is the way in: it says what this is and links to them. A new one goes in its table too, and `tests/docs.test.ts` checks that and every link.
+- `docs/start.md` is for people who don't write code. Its pictures and button names follow the screens: change them together.
+
+## Checks
+
+`pnpm lint` (`pnpm format` lays out the code), `pnpm test` (the rules, tokens, limits, records, screens and the script), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions. `.github/workflows/checks.yml` runs the first three and the build on every pull request.
 
 ## Skills
 

@@ -149,6 +149,8 @@ async function localized(html: string, { db, person, server, now }: Reader): Pro
 	const own = html.replaceAll("https://sponsors.example.com", server);
 	if (!site) return own;
 	const named = own.replaceAll("example-magazine", site.key);
+	// Most documents have no such example.
+	if (named === html && !html.includes("article-sidebar")) return html;
 	return `<p class="note">The examples have this server’s address and ${esc(site.name)}’s keys in them, so you can copy them as they are.</p>${
 		placement ? named.replaceAll("article-sidebar", placement.key) : named
 	}`;
@@ -490,18 +492,18 @@ async function running({ all, db, person, emails }: Now): Promise<string> {
 	return `<h2 id="emails">Emails</h2><p>${
 		emails
 			? "This server can send emails. It tells administrators about a new request, an ad that stopped, a website that went quiet and an order that ends soon."
-			: 'Emails are off, so only the admin says when something needs you. <a href="/guide/docs/readme#emails">How to turn them on</a>'
+			: 'Emails are off, so only the admin says when something needs you. <a href="/guide/docs/emails">How to turn them on</a>'
 	} ${writes.length > 0 ? `Sponsors of ${esc(list(writes.map((one) => one.name)))} are written to.` : "Sponsors aren’t written to."} ${to("letters", "Emails to sponsors")}</p>
-		<h2 id="people">People</h2><p>${staff === 0 ? "Only administrators work here." : `${count(staff, "person has a job", "people have a job").replace(/^./, (first) => first.toUpperCase())} here besides the administrators.`} You can let others in to read, to sell and book, or to manage placements too, on every website or some. ${to("staff", "People")}</p>
+		<h2 id="people">People</h2><p>${staff === 0 ? "Only administrators work here." : `${count(staff, "person has a job", "people have a job").replace(/^./, (first) => first.toUpperCase())} here besides the administrators.`} You can let others in to read, to sell and book, or to manage placements too, on every website or some. ${to("staff", "People")}, <a href="/guide/docs/admin#letting-others-in">what each job can do</a></p>
 		<h2 id="connections">Other tools</h2><p>${connections === 0 ? "Nothing is connected." : `${count(connections, "connection is", "connections are").replace(/^./, (first) => first.toUpperCase())} set up.`} A CRM can be told about requests and orders, and a spreadsheet can read results. ${to("connections", "Connections")}, <a href="/guide/docs/connections">how they work</a></p>
-		<p>Claude can run this server with you: book, pause, report. ${to("claude", "Connect Claude")}</p>
+		<p>Claude can run this server with you: book, pause, report. ${to("claude", "Connect Claude")}, <a href="/guide/docs/claude">what it can do</a></p>
 		<h2 id="updates">Updates</h2><p>It runs version ${VERSION}. ${newer ? `<strong>Version ${esc(newer)} is available.</strong> <a href="https://github.com/${UPSTREAM}/releases/tag/v${esc(newer)}">What changed</a>.` : "It knows of no newer one."} ${
 			AUTOMATIC
 				? "New versions install by themselves within a few days, unless one needs something from you."
 				: "A new version comes to your GitHub repository as a pull request, and nothing changes until you merge it."
 		} <a href="/guide/docs/updating">How updates work</a></p>
 		<h2 id="backup">Backup</h2><p>Everything can be downloaded as one file, and an empty server made from it. ${to("backup", "Backup")}, <a href="/guide/docs/backup">how to restore one</a></p>
-		<h2 id="cost">What it costs</h2><p>It runs in your own Cloudflare account, and Cloudflare bills you by use. <a href="/guide/docs/readme#what-it-costs">What that comes to</a></p>`;
+		<h2 id="cost">What it costs</h2><p>It runs in your own Cloudflare account, and Cloudflare bills you by use. <a href="/guide/docs/costs">What that comes to</a></p>`;
 }
 
 /** A button to copy each piece of code. Without it, the code can still be selected. */

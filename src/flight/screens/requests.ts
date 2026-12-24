@@ -14,7 +14,7 @@ import { type Agreed, FORGET, HOLD, nameKey } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import { contactsOf, type Records, type SponsorRequest } from "../store.ts";
 import { addDays, dayIn } from "../time.ts";
-import { clashing, go, type Listing, listing, named, open, opens, pageNames, table, today, when } from "./shared.ts";
+import { clashing, EMAILS, go, type Listing, listing, named, open, opens, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
@@ -74,10 +74,9 @@ export function requests(id: Place["id"], all: Records, { changes, emails }: Det
 				: []),
 			{
 				type: "context",
-				text: emails?.on
-					? "New requests are emailed to every administrator."
-					: "New requests aren’t emailed yet, so look here. The README says how to turn emails on.",
+				text: emails?.on ? "New requests are emailed to every administrator." : "New requests aren’t emailed yet, so look here.",
 			},
+			...(emails?.on ? [] : [EMAILS]),
 			requestTable(onPage(all.requests, all.part), all, listing(all)),
 			...(waiting.length > 1
 				? [

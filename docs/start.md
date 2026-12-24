@@ -59,7 +59,7 @@ When the Overview says "Your ad is showing on" your website, everything works. I
 
 ## 5. Sell a first package
 
-1. Open **Packages** and add one: what sponsors get, for how many days, and its price. Sponsors can send a picture with their ad, unless you turn off **Let sponsors send a picture**.
+1. Open **Sales**, **Packages** and add one: what sponsors get, for how many days, and its price. Sponsors can send a picture with their ad, unless you turn off **Let sponsors send a picture**.
 2. Open **Inventory**, **Sites**, then your website. Turn on **Page for sponsors** and save. The page's address is on the same screen. Link to it from your website. The server's own address is now a media kit, where sponsors can try an ad first. To make it look like yours, choose a **Logo** there and a **Color** for the buttons.
 3. A sponsor picks a package, writes the ad and sends it. They need no account.
 
@@ -67,7 +67,13 @@ When the Overview says "Your ad is showing on" your website, everything works. I
 
 4. It waits under **Sales**, **Requests**. Read it, then press **Make it a draft booking**.
 5. To be paid, [connect your Stripe account](payments.md): the sponsor finds a **Pay** button on their private page, and the order says by itself that it is paid. If you use another service, such as PayPal, paste its link into the order's **Payment link** instead. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page. For a sponsor you book by hand, copy the **Results link** from the order's screen and send it to them.
-6. To have sponsors emailed about all this, [set up emails](../README.md#emails), then choose **Emails to sponsors** on your website's screen under **Sites**. You can read each one before it goes.
+6. To have sponsors emailed about all this, [set up emails](emails.md), then choose **Emails to sponsors** on your website's screen under **Sites**. You can read each one before it goes.
+
+## What next
+
+- [The admin](admin.md) says what each screen is for, and how to let others in.
+- [Selling to sponsors](selling.md) follows a request from the form to the first results.
+- [Privacy](privacy.md) has words for your privacy policy.
 
 ## If you get stuck
 
@@ -75,4 +81,4 @@ When the Overview says "Your ad is showing on" your website, everything works. I
 - **A security problem** goes [here, privately](https://github.com/webmultipliers/emdash-flight-server/security/advisories/new).
 - **Only the newest version gets fixes.** Your copy offers you each one: [updating.md](updating.md).
 
-What it costs is in the [README](../README.md#what-it-costs). For slots, targeting and JavaScript, there is a [guide for developers](implementation.md).
+What it costs is in [costs and limits](costs.md). For slots, targeting and JavaScript, there is a [guide for developers](implementation.md).

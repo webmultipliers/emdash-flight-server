@@ -13,7 +13,7 @@ import { smallerScripts } from "./scripts/smaller.mjs";
 import { adminPages } from "./src/flight/screens.ts";
 import { VERSION } from "./src/flight/updates.ts";
 
-// The address emails come from, when Cloudflare sends them (README.md). cloudflare.config.ts reads it too.
+// The address emails come from, when Cloudflare sends them (docs/emails.md). cloudflare.config.ts reads it too.
 const from = process.env.EMAIL_FROM;
 // Who they are from, as whoever gets one sees it. Sponsors get them too.
 const sender = process.env.EMAIL_NAME || "EmDash Flight Server";

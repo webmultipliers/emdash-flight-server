@@ -2,7 +2,7 @@
 
 Flight works in five steps. You configure the first in the admin and implement the second on the website. Flight does the rest.
 
-1. **Configuration.** In the admin: a site, its placements (which kinds of ad and which sizes each takes), and the orders and flights booked in them.
+1. **Configuration.** In [the admin](admin.md): a site, its placements (which kinds of ad and which sizes each takes), and the orders and flights booked in them.
 2. **Implementation.** On the website: one script, and a slot for each placement.
 3. **Request.** The page asks what its slots show. It sends each slot's placement, the banner sizes it has room for, and the page's targeting.
 4. **Reconciliation.** The server matches the request against what is booked and picks one flight for each slot, or none.
@@ -125,7 +125,7 @@ A slot with nothing to show closes, and what is below it moves up. Book a house 
 
 ## HTML ads
 
-An ad can be HTML, CSS and scripts of its own, as Google Ad Manager and Revive take them. Tick **HTML ad** in the placement, then add a creative of that kind and paste its HTML, or save it and upload its files: a .zip with one HTML page (or an `index.html`) and its scripts, styles, pictures, fonts and videos. Files are found by the same relative addresses as in the zip.
+An ad can be HTML, CSS and scripts of its own, as Google Ad Manager and Revive take them. Tick **HTML ad** in the placement, then add a creative of that kind and paste its HTML, or save it and upload its files: a .zip with one HTML page (or an `index.html`) and its scripts, styles, pictures, fonts and videos. Files are found by the same relative addresses as in the zip. The page can have up to 500,000 characters, and the zip up to 10 MB and 200 files, or 20 MB unpacked.
 
 **The link.** An ad opens the creative's link in any of the ways ad tools write it, so it can be changed in the admin without touching the ad:
 

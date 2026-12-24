@@ -9,7 +9,7 @@ import { AUTOMATIC, isNewer, type Ran, REPOSITORY, UPSTREAM, VERSION } from "../
 import { booking } from "./forms.ts";
 import { arrived, type Guide, guide, guiding } from "./guide.ts";
 import { unread } from "./letters.ts";
-import { chart, clash, counts, go, heading, named, NUMBERS, open, opens, stats, type Stood, table, timing } from "./shared.ts";
+import { chart, clash, counts, EMAILS, go, heading, named, NUMBERS, open, opens, stats, type Stood, table, timing } from "./shared.ts";
 import { flightTable } from "./tables.ts";
 
 const ENDS_SOON = 14;
@@ -179,8 +179,9 @@ export function overview(
 			? [
 					{
 						type: "context",
-						text: "Emails are off, so only this screen says when an ad stops, a website goes quiet or an order ends soon. The README says how to turn them on.",
+						text: "Emails are off, so only this screen says when an ad stops, a website goes quiet or an order ends soon.",
 					} as Block,
+					EMAILS,
 				]
 			: []),
 		...(over

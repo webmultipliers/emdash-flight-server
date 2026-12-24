@@ -1,6 +1,6 @@
 # Backing up and moving a server
 
-**Backup**, in the admin's menu, puts the whole server in one file: every site, sponsor, order, ad, payment, request and count, the change log, the private links, the HTML ads with their files, and the pictures, also those sponsors sent with requests that wait. It is a .zip of plain JSON and pictures, so you can read it without this software. Only administrators can download it.
+**Backup**, under **Server** in the admin's menu, puts the whole server in one file: every site, sponsor, order, ad, payment, request and count, the change log, the private links, the HTML ads with their files, and the pictures, also those sponsors sent with requests that wait. It is a .zip of plain JSON and pictures, so you can read it without this software. Only administrators can download it.
 
 Download one now and then, and before anything big, such as an update or a move. Nothing does it for you.
 
@@ -8,7 +8,7 @@ Download one now and then, and before anything big, such as an update or a move.
 
 ## What isn't in it
 
-- **People's accounts**, their sign-ins and their connected apps. Invite them again on the new server, and choose their jobs again under People.
+- **People's accounts**, their sign-ins and their connected apps. [Invite them again](admin.md#letting-others-in) on the new server, and choose their jobs again.
 - **The key to your Stripe account**. Connect it again on the new server, so that sponsors can pay there. What was paid is in the file.
 - **Connections** to other tools, because their keys are secrets. Add them again on the new server.
 - **Settings in Cloudflare**, such as the domain, `EMAIL_FROM` and the setup code.
@@ -20,8 +20,8 @@ Download one now and then, and before anything big, such as an update or a move.
 A backup can only become a server that has nothing in it, so it never writes over anything.
 
 1. Set up a new server, as [the guide](start.md#1-make-your-server) says, with the same version as the backup or a newer one. Make your sign-in, and add nothing.
-2. Open **Backup**, then **Choose a backup**. Pick the file and press **Restore it**. It is all of the records or none: if something goes wrong, try again.
-3. Look at Orders and Reports.
+2. Open **Server**, **Backup**, then **Choose a backup**. Pick the file and press **Restore it**. It is all of the records or none: if something goes wrong, try again.
+3. Look at Orders and Reports. Then add what [isn't in the file](#what-isnt-in-it) again.
 4. If the address is a new one, copy each site's script to your website again. Until then your website still asks the old server. Sponsors' private links have the new address too, so send them again, unless you move your domain to the new server.
 5. Turn the old server off only when the new one counts. While both run, the old one keeps counts the new one won't have.
 

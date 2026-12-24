@@ -1,0 +1,53 @@
+# What it costs, and how much it can take
+
+The software is free. Cloudflare bills your account for what it uses.
+
+## What an ad uses
+
+Measured with version 0.7.0. Later versions added nothing to an ordinary ad.
+
+| One text ad, shown and seen | Uses | Free plan holds | $5 plan includes |
+| --- | --- | --- | --- |
+| Requests: the script, the decision and the count | 3 | 100,000 a day: 33,000 ads | 10 million a month: 3.3 million ads |
+| Database rows written | 4 | 100,000 a day: 25,000 ads | 50 million a month: 12.5 million ads |
+| Database rows read | About 25 with 3 flights in the placement | 5 million a day | 25 billion a month |
+
+So the free plan runs out at about 25,000 ads a day, and the $5 plan's included use at about 3.3 million a month. These are [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) of December 2026, and every Worker in your account shares them. After that:
+
+- **On the free plan**, Cloudflare refuses more until midnight UTC. No ad shows or counts until then, and slots stay closed.
+- **On the $5 plan**, another million requests cost $0.30, so another million ads cost about $0.90.
+
+## Set a spending limit
+
+On the $5 plan, set one, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter an amount such as $5. It counts what comes on top of the subscription. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, and Cloudflare says it isn't an exact maximum.
+
+## What uses more
+
+- A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
+- A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
+- Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
+- With Stripe connected, the server asks it for news once an hour, and every ten minutes while a sponsor is paying. That is a few requests and database rows each time.
+- An HTML ad is one more request, which reads one row, and another for each of its files. A reader's browser keeps the page for a day and the files for a year.
+- A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
+- With several ads on a page, each request also reads one row for each sponsor who has a category.
+- A look at the media kit is one request, and reads as much as the page for sponsors: a row for each day, ad and placement of the last 30 days, and the bookings of the year ahead.
+- A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
+- A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
+- A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.
+
+## How busy a website can be
+
+Measured on December 23, 2026 with `pnpm load`: `pnpm dev` on one computer with a few cores, five flights in the placement, and each reader asking for one ad and seeing it.
+
+| New readers a second | Half got their ad within | 95% within | In a day, that is |
+| --- | --- | --- | --- |
+| 25 | 25 ms | 36 ms | 2.2 million ads |
+| 50 | 108 ms | 161 ms | 4.3 million ads |
+| 100 | 1 second | 1.3 seconds | 8.6 million ads: more than it keeps up with |
+
+Every ad was counted, at each of these. The time to reach Cloudflare comes on top. A server on Cloudflare hasn't been measured this way. There, many copies of the Worker run at once, and the one database is what they wait for.
+
+The limits that are there on purpose:
+
+- One browser can ask for ads 300 times a minute, and everyone on one network together 3,000 times. Counting has the same limits.
+- An ad counts 20,000 times a day in one placement, of each kind, unless you raise that on the site's screen.

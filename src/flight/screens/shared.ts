@@ -23,6 +23,18 @@ export const go = (label: string, place: Place, style: "primary" | "secondary" =
 	value: place,
 	style,
 });
+/** The way to the steps that turn emails on. */
+export const EMAILS: Block = {
+	type: "actions",
+	elements: [
+		{
+			type: "link",
+			label: "How to turn emails on",
+			appearance: "secondary",
+			target: { kind: "external", url: "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/emails.md" },
+		},
+	],
+};
 export const options = (names: Record<string, string>) => Object.entries(names).map(([value, label]) => ({ value, label }));
 /** Some days, as short as they can be said: Nov 29 to Dec 31, 2026. In a narrow column, a day stays on one line. */
 export const when = (starts: string, ends: string): string => {

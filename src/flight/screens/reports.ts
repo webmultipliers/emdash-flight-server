@@ -7,10 +7,12 @@ import { inView, leftOut, money as worth, NOTE, percent, type Report, type Row, 
 import { type Earned, MONTHS } from "../earned.ts";
 import { invoiceTable, type Listing } from "./invoices.ts";
 import { priceIn } from "../orders.ts";
+import type { Sharing } from "../shares.ts";
 import type { Records } from "../store.ts";
 import type { Audited } from "../audit.ts";
 import { brief, inMonth } from "../time.ts";
 import { audits } from "./audit.ts";
+import { splitting } from "./shares.ts";
 import { chart, counts, heading, open, opens, RATED, stats, table } from "./shared.ts";
 
 /** Rows added up by what they share, the most served first. */
@@ -95,6 +97,7 @@ export function reports(
 	server: string,
 	month?: Earned,
 	papers?: Listing,
+	shared?: Sharing & { given: Record<string, string> },
 ): Block[] {
 	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
@@ -258,6 +261,7 @@ export function reports(
 				},
 				{ label: "Earned by month", blocks: month ? byMonth(month, all) : [] },
 				{ label: "Invoices", blocks: papers ? invoiceTable(papers) : [] },
+				...(month && shared ? [{ label: "Shares", blocks: splitting(month, shared, all, shared.given) }] : []),
 			],
 		},
 		{

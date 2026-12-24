@@ -267,6 +267,7 @@ export const pagesOf = (one: Package, page: string): string[] => (one.choose ? [
 
 const KEPT = [
 	"package",
+	"package_id",
 	"placements",
 	"pages",
 	"voice",
@@ -408,6 +409,7 @@ export async function ask(
 	const priced = offer ? null : quote(chosen, daysOf(chosen, answers.starts, issues), today, code, left);
 	const row = {
 		package: chosen.name,
+		package_id: chosen.id,
 		placements: chosen.placements,
 		pages: pagesOf(chosen, answers.page).join(","),
 		voice: offered(chosen, answers).voice,
@@ -620,6 +622,7 @@ export async function bookRequest(
 	try {
 		const { id: order, again } = await book(db, values, actor, now, "draft", [
 			db.prepare(`UPDATE sponsor_requests SET status = 'booked', reply = ?, answered = ?, img = ?, order_id = ${ORDER} WHERE id = ?`).bind(said, now, img, id),
+			db.prepare(`UPDATE orders SET package_id = ? WHERE id = ${ORDER}`).bind(one.package_id),
 			logged(db, id, "Booked as a draft", actor, now),
 			...others.flatMap((other) => [
 				db

@@ -11,7 +11,8 @@ import { asksOf } from "./places.ts";
 import { clash, named, when } from "./screens/shared.ts";
 import { check } from "./check.ts";
 import { creditsOf, endCredit, giveCredit, returnCredit, useCredit } from "./credits.ts";
-import { earned } from "./earned.ts";
+import { closeMonths, earned, openMonth } from "./earned.ts";
+import { forgetPayee, setShare, sharing } from "./shares.ts";
 import { invoicesIn, invoicesOf, setInvoice, writeInvoice, writeNote } from "./invoices.ts";
 import { clickDays, clicksSoFar } from "./clicks.ts";
 import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } from "./import.ts";
@@ -212,6 +213,11 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 					? await writeInvoice(db, order, interaction.values, actor, now)
 					: await writeNote(db, order, Number(action.split(":")[3]), interaction.values, actor, now);
 			return { place: { view: "orders", id: order }, done: `${code} is written. Send its link, or print it.` };
+		}
+		if (verb === "share") {
+			// What was due before is written down first, so that a new share never reaches it.
+			await closeMonths(db, now);
+			return { place: { view: "reports" }, done: await setShare(db, interaction.values, openMonth(now), actor, now) };
 		}
 		if (verb === "credit-use") {
 			await useCredit(db, Number(which), typedText(interaction.values).amount ?? "", actor, now, drawnAt(interaction.block_id));
@@ -414,6 +420,9 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		case "forget":
 			await forget(db, Number(value), actor, now);
 			return { place: { view: "sponsors", id: Number(value) }, done: "Their personal details are gone." };
+		case "payee-forget":
+			await forgetPayee(db, Number(value));
+			return { place: { view: "reports" }, done: "The name is gone." };
 		case "invoice-new":
 		case "invoice-off": {
 			const { id, invoice } = value as { id: number; invoice: number };
@@ -532,6 +541,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "staff") return { view: "staff" };
+		if (verb === "share") return { view: "reports", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "connect" || verb === "stripe") return { view: "connections" };
 		if (verb === "import") return { view: "backup" };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
@@ -555,6 +565,7 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "block_action" && interaction.action_id === "enlist") return { view: "prospects", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "credit-end")
 		return { view: "sponsors", id: Number((interaction.value as { id: number }).id) };
+	if (interaction.type === "block_action" && interaction.action_id === "payee-forget") return { view: "reports" };
 	if (interaction.type === "block_action" && interaction.action_id === "forget") return { view: "sponsors", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "letter-skip") return { view: "letters", id: Number(interaction.value) };
 	if (
@@ -666,6 +677,8 @@ export function createPlugin() {
 					const asking = readAsked(place.given ?? {}, today);
 					const shown = view === "reports" ? await report(db, asking, sites) : undefined;
 					const byMonth = view === "reports" ? await earned(db, asking, now, sites) : undefined;
+					// What others are paid is between them and the administrators.
+					const shared = view === "reports" && !person.job ? await sharing(db, openMonth(now), now) : undefined;
 					const audits =
 						view === "reports"
 							? await audit(db, asking, now, sites)
@@ -736,6 +749,7 @@ export function createPlugin() {
 							code: code ?? undefined,
 							report: shown,
 							earned: byMonth,
+							sharing: shared,
 							audit: audits,
 							tested,
 							preview: token,

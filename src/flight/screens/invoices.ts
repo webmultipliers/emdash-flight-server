@@ -106,17 +106,17 @@ export function invoicing(order: Order, docs: Invoice[], all: Records, given: Re
 			const rest = restOf(one, docs);
 			const state =
 				one.kind === "note"
-					? ` for invoice ${words.of}`
+					? ""
 					: rest.amount === 0
-						? ", credited in full"
+						? " All of it is credited."
 						: rest.amount < one.amount
-							? `, ${said(one.amount - rest.amount)} credited`
+							? ` ${said(one.amount - rest.amount)} of it is credited.`
 							: "";
 			const tax = one.tax > 0 ? `, with ${priceIn(one.tax, one.currency)} ${words.tax}` : "";
 			return [
 				{
 					type: "section",
-					text: `${what} ${one.code}${state}. ${brief(one.day)}: ${priceIn(one.amount, one.currency)}${tax}${one.due && rest.amount > 0 ? `, due ${brief(one.due)}` : ""}.`,
+					text: `${what} ${one.code}${one.kind === "note" ? ` for ${words.of}` : ""} of ${brief(one.day)}: ${priceIn(one.amount, one.currency)}${tax}${one.due && rest.amount > 0 ? `, due ${brief(one.due)}` : ""}.${state}`,
 				},
 				...(one.key ? [{ type: "code", language: "jsonc", code: invoiceAddress(server, one.key) } as Block] : []),
 				{ type: "actions", elements: [button(one, true), ...(one.key ? [button(one, false)] : [])] },
@@ -198,10 +198,10 @@ export function invoiceTable(some: Listing): Block[] {
 			[
 				opens("Order"),
 				{ key: "code", label: "Number" },
+				{ key: "amount", label: "Amount", format: "number" },
 				{ key: "what", label: "Kind" },
 				{ key: "sponsor", label: "Sponsor" },
 				{ key: "day", label: "Date" },
-				{ key: "amount", label: "Amount", format: "number" },
 				{ key: "tax", label: "Of that, tax", format: "number" },
 			],
 			some.map((one) => {

@@ -248,6 +248,8 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["a site", () => sam.submit("save:sites:new", { name: "x", key: "x", domains: "x.example", time_zone: "UTC" })],
 		["a connection", () => sam.submit("connect:read:new", { name: "Mine", covers: ["orders"] })],
 		["a Stripe account", () => sam.submit("stripe", { key: `rk_test_${"a".repeat(24)}` })],
+		["a share", () => sam.submit("share", { of: `placement:${theirs.placements}`, name: "Sam", percent: "100", starts: day(30) })],
+		["no name", () => sam.press("payee-forget", 1)],
 		["no Stripe account", () => sam.press("stripe-off", 1)],
 		...["test", "on", "off", "key", "delete"].map((verb): [string, () => Promise<Answer>] => [`connect-${verb}`, () => sam.press(`connect-${verb}`, 1)]),
 		["what a file from another ad server becomes", () => sam.submit("import:1", { time_zone: "UTC" })],

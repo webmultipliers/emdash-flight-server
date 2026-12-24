@@ -286,6 +286,7 @@ async function holding(db: D1Database, ids: string): Promise<string[]> {
 			UNION ALL SELECT 'order #' || order_id || ' has a payment' FROM payments WHERE ${its("orders", "order_id")}
 			UNION ALL SELECT 'sponsor #' || sponsor_id || ' was given credit' FROM credits WHERE ${its("sponsors", "sponsor_id")} OR ${its("orders", "order_id")}
 			UNION ALL SELECT 'order #' || order_id || ' has an invoice' FROM invoices WHERE ${its("orders", "order_id")}
+			UNION ALL SELECT 'placement #' || record_id || ' has someone who gets a share' FROM shares WHERE record = 'placement' AND ${its("placements", "record_id")}
 			UNION ALL SELECT 'order #' || order_id || ' was accepted by its sponsor' FROM agreements WHERE ${its("orders", "order_id")}
 			UNION ALL SELECT 'order #' || order_id || ' has a mention' FROM mentions WHERE ${its("orders", "order_id")}
 			UNION ALL SELECT 'flight #' || id || ' uses its order, placement or creative' FROM flights WHERE ${not("flights")} AND (${its("orders", "order_id")} OR ${its("placements", "placement_id")} OR ${its("creatives", "creative_id")})

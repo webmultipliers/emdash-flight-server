@@ -245,6 +245,8 @@ export interface SponsorRequest {
 	alt: string;
 	/** The discount code it was asked with, or 0. */
 	code_id: number;
+	/** The package it was asked for from, or 0 for one from before 0.54.0. */
+	package_id: number;
 	/** For an offer: its package's last day for them, and that package. Empty and 0 on any other request. */
 	offers_until: string;
 	offer_for: number;
@@ -1404,10 +1406,10 @@ const USED: Record<Table, string> = {
 	sites:
 		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM waitlist WHERE site_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE site_id = ?1 UNION ALL SELECT 1 FROM prospects WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1 UNION ALL SELECT 1 FROM invoices WHERE site_id = ?1",
 	placements:
-		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
+		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM shares WHERE record = 'placement' AND record_id = ?1",
 	// A request keeps what its package was.
 	packages:
-		"SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM waitlist WHERE package_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE package_id = ?1 AND package_id <> 0 UNION ALL SELECT 1 FROM prospects WHERE package_id = ?1 AND package_id <> 0",
+		"SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM waitlist WHERE package_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE package_id = ?1 AND package_id <> 0 UNION ALL SELECT 1 FROM prospects WHERE package_id = ?1 AND package_id <> 0 UNION ALL SELECT 1 FROM shares WHERE record = 'package' AND record_id = ?1",
 	codes: "SELECT 1 FROM sponsor_requests WHERE code_id = ?1",
 	prospects: "SELECT 1 WHERE 0",
 	sponsors:

@@ -707,6 +707,20 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sites ADD COLUMN invoice_first INTEGER NOT NULL DEFAULT 1",
 		"ALTER TABLE sponsors ADD COLUMN billing TEXT NOT NULL DEFAULT ''",
 	],
+	// Who gets a part of what orders earned, and what each was due once a month was closed (shares.ts). A line of these is never changed.
+	[
+		"CREATE TABLE payees (id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, at INTEGER NOT NULL)",
+		`CREATE TABLE shares (id INTEGER PRIMARY KEY AUTOINCREMENT, payee_id INTEGER NOT NULL, record TEXT NOT NULL, record_id INTEGER NOT NULL, part INTEGER NOT NULL, starts TEXT NOT NULL,
+			at INTEGER NOT NULL, actor TEXT NOT NULL)`,
+		"CREATE INDEX shares_record ON shares (record_id, record)",
+		`CREATE TABLE dues (id INTEGER PRIMARY KEY AUTOINCREMENT, order_id INTEGER NOT NULL, payee_id INTEGER NOT NULL, month TEXT NOT NULL, of_month TEXT NOT NULL,
+			amount INTEGER NOT NULL, currency TEXT NOT NULL)`,
+		"CREATE INDEX dues_month ON dues (month)",
+		"CREATE INDEX dues_order ON dues (order_id)",
+		// The package something was asked for from, or 0, because a package can have shares of its own.
+		"ALTER TABLE sponsor_requests ADD COLUMN package_id INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN package_id INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

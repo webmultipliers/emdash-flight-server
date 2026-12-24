@@ -11,6 +11,7 @@
 import { partOf } from "./orders.ts";
 import { ready } from "./schema.ts";
 import { FOR_SITE, within } from "./scope.ts";
+import { type Due, duesOf } from "./shares.ts";
 import type { Order } from "./store.ts";
 import { addDays, dayIn } from "./time.ts";
 
@@ -133,6 +134,17 @@ export async function closeMonths(db: D1Database, now: number): Promise<void> {
 	const newest = async () => (await db.prepare("SELECT COALESCE(MAX(id), 0) AS id FROM changes").first<{ id: number }>())?.id ?? 0;
 	const keep = async (lines: Line[], month: string, change: number) => {
 		const steps = [];
+		const dues = await duesOf(db, lines);
+		for (let at = 0; at < dues.length; at += LINES)
+			steps.push(
+				db
+					.prepare(
+						`INSERT INTO dues (order_id, payee_id, month, of_month, amount, currency)
+						SELECT value->>'order_id', value->>'payee_id', value->>'month', value->>'of', value->>'amount', value->>'currency' FROM json_each(?1)
+						WHERE NOT EXISTS (SELECT 1 FROM months WHERE month >= ?2)`,
+					)
+					.bind(JSON.stringify(dues.slice(at, at + LINES)), month),
+			);
 		for (let at = 0; at < lines.length; at += LINES)
 			steps.push(
 				db
@@ -186,6 +198,8 @@ export interface Earned {
 	months: Month[];
 	open: string;
 	corrections: (Line & { sponsor: string })[];
+	/** What others are due of it, order by order. Only for administrators. */
+	dues: Due[];
 }
 
 /** How many months are shown. */
@@ -203,6 +217,17 @@ export async function earnedLines(db: D1Database, first: string, last: string, n
 		.bind(first, last, limit)
 		.all<Line>();
 	return first <= open && open <= last ? [...results, ...(await linesIn(db, open, closed, sites))] : results;
+}
+
+/** What others are due of some lines: as it was written down, or as it is now for a month that is open. */
+async function duesIn(db: D1Database, lines: Line[], first: string, last: string, open: string): Promise<Due[]> {
+	const { results } = await db
+		.prepare(`SELECT order_id, payee_id, month, of_month AS "of", amount, currency FROM dues WHERE month BETWEEN ? AND ?`)
+		.bind(first, last)
+		.all<Due>();
+	const its = new Set(lines.map((one) => one.order_id));
+	const still = lines.filter((one) => one.month === open);
+	return [...results.filter((one) => its.has(one.order_id)), ...(await duesOf(db, still))];
 }
 
 /** What was earned month by month, beside the money that came in. */
@@ -243,6 +268,7 @@ export async function earned(db: D1Database, { sponsor, to }: { sponsor: number;
 	for (const one of money.results as Month[]) Object.assign(at(one.month, one.currency), { came: one.came, back: one.back });
 	for (const one of credit.results as Month[]) at(one.month, one.currency).credit = one.credit;
 	return {
+		dues: await duesIn(db, its, first, last, open),
 		months: [...months.values()].sort((a, b) => b.month.localeCompare(a.month) || a.currency.localeCompare(b.currency)),
 		open,
 		corrections: its

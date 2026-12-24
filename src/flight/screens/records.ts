@@ -53,6 +53,7 @@ import { crediting, makingUp, using } from "./credits.ts";
 import { fields, ruleFields, whereTo } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
+import { invoicing } from "./invoices.ts";
 import { proposing } from "./proposals.ts";
 import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
 import { brief } from "../time.ts";
@@ -1122,6 +1123,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				...(details.papers ? agreeing(order, details.papers, all, given, day) : []),
 				...(details.proposals ? proposing("orders", id, details.proposals, all, given, server, day) : []),
 				...paying(order, details, all, given, day),
+				...(details.invoices ? invoicing(order, details.invoices, all, given, server) : []),
 				...renewing(order, all, given, day),
 				...(all.letters.some((one) => one.order_id === id)
 					? [heading("Emails to its sponsor"), letterTable(all.letters.filter((one) => one.order_id === id))]
@@ -1414,7 +1416,7 @@ export function record(
 								value: id,
 								confirm: {
 									title: "Remove their personal details?",
-									text: "Their contacts, your notes, the proposals to them, the emails they were sent, the names on insertion orders, and the email and message in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
+									text: "Their contacts, their address for invoices, your notes, the proposals to them, the emails they were sent, the names on insertion orders, and the email and message in their requests, are deleted here and in the change log. Their name, orders, ads and totals stay. It can’t be undone.",
 									confirm: "Remove",
 									deny: "Cancel",
 									style: "danger",

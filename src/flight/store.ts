@@ -10,7 +10,7 @@ import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, write
 import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
 import { NEW_KEY, ready } from "./schema.ts";
-import { CEILING, COLOR, KEY, type Site } from "./sites.ts";
+import { CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
@@ -271,6 +271,8 @@ export interface Sponsor {
 	contact: string;
 	/** The operator's own notes. */
 	notes: string;
+	/** Whom their invoices are to, with an address and any tax number, or empty for the name (invoices.ts). */
+	billing: string;
 	/** What they sell, comma-separated, in small letters. Two who share one never show on a page together. */
 	categories: string;
 	/** Whether a site's page for its readers may name them (named.ts). */
@@ -352,6 +354,8 @@ export interface Order {
 	refunded: number;
 	/** What its sponsor's credit covers of it (credits.ts). */
 	credited: number;
+	/** What its invoices bill, less its credit notes (invoices.ts). */
+	invoiced: number;
 	/** Whether it has the pages it shows on to itself. */
 	whole: number;
 	/** Whether a draft is authorized once it is paid in full. */
@@ -764,6 +768,13 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	return values;
 }
 
+/** Some words for an invoice, as they are typed. */
+function paper(values: Values, name: keyof typeof PAPER, what: string): string {
+	const said = text(values, name).replace(/\r\n?/g, "\n");
+	if (said.length > PAPER[name]) throw new Problem(`${what} can have ${PAPER[name]} characters.`);
+	return said;
+}
+
 const on = (values: Values): number => (values.enabled === false ? 0 : 1);
 
 /**
@@ -807,6 +818,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			.filter(Boolean);
 		if (steps.length > MOST_STEPS || steps.some((one) => !/^\d{1,3}$/.test(one) || Number(one) < 1 || Number(one) > LATEST_STEP))
 			throw new Problem(`Write the days after a payment was due as up to ${MOST_STEPS} numbers from 1 to ${LATEST_STEP}, such as 1, 7, 14.`);
+		const start = text(values, "invoice_prefix").toUpperCase();
+		if (start.length > PAPER.invoice_prefix || /[^A-Z0-9/.-]/.test(start))
+			throw new Problem(`Start invoice numbers with up to ${PAPER.invoice_prefix} letters, numbers, dashes, dots and slashes, such as INV-.`);
 		if (terms.length > MOST_TERMS) throw new Problem(`The terms are over ${MOST_TERMS.toLocaleString("en-US")} characters.`);
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
@@ -831,6 +845,11 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			reply_to: reply,
 			chase: [...new Set(steps.map(Number))].sort((a, b) => a - b).join(","),
 			chase_tell: whole({ chase_tell: 0, ...values }, "chase_tell", 0, LATEST_STEP, "The days until you are told"),
+			business: paper(values, "business", "Your business"),
+			pay_to: paper(values, "pay_to", "How to pay"),
+			tax_label: paper(values, "tax_label", "The name of the tax"),
+			invoice_prefix: start,
+			invoice_first: whole({ invoice_first: 1, ...values }, "invoice_first", 1, 99_999_999, "The next invoice number"),
 			ceiling: values.ceiling === undefined || values.ceiling === "" ? CEILING.usual : whole(values, "ceiling", CEILING.least, CEILING.most, "The daily limit"),
 		};
 	},
@@ -955,7 +974,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const website = text(values, "website");
 		if (website !== "" && !isWebAddress(website)) throw new Problem("The website isn’t a full web address, such as https://example.com/.");
 		const [contact, notes] = ["contact", "notes"].map((one) => text(values, one).replace(/\r\n?/g, "\n"));
-		return { name, website, contact, notes, categories: categories(values), listed: values.listed === true ? 1 : 0 };
+		const billing = paper(values, "billing", "Whom their invoices are to");
+		return { name, website, contact, billing, notes, categories: categories(values), listed: values.listed === true ? 1 : 0 };
 	},
 	creatives(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
@@ -1005,6 +1025,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		}
 		if (old && old.credited > 0 && (old.sponsor_id !== sponsor || old.kind !== kind || old.currency !== currency))
 			throw new Problem("This order uses its sponsor’s credit, so its sponsor, kind and currency can’t change. Put the credit back first, under Payments.");
+		if (old && old.invoiced > 0 && (old.sponsor_id !== sponsor || old.kind !== kind || old.currency !== currency))
+			throw new Problem("This order has an invoice, so its sponsor, kind and currency can’t change. Write a credit note for all of it first.");
 		const parts = kind === "paid" ? readParts(text(values, "parts"), amount, currency) : [];
 		if (typeof parts === "string") throw new Problem(parts);
 		const until = holdEnd(values);
@@ -1228,6 +1250,9 @@ const LABELS: Record<string, string> = {
 	key: "last part of its link",
 	link: "address it leads to",
 	time: "time it goes out",
+	tax_label: "name of its tax",
+	invoice_prefix: "start of its invoice numbers",
+	invoice_first: "least invoice number",
 	sends: "how many it was sent to",
 	opens: "how many opened it",
 	reach: "how many it reached",
@@ -1257,6 +1282,9 @@ function difference(old: Row, row: Row): string {
 				// What is personal isn't repeated in the log.
 				if (name === "contact") return "the contacts";
 				if (name === "notes") return "the notes";
+				if (name === "billing") return "whom their invoices are to";
+				if (name === "business") return "the business on its invoices";
+				if (name === "pay_to") return "how its invoices are paid";
 				if (name === "code" && "format" in row) return row.code ? "its HTML" : "its HTML taken away";
 				if (name === "logo") return row.logo ? "the logo" : "the logo taken away";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
@@ -1374,7 +1402,7 @@ function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1Prep
 /** What keeps a record from being deleted: anything that uses it, and any count. */
 const USED: Record<Table, string> = {
 	sites:
-		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM waitlist WHERE site_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE site_id = ?1 UNION ALL SELECT 1 FROM prospects WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1",
+		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM waitlist WHERE site_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE site_id = ?1 UNION ALL SELECT 1 FROM prospects WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1 UNION ALL SELECT 1 FROM invoices WHERE site_id = ?1",
 	placements:
 		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
 	// A request keeps what its package was.
@@ -1383,10 +1411,10 @@ const USED: Record<Table, string> = {
 	codes: "SELECT 1 FROM sponsor_requests WHERE code_id = ?1",
 	prospects: "SELECT 1 WHERE 0",
 	sponsors:
-		"SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM credits WHERE sponsor_id = ?1",
+		"SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM credits WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM invoices WHERE sponsor_id = ?1",
 	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
 	orders:
-		"SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1 UNION ALL SELECT 1 FROM checkouts WHERE order_id = ?1 AND status IN ('open', 'sent') UNION ALL SELECT 1 FROM agreements WHERE order_id = ?1 UNION ALL SELECT 1 FROM credits WHERE order_id = ?1",
+		"SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1 UNION ALL SELECT 1 FROM checkouts WHERE order_id = ?1 AND status IN ('open', 'sent') UNION ALL SELECT 1 FROM agreements WHERE order_id = ?1 UNION ALL SELECT 1 FROM credits WHERE order_id = ?1 UNION ALL SELECT 1 FROM invoices WHERE order_id = ?1",
 	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
 	newsletters: "SELECT 1 FROM issues WHERE newsletter_id = ?1 UNION ALL SELECT 1 FROM packages WHERE newsletter_id = ?1",
 	issues: "SELECT 1 FROM mentions WHERE issue_id = ?1",
@@ -1489,13 +1517,15 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 				"UPDATE agreements SET name = '', words = json_set(words, '$.sponsor', ?2), cleared = 1 WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)",
 			)
 			.bind(id, sponsor.name),
+		// An invoice keeps its number, its amounts and the sponsor's name, and loses the address and what was written to them.
+		db.prepare("UPDATE invoices SET words = json_set(words, '$.to', ?2, '$.note', '') WHERE sponsor_id = ?1").bind(id, sponsor.name),
 		db.prepare("UPDATE agreement_asks SET sponsor = ?2 WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)").bind(id, sponsor.name),
 		// There is nobody left to write to.
 		db.prepare("UPDATE orders SET reports = '' WHERE sponsor_id = ?").bind(id),
 		// The log says what each field was before.
 		db.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%contact from%'").bind(id),
 		// A sponsor can be a person, and their name is then no longer said to readers.
-		db.prepare("UPDATE sponsors SET contact = '', notes = '', listed = 0 WHERE id = ?").bind(id),
+		db.prepare("UPDATE sponsors SET contact = '', billing = '', notes = '', listed = 0 WHERE id = ?").bind(id),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'sponsor', ?, 'Personal details removed')")
 			.bind(now, actor.name, actor.via, id),

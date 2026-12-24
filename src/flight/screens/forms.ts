@@ -36,6 +36,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing"]],
 		["Selling", ["selling", "listing", "logo", "color", "pitch", "terms"]],
 		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
+		["Invoices", ["business", "pay_to", "tax_label", "invoice_prefix", "invoice_first"]],
 	],
 };
 
@@ -128,6 +129,9 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				input("contact", "Contacts, one on a line: an email address, then who it is. The first is the one to write to", {
 					multiline: true,
 					placeholder: "ada@example.com Ada, marketing",
+				}),
+				input("billing", "Invoices to: their business as an invoice names it, with its address and any tax number (left empty, only the name above)", {
+					multiline: true,
 				}),
 				input(
 					"categories",
@@ -682,6 +686,18 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					min: CEILING.least,
 					max: CEILING.most,
 					initial_value: Number(given.ceiling ?? site?.ceiling ?? CEILING.usual),
+				},
+				input("business", "Your business, as an invoice names it: its name, address and any tax number", { multiline: true }),
+				input("pay_to", "How to pay an invoice, such as your bank account (optional). It is printed on each that isn’t paid yet", { multiline: true }),
+				input("tax_label", "Name of the tax on them, such as VAT 20% (optional). You type its amount on each invoice, and nothing here works it out", {}),
+				input("invoice_prefix", `Numbers start with${site ? ` (left empty, ${site.key.toUpperCase()}-)` : ""}`, { placeholder: "INV-" }),
+				{
+					type: "number_input",
+					action_id: "invoice_first",
+					label: "Next number, at least. To go on from invoices you wrote elsewhere, or after restoring a backup that misses some",
+					min: 1,
+					max: 99_999_999,
+					initial_value: Number(value("invoice_first", "1")),
 				},
 				picture("logo", "Logo on the pages sponsors see, from the media library (optional)", "No logo"),
 				input("color", "Color of the buttons on those pages (optional)", { placeholder: "#0a7d4b" }),

@@ -12,6 +12,7 @@ import { clash, named, when } from "./screens/shared.ts";
 import { check } from "./check.ts";
 import { creditsOf, endCredit, giveCredit, returnCredit, useCredit } from "./credits.ts";
 import { earned } from "./earned.ts";
+import { invoicesIn, invoicesOf, setInvoice, writeInvoice, writeNote } from "./invoices.ts";
 import { clickDays, clicksSoFar } from "./clicks.ts";
 import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } from "./import.ts";
 import { connectionsOf, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "./connections.ts";
@@ -203,6 +204,14 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			const [first, many, percent] = ["first", "many", "percent"].map((name) => String(interaction.values[name] ?? ""));
 			await splitOrder(db, Number(which), { first, many, percent }, actor, now, drawnAt(interaction.block_id));
 			return { place: { view: "orders", id: Number(which) }, done: "Split. Look at the parts under Payments." };
+		}
+		if (verb === "invoice" || verb === "invoice-note") {
+			const order = Number(which);
+			const code =
+				verb === "invoice"
+					? await writeInvoice(db, order, interaction.values, actor, now)
+					: await writeNote(db, order, Number(action.split(":")[3]), interaction.values, actor, now);
+			return { place: { view: "orders", id: order }, done: `${code} is written. Send its link, or print it.` };
 		}
 		if (verb === "credit-use") {
 			await useCredit(db, Number(which), typedText(interaction.values).amount ?? "", actor, now, drawnAt(interaction.block_id));
@@ -405,6 +414,12 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		case "forget":
 			await forget(db, Number(value), actor, now);
 			return { place: { view: "sponsors", id: Number(value) }, done: "Their personal details are gone." };
+		case "invoice-new":
+		case "invoice-off": {
+			const { id, invoice } = value as { id: number; invoice: number };
+			await setInvoice(db, Number(id), Number(invoice), action === "invoice-new", actor, now);
+			return { place: { view: "orders", id: Number(id) }, done: action === "invoice-new" ? "The new link is ready to copy." : "That link no longer works." };
+		}
 		case "credit-back": {
 			const { id } = value as { id: number };
 			await returnCredit(db, Number(id), actor, now);
@@ -507,7 +522,7 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
 		const [verb, view, id, on] = interaction.action_id.split(":");
 		if (verb === "credit") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
-		if (verb === "payment" || verb === "credit-use" || verb === "split" || verb === "renew")
+		if (verb === "payment" || verb === "credit-use" || verb === "split" || verb === "renew" || verb.startsWith("invoice"))
 			return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
@@ -542,7 +557,10 @@ function same(interaction: BlockInteraction): Place {
 		return { view: "sponsors", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id === "forget") return { view: "sponsors", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "letter-skip") return { view: "letters", id: Number(interaction.value) };
-	if (interaction.type === "block_action" && (interaction.action_id.startsWith("link-") || ["payment-off", "credit-back"].includes(interaction.action_id)))
+	if (
+		interaction.type === "block_action" &&
+		(interaction.action_id.startsWith("link-") || ["payment-off", "credit-back", "invoice-new", "invoice-off"].includes(interaction.action_id))
+	)
 		return { view: "orders", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("import-")) return { view: "backup" };
 	if (interaction.type === "block_action" && (interaction.action_id.startsWith("connect-") || interaction.action_id === "stripe-off"))
@@ -682,6 +700,8 @@ export function createPlugin() {
 							: view === "deals"
 								? await proposalsOn(db, sites)
 								: undefined;
+					const invoices = links && one ? await invoicesOf(db, one.id) : undefined;
+					const written = view === "reports" ? await invoicesIn(db, asking, sites) : undefined;
 					const booked = links && all.orders.find((each) => each.id === one?.id);
 					const papers = booked && {
 						...(await papersOf(db, booked.id)),
@@ -728,6 +748,8 @@ export function createPlugin() {
 							pick: spot,
 							links,
 							proposals,
+							invoices,
+							written,
 							papers,
 							payments: paid,
 							credits,

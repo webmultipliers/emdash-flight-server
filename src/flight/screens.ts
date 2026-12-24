@@ -26,7 +26,9 @@ import type { Image } from "./library.ts";
 import type { Links } from "./links.ts";
 import type { Attempt, PayAccount } from "./pay.ts";
 import type { Pick } from "./pick.ts";
+import type { Invoice } from "./invoices.ts";
 import type { Proposal } from "./proposals.ts";
+import type { Listing } from "./screens/invoices.ts";
 import type { AdDid, Report } from "./report.ts";
 import type { Reported } from "./reports.ts";
 import { availability } from "./screens/availability.ts";
@@ -93,6 +95,9 @@ export interface Details {
 	links?: Links;
 	/** On a package's and an order's screen: the proposals made from it. On the Deals screen, all of them, without their links. */
 	proposals?: Proposal[];
+	/** On an order's screen: its invoices and credit notes. On the Reports screen: those of the days it shows. */
+	invoices?: Invoice[];
+	written?: Listing;
 	/** On an order's screen: its insertion orders, and whom the last ones on its site named. */
 	papers?: Papers & { last: { publisher: string; sponsor: string } };
 	/** On an order's screen: what was recorded as paid. */
@@ -150,7 +155,7 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);
 	if (view === "letters") return letters(id, all, details, given);
 	if (view === "requests") return requests(id, all, details, given, server, now);
-	if (view === "reports") return details.report ? reports(all, details.report, details.audit, server, details.earned) : [];
+	if (view === "reports") return details.report ? reports(all, details.report, details.audit, server, details.earned, details.written) : [];
 	if (id === "new") {
 		return [
 			{ type: "header", text: `New ${ONE[view]}` },

@@ -37,6 +37,7 @@ const RANK: Job[] = ["read", "sell", "manage"];
 const TAKES: Record<string, Job> = {
 	...{ go: "read", report: "read", test: "read" },
 	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", credit: "sell", "credit-use": "sell", split: "sell" },
+	...{ invoice: "sell", "invoice-note": "sell", "invoice-new": "sell", "invoice-off": "sell" },
 	...{ "credit-back": "sell", "credit-end": "sell", pause: "sell", resume: "sell", "link-new": "sell", "link-off": "sell" },
 	...{
 		answer: "sell",
@@ -106,6 +107,8 @@ function read(action: string, value?: unknown): Asked {
 		case "payment":
 		case "credit-use":
 		case "split":
+		case "invoice":
+		case "invoice-note":
 		case "renew":
 			return { verb, table: "orders", id: id(which) };
 		case "agree":
@@ -142,6 +145,8 @@ function read(action: string, value?: unknown): Asked {
 		case "link-off":
 		case "payment-off":
 		case "credit-back":
+		case "invoice-new":
+		case "invoice-off":
 			return { verb, table: "orders", id: id(about.id) };
 		case "letter-skip":
 			return { verb, table: "letters", id: id(value) };

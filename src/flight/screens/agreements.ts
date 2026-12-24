@@ -86,14 +86,20 @@ export function agreeing(
 										action_id: "publisher",
 										label: `Your business, as the document names it: name, address, tax number (up to ${LONGEST.party} characters)`,
 										multiline: true,
-										initial_value: was("publisher") ?? (ask?.publisher || papers.last.publisher || siteOf(order, all)?.name || ""),
+										initial_value:
+											was("publisher") ?? (ask?.publisher || papers.last.publisher || siteOf(order, all)?.business || siteOf(order, all)?.name || ""),
 									},
 									{
 										type: "text_input",
 										action_id: "sponsor",
 										label: "The sponsor’s business, the same way",
 										multiline: true,
-										initial_value: was("sponsor") ?? (ask?.sponsor || papers.last.sponsor || named(all).sponsor(order.sponsor_id)),
+										initial_value:
+											was("sponsor") ??
+											(ask?.sponsor ||
+												papers.last.sponsor ||
+												all.sponsors.find((one) => one.id === order.sponsor_id)?.billing ||
+												named(all).sponsor(order.sponsor_id)),
 									},
 								],
 								submit: { label: ask ? "Save the names" : "Ask for their acceptance", action_id: action },

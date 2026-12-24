@@ -692,6 +692,21 @@ export const MIGRATIONS: string[][] = [
 	],
 	// On which days after a payment was due its sponsor is emailed again, and after how many the operator is told (letters.ts).
 	["ALTER TABLE sites ADD COLUMN chase TEXT NOT NULL DEFAULT ''", "ALTER TABLE sites ADD COLUMN chase_tell INTEGER NOT NULL DEFAULT 0"],
+	// Invoices and credit notes (invoices.ts). One is never changed or deleted, so a site's numbers have no gaps.
+	[
+		`CREATE TABLE invoices (id INTEGER PRIMARY KEY AUTOINCREMENT, site_id INTEGER NOT NULL, order_id INTEGER NOT NULL, sponsor_id INTEGER NOT NULL, kind TEXT NOT NULL, of_id INTEGER NOT NULL DEFAULT 0,
+			number INTEGER NOT NULL, code TEXT NOT NULL UNIQUE, key TEXT UNIQUE, amount INTEGER NOT NULL, tax INTEGER NOT NULL DEFAULT 0, currency TEXT NOT NULL, day TEXT NOT NULL, due TEXT NOT NULL DEFAULT '',
+			words TEXT NOT NULL, at INTEGER NOT NULL, UNIQUE (site_id, number))`,
+		"CREATE INDEX invoices_order ON invoices (order_id)",
+		"CREATE INDEX invoices_sponsor ON invoices (sponsor_id)",
+		"CREATE INDEX invoices_day ON invoices (day)",
+		"ALTER TABLE sites ADD COLUMN business TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sites ADD COLUMN pay_to TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sites ADD COLUMN tax_label TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sites ADD COLUMN invoice_prefix TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sites ADD COLUMN invoice_first INTEGER NOT NULL DEFAULT 1",
+		"ALTER TABLE sponsors ADD COLUMN billing TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

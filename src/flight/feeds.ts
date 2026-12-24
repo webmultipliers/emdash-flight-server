@@ -9,6 +9,7 @@
 
 import type { Credit } from "./credits.ts";
 import { earnedLines, openMonth } from "./earned.ts";
+import { invoicesIn } from "./invoices.ts";
 import { billed } from "./load.ts";
 import { fromUnits, KINDS, owing, STATUSES } from "./orders.ts";
 import { cell, MOST_ROWS, report } from "./report.ts";
@@ -26,6 +27,7 @@ export const FILES: Record<string, string> = {
 	credits: "Credit given to sponsors, used and ended",
 	earned: "What each order earned, month by month",
 	requests: "Requests from sponsors",
+	invoices: "Invoices and credit notes",
 };
 
 /** One row, by column. The columns only grow: whatever reads them counts on their names. */
@@ -77,6 +79,7 @@ async function orders(db: D1Database, which: string, values: (string | number)[]
 			credited: amount(one.credited, one.currency),
 			next_due: due,
 			next_owed: amount(next, one.currency),
+			invoiced: amount(one.invoiced, one.currency),
 		};
 	});
 }
@@ -192,6 +195,27 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 				until: one.ends,
 			}));
 		}
+		case "invoices":
+			return (await invoicesIn(db, { from, to }, undefined, limit)).reverse().map((one) => {
+				// Below 0 for a credit note, so that a sum is what was billed.
+				const sign = one.kind === "invoice" ? 1 : -1;
+				return {
+					id: one.id,
+					number: one.code,
+					kind: one.kind === "invoice" ? "invoice" : "credit note",
+					corrects: one.of,
+					day: one.day,
+					due: one.due,
+					order_id: one.order_id,
+					order: one.order,
+					sponsor_id: one.sponsor_id,
+					sponsor: one.sponsor,
+					amount: amount(sign * one.amount, one.currency),
+					tax: amount(sign * one.tax, one.currency),
+					tax_name: one.tax_label,
+					currency: one.currency,
+				};
+			});
 		case "earned": {
 			const lines = await earnedLines(db, from.slice(0, 7), to.slice(0, 7), now, undefined, limit);
 			const { results } = await db
@@ -238,10 +262,11 @@ const COLUMNS: Record<string, string[]> = {
 	links: ["day", "sponsor", "kind", "name", "address", "sent", "opened", "clicks", "automatic"],
 	orders: [
 		...["id", "name", "sponsor_id", "sponsor", "website", "contact", "site", "kind", "status", "starts", "ends", "amount", "currency", "paid", "owed"],
-		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited", "next_due", "next_owed"],
+		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited", "next_due", "next_owed", "invoiced"],
 	],
 	credits: ["id", "day", "what", "credit_id", "sponsor_id", "sponsor", "order_id", "amount", "currency", "why", "until"],
 	earned: ["month", "order_id", "order", "sponsor", "amount", "currency", "of_month", "why", "closed"],
+	invoices: ["id", "number", "kind", "corrects", "day", "due", "order_id", "order", "sponsor_id", "sponsor", "amount", "tax", "tax_name", "currency"],
 	payments: ["id", "day", "order_id", "order", "sponsor", "amount", "currency", "reference", "service", "service_id"],
 	requests: [
 		...["id", "received", "status", "answered", "order_id", "sponsor", "website", "email", "note", "site", "package", "starts", "ends", "amount", "currency"],

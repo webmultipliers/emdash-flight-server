@@ -84,6 +84,10 @@ export function renewed<T extends { id: number; follows: number; status: string;
 /** The same in SQL, for an order as o that has a time to renew first. The others are never asked about. */
 export const FOLLOWED = `(o.renew_days > 0 AND EXISTS (SELECT 1 FROM orders n WHERE n.follows = o.id AND n.follows <> 0 AND n.status <> 'cancelled' AND (n.kind <> 'comp' OR o.kind = 'comp')))`;
 
+/** In SQL: what an order's invoices bill, less its credit notes (invoices.ts). */
+export const INVOICED = (id: string): string =>
+	`(SELECT COALESCE(SUM(CASE kind WHEN 'invoice' THEN amount ELSE -amount END), 0) FROM invoices WHERE order_id = ${id})`;
+
 /** The same way, what an order has of its sponsor's credit (credits.ts). */
 export const CREDITED = (id: string): string => `(SELECT COALESCE(-SUM(amount), 0) FROM credits WHERE order_id = ${id} AND kind IN ('used', 'back'))`;
 

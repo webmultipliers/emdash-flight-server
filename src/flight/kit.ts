@@ -1,0 +1,286 @@
+/**
+ * The server's front page for whoever isn't signed in: an interactive media kit,
+ * made from the records. It shows a site once its page for sponsors is on, and
+ * nothing that page doesn't: what is on offer, when it is free, and what the
+ * placements did where a package says so. Never a sponsor, a tier or a booking.
+ */
+
+import script from "./client/kit.js?raw";
+import { FORMATS, LIMITS, SHAPE } from "./creative.ts";
+import { parts } from "./pages.ts";
+import { MOST_PICTURE } from "./pictures.ts";
+import { NOTE } from "./report.ts";
+import { kindsOf, LEAST, saySizes } from "./requests.ts";
+import { ready } from "./schema.ts";
+import { listOf } from "./scope.ts";
+import { esc, KINDS, page, pageNames, paragraphs, price, type Shop, shopOf, telling } from "./sponsor.ts";
+import type { Person } from "./staff.ts";
+import { LATELY, type Package } from "./store.ts";
+import { addDays, brief, written } from "./time.ts";
+
+const SIGN_IN = "/_emdash/admin";
+const said = (many: number): string => many.toLocaleString("en-US");
+
+/** The kit, for one of the sites. Someone who is signed in can look at one that isn't open yet. */
+export async function mediaKit(db: D1Database, key: string | null, now: number, person?: Person): Promise<Response> {
+	await ready(db);
+	const signedIn = person !== undefined;
+	const which = signedIn ? (person.sites ? `AND (selling = 1 OR id IN ${listOf(person.sites)})` : "") : "AND selling = 1";
+	const { results: sites } = await db
+		.prepare(`SELECT key, name, selling FROM sites WHERE enabled = 1 ${which} ORDER BY selling DESC, name`)
+		.all<{ key: string; name: string; selling: number }>();
+	const chosen = sites.find((one) => one.key === key) ?? sites[0];
+	const shop = chosen ? await shopOf(db, chosen.key, now) : null;
+	if (!shop) return nothing(signedIn);
+	const bar = `<nav class="bar" aria-label="Websites">${
+		sites.length > 1
+			? sites
+					.map((one) => `<a href="${signedIn ? "/media-kit" : "/"}?site=${esc(one.key)}"${one === chosen ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`)
+					.join("")
+			: ""
+	}<a class="last" href="${signedIn ? "/" : SIGN_IN}">${signedIn ? "Back to the guide" : "Sign in"}</a></nav>`;
+	const note = signedIn
+		? `<p class="note">${
+				shop.site.selling
+					? "This is what visitors see at this server’s address."
+					: `Only you see this. Visitors do once <strong>Page for sponsors</strong> is on for ${esc(shop.site.name)}. <a href="/_emdash/admin/plugins/flight/sites?id=${shop.site.id}">Open its settings</a>`
+			}</p>`
+		: "";
+	return page(200, `Sponsor ${shop.site.name}: media kit`, kit(shop), shop.site, {
+		style: STYLE,
+		script: shop.sold.length > 0 ? script : "",
+		before: bar + note,
+	});
+}
+
+function nothing(signedIn: boolean): Response {
+	return page(
+		200,
+		"EmDash Flight Server",
+		signedIn
+			? `<h1>No media kit yet</h1><p>It shows your websites, their packages and what their ads did. Add a website first.</p><p><a class="button" href="/_emdash/admin/plugins/flight/sites">Add a website</a></p>`
+			: `<h1>EmDash Flight Server</h1><p>An ad server for any website.</p><p><a class="button" href="${SIGN_IN}">Sign in</a></p>`,
+	);
+}
+
+function kit(shop: Shop): string {
+	const { site, sold } = shop;
+	const [domain] = site.domains;
+	const head = `<header>
+			<p class="hint">Media kit${domain ? ` for <a href="https://${esc(domain)}/">${esc(domain)}</a>` : ""}</p>
+			<h1>Sponsor ${esc(site.name)}</h1>
+			${paragraphs(site.pitch) || `<p>Put your message in front of the readers of ${esc(site.name)}. See what is on offer, try your ad, and ask for the days you want.</p>`}
+			${sold.length > 0 ? `<p class="buttons"><a class="button" href="#try">Try your ad</a> <a class="button plain" href="#packages">See packages and prices</a></p>` : ""}
+		</header>`;
+	if (sold.length === 0) return `${head}<p>Nothing is on offer right now.</p>`;
+	return `${head}${numbers(shop)}${trying(shop)}
+		<section id="packages"><h2>Packages</h2><div class="cards">${sold.map((one) => card(one, shop)).join("")}</div></section>
+		${knowing(shop)}`;
+}
+
+/** What the placements of the packages that say so did lately, together. */
+function numbers({ sold, did, today }: Shop): string {
+	const shown = sold.filter((one) => one.history);
+	const some = [...new Set(shown.flatMap((one) => parts(one.placements).map(Number)))].flatMap((id) => did.get(id) ?? []);
+	if (some.length === 0) return "";
+	const all = (name: "requests" | "served" | "seen") => some.reduce((so, one) => so + one[name], 0);
+	const days = Array.from({ length: LATELY }, (_, at) => addDays(today, at - LATELY + 1)).map((day) => ({
+		day,
+		seen: some.reduce((so, one) => so + (one.days.find((each) => each.day === day)?.seen ?? 0), 0),
+	}));
+	const since = some.map((one) => one.since).sort()[0];
+	const most = Math.max(...days.map((one) => one.seen));
+	const width = 100 / LATELY;
+	const tell = ({ day, seen }: (typeof days)[number]) => `${brief(day)}: seen ${said(seen)} ${seen === 1 ? "time" : "times"}`;
+	const stat = (label: string, many: number) => `<div><dt>${label}</dt><dd>${said(many)}</dd></div>`;
+	return `<section id="numbers"><h2>The last ${LATELY} days</h2>
+			<dl class="stats">${stat("Times a page asked for an ad", all("requests"))}${stat("Ads served", all("served"))}${stat("Ads seen", all("seen"))}</dl>
+			${
+				most > 0
+					? `<p class="hint" data-day aria-live="polite">Ads seen each day. The most was ${said(most)}.</p>
+			<svg class="chart" data-chart viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="Ads seen each day, up to ${said(most)}. The numbers are in the table below.">${days
+				.map((one, at) => {
+					const high = (one.seen / most) * 23;
+					return `<g data-said="${esc(tell(one))}"><rect class="catch" x="${(at * width).toFixed(2)}" y="0" width="${width.toFixed(2)}" height="24"/><rect class="bar-of" x="${(at * width + 0.35).toFixed(2)}" y="${(24 - high).toFixed(2)}" width="${(width - 0.7).toFixed(2)}" height="${high.toFixed(2)}"/></g>`;
+				})
+				.join("")}</svg>
+			<p class="ends hint"><span>${brief(days[0].day, false)}</span><span>${brief(today, false)}</span></p>
+			<details><summary>The same as a table</summary><div class="wide" tabindex="0" role="region" aria-label="Ads seen each day"><table><thead><tr><th scope="col">Day</th><th scope="col">Seen</th></tr></thead><tbody>${days
+				.toReversed()
+				.map((one) => `<tr><th scope="row">${esc(written(one.day))}</th><td>${said(one.seen)}</td></tr>`)
+				.join("")}</tbody></table></div></details>`
+					: ""
+			}
+			<p class="hint">The first was on ${esc(written(since))}. It is what happened, not a promise. ${esc(NOTE)}</p>
+		</section>`;
+}
+
+/** Write an ad and see it in place. The button takes the words along to the request form, where nothing is sent before the sponsor says so. */
+function trying({ site, spots, sold }: Shop): string {
+	const kinds = new Map(sold.map((one) => [one.id, kindsOf(one, spots)]));
+	const offered = Object.keys(FORMATS).filter((format) => [...kinds.values()].some((one) => one.formats.includes(format)));
+	const pictures = offered.some((format) => format !== "text");
+	const first = kinds.get(sold[0].id)?.formats[0] ?? "text";
+	const where = (one: Package) => {
+		const names = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
+		return names.length > 0 ? names.join(", ") : "In the newsletter";
+	};
+	const about = Object.fromEntries(sold.map((one) => [one.id, { ...kinds.get(one.id), where: where(one) }]));
+	const field = (name: keyof typeof LIMITS, label: string, example: string) =>
+		`<div class="field ${name}"><label for="try-${name}">${label}</label><p class="hint" data-left="${name}">Up to ${LIMITS[name]} characters</p>${
+			name === "desc"
+				? `<textarea id="try-${name}" name="${name}" rows="3" maxlength="${LIMITS[name]}" placeholder="${esc(example)}"></textarea>`
+				: `<input id="try-${name}" name="${name}" type="text" maxlength="${LIMITS[name]}" placeholder="${esc(example)}">`
+		}</div>`;
+	const words = {
+		sponsored: "Your business",
+		title: "A headline that says what you do",
+		desc: "One or two sentences on why a reader should care.",
+		ctatext: "See how it works",
+	};
+	const line = (width: number) => `<i style="width: ${width}%"></i>`;
+	return `<section id="try"><h2>Try your ad</h2>
+			<p>Type, and see it as a reader would. Nothing is sent or kept.</p>
+			<div class="two">
+				<form method="get" action="/${site.key}/sponsor" data-try="${esc(JSON.stringify(about))}">
+					${
+						sold.length > 1
+							? `<div class="field"><label for="try-package">Package</label><select id="try-package" name="package">${sold.map((one) => `<option value="${one.id}">${esc(one.name)}, ${esc(price(one))}</option>`).join("")}</select></div>`
+							: `<input type="hidden" name="package" value="${sold[0].id}">`
+					}
+					<div class="field" role="radiogroup" aria-label="Kind of ad">${offered
+						.map(
+							(format) =>
+								`<label class="agree"><input type="radio" name="format" value="${format}"${format === first ? " checked" : ""}> <span><b>${esc(FORMATS[format])}</b>: ${KINDS[format]}</span></label>`,
+						)
+						.join("")}</div>
+					${field("sponsored", "Business name", words.sponsored)}
+					${pictures ? `<div class="field picture"><label for="try-picture">Picture</label><p class="hint">It stays in your browser. You choose it again when you send your request.</p><input id="try-picture" type="file" accept="image/*"></div>` : ""}
+					${offered.includes("image") ? field("title", "Headline", words.title) : ""}
+					${offered.some((format) => format !== "banner") ? field("desc", "Message", words.desc) + field("ctatext", "Link text", words.ctatext) : ""}
+					<button>Go on with this ad</button>
+				</form>
+				<div class="stage" data-stage data-format="${first}" data-screen="desktop">
+					<p class="screens" data-screens hidden><button type="button" data-width="desktop" aria-pressed="true">Computer</button> <button type="button" data-width="phone" aria-pressed="false">Phone</button></p>
+					<div class="sheet">
+						<div class="lines" aria-hidden="true"><b></b>${line(100)}${line(92)}</div>
+						<div class="spot"><span class="label">${esc(site.label)}</span>
+							<div class="shown-ad">
+								<div class="its-picture" data-part="picture"><span data-part="empty">Your picture</span><img alt="" hidden></div>
+								<div class="its-words"><strong data-part="sponsored">${words.sponsored}</strong><b data-part="title">${words.title}</b><span data-part="desc">${words.desc}</span><u data-part="ctatext">${words.ctatext}</u></div>
+							</div>
+						</div>
+						<div class="lines" aria-hidden="true">${line(97)}${line(100)}${line(64)}</div>
+					</div>
+					<p class="hint">Where: <span data-part="where">${esc(where(sold[0]))}</span>. The fonts and colors are the website’s own.</p>
+				</div>
+			</div>
+		</section>`;
+}
+
+function card(one: Package, shop: Shop): string {
+	const { site, when } = shop;
+	const { what, next, takes, free, about, did } = telling(one, shop);
+	const hint = (words: string) => (words ? `<p class="hint">${words}</p>` : "");
+	const pages = one.choose
+		? `<div class="field"><label for="page-${one.id}">Your page</label><select id="page-${one.id}" name="page-${one.id}"><option value="">Choose a page</option>${pageNames(
+				site,
+				parts(one.pages),
+			)
+				.map(({ key, name }) => {
+					const said = when(one, [key]);
+					return `<option value="${esc(key)}">${esc(name)}${said ? ` (${esc(said)})` : ""}</option>`;
+				})
+				.join("")}</select></div>`
+		: "";
+	return `<form class="box" method="get" action="/${site.key}/sponsor"><input type="hidden" name="package" value="${one.id}">
+			<h3>${esc(one.name)}</h3><p class="price">${esc(price(one))}</p><p>${what}.</p>${about && `<p>${about}</p>`}
+			${hint(free || "Every day of the next year is free.")}${hint(next)}${hint(takes)}${hint(did)}${pages}
+			<button>Ask for this</button></form>`;
+}
+
+/** What each kind of ad needs, how it goes, and where a sponsor finds what is theirs. */
+function knowing({ site, spots, sold }: Shop): string {
+	const kinds = sold.map((one) => kindsOf(one, spots));
+	const takes = (format: string) => kinds.some((one) => one.formats.includes(format));
+	const sizes = [...new Set(kinds.flatMap((one) => one.sizes))];
+	const words = `business name up to ${LIMITS.sponsored} characters, message up to ${LIMITS.desc}, link text up to ${LIMITS.ctatext}`;
+	const file = `PNG, JPEG, GIF or WebP, up to ${MOST_PICTURE / 1_000_000} MB`;
+	const needs: Record<string, string> = {
+		text: `${words.charAt(0).toUpperCase()}${words.slice(1)}.`,
+		image: `The same, with a headline up to ${LIMITS.title} characters and a picture: 1200 × 628 is best, at least ${LEAST.width} × ${LEAST.height}, ${SHAPE} times as wide as it is high. ${file}.`,
+		banner: `One picture of exactly ${saySizes(sizes)}, or twice that for sharp screens. ${file}.`,
+	};
+	return `<section id="needs"><h2>What your ad needs</h2><dl class="needs">${Object.keys(needs)
+		.filter(takes)
+		.map((format) => `<dt>${esc(FORMATS[format])}</dt><dd>${esc(needs[format])}</dd>`)
+		.join("")}</dl></section>
+		<section id="how"><h2>How it goes</h2><ol>
+			<li><strong>You ask.</strong> Choose a package and a first day, and write your ad. You need no account, and asking isn’t a purchase.</li>
+			<li><strong>${esc(site.name)} answers.</strong> Someone reads every request before anything runs.</li>
+			<li><strong>Your ad runs.</strong> Readers see it under the word “${esc(site.label)}”.</li>
+			<li><strong>You see what it did.</strong> Your own page shows it day by day, for as long as you have its link.</li>
+		</ol></section>
+		<section id="yours"><h2>Already a sponsor?</h2><p>Your private page has your booking, your ad and its results, and you can approve the ad or ask for a change there. Open the link you got when you sent your request. If you can’t find it, ask ${esc(site.name)} for it.</p></section>`;
+}
+
+const STYLE = `
+main { max-width: 62rem; }
+h1 { font-size: clamp(2rem, 6vw, 3.25rem); letter-spacing: -0.02em; }
+.hint a { color: inherit; }
+header p:not(.hint, .buttons) { max-width: 40rem; font-size: 1.125rem; }
+main > section { margin-block: 3.5rem 0; scroll-margin-top: 1rem; }
+main > section > h2 { margin-block-start: 0; font-size: 1.5rem; }
+h3 { margin: 0; font-size: 1.125rem; }
+.bar { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; max-width: 62rem; margin-inline: auto; padding: 1rem 1.25rem 0; }
+.bar a { padding-block: 0.25rem; color: inherit; }
+.bar [aria-current] { font-weight: 600; text-decoration: none; }
+.bar .last { margin-inline-start: auto; }
+.note { max-width: 59.5rem; margin: 1rem auto 0; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+.buttons { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-block-start: 1.5rem; }
+.plain { background: none; color: inherit; box-shadow: inset 0 0 0 1px var(--quiet); }
+.stats { display: flex; flex-wrap: wrap; gap: 1rem 3rem; margin-block-end: 1.5rem; }
+.stats dd { font-size: 2rem; font-weight: 600; line-height: 1.2; }
+.chart { display: block; width: 100%; height: 9rem; border-block-end: 1px solid var(--line); touch-action: pan-y; }
+.chart .catch { fill: transparent; }
+.chart .bar-of { fill: var(--quiet); }
+.chart [data-on] .bar-of { fill: CanvasText; }
+.ends { display: flex; justify-content: space-between; margin-block: 0.25rem 0.5rem; }
+.two { display: grid; gap: 2rem; align-items: start; }
+.two > * { min-width: 0; }
+.two form > .field { margin-block-end: 1.25rem; }
+label[hidden] { display: none; }
+.stage { position: sticky; inset-block-start: 1rem; }
+.screens { display: flex; gap: 0.5rem; }
+.screens button { padding: 0.375rem 0.875rem; background: none; color: inherit; font-weight: 400; box-shadow: inset 0 0 0 1px var(--line); }
+.screens [aria-pressed=true] { font-weight: 600; box-shadow: inset 0 0 0 2px CanvasText; }
+.sheet { padding: 1.5rem; margin-block-end: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; }
+[data-screen=phone] .sheet { max-width: 22.5rem; padding: 1rem; }
+.lines { display: grid; gap: 0.625rem; }
+.lines > * { height: 0.625rem; border-radius: 0.25rem; background: var(--line); opacity: 0.5; }
+.lines > b { width: 60%; height: 1.25rem; margin-block-end: 0.25rem; }
+.spot { margin-block: 1.5rem; padding: 0.75em 1em; border: 1px solid currentColor; }
+.spot .label { display: block; font-size: 0.8em; }
+.shown-ad { display: flex; flex-wrap: wrap; gap: 0.75em 1em; margin-block-start: 0.25em; }
+.its-picture { display: grid; place-items: center; flex: 1 1 10em; max-width: 20em; aspect-ratio: 1.91; overflow: hidden; background: light-dark(#eee, #333); }
+.its-picture img { width: 100%; height: 100%; object-fit: cover; }
+.its-picture [hidden] { display: none; }
+.its-words { flex: 2 1 12em; min-width: 0; }
+.its-words > * { display: block; }
+[data-stage][data-format=text] :is(.its-picture, [data-part=title]), [data-stage][data-format=banner] .its-words { display: none; }
+[data-stage][data-format=banner] .its-picture { flex: 0 1 auto; max-width: 100%; }
+[data-stage][data-format=banner] .spot { padding: 0; border: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr)); gap: 1rem; }
+.cards .box { display: flex; flex-direction: column; margin: 0; padding: 1.25rem; }
+.cards .field { margin-block-end: 1rem; }
+.cards button { align-self: start; margin-block-start: auto; }
+.price { font-size: 1.5rem; font-weight: 600; }
+.needs { grid-template-columns: 1fr; }
+.needs dt { color: inherit; font-weight: 600; }
+.needs dd { margin-block-end: 0.75rem; max-width: 44rem; }
+ol { max-width: 44rem; padding-inline-start: 1.25rem; }
+li { margin-block-end: 0.5rem; }
+#yours p, #numbers > .hint:not(.ends) { max-width: 44rem; }
+@media (min-width: 52rem) { .two { grid-template-columns: 2fr 3fr; gap: 3rem; } }
+@media print { .bar, .note, .buttons, #try, button { display: none; } }
+`;

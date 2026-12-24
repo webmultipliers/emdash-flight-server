@@ -8,10 +8,12 @@
  *
  * A booking holds its days from the moment it is a draft, so one that waits to
  * be paid isn't sold again. A draft can have a last day for that (held_until).
+ * An order whose sponsor may renew first (renew_days) also holds the days a
+ * renewal would have, until their time to answer is over.
  */
 
 import { type Candidate, compete, explain, voiceOf } from "./engine.ts";
-import { lapsed, shared } from "./orders.ts";
+import { lapsed, renewsUntil, shared } from "./orders.ts";
 import { DEVICES, isAddress, keysAt, opens, parts, type Times, type Visit, WEEK } from "./pages.ts";
 import type { Records } from "./store.ts";
 import { addDays } from "./time.ts";
@@ -46,8 +48,10 @@ export interface Spot {
 
 export interface Held extends Spot, Span {
 	flight: number;
-	/** The last day a draft holds them, or empty for a booking that stays. */
+	/** The last day they are held, or empty for a booking that stays. */
 	until: string;
+	/** Nothing is booked then: they are kept for its sponsor to renew. */
+	kept?: true;
 }
 
 /** A flight and its order, as they are stored. */
@@ -55,8 +59,12 @@ export interface Sold {
 	id: number;
 	placement_id: number;
 	sponsor_id: number;
+	kind: string;
 	status: string;
 	held_until: string;
+	renew_days: number;
+	/** Whether another order goes on from its own. Only known of one with days to renew. */
+	followed: number;
 	tier: string;
 	voice: number;
 	enabled: number;
@@ -72,13 +80,19 @@ export interface Sold {
 	hours: string;
 }
 
-/** The days some flights hold today. House flights hold none: they fill what is free. */
+/**
+ * The days some flights hold today, and after them those kept for a renewal.
+ * House flights hold none: they fill what is free. Without a day nothing is kept,
+ * because that asks what is booked.
+ */
 export function holding(sold: Sold[], today: string): Held[] {
-	return sold
+	const booked = sold
 		.filter((one) => one.enabled === 1 && one.tier !== "house" && HOLDS.includes(one.status) && !lapsed(one, today))
 		.map((one) => {
 			const { starts, ends } = shared(one, { starts: one.order_starts, ends: one.order_ends });
-			return {
+			const order = { ...one, starts: one.order_starts, ends: one.order_ends };
+			const until = one.followed ? "" : renewsUntil(order);
+			const held: Held = {
 				flight: one.id,
 				until: one.status === "draft" ? one.held_until : "",
 				sponsor: one.sponsor_id,
@@ -93,8 +107,18 @@ export function holding(sold: Sold[], today: string): Held[] {
 				countries: parts(one.countries),
 				...((one.weekdays || one.hours) && { times: { weekdays: one.weekdays, hours: one.hours } }),
 			};
+			return { held, order, until };
 		})
-		.filter((one) => one.starts <= one.ends);
+		.filter(({ held }) => held.starts <= held.ends);
+	return [
+		...booked.map(({ held }) => held),
+		...booked.flatMap(({ held, order, until }): Held[] => {
+			if (today === "" || until < today) return [];
+			// A renewal runs for as many days, right after it (renew() in billing.ts).
+			const later = Math.round((Date.parse(order.ends) - Date.parse(order.starts)) / 86400000) + 1;
+			return [{ ...held, starts: addDays(held.starts, later), ends: addDays(held.ends, later), until, kept: true }];
+		}),
+	];
 }
 
 const kept = new WeakMap<Records, Map<string, Held[]>>();
@@ -110,7 +134,13 @@ export function held(all: Records, today: string): Held[] {
 		all.flights.flatMap((flight) => {
 			const order = orders.get(flight.order_id);
 			return order
-				? [{ ...flight, sponsor_id: order.sponsor_id, status: order.status, held_until: order.held_until, order_starts: order.starts, order_ends: order.ends }]
+				? [
+						{
+							...flight,
+							...{ sponsor_id: order.sponsor_id, kind: order.kind, status: order.status, held_until: order.held_until },
+							...{ renew_days: order.renew_days, followed: order.followed ?? 0, order_starts: order.starts, order_ends: order.ends },
+						},
+					]
 				: [];
 		}),
 		today,
@@ -323,7 +353,7 @@ function draftsIn(all: Records): Set<number> {
 /** What a placement has sold on some days, in percent, on the page where most of it is. */
 export interface Shares extends Span {
 	sold: number;
-	/** Promised by drafts. */
+	/** Promised by drafts, or kept for a sponsor to renew. */
 	drafts: number;
 	/** What is left on that page. */
 	free: number;
@@ -346,7 +376,7 @@ export function shares(placement: number, all: Records, today: string, span: Spa
 		const pages = visits(everywhere, voiced).map((visit) => {
 			const { reasons } = explain(flights, "", visit);
 			const part = (draft: boolean) =>
-				voiced.reduce((sum, one, index) => sum + (reasons.get(index) === "in" && drafts.has(one.flight) === draft ? voiceOf(one) : 0), 0);
+				voiced.reduce((sum, one, index) => sum + (reasons.get(index) === "in" && (one.kept || drafts.has(one.flight)) === draft ? voiceOf(one) : 0), 0);
 			return { sold: part(false), drafts: part(true) };
 		});
 		const most = pages.reduce((a, b) => (b.sold + b.drafts > a.sold + a.drafts ? b : a), { sold: 0, drafts: 0 });

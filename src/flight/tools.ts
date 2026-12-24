@@ -28,7 +28,7 @@ import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
-import { fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
+import { ENDS_SOON, fromUnits, KINDS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, leftOut, money, rates, readAsked, report, sum } from "./report.ts";
@@ -122,6 +122,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		voice: "the part of the traffic it sells, in percent; 0 splits what is left",
 		whole:
 			"true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. Its placements should be all the ones those pages have",
+		renew_days: `how many days a sponsor has to renew before others are offered the days after theirs, 0 to ${ENDS_SOON}; 0 is none. They count from two weeks before the last day`,
 		prepaid: "true or false: whether what is booked from it is authorized by itself once it is paid in full",
 		days: "how many it runs, 1 to 366",
 		amount: "such as 750.00; empty is a price to agree on",
@@ -169,6 +170,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		due: "YYYY-MM-DD",
 		reference: "a plain ID, never a link",
 		pay_url: "where the sponsor pays, https only; they see it on their private page until it is paid",
+		renew_days: `how many days its sponsor has to renew before others are offered the days after it, 0 to ${ENDS_SOON}; 0 is none. They count from two weeks before its last day`,
 		prepaid: "true or false: whether a draft is authorized by itself, and so runs, once it is paid in full",
 		campaign: "its name in its links' UTM tags, which readers can see; empty is its number",
 		held_until: "the last day it holds its days while it is a draft, YYYY-MM-DD; empty is no end",
@@ -529,7 +531,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	availability: tool({
 		description:
-			"The days a placement can't give an ad what it would be sold, from today on, and who has them. Look before booking. With a share of voice, that is when the voices would add up to more than 100. Without one, when others have all of the traffic. Drafts hold their days, until their hold ends if it has a last day. An empty last day has no end.",
+			"The days a placement can't give an ad what it would be sold, from today on, and who has them. Look before booking. With a share of voice, that is when the voices would add up to more than 100. Without one, when others have all of the traffic. Drafts hold their days, until their hold ends if it has a last day, and days kept for a sponsor to renew are taken until their time to answer is over. An empty last day has no end.",
 		input: z.object({
 			placement_id: id,
 			pages: z.array(z.string()).default([]).describe("Keys from the site's pages the ad would be for. Empty is every page"),

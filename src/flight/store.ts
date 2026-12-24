@@ -5,7 +5,7 @@ import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
 import { type Ad, CODE, DEFAULT_FORMATS, creativeProblems, FORMATS, IMAGE_KEY, isPayLink, isSized, isWebAddress, SIZE, slotSize } from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
 import { EMAIL, type Letter, REPORTS, SENDING } from "./sending.ts";
-import { fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
+import { ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, shared, STATUSES, TIER_NAMES, toUnits } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
@@ -83,6 +83,8 @@ export interface Package {
 	whole: number;
 	/** Whether what is booked from it is authorized once it is paid in full. */
 	prepaid: number;
+	/** How many days its sponsor has to renew before others are offered the days after it, or 0. */
+	renew_days: number;
 	days: number;
 	/** Empty is a price to agree on. */
 	amount: number | null;
@@ -159,6 +161,7 @@ export interface SponsorRequest {
 	whole: number;
 	/** Whether its order is authorized once it is paid in full. */
 	prepaid: number;
+	renew_days: number;
 	starts: string;
 	ends: string;
 	/** The issues it asked for, comma-separated, and the last day of its flights when that isn't its own. */
@@ -275,6 +278,10 @@ export interface Order {
 	whole: number;
 	/** Whether a draft is authorized once it is paid in full. */
 	prepaid: number;
+	/** How many days its sponsor has to renew before others are offered the days after it, or 0. */
+	renew_days: number;
+	/** Whether another order goes on from it, where it has such days (FOLLOWED in orders.ts). */
+	followed?: number;
 	/** Whether its sponsor sees the part of the views they were sold and got (audit.ts). */
 	shares: number;
 	/** Whether it is put away: out of the lists, and still in the reports. */
@@ -566,6 +573,9 @@ function whole(values: Values, name: string, least: number, most: number, what: 
 	return value;
 }
 
+/** The time to renew first starts when an order nears its end, so more days than that would be cut off. */
+const renewDays = (values: Values): number => whole({ days: values.renew_days || 0 }, "days", 0, ENDS_SOON, "The days to renew first");
+
 /** The most sponsors one issue can have. */
 export const MOST_SPOTS = 50;
 const MOST_PEOPLE = 1_000_000_000;
@@ -727,6 +737,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			voice: voice(values),
 			whole: values.whole === true ? 1 : 0,
 			prepaid: values.prepaid === true ? 1 : 0,
+			renew_days: renewDays(values),
 			days,
 			...price(values),
 			enabled: on(values),
@@ -814,6 +825,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			reports,
 			whole: values.whole === true ? 1 : 0,
 			prepaid: values.prepaid === true ? 1 : 0,
+			renew_days: renewDays(values),
 			shares: values.shares === true ? 1 : 0,
 		};
 	},
@@ -975,6 +987,7 @@ const LABELS: Record<string, string> = {
 	ceiling: "daily limit",
 	campaign: "campaign in its links",
 	held_until: "last day of its hold",
+	renew_days: "days to renew before others",
 	pay_url: "payment link",
 	letters: "emails to sponsors",
 	reply_to: "address for replies",
@@ -1307,7 +1320,7 @@ export async function book(
 					]),
 			db
 				.prepare(
-					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until, whole, prepaid) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, held_until, whole, prepaid, renew_days) VALUES (${SPONSOR}, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 				)
 				.bind(
 					sponsor,
@@ -1321,6 +1334,7 @@ export async function book(
 					until,
 					values.whole === true ? 1 : 0,
 					values.prepaid === true ? 1 : 0,
+					renewDays(values),
 				),
 			...placements.map(({ id }) =>
 				db

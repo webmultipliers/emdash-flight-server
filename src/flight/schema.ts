@@ -552,6 +552,12 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE ad_totals ADD COLUMN seconds INTEGER NOT NULL DEFAULT 0",
 		"ALTER TABLE ad_totals ADD COLUMN timed INTEGER NOT NULL DEFAULT 0",
 	],
+	// How many days a sponsor has to renew before the days after theirs are offered to others. 0 is none.
+	[
+		"ALTER TABLE packages ADD COLUMN renew_days INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE sponsor_requests ADD COLUMN renew_days INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN renew_days INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

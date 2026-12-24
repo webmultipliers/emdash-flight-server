@@ -180,7 +180,7 @@ function trying({ site, spots, sold }: Shop): string {
 
 function card(one: Package, shop: Shop): string {
 	const { site, when } = shop;
-	const { what, next, takes, free, pays, about, did } = telling(one, shop);
+	const { what, next, takes, free, pays, renews, about, did } = telling(one, shop);
 	const hint = (words: string) => (words ? `<p class="hint">${words}</p>` : "");
 	const pages = one.choose
 		? `<div class="field"><label for="page-${one.id}">Your page</label><select id="page-${one.id}" name="page-${one.id}"><option value="">Choose a page</option>${pageNames(
@@ -195,7 +195,7 @@ function card(one: Package, shop: Shop): string {
 		: "";
 	return `<form class="box" method="get" action="/${site.key}/sponsor"><input type="hidden" name="package" value="${one.id}">
 			<h3>${esc(one.name)}</h3><p class="price">${esc(price(one))}</p><p>${what}.</p>${about && `<p>${about}</p>`}
-			${hint(free || "Every day of the next year is free.")}${hint(next)}${hint(takes)}${hint(pays)}${hint(did)}${pages}
+			${hint(free || "Every day of the next year is free.")}${hint(next)}${hint(takes)}${hint(pays)}${hint(renews)}${hint(did)}${pages}
 			<button>Ask for this</button></form>`;
 }
 

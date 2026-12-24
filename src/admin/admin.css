@@ -603,6 +603,9 @@
 	touch-action: pan-x pan-y;
 	cursor: grab;
 }
+.flight-booked[data-fixed] {
+	cursor: pointer;
+}
 .flight-booked[data-moving] {
 	z-index: 5;
 	box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);

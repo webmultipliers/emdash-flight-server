@@ -11,7 +11,7 @@ import { creativeProblems, IMAGE_KEY, isWorded, shapeNote } from "../creative.ts
 import type { Clicked } from "../clicks.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { issueProblems } from "../newsletters.ts";
-import { fromUnits, lapsed, owing, priceIn } from "../orders.ts";
+import { fromUnits, lapsed, owing, priceIn, renewed, renewsUntil } from "../orders.ts";
 import { renewsOn } from "../billing.ts";
 import { stoppedWord } from "../sites.ts";
 import { isPayableHere } from "../pay.ts";
@@ -393,12 +393,24 @@ function renewing(order: Order, all: Records, given: Record<string, string>, day
 		accessory: go("Open it", { view: "orders", id: one.id }),
 	});
 	const before = all.orders.find((one) => one.id === order.follows);
+	const until = all.flights.some((one) => one.order_id === order.id && one.enabled) && !renewed(order, all.orders) ? renewsUntil(order) : "";
 	const makesUp = order.kind === "comp" && before !== undefined && before.kind !== "comp";
 	return [
 		...(before ? [link(before, makesUp ? "It makes up for" : "It renews")] : []),
 		...all.orders
 			.filter((one) => one.follows === order.id)
 			.map((one) => link(one, one.kind === "comp" && order.kind !== "comp" ? "Made up for by" : "Renewed by")),
+		...(until === ""
+			? []
+			: [
+					{
+						type: "section",
+						text:
+							until < day
+								? `Its sponsor’s time to renew first ended on ${brief(until)}. Others can have the days after it.`
+								: `The days after it are kept for its sponsor until ${brief(until)}. Then others can have them.`,
+					} as Block,
+				]),
 		...(order.status === "draft"
 			? []
 			: [

@@ -198,7 +198,7 @@ export async function fromLibrary({ library, bucket }: Shelf, key: string): Prom
 const NAMED = {
 	[ASKED]: `SELECT img FROM sponsor_requests WHERE img <> '' UNION ALL SELECT original FROM sponsor_requests WHERE original <> ''
 		UNION ALL SELECT json_extract(each.value, '$.img') FROM sponsor_requests r, json_each(r.sizes) each WHERE r.sizes <> '' AND json_extract(each.value, '$.img') IS NOT NULL`,
-	[OWN]: "SELECT img FROM sponsor_pictures",
+	[OWN]: "SELECT img FROM sponsor_pictures UNION ALL SELECT img FROM order_changes WHERE img <> ''",
 };
 
 /** Delete the pictures whose request was booked, deleted or forgotten, or never came to be, and those a sponsor no longer keeps. */

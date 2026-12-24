@@ -149,6 +149,7 @@ export function overview(
 	for (const one of did.values()) for (const name of ["served", "seen", "clicks"] as const) sums[name] += one[name];
 	const over = all.refused.find((one) => one.reason === "ceiling");
 	const waiting = all.requests.filter((one) => one.status === "new").length;
+	const asked = [...new Set(all.amending.map((one) => one.order_id))];
 	const free = toOffer(all, today).length;
 	const due = all.prospects.filter((one) => isDue(one, today)).length;
 	const mail = unread(all).length;
@@ -171,6 +172,15 @@ export function overview(
 						type: "section",
 						text: waiting === 1 ? "A sponsor’s request waits for your answer." : `${waiting} sponsors’ requests wait for your answer.`,
 						accessory: go("Open requests", { view: "requests" }, "primary"),
+					} as Block,
+				]
+			: []),
+		...(asked.length > 0
+			? [
+					{
+						type: "section",
+						text: asked.length === 1 ? "A sponsor asks to change their booking." : `${asked.length} sponsors ask to change their booking.`,
+						accessory: asked.length === 1 ? go("Open the order", { view: "orders", id: asked[0] }, "primary") : go("Open deals", { view: "deals" }, "primary"),
 					} as Block,
 				]
 			: []),

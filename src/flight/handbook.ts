@@ -473,6 +473,7 @@ function selling({ all, server, person, now }: Now): string {
 			<li>You book it, which makes the order and its flights as a draft, or decline it. A draft holds its days.</li>
 			<li>They pay from their private page, once you <a href="/guide/docs/payments">connected your Stripe account</a>. Or you agree on payment yourself, and the order can have the link to where they pay. It can be <a href="/guide/docs/payments#paid-in-parts">paid in parts</a>, such as a deposit first. If they need an invoice, <a href="/guide/docs/accounting#invoices">write one on the order</a>.</li>
 			<li>You authorize the order, and it runs on its days. With <strong>Goes live once it is paid</strong>, that happens by itself.</li>
+			<li>While it runs, a sponsor can ask for more or less of the views, a break or another picture, where the package has <strong>Let sponsors ask for changes</strong>. What you allow there is made by itself, and never takes a part from another booking. ${all.amending.length > 0 ? `<strong>${count(all.amending.length, "change waits", "changes wait")} for you now.</strong> ` : ""}<a href="/guide/docs/selling#changes-while-an-ad-runs">How it works</a></li>
 			<li>Near its last day you hear of it, to ask whether they go on. With <strong>days to renew first</strong>, the days after it are offered to nobody else until those are over.</li></ol>`;
 }
 

@@ -33,6 +33,8 @@ Once you made a booking of their request, their private page has a **Pay** butto
 
 The button isn't there when the order is cancelled, has no price or is paid, when the hold on its days ended, or when the order has a **Payment link** of its own. The link is shown then.
 
+A sponsor can also pay here for [more of the views](selling.md#changes-while-an-ad-runs) while their ad runs, where the package allows it. That is a payment of its own, and the change is made once it arrived.
+
 A payment from a bank account can take some days. The page says that it is on its way, and a draft keeps its days in the meantime.
 
 ## Goes live once it is paid
@@ -87,6 +89,8 @@ When a booking got fewer views than it was sold, you can owe the sponsor a part 
 The sponsor's screen has the balance, and a line for each part that was given, used, put back or ended. No line is ever changed. Credit can't be used twice, and what ends first is used first.
 
 Credit is never money. It isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order.
+
+Credit is also given by itself, when a sponsor [gives up a part of the views](selling.md#changes-while-an-ad-runs) and the package allows it. The line says so.
 
 ## What you earned in each month
 

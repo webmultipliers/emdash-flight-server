@@ -236,3 +236,23 @@ test("a flight's screen adds an ad, sets its turns and takes the first one out",
 	await submit(`ads:flights:${flight}`, { [`ad_${creative}`]: 0, [`ad_${second}`]: 2 });
 	assert.deepEqual(await turns(), [second, 1, ""]);
 });
+
+test("a change a sponsor asks for is on the overview, the deals and its order, and is answered there", async () => {
+	const { db, press, submit, sqlite, order, flight } = await admin();
+	sqlite.exec(`UPDATE flights SET voice = 40 WHERE id = ${flight}; UPDATE orders SET ends = '' WHERE id = ${order};
+		INSERT INTO order_changes (order_id, at, kind, voice, was, price, currency, status) VALUES (${order}, 1, 'share', 60, 40, 10000, 'USD', 'new')`);
+	assert.match(JSON.stringify(await press("go:overview", { view: "overview" })), /A sponsor asks to change their booking/);
+	assert.match(JSON.stringify(await press("go:deals", { view: "deals" })), /asked to change the booking/);
+	const shown = JSON.stringify(await press("go:orders", { view: "orders", id: order }));
+	assert.match(shown, /60% of the views instead of 40%/);
+	assert.match(shown, /"initial_value":"100\.00"/);
+	const use = `amend:use:${order}:1`;
+	const wrong = await submit(use, { price: "lots", reply: "Fine by us" });
+	assert.deepEqual([wrong.toast?.type, /"initial_value":"lots"/.test(JSON.stringify(wrong))], ["error", true]);
+	assert.match(JSON.stringify(wrong), /Fine by us/);
+	const done = await submit(use, { price: "-80", reply: "Fine by us" });
+	assert.equal(done.toast?.type, "success");
+	const all = await everything(db);
+	assert.deepEqual([all.flights[0].voice, all.orders[0].amount, all.orders[0].credited], [60, 125050, 8000]);
+	assert.ok(!JSON.stringify(done).includes("asks for a change"));
+});

@@ -122,6 +122,11 @@ export interface Package {
 	history: number;
 	/** Whether sponsors can send a picture, for an image ad or a banner. */
 	pictures: number;
+	/** Whether the sponsor of an order booked from it can ask to change it on their page (amend.ts), and what is then made without the operator: a share from the least to the most, and days of pause in all. 0 is nothing. */
+	changing: number;
+	voice_least: number;
+	voice_most: number;
+	pause_most: number;
 	/** The newsletter it has a spot in, or 0, and in how many of its next issues. */
 	newsletter_id: number;
 	issues: number;
@@ -382,6 +387,8 @@ export interface Order {
 	ad_due: string;
 	/** The order it renews or makes up for, or 0. */
 	follows: number;
+	/** The package it was booked from, or 0. */
+	package_id: number;
 	/** Where its sponsor pays, or empty. */
 	pay_url: string;
 	/** How often its sponsor is emailed its results (letters.ts), or empty. */
@@ -481,6 +488,8 @@ export interface Records {
 	refused: { reason: string; refused: number }[];
 	/** The changes sponsors asked for that wait for an answer (approvals.ts). */
 	proposed: { order_id: number; creative_id: number }[];
+	/** The orders whose sponsor asked for a change that waits for an answer (amend.ts). */
+	amending: { order_id: number }[];
 	/** Orders whose last day for the ad passed with something missing, as watch.ts found, with that day: "ad:12:2027-03-01". */
 	missed: string[];
 	/** Emails to sponsors: the ones that need the operator first, then the latest. */
@@ -938,6 +947,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (odd) throw new Problem(`“${odd}” isn’t on the list of pages of the package’s site.`);
 		const choose = values.choose === true;
 		if (choose && pages === "") throw new Problem("Choose the pages a sponsor can pick from.");
+		const share = (name: string, what: string) => whole({ [name]: values[name] || 0 }, name, 0, 100, what);
+		const [least, most] = [share("voice_least", "The least share"), share("voice_most", "The most share")];
+		if (least > 0 && most > 0 && least > most) throw new Problem("The least share a sponsor can change to is over the most.");
 		return {
 			site_id: site,
 			name,
@@ -956,6 +968,10 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			enabled: on(values),
 			history: values.history === true ? 1 : 0,
 			pictures: values.pictures === true ? 1 : 0,
+			changing: values.changing === true ? 1 : 0,
+			voice_least: least,
+			voice_most: most,
+			pause_most: whole({ pause_most: values.pause_most || 0 }, "pause_most", 0, 90, "The days of pause"),
 			newsletter_id: newsletter?.id ?? 0,
 			issues,
 		};
@@ -1278,6 +1294,9 @@ const LABELS: Record<string, string> = {
 	early_percent: "percent off for asking early",
 	bundle: "percent off for all of it together",
 	renew_days: "days to renew before others",
+	voice_least: "least share a sponsor can change to",
+	voice_most: "most share a sponsor can change to",
+	pause_most: "days a sponsor can pause",
 	offers_until: "last day for offers",
 	pay_url: "payment link",
 	trade: "what was received for it",
@@ -1337,6 +1356,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "listed") return row.listed ? "named on pages for readers" : "no longer named on pages for readers";
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
+				if (name === "changing") return row.changing ? "sponsors can ask to change a booking" : "sponsors can no longer ask to change a booking";
 				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
 				if (name === "whole") return row.whole ? "the whole page, with no other sponsor beside it" : "no longer the whole page";
 				if (name === "prepaid") return row.prepaid ? "goes live once it is paid" : "no longer goes live by being paid";
@@ -1352,6 +1372,9 @@ function difference(old: Row, row: Row): string {
 }
 
 const sentence = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
+
+/** What changed in a record, as save() writes it in the log. For the few places that write a flight or an order themselves (amend.ts). */
+export const sayChange = (old: object, row: object): string => sentence(difference(old as Row, row as Row));
 
 /** A new record as it would be stored, by the same rules as one that is saved. Nothing is written. */
 export const clean = (table: Table, values: Values, all: Records): Row => CLEAN[table](values, all, undefined);
@@ -1477,6 +1500,7 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 			.bind(now, actor.name, actor.via, ONE[table], id),
 		...(table === "orders" ? [db.prepare("DELETE FROM checkouts WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM letters WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
+		...(table === "orders" ? [db.prepare("DELETE FROM order_changes WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM agreement_asks WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM proposals WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "sponsors"
@@ -1550,6 +1574,8 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 			.bind(ids),
 		// A picture can show a person. Those in ads stay with the ads.
 		db.prepare("DELETE FROM sponsor_pictures WHERE sponsor_id = ?").bind(id),
+		// Of a change they asked for, what it was and what it cost stays with the order.
+		db.prepare("UPDATE order_changes SET reply = '', img = '' WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?)").bind(id),
 		db.prepare("UPDATE ad_answers SET note = '', reply = '' WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?)").bind(id),
 		db
 			.prepare(

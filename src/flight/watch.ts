@@ -63,6 +63,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		requests: [],
 		refused: [],
 		proposed: [],
+		amending: [],
 		missed: [],
 		letters: [],
 		newsletters: newsletters.results as Newsletter[],

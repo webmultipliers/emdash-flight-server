@@ -83,6 +83,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/pulse.ts`         | Whether a website or placement went quiet, against the same hours of the last week              |
 | `src/flight/approvals.ts`     | What a sponsor says about their ad: a yes, or a change in up to three versions that waits for the operator, and using some of them |
 | `src/flight/talk.ts`          | What a sponsor and the operator write to each other under an ad, and the one story of it both read |
+| `src/flight/amend.ts`         | What a sponsor changes in a running order: its price, whether it takes a part from anyone, making it all or not at all, and the operator's answer |
+| `src/flight/changing.ts`      | The page where they do, and what the page of their booking says about it                        |
 | `src/flight/versions.ts`      | The page that shows those versions side by side on the website, on a phone and a computer. Pure |
 | `src/flight/letters.ts`       | Emails to sponsors: which there should be, their words, and sending them                        |
 | `src/flight/sending.ts`       | The kinds of those emails and the choices for them, for `store.ts` and the screens              |
@@ -286,6 +288,8 @@ By subject. Read the ones for what you change.
 - A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.
 - `mailHtml()` (`block.ts`) uses a table and inline styles, because mail programs drop the rest. It sets no colors, so that a dark mailbox stays readable.
 - A sponsor's change to an ad never goes live by itself, and a missing yes never stops an ad.
+- A sponsor changes a running order only as its package allows (`changing`), and `make()` (`amend.ts`) is the one place that does it: one batch, whose first statement takes the change only if nothing was booked or changed since `fits()` looked, and every other one hangs on that. A new kind of change goes through both. `fits()` counts the sponsor's own other bookings as somebody else's. What was paid for and no longer fits waits for the operator (`paid`), and never makes room by itself.
+- A sponsor whose change isn't made at once reads only that the website answers, never why. The price is worked out from what was first agreed (`basis`), so going up and down again costs nothing. Less gives credit that names no order, or `shortfall()` would take it for one that made up for a problem.
 - Versions of an ad are rows of `ad_answers` written in one batch, so their IDs follow each other (`sentTogether()`), and are answered together. `answerChange()` takes them before it makes anything, so two people can't make the ads twice, and gives them back when a save fails.
 - What was written under an ad goes to nobody by email, and a sponsor never sees who here wrote it. Both sides read `story()` (`talk.ts`), which leaves out what an ad said before anyone talked about it.
 - A link to look at a version (`lookToken()`) is made only for whoever can answer it, lasts a day, and shows nothing once it is answered.
@@ -317,6 +321,7 @@ By subject. Read the ones for what you change.
 - A journal (`books.ts`) always adds up to 0 and to what Reports says, and is only made for a month that is over. The columns of its files are what those programs ask for, so they are no place for one of ours. A new kind of money there needs its line in `journalOf()` and in the table of `docs/accounting.md`.
 - Nobody is emailed about money that may be on its way (`onTheWay()` in `letters.ts`), and `stillOwed()` asks again right before one goes.
 - Only a restricted Stripe key (`rk_`) is kept, in `pay_accounts`. It is in no screen, log, tool's answer or backup, and `Refused` (`stripe.ts`) never repeats what Stripe says about a key, which holds a part of it. A new thing to ask Stripe needs its permission in `PERMISSIONS`, and every publisher a new key: avoid it.
+- A page to pay a change names it (`change_id` of `checkouts`), and costs that change alone. `settle()` counts the money first and then makes the change, so a server that stops in between finds it again (`finishPaid()`).
 - There is no webhook. A payment is found when its sponsor comes back, or by the trigger in Stripe's events, so both can find the same one, in any order and more than once: `payments.external` is unique, and everything `pay.ts` writes has to be safe to do twice.
 - An attempt to pay is in `checkouts` before Stripe is asked, and only a payment that names one is ours: the account can have a shop of its own. A payment of Stripe's can't be removed or typed by hand (`source`).
 - An amount goes to Stripe through `scale()`: it counts some currencies in other units than people do.

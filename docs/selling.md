@@ -215,6 +215,32 @@ The first version you use goes in the ad itself. Every other one becomes a creat
 
 **Under each ad, you and the sponsor write to each other.** On the ad's screen it is **Talk with the sponsor**, and on their page **About this ad**. What was asked, approved, used and changed is in the same place, in the order it happened. They never see who of you wrote something. You get an email when they write. They get one if your website [emails its sponsors](emails.md#emails-to-sponsors). Neither says what was written, only that there is something new.
 
+## Changes while an ad runs
+
+A sponsor who wants more of the views, or a week off, doesn't have to write to you. On a package, under **Changes while it runs**, turn on **Let sponsors ask for changes**. The private page of an order booked from it, also one from before, then has **Change this booking** while the order is authorized. It is off until you turn it on.
+
+| They ask for | What it costs | Made without you |
+| --- | --- | --- |
+| **More of the views** | The same rate, for the days after today | Up to the **most share** you set, once it is paid through Stripe |
+| **Less of the views** | The same rate for the days after today, back as [credit](payments.md#credit-for-a-sponsor) | Down to the **least share** you set, at once |
+| **A break** of some days | Nothing. The booking ends as many days later | Up to the **days of break** you set, in all |
+| **Another picture** for an image ad or a banner | Nothing | Never. It waits for you |
+
+The page shows the price or the new days before anything happens. Someone with 40% of the views for 31 days at $1,250.50 who wants 60% with 21 days left pays $423.56: the price of half as much again, for 21 of 31 days.
+
+**Nobody loses a part of what they were sold.** The server asks the same rules that choose each ad whether there is room, and asks again at the moment it makes the change. If there isn't, the change waits for you, and the sponsor only reads that you will answer. When the room goes while they pay, nothing is made. You get an email that says so. Make it anyway, or leave it and refund that payment in Stripe.
+
+Everything else waits for you: more or less than you allow, an order without a price or a last day, one that is also in a newsletter, or one with a payment link of its own. You get an email, and it is on the Overview and under **Deals**. On the order's screen you see what it adds to the price, can type another amount, and are told if another booking is in the way. Your answer and your note are on their page.
+
+Good to know:
+
+- A share can only be changed here where all of the order's flights have the same one. An order that runs until a number of views can't take a break.
+- Less of the views never lowers the price of the order. The credit pays what is still open on it first, and the rest is theirs for another booking.
+- What you add without a payment is due with the next part, or two weeks later.
+- A break makes two flights out of one: before it and after it. Renewing the order copies the break too, and the price as it is then, so look at both on the draft.
+- An [insertion order](#have-a-sponsor-accept-an-insertion-order) that was accepted asks for a yes again when the price, the days or the share changed.
+- One change waits at a time, a new one takes its place, and a sponsor can ask ten times a day.
+
 ## When the days are taken
 
 The page for sponsors has a waiting list under the form, while some days of a package can't be chosen. Someone picks what they want and a first day, and leaves an email address. They write no ad, and nothing is booked.

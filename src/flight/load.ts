@@ -537,7 +537,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 	const of = (column: string) => (want.sites ? `${column} IN ${listOf(want.sites)}` : "1 = 1");
 	const having = (table: Many, column = "id") => (want.sites ? `${column} IN (${within(table, want.sites)})` : "1 = 1");
 	const reads = first(db, want, part, today);
-	const [sites, placements, packages, codes, waiting, newsletters, refused, proposed, missed, facts, ...seeds] = await db.batch([
+	const [sites, placements, packages, codes, waiting, newsletters, refused, proposed, amending, missed, facts, ...seeds] = await db.batch([
 		db.prepare(`SELECT * FROM sites WHERE ${of("id")} ORDER BY name`),
 		db.prepare(`SELECT * FROM placements WHERE ${of("site_id")} ORDER BY site_id, name`),
 		db.prepare(`SELECT * FROM packages WHERE ${of("site_id")} ORDER BY site_id, id`),
@@ -546,6 +546,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 		db.prepare(`SELECT * FROM newsletters WHERE ${of("site_id")} ORDER BY name`),
 		db.prepare(`SELECT reason, SUM(refused) AS refused FROM refused WHERE ${of("site_id")} GROUP BY reason ORDER BY refused DESC`),
 		db.prepare(`SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' AND ${having("creatives", "creative_id")} ORDER BY id`),
+		db.prepare(`SELECT order_id FROM order_changes WHERE status = 'new' AND ${having("orders", "order_id")} ORDER BY id`),
 		db.prepare("SELECT key FROM watched WHERE key LIKE 'ad:%'"),
 		db.prepare(`SELECT (SELECT COALESCE(MAX(id), 0) FROM changes) AS version, EXISTS (SELECT 1 FROM sponsors WHERE ${having("sponsors")}) AS sponsors, EXISTS (SELECT 1 FROM creatives WHERE ${having("creatives")}) AS creatives,
 			(SELECT COUNT(*) FROM (SELECT 1 FROM orders WHERE ${having("orders")} LIMIT 2)) AS orders, EXISTS (SELECT 1 FROM flights WHERE ${having("flights")}) AS flights, EXISTS (SELECT 1 FROM sponsor_requests WHERE ${of("site_id")}) AS requests,
@@ -593,6 +594,7 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 		requests: [...found.requests.values()].sort((a, b) => Number(b.status === "new") - Number(a.status === "new") || byNewest(a, b)),
 		refused: refused.results as Records["refused"],
 		proposed: proposed.results as Records["proposed"],
+		amending: amending.results as Records["amending"],
 		missed: (missed.results as { key: string }[]).map((one) => one.key),
 		letters: [...found.letters.values()].sort(
 			(a, b) => Number(["draft", "failed"].includes(b.status)) - Number(["draft", "failed"].includes(a.status)) || byNewest(a, b),
@@ -684,6 +686,7 @@ export async function loadOrder(db: D1Database, id: number): Promise<Records> {
 		requests: [],
 		refused: [],
 		proposed: [],
+		amending: [],
 		missed: [],
 		letters: [],
 		newsletters: newsletters.results as Newsletter[],

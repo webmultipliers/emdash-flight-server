@@ -18,6 +18,7 @@ import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, VERDICTS } from
 import { mailHtml, mailText } from "./block.ts";
 import { clickDays, CLICKS_NOTE, goAddress, PLACES } from "./clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
+import { answerAmendment, readPrice, sayAmendment, sayPrice, waitingOn } from "./amend.ts";
 import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
 import { deals } from "./deals.ts";
 import { TIERS } from "./engine.ts";
@@ -140,6 +141,10 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		offers_until:
 			"the last day sponsors can send an offer with their own days, share and price, or empty to sell it at its price; amount is then the least they can offer, and the operator chooses after that day",
 		renew_days: `how many days a sponsor has to renew before others are offered the days after theirs, 0 to ${ENDS_SOON}; 0 is none. They count from two weeks before the last day`,
+		changing: "true or false: whether the sponsor of an order booked from it can ask on their page for another share, a break or another picture while it runs",
+		voice_least: "with changing: the least share, in percent, they can go down to without the operator; the difference becomes credit; 0 is ask every time",
+		voice_most: "with changing: the most share, in percent, they can go up to without the operator, once it is paid through Stripe; 0 is ask every time",
+		pause_most: "with changing: the days of break, in all, they can take without the operator; 0 is ask every time",
 		prepaid: "true or false: whether what is booked from it is authorized by itself once it is paid in full",
 		days: "how many it runs, 1 to 366",
 		amount: "such as 750.00; empty is a price to agree on",
@@ -559,7 +564,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and mentions and its two private links for the sponsor, a flight's results by day and by ad, a mention's tracked link with its clicks and the ad to paste into a newsletter, what a sponsor said about a creative and the talk about it, or what a placement did in the last 30 days.",
+			"One record: its fields, its latest changes and who made them, an order's flights and mentions, its two private links for the sponsor and the changes to it that wait for an answer, a flight's results by day and by ad, a mention's tracked link with its clicks and the ad to paste into a newsletter, what a sponsor said about a creative and the talk about it, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
@@ -572,6 +577,10 @@ export const TOOLS: Record<string, Tool> = {
 					flights: flightsOf(all, now, (order) => order === which),
 					mentions: mentionsOf(all, now, which),
 					links: shared(server, await linksOf(db, which)),
+					sponsor_asks: (await waitingOn(db, which, now)).map((one) => ({
+						...{ change_id: one.id, asked: new Date(one.at * 1000).toISOString(), what: sayAmendment(one), price: sayPrice(one), paid: one.paid === 1 },
+						...(one.crowded && { note: "Another booking is in the way: if it is made, one of them gets less than it was sold." }),
+					})),
 				}),
 				...(table === "mentions" && (await linkOfMention(db, server, all, which))),
 				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
@@ -1021,6 +1030,28 @@ export const TOOLS: Record<string, Tool> = {
 				result: answer === "use" ? "Used." : "The ad stays as it is.",
 				record: told("creatives", creative, await load(db, { now, ids: { creatives: [creative] } }), now),
 			};
+		},
+	}),
+	answer_order_change: tool({
+		description:
+			"Answer a change to a running order that its sponsor asked for on their private page: another share of the views, a break, or another picture. use makes it, also where the ad runs now, and leave keeps the order as it is. Get the order to read what waits, what it costs and whether another booking is in the way. The sponsor reads the reply, so ask the operator first. No money moves.",
+		input: z.object({
+			order_id: id,
+			change_id: id,
+			answer: z.enum(["use", "leave"]),
+			price: z
+				.string()
+				.optional()
+				.describe("What another share adds to the price, such as 120.00, or -120.00 for credit. Left out, it is the price the sponsor was shown"),
+			reply: z.string().default("").describe("A note the sponsor reads"),
+		}),
+		destructive: true,
+		async run({ db, library, bucket, actor, now }, { order_id: order, change_id: change, answer, price, reply }) {
+			const its = (await load(db, { now, ids: { orders: [order] } })).orders.find((one) => one.id === order);
+			if (!its) throw new Problem("That order is gone.");
+			const say = { use: answer === "use", reply, price: price === undefined ? undefined : readPrice(price, its.currency) };
+			const result = await answerAmendment(db, order, change, say, actor, now, { library, bucket });
+			return { note: UNTRUSTED, result, record: told("orders", order, await load(db, { now, whole: { orders: [order] } }), now) };
 		},
 	}),
 	emails: tool({

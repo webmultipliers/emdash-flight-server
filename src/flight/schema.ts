@@ -943,6 +943,19 @@ export const MIGRATIONS: string[][] = [
 			PRIMARY KEY (flight_id, creative_id, goal, day)
 		) WITHOUT ROWID`,
 	],
+	// 0.88.0: numbers an operator adds to an order's results (figures.ts).
+	[
+		`CREATE TABLE IF NOT EXISTS order_figures (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			order_id INTEGER NOT NULL,
+			name TEXT NOT NULL,
+			number REAL NOT NULL,
+			starts TEXT NOT NULL,
+			ends TEXT NOT NULL,
+			source TEXT NOT NULL
+		)`,
+		"CREATE INDEX IF NOT EXISTS order_figures_order ON order_figures (order_id)",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

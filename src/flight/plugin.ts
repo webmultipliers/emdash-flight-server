@@ -44,6 +44,7 @@ import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, redeem } from "./acts.ts";
+import { dropFigure, figuresOf, keepFigure } from "./figures.ts";
 import { outcomes, setTeller, tellerOf } from "./outcomes.ts";
 import { type AdDid, adsDid, eachDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
@@ -234,6 +235,13 @@ async function act(
 			const { amount = "", day = "", reference = "" } = typedText(interaction.values);
 			await recordPayment(db, Number(which), { amount, day, reference, back: interaction.values.back === true }, actor, now, drawnAt(interaction.block_id));
 			return { place: { view: "orders", id: Number(which) }, done: "Recorded." };
+		}
+		if (verb === "figure") {
+			const [, , , one] = interaction.action_id.split(":");
+			// A number comes as a number.
+			const values = Object.fromEntries(Object.entries(interaction.values).map(([name, value]) => [name, String(value ?? "")]));
+			await keepFigure(db, Number(which), one === "new" ? null : Number(one), values, actor, now);
+			return { place: { view: "orders", id: Number(which), tab: "For the sponsor" }, done: "Kept. The sponsor’s results show it as yours." };
 		}
 		if (verb === "credit") {
 			const about = table === "sponsors" ? { sponsor: Number(which) } : { order: Number(which) };
@@ -527,6 +535,11 @@ async function act(
 			await setLink(db, Number(id), kind, action === "link-new", actor, now);
 			return { place: { view: "orders", id: Number(id) }, done: action === "link-new" ? "The new link is ready to copy." : "That link no longer works." };
 		}
+		case "figure-off": {
+			const { id, figure } = value as { id: number; figure: number };
+			await dropFigure(db, Number(id), Number(figure), actor, now);
+			return { place: { view: "orders", id: Number(id), tab: "For the sponsor" }, done: "Removed." };
+		}
 		case "teller-new":
 		case "teller-off": {
 			const id = Number((value as { id: unknown }).id);
@@ -713,6 +726,7 @@ function same(interaction: BlockInteraction): Place {
 			verb.startsWith("invoice")
 		)
 			return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "figure") return { view: "orders", id: Number(id), tab: "For the sponsor", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "propose") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
@@ -939,6 +953,7 @@ export function createPlugin() {
 							: view === "reports"
 								? await outcomes(db, { ...asking, sites })
 								: undefined;
+					const figures = links && one ? await figuresOf(db, { order: one.id }) : undefined;
 					const invoices = links && one ? await invoicesOf(db, one.id) : undefined;
 					const written = view === "reports" ? await invoicesIn(db, asking, sites) : undefined;
 					const booked = links && all.orders.find((each) => each.id === one?.id);
@@ -1008,6 +1023,7 @@ export function createPlugin() {
 							links,
 							teller,
 							came,
+							figures,
 							proposals,
 							invoices,
 							written,

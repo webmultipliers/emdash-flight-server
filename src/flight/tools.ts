@@ -41,6 +41,7 @@ import { readSizes } from "./pictures.ts";
 import { DEVICES, SOURCES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, tellActs } from "./acts.ts";
+import { type Figure, FIGURES_NOTE, figuresOf } from "./figures.ts";
 import { GOALS_NOTE, type Outcome, outcomes, SALES_NOTE } from "./outcomes.ts";
 import { type AdDid, adsDid, fromHosts, leftOut, money, rates, readAsked, report } from "./report.ts";
 import { type Agreed, bookRequest, declineRequest } from "./requests.ts";
@@ -436,6 +437,15 @@ const spans = (days: Taken[], all: Records) =>
 		sponsors: by.map((one) => all.sponsors.find((each) => each.id === one)?.name ?? `Sponsor ${one}`),
 	}));
 
+/** What the operator added to an order's results, with whose it is. */
+const ownNumbers = (some: Figure[]) =>
+	some.length > 0
+		? {
+				note: `The publisher typed these. ${FIGURES_NOTE}`,
+				rows: some.map(({ name, number, starts, ends, source }) => ({ name, number, starts, ends, source })),
+			}
+		: undefined;
+
 /** What came of the clicks, with who says so. */
 const came = (some: Outcome[]) =>
 	some.length > 0
@@ -616,6 +626,7 @@ export const TOOLS: Record<string, Tool> = {
 					mentions: mentionsOf(all, now, which),
 					links: shared(server, await linksOf(db, which)),
 					came_of_clicks: came(await outcomes(db, { order: which })),
+					own_numbers: ownNumbers(await figuresOf(db, { order: which })),
 					sponsor_asks: (await waitingOn(db, which, now)).map((one) => ({
 						...{ change_id: one.id, asked: new Date(one.at * 1000).toISOString(), what: sayAmendment(one), price: sayPrice(one), paid: one.paid === 1 },
 						...(one.crowded && { note: "Another booking is in the way: if it is made, one of them gets less than it was sold." }),

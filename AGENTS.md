@@ -129,6 +129,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/pricing.ts`       | What a package costs on some days, rule by rule, and the price that is suggested to the operator. Pure |
 | `src/flight/client/price.js`  | Says that price in the request form as days are chosen, from the server's answer               |
 | `src/flight/outcomes.ts`      | What came of the clicks, as totals of a day: sales a sponsor's system reports, and what the page behind a house ad says |
+| `src/flight/figures.ts`       | Numbers an operator adds to an order's results, apart from everything that is counted |
 | `src/flight/goals.ts`         | What a site's own ads can lead to, and the mark their links get so that the page can say so. Pure |
 | `src/flight/traffic.ts`       | What part of a placement's traffic each listed page, topic and word had, from one question in ten |
 | `src/flight/past.ts`          | A placement beside the usual one of its site, and what a package's share of the last 30 days came to. Pure |
@@ -281,6 +282,7 @@ By subject. Read the ones for what you change.
 - What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
 - What came from networks of hosting companies is counted like the rest, and said by `fromHosts()` (`report.ts`) everywhere, always as "at least". The network is looked up in `router.ts` and goes no further: `count()` gets a yes or a no.
 - What came of the clicks (`outcomes.ts`) is told by others: a sponsor's system, with a secret, or the page behind a house ad. It is always shown with who says so, is never matched to a reader or a click, and goes in no rate, share, price or audit. Of a message only the kind and the number are read. The mark in a house ad's link (`traced()`) is the same for every reader and goes only to the site's own domains. A sponsor's secret is on their private order page and the order's screen, never on the results page, in a tool's answer, the change log or a backup.
+- A number an operator types on an order (`figures.ts`) is shown with whose it is and where it is from, under a heading of its own, and nothing adds it to anything.
 - Clicks on tracked links are an estimate, and are never added to what is counted on a website. What looks automatic is shown beside them, never hidden (`judge()` in `clicks.ts`), and what the operator types, such as how many a post reached, is named as theirs.
 - A tracked link works for as long as its mention exists, whatever became of the order, because the post stays where it is. So `/go/` redirects also when the sender is over the limit, and only leaves out the count.
 - `link_visits` holds a scrambled address, for two hours or so at most. It is never in a backup, a report or a tool's answer.

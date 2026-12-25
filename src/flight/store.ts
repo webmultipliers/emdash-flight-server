@@ -1727,7 +1727,9 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 			.bind(now, actor.name, actor.via, ONE[table], id),
 		...(table === "orders" ? [db.prepare("DELETE FROM checkouts WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders"
-			? ["sales", "tellers"].map((its) => db.prepare(`DELETE FROM ${its} WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)`).bind(id))
+			? ["sales", "tellers", "order_figures"].map((its) =>
+					db.prepare(`DELETE FROM ${its} WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)`).bind(id),
+				)
 			: []),
 		...(table === "orders" ? [db.prepare("DELETE FROM letters WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM order_changes WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),

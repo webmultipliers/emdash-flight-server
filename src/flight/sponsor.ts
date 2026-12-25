@@ -60,6 +60,7 @@ import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, r
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
 import { draftLink, FRAGMENT, previewToken } from "./preview.ts";
 import { type Act, actsIn, redeem, tellActs } from "./acts.ts";
+import { type Figure, FIGURES_NOTE, figuresOf, sayNumber } from "./figures.ts";
 import { GOALS_NOTE, type Outcome, outcomes, SALES, SALES_NOTE, type Teller, tellerAddress, tellerOf } from "./outcomes.ts";
 import { type AdDid, adsDid, inView, fromHosts, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
@@ -1048,10 +1049,11 @@ async function resultsOf(db: D1Database, booked: Records, now: number, heading =
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today)) : "";
 	const came = cameBox(await outcomes(db, { order: order.id }), booked.flights.length > 0);
+	const own = figureBox(await figuresOf(db, { order: order.id }), booked.sites[0]?.name ?? "The publisher");
 	// One that isn't on the website has nothing served, and that isn't bad news.
-	if (booked.flights.length === 0 && links) return heading + links + came;
+	if (booked.flights.length === 0 && links) return heading + links + came + own;
 	const placed = (await onSite(db, booked, now)) + came + (order.shares ? await soldAndGot(db, booked, now) : "");
-	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed);
+	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed) + own;
 }
 
 /** What came of the clicks, beside them, and who says so. */
@@ -1065,6 +1067,14 @@ function cameBox(came: Outcome[], placed: boolean): string {
 	<table><tbody>${lines.map(([what, by, times]) => `<tr><th scope="row">${esc(what)}<br><span class="hint">${by}</span></th><td>${times.toLocaleString("en-US")}</td></tr>`).join("")}</tbody></table>
 	${folded("How this is counted", came[0].by === "sponsor" ? SALES_NOTE : GOALS_NOTE)}`;
 }
+
+/** What the operator adds to the results, apart from what was counted and as theirs. */
+const figureBox = (figures: Figure[], name: string): string =>
+	figures.length > 0
+		? `<h3>What ${esc(name)} says</h3>
+	<table><tbody>${figures.map((one) => `<tr><th scope="row">${esc(one.name)}<br><span class="hint">${esc(span(one.starts, one.ends))}. From: ${esc(one.source)}</span></th><td>${sayNumber(one.number)}</td></tr>`).join("")}</tbody></table>
+	<p class="hint">${esc(name)} added these numbers. ${FIGURES_NOTE}</p>`
+		: "";
 
 /** Where a sponsor's own system says what was sold. Only their private page has it. */
 const tellerBox = (teller: Teller, server: string): string => `<details class="shown" id="sales"><summary>Report your sales</summary>

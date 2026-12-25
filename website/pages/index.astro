@@ -4,7 +4,7 @@ import { booking, DAY, result, rows } from "../day.ts";
 import Page from "../Page.astro";
 import { BASE, costs, documents, missing, NAME, opening } from "../site.ts";
 
-const { claim, picture } = opening();
+const { picture } = opening();
 const { free, paid, more } = costs();
 const guide = (to: string) => `${BASE}docs/${to}`;
 /** Drawn as each is on a website. Every kind is in the gallery. */
@@ -14,7 +14,7 @@ const most = Math.max(...result.days.map(({ served }) => served));
 const count = Object.keys(KINDS_OF_AD).length;
 ---
 
-<Page title={`${NAME}: sell your own ads`} description={`${claim} A self-hosted ad server for websites that sell their own sponsorships.`} path="" live>
+<Page title={`${NAME}: sell your own ads`} description="Sponsors book a share of your page and pay you directly. The server picks an ad for every reader, counts it, and shows each sponsor what they got." path="" live>
 	<noscript><style is:inline set:html="#squares, .bar, .saw, .one, #kinds-part { display: none !important; }" /></noscript>
 	<div>
 		<section class="band hero" aria-labelledby="claim">

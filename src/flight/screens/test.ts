@@ -8,6 +8,7 @@ import type { Tested } from "../inspect.ts";
 import { DEVICES, parts } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Placement, Records } from "../store.ts";
+import type { Placed } from "./forms.ts";
 import { go, heading as part, named, open, opens, options, sells, type Stood, table } from "./shared.ts";
 
 /** Why a flight didn't win a request. */
@@ -97,7 +98,9 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 		];
 	const name = named(all);
 	const { sent } = tested;
-	const text = (id: string, label: string, value: string, placeholder: string): FormField => ({
+	// Most tests ask about a page and a device. The rest is one line until it is wanted, and says what is set.
+	const rest = { group: "The reader and the slot", folds: true };
+	const text = (id: string, label: string, value: string, placeholder: string): Placed => ({
 		type: "text_input",
 		action_id: id,
 		label,
@@ -122,44 +125,46 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 					initial_value: String(tested.placement),
 				},
 				text("page", "Page, by its address", tested.page, "/blog/a-post"),
-				text("targeting", "Targeting the page sets", tested.targeting, "topic:cooking"),
 				{ type: "select", action_id: "device", label: "Device", options: options(DEVICES), initial_value: tested.device },
-				text("country", "Country the reader is in, as two letters (empty is not known)", tested.country, "US"),
-				{ type: "number_input", action_id: "width", label: "Width of the slot, in pixels", min: 0, initial_value: tested.width },
-				...(tested.asks
-					? [
-							{
-								type: "select",
-								action_id: "consent",
-								label: "What the reader said about other companies’ code",
-								options: [
-									{ value: "any", label: "Yes to everyone" },
-									...tested.companies.map((one) => ({ value: String(one), label: `Yes to company ${one} only` })),
-									{ value: "no", label: "No, or nothing yet" },
-									{ value: "none", label: "Nobody asked: the page has no consent tool" },
-									{ value: "gpc", label: "Their browser sends Global Privacy Control" },
-								],
-								initial_value: tested.consent,
-							} as FormField,
-						]
-					: []),
-				...(rivals.length > 0
-					? [
-							{
-								type: "select",
-								action_id: "beside",
-								label: "Whose ad another placement of the page shows already",
-								options: [
-									{ value: "0", label: "Nobody’s" },
-									...rivals.map((one) => ({
-										value: String(one.id),
-										label: one.categories === "" ? one.name : `${one.name} (${parts(one.categories).join(", ")})`,
-									})),
-								],
-								initial_value: String(tested.beside),
-							} as FormField,
-						]
-					: []),
+				...[
+					text("targeting", "Targeting the page sets", tested.targeting, "topic:cooking"),
+					text("country", "Country the reader is in, as two letters (empty is not known)", tested.country, "US"),
+					{ type: "number_input", action_id: "width", label: "Width of the slot, in pixels", min: 0, initial_value: tested.width },
+					...(tested.asks
+						? [
+								{
+									type: "select",
+									action_id: "consent",
+									label: "What the reader said about other companies’ code",
+									options: [
+										{ value: "any", label: "Yes to everyone" },
+										...tested.companies.map((one) => ({ value: String(one), label: `Yes to company ${one} only` })),
+										{ value: "no", label: "No, or nothing yet" },
+										{ value: "none", label: "Nobody asked: the page has no consent tool" },
+										{ value: "gpc", label: "Their browser sends Global Privacy Control" },
+									],
+									initial_value: tested.consent,
+								} as FormField,
+							]
+						: []),
+					...(rivals.length > 0
+						? [
+								{
+									type: "select",
+									action_id: "beside",
+									label: "Whose ad another placement of the page shows already",
+									options: [
+										{ value: "0", label: "Nobody’s" },
+										...rivals.map((one) => ({
+											value: String(one.id),
+											label: one.categories === "" ? one.name : `${one.name} (${parts(one.categories).join(", ")})`,
+										})),
+									],
+									initial_value: String(tested.beside),
+								} as FormField,
+							]
+						: []),
+				].map((one) => ({ ...one, ...rest }) as Placed),
 			],
 			submit: { label: "Test", action_id: "test" },
 		},

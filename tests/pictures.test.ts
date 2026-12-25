@@ -391,7 +391,13 @@ test("a sponsor uses their pictures and words again, and nobody else reaches the
 		if (picture) body.set("picture", new Blob([picture]), "x");
 		return order(key, "", { method: "POST", headers: { Origin: SERVER }, body });
 	};
-	assert.equal((await send({ do: "keep", name: "Our logo" }, png(500, 500))).status, 303);
+	const kept = await send({ do: "keep", name: "Our logo" }, png(500, 500));
+	assert.equal(kept.status, 303);
+	// That part of the page is closed until it is wanted, and open for whoever just added something.
+	const back = new URL(kept.headers.get("Location") as string, SERVER);
+	assert.equal(back.hash, "#again");
+	assert.match(await (await order(key, back.search)).text(), /id="again" open>/);
+	assert.match(await (await order(key)).text(), /id="again">/);
 	assert.equal((await send({ do: "keep" }, png(500, 500))).status, 303);
 	assert.deepEqual(
 		[(await picturesOf(db, await theirs())).length, (await picturesOf(db, await theirs()))[0].name],

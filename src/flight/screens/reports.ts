@@ -131,17 +131,24 @@ function unsold(path: Path[]): Block[] {
 			type: "context",
 			text: "A request is counted when the page asks, and an ad when it is drawn a moment later. A reader who leaves in between is in the first number only, so the parts can miss the whole by a little: Columns has that difference.",
 		},
-		heading("What sold ads and your own did"),
-		table(
-			[{ key: "placement", label: "Placement" }, { key: "ran", label: "What ran" }, ...RATED],
-			split.flatMap(({ one, name }) =>
-				(Object.keys(RAN) as (keyof typeof RAN)[]).flatMap((kind) => {
-					const did = one.did[kind];
-					return did ? [{ placement: name, ran: RAN[kind], ...counts(did) }] : [];
-				}),
-			),
-			"Nothing was counted on these days.",
-		),
+		{
+			type: "accordion",
+			label: "What sold ads and your own did",
+			block_id: "report-ran",
+			default_open: false,
+			blocks: [
+				table(
+					[{ key: "placement", label: "Placement" }, { key: "ran", label: "What ran" }, ...RATED],
+					split.flatMap(({ one, name }) =>
+						(Object.keys(RAN) as (keyof typeof RAN)[]).flatMap((kind) => {
+							const did = one.did[kind];
+							return did ? [{ placement: name, ran: RAN[kind], ...counts(did) }] : [];
+						}),
+					),
+					"Nothing was counted on these days.",
+				),
+			],
+		},
 	];
 }
 
@@ -184,6 +191,23 @@ export function reports(
 			...(totals.timed > 0 ? [{ label: "Time in view", value: inView(totals), description: "on average, once seen, up to 10 s each" }] : []),
 		]),
 		...chart(byDay),
+		...(byDay.length > 0
+			? [
+					{
+						type: "accordion",
+						label: "Each day in numbers",
+						block_id: "report-days",
+						default_open: false,
+						blocks: [
+							table(
+								[{ key: "day", label: "Day" }, ...RATED],
+								byDay.map((one) => ({ day: brief(one.day), by: { day: one.day }, ...counts(one) })),
+								"",
+							),
+						],
+					} as Block,
+				]
+			: []),
 		sponsor === 0
 			? { type: "context", text: "Choose a sponsor to download a file to send them." }
 			: {
@@ -208,16 +232,6 @@ export function reports(
 								...one,
 								...counts(one),
 							})),
-							"Nothing was counted on these days.",
-						),
-					],
-				},
-				{
-					label: "Days",
-					blocks: [
-						table(
-							[{ key: "day", label: "Day" }, ...RATED],
-							byDay.map((one) => ({ day: brief(one.day), by: { day: one.day }, ...counts(one) })),
 							"Nothing was counted on these days.",
 						),
 					],
@@ -305,9 +319,25 @@ export function reports(
 				...(month && shared ? [{ label: "Shares", blocks: splitting(month, shared, all, shared.given) }] : []),
 			],
 		},
+		...(shown.more
+			? [
+					{
+						type: "context",
+						text: "There was more than one report holds, so the numbers by message and by day miss the earliest days: choose fewer days.",
+					} as Block,
+				]
+			: []),
 		{
-			type: "context",
-			text: `${NOTE} ${leftOut(shown.refused)}${shown.more ? " There was more than one report holds, so the tables by message and by day miss the earliest days: choose fewer days." : ""}`,
+			type: "accordion",
+			label: "How this is counted",
+			block_id: "report-counted",
+			default_open: false,
+			blocks: [
+				{
+					type: "context",
+					text: `${NOTE} ${leftOut(shown.refused)}`,
+				},
+			],
 		},
 	];
 }

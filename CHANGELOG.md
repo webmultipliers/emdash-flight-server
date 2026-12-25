@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.70.0
+
+- **Every other long page is shorter too.** On a phone, Deals was four screens and opens on what waits for you, in less than one. A creative is in tabs: the ad, the talk with its sponsor, where it runs, and its settings.
+- **Reports starts with the numbers.** Each day, what sold ads and your own did, and how things are counted are one press away. The dates stand side by side on a phone.
+- **Lists show 25 at a time**, not 50.
+- **Sponsors see less at once.** The page of a booking has results, the ad and what to do about it, and the small print, writing to you and using an ad again are a press away. On paper, all of the small print is there. The form for a request asks about a post only when the package has one.
+- **The guide lists at most ten flights for each placement**, and with several websites each is a line to open.
+
 ## 0.69.0
 
 - **Long screens are in tabs.** An order was one page of up to six phone screens. Now it opens on its flights and what its ad still needs, with **Money**, **For the sponsor**, **Settings** and **Changes** beside it. A website, a placement, a package, a sponsor and a flight work the same way.

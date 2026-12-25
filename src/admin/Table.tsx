@@ -23,7 +23,7 @@ export interface TableBlock {
 }
 
 /** How many rows of a table that came whole show at a time. */
-const ROWS = 50;
+const ROWS = 25;
 /** How long after the last letter a search starts, in milliseconds. */
 const TYPING = 400;
 /** How many records a list needs before it has a search. */

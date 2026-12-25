@@ -613,6 +613,9 @@ function offerForm(
 			${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ""}${problem(name)}
 			${name === "desc" || name === "note" || name === "brief" ? `<textarea id="${name}" name="${name}" rows="${name === "brief" ? 5 : 3}" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || (name === "brief" ? !sold.every((one) => one.post) : some(name) || format !== "text") ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) || name === "code" ? "" : " required"}>`}
 		</div>`;
+	/** What few people fill in is one line, until it is wanted or something is in it. */
+	const optional = (name: keyof Answers, title: string, drawn: string) =>
+		`<details class="more"${filled[name] || problems[name] ? " open" : ""}><summary>${title}</summary>${drawn}</details>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
 	const choice = (one: Package) => {
 		const { offer, what, next, takes, free, rules, pays, renews, about, did } = telling(one, shop);
@@ -691,7 +694,7 @@ function offerForm(
 			<input type="hidden" name="form" value="${esc(form)}">${theirs ? `<input type="hidden" name="with" value="${theirs.key}">` : ""}
 			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "") + (one.offers_until ? offering(one) : "")).join("")}</fieldset>
 			${field("starts", "First day", sold.some((one) => one.newsletter_id) ? "In a newsletter, you get the next issues with a free spot from this day on" : "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
-			${codes.length > 0 || filled.code ? field("code", "Discount code (optional)", "", 'type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"') : ""}
+			${codes.length > 0 || filled.code ? optional("code", "Add a discount code", field("code", "Discount code (optional)", "", 'type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"')) : ""}
 			<p class="problem" data-code hidden></p>
 			<input type="hidden" name="quoted" value="${its ? markOf(filled.package || only, its) : ""}">
 			<p class="box quote" data-quote role="status"${its ? "" : " hidden"}>${
@@ -725,7 +728,7 @@ function offerForm(
 				<p class="hint">Only ${esc(site.name)} sees this.</p>
 				${field("website", "Your website", "", 'type="url" placeholder="https://" autocomplete="url"')}
 				${field("email", "Email", "", 'type="email" autocomplete="email"')}
-				${field("note", "Anything else? (optional)")}
+				${optional("note", "Add a note", field("note", "Anything else? (optional)"))}
 			</fieldset>
 			${
 				site.terms
@@ -1057,7 +1060,7 @@ function linked(some: Tracked[], booked: Records): string {
 		grid("Sponsored posts", ["Post", "Read by", ...CLICKS], own("post")),
 		grid("Podcast episodes", ["Episode", "Heard by", ...CLICKS], own("episode")),
 	].join("");
-	return all && `${all}<p class="hint">${esc(CLICKS_NOTE)}</p>`;
+	return all && all + folded("How clicks are counted", CLICKS_NOTE);
 }
 
 /** Whether each of an order's flights got what it was sold, where the operator shows it. It never says who else was there. */
@@ -1146,8 +1149,12 @@ async function onSite(db: D1Database, booked: Records): Promise<string> {
 			}
 			${short ? `<div class="shown">${days}</div><div class="printed">${short}</div>` : days}`
 	}
-	<p class="hint">${esc(NOTE)} ${esc(leftOut(left.results as { reason: string; refused: number }[]))}</p>`;
+	${folded("How this is counted", `${NOTE} ${leftOut(left.results as { reason: string; refused: number }[])}`)}`;
 }
+
+/** Small print that is one line until someone wants it, and whole on paper. */
+const folded = (title: string, words: string): string =>
+	`<details class="shown"><summary>${title}</summary><p class="hint">${esc(words)}</p></details><p class="hint printed">${esc(words)}</p>`;
 
 /** What a sponsor can do about paying, besides a link the operator pasted. */
 interface Paying {
@@ -1358,7 +1365,7 @@ async function bookingPage(
 
 /** Keep one of a sponsor's own pictures, or forget one. */
 async function shelving(db: D1Database, bucket: R2Bucket, order: Order, { sent, pictures }: Upload, url: URL, now: number): Promise<Response> {
-	const back = new Response(null, { status: 303, headers: { Location: `${url.pathname}#again`, "Cache-Control": "no-store" } });
+	const back = new Response(null, { status: 303, headers: { Location: `${url.pathname}?kept#again`, "Cache-Control": "no-store" } });
 	if (sent.get("do") === "drop") {
 		await dropPicture(db, bucket, order.sponsor_id, Number(sent.get("picture")) || 0);
 		return back;
@@ -1376,11 +1383,12 @@ async function shelving(db: D1Database, bucket: R2Bucket, order: Order, { sent, 
 }
 
 /** What a sponsor can use again: their pictures, and the words of ads that ran. */
-function againBox({ key, page: own, pictures, ads }: Theirs, sites: Site[], path: string): string {
+function againBox({ key, page: own, pictures, ads: every }: Theirs, sites: Site[], path: string, wanted: boolean): string {
 	const open = sites.filter((site) => site.enabled && site.selling);
 	if (open.length === 0 && pictures.length === 0) return "";
+	const ads = every.filter((ad) => saying(ad) !== "");
 	const form = (site: Site, more = "") => `/${site.key}/sponsor?with=${key}${more}`;
-	return `<h2 id="again">Use it again</h2>
+	return `<details class="part" id="again"${wanted ? " open" : ""}><summary><h2>Use it again</h2></summary>
 		<p>Your pictures and words are kept for your next ad. Only you and the website can see them.</p>
 		${open.map((site) => `<p><a class="button" href="${form(site)}">Sponsor ${esc(site.name)} again</a></p>`).join("")}
 		${
@@ -1406,7 +1414,7 @@ function againBox({ key, page: own, pictures, ads }: Theirs, sites: Site[], path
 						)
 						.join("")}</ul>`
 				: ""
-		}`;
+		}</details>`;
 }
 
 /** What a sponsor and the website wrote to each other about an ad, and what became of each change, and a box to write more. */
@@ -1417,14 +1425,16 @@ function talkBox(ad: Creative, answers: Answer[], talk: Talk, name: string, path
 	);
 	const written = unkept?.words !== undefined;
 	const old = lines.length - RECENT;
+	const write = `<form method="post" action="${esc(path)}"><input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="do" value="write">
+			<div class="field"><label for="words-${ad.id}">${lines.length > 0 || written ? `Write to ${esc(name)} about this ad` : "Your message"}</label><textarea id="words-${ad.id}" name="words" rows="3" maxlength="${LONGEST.note}">${esc(unkept?.words ?? "")}</textarea></div>
+			<button class="quiet">Send</button>
+		</form>`;
+	if (lines.length === 0 && !written) return `<details class="talk"><summary>Write to ${esc(name)} about this ad</summary>${write}</details>`;
 	return `<div class="talk"><h3>About this ad</h3>
 		${old > 0 ? `<details><summary>${old === 1 ? "One earlier entry" : `${old} earlier entries`}</summary><ol>${lines.slice(0, old).join("")}</ol></details>` : ""}
 		${lines.length > 0 ? `<ol>${lines.slice(-RECENT).join("")}</ol>` : ""}
 		${written ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
-		<form method="post" action="${esc(path)}"><input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="do" value="write">
-			<div class="field"><label for="words-${ad.id}">Write to ${esc(name)} about this ad</label><textarea id="words-${ad.id}" name="words" rows="3" maxlength="${LONGEST.note}">${esc(unkept?.words ?? "")}</textarea></div>
-			<button class="quiet">Send</button>
-		</form></div>`;
+		${write}</div>`;
 }
 
 /** One of the sponsor's ads, what they said about it, and the ways to say more. */
@@ -1515,7 +1525,7 @@ async function standingPage(
 	one: SponsorRequest | null,
 	site: Site | undefined,
 	now: number,
-	{ origin: server, pathname }: URL,
+	{ origin: server, pathname, searchParams }: URL,
 	unkept?: Unkept,
 	unsure = false,
 	by?: Visitor,
@@ -1576,7 +1586,7 @@ async function standingPage(
 		${
 			by && !shared
 				? ""
-				: `<p class="box">${by ? "" : "<strong>Keep this page’s address to yourself.</strong> It is the only way back here, and anyone who has it can see this page. "}${
+				: `<p class="box">${by ? "" : "<strong>Keep this page’s address to yourself.</strong> It is your only way back, and whoever has it sees this page. "}${
 						shared
 							? `To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a>${by ? ", which they open without signing in" : " instead"}.`
 							: ""
@@ -1589,7 +1599,7 @@ async function standingPage(
 		${order ? await invoiceBox(db, order) : ""}
 		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
-		${theirs ? againBox(theirs, booked?.sites ?? [], pathname) : ""}
+		${theirs ? againBox(theirs, booked?.sites ?? [], pathname, searchParams.has("kept") || (ends !== "" && ends < today)) : ""}
 		<h2>Booking</h2>
 		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${issues ? `<dt>Newsletter</dt><dd>${esc(issues)}</dd>` : ""}${(
 			booked?.mentions ?? []
@@ -1913,7 +1923,7 @@ input[type=date] { max-width: 14rem; }
 .agree input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.1875rem 0 0; }
 .field .agree { display: flex; font-weight: 400; }
 .agree + .agree { margin-block-start: 0.5rem; }
-form:has([name=package]:checked:not([data-post])) .brief, form:has([data-alone]:checked) :is(.kinds, .picture, .alt, .title, .desc, .ctatext, .for-ad), form:not(:has([data-alone]:checked)) .for-post, form:has([name=format][value=text]:checked) :is(.picture, .alt, .title, .for-image), form:has([name=format][value=banner]:checked) :is(.title, .desc, .ctatext, .for-image), form:has([name=format][value=image]:checked) .for-banner { display: none; }
+form:not(:has([data-post]:checked)) .brief, form:has([data-alone]:checked) :is(.kinds, .picture, .alt, .title, .desc, .ctatext, .for-ad), form:not(:has([data-alone]:checked)) .for-post, form:has([name=format][value=text]:checked) :is(.picture, .alt, .title, .for-image), form:has([name=format][value=banner]:checked) :is(.title, .desc, .ctatext, .for-image), form:has([name=format][value=image]:checked) .for-banner { display: none; }
 .unseen { position: absolute; inset-inline-start: -999rem; }
 button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background: var(--brand); color: var(--over); font: inherit; font-weight: 600; cursor: pointer; }
 .button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.375rem; background: var(--brand); color: var(--over); font-weight: 600; text-decoration: none; }
@@ -1924,7 +1934,7 @@ th, td { padding: 0.5rem 0.5rem 0.5rem 0; border-block-end: 1px solid var(--line
 th { font-weight: 400; }
 th:first-child { text-align: start; }
 thead th, .total > * { font-weight: 600; }
-dl { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 1.5rem; margin: 0; }
+dl { display: grid; grid-template-columns: fit-content(8rem) 1fr; gap: 0.25rem 1.5rem; margin: 0; }
 dt { color: var(--quiet); }
 dd { margin: 0; }
 section { margin-block-end: 2rem; }
@@ -1940,6 +1950,10 @@ button.quiet, .button.quiet { border: 1px solid var(--quiet); background: none; 
 .waiting { margin-block-start: 2.5rem; }
 summary { cursor: pointer; text-decoration: underline; }
 details[open] > summary { margin-block-end: 1rem; }
+.part > summary { text-decoration: none; }
+.part { margin-block: 1.75rem; }
+.more { margin-block: 0 1.5rem; }
+.part > summary > :is(h2, h3) { display: inline; }
 .logo { margin-block-end: 1.5rem; }
 .logo img { display: block; max-width: 14rem; max-height: 4rem; }
 @media (prefers-color-scheme: dark) { .logo img { padding: 0.5rem; border-radius: 0.375rem; background: #fff; } }

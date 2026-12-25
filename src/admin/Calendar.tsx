@@ -4,7 +4,7 @@
  * too, so that the Tab key goes from row to row and not through every day.
  */
 
-import { Button, Input, LayerCard, Pagination, Select, Tabs } from "@cloudflare/kumo";
+import { Button, Collapsible, Input, LayerCard, Pagination, Select, Tabs } from "@cloudflare/kumo";
 import { CaretLeftIcon, CaretRightIcon, XIcon } from "@phosphor-icons/react";
 import type { ActionElement } from "@emdash-cms/blocks";
 import { type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useRef, useState } from "react";
@@ -433,10 +433,19 @@ export function Calendar({ block, send }: { block: CalendarBlock; send: Send }) 
 					<span data-is="part">Partly free</span>
 					<span data-is="out">Sold out</span>
 					<span data-is="held">On hold</span>
-					Press a day to see what is booked. Drag a booking to move it, or press it. A sponsor has the same color in every row. What is free is counted
-					{shown.by === "quarter" && " on the fullest day of each week, and"} on the page where the most is sold, so other pages can have more. House ads aren’t
-					here: they fill what is free.
 				</p>
+			)}
+			{lanes.length > 0 && (
+				<Collapsible.Root>
+					<Collapsible.DefaultTrigger>How to use this calendar</Collapsible.DefaultTrigger>
+					<Collapsible.DefaultPanel>
+						<p className="flight-hint">
+							Press a day to see what is booked. Drag a booking to move it, or press it. A sponsor has the same color in every row. What is free is counted
+							{shown.by === "quarter" && " on the fullest day of each week, and"} on the page where the most is sold, so other pages can have more. House ads
+							aren’t here: they fill what is free.
+						</p>
+					</Collapsible.DefaultPanel>
+				</Collapsible.Root>
 			)}
 			{total > size && <Pagination page={shown.page} setPage={(page: number) => move({ page, day: "" })} perPage={size} totalCount={total} />}
 		</div>

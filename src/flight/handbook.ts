@@ -258,6 +258,12 @@ const takes = (one: Placement): string =>
 		}),
 	);
 
+/** The title of a website's part. With several websites each is a line to open, and the first one is open. */
+const named = (site: Site, all: Records): string =>
+	all.sites.length > 1
+		? `<details class="part"${site === all.sites[0] ? " open" : ""}><summary><h2>${esc(site.name)}</h2></summary>`
+		: `<h2>${esc(site.name)}</h2>`;
+
 function websites(it: Now): string {
 	const { all, server, did, stood } = it;
 	if (all.sites.length === 0)
@@ -267,7 +273,7 @@ function websites(it: Now): string {
 			const its = all.placements.filter((one) => one.site_id === site.id);
 			const slots = its.filter((one) => one.enabled && one.selector === "");
 			const many = asked(site, it);
-			return `<section id="${esc(site.key)}"><h2>${esc(site.name)}</h2>
+			return `<section id="${esc(site.key)}">${named(site, all)}
 				<p>${site.enabled ? "" : "<strong>It is off, so nothing shows on it.</strong> "}It is on ${esc(list(site.domains))}, and its days start and end in ${esc(site.time_zone.replaceAll("_", " "))} time. ${
 					many > 0
 						? `Its pages asked for ads ${said(many)} times in the last ${LATELY} days, so the script works.`
@@ -292,13 +298,18 @@ function websites(it: Now): string {
 						? `<h3>Its pages</h3><p>A flight can be for some of these only:</p><details><summary>${count(site.pages.length, "page or key", "pages and keys").replace(/^./, (first) => first.toUpperCase())}</summary><ul class="keys">${site.pages.map((one) => `<li>${esc(one.name)} <code>${esc(one.key)}</code></li>`).join("")}</ul></details>`
 						: ""
 				}
-				${open("sites", `Change ${site.name}`, site.id)}</section>`;
+				${open("sites", `Change ${site.name}`, site.id)}${all.sites.length > 1 ? "</details>" : ""}</section>`;
 		})
 		.join("")
 		.concat(
 			'<p>For targeting, JavaScript and styles, see <a href="/guide/docs/implementation">the reference for developers</a>. On WordPress, use <a href="/guide/docs/wordpress">the snippet</a>.</p>',
 		);
 }
+
+/** The most flights of one placement the guide lists. Its own screen has them all. */
+const MOST_LIVE = 10;
+/** With more placements than this, each is a line to open. */
+const MOST_OPEN = 3;
 
 function ads({ all, stood }: Now): string {
 	const placed = all.placements.map((one) => {
@@ -316,7 +327,9 @@ function ads({ all, stood }: Now): string {
 				`${esc(flight.state)}${many > 1 ? `, ${many} ads take turns` : ""}`,
 			];
 		};
-		return `<section><h3>${all.sites.length > 1 ? `${esc(site?.name ?? "")}: ` : ""}${esc(one.name)}</h3>${
+		const title = `<h3>${all.sites.length > 1 ? `${esc(site?.name ?? "")}: ` : ""}${esc(one.name)}</h3>`;
+		const folds = all.placements.length > MOST_OPEN;
+		return `<section>${folds ? `<details class="part"><summary>${title}</summary>` : title}${
 			live.length === 0
 				? `<p>Nothing is live here${stepsOf(one).includes(THANKS) ? ", so only its thank-you to sponsors can show" : ", so the slot closes"}.</p>`
 				: `<p>${
@@ -327,8 +340,10 @@ function ads({ all, stood }: Now): string {
 								: sold.some((flight) => voiceOf(flight) === 0)
 									? "Your own ads show only where no paid flight splits the traffic."
 									: "Your own ads have what the shares leave."
-					} When nothing is sold: ${esc(saySteps(one).replace(/^./, (first) => first.toLowerCase()))}.</p>${grid(`Live in ${one.name}`, ["Sponsor", "Gets", "Where", "Now"], [...sold, ...house].map(row))}`
-		}</section>`;
+					} When nothing is sold: ${esc(saySteps(one).replace(/^./, (first) => first.toLowerCase()))}.</p>${grid(`Live in ${one.name}`, ["Sponsor", "Gets", "Where", "Now"], [...sold, ...house].slice(0, MOST_LIVE).map(row))}${
+						live.length > MOST_LIVE ? `<p>And ${said(live.length - MOST_LIVE)} more. ${to("placements", "All of them", one.id)}</p>` : ""
+					}`
+		}${folds ? "</details>" : ""}</section>`;
 	});
 	return `<p>Each time a page asks, the server goes through these steps, for each placement:</p>
 		<ol><li><strong>Who fits.</strong> A flight counts only if its order is authorized, today is one of its days, and the page, device, country, hour and size are ones it is for.</li>
@@ -449,7 +464,7 @@ function selling({ all, server, person, now }: Now): string {
 			.map((site) => {
 				const its = all.packages.filter((one) => one.site_id === site.id);
 				const on = site.enabled && site.selling;
-				return `<section id="${esc(site.key)}"><h2>${esc(site.name)}</h2>
+				return `<section id="${esc(site.key)}">${named(site, all)}
 					<p>${on ? "Its media kit is open. Link to it from the website:" : `Its media kit is closed: visitors don’t see ${esc(site.name)} here at all. To open it, turn on <strong>Page for sponsors</strong> on the site’s screen.`}</p>
 					${on ? code(`${server}/${all.sites.length > 1 ? `?site=${site.key}` : ""}`) + `<p>Or straight to the form:</p>${code(`${server}/${site.key}/sponsor`)}` : ""}
 					${
@@ -463,7 +478,7 @@ function selling({ all, server, person, now }: Now): string {
 									.join("")}</ul>`
 					}
 					<p>${site.enabled && site.listing ? `Its page that tells readers who sponsors it is on, for the sponsors you chose to name:</p>${code(`${server}/${site.key}/sponsors`)}<p class="quiet">` : "It can tell its readers who sponsors it, on a page of its own. Turn on <strong>Page that names its sponsors</strong> on the site’s screen, and <strong>Name them to readers</strong> for each sponsor who agrees."}</p>
-					<p class="open">${person.job ? "" : `${to("sites", "Open its settings", site.id)}, `}${to("packages", "Packages")}</p></section>`;
+					<p class="open">${person.job ? "" : `${to("sites", "Open its settings", site.id)}, `}${to("packages", "Packages")}</p>${all.sites.length > 1 ? "</details>" : ""}</section>`;
 			})
 			.join("")}
 		<p>For a place several sponsors want, a package can <strong>take offers</strong> until a day: they name their days, share and price, and you choose. Nobody learns about another offer. <a href="/guide/docs/selling#take-offers-for-a-place-several-sponsors-want">How it works</a></p>

@@ -39,7 +39,7 @@ What counts as a yes:
 
 ### Say whose code it is
 
-Consent tools that follow Europe's [Transparency and Consent Framework](https://iabeurope.eu/transparency-consent-framework/) say yes or no for each company, by its number on the [vendor list](https://iabeurope.eu/vendor-list-tcf/). The creative's screen names the websites an ad's code loads from. Under **Companies its code loads from**, write the number of each: `ads.example 755`. Write `none` for one that needs no consent, such as a website of your own: `fonts.example none`.
+Consent tools that follow Europe's [Transparency and Consent Framework](https://iabeurope.eu/transparency-consent-framework/) say yes or no for each company, by its number on the [vendor list](https://iabeurope.eu/vendor-list-tcf/). The creative's screen, under **Settings**, names the websites an ad's code loads from. Under **Companies its code loads from**, write the number of each: `ads.example 755`. Write `none` for one that needs no consent, such as a website of your own: `fonts.example none`.
 
 - **Without a number**, an ad shows only where the reader allows everyone: your page said yes, or no such law is in force where they are.
 - **A company can be missing.** The server reads the names in the ad's own HTML. A script can load more when it runs, and nobody can see that beforehand. Ask whoever made the ad, and add those companies too: you can name any website, also one the server didn't find.
@@ -136,6 +136,6 @@ Without a tool that says it, they become empty. The choice goes from the page st
 
 ## See what would happen
 
-**Test a request**, under **Delivery**, has **What the reader said about other companies' code** where it matters. It shows which ads are left out for a reader who said no.
+**Test a request**, under **Delivery**, has **What the reader said about other companies' code** under **The reader and the slot**, where it matters. It shows which ads are left out for a reader who said no.
 
 [Privacy](privacy.md) says what the server keeps, with words for your privacy policy.

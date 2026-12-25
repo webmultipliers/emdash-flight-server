@@ -271,6 +271,7 @@ test("a record with a lot to it is in tabs, its form under Settings, and a butto
 		["placements", ids.placement],
 		["sponsors", ids.sponsor],
 		["flights", ids.flight],
+		["creatives", ids.creative],
 	] as [string, number][]) {
 		const { panels, default_tab } = await tabs(view, id);
 		const names = panels.map((one) => one.label);
@@ -292,4 +293,18 @@ test("a record with a lot to it is in tabs, its form under Settings, and a butto
 	const { panels, default_tab } = await tabs("sites", ids.site, "Settings");
 	assert.equal(panels[default_tab ?? 0].label, "Settings");
 	assert.ok(!(await tabs("sites", ids.site, "Nowhere")).default_tab);
+});
+
+test("the Deals screen opens on what waits, where not everything does", async () => {
+	const { db, press, sqlite } = await admin();
+	const labels = async () => {
+		const tab = (await press("go:deals", { view: "deals" })).blocks.find((one) => one.type === "tab") as unknown as { panels: { label: string }[] } | undefined;
+		return tab?.panels.map((one) => one.label) ?? [];
+	};
+	const [order] = (await everything(db)).orders;
+	assert.ok(!(await labels()).some((one) => one.startsWith("Waits")), "one list says it all");
+	sqlite.exec(
+		`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends) VALUES (${order.sponsor_id}, 'Held', 'paid', 'draft', '2026-01-01', '2099-01-01')`,
+	);
+	assert.deepEqual((await labels()).slice(0, 2), ["Waits for you: 1", "Open: 2"]);
 });

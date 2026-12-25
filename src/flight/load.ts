@@ -40,7 +40,7 @@ type Ids = Partial<Record<Listed, number[]>>;
 export const isListed = (view: string): view is Listed => Object.hasOwn(LISTS, view);
 
 /** How many rows a list shows at a time. */
-export const PAGE = 50;
+export const PAGE = 25;
 /** What there are few of comes as one page, and the browser sorts it. */
 const FEW: Listed[] = ["sites", "placements", "packages", "codes", "newsletters"];
 const ALL = 1000;

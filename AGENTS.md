@@ -52,6 +52,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/advertise.ts`     | The "Advertise here" ad, opening the page it leads to, and hiding the first steps on the Overview |
 | `src/flight/fills.ts`         | What a placement shows when nobody bought it: its steps in words, and how each is counted. Pure  |
 | `src/flight/mail.ts`          | Ads in emails: the picture an email asks for and where its link goes, which ad a reader gets and still gets after a share changed, their counts, and the tag for each mail service |
+| `src/flight/together.ts`      | One read for many who ask at the same moment, that nobody waits for longer than a moment. Pure  |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
 | `src/flight/consent.ts`       | Whether a reader lets in the companies whose code an ad has: what the script says, what an ad needs, and the words about it. Pure |
 | `src/flight/inside.ts`        | What some ads hold several of, such as cards: as one list in a column, as fields of a form, and in words. Pure |
@@ -322,6 +323,7 @@ By subject. Read the ones for what you change.
 - Don't turn on Cloudflare's cache in front of the Worker (`cache` in its settings): it keeps pages that don't forbid it, and the admin's don't all say so. A started Worker keeps a site's script for a minute instead (`serveScript()`).
 - `/v1/why.js`, `pick.js`, `kinds.js`, `places.js` and `draft.js` are files, which Cloudflare sends before the Worker is asked, with the headers in `public/_headers`. The router answers them too, for `pnpm dev`, and a test holds the two together. A script that is the same everywhere goes in `AS_FILES` (`scripts/smaller.mjs`); a site's own `flight.js` can't.
 - The first ad of a Worker that just started waits for two trips to the database: `ready()`, which reads all of `meta`, and the decision. What else a start needs is read from what `ready()` returns, never with a trip of its own.
+- What a started Worker keeps between requests is what was read, never the promise of it: a request ends when its reader leaves, and whoever waited for its promise gets no answer. Where many come at once, they share a read through `together()` (`together.ts`), which waits only for a moment. `tests/leaving.test.ts` ends a request at each of its trips.
 
 ### On the website
 

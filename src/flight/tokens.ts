@@ -16,13 +16,13 @@ export interface Showing {
 	issued: number;
 }
 
-const keys = new Map<string, Promise<CryptoKey>>();
+const keys = new Map<string, CryptoKey>();
 const encoder = new TextEncoder();
 
-function key(secret: string): Promise<CryptoKey> {
+async function key(secret: string): Promise<CryptoKey> {
 	let made = keys.get(secret);
 	if (!made) {
-		made = crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
+		made = await crypto.subtle.importKey("raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign", "verify"]);
 		keys.set(secret, made);
 	}
 	return made;

@@ -37,6 +37,7 @@ import { IMAGE_KEY, IMAGE_TYPES } from "./limits.ts";
 import { parts } from "./pages.ts";
 import { TALLIED } from "./sites.ts";
 import { leftToday, weekHourIn } from "./time.ts";
+import { type Running, together } from "./together.ts";
 import { sign } from "./tokens.ts";
 
 /** The most emails a placement starts on one day. A stranger can make codes up, and each new one is a row. */
@@ -141,30 +142,55 @@ interface State extends Mailable {
 	width: number;
 }
 
-const states = new WeakMap<D1Database, Map<string, { at: number; state: Promise<State | null> }>>();
+/**
+ * What a started Worker keeps for the next readers is what was read, never the
+ * reading, which ends when its reader leaves. Those who come at once share one
+ * (together.ts).
+ */
+interface Kept<Value> {
+	at: number;
+	value: Value;
+}
+const isKept = (one: Kept<unknown>, now: number, seconds: number): boolean => now - one.at < seconds && now >= one.at;
+
+const states = new WeakMap<D1Database, Map<string, Kept<State | null>>>();
+const reading = new WeakMap<object, Running<unknown>>();
+/** The reads of a database or of storage that run now. */
+const runningOf = <Value>(of: object): Running<Value> => {
+	const its = reading.get(of) ?? new Map<string, Promise<unknown>>();
+	reading.set(of, its);
+	return its as Running<Value>;
+};
 
 /** A placement as a started Worker read it a few seconds ago at most. */
-function stateOf(db: D1Database, { site, placement }: Asked, now: number): Promise<State | null> {
-	const kept = states.get(db) ?? new Map<string, { at: number; state: Promise<State | null> }>();
+async function stateOf(db: D1Database, { site, placement }: Asked, now: number): Promise<State | null> {
+	const kept = states.get(db) ?? new Map<string, Kept<State | null>>();
 	states.set(db, kept);
 	const which = `${site} ${placement}`;
 	const before = kept.get(which);
-	if (before && now - before.at < KEPT && now >= before.at) return before.state;
-	if (kept.size > 200) kept.clear();
-	const state = mailable(db, site, placement, now).then((found): State | null => {
-		if (!found) return null;
-		const sizes = parts(found.placement.sizes);
-		const visit = { keys: [], device: "", sizes, hour: weekHourIn(now, found.site.time_zone) };
-		return {
-			...found,
-			now: partsOf(found.flights, found.today, visit, stepsOf(found.placement)).map(rounded),
-			width: Number(sizes[0]?.split("x")[0]) || USUAL_WIDTH,
+	if (before && isKept(before, now, KEPT)) return before.value;
+	return together(runningOf<State | null>(db), which, async () => {
+		const found = await mailable(db, site, placement, now);
+		const make = (found: Mailable): State => {
+			const sizes = parts(found.placement.sizes);
+			const visit = { keys: [], device: "", sizes, hour: weekHourIn(now, found.site.time_zone) };
+			return {
+				...found,
+				now: partsOf(found.flights, found.today, visit, stepsOf(found.placement)).map(rounded),
+				width: Number(sizes[0]?.split("x")[0]) || USUAL_WIDTH,
+			};
 		};
+		return keepFirst(kept, which, { at: now, value: found && make(found) }, KEPT, 200);
 	});
-	kept.set(which, { at: now, state });
-	// One that failed is asked again by the next reader.
-	state.catch(() => kept.get(which)?.state === state && kept.delete(which));
-	return state;
+}
+
+/** Keep something that was read, unless another reader's was done first and found something. */
+function keepFirst<Value>(kept: Map<string, Kept<Value>>, which: string, one: Kept<Value>, seconds: number, most: number): Value {
+	const first = kept.get(which);
+	if (first && first.value !== null && Math.abs(one.at - first.at) < seconds) return first.value;
+	if (kept.size > most) kept.clear();
+	kept.set(which, one);
+	return one.value;
 }
 
 const rounded = (one: Part): Part => ({ ...one, part: Math.round(one.part * 1e6) / 1e6 });
@@ -179,7 +205,7 @@ interface Sent {
 	start: Part[];
 	moved: boolean;
 }
-const sents = new WeakMap<D1Database, Map<string, { at: number; sent: Promise<Sent | null> }>>();
+const sents = new WeakMap<D1Database, Map<string, Kept<Sent | null>>>();
 
 /**
  * An email's row, made at its first opening while the placement may start
@@ -189,18 +215,17 @@ const sents = new WeakMap<D1Database, Map<string, { at: number; sent: Promise<Se
 async function sentOf(db: D1Database, state: State, email: string, now: number, make: boolean): Promise<Sent | null> {
 	if (email === "") return null;
 	const code = await nameOf(db, state.placement.id, email);
-	const kept = sents.get(db) ?? new Map<string, { at: number; sent: Promise<Sent | null> }>();
+	const kept = sents.get(db) ?? new Map<string, Kept<Sent | null>>();
 	sents.set(db, kept);
 	const which = `${state.placement.id} ${code}`;
 	const before = kept.get(which);
-	if (before && now - before.at < EMAIL_KEPT && now >= before.at) return before.sent;
-	if (kept.size > 500) kept.clear();
+	if (before && isKept(before, now, EMAIL_KEPT)) return before.value;
 	const find = db.prepare("SELECT id, split, moved FROM emails WHERE placement_id = ? AND code = ?").bind(state.placement.id, code);
 	const read = (row: unknown): Sent | null => {
 		const found = row as { id: number; split: string; moved: number } | undefined;
 		return found ? { id: found.id, start: readSplit(found.split), moved: found.moved === 1 } : null;
 	};
-	const sent = (async () => {
+	const look = async (): Promise<Sent | null> => {
 		const found = read((await find.all()).results[0]);
 		// Nothing to split is no beginning: the email starts when an ad does.
 		if (found || !make || state.now.length === 0) return found;
@@ -214,10 +239,8 @@ async function sentOf(db: D1Database, state: State, email: string, now: number, 
 			find,
 		]);
 		return read(again.results[0]);
-	})();
-	kept.set(which, { at: now, sent });
-	sent.catch(() => kept.get(which)?.sent === sent && kept.delete(which));
-	return sent;
+	};
+	return keepFirst(kept, which, { at: now, value: await together(runningOf<Sent | null>(db), `${which} ${make}`, look) }, EMAIL_KEPT, 500);
 }
 
 /**
@@ -259,7 +282,8 @@ interface Waiting {
 	asked: Map<string, { day: string; placement: number; ceiling: number; requests: number; filled: number }>;
 	marks: Map<string, { email: number; mark: string; ad: Pick<Part, "flight" | "creative"> | null }>;
 	moved: Set<number>;
-	writing: boolean;
+	/** When someone last took on to write it, in milliseconds. 0 is nobody. */
+	writing: number;
 }
 interface Counts {
 	loads: number;
@@ -273,24 +297,29 @@ const waiting = new WeakMap<D1Database, Waiting>();
 const waitingOf = (db: D1Database): Waiting => {
 	let its = waiting.get(db);
 	if (!its) {
-		its = { ads: new Map(), asked: new Map(), marks: new Map(), moved: new Set(), writing: false };
+		its = { ads: new Map(), asked: new Map(), marks: new Map(), moved: new Set(), writing: 0 };
 		waiting.set(db, its);
 	}
 	return its;
 };
 
+/** How long after its wait a write is taken for one that was stopped, in milliseconds. */
+const GIVEN_UP = 10_000;
+
 /** Add to what waits, and write it all a moment later: the readers of one send come together. */
 function note(db: D1Database, later: Work, wait: number, add: (its: Waiting) => void): void {
 	const its = waitingOf(db);
 	add(its);
-	if (its.writing) return;
-	its.writing = true;
+	// A request can be stopped before it wrote, so after a while the next one does it.
+	const at = Date.now();
+	if (its.writing > at - wait - GIVEN_UP) return;
+	its.writing = at;
 	later(
 		new Promise((done) => setTimeout(done, wait)).then(async () => {
 			try {
 				await write(db);
 			} finally {
-				its.writing = false;
+				if (its.writing === at) its.writing = 0;
 			}
 		}),
 	);
@@ -407,34 +436,34 @@ function mark(its: Waiting, sent: Sent, reader: string, ad: Pick<Part, "flight" 
 	}
 }
 
-const pictures = new WeakMap<R2Bucket, Map<string, Promise<{ bytes: ArrayBuffer; type: string } | null>>>();
+const pictures = new WeakMap<R2Bucket, Map<string, { bytes: ArrayBuffer; type: string }>>();
 const held = new WeakMap<R2Bucket, { bytes: number }>();
 
 /** A picture's bytes, from storage once and then from memory, so a send to many doesn't read it for each. */
-function pictureOf(bucket: R2Bucket, key: string): Promise<{ bytes: ArrayBuffer; type: string } | null> {
+async function pictureOf(bucket: R2Bucket, key: string): Promise<{ bytes: ArrayBuffer; type: string } | null> {
 	const type = IMAGE_TYPES[IMAGE_KEY.exec(key)?.[1].toLowerCase() ?? ""];
-	if (!type) return Promise.resolve(null);
-	const kept = pictures.get(bucket) ?? new Map<string, Promise<{ bytes: ArrayBuffer; type: string } | null>>();
+	if (!type) return null;
+	const kept = pictures.get(bucket) ?? new Map<string, { bytes: ArrayBuffer; type: string }>();
 	pictures.set(bucket, kept);
 	const size = held.get(bucket) ?? { bytes: 0 };
 	held.set(bucket, size);
 	const before = kept.get(key);
 	if (before) return before;
-	const read = (async () => {
+	return together(runningOf<{ bytes: ArrayBuffer; type: string } | null>(bucket), key, async () => {
+		// One that isn't there may be there later, so only one that is there is kept.
 		const file = await bucket.get(key);
 		if (!file) return null;
-		const bytes = await file.arrayBuffer();
-		size.bytes += bytes.byteLength;
-		if (size.bytes > MOST_BYTES) {
+		const read = { bytes: await file.arrayBuffer(), type };
+		const first = kept.get(key);
+		if (first) return first;
+		if (size.bytes + read.bytes.byteLength > MOST_BYTES) {
 			kept.clear();
 			size.bytes = 0;
 		}
-		return { bytes, type };
-	})();
-	kept.set(key, read);
-	// One that isn't there may be there later, and one that failed is read again.
-	read.then((found) => found === null && kept.delete(key)).catch(() => kept.delete(key));
-	return read;
+		size.bytes += read.bytes.byteLength;
+		kept.set(key, read);
+		return read;
+	});
 }
 
 /** The flight and the ad of it that a part names, as the placement has them now. */

@@ -274,6 +274,13 @@ export async function reaches(db: D1Database, { sites }: Person, table: string |
 	);
 }
 
+/** Which ad a sponsor's change is about. */
+export async function adOfChange(db: D1Database, id: unknown): Promise<number> {
+	const change = await db.prepare("SELECT creative_id FROM ad_answers WHERE id = ?").bind(id).first<{ creative_id: number }>();
+	if (!change) throw new Problem("That change is gone.");
+	return change.creative_id;
+}
+
 /** Refuse what someone's job or sites don't include, before anything is done. What a form names is checked where it is saved. */
 export async function permit(db: D1Database, person: Person, interaction: BlockInteraction, now: number): Promise<void> {
 	if (person.job === undefined || interaction.type === "page_load") return;
@@ -290,9 +297,7 @@ export async function permit(db: D1Database, person: Person, interaction: BlockI
 		for (const id of Array.isArray(interaction.values.requests) ? interaction.values.requests : []) about.push(["requests", Number(id)]);
 	if (["change", "choose", "change-use"].includes(asked.verb)) {
 		const id = asked.verb !== "change-use" ? Number(action.split(":")[2]) : Number((value as { change?: unknown } | undefined)?.change);
-		const change = await db.prepare("SELECT creative_id FROM ad_answers WHERE id = ?").bind(id).first<{ creative_id: number }>();
-		if (!change) throw new Problem("That change is gone.");
-		about.push(["creatives", change.creative_id]);
+		about.push(["creatives", await adOfChange(db, id)]);
 	}
 	// Another picture goes in the ad itself, wherever that shows.
 	if (asked.verb === "amend" && action.split(":")[1] === "use") {

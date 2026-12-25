@@ -16,7 +16,7 @@ import { z } from "zod";
 import { FORMATS } from "./creative.ts";
 import { type Listed, naming } from "./load.ts";
 import { ready } from "./schema.ts";
-import { changes, inReach, type Job, limitedTo } from "./staff.ts";
+import { adOfChange, changes, inReach, type Job, limitedTo } from "./staff.ts";
 import { type Actor, ONE, Problem, type Values } from "./store.ts";
 import { hex } from "./tokens.ts";
 import { type Desk, FIELDS, run, TOOLS } from "./tools.ts";
@@ -342,9 +342,7 @@ async function permit(db: D1Database, key: ApiKey, sites: number[] | undefined, 
 	const about = call.about?.(sent) ?? [];
 	if (name === "answer_change") {
 		for (const id of [sent.change_id, ...(sent.also as number[])]) {
-			const change = await db.prepare("SELECT creative_id FROM ad_answers WHERE id = ?").bind(id).first<{ creative_id: number }>();
-			if (!change) throw new Problem("That change is gone.");
-			about.push(["creatives", change.creative_id]);
+			about.push(["creatives", await adOfChange(db, id)]);
 		}
 	}
 	// Another picture goes in the ad itself, wherever that shows.

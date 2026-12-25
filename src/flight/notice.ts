@@ -11,7 +11,7 @@ import { gapsIn, isAimed, isNone, lower, MONEY, noticeOf, ORIGINS } from "./poli
 import { ready } from "./schema.ts";
 import { where } from "./screens/shared.ts";
 import { speak } from "./speaking.ts";
-import { esc, page, say } from "./sponsor.ts";
+import { esc, page, say } from "./shell.ts";
 import { type Order, type Records, siteOf } from "./store.ts";
 import { TOTAL } from "./sums.ts";
 import { span } from "./time.ts";

@@ -37,7 +37,8 @@ import {
 	sessionOf,
 } from "./signin.ts";
 import { speak } from "./speaking.ts";
-import { esc, type Extra, isOwn, names, ownForm, page, say, showOrder, span, stageOf } from "./sponsor.ts";
+import { isOwn, names, ownForm, showOrder, span, stageOf } from "./sponsor.ts";
+import { esc, type Extra, page, say } from "./shell.ts";
 import { Problem, type Records, type SponsorRequest } from "./store.ts";
 import type { Send } from "./stripe.ts";
 import { dayIn, written as date } from "./time.ts";

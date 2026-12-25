@@ -135,14 +135,12 @@ test("a click after midnight counts on the day of its showing", async () => {
 	assert.deepEqual(days(), [{ day: "2027-01-10", served: 1, seen: 1, clicks: 1 }]);
 });
 
-test("a token is remembered for as long as it can count, then forgotten, whatever its key looks like", async () => {
+test("a token is remembered for as long as it can count, then forgotten", async () => {
 	const { db, sqlite, send } = await counting();
 	await send(["served"]);
-	// As a version before 0.7.0 kept them.
-	sqlite.prepare("INSERT INTO used_tokens (hash, issued, served) VALUES ('0a', ?, 1), ('ff', ?, 1)").run(NOW - 100000, NOW);
 	const kept = () => (sqlite.prepare("SELECT (SELECT COUNT(*) FROM used_tokens) + (SELECT COUNT(*) FROM used_together) AS n").get() as { n: number }).n;
 	await purge(db, NOW + 86400);
-	assert.equal(kept(), 2);
+	assert.equal(kept(), 1);
 	// A row takes tokens for an hour, so the last of them is an hour younger than its name.
 	await purge(db, NOW + 86400 + 7201);
 	assert.equal(kept(), 0);

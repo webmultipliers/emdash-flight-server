@@ -44,7 +44,7 @@ const ROOM = `COALESCE((SELECT messages FROM totals WHERE day = ?1 AND placement
 /** How long a token's row is kept: longer than any token can count. */
 const REMEMBER = LIFE + 3600;
 
-/** How the key of a token with a row of its own starts: with its time, so old ones are found by their key alone. Before 0.7.0 a key was only a hash, which sorts before "t". */
+/** How the key of a token with a row of its own starts: with its time, so old ones are found by their key alone. */
 const remembered = (issued: number): string => `t${String(issued).padStart(12, "0")}.`;
 
 /**
@@ -266,12 +266,6 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 		notes: () => tidyNotes(db),
 		templates: () => tidyTemplates(db, now),
 		"checked links": () => forgetFollowed(db, now),
-		// Keys from before 0.7.0. A day after the update there are none, and this reads nothing.
-		"tokens from before 0.7.0": () =>
-			db
-				.prepare("DELETE FROM used_tokens WHERE hash < 't' AND issued < ?")
-				.bind(now - REMEMBER)
-				.run(),
 		"readers of emails": () => forgetMail(db, now),
 		"used tokens": () => forgetTokens(db, now),
 		"used tokens from before 0.83.0": () => forgetAlone(db, now),

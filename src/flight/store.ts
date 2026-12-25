@@ -259,7 +259,6 @@ export interface SponsorRequest {
 	brief: string;
 	/** What of its price is for that, or null where it has one price. */
 	post_price: number | null;
-	issues_price: number | null;
 	amount: number | null;
 	currency: string;
 	sponsored: string;
@@ -1524,12 +1523,9 @@ const LABELS: Record<string, string> = {
 	post_price: "price of its post or episode",
 	key: "last part of its link",
 	link: "address it leads to",
-	time: "time it goes out",
 	tax_label: "name of its tax",
 	invoice_prefix: "start of its invoice numbers",
 	invoice_first: "least invoice number",
-	sends: "how many it was sent to",
-	opens: "how many opened it",
 	reach: "how many it reached",
 	price: "price",
 	labels: "tags",

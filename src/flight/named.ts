@@ -13,7 +13,7 @@ import type { Neighbor } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import { speak } from "./speaking.ts";
-import { esc, page, say } from "./sponsor.ts";
+import { esc, page, say } from "./shell.ts";
 import { addDays, dayIn } from "./time.ts";
 import { t } from "./words.ts";
 

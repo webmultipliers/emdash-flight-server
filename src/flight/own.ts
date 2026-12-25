@@ -12,7 +12,7 @@ import { newKey } from "./links.ts";
 import { serverId } from "./key.ts";
 import { mediaKit } from "./kit.ts";
 import { ready } from "./schema.ts";
-import { say } from "./sponsor.ts";
+import { say } from "./shell.ts";
 
 /** What is answered in another way at a site's own address. Nothing that an ad uses is among it, so no ad waits for this. */
 const PLACED = /^\/(?:(?:media-kit|account(?:\/.*)?|_emdash\/admin(?:\/.*)?|([a-z][a-z0-9-]{0,39})\/sponsors?)\/?)?$/;

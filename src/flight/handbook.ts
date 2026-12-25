@@ -23,7 +23,8 @@ import { leftOut, NOTE, sum } from "./report.ts";
 import { packageProblems } from "./requests.ts";
 import { sells, where } from "./screens/shared.ts";
 import type { Site } from "./sites.ts";
-import { adsOf, asking, esc, page } from "./sponsor.ts";
+import { adsOf, asking } from "./sponsor.ts";
+import { esc, page } from "./shell.ts";
 import { JOBS, type Person, reaches } from "./staff.ts";
 import {
 	contactsOf,

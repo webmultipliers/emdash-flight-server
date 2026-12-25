@@ -21,7 +21,7 @@ import { ready } from "./schema.ts";
 import { within } from "./scope.ts";
 import { PAPER, type Site, type SiteRow, toSite } from "./sites.ts";
 import { speak, speaking } from "./speaking.ts";
-import { esc, page, say } from "./sponsor.ts";
+import { esc, page, say } from "./shell.ts";
 import { type Actor, type Order, Outdated, Problem, siteOf, type Values } from "./store.ts";
 import { dayIn, isDay, span, written } from "./time.ts";
 import { t } from "./words.ts";

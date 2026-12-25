@@ -725,6 +725,8 @@ function key(values: Values, what: string, others: { id: number }[]): string {
 			.replace(/-+$/, "") ||
 		`${what}-${Math.max(0, ...others.map((one) => one.id)) + 1}`;
 	if (!KEY.test(value)) throw new Problem(`The ${what}’s key must start with a letter and hold only small letters, numbers and dashes.`);
+	// This server's own guide is at /guide, and a site's pages are at /<key>.
+	if (what === "site" && value === "guide") throw new Problem("Choose another key: this server’s own guide is at /guide.");
 	return value;
 }
 

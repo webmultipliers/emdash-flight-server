@@ -38,6 +38,8 @@ for (const { name, width, height, dark } of SIZES) {
 			await page.goto(`${SERVER}/_emdash/admin/plugins/flight/${one}`);
 			await page.locator(".flight-screen").first().waitFor({ timeout: 60_000 });
 			await page.waitForTimeout(1500);
+			const hello = page.getByRole("button", { name: "Get Started" });
+			if (await hello.isVisible()) await hello.click();
 			const over = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 			// The admin scrolls inside its frame, so the window grows until the whole screen shows.
 			const more = await page.evaluate(() => {

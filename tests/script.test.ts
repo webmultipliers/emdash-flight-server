@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
 
 import { smaller } from "../scripts/smaller.mjs";
+import { decide } from "../src/flight/decide.ts";
+import { book } from "../src/flight/store.ts";
+import { ACTOR, add, NOW, setUp } from "./helpers.ts";
 
 const SCRIPT = smaller(fileURLToPath(new URL("../src/flight/client/flight.js", import.meta.url)));
 const WORDS = { sponsored: "Northwind", desc: "<b>Managed</b> hosting.", ctatext: "Try it", url: "https://northwind.example/" };
@@ -17,6 +20,7 @@ const rest = (ms = 0) => new Promise((resolve) => setTimeout(resolve, ms));
 /** What a request about ads holds. */
 interface Asked {
 	site: string;
+	shown: string[];
 	device: string;
 	placements: { id: string; keys: string[]; sizes: string[] }[];
 	hidden?: string[];
@@ -30,13 +34,15 @@ interface Setting {
 	site?: object;
 	/** The server's whole answer, in place of one for each placement. */
 	whole?: object;
+	/** Answers in the server's place, from what was sent. */
+	serve?: (sent: Asked) => Promise<object | null>;
 }
 
 /** A page with one slot, always in view (wholly, unless told otherwise), and a server that gives one answer. */
 async function page(
 	answer: object,
 	inView = { width: 300, height: 100 },
-	{ url: address = "https://shop.example/", html = '<div data-flight="top"></div>', before = "", site = {}, whole }: Setting = {},
+	{ url: address = "https://shop.example/", html = '<div data-flight="top"></div>', before = "", site = {}, whole, serve }: Setting = {},
 ) {
 	const { window } = new JSDOM(html, { url: address, runScripts: "outside-only" });
 	const asked: Asked[] = [];
@@ -60,7 +66,8 @@ async function page(
 			if (url.endsWith("/v1/count")) counted.push(JSON.parse(body).events);
 			const sent = JSON.parse(body);
 			if (url.endsWith("/v1/decide")) asked.push(sent);
-			return { json: async () => whole ?? { ok: true, again: 300, placements: sent.placements?.map(() => answer) } };
+			const served = url.endsWith("/v1/decide") && serve ? await serve(sent) : whole;
+			return { json: async () => served ?? { ok: true, again: 300, placements: sent.placements?.map(() => answer) } };
 		},
 	});
 	Object.defineProperty(window.document, "visibilityState", { value: "visible", configurable: true });
@@ -382,6 +389,33 @@ test("a page can define a slot, ask again, listen, and take the slot out of use"
 	const slot = window.document.querySelector("#ad") as HTMLElement;
 	assert.deepEqual([slot.dataset.flight, slot.childElementCount], [undefined, 0]);
 	close();
+});
+
+test("an app that swaps pages in place shows two rivals as often as they were sold", async () => {
+	const { db, sponsor, flight, placement } = await setUp();
+	await add(db, "sponsors", { categories: "hosting" }, sponsor);
+	await add(db, "flights", { voice: 50 }, flight);
+	const rival = { sponsored: "Contoso", desc: "Hello.", ctatext: "See it", url: "https://contoso.example/", kind: "paid" };
+	await book(db, { ...rival, starts: "2027-01-01", ends: "2027-01-31", share: 1, voice: 50, placements: [placement] }, ACTOR, NOW);
+	await db.prepare("UPDATE sponsors SET categories = 'hosting'").run();
+	let turn = 0;
+	const serve = (sent: Asked) => decide(db, sent, "https://shop.example", NOW, undefined, () => (turn++ % 2 ? 0.75 : 0.25));
+	const { window, asked, slot, close } = await page({}, IN_VIEW, { html: '<main><div data-flight="top"></div></main>', serve });
+	const shown = [slot];
+	for (let change = 1; change < 12; change++) {
+		const next = window.document.createElement("main");
+		next.innerHTML = '<div data-flight="top"></div>';
+		window.document.querySelector("main")?.replaceWith(next);
+		shown.push(next.firstElementChild as HTMLElement);
+		await rest(150);
+	}
+	const named = shown.map((one) => one.querySelector("flight-message")?.shadowRoot?.querySelector(".sponsor")?.textContent);
+	close();
+	assert.deepEqual([named.filter((name) => name === "Northwind").length, named.filter((name) => name === "Contoso").length], [6, 6]);
+	assert.ok(
+		asked.every((one) => one.shown.length === 0),
+		"an ad that left the page is beside nothing",
+	);
 });
 
 test("a page the server refuses says so in the console, once, and stays without ads", async () => {

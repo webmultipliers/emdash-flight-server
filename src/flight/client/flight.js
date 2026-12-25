@@ -331,7 +331,8 @@
 	async function decide(elements) {
 		const stop = new AbortController();
 		const limit = setTimeout(() => stop.abort(), TIME_LIMIT);
-		const others = [...showings].filter(([element]) => !elements.includes(element));
+		// An app that swaps pages in place takes slots out: their ads are beside nothing any more.
+		const others = [...showings].filter(([element]) => element.isConnected && !elements.includes(element));
 		try {
 			const response = await fetch(config.server + "/v1/decide", {
 				method: "POST",

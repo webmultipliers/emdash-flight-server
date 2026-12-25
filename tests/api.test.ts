@@ -280,6 +280,27 @@ test("a record that another site uses too is not one site's program's to change"
 	assert.equal((await call("save", { kind: "orders", id: order, fields: { name: "Changed" } })).status, 200, "its own it can");
 });
 
+test("what opens an order used on two sites is not one site's program's to have", async () => {
+	const { program, mine, sqlite, sponsor, theirs, order, creative, site, put, flightValues } = await served();
+	const { call } = await program("manage", { ...mine, people: true });
+	const told = async (name: string, sent: unknown = {}) => (await call(name, sent)).told as Record<string, unknown>;
+	const link = "https://ads.example/order/0123456789abcdef0123456789abcdef";
+	sqlite.exec(`
+		INSERT INTO letters (key, kind, order_id, site_id, at, address, subject, text, status, next) VALUES ('m', 'live', ${order}, ${site}, 1, 'a@b.example', 'x', 'See ${link}', 'sent', 0);
+		INSERT INTO credits (sponsor_id, order_id, kind, amount, currency, day, at, why) VALUES (${sponsor}, 0, 'given', 7700, 'USD', '2026-01-01', 1, 'ELSEWHERE'), (${sponsor}, ${order}, 'given', 1100, 'USD', '2026-01-01', 1, 'HERE');
+	`);
+	const look = { do: "look", order_id: order };
+	assert.ok((await told("get", { kind: "orders", id: order })).links);
+	assert.ok(JSON.stringify(await told("emails")).includes(link));
+	assert.match(JSON.stringify(await told("credit", look)), /balance.*ELSEWHERE/);
+	// Now the sponsor and the order are on the other site too.
+	await put("flights", { ...flightValues, order_id: order, creative_id: creative, placement_id: theirs.placements });
+	assert.equal((await told("get", { kind: "orders", id: order })).links, undefined);
+	assert.ok(!JSON.stringify(await told("emails")).includes(link));
+	const credit = await call("credit", look);
+	assert.doesNotMatch(JSON.stringify(credit.told), /ELSEWHERE|balance/);
+});
+
 test("nothing about people is told without contact details", async () => {
 	const { program, sqlite, theirs, sponsor, order, creative, site, ada } = await served();
 	await ada.submit("connect:read:new", { name: "x", covers: ["results"] });

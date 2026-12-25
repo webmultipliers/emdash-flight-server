@@ -12,6 +12,7 @@ import { getCoreMigrationIdentity } from "emdash/migrations";
 
 import { daily, describe, install, lookIn, mode, notesBetween, prepare, propose, ripe, waitsFor } from "../scripts/update.mjs";
 import { answer } from "../scripts/version.mjs";
+import { repair } from "../src/flight/repairs.ts";
 import { screen } from "../src/flight/screens.ts";
 import { update } from "../src/flight/screens/overview.ts";
 import { version as versions } from "../src/flight/screens/version.ts";
@@ -30,7 +31,7 @@ import {
 	VERSION,
 	versionsRun,
 } from "../src/flight/updates.ts";
-import { everything, d1, NOW } from "./helpers.ts";
+import { everything, d1, NOW, setUp } from "./helpers.ts";
 
 test("versions compare as numbers, and only finished ones", () => {
 	assert.ok(isNewer("0.10.0", "0.9.9"));
@@ -118,6 +119,22 @@ test("the server remembers when a version first ran, and says how to go back", a
 	assert.ok(draw("version").includes(momentBefore(ran[0])));
 	assert.ok(!draw("version").includes(momentBefore(ran[2])));
 	assert.doesNotMatch(draw("version", NOW, [ran[2]]), /The moment before it/);
+});
+
+test("what old records need is tried again until it is done, and one that fails stops no other", async () => {
+	const { db, sqlite } = await setUp();
+	const due = () => JSON.parse(String(sqlite.prepare("SELECT value FROM meta WHERE key = 'repairs'").get()?.value)) as string[];
+	sqlite.exec(
+		"INSERT INTO letters (key, kind, site_id, at, address, subject, text, status, next, error) VALUES ('x', 'live', 1, 1, '', '', '', 'failed', 1, 'No ada@a.example')",
+	);
+	sqlite.exec("ALTER TABLE emails RENAME TO emails_away");
+	await assert.rejects(noteVersion(db, NOW, "99.0.0"), /emails/);
+	assert.deepEqual(due(), ["codes"]);
+	assert.equal(sqlite.prepare("SELECT error FROM letters").get()?.error, "");
+	await assert.rejects(repair(db), /emails/);
+	sqlite.exec("ALTER TABLE emails_away RENAME TO emails");
+	await repair(db);
+	assert.deepEqual(due(), []);
 });
 
 /** The template with two releases, and a copy made from the first: one commit, no shared history, its own changes. */
@@ -213,6 +230,25 @@ test("an update keeps the copy's own changes", async () => {
 		assert.equal(prepare({ source }), null);
 	});
 	rmSync(root, { recursive: true });
+});
+
+test("a copy with another name gets each release without a conflict, and nothing that only Claude needs holds one back", async () => {
+	const theirs = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as Record<string, unknown>;
+	const keys = Object.keys(theirs);
+	assert.ok(Math.abs(keys.indexOf("version") - keys.indexOf("name")) > 1, "a line between them, or Git takes both for one change");
+	const { root, git, source, copy } = repositories({
+		"package.json": '{\n\t"name": "our-ads",\n\t"private": true,\n\t"type": "module",\n\t"version": "1.0.0"\n}\n',
+	});
+	await inside(copy, () => {
+		const update = prepare({ source });
+		assert.deepEqual(update?.conflicts, []);
+		assert.match(git("copy", "show", `${update?.commit}:package.json`), /"our-ads"[\s\S]*"1\.1\.0"/);
+	});
+	rmSync(root, { recursive: true });
+
+	const changelog = readFileSync(new URL("../CHANGELOG.md", import.meta.url), "utf8");
+	const notes = changelog.slice(changelog.indexOf(`## ${VERSION}`), changelog.indexOf("## 0.88.0"));
+	assert.equal(waitsFor({ current: "0.88.0", latest: VERSION, conflicts: [], notes }), "");
 });
 
 test("a version that was never released is said so", async () => {
@@ -651,6 +687,14 @@ test("the Version screen has a button for each version, and says what one lacks"
 
 test("a server can go back as far as EmDash's own database lets it", async () => {
 	assert.ok(!isNewer(BACK_TO, VERSION));
+	// Each came with a kind of record that the version before it shows or counts wrong.
+	for (const [version, wrong] of [
+		["0.92.0", "a political ad has no label"],
+		["0.86.0", "an ad for one language shows to everyone"],
+		["0.83.0", "an ad is counted twice"],
+		["0.72.0", "money for a change counts for its order"],
+	])
+		assert.ok(!isNewer(version, BACK_TO), `${BACK_TO} is offered, where ${wrong}`);
 	assert.equal(
 		(await getCoreMigrationIdentity()).names.at(-1),
 		"102_comments_content_order_index",

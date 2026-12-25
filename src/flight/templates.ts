@@ -42,7 +42,7 @@ const MARK = "flight-templates";
 
 /** What a record has that belongs to one server, one sponsor or one day. */
 const LEFT: Record<"packages" | "creatives", string[]> = {
-	packages: ["id", "site_id", "placements", "offers_until", "enabled", "channels"],
+	packages: ["id", "site_id", "placements", "offers_until", "enabled"],
 	creatives: [
 		...["id", "sponsor_id", "archived", "preview_ends", "preview_page", "found", "code", "needs", "labels", "facts", "counts_to", "after", "coupon_ends"],
 		...["img_width", "img_height", "film_size", "seconds", "made_for", "stretches", "look_next"],
@@ -175,7 +175,7 @@ export async function keepTemplate(db: D1Database, view: string, id: number, all
 }
 
 const without = (kind: "packages" | "creatives", values: Values): Values =>
-	Object.fromEntries(Object.entries(values).filter(([name, value]) => !LEFT[kind].includes(name) && !name.startsWith("channel_") && value !== ""));
+	Object.fromEntries(Object.entries(values).filter(([name, value]) => !LEFT[kind].includes(name) && value !== ""));
 
 /** What the package form offers while there is no template of one. The price is always the operator's to say. */
 export const STARTS: Record<string, { name: string; values: Values }> = {
@@ -287,7 +287,7 @@ const unpictured = (values: Values): Values => Object.fromEntries(Object.entries
 
 /** A server with one of each thing, so that a template is checked by the rules of its form. */
 const MADE_UP = {
-	...{ channels: [], spots: [], packages: [], codes: [], creatives: [], orders: [], flights: [], mentions: [], prospects: [], requests: [], letters: [] },
+	...{ packages: [], codes: [], creatives: [], orders: [], flights: [], mentions: [], prospects: [], requests: [], letters: [] },
 	sponsors: [{ id: 1, name: "Sponsor" }],
 	placements: [{ id: 1, site_id: 1, key: "spot", name: "Spot" }],
 };

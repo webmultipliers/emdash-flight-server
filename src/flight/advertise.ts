@@ -18,7 +18,7 @@ export const offerFormat = (spot: Placement): "text" | "html" | "" => (["text", 
 export const isOpen = (site: Site, all: Records, today: string): boolean =>
 	site.enabled &&
 	site.selling &&
-	all.packages.some((one) => one.site_id === site.id && one.enabled && packageProblems(one, all.placements, today, all.channels).length === 0);
+	all.packages.some((one) => one.site_id === site.id && one.enabled && packageProblems(one, all.placements, today).length === 0);
 
 /** The flight in a placement that already says so, unless it is over. */
 export const offering = <T extends Flight & { state: string }>(spot: Placement, site: Site, all: Records, stood: T[]): T | undefined =>

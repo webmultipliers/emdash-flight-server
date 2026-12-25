@@ -2,7 +2,6 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
-import { SHORT } from "../channels.ts";
 import { fromUnits, priceIn, shared } from "../orders.ts";
 import { addsUp, asideOf, isPaid, PAID, PAYS, piecesOf, sayPrices, sumOf } from "../prices.ts";
 import type { Order, Placement, Records } from "../store.ts";
@@ -30,7 +29,7 @@ export function lining(order: Order, all: Records, given: Record<string, string>
 		...mentions.map((one) => ({
 			...one,
 			field: `mention-${one.id}`,
-			label: `${SHORT[one.kind]} #${one.id}. ${name.mention(one)}`,
+			label: `${{ post: "Post", episode: "Episode" }[one.kind] ?? "Mention"} #${one.id}. ${name.mention(one)}`,
 		})),
 	];
 	const was = (field: string) => typed(given, action, field);

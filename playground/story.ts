@@ -37,7 +37,6 @@ const priced = (amount: number): Priced => ({
 		days: LONG,
 		placements: "1",
 		post: "",
-		channels: "",
 		post_price: null,
 		bundle: 0,
 		seasons: "",

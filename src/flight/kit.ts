@@ -134,7 +134,7 @@ function trying({ site, spots, sold: all }: Shop): string {
 	const first = kinds.get(sold[0].id)?.formats[0] ?? "text";
 	const where = (one: Package) => {
 		const names = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
-		return names.length > 0 ? names.join(", ") : t`A post or another date`;
+		return names.length > 0 ? names.join(", ") : t`A post or an episode`;
 	};
 	const about = Object.fromEntries(sold.map((one) => [one.id, { ...kinds.get(one.id), where: where(one) }]));
 	const field = (name: keyof typeof LIMITS, label: string, example: string) =>

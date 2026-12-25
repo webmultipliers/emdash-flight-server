@@ -227,10 +227,10 @@ test("every field of a package and an ad is either in a template or left out on 
 	const source = await readFile(new URL("../src/flight/templates.ts", import.meta.url), "utf8");
 	for (const table of ["packages", "creatives"]) {
 		const { results } = await db.prepare(`PRAGMA table_info(${table})`).all<{ name: string }>();
-		// Those about newsletters are left from before 0.84.0, and nothing reads them.
+		// Those about newsletters are left from before 0.84.0 and `channels` from 0.94.0, and nothing reads them.
 		const missing = results
 			.map((one) => one.name)
-			.filter((name) => !["newsletter_id", "issues", "issues_price"].includes(name))
+			.filter((name) => !["newsletter_id", "issues", "issues_price", "channels"].includes(name))
 			.filter((name) => !source.includes(`"${name}"`));
 		assert.deepEqual(missing, [], `${table}: add them to HOLDS or LEFT`);
 	}

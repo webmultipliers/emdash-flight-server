@@ -84,7 +84,6 @@ import { stepsOf, THANKS } from "../engine.ts";
 import { STEP_COUNTS, STEP_NAMES } from "../fills.ts";
 import { offerBlocks } from "./advertise.ts";
 import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
-import { type Channel, datesOf, spotsOn, taking } from "../channels.ts";
 import { addDays, brief } from "../time.ts";
 import { asTemplate, starting } from "./templates.ts";
 import {
@@ -113,7 +112,7 @@ import {
 	yours,
 	yoursIn,
 } from "./shared.ts";
-import { channelTable, codeState, codeTable, creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable, prospectTable } from "./tables.ts";
+import { codeState, codeTable, creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable, prospectTable } from "./tables.ts";
 import { pitching } from "./prospects.ts";
 import { isMarked, placeOf, whereTo } from "../positions.ts";
 
@@ -125,8 +124,7 @@ const capital = (words: string): string => words.charAt(0).toUpperCase() + words
 /** What each kind of record needs before one can be made. */
 const NEEDS: Partial<Record<Table, Table[]>> = {
 	placements: ["sites"],
-	channels: ["sites"],
-	packages: ["sites"],
+	packages: ["placements"],
 	creatives: ["sponsors"],
 	orders: ["sponsors"],
 	flights: ["orders", "creatives", "placements"],
@@ -163,7 +161,6 @@ export function list(
 		creatives: () => creativeTable(onPage(all.creatives, all.part), all, each, its),
 		placements: () => placementTable(onPage(all.placements, all.part), all, did, its),
 		packages: () => packageTable(onPage(all.packages, all.part), all, day, its),
-		channels: () => channelTable(onPage(all.channels, all.part), all, day, its),
 		codes: () => codeTable(onPage(all.codes, all.part), all, day, its),
 		prospects: () => prospectTable(onPage(all.prospects, all.part), all, day, its),
 		mentions: () => mentionTable(onPage(all.mentions, all.part), all, day, clicked, its),
@@ -245,41 +242,6 @@ const putAway: Block = {
 
 /** The page that takes an HTML ad's files and shows the ad. */
 export const HTML_PAGE = "/_emdash/admin/flight-html";
-
-/** The next dates of a channel, each with who is on it. */
-function upcoming(channel: Channel, all: Records, day: string): Block[] {
-	const name = named(all);
-	const its = all.mentions.filter((one) => one.channel_id === channel.id);
-	const dates = datesOf(channel, day, addDays(day, 90)).slice(0, 25);
-	const booked = all.spots.filter((one) => one.channel_id === channel.id && one.day >= day && taking(one, day));
-	// What is booked on a day it isn't out any more is still promised to someone.
-	const odd = [...new Set(booked.map((one) => one.day))].filter((one) => spotsOn(channel, one) === 0).map((one) => ({ day: one, spots: 0 }));
-	return [
-		heading("Next dates"),
-		table(
-			[
-				{ key: "day", label: "Date" },
-				{ key: "taken", label: "Sold", format: "number" },
-				{ key: "state", label: "Status", format: "badge" },
-				{ key: "who", label: "Sponsors", long: true },
-			],
-			[...dates, ...odd]
-				.sort((a, b) => a.day.localeCompare(b.day))
-				.map(({ day: date, spots }) => {
-					const some = booked.filter((one) => one.day === date);
-					const who = some.map((one) => all.orders.find((order) => order.id === its.find((each) => each.id === one.id)?.order_id));
-					return {
-						day: brief(date),
-						by: { day: date, taken: some.length },
-						taken: `${some.length} of ${spots}`,
-						state: some.length > spots ? "Overbooked" : some.length === spots ? "Full" : "Free",
-						who: who.map((order) => (order ? name.sponsor(order.sponsor_id) : "?")).join(", "),
-					};
-				}),
-			"No dates ahead. Tick the weekdays it is out on, or write its dates below.",
-		),
-	];
-}
 
 /** One press that takes other companies' tags out of every placement. It is there while one shows them. */
 const tagsOff = (all: Records): Block[] =>
@@ -1547,10 +1509,10 @@ function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
 }
 
 /** What belongs with a record, under its form. */
-function related(view: Table, id: number, all: Records, details: Details, server: string, day: string): Block[] {
+function related(view: Table, id: number, all: Records, details: Details, server: string): Block[] {
 	switch (view) {
 		case "mentions":
-			return linking(all.mentions.find((one) => one.id === id) as Mention, all, server, details.clicks ?? [], day);
+			return linking(all.mentions.find((one) => one.id === id) as Mention, all, server, details.clicks ?? []);
 		default:
 			return [];
 	}
@@ -1691,7 +1653,7 @@ function tabbed(
 						label: "Where it runs",
 						blocks: [
 							flights((flight) => holds(flight, id)),
-							...(mentions.length > 0 ? [heading("Posts and other dates"), mentionTable(mentions, all, day, details.clicked)] : []),
+							...(mentions.length > 0 ? [heading("Posts and episodes"), mentionTable(mentions, all, day, details.clicked)] : []),
 						],
 					},
 					{ label: "Settings", blocks: [...(one.format === "html" && !one.archived ? made(one, details.code, server) : []), form] },
@@ -1725,7 +1687,7 @@ function tabbed(
 										}),
 							),
 							flights((one) => one.order_id === id),
-							heading("Posts and other dates", go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } })),
+							heading("Posts and episodes", go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } })),
 							// Without one, the table says so: a title with nothing under it looks broken.
 							mentionTable(
 								all.mentions.filter((one) => one.order_id === id),
@@ -2053,7 +2015,6 @@ export function record(
 		sponsors: () => name.sponsor(id),
 		creatives: () => name.creative(all.creatives.find((one) => one.id === id) as Creative),
 		placements: () => name.placement(all.placements.find((one) => one.id === id) as Placement),
-		channels: () => all.channels.find((one) => one.id === id)?.name,
 		packages: () => all.packages.find((one) => one.id === id)?.name,
 		codes: () => all.codes.find((one) => one.id === id)?.code,
 		prospects: () => all.prospects.find((one) => one.id === id)?.name,
@@ -2071,7 +2032,7 @@ export function record(
 	if (view === "creatives" || view === "sites") buttons.push(library(server));
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
 	const missing = creative?.format === "html" && details.code ? codeNotes(details.code.html) : [];
-	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, day, all.channels) : [];
+	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, day) : [];
 
 	const put = isArchivable(view)
 		? { view, on: (all[view] as { id: number; archived: number }[]).some((one) => one.id === id && one.archived === 1) }
@@ -2212,13 +2173,12 @@ export function record(
 				]
 			: []),
 		...(view === "prospects" ? pitching(all.prospects.find((one) => one.id === id) as Prospect, all, given, day) : []),
-		...(view === "channels" ? upcoming(all.channels.find((one) => one.id === id) as Channel, all, day) : []),
 		...(view === "codes" ? coding(all.codes.find((one) => one.id === id) as Discount, all, day, server) : []),
 		...(tabs
 			? [tabs]
 			: [
 					form,
-					...related(view, id, all, details, server, day),
+					...related(view, id, all, details, server),
 					{ type: "accordion", label: "Changes, and deleting it", block_id: `past-${view}-${id}`, default_open: false, blocks: past } as Block,
 				]),
 	];

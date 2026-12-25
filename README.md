@@ -12,7 +12,7 @@ You run it in your own Cloudflare account. It decides which sponsor shows in eac
 - **Sells a share of the views**, such as 25% of a placement for a month, to one sponsor or several side by side.
 - **Shows** [many kinds of ad](docs/ads.md): text, pictures, cards to go through, coupons, polls, items for a list of articles, video, audio, banners, and HTML ads with their own code. None sets a cookie.
 - **Lets sponsors do their part.** They pick a package, write their ad, cut one picture into every size, see what it still needs, send a few versions of it, approve it, pay through your own Stripe account, change a booking that runs as far as you allow and see their results, without an account here.
-- **Sells what isn't on your website too**: dates in a podcast, a video show, social posts, events or print, in one package and on one results page with the ads, with tracked links.
+- **Sells sponsored posts and podcast episodes too**, with tracked links.
 - **Explains itself.** Its own address is a media kit for visitors, and a guide to your server for you.
 
 Sign-in and the admin come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.

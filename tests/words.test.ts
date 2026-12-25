@@ -91,7 +91,10 @@ test("a page for sponsors has no words that aren't marked", () => {
 			if (typeof node !== "object" || node === null || Array.isArray(node)) return;
 			const one = node as Node;
 			if (one.type === "ImportDeclaration" || (one.type === "CallExpression" && (one.callee as Node).name === "asWords")) return;
-			if (one.type === "TaggedTemplateExpression" && (one.tag as Node).name === "t") return walk((one.quasi as Node).expressions);
+			if (one.type === "TaggedTemplateExpression" && (one.tag as Node).name === "t") {
+				walk((one.quasi as Node).expressions);
+				return;
+			}
 			if (one.type === "Literal" && typeof one.value === "string") look(one.value, one.start);
 			if (one.type === "TemplateElement") look((one.value as { cooked: string }).cooked, one.start);
 			for (const each of Object.values(one)) walk(each);

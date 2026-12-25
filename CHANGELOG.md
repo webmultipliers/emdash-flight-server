@@ -2,6 +2,10 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.7
+
+- **A tour in six screens.** [A new guide](docs/tour.md) follows one made-up booking through a real server: the media kit, the page for sponsors, the Overview, the order, Test a request and the sponsor's results. It is on the project's website and in each server's guide. Nothing else changes in a server.
+
 ## 0.99.6
 
 - **A sponsor's results begin with whether they got what they bought.** Where an order shows the share it was sold and got, that answer is now the first thing on the sponsor's pages, before the numbers. It still names nobody else.

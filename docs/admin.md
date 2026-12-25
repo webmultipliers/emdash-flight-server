@@ -37,6 +37,7 @@ The menu has four folders, and Overview, Reports and Activity on their own.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
 - **Accounts**: one [sign-in](selling.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
 - **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
+- **Discount codes**: [words that take something off a price](selling.md#give-someone-a-discount-code), for a partner or a season.
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
 - **Templates**: what the next package, ad, terms or email can [start from](#templates).
 
@@ -88,9 +89,33 @@ A website, a placement, a package, a sponsor, an order, a flight and a creative 
 
 **Settings**, at the end, are EmDash's own, such as the email test and how you sign in. The pencil below the menu hides pages you don't use and changes their order.
 
+## Book an ad yourself
+
+Most sponsors book on [your page for them](selling.md). For one who called or wrote to you, or for an ad of your own, book it here.
+
+**A text ad, in one go.** On the Overview, open **Book it all in one form**. Write the ad, tick its placements, choose its days and press **Book**. This makes the sponsor, the ad, the order and a flight in each placement. The order is **Authorized** right away, so the ad runs from its first day, today if you leave that as it is. The form lists only placements that take text ads.
+
+**Any other kind of ad, step by step:**
+
+1. Under **Sales**, **Sponsors**, add the sponsor, or open the one you have.
+2. On the sponsor's screen, press **Add a creative**, choose its [kind](ads.md) and fill it in. Its screen says what it still lacks.
+3. Back on the sponsor, press **Add an order**. Say what was agreed: its kind, its days and its price. It starts as a **Draft**, which runs nothing.
+4. On the order, press **Add a flight**. Choose the creative and the placement, and what part of the views it gets. Add one for each placement.
+5. When everything is right, set the order's status to **Authorized** and save.
+
+What to choose on the way:
+
+- **The order's kind.** **Paid** is for money. **Comp or barter** is for an ad you [give away or trade](selling.md#give-an-ad-away-or-trade-it). **House** is for your own ads and whatever else fills [what nobody bought](selling.md#when-nobody-bought-a-place): under it a flight's tier is **House**, **Affiliate** or **Another company's tag**, and under the other two it is **Paid**.
+- **Share of voice** is the part of the views the ad gets, such as 25. With 0 it splits what the others leave, by its **Weight**: one with 2 gets twice as much as one with 1.
+- **Goal** is for an ad that should stop after a number of times served. It is spread over the flight's days. With 0 the ad runs to its last day.
+- **Whom it is for.** A flight can be for some pages, countries, regions, cities, languages, devices, kinds of visit, weekdays and hours. On a flight you already have, open **Pages, readers and hours**, under its **Settings**. Left empty, it is for everyone.
+- **Several ads that take turns.** On the flight, under **Its ads**, press **Add another ad, to take turns with this one**. A flight holds up to six of the same sponsor. They share what the flight gets, so more ads never get the sponsor more.
+
+**If it doesn't show**, open the flight: it says what it does and what is in its way. **Test a request**, under **Delivery**, says for one page why each flight wins or loses. [When a slot stays empty](implementation.md#when-a-slot-stays-empty) has the reasons that are on the website.
+
 ## Lists
 
-Click a column's head to sort by it. **Columns** adds and hides columns, and your browser remembers your choice. Long lists have a search and come in pages of 50. A link you send to someone has a button beside it that copies it. What is over can be archived: it leaves the lists, and still counts in reports.
+Click a column's head to sort by it. **Columns** adds and hides columns, and your browser remembers your choice. Long lists have a search and come in pages of 25, and **Activity** in pages of 50. A link you send to someone has a button beside it that copies it. What is over can be archived: it leaves the lists, and still counts in reports.
 
 **Views** keeps a long list the way you use it. Search, choose a tab and a site, sort it and pick its columns, then press **Views**, **Save this view** and name it, such as "Ends this month". It is yours alone unless you turn on **For everyone here**. Only an administrator deletes one that is for everyone. A view keeps no records: it shows what fits when you open it.
 

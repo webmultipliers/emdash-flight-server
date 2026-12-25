@@ -31,7 +31,7 @@
 	};
 
 	/** Open what is behind a label, or close it when it is open. Every word is written as text. */
-	document.currentScript.open = ({ server, site, label, box, token, sponsor, code, hidden, hide }) => {
+	document.currentScript.open = ({ server, site, others, label, box, token, sponsor, code, hidden, hide }) => {
 		/** What the reader hid while this was open. Its ad goes when the panel closes, so that what was pressed can be read and undone. */
 		let pressed = null;
 		const close = () => {
@@ -127,7 +127,7 @@
 		panel.append(
 			make(
 				"p",
-				`${sponsor ? `From ${sponsor}, a sponsor of ${site}.` : `From a sponsor of ${site}.`} Chosen for this page, not for you: nothing about you is kept, and no cookie is set.`,
+				`${sponsor ? `From ${sponsor}, a sponsor of ${site}.` : `From a sponsor of ${site}.`} Chosen for this page, not for you: nothing about you is kept, and no cookie is set.${others ? " It can load files from other companies, which then learn your IP address and browser." : ""}`,
 			),
 			said,
 			buttons,

@@ -5,6 +5,7 @@
  */
 
 import { split } from "./ads.ts";
+import { readSaid, UNKNOWN } from "./consent.ts";
 import { countryOf } from "./countries.ts";
 import { booked } from "./decide.ts";
 import { explain, inTurn, type Reason, stepsOf, THANKS, THANKS_ID, thanks } from "./engine.ts";
@@ -21,6 +22,11 @@ export interface Tested {
 	/** Where the reader is, or empty for not known. */
 	country: string;
 	width: number;
+	/** Whom the reader lets in (consent.ts): any, no, none, gpc for Global Privacy Control, or the number of one company. */
+	consent: string;
+	/** Whether that can matter here, and the companies its ads name by number. */
+	asks: boolean;
+	companies: number[];
 	/** The sponsor whose ad another placement of the page shows, or 0. */
 	beside: number;
 	/** What the script would send. */
@@ -59,8 +65,16 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const whole = all.orders.some((one) => one.sponsor_id === other?.id && one.whole === 1 && one.status === "authorized");
 	const beside = other ? [{ sponsor: other.id, categories: parts(other.categories), whole }] : [];
 	const visit = { keys, device, country, sizes, hour: weekHourIn(now, site.time_zone), beside };
-	const candidates = await booked(db, site, placement.key, today);
 	const steps = stepsOf(placement);
+	const needs = [...new Set(all.creatives.flatMap((one) => (one.format === "html" ? parts(one.needs) : [])))];
+	const companies = needs
+		.filter((one) => one !== UNKNOWN)
+		.map(Number)
+		.sort((a, b) => a - b);
+	const typed = text("consent", "any");
+	const consent = ["any", "no", "none", "gpc"].includes(typed) || companies.includes(Number(typed)) ? typed : "any";
+	const said = consent === "gpc" ? "any" : readSaid(companies.includes(Number(consent)) ? [Number(consent)] : consent);
+	const candidates = await booked(db, site, placement.key, today, { said, gpc: consent === "gpc", country });
 	// Only sponsors with a category in common are kept apart, so whom it thanks is asked with those of the one beside it.
 	const sells = new Map(all.sponsors.map((one) => [one.id, parts(one.categories)]));
 	const names = steps.includes(THANKS) ? await thanked(db, site.id, today, placement.thanks, { beside, sells, hidden: [] }, () => 0) : null;
@@ -72,6 +86,9 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 		device: device in DEVICES ? device : "phone",
 		country,
 		width,
+		consent,
+		asks: (steps.includes("network") && placement.consent === 1) || (site.holds && needs.length > 0),
+		companies,
 		beside: other?.id ?? 0,
 		sent: { keys, sizes },
 		steps,

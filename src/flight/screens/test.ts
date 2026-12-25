@@ -26,6 +26,7 @@ export const WHY: Record<Reason, string> = {
 	size: "There is no room for its size",
 	alone: "Another sponsor is on the page, and one of the two has the whole page",
 	rival: "A competitor’s ad is on the page: they have a category in common",
+	consent: "The reader didn’t let another company in whose code it has",
 	hidden: "The reader asked their browser not to show this sponsor",
 	full: "Sponsors with a share of voice have all of this traffic",
 	house: "It fills what nobody bought, and sponsors have all of this",
@@ -51,7 +52,12 @@ function unsold(tested: Tested, all: Records): Block {
 		tested.steps.map((step, at) => {
 			const part = chance(step);
 			const before = tested.steps.slice(0, at).some((one) => chance(one) > 0);
-			const empty = step === THANKS ? "No sponsor you name to readers has an ad here now" : "None of its ads fits this request";
+			const held = tested.flights.some((one) => one.reason === "consent" && all.flights.find((each) => each.id === one.id)?.tier === step);
+			const empty = held
+				? "The reader didn’t let the company in"
+				: step === THANKS
+					? "No sponsor you name to readers has an ad here now"
+					: "None of its ads fits this request";
 			// A step that has something and shows nothing was kept out by what was sold.
 			const has =
 				step === THANKS
@@ -106,7 +112,7 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 		{ type: "context", text: "Ask for an ad as a page would, and see why each flight wins or loses. Nothing is counted." },
 		{
 			type: "form",
-			block_id: `test-${JSON.stringify([tested.placement, tested.page, tested.targeting, tested.device, tested.country, tested.width, tested.beside])}`,
+			block_id: `test-${JSON.stringify([tested.placement, tested.page, tested.targeting, tested.device, tested.country, tested.width, tested.consent, tested.beside])}`,
 			fields: [
 				{
 					type: "select",
@@ -120,6 +126,23 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 				{ type: "select", action_id: "device", label: "Device", options: options(DEVICES), initial_value: tested.device },
 				text("country", "Country the reader is in, as two letters (empty is not known)", tested.country, "US"),
 				{ type: "number_input", action_id: "width", label: "Width of the slot, in pixels", min: 0, initial_value: tested.width },
+				...(tested.asks
+					? [
+							{
+								type: "select",
+								action_id: "consent",
+								label: "What the reader said about other companies’ code",
+								options: [
+									{ value: "any", label: "Yes to everyone" },
+									...tested.companies.map((one) => ({ value: String(one), label: `Yes to company ${one} only` })),
+									{ value: "no", label: "No, or nothing yet" },
+									{ value: "none", label: "Nobody asked: the page has no consent tool" },
+									{ value: "gpc", label: "Their browser sends Global Privacy Control" },
+								],
+								initial_value: tested.consent,
+							} as FormField,
+						]
+					: []),
 				...(rivals.length > 0
 					? [
 							{

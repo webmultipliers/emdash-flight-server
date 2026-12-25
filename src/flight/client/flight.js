@@ -4,7 +4,8 @@
  * only in a sandboxed frame. It decides nothing, and is never told what else could have run.
  * It sets no cookies. The one thing it keeps on a reader's device is what the
  * reader pressed: the sponsors they asked not to see on this website, where the
- * site lets them (unwanted).
+ * site lets them (unwanted). It asks for no consent: it reads what the site's
+ * own consent tool was told, and says no more than whom that lets in (consent).
  *
  * Served as /<site>/flight.js with the site's own settings written in. A page
  * marks its slots (data-flight), or defines them with window.flight:
@@ -71,7 +72,7 @@
 	const known = new WeakMap();
 	/** The elements a placement was already put next to. */
 	const anchors = new WeakSet();
-	/** What the page set with flight.setConfig(). Load is lazy, now or manual. */
+	/** What the page set with flight.setConfig(). Load is lazy, now or manual, and consent is true or false where the page says it itself. */
 	const settings = { targeting: {}, load: "lazy" };
 	let looking = 0;
 	let busy = false;
@@ -161,6 +162,128 @@
 		}
 	}
 
+	/** What each consent tool of the page said last, by the name of its function: null until it says something. */
+	const heard = {};
+	/** Hear what the page's consent tools were told, now and whenever that changes. One can come later than this script. */
+	function listen() {
+		for (const [tool, ...version] of [["__tcfapi", 2], ["__gpp"]]) {
+			if (tool in heard || typeof window[tool] !== "function") {
+				continue;
+			}
+			heard[tool] = null;
+			const hear = (data) => {
+				heard[tool] = data?.pingData ?? data;
+				answered();
+			};
+			try {
+				window[tool]("addEventListener", ...version, hear);
+			} catch {
+				// A tool that fails has said nothing, so nobody is let in.
+			}
+		}
+	}
+
+	/** Whom an answer lets in: any company or some of them, and whether it is a yes to ads at all. */
+	const ALL = { any: true, some: [], ads: true };
+	const NOBODY = { any: false, some: [], ads: false };
+	/** Tools write a list as numbers, as a yes or no for each in turn, or by number. */
+	const has = (list, number) =>
+		Array.isArray(list) && typeof list[0] !== "boolean" ? list.includes(number) : list?.[Array.isArray(list) ? number - 1 : number] === true;
+	/** TCF: storing on the device and simple ads, 1 and 2 of its purposes, and then each company by its number. */
+	function allowed(purposes, companies) {
+		const said = (lists, number) => lists.some((list) => has(list, number));
+		return said(purposes, 1) && said(purposes, 2) ? { any: false, some: (config.consent ?? []).filter((one) => said(companies, one)), ads: true } : NOBODY;
+	}
+	/** What each tool's words come to, or null while it waits for the reader. */
+	const READ = {
+		__tcfapi(data) {
+			if (data?.gdprApplies === false) {
+				return ALL;
+			}
+			return data?.gdprApplies && ["tcloaded", "useractioncomplete"].includes(data.eventStatus)
+				? allowed([data.purpose?.consents], [data.vendor?.consents])
+				: null;
+		},
+		__gpp(ping) {
+			if (ping?.signalStatus !== "ready") {
+				return null;
+			}
+			const { applicableSections = [], parsedSections = {} } = ping;
+			// -1 says that no law it knows is in force.
+			if (applicableSections.includes(-1)) {
+				return ALL;
+			}
+			const sections = (name) => [parsedSections[name] ?? []].flat();
+			const answers = applicableSections
+				.filter((one) => one > 0)
+				.map((one) => {
+					const parts =
+						one === 2
+							? sections("tcfeuv2")
+							: one === 5
+								? sections("tcfcav1")
+								: Object.keys(parsedSections)
+										.filter((name) => /^us/.test(name))
+										.flatMap(sections);
+					if (parts.length === 0) {
+						return null;
+					}
+					if (one === 2 || one === 5) {
+						const [its] = parts;
+						return allowed(
+							[its.PurposeConsents, its.PurposeConsent, its.PurposesExpressConsent, its.PurposesImpliedConsent],
+							[its.VendorConsents, its.VendorConsent, its.VendorExpressConsent, its.VendorImpliedConsent],
+						);
+					}
+					// In the United States a reader says no: to selling or sharing what is known of them, or to ads made for them.
+					const out = parts.some(
+						(its) => its.Gpc === true || its.OptOutSale === "Y" || [its.SaleOptOut, its.SharingOptOut, its.TargetedAdvertisingOptOut].includes(1),
+					);
+					return out ? { ...NOBODY, ads: true } : ALL;
+				});
+			return answers.length === 0 || answers.includes(null) ? null : answers.reduce(both);
+		},
+	};
+	/** Two answers together let in only whom both do. */
+	function both(one, other) {
+		const some = (config.consent ?? []).filter((company) => [one, other].every((each) => each.any || each.some.includes(company)));
+		return { any: one.any && other.any, some, ads: one.ads && other.ads };
+	}
+	/** Whom the reader lets in so far, by the page's own word or its consent tools', or null when there is neither. */
+	function consent() {
+		if (typeof settings.consent === "boolean") {
+			return settings.consent ? ALL : NOBODY;
+		}
+		listen();
+		const answers = Object.keys(heard).map((tool) => READ[tool](heard[tool]));
+		return answers.length === 0 ? null : answers.includes(null) ? NOBODY : answers.reduce(both);
+	}
+	/** The same as it is sent: any, none for a page without a tool, no, or the companies by number. */
+	function word() {
+		const its = consent();
+		return navigator.globalPrivacyControl ? "no" : its === null ? "none" : its.any ? "any" : its.some.length > 0 ? its.some : "no";
+	}
+	/** Whether the page may ask for ads now. Only a site that waits for a yes has it any other way. */
+	const may = () => !config.wait || previewing !== undefined || consent()?.ads === true;
+
+	let last;
+	/** An answer came or changed. One that lets fewer in takes the ads with code of their own away, and asks again. */
+	function answered() {
+		// One that is open again, or still changes, has said nothing new yet.
+		if (settings.consent === undefined && Object.keys(heard).some((tool) => READ[tool](heard[tool]) === null)) {
+			return;
+		}
+		const now = consent();
+		const before = last;
+		last = now;
+		const fewer = before && now && ((before.any && !now.any) || before.some.some((one) => !now.any && !now.some.includes(one)));
+		const gone = [...showings].filter(([, showing]) => (config.wait && !may()) || (config.consent && fewer && showing.about.format === "html"));
+		if (gone.length > 0) {
+			api.request(gone.map(([element]) => element));
+		}
+		work();
+	}
+
 	function ask(element) {
 		return { id: element.dataset.flight, token: showings.get(element)?.token, keys: keys(element), sizes: sizes(element) };
 	}
@@ -222,6 +345,7 @@
 					device: device(),
 					placements: elements.map(ask),
 					shown: others.map(([, showing]) => showing.token),
+					...(config.consent && { consent: word() }),
 					...(unwanted.length > 0 && { hidden: unwanted.map((one) => one.code) }),
 				}),
 			});
@@ -419,8 +543,24 @@
 		frame.title = alt || config.label;
 		const [width, height] = size ? size.split("x") : ["100%", "150"];
 		Object.assign(frame, { width, height });
-		frame.src = config.server + "/v1/html/" + code + "#?clickTag=" + encodeURIComponent(url);
+		frame.src = config.server + "/v1/html/" + code + "#?clickTag=" + encodeURIComponent(url) + choice();
 		return frame;
+	}
+
+	/** What the reader chose, in the consent tools' own strings, for a tag that asks for it. It is after the #, so this server never gets it. */
+	function choice() {
+		listen();
+		const { gdprApplies, tcString } = heard.__tcfapi ?? {};
+		const { gppString, applicableSections } = heard.__gpp ?? {};
+		return Object.entries({
+			gdpr: gdprApplies === undefined ? "" : Number(gdprApplies),
+			gdpr_consent: tcString,
+			gpp: gppString,
+			gpp_sid: applicableSections?.filter((one) => one > 0).join(),
+		})
+			.filter(([, value]) => value !== undefined && value !== "")
+			.map(([name, value]) => `&${name}=${encodeURIComponent(value)}`)
+			.join("");
 	}
 
 	/** Listen to an HTML ad: that it is there, its height, and clicks. gone() is called when it doesn't come, or leaves for another page. */
@@ -521,7 +661,7 @@
 			label.title = "Why am I seeing this?";
 			label.setAttribute("aria-expanded", "false");
 			label.addEventListener("click", () =>
-				explain({ site: config.why, label, box, token, sponsor: fields.sponsored ?? "", code, hidden: () => unwanted, hide }),
+				explain({ site: config.why, others: format === "html", label, box, token, sponsor: fields.sponsored ?? "", code, hidden: () => unwanted, hide }),
 			);
 		}
 		box.append(label, DRAWN[format](fields, link));
@@ -727,7 +867,7 @@
 			return;
 		}
 		busy = true;
-		while (waiting.size) {
+		while (waiting.size && may()) {
 			const elements = [...waiting].slice(0, MOST);
 			elements.forEach((element) => waiting.delete(element));
 			const were = elements.map(signature);
@@ -902,10 +1042,14 @@
 	/** What a page can call. Each does what the markup does, so the two can be mixed. */
 	const api = {
 		site: config.site,
-		setConfig({ targeting, load }) {
+		setConfig({ targeting, load, consent: said }) {
 			Object.assign(settings.targeting, targeting);
 			if (["lazy", "now", "manual"].includes(load)) {
 				settings.load = load;
+			}
+			if (said !== undefined) {
+				settings.consent = said;
+				answered();
 			}
 			later();
 		},
@@ -980,6 +1124,16 @@
 		}
 		open();
 		look();
+		if (config.wait || config.consent) {
+			// The tool may still be on its way.
+			let looks = 0;
+			const search = setInterval(() => {
+				listen();
+				if (++looks >= 60) {
+					clearInterval(search);
+				}
+			}, 500);
+		}
 		// Lists that change without a page load, and sites that move between pages in place.
 		window.addEventListener("popstate", later);
 		// The last moments a page can be sure to send from.

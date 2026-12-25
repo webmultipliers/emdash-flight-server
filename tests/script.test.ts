@@ -686,3 +686,103 @@ test("a thank-you is drawn as names under its own words, and nothing about it is
 	assert.ok(told.includes("render"));
 	close();
 });
+
+/** A consent tool as a page has one: it answers whoever listens, now and with each change. */
+const TOOL = (name: string, first: object) =>
+	`(() => { const all = []; let said = ${JSON.stringify(first)}; window.${name} = (...given) => { const hear = given.find((one) => typeof one === "function"); all.push(hear); hear(said, true); }; window.say = (next) => { said = next; for (const one of all) one(said, true); }; })();`;
+const tcf = (companies: number[], purposes = [1, 2], eventStatus = "tcloaded") => ({
+	...{ gdprApplies: true, eventStatus, tcString: "CPx.YAA" },
+	purpose: { consents: Object.fromEntries(purposes.map((one) => [one, true])) },
+	vendor: { consents: Object.fromEntries(companies.map((one) => [one, true])) },
+});
+const gpp = (more: object) => ({ pingData: { signalStatus: "ready", gppString: "DBAB~x", ...more } });
+const NONE = { keep: false };
+
+test("the script says whom the reader lets in, only where the site's ads ask", async () => {
+	const said = async (before: string, site: object = { consent: [755, 12] }) => {
+		const one = await page(NONE, undefined, { before, site });
+		one.close();
+		return (one.asked[0] as unknown as { consent?: unknown }).consent;
+	};
+	assert.equal(await said(TOOL("__tcfapi", tcf([755])), {}), undefined);
+	assert.equal(await said(""), "none");
+	assert.deepEqual(await said(TOOL("__tcfapi", tcf([755, 99]))), [755]);
+	assert.equal(await said(TOOL("__tcfapi", tcf([99]))), "no");
+	assert.equal(await said(TOOL("__tcfapi", tcf([755], [2]))), "no", "storing on the device was refused");
+	assert.equal(await said(TOOL("__tcfapi", tcf([755], [1, 2], "cmpuishown"))), "no", "they haven't answered");
+	assert.equal(await said(TOOL("__tcfapi", { eventStatus: "tcloaded" })), "no", "the tool doesn't know yet whether it applies");
+	assert.equal(await said(TOOL("__tcfapi", { gdprApplies: false, eventStatus: "tcloaded" })), "any");
+	// GPP writes lists as numbers or as a yes or no for each in turn.
+	const europe = { PurposeConsents: [1, 2, 3], VendorConsents: [755] };
+	assert.deepEqual(await said(TOOL("__gpp", gpp({ applicableSections: [2], parsedSections: { tcfeuv2: [europe] } }))), [755]);
+	const turns = { PurposeConsents: [true, true], VendorConsents: Array.from({ length: 12 }, (_, at) => at === 11) };
+	assert.deepEqual(await said(TOOL("__gpp", gpp({ applicableSections: [2], parsedSections: { tcfeuv2: [turns] } }))), [12]);
+	assert.equal(await said(TOOL("__gpp", gpp({ signalStatus: "not ready", applicableSections: [-1] }))), "no");
+	assert.equal(await said(TOOL("__gpp", gpp({ applicableSections: [-1] }))), "any");
+	assert.equal(await said(TOOL("__gpp", gpp({ applicableSections: [7], parsedSections: { usnat: [{ SaleOptOut: 2 }, { Gpc: false }] } }))), "any");
+	assert.equal(await said(TOOL("__gpp", gpp({ applicableSections: [7], parsedSections: { usnat: [{ SaleOptOut: 1 }] } }))), "no");
+	// With two tools, both have to allow it.
+	assert.equal(await said(TOOL("__tcfapi", tcf([755])) + TOOL("__gpp", gpp({ applicableSections: [], parsedSections: {} }))), "no");
+	assert.deepEqual(await said(TOOL("__tcfapi", tcf([755])) + TOOL("__gpp", gpp({ applicableSections: [-1] }))), [755]);
+	// The page's own word goes first, and the browser's before everything.
+	const tells = (yes: boolean) => `window.flight = { cmd: [() => flight.setConfig({ consent: ${yes} })] };`;
+	assert.equal(await said(tells(true)), "any");
+	assert.equal(await said(tells(false) + TOOL("__tcfapi", tcf([755]))), "no");
+	assert.equal(await said(`${tells(true)} Object.defineProperty(navigator, "globalPrivacyControl", { value: true });`), "no");
+});
+
+test("a tag gets the consent tools' own words in its frame's address, after the part that is sent", async () => {
+	const answer = {
+		keep: false,
+		token: "t",
+		format: "html",
+		fields: { sponsored: "N", url: "https://n.example/", code: "abc", size: "300x250", img: "", alt: "" },
+	};
+	const both = TOOL("__tcfapi", tcf([755])) + TOOL("__gpp", gpp({ applicableSections: [2, 6], parsedSections: {} }));
+	const with_ = await page(answer, undefined, { before: both });
+	const [, sent, kept] = /^([^#]*)#(.*)$/.exec(with_.ad()?.querySelector("iframe")?.src ?? "") ?? [];
+	with_.close();
+	assert.equal(sent, "https://ads.example/v1/html/abc");
+	assert.equal(kept, "?clickTag=https%3A%2F%2Fn.example%2F&gdpr=1&gdpr_consent=CPx.YAA&gpp=DBAB~x&gpp_sid=2%2C6");
+	assert.ok(!JSON.stringify(with_.asked).includes("CPx"), "no question holds it");
+	const without = await page(answer);
+	assert.ok(without.ad()?.querySelector("iframe")?.src.endsWith("#?clickTag=https%3A%2F%2Fn.example%2F"));
+	without.close();
+});
+
+test("a reader who takes a yes back gets another ad in place of one with code of its own", async () => {
+	const answer = {
+		keep: false,
+		token: "t",
+		format: "html",
+		fields: { sponsored: "N", url: "https://n.example/", code: "abc", size: "300x250", img: "", alt: "" },
+	};
+	const one = await page(answer, undefined, { before: TOOL("__tcfapi", tcf([755])), site: { consent: [755] } });
+	assert.equal(one.asked.length, 1);
+	one.window.eval(`say(${JSON.stringify(tcf([755], [1, 2], "cmpuishown"))})`);
+	await rest(50);
+	assert.equal(one.asked.length, 1, "opening the tool again says nothing yet");
+	one.window.eval(`say(${JSON.stringify(tcf([], [], "useractioncomplete"))})`);
+	await rest(80);
+	assert.equal(one.asked.length, 2);
+	assert.equal((one.asked[1] as unknown as { consent: string }).consent, "no");
+	one.close();
+});
+
+test("a site that waits asks for nothing before a yes, and at once after it", async () => {
+	const text = { keep: false, token: "t", format: "text", fields: { sponsored: "N", desc: "D", ctatext: "C", url: "https://n.example/" } };
+	const site = { wait: true };
+	const silent = await page(text, undefined, { site });
+	assert.equal(silent.asked.length, 0, "a page without a tool never asks");
+	silent.window.eval("flight.setConfig({ consent: true })");
+	await rest(50);
+	assert.equal(silent.asked.length, 1);
+	silent.close();
+	const tool = await page(text, undefined, { site, before: TOOL("__tcfapi", tcf([], [], "cmpuishown")) });
+	assert.equal(tool.asked.length, 0);
+	tool.window.eval(`say(${JSON.stringify(tcf([], [1, 2], "useractioncomplete"))})`);
+	await rest(50);
+	assert.equal(tool.asked.length, 1, "a text ad needs no company");
+	assert.ok(tool.told.includes("render"));
+	tool.close();
+});

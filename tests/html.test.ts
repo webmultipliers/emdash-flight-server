@@ -112,7 +112,7 @@ test("the ad gets the link, and the page hears about clicks", async () => {
 	inner.location.hash = `#?clickTag=${encodeURIComponent("https://northwind.example/?a=1&b=2")}`;
 	const opened: string[] = [];
 	inner.open = ((to: string) => void opened.push(to)) as unknown as typeof inner.open;
-	inner.eval(FRAME.replace("__FLIGHT_EVERYWHERE__", "false"));
+	inner.eval(FRAME.replace("__FLIGHT_EVERYWHERE__", "false").replace("__FLIGHT_PAGE__", "null"));
 	inner.eval(
 		'var clickTag = "https://stand-in.example/"; window.open(clickTag); window.open(); window.open("javascript:alert(1)"); window.open("https://flight-click.invalid/");',
 	);
@@ -120,6 +120,37 @@ test("the ad gets the link, and the page hears about clicks", async () => {
 	await new Promise((resolve) => setTimeout(resolve, 20));
 	assert.deepEqual(told, ["click", "click", "click"]);
 	window.close();
+});
+
+test("a tag gets the reader's choice where it asks for it, and nothing that is no choice", () => {
+	// biome-ignore lint/suspicious/noTemplateCurlyInString: the IAB writes them like this
+	const tag = '<p>Ad</p><script src="https://ads.example/t.js?g=${GDPR}&c=${GDPR_CONSENT_755}&p=${GPP_STRING}&s=${GPP_SID}"></script>';
+	const page = framed({ html: tag, opens: 0 }, FRAME);
+	assert.ok(!page.includes("<p>Ad</p>"), "the page is written in the frame, where the choice is known");
+	const draw = (hash: string) => {
+		const inner = new JSDOM(page, {
+			url: `https://ads.example/v1/html/x#?${hash}`,
+			runScripts: "dangerously",
+			beforeParse: (window) =>
+				Object.assign(window, {
+					ResizeObserver: class {
+						observe() {}
+					},
+				}),
+		});
+		const [src] = [...inner.window.document.querySelectorAll("script[src]")].map((one) => one.getAttribute("src"));
+		const said = inner.window.document.querySelector("p")?.textContent;
+		inner.window.close();
+		return { src, said };
+	};
+	assert.deepEqual(draw("clickTag=x&gdpr=1&gdpr_consent=CPx_a-b.YAA&gpp=DBAB~CPx&gpp_sid=2,6"), {
+		src: "https://ads.example/t.js?g=1&c=CPx_a-b.YAA&p=DBAB~CPx&s=2,6",
+		said: "Ad",
+	});
+	assert.equal(draw("clickTag=x").src, "https://ads.example/t.js?g=&c=&p=&s=");
+	assert.equal(draw(`gdpr_consent=${encodeURIComponent('"><script>alert(1)</script>')}`).src, "https://ads.example/t.js?g=&c=scriptalert1script&p=&s=");
+	// Any other page follows the script as it is.
+	assert.ok(framed({ html: "<p>Ad</p>", opens: 0 }, FRAME).endsWith("<p>Ad</p>"));
 });
 
 test("an ad's page can't be the server's own page, whatever it loads", async () => {

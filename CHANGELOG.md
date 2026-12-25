@@ -2,6 +2,17 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.67.0
+
+- **Ads with another company's code can wait until the reader agrees.** An HTML ad that loads a tag, a tracker or a font from another company shows only once your website's own consent tool says that the reader let that company in. Until then the next ad shows, and no page waits. The script reads the two standards of the industry, TCF and GPP, and Global Privacy Control. For any other tool, one line on your page passes the answer on. [Consent](docs/consent.md) says how, with lines to paste for common tools.
+- **It is off for the sites you have, and on for a site you add.** While such ads are live on a site where nobody has chosen, the Overview says so. Turn it on under **Consent** on the site's screen. A sponsor whose ad then shows less often reads why in their results.
+- **Another company's tag can have what nobody bought**, as one of a placement's steps, after everything you sold. It is off until you choose it in a placement, which says what it changes for your readers and has words for your privacy policy. Reports count it apart, and one press turns such tags off everywhere. [How it works](docs/selling.md#when-nobody-bought-a-place).
+- **Tags get the reader's choice.** `${GDPR}`, `${GDPR_CONSENT_755}`, `${GPP_STRING}` and `${GPP_SID}` in an HTML ad are filled in on the reader's page, and never reach your server.
+- **No ad before a yes, if you want that.** A switch on the site's screen keeps the script from asking for any ad until the reader agreed. It is off unless you turn it on.
+- **Test a request** can play a reader who said no, and a sponsor's audit names consent where that is why an ad showed less.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can read and set these too.
+- **Going back:** An older version shows ads with other companies' code without waiting for consent. It shows no tag of another company as a step, and fills in nothing a tag asks about consent.
+
 ## 0.66.0
 
 - **You decide what a place shows when nobody bought it.** Each placement has steps, in your order: house ads, an affiliate's ad, a thank-you to sponsors, or nothing. The first that has something shows, and every sponsor keeps the part they bought. Until you change it, a placement does what it did. [How it works](docs/selling.md#when-nobody-bought-a-place).

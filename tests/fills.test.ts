@@ -151,7 +151,7 @@ test("reports put what was sold beside the site's own ads and what stayed empty,
 	`);
 	const shown = await report(db, readAsked({}, DAY));
 	const [one] = shown.path;
-	assert.deepEqual(splitOf(one), { sold: 50, house: 27, affiliate: 0, thanks: 5, nothing: 15, lost: 3 });
+	assert.deepEqual(splitOf(one), { sold: 50, house: 27, affiliate: 0, network: 0, thanks: 5, nothing: 15, lost: 3 });
 	assert.deepEqual(one.did, { cash: { served: 50, seen: 30, clicks: 2 }, house: { served: 27, seen: 10, clicks: 1 } });
 	assert.equal(shown.total.served, 77, "the same days have the same numbers");
 	// A trade is sold space, and is named apart.

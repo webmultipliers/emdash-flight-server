@@ -12,6 +12,7 @@
 import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
 import { FILE_KEY } from "./html.ts";
 import { privateKeys } from "./pictures.ts";
+import { weighAll } from "./html.ts";
 import { MIGRATIONS, NEW_KEY, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { type Entry, unzip, zip } from "./zip.ts";
@@ -311,5 +312,7 @@ export async function restore(
 			.bind(now, `Restored from ${about.made}`),
 	];
 	await db.batch(steps);
+	// One from before 0.67.0 doesn't say what its HTML ads need.
+	await weighAll(db);
 	return { records: tables.reduce((sum, [, rows]) => sum + rows.length, 0), pictures: pictures.length + asked.length - missing, missing };
 }

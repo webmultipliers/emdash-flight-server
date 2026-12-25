@@ -94,11 +94,12 @@ function byMonth({ months, open: still, corrections }: Earned, all: Records): Bl
 /** What became of every time a placement was asked for an ad, and what sold ads and the site's own did, for every sponsor. */
 function unsold(path: Path[]): Block[] {
 	const split = path.map((one) => ({ one, its: splitOf(one), name: `${one.site}: ${one.placement}` }));
-	const any = (part: "affiliate" | "thanks") => split.some(({ its }) => its[part] > 0);
+	const any = (part: "affiliate" | "network" | "thanks") => split.some(({ its }) => its[part] > 0);
 	const parts = [
 		{ key: "sold", label: "Sold" },
 		{ key: "house", label: "House ads" },
 		...(any("affiliate") ? [{ key: "affiliate", label: "Affiliate’s ads" }] : []),
+		...(any("network") ? [{ key: "network", label: "Other companies’ tags" }] : []),
 		...(any("thanks") ? [{ key: "thanks", label: "Thank-you" }] : []),
 		{ key: "nothing", label: "Nothing shown" },
 	] as { key: Exclude<keyof ReturnType<typeof splitOf>, "lost">; label: string }[];

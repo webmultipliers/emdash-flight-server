@@ -40,6 +40,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Connect a spreadsheet, a CRM or bookkeeping | [Connections](docs/connections.md) |
 | Run it with Claude | [Claude](docs/claude.md) |
 | Give it an address of your own, before or after setup | [Your own domain](docs/own-domain.md) |
+| Show ads only once a reader agrees | [Consent](docs/consent.md) |
 | Write your privacy policy | [Privacy](docs/privacy.md) |
 | Know what it costs, and how much it can take | [Costs and limits](docs/costs.md) |
 | Keep a copy, or move to a new server | [Backups](docs/backup.md) |
@@ -74,7 +75,7 @@ The software is free, and Cloudflare bills you for what it uses. The free plan r
 ## What it doesn't do
 
 - **Your books and your tax.** It writes [invoices](docs/accounting.md) and files for your accounting program, but works out no tax, and doesn't make the official electronic invoices that some countries ask for. Money goes to your own Stripe account and never passes through this software.
-- **Ad networks and exchanges.** It connects to none, and you book every ad yourself. You can paste another company's tag as an HTML ad.
+- **Ad networks and exchanges.** It connects to none, and you book every ad yourself. You can paste another company's tag as an HTML ad, and let it have [what nobody bought](docs/selling.md#when-nobody-bought-a-place).
 - **Limits for each reader**, such as three times a day. That needs a cookie.
 - **Very large inventories.** It is made for direct sponsors, and was tested with 10,000 sponsors, orders and ads on one server.
 - **Catching every bot.** It leaves out those that say what they are. One that calls itself a browser is counted as a reader. With [emails](docs/emails.md) on, you hear when a placement suddenly gets far more traffic than usual.

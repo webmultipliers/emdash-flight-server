@@ -813,6 +813,16 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE placements ADD COLUMN thanks TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE requests ADD COLUMN thanks INTEGER NOT NULL DEFAULT 0",
 	],
+	// 0.67.0: which companies' code an ad has and what a reader has to allow for it (consent.ts), whether a placement's tag and a site's ads wait for that, and whether a site asks for no ad before a reader said yes.
+	[
+		"ALTER TABLE creatives ADD COLUMN companies TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN needs TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE placements ADD COLUMN consent INTEGER NOT NULL DEFAULT 1",
+		// 2 is a site from before, where nobody has said.
+		"ALTER TABLE sites ADD COLUMN holds INTEGER NOT NULL DEFAULT 2",
+		"ALTER TABLE sites ADD COLUMN waits INTEGER NOT NULL DEFAULT 0",
+		"CREATE INDEX creatives_needs ON creatives (needs) WHERE needs <> ''",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

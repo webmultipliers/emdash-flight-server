@@ -49,7 +49,7 @@ We looked at their own pages on **December 24, 2026**, and each claim about them
 
 - Nobody runs it for you. You need a Cloudflare and a GitHub account, and you install updates or let them install themselves. Help is [on GitHub](https://github.com/webmultipliers/emdash-flight-server/issues).
 - It is young. Its first release was in December 2026, and [some things haven't been tried for real](../README.md#what-hasnt-been-proven-yet).
-- It connects to no ad network or exchange.
+- It connects to no ad network or exchange. You can paste a network's tag for the places nobody bought, and its earnings stay in the network's own reports.
 - It can't limit how often one reader sees an ad.
 - It is in English only.
 

@@ -3,6 +3,7 @@
 import pkg from "../../package.json" with { type: "json" };
 import settings from "../../updates.json" with { type: "json" };
 import { alerting } from "./alerts.ts";
+import { weighAll } from "./html.ts";
 import { NEW_KEY, ready } from "./schema.ts";
 
 /** The repository that copies get later versions from. */
@@ -162,6 +163,7 @@ export async function noteVersion(db: D1Database, now: number, version = VERSION
 			),
 		);
 	await db.batch(steps);
+	await weighAll(db);
 }
 
 /** The versions this server ran, the newest first. */

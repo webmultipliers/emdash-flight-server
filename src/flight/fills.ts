@@ -10,11 +10,13 @@ import { type Fills, stepsOf } from "./engine.ts";
 export const STEP_NAMES: Record<string, string> = {
 	house: "House ads",
 	affiliate: "An affiliate’s ad",
+	network: "Another company’s tag",
 	thanks: "A thank-you to sponsors",
 };
 export const STEP_COUNTS: Record<string, string> = {
 	house: "Served, seen and clicked, like any ad. Reports has it as house ads.",
 	affiliate: "Served, seen and clicked here. What you earn is in the affiliate program’s own reports.",
+	network: "Served, seen and clicked here, apart from everything else. What you earn, and how it counts, is in that company’s own reports.",
 	thanks: "Only how often it was the answer. Nothing is counted as seen or clicked, and it is no ad of anyone’s.",
 };
 

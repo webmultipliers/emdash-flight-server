@@ -280,3 +280,15 @@ test("a line of the change log takes a record back to what it was, for every fie
 	}
 	assert.ok(placement !== side && theirs.order !== order);
 });
+
+test("readers who let nobody in are a reason an ad with another company's code got less, once the site waits for them", async () => {
+	const { sqlite, day, look, flight, other } = await auditing();
+	for (const one of DAYS) day(one, 1000, { [flight]: 200, [other]: 800 });
+	sqlite.prepare("UPDATE creatives SET needs = '755' WHERE id = (SELECT creative_id FROM flights WHERE id = ?)").run(flight);
+	sqlite.exec("UPDATE sites SET holds = 0");
+	assert.ok(!why(await look()).some(([reason]) => reason === "consent"));
+	sqlite.exec("UPDATE sites SET holds = 1");
+	const one = await look();
+	assert.deepEqual(why(one), [["consent", 9]]);
+	assert.match(tellReasons(one), /loads files from another company, and not every reader agreed/);
+});

@@ -16,6 +16,7 @@ import {
 	SIZE,
 	slotSize,
 } from "./creative.ts";
+import { NEEDS, readCompanies } from "./consent.ts";
 import { daysOn, isFilling, type Spent, spentBy, STEPS, stepsOf, TIERS } from "./engine.ts";
 import { MOST_WORDS } from "./fills.ts";
 import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
@@ -85,6 +86,8 @@ export interface Placement {
 	fill_2: string;
 	fill_3: string;
 	thanks: string;
+	/** Whether another company's tag waits here until the reader lets that company in. */
+	consent: number;
 	enabled: number;
 }
 
@@ -373,6 +376,9 @@ export interface Creative extends Ad {
 	name: string;
 	/** When its preview link ends, in seconds, or 0. */
 	preview_ends: number;
+	/** What the operator said of the companies its code loads from, and what a reader has to allow for it (consent.ts). */
+	companies: string;
+	needs: string;
 	/** The page that link opens. */
 	preview_page: string;
 	/** Whether its link gets the site's UTM tags. */
@@ -851,6 +857,8 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
 	if (table === "sites")
 		Object.assign(values, { selling: (record as Site).selling, listing: (record as Site).listing, why: (record as Site).why, timing: (record as Site).timing });
+	if (table === "sites") Object.assign(values, { holds: (record as Site).unasked ? undefined : (record as Site).holds, waits: (record as Site).waits });
+	if ("consent" in record) values.consent = Boolean(record.consent);
 	if ("listed" in record) values.listed = Boolean(record.listed);
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
 	if ("whole" in record) values.whole = Boolean(record.whole);
@@ -937,6 +945,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			listing: values.listing === true ? 1 : 0,
 			why: values.why === true ? 1 : 0,
 			timing: values.timing === true ? 1 : 0,
+			// A site made from now on waits. One from before does what it did, until someone says.
+			holds: values.holds === undefined && old?.unasked ? 2 : (values.holds ?? !old) === true ? 1 : 0,
+			waits: values.waits === true ? 1 : 0,
 			pitch: text(values, "pitch"),
 			utm: tags,
 			terms,
@@ -982,6 +993,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			fill_2: step(values, "fill_2"),
 			fill_3: step(values, "fill_3"),
 			thanks: thankful(values),
+			consent: values.consent === false ? 0 : 1,
 			enabled: on(values),
 		};
 	},
@@ -1124,6 +1136,10 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!Object.hasOwn(FORMATS, format)) throw new Problem("Choose a text ad, an image ad, a banner or an HTML ad.");
 		const code = text(values, "code");
 		if (code !== "" && !CODE.test(code)) throw new Problem("That HTML isn’t one that was kept here.");
+		const { companies, bad } = readCompanies(text(values, "companies"));
+		if (bad) throw new Problem(`“${bad}” can’t be read. Write a website and its number, or none, such as ads.example 755, fonts.example none.`);
+		const needs = format === "html" ? text(values, "needs") : "";
+		if (!NEEDS.test(needs)) throw new Problem("What it needs consent for is worked out here.");
 		const fits = (text(values, "other_size") || text(values, "size")).toLowerCase().replace(/\s*[x×]\s*/, "x");
 		if (fits !== "" && !SIZE.test(fits)) throw new Problem("Write the size as width and height in pixels, such as 300x250.");
 		const [img, icon] = [text(values, "img"), text(values, "icon")];
@@ -1140,6 +1156,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			icon,
 			code,
 			size: fits,
+			companies,
+			needs,
 			tags: values.tags === false ? 0 : 1,
 		};
 	},
@@ -1360,6 +1378,7 @@ const LABELS: Record<string, string> = {
 	fill_2: "what fills it second",
 	fill_3: "what fills it third",
 	thanks: "words of its thank-you",
+	companies: "companies in its code",
 	title: "headline",
 	img: "image",
 	size: "size",
@@ -1432,8 +1451,8 @@ function difference(old: Row, row: Row): string {
 	const [from, to] = [amounts(old), amounts(row)];
 	return (
 		Object.keys(row)
-			// An image's size changes with the image.
-			.filter((name) => row[name] !== old[name] && !name.startsWith("img_"))
+			// An image's size changes with the image, and what an ad needs consent for with its code.
+			.filter((name) => row[name] !== old[name] && !name.startsWith("img_") && name !== "needs")
 			.map((name) => {
 				// Somebody who never asked to be here is in no log.
 				if ("touched" in row) return `the ${{ contact: "contacts", pitch: "pitch" }[name] ?? LABELS[name] ?? name}`;
@@ -1452,6 +1471,14 @@ function difference(old: Row, row: Row): string {
 				if (name === "listing") return `page that names its sponsors ${row.listing ? "turned on" : "turned off"}`;
 				if (name === "why") return row.why ? "readers can ask why they see an ad" : "readers can no longer ask why they see an ad";
 				if (name === "timing") return row.timing ? "time in view is counted" : "time in view is no longer counted";
+				if (name === "holds")
+					return row.holds
+						? "ads with other companies’ code wait for consent"
+						: old.holds === 1
+							? "ads with other companies’ code no longer wait for consent"
+							: "ads with other companies’ code go on without consent";
+				if (name === "waits") return row.waits ? "no ad before the reader agrees" : "ads also before the reader agrees";
+				if (name === "consent") return row.consent ? "another company’s tag waits for consent" : "another company’s tag no longer waits for consent";
 				if (name === "listed") return row.listed ? "named on pages for readers" : "no longer named on pages for readers";
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
@@ -1539,6 +1566,8 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 					listing: Number((old as unknown as Site).listing),
 					why: Number((old as unknown as Site).why),
 					timing: Number((old as unknown as Site).timing),
+					holds: (old as unknown as Site).unasked ? 2 : Number((old as unknown as Site).holds),
+					waits: Number((old as unknown as Site).waits),
 				}
 			: old);
 	// The price of a line is in the currency of its order.
@@ -1587,7 +1616,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 /** Keep what an ad said until now, for reports of the days before (report.ts). It follows the change log's row, and is kept only with it. */
 function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1PreparedStatement[] {
 	// Its name in the operator's lists is no part of what readers saw.
-	const { name: _, sponsor_id: __, tags: ___, ...seen } = row;
+	const { name: _, sponsor_id: __, tags: ___, companies: ____, needs: _____, ...seen } = row;
 	const names = Object.keys(seen) as (keyof Ad)[];
 	if (names.every((name) => old[name] === row[name])) return [];
 	const ad = JSON.stringify(Object.fromEntries(names.map((name) => [name, old[name]])));
@@ -1951,6 +1980,29 @@ export async function book(
 }
 
 /** Pause an order everywhere it runs, or let it run again. */
+/** Take other companies' tags out of what every placement shows when nothing is sold, at once. Their flights stay, and show nothing. */
+export async function dropTags(db: D1Database, actor: Actor, now: number): Promise<number> {
+	await ready(db);
+	const { results } = await db
+		.prepare("SELECT id, fill_1, fill_2, fill_3 FROM placements WHERE 'network' IN (fill_1, fill_2, fill_3)")
+		.all<Pick<Placement, "id" | "fill_1" | "fill_2" | "fill_3">>();
+	if (results.length === 0) return 0;
+	await db.batch(
+		results.flatMap(({ id, ...old }) => {
+			const [fill_1 = "", fill_2 = "", fill_3 = ""] = stepsOf(old).filter((step) => step !== "network");
+			return [
+				db
+					.prepare("UPDATE placements SET fill_1 = ?, fill_2 = ?, fill_3 = ? WHERE id = ? AND 'network' IN (fill_1, fill_2, fill_3)")
+					.bind(fill_1, fill_2, fill_3, id),
+				db
+					.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'placement', ?, ? WHERE changes() > 0")
+					.bind(now, actor.name, actor.via, id, sentence(difference(old, { fill_1, fill_2, fill_3 }))),
+			];
+		}),
+	);
+	return results.length;
+}
+
 export async function setPaused(db: D1Database, order: number, paused: boolean, actor: Actor, now: number): Promise<void> {
 	await ready(db);
 	const [changed] = await db.batch([
@@ -2096,7 +2148,9 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	if ((ads as Creative[]).some((one) => one.sponsor_id !== order.sponsor_id)) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
 	if (isFilling(flight.tier) && !stepsOf(placement).includes(flight.tier))
-		problems.push(`Its placement doesn’t show ${flight.tier === "house" ? "house ads" : "an affiliate’s ad"} when nothing is sold.`);
+		problems.push(
+			`Its placement doesn’t show ${{ house: "house ads", affiliate: "an affiliate’s ad" }[flight.tier] ?? "another company’s tag"} when nothing is sold.`,
+		);
 	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
 	else if (days.ends !== "" && daysOn(flight.weekdays, days.starts, days.ends) === 0) problems.push("None of its days is one of its weekdays.");
 	// One ad that can't show leaves its turns to the others. When none can, the flight doesn't run.

@@ -14,9 +14,9 @@ import { type Neighbor, parts, ruledOut, type Rules, type Visit, WEEKDAYS } from
 import { addDays, weekday } from "./time.ts";
 
 /** Exclusive is Paid with all of the voice, as it was sold before voices had a number. */
-export const TIERS = ["exclusive", "paid", "house", "affiliate"];
+export const TIERS = ["exclusive", "paid", "house", "affiliate", "network"];
 /** The tiers of the site's own flights. They are never sold, and fill what nobody bought, as steps of their placement. */
-export const FILLING = ["house", "affiliate"];
+export const FILLING = ["house", "affiliate", "network"];
 export const isFilling = (tier: string): boolean => FILLING.includes(tier);
 /** The thank-you to sponsors is a step too. No flight has it: it is one candidate, with this ID. */
 export const THANKS = "thanks";
@@ -80,6 +80,8 @@ export interface Contender extends Turn {
 	size: string;
 	/** What keeps this ad out. The flight goes on with its others. */
 	problems: string[];
+	/** Whether it has another company's code, and this reader didn't let that company in (consent.ts). */
+	held?: boolean;
 }
 
 export interface Candidate {
@@ -104,6 +106,8 @@ export interface Candidate {
 	spent: Spent;
 	/** What is wrong with its records. A flight with a problem doesn't run. */
 	problems: string[];
+	/** Whether the ad it would show waits for the reader's consent. */
+	held?: boolean;
 }
 
 export type Reason =
@@ -120,6 +124,7 @@ export type Reason =
 	| "size"
 	| "alone"
 	| "rival"
+	| "consent"
 	| "hidden"
 	| "full"
 	| "house"
@@ -134,7 +139,13 @@ export function outBy(flight: Candidate, today: string, visit: Visit): Reason | 
 	if (![...TIERS, THANKS].includes(flight.tier) || flight.share <= 0 || flight.problems.length > 0) return "invalid";
 	if (flight.starts > today) return "not-started";
 	if (flight.ends !== "" && flight.ends < today) return "ended";
-	return flight.spent ?? ruledOut(flight.rules, visit) ?? apart(flight.owner, visit.beside) ?? unwanted(flight.owner, visit.hidden);
+	return (
+		flight.spent ??
+		ruledOut(flight.rules, visit) ??
+		apart(flight.owner, visit.beside) ??
+		(flight.held ? "consent" : null) ??
+		unwanted(flight.owner, visit.hidden)
+	);
 }
 
 /** A reader's own choice comes last, so that it is only counted where the ad could have shown. */
@@ -162,7 +173,7 @@ const width = (size: string) => Number(size.split("x")[0]);
  * that the page shows already while others remain.
  */
 export function inTurn(flight: Candidate, visit: Visit, shown: number[] = []): Contender[] {
-	const fit = contenders(flight).filter((ad) => ad.problems.length === 0 && (ad.size === "" || visit.sizes.includes(ad.size)));
+	const fit = contenders(flight).filter((ad) => ad.problems.length === 0 && !ad.held && (ad.size === "" || visit.sizes.includes(ad.size)));
 	const widest = Math.max(0, ...fit.map((ad) => width(ad.size)));
 	const good = fit.filter((ad) => ad.size === "" || width(ad.size) === widest);
 	const unseen = good.filter((ad) => !shown.includes(ad.creative));
@@ -175,6 +186,7 @@ export const withAd = <T extends Candidate>(flight: T, ad: Contender): T => ({
 	creative: ad.creative,
 	rules: { ...flight.rules, size: ad.size },
 	problems: [...flight.problems, ...ad.problems],
+	...(ad.held && { held: true }),
 });
 
 /** A flight as a request sees it: with an ad that fits, or one that says why none does. */

@@ -2,6 +2,7 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
+import { adsOf } from "../ads.ts";
 import { leftOut } from "../report.ts";
 import { type Reported, REPORTED_DAYS, sayReported } from "../reports.ts";
 import { brief } from "../time.ts";
@@ -155,6 +156,17 @@ export function overview(
 	const free = toOffer(all, today).length;
 	const due = all.prospects.filter((one) => isDue(one, today)).length;
 	const mail = unread(all).length;
+	// Ads that readers get before anyone asked them, on sites from before there was a choice.
+	const early = all.sites.filter(
+		(site) =>
+			site.unasked &&
+			live.some(
+				(one) =>
+					one.tier !== "network" &&
+					all.placements.some((spot) => spot.id === one.placement_id && spot.site_id === site.id) &&
+					adsOf(one).some((ad) => all.creatives.some((each) => each.id === ad.creative && each.needs !== "")),
+			),
+	);
 	return [
 		title,
 		...first,
@@ -168,6 +180,13 @@ export function overview(
 					} as Block,
 				]
 			: []),
+		...early.map(
+			(site): Block => ({
+				type: "section",
+				text: `Ads on ${site.name} load code from other companies before readers agree to it. In many countries readers have to agree first. Say on the site’s screen, under Consent, whether such ads wait.`,
+				accessory: go("Open the site", { view: "sites", id: site.id }),
+			}),
+		),
 		...(waiting > 0
 			? [
 					{

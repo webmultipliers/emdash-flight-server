@@ -12,6 +12,7 @@
  * keep it, and a reader sees an ad's old code or its new code, never a mix.
  */
 
+import { needed, readCompanies } from "./consent.ts";
 import { type Ad, CODE, SIZE } from "./creative.ts";
 import { ready } from "./schema.ts";
 import { Problem, type Values } from "./store.ts";
@@ -90,6 +91,8 @@ const TAG = "clickTag|clickTAG|ClickTag|clicktag";
 
 /** Where they write a number that is new each time, so that a tracker counts each showing. */
 const FRESH = /%%CACHEBUSTER%%|(?<==)(?:\{(?:random|cachebuster)\}|\[(?:timestamp|cachebuster|random)\])/gi;
+/** Where a tag wants the reader's choice, as the IAB writes it. */
+const CHOICE = /\$\{(?:GDPR|GDPR_CONSENT_\d+|GPP_STRING(?:_\d+)?|GPP_SID)\}/;
 /** What draws an ad of another company, which has links of its own. */
 const TAKES_OVER = /<(?:iframe|ins|object|embed)\b|<script\b[^>]*\bsrc\s*=\s*["']?\s*(?:https?:)?\/\/|document\.write/i;
 
@@ -110,9 +113,12 @@ export function framed({ html, opens }: Pick<Code, "html" | "opens">, script: st
 		// A stand-in declared like this would hide the link. One made with var doesn't.
 		.replace(new RegExp(`\\b(let|const)\\s+(${TAG})\\s*=\\s*(["'\`])[^"'\`]*\\3`, "g"), "$1 $2 = window.clickTag");
 	const [start] = /^\s*(?:<!--[\s\S]*?-->\s*)*<!doctype[^>]*>/i.exec(own) ?? [""];
-	const run = script.replace("__FLIGHT_EVERYWHERE__", String(everywhere));
+	const page = own.slice(start.length);
+	// Only the frame knows the reader's choice, so it writes the page itself where that goes into it.
+	const written = CHOICE.test(page) ? JSON.stringify(page).replaceAll("<", "\\u003c") : "null";
+	const run = script.replace("__FLIGHT_EVERYWHERE__", String(everywhere)).replace("__FLIGHT_PAGE__", () => written);
 	// What comes before <html> and <head> goes into them.
-	return `${start || "<!doctype html>"}<meta charset="utf-8"><style>html,body{margin:0}</style><script>${run}</script>${own.slice(start.length)}`;
+	return `${start || "<!doctype html>"}<meta charset="utf-8"><style>html,body{margin:0}</style><script>${run}</script>${written === "null" ? page : ""}`;
 }
 
 /** The other websites an ad's page loads something from, as far as its HTML says. */
@@ -199,10 +205,11 @@ export async function codeOf(db: D1Database, code: string): Promise<Code | null>
 }
 
 /** Keep the files of an uploaded ad and its page, and return what its creative has then. */
-export async function upload(db: D1Database, bucket: R2Bucket, file: Uint8Array, now: number): Promise<{ values: Values; left: string[] }> {
+export async function upload(db: D1Database, bucket: R2Bucket, file: Uint8Array, now: number, companies = ""): Promise<{ values: Values; left: string[] }> {
 	const { html, files, left } = readBundle(file);
 	const size = sizeIn(html);
-	if (files.size === 0) return { values: { code: await keep(db, { html, bundle: NONE, files: "[]", opens: 0 }, now), ...(size && { size }) }, left };
+	const its = { needs: needed(outside(html), companies), ...(size && { size }) };
+	if (files.size === 0) return { values: { code: await keep(db, { html, bundle: NONE, files: "[]", opens: 0 }, now), ...its }, left };
 	const bundle = await hash(file);
 	const list = [...files].map(([name, data]) => [name, data.length]);
 	for (const [name, data] of files) {
@@ -210,18 +217,27 @@ export async function upload(db: D1Database, bucket: R2Bucket, file: Uint8Array,
 		await bucket.put(`${SHELF}${bundle}/${name}`, data, { httpMetadata: { contentType: "application/octet-stream" } });
 	}
 	const opens = [...files].some(([name, data]) => /^m?js$/.test(ending(name)) && canOpen(words(data)));
-	return { values: { code: await keep(db, { html, bundle, files: JSON.stringify(list), opens: Number(opens) }, now), ...(size && { size }) }, left };
+	return { values: { code: await keep(db, { html, bundle, files: JSON.stringify(list), opens: Number(opens) }, now), ...its }, left };
 }
 
 /**
  * A creative's fields with its HTML kept, and named instead. A page that says
  * its size sets it, when it is new. What names the code is never taken from outside.
  */
-export async function coded(db: D1Database, id: number | null, { code: _, html, ...values }: Values, now: number): Promise<Values> {
-	if (typeof html !== "string") return values;
+export async function coded(db: D1Database, id: number | null, { code: _, needs: __, html, ...values }: Values, now: number): Promise<Values> {
+	if (typeof html !== "string" && values.companies === undefined) return values;
 	await ready(db);
-	const old = id === null ? null : await db.prepare("SELECT code FROM creatives WHERE id = ?").bind(id).first<{ code: string }>();
+	const old = id === null ? null : await db.prepare("SELECT code, companies FROM creatives WHERE id = ?").bind(id).first<{ code: string; companies: string }>();
 	const before = await codeOf(db, old?.code ?? "");
+	// What a reader has to allow follows from the code and from what was said of its companies.
+	const { companies } = readCompanies(typeof values.companies === "string" ? values.companies : (old?.companies ?? ""));
+	const needs = needed(outside(typeof html === "string" ? html : (before?.html ?? "")), companies);
+	return { ...(await kept(db, before, html, values, now)), needs };
+}
+
+/** Those fields, with the code they came with kept where it is new. */
+async function kept(db: D1Database, before: Code | null, html: unknown, values: Values, now: number): Promise<Values> {
+	if (typeof html !== "string") return values;
 	// A form sends its lines with other ends than it was given.
 	const typed = html.replace(/\r\n?/g, "\n");
 	if (before && before.html.replace(/\r\n?/g, "\n").trim() === typed.trim()) return values;
@@ -338,4 +354,19 @@ export async function tidyCode(db: D1Database, bucket: R2Bucket, now: number): P
 		}
 		cursor = found.truncated ? found.cursor : undefined;
 	} while (cursor);
+}
+
+/** Work out again what each HTML ad needs, for ads from before that was kept. */
+export async function weighAll(db: D1Database): Promise<void> {
+	const { results } = await db.prepare("SELECT id, code, companies, needs FROM creatives WHERE format = 'html' AND code <> ''").all<{
+		id: number;
+		code: string;
+		companies: string;
+		needs: string;
+	}>();
+	// One at a time: each can be half a megabyte.
+	for (const one of results) {
+		const needs = needed(outside((await codeOf(db, one.code))?.html ?? ""), one.companies);
+		if (needs !== one.needs) await db.prepare("UPDATE creatives SET needs = ? WHERE id = ? AND code = ?").bind(needs, one.id, one.code).run();
+	}
 }

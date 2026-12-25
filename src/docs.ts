@@ -17,6 +17,7 @@ const pictures = import.meta.glob<string>("../docs/**/*.png", { query: "?url", i
 const NAMES: Record<string, string> = {
 	start: "From nothing to a sold ad",
 	admin: "The admin",
+	ads: "The kinds of ad",
 	selling: "Selling to sponsors",
 	payments: "Taking payments",
 	accounting: "Invoices, shares and your books",

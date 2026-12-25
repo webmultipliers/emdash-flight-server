@@ -6,6 +6,9 @@
  */
 
 import type { Ad } from "./creative.ts";
+import { answerProblems, answersOf, cardProblems } from "./inside.ts";
+import { MOST_COUPON } from "./limits.ts";
+import { written } from "./time.ts";
 
 export type Written = "sponsored" | "title" | "desc" | "ctatext";
 
@@ -45,6 +48,8 @@ export interface Format {
 	sized: boolean;
 	/** Whether it can have another picture for dark pages, by its `dark`. If not, why it needs none. */
 	dark: true | string;
+	/** Whether its words can change on set days and count down to one (days.ts). */
+	days?: true;
 	/** Whether a stranger can send one with a request. */
 	asked: boolean;
 	/** What a website is told about it, in this order. One of `OWN` (creative.ts) only when the ad has it. */
@@ -69,6 +74,14 @@ const worded = ({ img, alt, title, desc, ctatext }: Ad, more: Partial<Still> = {
 	...{ img, alt, fits: "wide", alone: false, title, says: desc, ctatext },
 	...more,
 });
+/** A coupon's code where nobody can press anything. */
+const codeOf = ({ coupon, coupon_ends: ends }: Ad): string => `The code is ${coupon}${ends ? `, until ${written(ends)}` : ""}.`;
+/** The cards of the made-up one: what each says and shows. */
+const CARDS = [
+	["Bread knives", "A knife cuts a loaf"],
+	["Cutting boards", "Three boards of oak"],
+	["Sharpeners", "A knife on a stone"],
+];
 const pictured = ({ img, alt }: Ad): Still => ({ img, alt, fits: "own", alone: true, title: "", says: alt, ctatext: "" });
 
 export const KINDS_OF_AD = {
@@ -79,13 +92,14 @@ export const KINDS_OF_AD = {
 		picture: "none",
 		sized: false,
 		dark: "Its words take the page’s own colors.",
+		days: true,
 		asked: true,
 		fields: ["sponsored", "desc", "ctatext", "url"],
 		saying: "desc",
 		access: {},
 		keyboard: "The link.",
 		still: (ad) => worded(ad, { img: "", title: "" }),
-		most: { requests: 3, rows: 4, bytes: 800 },
+		most: { requests: 3, rows: 4, bytes: 1200 },
 		example: { sponsored: "Acme Tools", desc: "Bread knives that stay sharp for years.", ctatext: "See the knives" },
 	},
 	image: {
@@ -95,16 +109,104 @@ export const KINDS_OF_AD = {
 		picture: "shaped",
 		sized: false,
 		dark: true,
+		days: true,
 		asked: true,
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "img", "alt", "icon", "dark"],
 		saying: "title",
 		access: { alt: NOT_SEEN },
 		keyboard: "The link. The picture opens the same address, so the keyboard passes it by.",
 		still: (ad) => worded(ad),
-		most: { requests: 5, rows: 4, bytes: 1400 },
+		most: { requests: 5, rows: 4, bytes: 1700 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "A knife that knows bread", desc: "Sharp for years.", ctatext: "See the knives" },
 			...{ img: picture("A"), img_width: 1200, img_height: 628, alt: "A bread knife beside a loaf", icon: picture("B"), dark: picture("C") },
+		},
+	},
+	native: {
+		name: "Native ad",
+		what: "a picture, a headline and one line that take on the look of the page, for a list of articles",
+		words: { sponsored: "must", title: "must", desc: "may" },
+		picture: "shaped",
+		sized: false,
+		dark: true,
+		days: true,
+		asked: false,
+		fields: ["sponsored", "title", "desc", "url", "img", "alt", "dark"],
+		saying: "title",
+		access: { alt: NOT_SEEN },
+		keyboard: "The headline, which is the link. The picture opens the same address, so the keyboard passes it by.",
+		still: (ad) => worded({ ...ad, ctatext: "" }),
+		most: { requests: 6, rows: 4, bytes: 1600 },
+		example: {
+			...{ sponsored: "Acme Tools", title: "How a knife is made, from bar to blade", desc: "A morning in the workshop." },
+			...{ img: picture("A"), img_width: 1200, img_height: 628, alt: "A bread knife beside a loaf", dark: picture("C") },
+		},
+	},
+	cards: {
+		name: "Cards",
+		what: "two to six pictures to go through, each with its own link",
+		words: { sponsored: "must", title: "must" },
+		picture: "shaped",
+		sized: false,
+		dark: true,
+		asked: false,
+		fields: ["sponsored", "title", "url", "img", "alt", "dark", "cards"],
+		saying: "title",
+		access: { alt: NOT_SEEN },
+		keyboard: "Each card in turn, which is one link, and the row follows. Then the two buttons that move it, where not all cards fit.",
+		lacks: cardProblems,
+		still: (ad) => worded({ ...ad, desc: "", ctatext: "" }),
+		most: { requests: 9, rows: 4, bytes: 4800 },
+		example: {
+			...{ sponsored: "Acme Tools", title: CARDS[0][0], img: picture("A"), img_width: 1200, img_height: 628, alt: CARDS[0][1] },
+			cards: JSON.stringify(CARDS.slice(1).map(([title, alt], at) => ({ title, url: `https://example.com/${at + 2}`, img: picture("GH"[at]), dark: "", alt }))),
+		},
+	},
+	coupon: {
+		name: "Coupon",
+		what: "an offer with a code to copy, and the day it ends",
+		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
+		picture: "none",
+		sized: false,
+		dark: "Its words take the page’s own colors.",
+		days: true,
+		asked: false,
+		fields: ["sponsored", "title", "desc", "ctatext", "url", "coupon", "coupon_ends"],
+		saying: "title",
+		access: { coupon: "It has no code to copy." },
+		keyboard: "The button that copies the code, and then the link.",
+		lacks: ({ coupon = "" }) => ([...coupon].length > MOST_COUPON ? [`Its code is over ${MOST_COUPON} characters.`] : []),
+		still: (ad) => worded(ad, { img: "", says: [ad.desc, codeOf(ad)].filter(Boolean).join(" ") }),
+		most: { requests: 4, rows: 4, bytes: 1600 },
+		example: {
+			...{ sponsored: "Acme Tools", title: "20% off every knife", desc: "One code for each order.", ctatext: "See the knives" },
+			...{ coupon: "BREAD20", coupon_ends: "2099-12-31" },
+		},
+	},
+	poll: {
+		name: "Poll",
+		what: "one question with answers to choose from, and then how others answered",
+		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
+		picture: "none",
+		sized: false,
+		dark: "Its words take the page’s own colors.",
+		asked: false,
+		fields: ["sponsored", "title", "desc", "ctatext", "url", "answers"],
+		saying: "title",
+		access: { answers: "It has no answers to choose from." },
+		keyboard: "Each answer, which is a button, then the link. Once one is pressed, the keyboard is at the result.",
+		lacks: answerProblems,
+		still: (ad) =>
+			worded(ad, {
+				img: "",
+				says: answersOf(ad)
+					.map((one) => one.says)
+					.join(" · "),
+			}),
+		most: { requests: 4, rows: 4, bytes: 1600 },
+		example: {
+			...{ sponsored: "Acme Tools", title: "How do you cut bread?", desc: "A long knife with teeth makes the fewest crumbs.", ctatext: "See the knives" },
+			answers: "A bread knife\nWhatever is clean\nBy hand",
 		},
 	},
 	banner: {

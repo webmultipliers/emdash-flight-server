@@ -9,6 +9,7 @@
 import { alerting } from "./alerts.ts";
 import { type Answer, DAILY, sentTogether } from "./approvals.ts";
 import type { Ad } from "./creative.ts";
+import { insideOf } from "./days.ts";
 import { load } from "./load.ts";
 import { adsIn } from "./needs.ts";
 import { clean, LONGEST } from "./requests.ts";
@@ -64,7 +65,8 @@ export interface Line {
 }
 
 /** An ad in one line, as readers see it. */
-const inWords = (ad: Partial<Ad>): string => [ad.title, ad.desc || ad.alt, ad.ctatext, ad.url].filter(Boolean).join(" · ");
+const inWords = (ad: Partial<Ad>): string =>
+	[ad.title, ad.desc || ad.alt, ad.ctatext, ad.url, ...insideOf(ad as Ad).map((one) => `${one.name}: ${one.says}`)].filter(Boolean).join(" · ");
 
 /** What became of one ad, the first thing first. Pure. */
 export function story(ad: Creative, answers: Answer[], { notes, before }: Talk): Line[] {

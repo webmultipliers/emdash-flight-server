@@ -14,6 +14,7 @@ import { load } from "./load.ts";
 import { toUnits } from "./orders.ts";
 import { addToLibrary, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, type Shelf } from "./pictures.ts";
 import { cell } from "./report.ts";
+import { HOLDS_KEY } from "./inside.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { type Actor, inUse, ONE, type Placement, Problem, type Sponsor, type Values } from "./store.ts";
@@ -386,7 +387,8 @@ export async function undoImport(db: D1Database, { library, bucket }: Shelf, id:
 	if (made.fetched.length > 0) {
 		const { results: free } = await db
 			.prepare(
-				"SELECT value AS key FROM json_each(?) WHERE value NOT IN (SELECT img FROM creatives UNION SELECT icon FROM creatives UNION SELECT dark FROM creatives UNION SELECT logo FROM sites)",
+				`SELECT value AS key FROM json_each(?) WHERE value NOT IN (SELECT img FROM creatives UNION SELECT icon FROM creatives UNION SELECT dark FROM creatives UNION SELECT logo FROM sites)
+				AND NOT EXISTS (SELECT 1 FROM creatives c WHERE ${HOLDS_KEY("c", "json_each.value")})`,
 			)
 			.bind(JSON.stringify(made.fetched))
 			.all<{ key: string }>();

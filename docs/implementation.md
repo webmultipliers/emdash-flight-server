@@ -101,13 +101,38 @@ In an app that changes pages in place, do nothing: the script sees slots come an
 
 ## Looks
 
-An ad has styles of its own that the page can't break. Change them with CSS variables (`--flight-font`, `--flight-color`, `--flight-background`, `--flight-border`, `--flight-padding`, `--flight-label-color`, `--flight-link-color`, `--flight-image-width`) or by part:
+An ad has styles of its own that the page can't break. Change them with CSS variables (`--flight-font`, `--flight-color`, `--flight-background`, `--flight-border`, `--flight-padding`, `--flight-label-color`, `--flight-link-color`, `--flight-image-width`, and `--flight-image-shape` in a native ad) or by part:
 
 ```css
 flight-message::part(box) { border-radius: 8px; }
 ```
 
-The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, and `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`. An HTML ad looks as its own code says: from outside you can only style its `frame`.
+The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`, and in a cards ad `cards` for the row, `card` for each one, `shape` for the box around its picture, and `moves` for the line with its two buttons, each a `move`. A coupon has `coupon` for the line with its `code`, the button `copy` and the word `copied`, and `ends` for its last day. A poll has `answers` for the list, `answer` for each one, with `says` and `percent` in it once the reader chose, and `result` for what is said then. An HTML ad looks as its own code says: from outside you can only style its `frame`.
+
+### An ad in a list of articles
+
+A native ad has no box and no type of its own. Put its slot where one more item of your list would be:
+
+```html
+<ul class="articles">
+  <li><a href="/crust"><img src="crust.jpg" alt=""><h3>A crust that sings</h3></a><p>Steam, and patience.</p></li>
+  <li data-flight="in-the-list"></li>
+</ul>
+```
+
+Then give its parts what your items have. For a list with pictures of 8rem on the left and bold serif titles:
+
+```css
+.articles [data-flight] {
+  --flight-image-width: 8rem;
+  --flight-image-shape: 4 / 3;
+}
+.articles flight-message::part(link) { color: inherit; text-decoration: none; }
+.articles flight-message::part(title) { font: bold 1.15rem/1.3 Georgia, serif; }
+.articles flight-message::part(desc) { color: #555; }
+```
+
+The picture is cut to the shape you say, and 1.91 to 1 without one. The label stays: `display`, `visibility` and `opacity` do nothing to it. Give it a color that reads well on your page.
 
 ### Dark pages
 
@@ -267,7 +292,17 @@ What `fields` holds depends on `format`:
 | `size` | | | yes | yes | The size to show it in, such as `300x250`. A banner's picture may be twice as large. Empty for an HTML ad that is as wide as its slot |
 | `code` | | | | yes | The ad's page, at `/v1/html/<code>#?clickTag=<url, encoded>`. For a tag that asks for the reader's choice, add `&gdpr=`, `&gdpr_consent=`, `&gpp=` and `&gpp_sid=` behind it |
 
-A fifth `format`, `thanks`, comes only where a placement [thanks its sponsors](selling.md#when-nobody-bought-a-place). It is no ad: `fields` has `words`, to show in place of the label, and `sponsors`, each with a `name` and a `url` that can be empty. Its `token` keeps it in place when you ask again. Send no counts for it.
+`native` has `sponsored`, `title`, maybe `desc`, `url`, `img`, `alt` and maybe `dark`. Its headline is the link.
+
+`cards` has `sponsored`, and the first card's `title`, `url`, `img`, `alt` and maybe `dark`. The other cards are in `cards`, a list with the same five for each.
+
+A text ad or an image ad that counts down has `countdown`, with the `days` left and the `seconds` until midnight where the site is, and `after`. Its `title` or its `desc` has `{countdown}` where the days left go. Once no day is left, `after` takes that text's place.
+
+`coupon` has `sponsored`, `title`, maybe `desc`, `ctatext` and `url`, with the code in `coupon` and maybe its last day in `coupon_ends`, such as `2027-03-01`.
+
+`poll` has `sponsored`, `title`, maybe `desc`, `ctatext` and `url`, and its answers in `answers`, a list of words. Send what a reader chose [as below](#answers-to-a-poll).
+
+One more `format`, `thanks`, comes only where a placement [thanks its sponsors](selling.md#when-nobody-bought-a-place). It is no ad: `fields` has `words`, to show in place of the label, and `sponsors`, each with a `name` and a `url` that can be empty. Its `token` keeps it in place when you ask again. Send no counts for it.
 
 Show an HTML ad only in a frame with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"`. It sends your page messages, each `{ "flight": 1, "step": "..." }`: `ready` once it has loaded, which is when it counts as served, `height` with its `height` in pixels, and `click`. Take them only from that frame's own window.
 
@@ -297,4 +332,23 @@ Send every event so far each time. Repeats count once, and the answer is always 
 
 Send `served` once the ad is really drawn, within five minutes of the answer. Each request counts toward your Cloudflare plan, so the script waits up to 30 seconds to send it together with `seen`, and sends it at once when the page or the ad goes. An ad on a page nobody can see, such as in a background tab, isn't served: the script asks for none there, and one that arrives after the reader left counts only once they are back. A `seen` or `click` less than a second after it isn't counted; send it again later if it still holds.
 
+**What a reader did in an ad**, besides opening it, goes with it as `"act"`, one in each message:
+
+| `act` | When |
+| --- | --- |
+| `card:1` to `card:6` | That card of a cards ad was pressed. Send it with `click` |
+| `copy` | A coupon's code was copied. Send it with `seen` |
+| `answer:1` to `answer:5` | That answer of a poll was chosen. Send it with `seen`, to the address below |
+
+Each counts once for a showing, and only what is in this table counts.
+
 Where the site turned on **Count how long ads stay in view**, add `"time"` to the first message that has `seen`: the whole seconds the ad has been in view, from 1 to 10. The script waits with that message until the ad leaves view, 10 seconds have passed, its link is clicked or the page goes. The page's own `seen` event still comes after one second. A message without `time` counts as seen as before, and a time that comes after an ad was counted as seen isn't added. Everything counts on the day of the answer, in the site's time zone, so an ad served before midnight and clicked after it is one day's.
+
+### Answers to a poll
+
+```json
+POST /v1/answer
+{ "v": 1, "token": "...", "events": [ "served", "seen" ], "act": "answer:2" }
+```
+
+The same message as for a count, so it counts what is in it too. The answer says how others answered: `{ "ok": true, "percents": [ 62, 27, 11 ], "of": 1204 }`, one number for each answer in its order, and `of` how many answers that is. A quiz also says which one was `right`, counted from 1. `{ "ok": false }` means that it wasn't taken, and can be sent again.

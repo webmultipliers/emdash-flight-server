@@ -5,6 +5,8 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import type { Own } from "../shelf.ts";
 import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
+import { type Act, tellActs } from "../acts.ts";
+import { asRead, insideOf, turnsOf } from "../days.ts";
 import { story, talkedOn } from "../talk.ts";
 import { amending } from "./amending.ts";
 import { lining } from "./prices.ts";
@@ -1008,6 +1010,12 @@ function previewing(creative: Creative, all: Records, token: string | undefined,
 					text: `This link shows it in place until ${new Date(creative.preview_ends * 1000).toISOString().slice(0, 10)}. Nothing on it is counted. The sponsor’s private page links to it too:`,
 				},
 				{ type: "code", language: "jsonc", code: `${page.split("#")[0]}#${FRAGMENT}=${token}` },
+				...(turnsOf(creative).length > 0
+					? [
+							{ type: "section", text: "The same as it is on each day it changes. For any other day, write that day at the end:" } as Block,
+							...turnsOf(creative).map((day): Block => ({ type: "code", language: "jsonc", code: `${page.split("#")[0]}#${FRAGMENT}=${token}.${day}` })),
+						]
+					: []),
 				{ type: "actions", elements: [{ type: "button", action_id: "preview-off", label: "Turn the link off", value: creative.id, style: "danger" }] },
 			]
 		: [];
@@ -1032,6 +1040,26 @@ function previewing(creative: Creative, all: Records, token: string | undefined,
 
 /** The height is in the page itself too, so the room is there before the script is. */
 const slot = (one: Placement): string => `<div data-flight="${one.key}"${one.height > 0 ? ` style="min-height: ${one.height}px"` : ""}></div>`;
+
+/** Where the operator types how often a coupon's code was redeemed. */
+function redeeming(ad: Creative, acts: Act[], given: Record<string, string>): Block {
+	const action = `redeemed:creatives:${ad.id}`;
+	const kept = acts.find((one) => one.act === "redeemed:us")?.times;
+	return {
+		type: "form",
+		block_id: `redeemed-${ad.id}-${kept ?? ""}`,
+		fields: [
+			{
+				type: "text_input",
+				action_id: "redeemed",
+				label: "Redeemed so far, in all. The sponsor can type it too, on their page",
+				placeholder: "0",
+				initial_value: typed(given, action, "redeemed") ?? String(kept ?? ""),
+			},
+		],
+		submit: { label: "Keep this number", action_id: action },
+	};
+}
 
 /** Choosing a placement's spot by clicking on its website: a link that opens it, and what was clicked. */
 function picking(one: Placement, all: Records, pick: Details["pick"], given: Record<string, string>): Block[] {
@@ -1429,11 +1457,13 @@ function tabbed(
 	switch (view) {
 		case "creatives": {
 			const one = all.creatives.find((each) => each.id === id) as Creative;
+			const said = asRead(one, day);
 			const read = wordsIn(one.format)
-				.map((name) => one[name])
+				.map((name) => said[name])
 				.filter(Boolean)
 				.join(" ");
 			const mentions = all.mentions.filter((each) => each.creative_id === id);
+			const acted = tellActs(one, details.acts ?? []);
 			return {
 				// One that can't run yet has something to be filled in.
 				first: creativeProblems(one).length > 0 && !(details.said ?? []).some((each) => each.status === "new") ? "Settings" : undefined,
@@ -1446,6 +1476,23 @@ function tabbed(
 								{ type: "image", url: `${server}/v1/image/${key}`, alt } as Block,
 							]),
 							...(read ? [{ type: "fields", fields: [{ label: "How it reads", value: read }] } as Block] : []),
+							...insideOf(one).map((each): Block => ({ type: "context", text: `${each.name}: ${each.says}` })),
+							...(acted
+								? [
+										heading(acted.title),
+										table(
+											[
+												{ key: "what", label: "What" },
+												{ key: "says", label: "Says", long: true },
+												{ key: "times", label: "Times", format: "number" },
+											],
+											acted.rows.map((each) => ({ ...each })),
+											"",
+										),
+										{ type: "context", text: acted.note } as Block,
+										...(one.format === "coupon" ? [redeeming(one, details.acts ?? [], given)] : []),
+									]
+								: []),
 							...answered(one, all, details, given, sizesFor(one, all), server),
 							...previewing(one, all, details.preview, given),
 						],

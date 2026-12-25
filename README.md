@@ -10,7 +10,7 @@ You run it in your own Cloudflare account. It decides which sponsor shows in eac
 
 - **Works on any website.** One script, and you choose the ad's spot by clicking on your page.
 - **Sells a share of the views**, such as 25% of a placement for a month, to one sponsor or several side by side.
-- **Shows** text ads, image ads, banners, and HTML ads with their own code.
+- **Shows** [many kinds of ad](docs/ads.md): text, pictures, cards to go through, coupons, polls, items for a list of articles, banners, and HTML ads with their own code. None sets a cookie.
 - **Lets sponsors do their part.** They pick a package, write their ad, cut one picture into every size, see what it still needs, send a few versions of it, approve it, pay through your own Stripe account, change a booking that runs as far as you allow and see their results, without an account here.
 - **Sells newsletters too**, and sponsored posts and podcast episodes, with tracked links.
 - **Explains itself.** Its own address is a media kit for visitors, and a guide to your server for you.
@@ -29,6 +29,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | --- | --- |
 | Decide between this and another product | [Compared with others](docs/compare.md) |
 | Find your way in the admin, and let others in | [The admin](docs/admin.md) |
+| Choose a kind of ad, and know what each needs | [The kinds of ad](docs/ads.md) |
 | Let sponsors ask by themselves | [Selling to sponsors](docs/selling.md) |
 | Take payments | [Payments with Stripe](docs/payments.md) |
 | Send invoices, share what you earn, and keep your books | [Invoices, shares and your books](docs/accounting.md) |

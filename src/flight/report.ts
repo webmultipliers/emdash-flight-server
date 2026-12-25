@@ -14,6 +14,7 @@ import { asideOf, earnedBy, isPaid, type Lines, pricedLines, sumOf } from "./pri
 import { listOf } from "./scope.ts";
 import { ready } from "./schema.ts";
 import type { Order } from "./store.ts";
+import { asRead, BY_DAY } from "./days.ts";
 import { dayIn, isDay } from "./time.ts";
 
 /** What a report is about: one sponsor, or 0 for all of them, from one day to another. */
@@ -130,15 +131,15 @@ export function readAsked(values: Record<string, unknown>, today: string): Asked
 	return { sponsor: Math.max(0, Math.trunc(Number(values.sponsor)) || 0), from: good ? from : `${today.slice(0, 8)}01`, to: good ? to : today };
 }
 
-type Words = Pick<Ad, "format" | "title" | "alt" | "desc">;
+type Words = Pick<Ad, "format" | "title" | "alt" | "desc" | (typeof BY_DAY)[number]>;
 type Counted = Omit<Row, "message"> & Words & { creative_id: number; time_zone: string };
 type Earlier = { creative_id: number; ended: number; ad: string };
 
 /** What an ad said on a day: the first of its earlier wordings that lasted past that day where the site is, or what it says now. */
 function wording(earlier: Earlier[]): (ad: Words & Pick<Counted, "creative_id" | "time_zone">, day: string) => string {
-	const kept = new Map<number, { ended: number; message: string }[]>();
-	for (const { creative_id: id, ended, ad } of earlier) kept.set(id, [...(kept.get(id) ?? []), { ended, message: saying(JSON.parse(ad) as Ad) }]);
-	return (ad, day) => kept.get(ad.creative_id)?.find((one) => dayIn(one.ended, ad.time_zone) > day)?.message ?? saying(ad);
+	const kept = new Map<number, { ended: number; ad: Ad }[]>();
+	for (const { creative_id: id, ended, ad } of earlier) kept.set(id, [...(kept.get(id) ?? []), { ended, ad: JSON.parse(ad) as Ad }]);
+	return (ad, day) => saying(asRead(kept.get(ad.creative_id)?.find((one) => dayIn(one.ended, ad.time_zone) > day)?.ad ?? ad, day));
 }
 
 export type AdDid = { creative_id: number } & Pick<Row, "served" | "seen" | "clicks">;
@@ -170,7 +171,7 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 	const [rows, refused, path, earlier, ran] = await db.batch([
 		db
 			.prepare(
-				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc,
+				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc, ${BY_DAY.map((name) => `c.${name}`).join(", ")},
 					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks, SUM(t.seconds) AS seconds, SUM(t.timed) AS timed,
 					SUM(SUM(t.served)) OVER () AS all_served, SUM(SUM(t.seen)) OVER () AS all_seen, SUM(SUM(t.clicks)) OVER () AS all_clicks,
 					SUM(SUM(t.seconds)) OVER () AS all_seconds, SUM(SUM(t.timed)) OVER () AS all_timed

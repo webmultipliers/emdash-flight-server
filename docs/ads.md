@@ -1,0 +1,77 @@
+# The kinds of ad
+
+What each kind of ad is good for, what it needs, and what you see of it afterwards. You choose the kind when you add a creative. A placement shows only the kinds that are ticked under **Kinds of ad** in its settings, and a new one starts with text ads and image ads, so tick a new kind there first.
+
+The [playground](https://webmultipliers.github.io/emdash-flight-server/playground/#ads) shows every kind, on a light page and on a dark one.
+
+| Kind | What a reader sees | In a newsletter |
+| --- | --- | --- |
+| **Text ad** | The sponsor's name, a message and a link | The same |
+| **Image ad** | A picture beside a headline, a message and a link | The same, with the picture on top |
+| **Native ad** | A picture, a headline and one line that look like the rest of your page | The same, with the picture on top |
+| **Cards** | Two to six pictures to go through, each with its own link | The first card |
+| **Coupon** | An offer, its code with a button to copy it, and the day it ends | The offer with its code |
+| **Poll** | A question with two to five answers, and then how others answered | The question, its answers and the link |
+| **Banner** | A picture in a fixed size | The picture |
+| **HTML ad** | A small page of its own, in a frame | The picture you chose for it |
+
+None of them sets a cookie. What each one costs in requests and database rows is in [Costs and limits](costs.md#what-each-kind-of-ad-uses).
+
+**What everyone can use.** Each kind has a list of what it needs so that someone who can't see it, or uses no mouse, gets as much of it as anyone. A picture needs a description, for example. An ad that lacks something can be saved, but doesn't run, and its screen says what is missing.
+
+**Dark pages.** An image ad, a banner and each card can have a second picture for pages that are dark. [How it is chosen](implementation.md#dark-pages).
+
+**Newsletters.** Nothing moves in an email, and nothing can be counted there but clicks. So every kind has something that stands for it, and [the block to paste](selling.md) has it already.
+
+## Words for set days, and a countdown
+
+A text ad, an image ad and a native ad can say something else from a day on, without anyone awake at midnight.
+
+- **Change 1** to **Change 5** in the creative's form each have a day, and the words and image from that day on. What you leave empty stays as it was. The days are days in the website's time zone.
+- **Countdown** needs three things. Write `{countdown}` in the headline or the message, such as "The sale ends {countdown}". Choose the last day. Then write what that text says once the day is over. Readers see "in 12 days", "tomorrow" and "today", in the language of the page.
+
+Every change is checked before the ad runs, as the ad itself is, and the sponsor sees all of them on their page when they approve it. The preview link has one for each day something changes, and any other day works too: write it behind the link, such as `.2027-03-01`.
+
+A page that stays open past midnight counts on by itself. The report says what the ad said on each day. A newsletter names the day itself, "on Mar 10, 2027", because nobody knows when an email is read.
+
+For a banner, make a creative for each stretch of days, and a flight for each with those days.
+
+## Native ad
+
+A sponsored item in a list of articles. It brings no box, no type and no colors, so it takes on those of the page around it. A few lines of CSS make it match the items beside it: [an example to copy](implementation.md#an-ad-in-a-list-of-articles).
+
+It always says that it is sponsored. The label is the one part that a page's styles can't hide, and a screen reader says it before the ad. The more an ad looks like an article, the more readers depend on that. So do rules on advertising in many countries.
+
+## Cards
+
+For several products, or one thing from several sides. Each card has a picture, a few words and its own link.
+
+1. Add a creative and choose **Cards** as its kind. The headline, link and image at the top are the first card.
+2. Open **Card 2** and fill in its words, link, image and description. Go on up to **Card 6**. A card you leave empty isn't there.
+3. Use pictures of the same shape, 1200 by 628 pixels. All cards are cut to it, so the row keeps one height.
+
+The reader moves the row: by touch, with the keyboard, or with the two small buttons under it. It never moves by itself. A picture loads once its card comes into view.
+
+A press on any card counts as one click of the ad. **What each card did**, on the creative's screen and on the sponsor's results page, says how often each was pressed. Someone who opens two cards counts once for each of them, and once for the ad, so the cards can add up to more than the ad's clicks.
+
+## Coupon
+
+An offer with a code. Readers press **Copy code**, or mark the code themselves.
+
+- **Last day of the code** is optional. The ad says it, and stops by itself once it is over.
+- **Copied** is counted here, once for each time the ad was shown.
+- **Redeemed** is something only the shop knows. The sponsor types it on the page of their booking, or you type it on the creative's screen. The results say who typed it and when, and never add it to what was counted.
+
+A newsletter shows the code in words. To know which readers came from the newsletter, give it a creative and a code of its own.
+
+## Poll
+
+One question. A reader presses an answer and sees how many in a hundred chose each.
+
+- The headline is the question. Write the **answers** one on each line, two to five of them.
+- The message is shown with the result, such as what the sponsor has to say about it.
+- For a quiz, begin the right answer with a star: `* A bread knife`. Readers are told which one it is once they answered, not before.
+
+Readers can only choose. Nobody can write anything. Only totals are kept, and nothing says who answered what, so whoever sees the ad again can answer again. The results say so: a poll is no survey, and its numbers are no proof of what people think.
+
+The answers are counted by their place in the list. For another question, add a new creative, or the old numbers would stand beside new words.

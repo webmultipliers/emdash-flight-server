@@ -71,7 +71,12 @@ test("a kind that lacks a part is found", () => {
 
 test("the answer about an ad is never longer than its kind may be, with every word as long as it can be", () => {
 	for (const [name, { most }] of kinds) {
-		const answer = JSON.stringify({ token: "0".repeat(90), format: name, sponsor: "0".repeat(16), fields: served(longest(name)) });
+		const answer = JSON.stringify({
+			token: "0".repeat(90),
+			format: name,
+			sponsor: "0".repeat(16),
+			fields: served(longest(name), "", { day: "2027-01-05", left: 86400 }),
+		});
 		const bytes = new TextEncoder().encode(answer).length;
 		assert.ok(bytes <= most.bytes, `${name}: ${bytes} bytes, and ${most.bytes} is the most`);
 	}
@@ -79,7 +84,8 @@ test("the answer about an ad is never longer than its kind may be, with every wo
 
 test("the script draws every kind", () => {
 	const script = readFileSync(new URL("../src/flight/client/flight.js", import.meta.url), "utf8");
-	const drawn = /const DRAWN = \{([^}]*)\}/.exec(script)?.[1] ?? "";
+	const more = readFileSync(new URL("../src/flight/client/kinds.js", import.meta.url), "utf8");
+	const drawn = `${/const DRAWN = \{([^}]*)\}/.exec(script)?.[1]} ${/currentScript\.kinds = \{([^}]*)\}/.exec(more)?.[1]}`;
 	for (const [name] of kinds) assert.match(drawn, new RegExp(`\\b${name}\\b`), name);
 });
 

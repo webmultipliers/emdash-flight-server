@@ -15,6 +15,8 @@ const COLORS: Record<string, [string, string, string]> = {
 	C: ["#2a1c12", "#d98a4b", "#c9d4da"],
 	D: ["#ffd9a8", "#a4561f", "#37424a"],
 	E: ["#1c2a30", "#e09a58", "#dfe8ec"],
+	G: ["#e4efd8", "#8a5a2b", "#46603a"],
+	H: ["#dce8f0", "#c07a3c", "#2f4d63"],
 	F: ["#7a2e0e", "#ffc27a", "#fff3e4"],
 };
 

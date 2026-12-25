@@ -6,6 +6,8 @@
  * operator's own lists: an order is its number unless it was given a campaign.
  */
 
+import type { Fields } from "./creative.ts";
+
 /** What a new site starts with. */
 export const TAGS = "utm_source={site}&utm_medium=sponsorship&utm_campaign={order}&utm_content={placement}";
 
@@ -55,3 +57,10 @@ export function tagged(url: string, tags: string, filling: Filling): string {
 	const joint = at < 0 ? "?" : /[?&]$/.test(address) ? "" : "&";
 	return [`${address}${joint}${added.join("&")}`, ...fragment].join("#");
 }
+
+/** An ad as a website gets it, with the tags on each of its links. */
+export const linked = (fields: Fields, tags: string, filling: Filling): Fields => ({
+	...fields,
+	url: tagged(fields.url ?? "", tags, filling),
+	...(fields.cards && { cards: fields.cards.map((one) => ({ ...one, url: tagged(one.url ?? "", tags, filling) })) }),
+});

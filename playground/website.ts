@@ -5,6 +5,7 @@
  */
 
 import frame from "../src/flight/client/frame.js?raw";
+import kinds from "../src/flight/client/kinds.js?raw";
 import script from "../src/flight/client/flight.js?raw";
 import { type Ad, served } from "../src/flight/creative.ts";
 import { framed } from "../src/flight/html.ts";
@@ -44,6 +45,11 @@ function pretend(inside: Window & typeof globalThis): void {
 		return real;
 	};
 	const image = swap(inside.HTMLImageElement, (element, address) => image.call(element, drawing(address.slice("/v1/image/".length))));
+	// A script put in the page as its own words runs at once, but never says that it loaded.
+	swap(inside.HTMLScriptElement, (element) => {
+		element.textContent = kinds;
+		inside.setTimeout(() => element.dispatchEvent(new inside.Event("load")));
+	});
 	swap(inside.HTMLIFrameElement, (element) => {
 		(element as HTMLIFrameElement).srcdoc = framed({ html: HTML, opens: 1 }, frame);
 	});
@@ -61,7 +67,11 @@ export function website(frame: HTMLIFrameElement): Website {
 	const inside = frame.contentWindow as Window & typeof globalThis & { flight: { request(): void } };
 	inside.fetch = async (address) =>
 		Response.json(
-			String(address).endsWith("/v1/decide") ? { ok: true, again: 86400, placements: [ad ? { token: `made-up-${++shown}`, ...ad } : {}] } : { ok: true },
+			String(address).endsWith("/v1/answer")
+				? { ok: true, percents: [62, 27, 11], of: 1204 }
+				: String(address).endsWith("/v1/decide")
+					? { ok: true, again: 86400, placements: [ad ? { token: `made-up-${++shown}`, ...ad } : {}] }
+					: { ok: true },
 		);
 	pretend(inside);
 	// The ad leads nowhere here.
@@ -87,7 +97,7 @@ export function website(frame: HTMLIFrameElement): Website {
 		draw(its, dark) {
 			heading.textContent = PAGES.recipes.title;
 			page.documentElement.classList.toggle("dark", dark);
-			ad = { format: its.format, fields: served(its) };
+			ad = { format: its.format, fields: served(its, "", { day: new Date().toISOString().slice(0, 10), left: 86400 }) };
 			again();
 		},
 	};

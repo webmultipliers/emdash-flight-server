@@ -445,7 +445,7 @@ async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
 			${links && order.kind !== "house" ? `<h4>What they see</h4><ul>${link("order", "Their booking page")}${link("results", "The results, to pass on")}</ul>` : ""}</section>`;
 	};
 	const past = orders.filter(over);
-	const drawn = adsOf(all);
+	const drawn = adsOf(all, today);
 	const own = all.creatives.flatMap((one, at) => (one.sponsor_id === sponsor.id && !one.archived ? [{ one, html: drawn[at] }] : []));
 	return `<p class="lead">${sponsor.website ? `<a href="${esc(sponsor.website)}" rel="noreferrer">${esc(new URL(sponsor.website).host)}</a>. ` : ""}${
 		live.length > 0 ? `Live now, with ${count(live.length, "flight")}.` : "Nothing of theirs is live now."

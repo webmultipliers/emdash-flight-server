@@ -23,6 +23,8 @@ export const KEPT: Record<string, string[]> = {
 	// The counts come first, so every record they name is in the file.
 	totals: ["day", "placement_id", "flight_id"],
 	ad_totals: ["day", "placement_id", "flight_id", "creative_id"],
+	acts: ["creative_id", "flight_id", "act"],
+	redeemed: ["creative_id", "side"],
 	refused: ["day", "site_id", "flight_id", "reason"],
 	hidden_totals: ["day", "site_id", "flight_id"],
 	reader_reports: ["day", "flight_id", "creative_id", "placement_id", "reason"],

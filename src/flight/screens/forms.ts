@@ -6,6 +6,7 @@ import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
 import { TAG_CHANGES } from "../consent.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
+import { ANSWERS, MOST_COUPON } from "../limits.ts";
 import { type Format, formatOf } from "../formats.ts";
 import { TIERS } from "../engine.ts";
 import { STEP_NAMES, THANK_WORDS } from "../fills.ts";
@@ -18,10 +19,17 @@ import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
 import { type Code, type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Prospect, type Records, type Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
+import { LEFT } from "../days.ts";
+import { fieldsOf, numbersOf, scatter } from "../inside.ts";
 import { named, options, pageNames } from "./shared.ts";
 
 /** The parts of a long form, by its fields. A field no part names stays on top, and each part keeps the order its fields are written in below. */
 const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
+	creatives: [
+		...numbersOf("cards").map((number): [string, string[]] => [`Card ${number}`, fieldsOf("cards", number).map(([field]) => field)]),
+		["Countdown", ["counts_to", "after"]],
+		...numbersOf("stretches").map((number): [string, string[]] => [`Change ${number}, on a set day`, fieldsOf("stretches", number).map(([field]) => field)]),
+	],
 	orders: [
 		["Days", ["starts", "ends", "whole"]],
 		["Price", ["amount", "trade", "trade_value", "currency"]],
@@ -81,7 +89,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 	const name = named(all);
 	const record = id === "new" ? undefined : (all[view] as { id: number }[]).find((one) => one.id === id);
 	// What was typed into a form that couldn't be saved comes back over the record.
-	const old = { ...record, ...given } as Record<string, unknown>;
+	const old = { ...record, ...(record && scatter(record)), ...given } as Record<string, unknown>;
 	const value = (field: string, or = "") => (old[field] === undefined || old[field] === null ? or : String(old[field]));
 	const input = (field: string, label: string, more: { placeholder?: string; multiline?: boolean; or?: string } = {}): FormField => {
 		const { or, ...rest } = more;
@@ -219,6 +227,19 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				{ ...input("other_size", "Another size (optional)", { placeholder: "600x120" }), ...coded },
 				...say("title", "Headline"),
 				...say("desc", "Message", { multiline: true }),
+				{ ...input("coupon", `Code to copy (${MOST_COUPON} characters)`, { placeholder: "BREAD20" }), ...only((kind) => kind.fields.includes("coupon")) },
+				{
+					...date("coupon_ends", "Last day of the code (optional). The ad says it, and doesn’t show after it"),
+					...only((kind) => kind.fields.includes("coupon")),
+				},
+				{
+					...input(
+						"answers",
+						`Answers: ${ANSWERS.least} to ${ANSWERS.most}, one on each line (${ANSWERS.long} characters). The headline is the question, and the message is shown with the result. For a quiz, begin the right answer with a star`,
+						{ multiline: true, placeholder: "A bread knife\nWhatever is clean\nBy hand" },
+					),
+					...only((kind) => kind.fields.includes("answers")),
+				},
 				...say("ctatext", "Link text"),
 				input("url", "Link", { placeholder: "https://" }),
 				{
@@ -247,6 +268,34 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					),
 					...coded,
 				},
+				...numbersOf("cards").flatMap((number) => {
+					const names = Object.fromEntries(fieldsOf("cards", number).map(([field, part]) => [part, field]));
+					return [
+						input(names.title, `Words (${LIMITS.title} characters)`),
+						input(names.url, "Link", { placeholder: "https://" }),
+						picture(names.img, "Image: 1200 by 628, as on the first card", "No image yet"),
+						picture(names.dark, "Image for dark pages (optional)", "The same image"),
+						input(names.alt, "What the image shows, for people who can’t see it"),
+					].map((one) => ({ ...one, ...only((kind) => kind.fields.includes("cards")) }));
+				}),
+				...[
+					date("counts_to", `Last day it counts to. Write ${LEFT} in the headline or the message: it becomes “in 12 days”, “tomorrow” and “today”`),
+					input("after", "What that text says once the day is over", { placeholder: "The sale is over. See what is new." }),
+					...numbersOf("stretches").flatMap((number) => {
+						const names = Object.fromEntries(fieldsOf("stretches", number).map(([field, part]) => [part, field]));
+						return [
+							date(names.from, "From this day on, in the website’s time zone. What you leave empty below stays as it was"),
+							{ ...input(names.title, `Headline (${LIMITS.title} characters)`), ...only((kind) => Boolean(kind.days && kind.words.title)) },
+							input(names.desc, `Message (${LIMITS.desc} characters)`, { multiline: true }),
+							input(names.ctatext, `Link text (${LIMITS.ctatext} characters)`),
+							...[
+								picture(names.img, "Image, in the shape of the first one", "The same image"),
+								picture(names.dark, "Image for dark pages (optional)", "The same image"),
+								input(names.alt, "What the image shows, for people who can’t see it"),
+							].map((one) => ({ ...one, ...only((kind) => Boolean(kind.days && kind.picture !== "none")) })),
+						];
+					}),
+				].map((one) => ({ ...only((kind) => Boolean(kind.days)), ...one })),
 				toggle(
 					"UTM tags on its link",
 					"Adds the site’s tags, so the sponsor finds the visits in their analytics. A link with UTM tags of its own keeps those.",

@@ -19,6 +19,7 @@ import {
 	slotSize,
 } from "./creative.ts";
 import { NEEDS, readCompanies } from "./consent.ts";
+import { gather, isSeveral, keysIn, piecesIn } from "./inside.ts";
 import { daysOn, isFilling, type Spent, spentBy, STEPS, stepsOf, TIERS } from "./engine.ts";
 import { MOST_WORDS } from "./fills.ts";
 import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
@@ -30,6 +31,7 @@ import { NEW_KEY, ready } from "./schema.ts";
 import { offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, pricesOf, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { divide, PAYS } from "./prices.ts";
+import { overOn } from "./days.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
@@ -1152,7 +1154,13 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const fits = (text(values, "other_size") || text(values, "size")).toLowerCase().replace(/\s*[x×]\s*/, "x");
 		if (fits !== "" && !SIZE.test(fits)) throw new Problem("Write the size as width and height in pixels, such as 300x250.");
 		const [img, icon, dark] = [text(values, "img"), text(values, "icon"), text(values, "dark")];
-		if ([img, icon, dark].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
+		const [cards, stretches] = [gather("cards", values), gather("stretches", values)];
+		const to = text(values, "counts_to");
+		const until = text(values, "coupon_ends");
+		if ([to, until, ...piecesIn(stretches).map((one) => one.from)].some((day) => day !== "" && !isDay(day)))
+			throw new Problem("Write each day like 2027-03-01.");
+		if ([img, icon, dark, ...keysIn({ cards, stretches })].some((one) => one !== "" && !IMAGE_KEY.test(one)))
+			throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
 		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
 		const size = (name: string) => (img === "" ? 0 : Math.round(Number(values[name])) || 0);
 		return {
@@ -1164,6 +1172,13 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			img_height: size("img_height"),
 			icon,
 			dark,
+			cards,
+			stretches,
+			counts_to: to,
+			coupon: text(values, "coupon"),
+			coupon_ends: until,
+			answers: text(values, "answers").replace(/\s*\n\s*/g, "\n"),
+			after: text(values, "after"),
 			code,
 			size: fits,
 			companies,
@@ -1397,6 +1412,13 @@ const LABELS: Record<string, string> = {
 	title: "headline",
 	img: "image",
 	dark: "image for dark pages",
+	cards: "other cards",
+	stretches: "changes on set days",
+	answers: "answers to choose from",
+	coupon: "code to copy",
+	coupon_ends: "last day of its code",
+	counts_to: "day it counts down to",
+	after: "words after its countdown",
 	size: "size",
 	alt: "image description",
 	pitch: "words for sponsors",
@@ -1482,6 +1504,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "business") return "the business on its invoices";
 				if (name === "pay_to") return "how its invoices are paid";
 				if (name === "code" && "format" in row) return row.code ? "its HTML" : "its HTML taken away";
+				if (isSeveral(name)) return row[name] ? `its ${LABELS[name]}` : `its ${LABELS[name]} taken away`;
 				if (name === "logo") return row.logo ? "the logo" : "the logo taken away";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "listing") return `page that names its sponsors ${row.listing ? "turned on" : "turned off"}`;
@@ -2169,7 +2192,7 @@ export const RUNNING = ["Live", "Done for today", "Waits for its hours"];
 /** What keeps one ad out of a placement. */
 function adProblems(creative: Creative, placement: Placement): string[] {
 	const problems = creativeProblems(creative);
-	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${inWords(creative.format)}s.`);
+	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${inWords(creative.format).replace(/s?$/, "s")}.`);
 	else if (creative.format === "banner" && creative.img_width && slotSize(creative, parts(placement.sizes)) === "")
 		problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);
 	else if (creative.format === "html" && isSized(creative) && slotSize(creative, parts(placement.sizes)) === "")
@@ -2203,7 +2226,10 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
 	else if (days.ends !== "" && daysOn(flight.weekdays, days.starts, days.ends) === 0) problems.push("None of its days is one of its weekdays.");
 	// One ad that can't show leaves its turns to the others. When none can, the flight doesn't run.
-	const each = (ads as Creative[]).map((one) => ({ id: one.id, problems: [...adProblems(one, placement), ...offerProblems(one.url, flight.tier, site)] }));
+	const each = (ads as Creative[]).map((one) => ({
+		id: one.id,
+		problems: [...adProblems(one, placement), ...overOn(one, today), ...offerProblems(one.url, flight.tier, site)],
+	}));
 	const some = problems.length === 0 && each.some((one) => one.problems.length > 0) && each.some((one) => one.problems.length === 0);
 	problems.push(...each.flatMap((one) => (one.problems.length > 0 && each.length > 1 ? [`Ad #${one.id}: ${one.problems.join(" ")}`] : one.problems)));
 

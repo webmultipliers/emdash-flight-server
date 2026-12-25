@@ -7,7 +7,7 @@ import { minifySync } from "vite";
 
 const CLIENT = fileURLToPath(new URL("../src/flight/client/", import.meta.url));
 /** The scripts at /v1/<name>.js. public/_headers says how they are sent. */
-export const AS_FILES = ["why", "pick"];
+export const AS_FILES = ["why", "pick", "kinds"];
 
 /** A script as a website gets it. */
 export function smaller(file) {

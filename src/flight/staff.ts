@@ -62,6 +62,7 @@ const TAKES: Record<string, Job> = {
 		"change-use": "sell",
 		choose: "sell",
 		talk: "sell",
+		redeemed: "sell",
 		take: "sell",
 	},
 	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell", move: "sell" },
@@ -103,6 +104,7 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: table as Listed, id: id(which), added: which === "new" };
 		// What each of these changes doesn't depend on what the action says it does.
 		case "talk":
+		case "redeemed":
 			return { verb, table: "creatives", id: id(which) };
 		case "ads":
 			return { verb, table: "flights", id: id(which) };

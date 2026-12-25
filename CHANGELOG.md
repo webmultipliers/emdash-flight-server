@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.91.0
+
+- **Your own styles on the pages sponsors see.** A site takes CSS under **Settings**, **Selling**, for its media kit, form, private pages, proposals and invoices. It can load nothing from elsewhere, so nobody else learns a private page's address, and one switch turns it off when a page can't be read. [What to write](docs/selling.md#give-the-pages-your-own-styles).
+- An ad costs what it did.
+- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the new fields.
+- **Going back:** An older version shows those pages without your styles.
+
 ## 0.90.0
 
 - **See what everyone changed, in one place.** The new page **Activity** lists every change to a record: who, when, and what it was before and after. Choose a person or a kind of record, and open a record from its line. [How to use it](docs/admin.md#who-did-what-and-notes-to-a-colleague).

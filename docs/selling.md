@@ -10,7 +10,25 @@ A website can have a page where sponsors pick a package, write their ad and send
 
 There you can also choose a **Logo**, a **Color** for the buttons, and the terms a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
 
+To go further, give those pages [styles of your own](#give-the-pages-your-own-styles).
+
 The steps on the Overview do the same until something is sold, with one button that opens the page.
+
+## Give the pages your own styles
+
+Under **Selling**, below the color, **Your own styles** takes CSS. It is on every page that sponsors of this website see: the media kit, the form, their private pages, proposals and invoices. The guide, the admin and the ads themselves stay as they are.
+
+```css
+:root { --brand: #0a4d3c; --over: #fff; }
+body { background: #fbf8f1; color: #1c1c1c; color-scheme: light; font-family: Georgia, serif; }
+h1 { font-size: 2.5rem; }
+button, .button { border-radius: 2rem; }
+```
+
+- **These names stay**: `--brand` is the color of buttons and `--over` of the words on them, `--line` of thin lines, `--quiet` of small print and `--wrong` of mistakes. `.box` is a framed part, `.button` a link that looks like a button, and `.logo` your logo. Any other class can change with an update, so prefer plain elements such as `h1`, `p` and `table`.
+- **It can load nothing.** A private page's address is its only key, and a picture or font from elsewhere would tell it to someone. So `url()`, `@import`, `@font-face` and backslashes are refused when you save, and the pages wouldn't load them either. Use fonts that devices have.
+- **When a page can't be read**, turn off **Use your own styles**. Your CSS stays in the form, and the pages are as they were without it.
+- **Pages follow the reader's light or dark setting.** If you set a background, set the color of the words too, and `color-scheme`, as above.
 
 ## A sponsor sees their ad on your website first
 

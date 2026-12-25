@@ -38,6 +38,7 @@ import { divide, PAYS } from "./prices.ts";
 import { overOn } from "./days.ts";
 import { deadProblems, notesOn } from "./found.ts";
 import { type Labeled, readFacts, readLabels } from "./labels.ts";
+import { readStyles } from "./styles.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
 import { readGoals } from "./goals.ts";
@@ -840,6 +841,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 			holds: (record as Site).unasked ? undefined : (record as Site).holds,
 			waits: (record as Site).waits,
 			tries: (record as Site).tries,
+			styled: (record as Site).styled,
 		});
 	if ("autoplay" in record) values.autoplay = Boolean(record.autoplay);
 	if ("consent" in record) values.consent = Boolean(record.consent);
@@ -911,6 +913,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			.replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/, "#$1$1$2$2$3$3")
 			.replace(/^(?=[0-9a-f]{6}$)/, "#");
 		if (color !== "" && !COLOR.test(color)) throw new Problem("Write the color as # and six letters or numbers, such as #0a7d4b.");
+		const { css: styles, bad: unsafe } = readStyles(text(values, "styles"));
+		if (unsafe) throw new Problem(`Your own styles can’t be used. ${unsafe}`);
 		const [letters, reply] = [text(values, "letters"), text(values, "reply_to")];
 		if (!Object.hasOwn(SENDING, letters)) throw new Problem("Choose whether this site’s sponsors are emailed.");
 		if (reply !== "" && !EMAIL.test(reply)) throw new Problem("The address for replies isn’t an email address, such as name@example.com.");
@@ -958,6 +962,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			terms,
 			logo,
 			color,
+			styles,
+			styled: values.styled === false ? 0 : 1,
 			letters,
 			reply_to: reply,
 			chase: [...new Set(steps.map(Number))].sort((a, b) => a - b).join(","),
@@ -1508,6 +1514,8 @@ function difference(old: Row, row: Row): string {
 				if (name === "why") return row.why ? "readers can ask why they see an ad" : "readers can no longer ask why they see an ad";
 				if (name === "stops") return row.stops ? "an ad whose link is dead is paused" : "an ad whose link is dead goes on";
 				if (name === "timing") return row.timing ? "time in view is counted" : "time in view is no longer counted";
+				if (name === "styles") return row.styles ? "its own styles" : "its own styles taken away";
+				if (name === "styled") return `its own styles turned ${row.styled ? "on" : "off"}`;
 				if (name === "tries")
 					return row.tries ? "sponsors can see an ad in place while they type it" : "sponsors can no longer see an ad in place while they type it";
 				if (name === "holds")
@@ -1615,6 +1623,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 					holds: (old as unknown as Site).unasked ? 2 : Number((old as unknown as Site).holds),
 					waits: Number((old as unknown as Site).waits),
 					tries: Number((old as unknown as Site).tries),
+					styled: Number((old as unknown as Site).styled),
 				}
 			: old);
 	// The price of a line is in the currency of its order.

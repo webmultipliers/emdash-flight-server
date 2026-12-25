@@ -41,6 +41,9 @@ export interface Site {
 	/** What its pages for sponsors show: a picture's key and a color, or empty. */
 	logo: string;
 	color: string;
+	/** Its own CSS on those pages, and whether they use it (styles.ts). */
+	styles: string;
+	styled: boolean;
 	/** Whether its sponsors are emailed (letters.ts): empty, check or auto. And where their replies go. */
 	letters: string;
 	reply_to: string;
@@ -63,7 +66,7 @@ export interface Site {
 
 export type SiteRow = Omit<
 	Site,
-	"domains" | "enabled" | "pages" | "selling" | "listing" | "why" | "timing" | "stops" | "holds" | "unasked" | "waits" | "tries"
+	"domains" | "enabled" | "pages" | "selling" | "listing" | "why" | "timing" | "stops" | "holds" | "unasked" | "waits" | "tries" | "styled"
 > & {
 	domains: string;
 	enabled: number;
@@ -74,6 +77,7 @@ export type SiteRow = Omit<
 	timing: number;
 	stops: number;
 	tries: number;
+	styled: number;
 	holds: number;
 	waits: number;
 };
@@ -102,6 +106,7 @@ export function toSite(row: SiteRow): Site {
 		timing: row.timing === 1,
 		stops: row.stops === 1,
 		tries: row.tries === 1,
+		styled: row.styled === 1,
 		holds: row.holds === 1,
 		unasked: row.holds === 2,
 		waits: row.waits === 1,

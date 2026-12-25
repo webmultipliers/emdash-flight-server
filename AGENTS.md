@@ -82,6 +82,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/key.ts`           | The key those are signed with, and replacing it, and a sponsor's name for readers' browsers      |
 | `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
 | `src/flight/sites.ts`         | A site as it is read from its row, and whether a page's domain is one of its own                |
+| `src/flight/styles.ts`        | A site's own CSS on the pages sponsors see: what it can't hold, because it would load something. Pure |
 | `src/flight/time.ts`          | Days and clocks in a site's time zone                                                           |
 | `src/flight/sender.ts`        | A sender's address, shortened, for the limits                                                   |
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
@@ -399,7 +400,7 @@ By subject. Read the ones for what you change.
 - The package that keeps passkeys is patched (`patches/`, `pnpm-workspace.yaml`), for sponsors and for EmDash's own sign-in. Drop the patch only when its test passes without it. The patch names one version: when another takes its place, `pnpm install` stops with `ERR_PNPM_UNUSED_PATCH` (tried with pnpm 11.9), so the fix can't get lost without a word. Then try the test without the patch, and make the patch again for the new version if it fails.
 - Accounts are for administrators only and have no tool, so nothing that Claude reads can lead to someone getting in. The change log names no one of them.
 - A deal's stage is never stored or set by hand: `deals()` works it out. The weekly email holds only what waits for the operator, and isn't sent when nothing does.
-- The pages sponsors see carry the site's name, logo and color, and never this product's. Both are checked again where they are written (`look()` in `sponsor.ts`), because a backup can bring any value.
+- The pages sponsors see carry the site's name, logo and color, and never this product's. Both, and its own CSS (`stylesOf()` in `styles.ts`), are checked again where they are written (`look()` in `sponsor.ts`), because a backup can bring any value. That CSS loads nothing, by its own check and by the header of `page()`: a private page's address is its only key. The names `docs/selling.md` lists for it, such as `--brand` and `.box`, never change.
 - A sponsor's contacts are lines of text (`contactsOf()`). The change log says that they or the notes changed, never what they say.
 - What a sponsor agreed to (`agreed`) is written once, in the words they read. Only removing personal details changes it.
 - Something new that is kept about a person needs its line in `docs/privacy.md` and its place in `forget()` (`store.ts`), and an end.

@@ -123,6 +123,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pitch: "what that page says first",
 		logo: "an image's key, from the images tool, for the pages sponsors see",
 		color: "of the buttons on those pages, such as #0a7d4b",
+		styles: "its own CSS on those pages; nothing in it can load a file, so no url(), @import or @font-face",
+		styled: "true or false: whether those pages use it",
 		letters: `whether its sponsors are emailed about their request, ad and payments: ${words(SENDING)}, or empty for no`,
 		reply_to: "the email address sponsors' replies go to; nothing is sent without it",
 		chase: `the days after a payment was due on which its sponsor is emailed again, up to ${MOST_STEPS}, such as 1,7,14, until it is paid; empty is once, on the next day. It needs letters`,

@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.59.0
+
+- **An email when traffic jumps.** When pages ask for a placement’s ads far more often than in the last seven days, administrators get one email with both numbers. It can be a popular article, or a program that calls itself a browser, so nothing is paused or left out of the counts by itself. A placement that is new or has little traffic never sets it off. It needs [emails turned on](docs/emails.md#when-traffic-jumps).
+- Every change to this software is now tried on a running server before it is released: 1,000 ads have to count exactly, and a pause has to work at once.
+
 ## 0.58.0
 
 - **Sponsors and agencies can sign in.** Under **Sales**, **Accounts**, give someone one sign-in for one sponsor or several. It shows every booking, ad and result of those sponsors in one place, and what waits for them. For each sponsor you choose whether they can do everything on the booking’s page or only see results. It is optional: private links go on working for everyone, and there is no page to sign in on until you add an account. [How it works](docs/selling.md#let-a-sponsor-or-an-agency-sign-in).

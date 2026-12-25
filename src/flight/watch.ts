@@ -1,8 +1,8 @@
 /**
- * Four checks, once an hour: an ad that should run but doesn't, a website that
- * stopped asking for ads, an order that ends soon, and an ad that was needed by
- * now and isn't there. Each is one email when it
- * starts, and the first two are one more when they are put right.
+ * Five checks, once an hour: an ad that should run but doesn't, a website that
+ * stopped asking for ads, a placement asked for far more than usual, an order
+ * that ends soon, and an ad that was needed by now and isn't there. Each is one
+ * email when it starts, and the first two are one more when they are put right.
  */
 
 import { ADS_OF } from "./ads.ts";
@@ -13,7 +13,7 @@ import { adsIn, lacking, missed, needsOf } from "./needs.ts";
 import { canRenew, endsSoon, renewed, renewsUntil } from "./orders.ts";
 import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
-import { type SiteRow, toSite } from "./sites.ts";
+import { type Site, type SiteRow, toSite } from "./sites.ts";
 import {
 	type Creative,
 	type Flight,
@@ -74,6 +74,20 @@ async function running(db: D1Database, today: string): Promise<Records> {
 	};
 }
 
+/** What the operator is told about a placement that is asked for far more than usual. */
+function rushed(placement: Placement, site: Site, { asked, usual }: { asked: number; usual: number }, now: number): Alert {
+	const clock = (at: number) => new Date(at * 1000).toLocaleTimeString("en-US", { timeZone: site.time_zone, hour: "numeric", minute: "2-digit" });
+	const many = (count: number) => count.toLocaleString("en-US");
+	return {
+		subject: `Far more requests than usual for ${placement.name} on ${site.name}`,
+		text: `Pages asked for an ad there ${many(asked)} times between ${clock(now - 3600)} and ${clock(now)}, the website’s time. An hour like that has had ${many(usual)} at most in the last seven days.
+
+A popular article or a newsletter can be the reason. So can a program that calls itself a browser: then many ads are served, and hardly any are seen or clicked. Today’s numbers are under Reports, and your website’s own statistics say where the readers came from.
+
+Nothing was paused or left out of the counts. If these aren’t readers, pause the orders there, or turn the placement off, until it is over. You get no other email about it while it goes on.`,
+	};
+}
+
 /**
  * What is wrong now, by a key that stays the same while it is.
  *
@@ -114,6 +128,9 @@ async function problems(
 		}
 		live.add(whole);
 		for (const one of its) {
+			const rush = `rush:${one.id}`;
+			const much = before.has(rush) ? pulse.rushing(one.id) : pulse.rush(one.id);
+			if (much) found.set(rush, much === true ? { subject: "", text: "" } : rushed(one, site, much, now));
 			const key = `placement:${one.id}`;
 			if (pulse.asked([one.id])) live.add(key);
 			if (!still(key, [one.id])) continue;

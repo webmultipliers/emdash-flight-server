@@ -7,10 +7,12 @@ export type View =
 	| "connections"
 	| "deals"
 	| "letters"
+	| "templates"
 	| "overview"
 	| "availability"
 	| "requests"
 	| "reports"
+	| "activity"
 	| "test"
 	| "claude"
 	| "staff"
@@ -43,6 +45,7 @@ export const PAGES: MenuPage[] = [
 		{ view: "packages", label: "Packages", icon: "tag" },
 		{ view: "codes", label: "Discount codes", icon: "tag" },
 		{ view: "letters", label: "Emails", icon: "envelope" },
+		{ view: "templates", label: "Templates", icon: "copy" },
 	]),
 	...folder("Delivery", [
 		{ view: "orders", label: "Orders", icon: "megaphone" },
@@ -56,6 +59,7 @@ export const PAGES: MenuPage[] = [
 		{ view: "availability", label: "Availability", icon: "calendar" },
 	]),
 	{ view: "reports", label: "Reports", icon: "chart" },
+	{ view: "activity", label: "Activity", icon: "clock" },
 	...folder("Server", [
 		{ view: "staff", label: "People", icon: "user-gear" },
 		{ view: "connections", label: "Connections", icon: "link" },

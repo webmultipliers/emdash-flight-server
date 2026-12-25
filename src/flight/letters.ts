@@ -23,7 +23,7 @@ import { fromHosts, leftOut, NOTE, percent, type Report, sum } from "./report.ts
 import { adsIn, isOwn, lacking, type Need, needsOf, remindable, timeLeft } from "./needs.ts";
 import { isPayableHere, payAccount } from "./pay.ts";
 import { ready } from "./schema.ts";
-import { addressesIn, type Kind, type Letter, LETTERS, MOST_PEOPLE, recipients } from "./sending.ts";
+import { addressesIn, blankIn, type Kind, type Letter, LETTERS, MOST_PEOPLE, recipients } from "./sending.ts";
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
 import { contactsOf, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
@@ -625,6 +625,8 @@ export async function sendLetter(db: D1Database, id: number, words: { address: s
 	const [subject, text] = [words.subject.replace(/\s+/g, " ").trim(), words.text.replace(/\r\n?/g, "\n").trim()];
 	if (!address) throw new Problem(`Use an email address, such as name@example.com, or up to ${MOST_PEOPLE} with commas between.`);
 	if (subject === "" || text === "") throw new Problem("The email needs a subject and some words.");
+	const blank = blankIn(subject) ?? blankIn(text);
+	if (blank) throw new Problem(`“${blank}” still stands where something of this order goes. Write it, or take it out.`);
 	if (subject.length > LONGEST_SUBJECT || text.length > LONGEST_TEXT)
 		throw new Problem(`Use ${LONGEST_SUBJECT} characters or fewer in the subject, and ${LONGEST_TEXT.toLocaleString("en-US")} in the email.`);
 	const { meta } = await db

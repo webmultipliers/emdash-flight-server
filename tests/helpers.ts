@@ -185,11 +185,11 @@ export function r2() {
 	return { bucket, files };
 }
 
-/** EmDash's media library. */
+/** EmDash's media library, and nobody who signs in. */
 export function storage() {
 	const sqlite = new DatabaseSync(":memory:");
 	sqlite.exec(
-		"CREATE TABLE media (id TEXT PRIMARY KEY, filename TEXT NOT NULL, mime_type TEXT NOT NULL, size INTEGER, width INTEGER, height INTEGER, alt TEXT, caption TEXT, storage_key TEXT NOT NULL, content_hash TEXT, created_at TEXT, author_id TEXT, status TEXT NOT NULL DEFAULT 'ready')",
+		"CREATE TABLE media (id TEXT PRIMARY KEY, filename TEXT NOT NULL, mime_type TEXT NOT NULL, size INTEGER, width INTEGER, height INTEGER, alt TEXT, caption TEXT, storage_key TEXT NOT NULL, content_hash TEXT, created_at TEXT, author_id TEXT, status TEXT NOT NULL DEFAULT 'ready'); CREATE TABLE users (id TEXT, name TEXT, email TEXT, role INTEGER, disabled INTEGER DEFAULT 0, created_at TEXT)",
 	);
 	return { sqlite, library: d1(sqlite), ...r2() };
 }

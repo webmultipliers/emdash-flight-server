@@ -18,6 +18,8 @@ import { ADMINISTRATOR } from "./flight/alerts.ts";
 import { booksFile } from "./flight/books.ts";
 import { backup, isEmpty, MOST_FILE, restore } from "./flight/backup.ts";
 import { frameAddress, hasCode, MOST_ZIP, SANDBOX, upload } from "./flight/html.ts";
+import { MOST_FILE as MOST_TEMPLATES, readTemplates, templateFile } from "./flight/templates.ts";
+import { TEMPLATES } from "./flight/screens/templates.ts";
 import { exampleFile, MOST_IMPORT, readImport } from "./flight/import.ts";
 import { keeps } from "./flight/library.ts";
 import { csv, readAsked, report } from "./flight/report.ts";
@@ -30,7 +32,7 @@ import { FRAGMENT, LOOK_DAYS, lookToken } from "./flight/preview.ts";
 import { onSites } from "./flight/sites.ts";
 import { VERSIONS_PAGE, versionsPage } from "./flight/versions.ts";
 import { load } from "./flight/load.ts";
-import { permit, type Person, whoIs } from "./flight/staff.ts";
+import { canSee, permit, type Person, whoIs } from "./flight/staff.ts";
 import { type Creative, Problem, save } from "./flight/store.ts";
 import { dayIn } from "./flight/time.ts";
 import { VERSION } from "./flight/updates.ts";
@@ -181,6 +183,47 @@ async function reading(request: Request, url: URL, user: { email: string }): Pro
 	} catch (error) {
 		if (error instanceof Problem) return say(422, error.message);
 		console.error("[flight] A file to import couldn't be read:", error);
+		return say(500, "Something went wrong, and nothing was kept. Try again.");
+	}
+}
+
+const templatesPage = (): string =>
+	filePage({
+		title: "Bring templates from a file",
+		before: "<p>Choose a file that was downloaded under Templates, on this server or another one.</p>",
+		after:
+			"<p>Nothing is used yet. You read each one first, and then keep it or delete it. Pictures don’t come along: they stay on the server they are on.</p>",
+		label: "The file",
+		accept: ".json,application/json",
+		button: "Read it",
+		busy: "Reading. Keep this page open.",
+		failed: "Something went wrong, and nothing was kept. Try again.",
+		most: MOST_TEMPLATES,
+		back: `${ADMIN}/plugins/flight/templates`,
+	});
+
+/** Give out templates as a file, to whoever works on every site, and take one from an administrator. */
+async function templating(request: Request, url: URL, user: { id: string; role: number; email: string }): Promise<Response> {
+	const db = (env as unknown as Bindings).FLIGHT_DB;
+	const person = await whoIs(db, user);
+	if (!person || !canSee(person, "templates")) return new Response(null, { status: 403 });
+	const id = url.searchParams.get("id");
+	try {
+		if (request.method === "GET" && id !== null) {
+			const { name, text } = await templateFile(db, Number(id));
+			return new Response(text, {
+				headers: { ...PRIVATE, "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="${name}"` },
+			});
+		}
+		if (person.job !== undefined) return new Response(null, { status: 403 });
+		if (request.method === "GET") return page(templatesPage());
+		const refused = refusal(request, url, MOST_TEMPLATES);
+		if (refused) return refused;
+		await readTemplates(db, new Uint8Array(await request.arrayBuffer()), { name: user.email, via: "screen" }, Math.floor(Date.now() / 1000));
+		return say(200, "Read. Opening what is in it.", `${ADMIN}/plugins/flight/templates`);
+	} catch (error) {
+		if (error instanceof Problem) return request.method === "POST" ? say(422, error.message) : new Response(error.message, { status: 404 });
+		console.error("[flight] A file with templates couldn't be handled:", error);
 		return say(500, "Something went wrong, and nothing was kept. Try again.");
 	}
 }
@@ -365,6 +408,7 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 			: new Response(null, { status: 403 });
 	if (path === IMPORT && ["GET", "POST"].includes(request.method) && emdash && user)
 		return user.role >= ADMINISTRATOR ? reading(request, url, user) : new Response(null, { status: 403 });
+	if (path === TEMPLATES && ["GET", "POST"].includes(request.method) && emdash && user) return templating(request, url, user);
 	if (path === HTML_PAGE && ["GET", "POST"].includes(request.method) && emdash && user) return htmlAd(request, url, user);
 	if (path === VERSIONS_PAGE && request.method === "GET" && emdash && user) return versions(url, user);
 	if (path === RESTORE && ["GET", "POST"].includes(request.method) && emdash && user)

@@ -11,6 +11,7 @@ import { type Listed, load, naming } from "./load.ts";
 import { ready } from "./schema.ts";
 import { beyond, isShared, listOf } from "./scope.ts";
 import type { View } from "./screens.ts";
+import { said } from "./screens/shared.ts";
 import { type Actor, Problem, type Values } from "./store.ts";
 
 /** Each job includes the ones before it. */
@@ -35,7 +36,7 @@ export interface Someone extends Person {
 const RANK: Job[] = ["read", "sell", "manage"];
 /** The least that each press or form takes. */
 const TAKES: Record<string, Job> = {
-	...{ go: "read", report: "read", test: "read", find: "read", "view-save": "read", "view-drop": "read" },
+	...{ go: "read", report: "read", test: "read", find: "read", activity: "read", "view-save": "read", "view-drop": "read" },
 	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", credit: "sell", "credit-use": "sell", split: "sell", prices: "sell" },
 	...{ invoice: "sell", "invoice-note": "sell", "invoice-new": "sell", "invoice-off": "sell" },
 	...{
@@ -82,7 +83,9 @@ const TAKES: Record<string, Job> = {
 	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell", move: "sell" },
 	...{ pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
 	advertise: "sell",
+	...{ note: "sell", "note-done": "read", "note-drop": "sell" },
 	...{ many: "sell", "many-do": "sell" },
+	...{ "template-keep": "sell", template: "sell", "template-drop": "sell" },
 };
 /** The least that a change to each kind of record takes. A site is an administrator's. */
 const CHANGES: Partial<Record<Listed, Job>> = {
@@ -91,12 +94,14 @@ const CHANGES: Partial<Record<Listed, Job>> = {
 };
 /** The screens everyone with a job opens. Any other is about the server itself, and takes an administrator. */
 const OPEN: View[] = [
-	...(["overview", "requests", "deals", "letters", "availability", "test", "reports"] as const),
+	...(["overview", "requests", "deals", "letters", "templates", "availability", "test", "reports", "activity"] as const),
 	...(["orders", "flights", "creatives", "sponsors", "mentions", "placements", "packages", "codes", "prospects", "sites"] as const),
 ];
 
 const enough = (job: Job, least: Job | undefined): boolean => least !== undefined && RANK.indexOf(job) >= RANK.indexOf(least);
-export const canSee = ({ job }: Person, view: View): boolean => job === undefined || OPEN.includes(view);
+/** Templates have no site, and hold what one asks and writes. So they are for whoever works on all of them. */
+const apart = (sites: number[] | undefined, what: unknown): boolean => sites !== undefined && String(what).startsWith("template");
+export const canSee = ({ job, sites }: Person, view: View): boolean => job === undefined || (OPEN.includes(view) && !apart(sites, view));
 
 /** A press or a form: what it does, and the record it is about, if there is one. */
 interface Asked {
@@ -194,6 +199,9 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "placements", id: id(about.id), uses: true };
 		case "move":
 			return { verb, table: "flights", id: id(about.id) };
+		// A note changes nothing in its record. Whose it is to close is asked in notes.ts.
+		case "note":
+			return { verb, table: table as Listed, id: id(which), uses: true };
 		// Which records those are, and whether each is theirs to change, is looked at where it is worked out (many.ts).
 		case "many":
 			return { verb, table: table as Listed, added: true };
@@ -207,9 +215,10 @@ function read(action: string, value?: unknown): Asked {
 }
 
 /** Whether a job takes this, whatever the record. */
-export function may({ job }: Person, action: string, value?: unknown): boolean {
+export function may({ job, sites }: Person, action: string, value?: unknown): boolean {
 	if (job === undefined) return true;
 	const { verb, table, uses } = read(action, value);
+	if (apart(sites, verb) || apart(sites, (value as { view?: unknown } | undefined)?.view)) return false;
 	if (!enough(job, TAKES[verb])) return false;
 	if (verb === "go") {
 		const { view, id } = (value ?? {}) as { view?: View; id?: unknown };
@@ -254,7 +263,7 @@ export async function permit(db: D1Database, person: Person, interaction: BlockI
 	const { action_id: action } = interaction;
 	const value = interaction.type === "block_action" ? interaction.value : undefined;
 	if (!may(person, action, value)) throw new Problem(NOT_YOURS);
-	if (!person.sites || ["go", "find", "report", "test", "view-save", "view-drop"].includes(action.split(":")[0])) return;
+	if (!person.sites || ["go", "find", "report", "test", "activity", "note-done", "note-drop", "view-save", "view-drop"].includes(action.split(":")[0])) return;
 
 	const asked = read(action, value);
 	const about: [Listed, number][] = asked.table && asked.id ? [[asked.table, asked.id]] : [];
@@ -293,17 +302,6 @@ export async function permit(db: D1Database, person: Person, interaction: BlockI
 			throw new Problem("Something in this form is gone, or belongs to a site you don’t work on.");
 }
 
-/** A form as words, for someone who can't change what it holds. */
-function said(form: Extract<Block, { type: "form" }>): Block {
-	const words = (field: (typeof form.fields)[number]): string => {
-		const { initial_value: value } = field as { initial_value?: unknown };
-		const names = new Map("options" in field ? (field.options as { value: string; label: string }[]).map((one) => [one.value, one.label]) : []);
-		if (typeof value === "boolean") return value ? "Yes" : "No";
-		return (Array.isArray(value) ? value : [value ?? ""]).map((one) => names.get(String(one)) ?? String(one)).join(", ");
-	};
-	return { type: "fields", fields: form.fields.map((field) => ({ label: field.label, value: words(field) })).filter((one) => one.value !== "") };
-}
-
 /**
  * A screen without what this person can't do. A record's own form becomes its
  * words. What is left out here is refused by permit() as well.
@@ -319,7 +317,7 @@ export function fitting(blocks: Block[], person: Person, closed: boolean): Block
 			switch (block.type) {
 				case "form": {
 					const { action_id: action } = block.submit;
-					const looks = ["report", "test"].includes(action.split(":")[0]);
+					const looks = ["report", "test", "activity"].includes(action.split(":")[0]);
 					if (looks || (may(person, action) && !closed)) return [block];
 					return /^save:\w+:\d+$/.test(action) ? [said(block)] : [];
 				}

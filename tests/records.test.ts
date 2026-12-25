@@ -383,10 +383,12 @@ test("every list, form and record can be drawn", async () => {
 			view === "overview" ||
 			view === "deals" ||
 			view === "letters" ||
+			view === "templates" ||
 			view === "availability" ||
 			view === "backup" ||
 			view === "requests" ||
 			view === "reports" ||
+			view === "activity" ||
 			view === "test" ||
 			view === "claude" ||
 			view === "connections" ||
@@ -400,7 +402,7 @@ test("every list, form and record can be drawn", async () => {
 			assert.equal(
 				blocks.some((block) => block.type === "form" || (block.block_id?.startsWith("tabs-") && JSON.stringify(block).includes(`"save:${view}:${id}"`))),
 				// The Overview has the guide's own form until an ad was served.
-				view === "overview" || view === "reports" || view === "test" || ((!only || view === "accounts") && id !== undefined),
+				view === "overview" || view === "reports" || view === "activity" || view === "test" || ((!only || view === "accounts") && id !== undefined),
 				`${view} ${id}`,
 			);
 		}

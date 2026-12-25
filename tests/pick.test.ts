@@ -60,7 +60,8 @@ test("a link that is old, replaced, changed or for elsewhere does nothing", asyn
 });
 
 test("the admin makes the link for the placement's own site, shows the spot, and uses it", async () => {
-	const { db, placement } = await setUp();
+	const { db, sqlite, placement } = await setUp();
+	sqlite.exec("CREATE TABLE users (id TEXT, name TEXT, email TEXT, role INTEGER, disabled INTEGER DEFAULT 0, created_at TEXT)");
 	Object.assign(env, { FLIGHT_DB: db, DB: db });
 	const route = createPlugin().routes?.admin as unknown as {
 		handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string; message: string } }>;

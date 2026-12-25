@@ -14,8 +14,8 @@ async function office() {
 	const records = await setUp();
 	const { db, sqlite } = records;
 	const people = new DatabaseSync(":memory:");
-	people.exec(`CREATE TABLE users (email TEXT, role INTEGER, disabled INTEGER, created_at TEXT);
-		INSERT INTO users VALUES ('ada@example.com', 50, 0, '1'), ('ben@example.com', 50, 0, '2'), ('gone@example.com', 50, 1, '0'), ('editor@example.com', 40, 0, '0')`);
+	people.exec(`CREATE TABLE users (id TEXT, email TEXT, role INTEGER, disabled INTEGER, created_at TEXT);
+		INSERT INTO users VALUES ('ada', 'ada@example.com', 50, 0, '1'), ('ben', 'ben@example.com', 50, 0, '2'), ('gone', 'gone@example.com', 50, 1, '0'), ('editor', 'editor@example.com', 40, 0, '0')`);
 	const sent: Parameters<Mailer["send"]>[0][] = [];
 	let [on, broken] = [true, false];
 	const mailer: Mailer = {

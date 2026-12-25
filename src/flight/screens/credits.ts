@@ -2,7 +2,8 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
-import { balances, type Credit, fitsOn, sayBalance, shortfall, usable } from "../credits.ts";
+import { balances, type Credit, fitsOn, sayBalance, shortfall, unknownPart, usable } from "../credits.ts";
+import { pricedLines } from "../prices.ts";
 import type { Audited } from "../audit.ts";
 import { fromUnits, priceIn } from "../orders.ts";
 import type { Order, Records, Sponsor } from "../store.ts";
@@ -112,7 +113,9 @@ export function crediting(sponsor: Sponsor, lines: Credit[], all: Records, given
 /** On an order's screen: credit for what it fell short by. */
 export function makingUp(order: Order, lines: Credit[], audited: Audited[], all: Records, given: Record<string, string>, day: string): Block[] {
 	if (order.kind === "house" || order.status === "draft" || order.starts > day || order.archived) return [];
-	const asked = shortfall(order, audited, lines);
+	const asked = shortfall(order, audited, lines, all);
+	const priced = pricedLines(order, all)?.some((one) => one.flight === 0) ?? false;
+	const short = audited.some((one) => one.verdict === "less");
 	const had = lines.filter((one) => one.kind === "given" && one.order_id === order.id);
 	const again = typed(given, `credit:orders:${order.id}`, "amount") !== null;
 	const said = asked === null ? "" : priceIn(asked, order.currency);
@@ -135,7 +138,13 @@ export function makingUp(order: Order, lines: Credit[], audited: Audited[], all:
 				),
 				{
 					type: "context",
-					text: `${asked === null ? `In ${order.currency}.` : `${said} is the part of its price for the views it didn’t get, on the days that are over. Nothing is given until you press the button.`} ${NEVER_MONEY}`,
+					text: `${
+						asked !== null
+							? `${said} is the part of ${priced ? "the ad’s price" : "its price"} for the views it didn’t get, on the days that are over.${priced ? " What a newsletter, a post or an episode costs doesn’t change." : ""} Nothing is given until you press the button.`
+							: short && unknownPart(order, all)
+								? `In ${order.currency}. It fell short, but its price is also for a newsletter, a post or an episode. Under “What each line costs”, say how much of it is for the ad, and an amount is suggested here.`
+								: `In ${order.currency}.`
+					} ${NEVER_MONEY}`,
 				},
 			],
 		} as Block,

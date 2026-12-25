@@ -30,7 +30,7 @@ function byMonth({ months, open: still, corrections }: Earned, all: Records): Bl
 	return [
 		{
 			type: "context",
-			text: `The ${MONTHS} months up to the last day above. Each price is spread evenly over its order’s days, whatever day it was paid. Only you see this.`,
+			text: `The ${MONTHS} months up to the last day above. Each price is spread evenly over its order’s days, whatever day it was paid. What each line costs is spread over that line’s own. Only you see this.`,
 		},
 		table(
 			[
@@ -230,7 +230,7 @@ export function reports(
 								{ key: "paid", label: "Paid so far" },
 								{ key: "received", label: "What you got is worth" },
 							],
-							worth(all.orders, shown).map((one) => ({ ...one })),
+							worth(all, shown).map((one) => ({ ...one })),
 							"No orders on these days.",
 						),
 						...(traded.length > 0

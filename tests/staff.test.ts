@@ -170,6 +170,7 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["credit", () => sam.submit(`credit:sponsors:${theirs.sponsors}`, { amount: "5", currency: "USD", why: "x" })],
 		["credit for an order", () => sam.submit(`credit:orders:${theirs.orders}`, { amount: "5", why: "x" })],
 		["credit-use", () => sam.submit(`credit-use:orders:${theirs.orders}`, { amount: "5" })],
+		["prices", () => sam.submit(`prices:orders:${theirs.orders}`, { [`flight-${theirs.flights}`]: "5" })],
 		["invoice", () => sam.submit(`invoice:orders:${theirs.orders}`, { due: "2027-02-01" })],
 		["invoice-note", () => sam.submit(`invoice-note:orders:${theirs.orders}:1`, { amount: "5", note: "x" })],
 		["invoice-new", () => sam.press("invoice-new", { id: theirs.orders, invoice: 1 })],

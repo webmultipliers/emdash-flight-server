@@ -36,7 +36,7 @@ const RANK: Job[] = ["read", "sell", "manage"];
 /** The least that each press or form takes. */
 const TAKES: Record<string, Job> = {
 	...{ go: "read", report: "read", test: "read" },
-	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", credit: "sell", "credit-use": "sell", split: "sell" },
+	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", credit: "sell", "credit-use": "sell", split: "sell", prices: "sell" },
 	...{ invoice: "sell", "invoice-note": "sell", "invoice-new": "sell", "invoice-off": "sell" },
 	...{ "credit-back": "sell", "credit-end": "sell", pause: "sell", resume: "sell", "link-new": "sell", "link-off": "sell" },
 	...{
@@ -117,6 +117,7 @@ function read(action: string, value?: unknown): Asked {
 		case "credit-use":
 		case "amend":
 		case "split":
+		case "prices":
 		case "invoice":
 		case "invoice-note":
 		case "renew":

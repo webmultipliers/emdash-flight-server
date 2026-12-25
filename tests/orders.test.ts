@@ -145,7 +145,7 @@ test("the parts of an order add up to its price", async () => {
 	assert.equal(partOf(quarter, { starts: "2027-05-01", ends: "2027-05-31" }), 0);
 	assert.equal(partOf({ ...quarter, ends: "" }, { starts: "2027-01-01", ends: "2027-01-31" }), null);
 	const { db } = await setUp();
-	const [paid] = money((await everything(db)).orders, { sponsor: 0, from: "2027-01-01", to: "2027-01-10" });
+	const [paid] = money(await everything(db), { sponsor: 0, from: "2027-01-01", to: "2027-01-10" });
 	assert.deepEqual([paid.amount, paid.part], ["1250.50 USD", "403.39 USD"]);
 });
 

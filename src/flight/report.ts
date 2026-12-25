@@ -8,6 +8,7 @@
 import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, saying } from "./creative.ts";
 import { bringing, BRINGS, fromUnits, owing, partOf, shared } from "./orders.ts";
+import { earnedBy, type Lines, pricedLines, sumOf } from "./prices.ts";
 import { listOf } from "./scope.ts";
 import { ready } from "./schema.ts";
 import type { Order } from "./store.ts";
@@ -278,7 +279,12 @@ export interface Worth {
  * a 0. One without a last day has no part. A draft or a cancelled order isn't
  * worth anything yet.
  */
-export function money(orders: Order[], { sponsor, from, to }: Asked): Worth[] {
+export function money(all: Lines & { orders: Order[] }, { sponsor, from, to }: Asked): Worth[] {
+	const { orders } = all;
+	const within = (one: Order) => {
+		const pieces = one.ends === "" ? null : pricedLines(one, all);
+		return pieces ? earnedBy(pieces, { starts: from, ends: to }) : partOf(one, { starts: from, ends: to });
+	};
 	const groups = new Map<string, Order[]>();
 	const kinds = Object.keys(BRINGS) as (keyof typeof BRINGS)[];
 	for (const one of orders) {
@@ -307,7 +313,7 @@ export function money(orders: Order[], { sponsor, from, to }: Asked): Worth[] {
 				what: BRINGS[kind],
 				orders: some.length,
 				amount: none ? unsaid : add((one) => one.amount),
-				part: none ? unsaid : add((one) => partOf(one, { starts: from, ends: to })),
+				part: none ? unsaid : add(within),
 				paid: kind === "cash" && !none ? add((one) => owing(one, to).paid) : "",
 				received:
 					kind !== "trade"
@@ -344,10 +350,11 @@ export interface Rates {
 /**
  * The effective rates of a paid or bartered order: for a thousand times served,
  * for a thousand seen, and for a click. Its price is spread evenly over its days,
- * so one that is still running isn't judged by days to come. Null without a
- * price or a last day, or before it starts.
+ * so one that is still running isn't judged by days to come. Where its lines
+ * have prices, only its flights' count, because only they are counted here.
+ * Null without a price or a last day, or before it starts.
  */
-export function rates(order: Order, counts: { served: number; seen: number; clicks: number }, today: string): Rates | null {
+export function rates(order: Order, counts: { served: number; seen: number; clicks: number }, today: string, all: Lines): Rates | null {
 	if (
 		order.amount === null ||
 		order.kind === "house" ||
@@ -356,9 +363,12 @@ export function rates(order: Order, counts: { served: number; seen: number; clic
 		order.starts > today
 	)
 		return null;
+	const last = order.ends < today ? order.ends : today;
 	const days = (to: string) => Math.round((Date.parse(to) - Date.parse(order.starts)) / 86400000) + 1;
-	const day = order.amount / days(order.ends);
-	const earned = day * days(order.ends < today ? order.ends : today);
+	const flights = pricedLines(order, all)?.filter((one) => one.flight !== 0);
+	if (flights?.length === 0) return null;
+	const day = (flights ? sumOf(flights) : order.amount) / days(order.ends);
+	const earned = flights ? earnedBy(flights, { starts: order.starts, ends: last }) : day * days(last);
 	const each = (count: number, by = 1) => (count > 0 ? Math.round((earned / count) * by) : null);
 	return { earned: Math.round(earned), day: Math.round(day), served: each(counts.served, 1000), seen: each(counts.seen, 1000), click: each(counts.clicks) };
 }

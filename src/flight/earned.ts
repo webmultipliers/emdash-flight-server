@@ -1,6 +1,8 @@
 /**
  * What orders earned in each month. A price is spread evenly over its order's
- * days, whatever day it was paid.
+ * days, whatever day it was paid. Where its lines have prices that add up
+ * (prices.ts), a flight's is spread over its own days, and a mention's is
+ * earned on its day.
  *
  * A month is closed once it is over everywhere, and what it says then is
  * written down, order by order, and never changes. When an order from a closed
@@ -9,6 +11,7 @@
  */
 
 import { partOf } from "./orders.ts";
+import { addsUp, earnedBy, flightDays, mentionDay, type Piece } from "./prices.ts";
 import { ready } from "./schema.ts";
 import { FOR_SITE, within } from "./scope.ts";
 import { type Due, duesOf } from "./shares.ts";
@@ -27,6 +30,15 @@ export interface Line {
 	currency: string;
 	/** For a correction: what was changed. */
 	why: string;
+	/** What each priced flight earned in all of the month it is about, for whom that is due (shares.ts). */
+	flights?: Worth[];
+	/** Whether what others are due of a month is worked out again, and not moved by the same part. */
+	again?: boolean;
+}
+
+/** What a flight earned, and the days it did. */
+export interface Worth extends Pick<Piece, "placement" | "starts" | "ends"> {
+	amount: number;
 }
 
 /** An order, with what only this file asks about it. */
@@ -37,6 +49,10 @@ interface Known extends Pick<Order, "id" | "kind" | "status" | "starts" | "ends"
 	since: string;
 	/** What was changed on it since the last month was closed. */
 	why: string;
+	/** Its lines, where they have prices that add up to its own. */
+	pieces: Piece[] | null;
+	/** Whether any line has a price, whatever they add up to. */
+	priced: boolean;
 }
 
 const monthOf = (day: string): string => day.slice(0, 7);
@@ -54,48 +70,105 @@ export const openMonth = (now: number): string => monthOf(dayIn(now - 12 * 3600,
  * that was cancelled earned the days before that.
  */
 export function earnedIn(order: Known, month: string): number {
-	if (order.kind !== "paid" || order.status === "draft" || month < order.since) return 0;
-	if (order.status === "cancelled" && order.cancelled === "") return 0;
-	const last = lastDay(month);
-	const ends = order.status === "cancelled" && order.cancelled <= last ? addDays(order.cancelled, -1) : last;
-	return ends < `${month}-01` ? 0 : (partOf(order, { starts: `${month}-01`, ends }) ?? 0);
+	const days = daysIn(order, month);
+	return !days ? 0 : order.pieces ? earnedBy(order.pieces, days) : (partOf(order, days) ?? 0);
 }
 
-/** What an order adds to a month: its own part, and what changed about months that were closed. Pure. */
+/** The days of a month that count for an order, or null when it earned nothing then. */
+function daysIn(order: Known, month: string): { starts: string; ends: string } | null {
+	if (order.kind !== "paid" || order.status === "draft" || month < order.since) return null;
+	if (order.status === "cancelled" && order.cancelled === "") return null;
+	const [starts, last] = [`${month}-01`, lastDay(month)];
+	const ends = order.status === "cancelled" && order.cancelled <= last ? addDays(order.cancelled, -1) : last;
+	return ends < starts ? null : { starts, ends };
+}
+
+/** What each priced flight of an order earned in a month. */
+function worthIn(order: Known, month: string): Worth[] {
+	const days = daysIn(order, month);
+	return (order.pieces ?? []).flatMap((one) => {
+		const amount = days && one.flight !== 0 ? earnedBy([one], days) : 0;
+		if (!days || amount === 0) return [];
+		const [starts, ends] = [one.starts > days.starts ? one.starts : days.starts, one.ends < days.ends ? one.ends : days.ends];
+		return [{ placement: one.placement, amount, starts, ends }];
+	});
+}
+
+/** The first and the last month an order can earn something in. */
+function spanOf(order: Known): [string, string] {
+	const days = [order.starts, order.ends, ...(order.pieces ?? []).flatMap((one) => [one.starts, one.ends])].sort();
+	return [monthOf(days[0]), monthOf(days[days.length - 1])];
+}
+
+/**
+ * What an order adds to a month: its own part, and what changed about months
+ * that were closed. A priced order that changed has a line for each of them,
+ * also one of 0, because what it earned can have moved between its lines. Pure.
+ */
 export function linesOf(id: number, order: Known | undefined, booked: Line[], month: string): Line[] {
 	const key = (of: string, currency: string) => `${of} ${currency}`;
 	const sums = new Map<string, number>();
 	const add = (of: string, currency: string, amount: number) => sums.set(key(of, currency), (sums.get(key(of, currency)) ?? 0) + amount);
 	for (const one of booked) add(one.of, one.currency, -one.amount);
 	// Without a price or a last day there is nothing to spread.
-	if (order && order.amount !== null && order.ends !== "")
-		for (const of of monthsFrom(monthOf(order.starts), monthOf(order.ends) < month ? monthOf(order.ends) : month)) add(of, order.currency, earnedIn(order, of));
+	if (order && order.amount !== null && order.ends !== "") {
+		const [first, last] = spanOf(order);
+		for (const of of monthsFrom(first, last < month ? last : month)) add(of, order.currency, earnedIn(order, of));
+	}
+	const lines = order && (order.priced || order.why.includes(PRICED));
 	return [...sums]
-		.filter(([, amount]) => amount !== 0)
-		.map(([its, amount]) => {
+		.map(([its, amount]): Line => {
 			const [of, currency] = its.split(" ");
-			return { order_id: id, month, of, amount, currency, why: of === month ? "" : (order?.why ?? "") || (order ? "Changed" : "Deleted") };
+			const line = { order_id: id, month, of, amount, currency, why: of === month ? "" : (order?.why ?? "") || (order ? "Changed" : "Deleted") };
+			if (!lines || currency !== order.currency) return line;
+			return { ...line, ...(order.pieces && { flights: worthIn(order, of) }), ...(of !== month && order.why !== "" && { again: true }) };
 		})
+		.filter((one) => one.amount !== 0 || one.again)
 		.sort((a, b) => a.of.localeCompare(b.of));
 }
 
+/** How a change of what lines cost begins in an order's log (store.ts, billing.ts). */
+export const PRICED = "Line prices";
 const CHANGE = "record = 'order' AND record_id = o.id";
 /** In SQL: a change that can move what an order earned, by the words of the log. */
-const MOVES = ["%amount from %", "%day from %", "%status from %", "%kind from %", "%currency from %", "Authorized%", "Added%", "Made as%"]
+const MOVES = ["%amount from %", "%day from %", "%status from %", "%kind from %", "%currency from %", "Authorized%", "Added%", "Made as%", `${PRICED}%`]
 	.map((one) => `what LIKE '${one}'`)
 	.join(" OR ");
 /** In SQL: orders as they are read here. ?1 is the newest change there was when the last month was closed. */
 const KNOWN = `SELECT o.id, o.kind, o.status, o.starts, o.ends, o.amount, o.currency, ${FOR_SITE("time_zone")} AS zone,
 	(SELECT at FROM changes WHERE o.status = 'cancelled' AND ${CHANGE} AND what LIKE '%status from “%” to “cancelled”%' ORDER BY id DESC LIMIT 1) AS stopped,
 	COALESCE((SELECT substr(GROUP_CONCAT(what, '. '), 1, 500) FROM (SELECT what FROM changes WHERE ${CHANGE} AND id > ?1 AND (${MOVES}) ORDER BY id)), '') AS why,
-	COALESCE((SELECT MAX(i.done) FROM imports i, json_each(NULLIF(i.made, ''), '$.orders') m WHERE i.done > 0 AND m.value = o.id), 0) AS brought
+	COALESCE((SELECT MAX(i.done) FROM imports i, json_each(NULLIF(i.made, ''), '$.orders') m WHERE i.done > 0 AND m.value = o.id), 0) AS brought,
+	(SELECT json_group_array(json_array(price, id, placement_id, starts, ends)) FROM flights WHERE order_id = o.id AND price IS NOT NULL) AS flights,
+	(SELECT json_group_array(json_array(m.price, CASE m.kind WHEN 'issue' THEN COALESCE((SELECT day FROM issues WHERE id = m.issue_id), '') ELSE m.day END)) FROM mentions m WHERE m.order_id = o.id AND m.price IS NOT NULL) AS mentions
 	FROM orders o`;
-type Read = Omit<Known, "cancelled" | "since"> & { zone: string | null; stopped: number | null; brought: number };
-const known = ({ zone, stopped, brought, ...one }: Read): Known => ({
-	...one,
-	cancelled: stopped ? dayIn(stopped, zone ?? "UTC") : "",
-	since: brought > 0 ? monthOf(dayIn(brought, "UTC")) : "",
-});
+type Read = Omit<Known, "cancelled" | "since" | "pieces" | "priced"> & {
+	zone: string | null;
+	stopped: number | null;
+	brought: number;
+	flights: string;
+	mentions: string;
+};
+function known({ zone, stopped, brought, flights, mentions, ...one }: Read): Known {
+	const pieces: Piece[] = [
+		...(JSON.parse(flights) as [number, number, number, string, string][]).map(([amount, flight, placement, starts, ends]) => ({
+			...{ amount, flight, placement },
+			...flightDays({ starts, ends }, one),
+		})),
+		...(JSON.parse(mentions) as [number, string][]).map(([amount, day]) => ({ amount, flight: 0, placement: 0, ...mentionDay(day, one) })),
+	];
+	return {
+		...one,
+		cancelled: stopped ? dayIn(stopped, zone ?? "UTC") : "",
+		since: brought > 0 ? monthOf(dayIn(brought, "UTC")) : "",
+		pieces: one.ends !== "" && addsUp(one, pieces) ? pieces : null,
+		priced: pieces.length > 0,
+	};
+}
+
+/** In SQL: orders with a priced mention on some days, which can be before or after their own. */
+const PRICED_IN = (from: string, to: string) =>
+	`SELECT m.order_id FROM mentions m LEFT JOIN issues i ON i.id = m.issue_id AND m.kind = 'issue' WHERE m.price IS NOT NULL AND CASE m.kind WHEN 'issue' THEN i.day ELSE m.day END BETWEEN ${from} AND ${to}`;
 
 interface Closed {
 	month: string;
@@ -107,7 +180,7 @@ const lastClosed = (db: D1Database) => db.prepare("SELECT month, change_id AS ch
 /** What a month that follows the last closed one holds: orders with a day in it, and those that changed since. */
 async function linesIn(db: D1Database, month: string, closed: Closed, sites?: number[]): Promise<Line[]> {
 	const mine = (id: string) => (sites ? `AND ${id} IN (${within("orders", sites)})` : "");
-	const some = `SELECT id FROM orders WHERE kind = 'paid' AND status <> 'draft' AND starts <= ?2 AND (ends = '' OR ends >= ?3) UNION SELECT record_id FROM changes WHERE +record = 'order' AND id > ?1`;
+	const some = `SELECT id FROM orders WHERE kind = 'paid' AND status <> 'draft' AND starts <= ?2 AND (ends = '' OR ends >= ?3) UNION SELECT record_id FROM changes WHERE +record = 'order' AND id > ?1 UNION ${PRICED_IN("?3", "?2")}`;
 	const about = [closed.change, lastDay(month), `${month}-01`];
 	const [orders, booked] = await db.batch([
 		db.prepare(`${KNOWN} WHERE o.id IN (${some}) ${mine("o.id")}`).bind(...about),
@@ -132,9 +205,10 @@ export async function closeMonths(db: D1Database, now: number): Promise<void> {
 	const open = openMonth(now);
 	const over = monthOf(addDays(`${open}-01`, -1));
 	const newest = async () => (await db.prepare("SELECT COALESCE(MAX(id), 0) AS id FROM changes").first<{ id: number }>())?.id ?? 0;
-	const keep = async (lines: Line[], month: string, change: number) => {
+	const keep = async (all: Line[], month: string, change: number) => {
 		const steps = [];
-		const dues = await duesOf(db, lines);
+		const dues = await duesOf(db, all);
+		const lines = all.filter((one) => one.amount !== 0);
 		for (let at = 0; at < dues.length; at += LINES)
 			steps.push(
 				db
@@ -164,7 +238,9 @@ export async function closeMonths(db: D1Database, now: number): Promise<void> {
 	const change = await newest();
 	if (!closed) {
 		const { results } = await db
-			.prepare(`${KNOWN} WHERE o.kind = 'paid' AND o.status <> 'draft' AND o.amount IS NOT NULL AND o.ends <> '' AND o.starts < ?2`)
+			.prepare(
+				`${KNOWN} WHERE o.kind = 'paid' AND o.status <> 'draft' AND o.amount IS NOT NULL AND o.ends <> '' AND (o.starts < ?2 OR o.id IN (${PRICED_IN("''", "?2")}))`,
+			)
 			.bind(change, `${open}-01`)
 			.all<Read>();
 		// Nothing was closed before, so each month is told as its own.
@@ -206,7 +282,10 @@ export interface Earned {
 export const MONTHS = 12;
 
 /** Every line of some months, order by order. One still open is worked out as it is now. */
-export async function earnedLines(db: D1Database, first: string, last: string, now: number, sites?: number[], limit = 100_000): Promise<Line[]> {
+export const earnedLines = async (...asked: Parameters<typeof everyLine>): Promise<Line[]> => (await everyLine(...asked)).filter((one) => one.amount !== 0);
+
+/** The same, with the lines of 0 that only what others are due is worked out from. */
+async function everyLine(db: D1Database, first: string, last: string, now: number, sites?: number[], limit = 100_000): Promise<Line[]> {
 	await closeMonths(db, now);
 	const open = openMonth(now);
 	const closed = (await lastClosed(db)) as Closed;
@@ -236,7 +315,7 @@ export async function earned(db: D1Database, { sponsor, to }: { sponsor: number;
 	const last = monthOf(to) < open ? monthOf(to) : open;
 	const [year, month] = last.split("-").map(Number);
 	const first = new Date(Date.UTC(year, month - MONTHS, 1)).toISOString().slice(0, 7);
-	const lines = await earnedLines(db, first, last, now, sites);
+	const lines = await everyLine(db, first, last, now, sites);
 	const which = `${sponsor ? "AND o.sponsor_id = ?3" : "AND ?3 = 0"} ${sites ? `AND o.id IN (${within("orders", sites)})` : ""}`;
 	const days = [`${first}-01`, lastDay(last), sponsor];
 	const ids = [...new Set(lines.map((one) => one.order_id))];
@@ -264,7 +343,7 @@ export async function earned(db: D1Database, { sponsor, to }: { sponsor: number;
 		return found;
 	};
 	const its = lines.filter((one) => sponsor === 0 || whose.get(one.order_id)?.sponsor_id === sponsor);
-	for (const one of its) at(one.month, one.currency)[one.of === one.month ? "own" : "changed"] += one.amount;
+	for (const one of its) if (one.amount !== 0) at(one.month, one.currency)[one.of === one.month ? "own" : "changed"] += one.amount;
 	for (const one of money.results as Month[]) Object.assign(at(one.month, one.currency), { came: one.came, back: one.back });
 	for (const one of credit.results as Month[]) at(one.month, one.currency).credit = one.credit;
 	return {
@@ -272,7 +351,7 @@ export async function earned(db: D1Database, { sponsor, to }: { sponsor: number;
 		months: [...months.values()].sort((a, b) => b.month.localeCompare(a.month) || a.currency.localeCompare(b.currency)),
 		open,
 		corrections: its
-			.filter((one) => one.of !== one.month)
+			.filter((one) => one.of !== one.month && one.amount !== 0)
 			.map((one) => ({ ...one, sponsor: whose.get(one.order_id)?.name ?? "" }))
 			.reverse(),
 	};

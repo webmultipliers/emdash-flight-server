@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.60.0
+
+- **A price for each line of an order.** When a deal is for more than one thing, such as a sponsored post for $400 and ad space for $100, open **What each line costs** on the order and say so. The prices count once they add up to the order's price, and the screen says what is missing until then. An order with one price works as it did.
+- **Credit is for the ad alone.** If that ad got half the views it was sold, the order's screen now suggests $50, half of what the ad costs, and not a part of the post. When an order holds a post, a newsletter or an episode and nobody said what each line costs, no amount is suggested, because nobody can know it.
+- **Each line is earned when it happens.** A flight's price is spread over its own days, and a post, an episode or a newsletter is earned on its day. Months that are closed stay as they are: prices you set for an order that has already begun become corrections in the month that is open.
+- **Shares go by the line.** Somebody with 20% of a placement gets 20% of what the ad in it costs. Shares of a package stay a part of the whole price. Effective rates count the ad's price alone.
+- **Changes keep the prices adding up.** When a sponsor takes more of the views or a break, or you renew an order, its lines follow. An order with a post in it can now be changed by its sponsor too, once its ad has a price.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can read and set these prices.
+- **Going back:** From this version on, the buttons don't go back to an older one. It would close a month without looking at these prices, and a closed month never changes.
+
 ## 0.59.0
 
 - **An email when traffic jumps.** When pages ask for a placement’s ads far more often than in the last seven days, administrators get one email with both numbers. It can be a popular article, or a program that calls itself a browser, so nothing is paused or left out of the counts by itself. A placement that is new or has little traffic never sets it off. It needs [emails turned on](docs/emails.md#when-traffic-jumps).

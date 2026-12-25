@@ -182,13 +182,16 @@ test("a tool says which days are taken, and a flight's record says what it is ov
 	assert.deepEqual((await call("availability", { placement_id: placement, voice: 100 })).taken[0].sponsors, ["Northwind", "Fabrikam"]);
 });
 
+/** An order without any lines. */
+const NONE = { flights: [], mentions: [], issues: [] };
+
 test("an order's flat price is read as effective rates, over the days it has run", () => {
 	const order = { amount: 31000, currency: "USD", kind: "paid", status: "authorized", starts: "2027-01-01", ends: "2027-01-31" } as Order;
 	const counts = { served: 4000, seen: 2000, clicks: 10 };
-	assert.deepEqual(rates(order, counts, "2027-01-10"), { earned: 10000, day: 1000, served: 2500, seen: 5000, click: 1000 });
-	assert.deepEqual(rates(order, { served: 0, seen: 0, clicks: 0 }, "2027-03-01"), { earned: 31000, day: 1000, served: null, seen: null, click: null });
+	assert.deepEqual(rates(order, counts, "2027-01-10", NONE), { earned: 10000, day: 1000, served: 2500, seen: 5000, click: 1000 });
+	assert.deepEqual(rates(order, { served: 0, seen: 0, clicks: 0 }, "2027-03-01", NONE), { earned: 31000, day: 1000, served: null, seen: null, click: null });
 	for (const none of [{ amount: null }, { ends: "" }, { kind: "house" }, { status: "draft" }, { starts: "2027-01-11" }])
-		assert.equal(rates({ ...order, ...none }, counts, "2027-01-10"), null, JSON.stringify(none));
+		assert.equal(rates({ ...order, ...none }, counts, "2027-01-10", NONE), null, JSON.stringify(none));
 });
 
 test("a hold ends by itself, and frees its days for everyone", async () => {

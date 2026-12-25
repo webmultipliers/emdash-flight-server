@@ -78,11 +78,23 @@ Each goes once, for each part of an order [paid in parts](#paid-in-parts), and t
 
 A late payment never stops an ad. To stop one, pause its order.
 
+## What each line costs
+
+One order can be for things that aren't worth the same, such as a sponsored post for $400 and ad space for $100. Say so, and credit, months and shares go by it.
+
+1. Open the order. Under **What each line costs**, write a price for each flight and for each newsletter, post or episode. Leave one empty if it comes with the others.
+2. Press **Save the prices**. They count once they add up to the order's price. Until then the screen says how much is missing or too much, and the order has one price as before.
+
+- These are what the lines cost, not when the order is paid. For that, see [paid in parts](#paid-in-parts).
+- When a sponsor [changes a running order](selling.md#changes-while-an-ad-runs), what they add goes to the flights. A break divides a flight's price by the days before and after it. A renewal copies the prices.
+- If you change the order's price yourself, change its lines too.
+- You can change them at any time. For a month that is closed, the difference is a correction in the month that is open.
+
 ## Credit for a sponsor
 
 When a booking got fewer views than it was sold, you can owe the sponsor a part of its price instead of money or a free renewal.
 
-1. On the order, under **Did it get what it was sold?**, open **Give credit**. Where the order fell short, it suggests an amount: the part of the price for the views it didn't get, on the days that are over. Change it as you like. You can also give credit on the sponsor's own screen, for no order.
+1. On the order, under **Did it get what it was sold?**, open **Give credit**. Where the order fell short, it suggests an amount: the part of the price for the views it didn't get, on the days that are over. Change it as you like. Where the order has [a price for each line](#what-each-line-costs), only the ad's own price counts. An order that is also for a post, a newsletter or an episode gets no suggestion without them. You can also give credit on the sponsor's own screen, for no order.
 2. Say why, and the last day to use it if there is one. The sponsor reads both on the page of each of their bookings.
 3. On a renewal or any other paid order of theirs, open **Payments** and use it. The order then owes that much less, and one that [goes live once it is paid](#goes-live-once-it-is-paid) does so when credit and money cover all of it.
 
@@ -96,7 +108,7 @@ Credit is also given by itself, when a sponsor [gives up a part of the views](se
 
 Under **Reports**, **Earned by month** shows twelve months, up to the last day you chose.
 
-- **Earned** spreads the price of each paid order evenly over its days, whatever day it was paid. The parts of an order add up to its price.
+- **Earned** spreads the price of each paid order evenly over its days, whatever day it was paid. With [a price for each line](#what-each-line-costs), each flight's is spread over its own days, and a post, an episode or a newsletter is earned on its day. The parts of an order add up to its price.
 - **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. Credit is no money.
 - A month closes when it is over in every time zone, and what was earned in it never changes after that. When one of its orders changes later, the difference goes into the month that is open then, as a correction that says which order and what changed.
 - An order that was cancelled earned the days before that. If you agreed on less, change its price, and the rest comes back as a correction.

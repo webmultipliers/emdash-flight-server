@@ -4,7 +4,8 @@ import { CREDITED, fromUnits, MOST_PARTS, splitPrice, toUnits, writeParts } from
 import { openIssues, takers } from "./newsletters.ts";
 import { NEW_KEY } from "./schema.ts";
 import { load } from "./load.ts";
-import { type Actor, type Issue, type Mention, type Order, ORDER, Problem, type Records, save, siteOf } from "./store.ts";
+import { divide, pricedLines, sumOf } from "./prices.ts";
+import { type Actor, type Issue, type Mention, type Order, ORDER, Outdated, Problem, type Records, save, siteOf } from "./store.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
 
 /** The first day a renewal would have: right after the order it follows, or today when that is over. */
@@ -61,6 +62,15 @@ export async function renew(
 			.at(-1) ?? "";
 	const alone = !all.flights.some((one) => one.order_id === id) && all.mentions.every((one) => one.order_id !== id || one.kind === "issue");
 	const later = `${Math.round((Date.parse(starts) - Date.parse(order.starts)) / 86400000)} days`;
+	// The price of a flight that was turned off goes to those that are copied, so that the lines still add up.
+	const own = all.flights.filter((one) => one.order_id === id).sort((a, b) => a.id - b.id);
+	const copied = own.filter((one) => one.enabled);
+	const gone = pricedLines(order, all) ? sumOf(own.filter((one) => !one.enabled).map((one) => ({ amount: one.price ?? 0 }))) : 0;
+	const added = divide(
+		gone,
+		copied.map((one) => one.price ?? 0),
+	);
+	const prices = JSON.stringify(free ? [] : copied.map((one, at) => [one.id, gone > 0 ? (one.price ?? 0) + added[at] : one.price]));
 	const moved = (column: string) => `CASE ${column} WHEN '' THEN '' ELSE date(${column}, ?2) END`;
 	try {
 		await db.batch([
@@ -72,19 +82,22 @@ export async function renew(
 				.bind(id, later, until, last, Number(alone)),
 			db
 				.prepare(
-					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours)
-					SELECT ${ORDER}, creative_id, turns, more, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, pages, except_pages, devices, countries, weekdays, hours
+					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours, price)
+					SELECT ${ORDER}, creative_id, turns, more, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, pages, except_pages, devices, countries, weekdays, hours,
+					(SELECT value->>1 FROM json_each(?3) WHERE value->>0 = flights.id)
 					FROM flights WHERE order_id = ?1 AND enabled = 1 ORDER BY id`,
 				)
-				.bind(id, later),
+				.bind(id, later, prices),
 			...mentions.map(({ mention, issue }) =>
-				db.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, key) VALUES (${ORDER}, ?, ?, ${NEW_KEY})`).bind(mention.creative_id, issue.id),
+				db
+					.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, price, key) VALUES (${ORDER}, ?, ?, ?, ${NEW_KEY})`)
+					.bind(mention.creative_id, issue.id, free ? null : mention.price),
 			),
 			// A post or an episode is a new one, as much later.
 			db
 				.prepare(
-					`INSERT INTO mentions (order_id, creative_id, kind, site_id, name, day, link, key)
-					SELECT ${ORDER}, creative_id, kind, site_id, name, ${moved("day")}, link, ${NEW_KEY} FROM mentions WHERE order_id = ?1 AND kind <> 'issue' ORDER BY id`,
+					`INSERT INTO mentions (order_id, creative_id, kind, site_id, name, day, link, price, key)
+					SELECT ${ORDER}, creative_id, kind, site_id, name, ${moved("day")}, link, ${free ? "NULL" : "price"}, ${NEW_KEY} FROM mentions WHERE order_id = ?1 AND kind <> 'issue' ORDER BY id`,
 				)
 				.bind(id, later),
 			db
@@ -163,6 +176,43 @@ export async function splitOrder(
 	const split = splitPrice(order.amount, first, parts, deposit);
 	if (split.some(([, amount]) => amount < 1)) throw new Problem("The price is too small for that many parts.");
 	await save(db, "orders", id, { parts: writeParts(split, order.currency) }, actor, now, seen);
+}
+
+/**
+ * Say what each line of an order costs: its flights, and its spots in
+ * newsletters, its posts and its episodes. All of them at once, so that they
+ * never add up only halfway. An empty one has no price of its own.
+ *
+ * @param prices What was typed, by the line, such as "flight-3".
+ */
+export async function setPrices(db: D1Database, id: number, prices: Record<string, unknown>, actor: Actor, now: number, seen = Infinity): Promise<void> {
+	const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] } });
+	const order = all.orders.find((one) => one.id === id);
+	if (!order) throw new Problem("That order is gone.");
+	if (order.archived) throw new Problem("This order is archived. Bring it back first.");
+	if (order.kind !== "paid") throw new Problem("Only a paid order has prices.");
+	const lines = [
+		...all.flights.filter((one) => one.order_id === id).map((one) => ({ kind: "flight", id: one.id, price: one.price })),
+		...all.mentions.filter((one) => one.order_id === id).map((one) => ({ kind: "mention", id: one.id, price: one.price })),
+	];
+	const changed = lines.flatMap((one) => {
+		const typed = prices[`${one.kind}-${one.id}`];
+		if (typeof typed !== "string") return [];
+		const price = typed.trim() === "" ? null : toUnits(typed.trim(), order.currency);
+		if (typed.trim() !== "" && price === null) throw new Problem(`Write each price as a number, such as 100.00. “${typed.trim()}” isn’t one.`);
+		return price === one.price ? [] : [{ ...one, price }];
+	});
+	if (changed.length === 0) return;
+	const said = changed.map((one) => `${one.kind} #${one.id} ${one.price === null ? "without one" : fromUnits(one.price, order.currency)}`).join(", ");
+	const same = "NOT EXISTS (SELECT 1 FROM changes WHERE record = 'order' AND record_id = ? AND id > ?)";
+	const since = [id, Math.min(seen, all.version)];
+	const results = await db.batch([
+		...changed.map((one) => db.prepare(`UPDATE ${one.kind}s SET price = ? WHERE id = ? AND order_id = ? AND ${same}`).bind(one.price, one.id, id, ...since)),
+		db
+			.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE ${same}`)
+			.bind(now, actor.name, actor.via, id, `Line prices set: ${said}`, ...since),
+	]);
+	if (results[changed.length].meta.changes === 0) throw new Outdated("This order was changed since you opened it, so nothing was saved. Look at it again.");
 }
 
 /** Record that money came in for an order, or was given back. */

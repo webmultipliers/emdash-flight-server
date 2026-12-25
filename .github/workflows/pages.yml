@@ -1,0 +1,41 @@
+name: Playground
+
+# Puts the playground on GitHub Pages. Only this repository has one: a copy of
+# the template needs none, and links to this one.
+
+on:
+  push:
+    branches: [main]
+    paths: [playground/**, src/flight/**, scripts/smaller.mjs, package.json, .github/workflows/pages.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+
+jobs:
+  playground:
+    if: github.repository == 'webmultipliers/emdash-flight-server'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm playground
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist-playground
+      - id: deploy
+        uses: actions/deploy-pages@v4

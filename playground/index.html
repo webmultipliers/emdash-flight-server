@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- Nothing here can ask another address for anything, and nothing typed here can leave. -->
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data:; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+		/>
+		<title>Playground: EmDash Flight Server</title>
+		<meta name="description" content="Buy a made-up ad, watch a day of readers decide who shows, and see whether you got what you paid for. Nothing to install." />
+		<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='3' fill='none' stroke='%23c2410c' stroke-width='2'/%3E%3Cpath d='M4 8h8' stroke='%23c2410c' stroke-width='2'/%3E%3C/svg%3E" />
+		<link rel="stylesheet" href="./play.css" />
+	</head>
+	<body>
+		<header>
+			<p class="made-up"><strong>Everything here is made up:</strong> the website, the sponsors, the readers and the prices. Nothing you type leaves this page.</p>
+			<h1>Buy an ad. Then watch who sees it.</h1>
+			<p class="lead">
+				EmDash Flight Server is an ad server for websites that sell their own sponsorships. What a sponsor bought decides which ad a reader sees. Here you are the
+				sponsor, for one week, on a website about bread.
+			</p>
+			<p>
+				You buy a <strong>share</strong>: a part of the views, not a number of them. With 25%, one in four readers sees your ad, however many come.
+			</p>
+			<nav aria-label="Steps">
+				<ol>
+					<li><a href="#book">Book your week</a></li>
+					<li><a href="#day">Watch the first day</a></li>
+					<li><a href="#result">See what you got</a></li>
+				</ol>
+			</nav>
+		</header>
+		<main>
+			<noscript><p class="note">The playground runs in your browser, so it needs JavaScript.</p></noscript>
+			<section id="book" aria-labelledby="book-title">
+				<h2 id="book-title"><span>1</span> Book your week</h2>
+				<p>This is what a sponsor sees: packages, days, and the ad in its place while they write it.</p>
+				<div class="two">
+					<form id="form">
+						<fieldset>
+							<legend>Package</legend>
+							<div id="packs" class="choices"></div>
+						</fieldset>
+						<fieldset>
+							<legend>First day</legend>
+							<div id="starts" class="choices"></div>
+						</fieldset>
+						<p id="price" class="price" role="status"></p>
+						<fieldset>
+							<legend>Your ad</legend>
+							<label>Business name <input name="sponsored" autocomplete="off" required /></label>
+							<label>Message <textarea name="desc" rows="2" required></textarea></label>
+							<label>Link text <input name="ctatext" autocomplete="off" required /></label>
+							<div id="advice" role="status"></div>
+						</fieldset>
+						<button class="main">Book it, and start the week</button>
+					</form>
+					<figure>
+						<iframe id="preview" title="Your ad on the website" sandbox="allow-same-origin allow-scripts"></iframe>
+						<figcaption>Your ad, drawn by the script that websites load.</figcaption>
+					</figure>
+				</div>
+			</section>
+
+			<section id="day" aria-labelledby="day-title" tabindex="-1">
+				<h2 id="day-title"><span>2</span> Watch the first day</h2>
+				<p>1,000 readers come. For each one, the server looks at who bought what, and draws. Take them one by one, or let the day run.</p>
+				<div class="controls">
+					<button type="button" id="next">Next reader</button>
+					<button type="button" id="play" class="main">Play the day</button>
+					<button type="button" id="mine">Find my ad</button>
+					<button type="button" id="again">Start over</button>
+				</div>
+				<label class="clock"><span id="clock"></span><input type="range" id="time" min="1" aria-label="Reader of the day" /></label>
+				<div class="two">
+					<figure>
+						<iframe id="site" title="The website as this reader sees it" sandbox="allow-same-origin allow-scripts"></iframe>
+						<figcaption id="reader"></figcaption>
+					</figure>
+					<div>
+						<h3>Who could show</h3>
+						<p id="said" class="said"></p>
+						<ul id="who" class="who"></ul>
+					</div>
+				</div>
+				<h3 id="sofar-title">So far today</h3>
+				<div id="sofar" class="bars" role="group" aria-labelledby="sofar-title"></div>
+				<p class="hint">The line marks the share that was sold. Every view is drawn, so the first few readers can go any way. The more come, the closer it gets.</p>
+			</section>
+
+			<section id="result" aria-labelledby="result-title" tabindex="-1">
+				<h2 id="result-title"><span>3</span> See what you got</h2>
+				<div id="results"></div>
+			</section>
+
+			<section id="own" aria-labelledby="own-title">
+				<h2 id="own-title">Do this on your own website</h2>
+				<p>
+					The rules you just watched are the server’s own code, running in your browser. The real one runs in your Cloudflare account. Sponsors pay you directly, and it
+					sets no cookies.
+				</p>
+				<p class="actions">
+					<a class="main" href="https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server">Deploy to Cloudflare</a>
+					<a href="https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/start.md">From nothing to a sold ad, with pictures</a>
+					<a href="https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/costs.md">What it costs</a>
+					<a href="https://github.com/webmultipliers/emdash-flight-server">The code</a>
+				</p>
+			</section>
+		</main>
+		<script type="module" src="./main.ts"></script>
+	</body>
+</html>

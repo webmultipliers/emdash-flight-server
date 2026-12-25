@@ -10,6 +10,7 @@ pnpm dev              # Start the Astro dev server
 pnpm format           # Lay out the code and point out mistakes
 pnpm test
 pnpm typecheck
+pnpm playground       # Build the playground into dist-playground
 npx emdash types      # Regenerate TypeScript types from a running site
 ```
 
@@ -150,6 +151,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
 | `scripts/proof.mjs`           | Counts 1,000 showings, pauses an order during traffic and times decisions, against a dev server (`pnpm proof`) |
 | `scripts/preview-output.mjs`  | Puts a branch's build where Cloudflare's preview finds it. Never on main                       |
+| `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `main.ts` the page. `pages.yml` puts it on GitHub Pages |
 | `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |
 
 A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
@@ -350,6 +352,7 @@ By subject. Read the ones for what you change.
 
 - The guide (`handbook.ts`) only reads, through `load()` with the person's sites, and links to the admin for every change. It says what the code does: a change to how ads are chosen, counted or sold changes its words too. A document in `docs/` appears in it by itself, and gets its name in `NAMES` (`src/docs.ts`).
 - Each document in `docs/` is about one job, for whoever runs a server. `README.md` is the way in: it says what this is and links to them. A new one goes in its table too, and `tests/docs.test.ts` checks that and every link.
+- The playground (`playground/`) runs `src/flight/` as it is, in a browser: its reasons, prices, audit and script are the server's, never copies, and `tests/playground.test.ts` compares its decisions with a real database. So what it imports can't need a server. It asks no address for anything (its content security policy forbids it), and everything in it says that it is made up.
 - `docs/start.md` is for people who don't write code. Its pictures and button names follow the screens: change them together.
 
 ## Checks

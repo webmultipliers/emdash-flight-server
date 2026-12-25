@@ -17,6 +17,10 @@ You run it in your own Cloudflare account. It decides which sponsor shows in eac
 
 Sign-in and the admin come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.
 
+## Try it first
+
+**[Open the playground](https://webmultipliers.github.io/emdash-flight-server/).** Buy a made-up ad on a made-up website, watch a day of readers decide who sees it, and check that you got your share. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
+
 ## Documentation
 
 Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and needs no code.

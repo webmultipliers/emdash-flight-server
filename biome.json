@@ -1,7 +1,9 @@
 {
 	"$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
 	"vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
-	"files": { "includes": ["src/**", "tests/**", "scripts/**", "*.ts", "*.mjs", "!emdash-env.d.ts", "!tests/fixtures"] },
+	"files": {
+		"includes": ["src/**", "tests/**", "scripts/**", "playground/**/*.ts", "playground/*.mjs", "*.ts", "*.mjs", "!emdash-env.d.ts", "!tests/fixtures"]
+	},
 	"formatter": { "lineWidth": 160 },
 	"assist": { "enabled": false },
 	"linter": {

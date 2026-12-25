@@ -10,7 +10,7 @@ import type { Records } from "../store.ts";
 import { go, named, open, opens, options, sells, type Stood, table } from "./shared.ts";
 
 /** Why a flight didn't win a request. */
-const WHY: Record<Reason, string> = {
+export const WHY: Record<Reason, string> = {
 	in: "Can show",
 	invalid: "Has a problem",
 	"not-started": "Its first day is still to come",

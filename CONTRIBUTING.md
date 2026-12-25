@@ -36,6 +36,8 @@ pnpm typecheck
 
 `pnpm format` lays out the code and points out mistakes. A pull request that skips it fails its checks, which also build the server.
 
+`pnpm playground` builds the public playground (`playground/`) into `dist-playground`. To work on it, run `pnpm exec vite --config playground/vite.config.mjs`.
+
 Two more need `pnpm dev` running in another terminal:
 
 - `pnpm proof`, if you changed how ads are chosen or counted. It counts 1,000 showings, pauses an order during traffic and times decisions. Every pull request runs it too.

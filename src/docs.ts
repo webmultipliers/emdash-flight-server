@@ -25,6 +25,7 @@ const NAMES: Record<string, string> = {
 	implementation: "For developers",
 	wordpress: "WordPress",
 	"ghost-and-emdash": "Ghost and EmDash",
+	"email-ads": "Ads in your emails",
 	importing: "Importing",
 	connections: "Connections",
 	claude: "Claude",

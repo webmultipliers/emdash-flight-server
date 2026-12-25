@@ -314,6 +314,10 @@ If Test a request shows an ad and the page doesn't, check these:
 - **The size.** A banner, or an HTML ad with a size, needs a slot at least as wide as it is, and a placement that takes that size.
 - **An ad blocker.** Try a window without one.
 
+## In an email
+
+An email runs no script. A placement that is [in an email](email-ads.md) has two addresses of its own instead, which its screen in the admin writes as a tag: `GET /v1/e/<site>/<placement>/img` answers with the picture of the ad that is due, and `GET /v1/e/<site>/<placement>/go` opens its link. Both take `e`, a code for the email, and `r`, one for the reader. They are public, like everything on this page, and only grow.
+
 ## Without the script
 
 The script uses these addresses, and another client can too. Send JSON as `text/plain`, in a `POST` of at most 20,000 characters, with an `Origin` header that names one of the site's domains. A client that asks for a reader passes on the reader's `User-Agent`: a program's own name can be a known bot's, and a bot's requests aren't counted.

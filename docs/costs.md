@@ -54,6 +54,12 @@ At 80% of a limit every administrator gets an email, and one more at the limit. 
 
 Keep the spending limit and the budget alert beside it on the $5 plan: they are about the whole account.
 
+## What an ad in an email uses
+
+[An ad in an email](email-ads.md) is one request for its picture, and one more for a click. Its counts are written together every second or two, so the busier an email, the less each load writes. Measured with version 0.95.0 on Cloudflare's own database: 2,000 loads wrote 206 rows, and 200 clicks wrote 30. A load that comes alone writes up to 3.
+
+So on the free plan the requests run out first, at about 100,000 loads a day with nothing else running. A send to a large list is opened within a few hours: 50,000 subscribers of whom most open it use more than half of that day. On the $5 plan a million loads are a tenth of the month's requests.
+
 ## What uses more
 
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.

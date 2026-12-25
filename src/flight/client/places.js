@@ -44,9 +44,24 @@
 			return;
 		}
 		closed = new Set();
+		if (!previewing) {
+			try {
+				const kept = JSON.parse(window.sessionStorage.getItem(CLOSED));
+				closed = new Set(Array.isArray(kept) ? kept : []);
+			} catch {
+				// A browser that keeps nothing forgets with the page.
+			}
+		}
 	}
 	function remember(id, previewing) {
 		closed.add(id);
+		if (!previewing) {
+			try {
+				window.sessionStorage.setItem(CLOSED, JSON.stringify([...closed]));
+			} catch {
+				// As above.
+			}
+		}
 	}
 
 	const slotFor = (id, tag = "div") => {
@@ -93,7 +108,7 @@
 		button.className = "close";
 		button.setAttribute("part", "close");
 		button.setAttribute("aria-label", "Close this ad");
-		button.title = "Close";
+		button.title = "Close. It stays closed until you close this tab";
 		button.textContent = "\u00d7";
 		button.addEventListener("click", onClick);
 		return button;

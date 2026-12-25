@@ -105,9 +105,13 @@ function line({ name, website }: Pick<Named, "name" | "website">): string {
 export function namedWords(
 	site: { name: string; label: string; key: string; selling: boolean; why?: boolean },
 	sponsors: Omit<Named, "id">[],
-	{ others, links }: { others: boolean; links: boolean },
+	{ others, links, closes = false }: { others: boolean; links: boolean; closes?: boolean },
 ): string {
 	const [now, before] = [sponsors.filter((one) => one.now), sponsors.filter((one) => !one.now)];
+	const kept = [
+		...(site.why ? ["If you ask not to see a sponsor, behind a message’s label, your browser remembers that for the website."] : []),
+		...(closes ? ["If you close a message, your browser remembers that until you close the tab."] : []),
+	];
 	return `<h1>Who sponsors ${esc(site.name)}</h1>
 <p>This page says who sponsors ${esc(site.name)}, how a sponsor’s message is marked, and what is counted when you see one.</p>
 <h2>Sponsors now</h2>
@@ -118,7 +122,7 @@ ${before.length > 0 ? `<h2>Earlier sponsors</h2><ul>${before.map(line).join("")}
 <p>Each one carries the label “${esc(site.label || "Sponsored")}”. ${esc(site.name)} decides what shows where. A sponsor buys a place for some days, and learns nothing about who reads it.</p>
 <h2>What is counted</h2>
 <p>How often each message is shown, seen and clicked, as totals for each day. The totals say nothing about you, and they are all a sponsor gets.</p>
-<p>No cookie is set for this. ${site.why ? "If you ask not to see a sponsor, behind a message’s label, your browser remembers that for the website, and nothing else is stored on your device." : "Nothing is stored on your device."} Your IP address and the name of your browser are used for a moment to stop abuse, and the country you are in to choose a message. None of them is kept.</p>
+<p>No cookie is set for this. ${kept.length > 0 ? `${kept.join(" ")} Nothing else is stored on your device.` : "Nothing is stored on your device."} Your IP address and the name of your browser are used for a moment to stop abuse, and the country you are in to choose a message. None of them is kept.</p>
 ${others ? "<p>Some messages are made by the sponsor or come from another company, and can load files from other companies, which then see your IP address and browser as any website does.</p>" : ""}
 ${links ? "<p>A sponsor’s link in a newsletter, a post or a podcast passes through this server, which counts the click. To tell people from programs, it keeps a scrambled form of your shortened IP address and of your browser’s name, for about two hours at most.</p>" : ""}
 ${site.selling ? `<p><a href="/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`;
@@ -138,12 +142,18 @@ export async function namedPage(request: Request, db: D1Database, key: string, t
 			db
 				.prepare(
 					`SELECT EXISTS (SELECT 1 FROM placements WHERE site_id = ?1 AND enabled = 1 AND (',' || formats || ',') LIKE '%,html,%') AS others,
+						EXISTS (SELECT 1 FROM placements WHERE site_id = ?1 AND enabled = 1 AND (position LIKE 'edge:%' OR position = 'leaving')) AS closes,
 						(EXISTS (SELECT 1 FROM newsletters WHERE site_id = ?1) OR EXISTS (SELECT 1 FROM mentions WHERE site_id = ?1)) AS links`,
 				)
 				.bind(site.id)
-				.first<{ others: number; links: number }>(),
+				.first<{ others: number; links: number; closes: number }>(),
 		]);
-		return page(200, `Who sponsors ${site.name}`, namedWords(site, sponsors, { others: has?.others === 1, links: has?.links === 1 }), site);
+		return page(
+			200,
+			`Who sponsors ${site.name}`,
+			namedWords(site, sponsors, { others: has?.others === 1, links: has?.links === 1, closes: has?.closes === 1 }),
+			site,
+		);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Try again in a few minutes.");

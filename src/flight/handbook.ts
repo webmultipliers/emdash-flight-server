@@ -44,6 +44,7 @@ import {
 import { dayIn, span, written } from "./time.ts";
 import { toOffer } from "./waiting.ts";
 import { MODE, newerVersion, UPSTREAM, VERSION } from "./updates.ts";
+import { isMarked } from "./positions.ts";
 
 /** One of the documents a server comes with (docs/), as HTML. */
 export interface Doc {
@@ -273,7 +274,7 @@ function websites(it: Now): string {
 	return all.sites
 		.map((site) => {
 			const its = all.placements.filter((one) => one.site_id === site.id);
-			const slots = its.filter((one) => one.enabled && one.selector === "");
+			const slots = its.filter((one) => one.enabled && isMarked(one));
 			const many = asked(site, it);
 			return `<section id="${esc(site.key)}">${named(site, all)}
 				<p>${site.enabled ? "" : "<strong>It is off, so nothing shows on it.</strong> "}It is on ${esc(list(site.domains))}, and its days start and end in ${esc(site.time_zone.replaceAll("_", " "))} time. ${
@@ -290,7 +291,7 @@ function websites(it: Now): string {
 								.map((one) => {
 									const live = stood.filter((flight) => flight.placement_id === one.id && RUNNING.includes(flight.state));
 									return `<li><strong>${to("placements", one.name, one.id)}</strong>${one.enabled ? "" : " (off)"} takes ${esc(takes(one))}. ${
-										one.selector ? "It finds its own spot on the page, so it needs no slot. " : ""
+										!isMarked(one) ? "It finds its own spot on the page, so it needs no slot. " : ""
 									}It was ${esc(didLately(did.get(one.id)))}. ${live.length === 0 ? "Nothing is live in it." : `Live in it: ${count(live.length, "flight")}.`}</li>`;
 								})
 								.join("")}</ul>`
@@ -508,7 +509,7 @@ function counting({ all, did }: Now): string {
 			<div><dt>Time in view</dt><dd>How long an ad stayed in view on average once it was seen, up to 10 seconds each. Only for a site where you turned on <strong>Count how long ads stay in view</strong>.</dd></div></dl>
 		<h2>What was left out in the last ${LATELY} days</h2><p>${esc(leftOut(all.refused))}</p>
 		<p>An ad counts at most so many times of a kind in one placement in a day, to stop a flood: ${all.sites.map((one) => `${said(one.ceiling)} on ${esc(one.name)}`).join(", ") || "20,000"}. How often a placement is asked for an ad is counted up to ${TALLIED} times that.</p>
-		<h2>Your readers</h2><p>The script sets no cookie, and stores nothing on their device but the sponsors a reader asked not to see. The server keeps totals, and nothing in them is about one person. <a href="/guide/docs/privacy">What it keeps, with words for your privacy policy</a></p>
+		<h2>Your readers</h2><p>The script sets no cookie, and stores nothing on their device but what a reader pressed: the sponsors they asked not to see, and, until they close the tab, the ads they closed. The server keeps totals, and nothing in them is about one person. <a href="/guide/docs/privacy">What it keeps, with words for your privacy policy</a></p>
 		<p>${(() => {
 			const asking = all.sites.filter((one) => one.why).map((one) => esc(one.name));
 			return asking.length > 0

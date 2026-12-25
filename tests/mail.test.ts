@@ -306,8 +306,10 @@ test("a stranger who makes up codes starts only a few emails a day, and none as 
 });
 
 test("a flood of clicks stops at the day's limit, as loads do, and what is written has an end", async () => {
-	const { opens, clicks, settled, total, forget, sqlite } = await sending();
+	const { db, flights, opens, clicks, settled, total, forget, sqlite } = await sending();
 	sqlite.exec("UPDATE sites SET ceiling = 2");
+	// One ad for everyone: which readers get which is drawn with a key that is new each time.
+	for (const one of [flights.b, flights.house]) await add(db, "flights", { enabled: false }, one);
 	forget();
 	for (let turn = 0; turn < 4; turn++) {
 		for (const reader of readers(6)) {

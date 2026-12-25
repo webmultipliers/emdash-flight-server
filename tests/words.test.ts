@@ -75,6 +75,32 @@ test("every sentence sponsors read has its translation, and none is left from an
 	}
 });
 
+test("a page for sponsors has no words that aren't marked", () => {
+	// What these files say is read by sponsors alone. Two are states of a flight and a payment, which are compared and not shown.
+	const known = ["Goal reached", "Part refunded"];
+	const found: string[] = [];
+	for (const file of ["sponsor", "shell", "changing", "portal", "named", "acts", "needs"]) {
+		const source = readFileSync(new URL(`${file}.ts`, SOURCE), "utf8");
+		const look = (words: string, at: number) => {
+			const plain = words.replace(/<[^>]*(>|$)/g, " ").replace(/^[^<]*>/, "");
+			if (/(^|[>\s])[A-Z][a-z’]+ [a-z’]+/.test(plain) && !/\b(SELECT|UPDATE|INSERT|DELETE)\b/.test(words) && !known.includes(words))
+				found.push(`${file}.ts:${source.slice(0, at).split("\n").length}: ${words.trim()}`);
+		};
+		const walk = (node: unknown): void => {
+			if (Array.isArray(node)) for (const each of node) walk(each);
+			if (typeof node !== "object" || node === null || Array.isArray(node)) return;
+			const one = node as Node;
+			if (one.type === "ImportDeclaration" || (one.type === "CallExpression" && (one.callee as Node).name === "asWords")) return;
+			if (one.type === "TaggedTemplateExpression" && (one.tag as Node).name === "t") return walk((one.quasi as Node).expressions);
+			if (one.type === "Literal" && typeof one.value === "string") look(one.value, one.start);
+			if (one.type === "TemplateElement") look((one.value as { cooked: string }).cooked, one.start);
+			for (const each of Object.values(one)) walk(each);
+		};
+		walk(parseAst(source, { lang: "ts" }));
+	}
+	assert.deepEqual(found, [], "put t before each, or asWords() around a list of them");
+});
+
 test("a translation has the same blanks and tags, and nothing that would break the page around it", () => {
 	const tags = (text: string) => (text.match(/<[^>]+>/g) ?? []).sort();
 	const blanks = (text: string) => [...new Set(text.match(/\{\d+\}/g))].sort();

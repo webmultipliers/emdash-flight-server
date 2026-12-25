@@ -26,6 +26,12 @@ export function mailProblems(ad: Ad): string[] {
 		: [];
 }
 
+/** What a kind of ad loses in an email, for whoever is about to paste one. Empty for a kind that goes as it is. */
+export function mailLoss(ad: Ad): string {
+	const { name, mail } = formatOf(ad.format);
+	return mail === true ? "" : `An email can’t carry this kind of ad (${name}) as it is. A newsletter gets this of it: ${mail[0].toLowerCase()}${mail.slice(1)}`;
+}
+
 /** What stands for an ad in a newsletter. */
 const stillOf = (ad: Ad) => formatOf(ad.format).still(ad);
 

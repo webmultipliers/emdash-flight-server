@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 
 import { shownAd, wordsOf } from "../src/flight/approvals.ts";
-import { mailHtml, mailProblems, mailText } from "../src/flight/block.ts";
+import { mailHtml, mailLoss, mailProblems, mailText } from "../src/flight/block.ts";
 import { type Ad, creativeProblems, isSized, saying, served, slotSize } from "../src/flight/creative.ts";
 import { costTable, exampleOf, type Format, formatOf, KINDS_OF_AD } from "../src/flight/formats.ts";
 import { weakSpots } from "../src/flight/spots.ts";
@@ -43,6 +43,7 @@ function lacking(format: Format, ad: Ad): string[] {
 	}
 	if (format.picture !== "none" && !Object.keys(format.access ?? {}).length) wrong.push("it has a picture that nothing has to describe");
 	if (!format.keyboard) wrong.push("nobody said where the keyboard goes");
+	if (format.mail !== true && !format.mail) wrong.push("nobody said whether an email can carry it");
 	if (format.dark !== true && !format.dark) wrong.push("nobody said how it looks on a dark page");
 	if (!format.most?.requests || !format.most.rows || !format.most.bytes) wrong.push("nobody said what it costs");
 	return wrong;
@@ -58,6 +59,7 @@ for (const [name, format] of kinds)
 		assert.notEqual(saying(ad), "", "a report can name it");
 		for (const field of Object.keys(served(ad))) assert.ok([...format.fields, "size", "dark"].includes(field), `${field} isn’t told to websites`);
 		assert.equal("dark" in served({ ...ad, dark: "x" }), format.dark === true);
+		assert.equal(mailLoss(ad) === "", format.mail === true, "whoever pastes it is told what an email loses");
 		assert.match(mailHtml(ad, KEY, "Sponsored", SERVER), new RegExp(`/go/${KEY}`));
 		assert.ok(mailText(ad, KEY, "Sponsored", SERVER).split("\n").length >= 3);
 	});
@@ -66,7 +68,15 @@ test("a kind that lacks a part is found", () => {
 	const ad = exampleOf("image");
 	const { still: _, ...without } = formatOf("image");
 	assert.deepEqual(lacking(without as Format, ad), ["nothing stands for it in a newsletter"]);
-	assert.equal(lacking({ ...formatOf("banner"), access: {}, keyboard: "", dark: "", most: { requests: 1, rows: 0, bytes: 1 } }, ad).length, 4);
+	assert.equal(lacking({ ...formatOf("banner"), access: {}, keyboard: "", dark: "", mail: "", most: { requests: 1, rows: 0, bytes: 1 } }, ad).length, 5);
+
+	test("only what is words, a picture and a link goes into an email as it is", () => {
+		const whole = kinds.filter(([, { mail }]) => mail === true).map(([name]) => name);
+		assert.deepEqual(whole.sort(), ["banner", "image", "native", "text"]);
+		// Nothing an email shows needs a browser: no script, frame, form, button, film or sound.
+		for (const [name] of kinds)
+			assert.doesNotMatch(mailHtml(exampleOf(name), KEY, "Sponsored", SERVER), /<(script|iframe|form|button|input|video|audio|style)\b/i, name);
+	});
 });
 
 test("the answer about an ad is never longer than its kind may be, with every word as long as it can be", () => {

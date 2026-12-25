@@ -49,6 +49,11 @@ export interface Format {
 	picture: "none" | "shaped" | "poster" | "sized" | "spare";
 	/** Whether it goes in slots of a size. */
 	sized: boolean;
+	/**
+	 * Whether an email can carry it as it is. An email holds words, pictures and links: nothing in it can be pressed,
+	 * played or filled in, and nothing changes once it is sent. If not, what a newsletter gets of it and what is lost.
+	 */
+	mail: true | string;
 	/** Whether it can have another picture for dark pages, by its `dark`. If not, why it needs none. */
 	dark: true | string;
 	/** Whether its words can change on set days and count down to one (days.ts). */
@@ -98,6 +103,7 @@ export const KINDS_OF_AD = {
 		dark: "Its words take the page’s own colors.",
 		days: true,
 		asked: true,
+		mail: true,
 		fields: ["sponsored", "desc", "ctatext", "url"],
 		saying: "desc",
 		access: {},
@@ -116,6 +122,7 @@ export const KINDS_OF_AD = {
 		dark: true,
 		days: true,
 		asked: true,
+		mail: true,
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "img", "alt", "icon", "dark"],
 		saying: "title",
 		access: { alt: NOT_SEEN },
@@ -137,6 +144,7 @@ export const KINDS_OF_AD = {
 		dark: true,
 		days: true,
 		asked: false,
+		mail: true,
 		fields: ["sponsored", "title", "desc", "url", "img", "alt", "dark"],
 		saying: "title",
 		access: { alt: NOT_SEEN },
@@ -157,6 +165,7 @@ export const KINDS_OF_AD = {
 		sized: false,
 		dark: true,
 		asked: false,
+		mail: "Only its first card, as one picture with one link. An email has no row to go through.",
 		fields: ["sponsored", "title", "url", "img", "alt", "dark", "cards"],
 		saying: "title",
 		access: { alt: NOT_SEEN },
@@ -179,6 +188,7 @@ export const KINDS_OF_AD = {
 		dark: "Its words take the page’s own colors.",
 		days: true,
 		asked: false,
+		mail: "The offer and its code as words. Nobody can copy the code with a button there, and an email that was sent doesn’t end on the last day.",
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "coupon", "coupon_ends"],
 		saying: "title",
 		access: { coupon: "It has no code to copy." },
@@ -200,6 +210,7 @@ export const KINDS_OF_AD = {
 		sized: false,
 		dark: "Its words take the page’s own colors.",
 		asked: false,
+		mail: "Only the question and its answers as words, with the link. Nobody can answer in an email, so nothing is asked and nothing is counted.",
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "answers"],
 		saying: "title",
 		access: { answers: "It has no answers to choose from." },
@@ -227,6 +238,7 @@ export const KINDS_OF_AD = {
 		sized: false,
 		dark: "A film and its first picture fill their whole box.",
 		asked: false,
+		mail: "Only its first picture, with the words and the link. No mail app plays a film.",
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "img", "alt", "film", "captions", "silent"],
 		saying: "title",
 		access: { alt: NOT_SEEN, film: "It has no film yet." },
@@ -249,6 +261,7 @@ export const KINDS_OF_AD = {
 		sized: false,
 		dark: "Its words take the page’s own colors, and the browser draws its player.",
 		asked: false,
+		mail: "Only the words that are said, with the link. No mail app plays a recording.",
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "film", "seconds", "spoken"],
 		saying: "title",
 		access: { film: "It has no recording yet.", spoken: "The words that are said are missing, for people who can’t hear them." },
@@ -270,6 +283,7 @@ export const KINDS_OF_AD = {
 		sized: true,
 		dark: true,
 		asked: true,
+		mail: true,
 		fields: ["sponsored", "url", "img", "alt", "dark"],
 		saying: "alt",
 		access: { alt: NOT_SEEN },
@@ -287,6 +301,7 @@ export const KINDS_OF_AD = {
 		sized: true,
 		dark: "Its own CSS says how it looks.",
 		asked: false,
+		mail: "Only the picture you chose for it, with the link. No mail app runs an ad’s code.",
 		fields: ["sponsored", "url", "code", "size", "alt", "img"],
 		saying: "alt",
 		access: { alt: "It doesn’t say what it shows, for people who can’t see it." },

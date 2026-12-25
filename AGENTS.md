@@ -63,7 +63,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/client/try.js` | The buttons of the request form that open the website with the ad in its place, and hand it to that window |
 | `src/flight/client/draft.js` | Shows that ad on the website: asks the window that opened the page for it. `flight.js` loads it only for such a link |
 | `src/flight/positions.ts` | Where a placement goes: the words for it, whether it needs an element, and which takes house ads only. Pure |
-| `src/flight/formats.ts`       | What each kind of ad is, in one list: its words, what it needs so that everyone can use it, its picture for dark pages, what stands for it in a newsletter, the most it may cost, and an example. Pure |
+| `src/flight/formats.ts`       | What each kind of ad is, in one list: its words, what it needs so that everyone can use it, its picture for dark pages, whether an email can carry it and what stands for it there, the most it may cost, and an example. Pure |
 | `src/flight/creative.ts`      | The limits of an ad's words, what a website is told about one, and what is wrong with it         |
 | `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
 | `src/flight/countries.ts`     | Countries, as they are typed and as Cloudflare says them. Pure                                  |
@@ -352,6 +352,7 @@ By subject. Read the ones for what you change.
 - A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.
 - UTM tags are public. They never hold an order's name, which is for the operator's own lists: only its campaign or number.
 - A newsletter is sold by the issue, so its spots never go through `engine.ts`. `filled()` (`newsletters.ts`) is the one place that says what is sold, held and open. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.
+- An email holds words, pictures and links: nothing in it is pressed, played or chosen when it is opened, and nothing changes once it is sent. Whether a kind of ad goes into one as it is, is `mail` of its entry (`formats.ts`), and `mailLoss()` (`block.ts`) says what is left of the others wherever one is offered for a newsletter. Never show or describe a newsletter version of an ad as if it did what the ad does on a website.
 - `mailHtml()` (`block.ts`) uses a table and inline styles, because mail programs drop the rest. It sets no colors, so that a dark mailbox stays readable.
 - A sponsor's change to an ad never goes live by itself, and a missing yes never stops an ad.
 - A sponsor changes a running order only as its package allows (`changing`), and `make()` (`amend.ts`) is the one place that does it: one batch, whose first statement takes the change only if nothing was booked or changed since `fits()` looked, and every other one hangs on that. A new kind of change goes through both. `fits()` counts the sponsor's own other bookings as somebody else's. What was paid for and no longer fits waits for the operator (`paid`), and never makes room by itself.

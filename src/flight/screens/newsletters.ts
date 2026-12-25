@@ -3,7 +3,7 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { EVERY, filled, issueProblems, MOST_ISSUES, takers } from "../newsletters.ts";
-import { mailHtml, mailProblems, mailText } from "../block.ts";
+import { mailHtml, mailLoss, mailProblems, mailText } from "../block.ts";
 import { type Clicked, type ClickDay, CLICKS_NOTE, goAddress } from "../clicks.ts";
 import { lapsed, STATUSES } from "../orders.ts";
 import { creativeProblems } from "../creative.ts";
@@ -184,6 +184,11 @@ export function linking(mention: Mention, all: Records, server: string, days: Cl
 						block_id: `mail-${mention.id}-${all.version}`,
 						default_open: true,
 						blocks: [
+							...(mailLoss(ad) ? [{ type: "section", text: mailLoss(ad) } as Block] : []),
+							{
+								type: "context",
+								text: "You paste it, and every reader gets the same. Once the issue is sent, nothing in it changes or stops, and only clicks on its link are counted, as an estimate.",
+							},
 							{ type: "section", text: "Where your tool takes HTML, such as an HTML or code block:" },
 							code(mailHtml(ad, mention.key, label, server)),
 							{ type: "section", text: "Where it takes only words:" },

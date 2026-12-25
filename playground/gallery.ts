@@ -1,4 +1,4 @@
-/** Every kind of ad side by side, and the places they can go. Each is drawn by the script that websites load, and each newsletter by the server's own code. */
+/** Every kind of ad side by side, and the places they can go. Each is drawn by the script that websites load, and what a newsletter can carry of one by the server's own code. */
 
 import { mailHtml } from "../src/flight/block.ts";
 import { asRead } from "../src/flight/days.ts";
@@ -55,13 +55,16 @@ function letter(frame: HTMLIFrameElement, { ad }: Kind): void {
 function showKind(kind: Kind): void {
 	const { key, name, what, good, most, ad } = kind;
 	const live = framed(`${name} on the website`, "On the website", "allow-same-origin allow-scripts");
-	const mail = framed(`${name} in a newsletter`, "In a newsletter", "allow-same-origin");
+	const { mail: carried } = kind;
+	const mail = framed(`${name} in a newsletter`, "Pasted into a newsletter, the same for every reader", "allow-same-origin");
+	const lost = make("p", "", make("strong", "Not for a newsletter as it is. "), carried === true ? "" : carried);
+	lost.className = "lost";
 	const open = make("a", "Open it in the playground");
 	open.href = `./?kind=${key}#ads`;
 	open.setAttribute("aria-label", `Open it in the playground: ${name}`);
 	const title = make("h3", name);
 	title.id = key;
-	const pair = make("div", "", live.figure, mail.figure);
+	const pair = make("div", "", live.figure, carried === true ? mail.figure : lost);
 	pair.className = "pair";
 	const article = make(
 		"article",
@@ -76,7 +79,7 @@ function showKind(kind: Kind): void {
 	const site = website(live.frame);
 	draws.push((dark) => site.draw(ad, dark));
 	fit(live.frame);
-	letter(mail.frame, kind);
+	if (carried === true) letter(mail.frame, kind);
 }
 
 function showPlace({ name, position, selector, kind, says }: (typeof PLACES)[number]): void {

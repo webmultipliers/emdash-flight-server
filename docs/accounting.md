@@ -84,6 +84,7 @@ Never do both for the same payment.
 
 - Each currency has files of its own. A journal is dated on the last day of its month.
 - A journal has a line for each order. If that is more than the program takes, 1,000 for QuickBooks and 300 for Xero, it has one for each sponsor, or else only sums.
+- QuickBooks takes up to 100 invoices at a time. If a month has more, split that file, with the first line in each part.
 - **When Xero asks whether amounts include tax, say that they do.** In QuickBooks, choose the way days are written that you chose here, and turn on custom transaction numbers first so that it keeps yours.
 - **Credit notes aren't in the file**, because neither program takes them from it. The screen says which months have some: enter those yourself.
 - **Tax isn't taken out of what was earned.** If your prices hold tax, move it to your tax account yourself, or ask your accountant how.

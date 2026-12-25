@@ -206,6 +206,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/admin/Calendar.tsx`      | Draws that calendar, for `Blocks.tsx`                                                            |
 | `src/admin/Form.tsx`          | Every form, made of Kumo's fields. `form.ts` holds its rules, pure                              |
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
+| `scripts/tour.mjs`            | Takes the pictures of `docs/tour.md`: types a made-up booking into an empty dev server and opens six of its screens. Run it again when one of them changes |
 | `scripts/proof.mjs`           | Counts 1,000 showings, pauses an order during traffic and times decisions, against a dev server (`pnpm proof`) |
 | `scripts/preview-output.mjs`  | Puts a branch's build where Cloudflare's preview finds it. Never on main                       |
 | `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `drawings.ts` its pictures, `main.ts` the page. `gallery.ts` is a second one, with every kind of ad side by side and the places they can go, and `kinds.ts` is what both show (pure). They are pages of the website |

@@ -33,6 +33,8 @@ Sign-in and the admin come from [EmDash](https://github.com/emdash-cms/emdash), 
 
 **[Open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy a made-up ad on a made-up website, watch a day of readers decide who sees it, and check that you got your share. Then try four harder days: two competitors, a whole page, a goal, and readers who say no to other companies. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
 
+**[Take the tour](docs/tour.md)**: six screens of a real server, following one made-up booking from the media kit to its results.
+
 **[See every kind of ad](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, live and side by side, in the light and in the dark, with the places they can go.
 
 ## Documentation
@@ -41,6 +43,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 
 | To | Read |
 | --- | --- |
+| See its screens before you install anything | [A tour in six screens](docs/tour.md) |
 | Decide between this and another product | [Compared with others](docs/compare.md) |
 | Find your way in the admin, and let others in | [The admin](docs/admin.md) |
 | Choose a kind of ad, and know what each needs | [The kinds of ad](docs/ads.md) |

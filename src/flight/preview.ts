@@ -13,7 +13,8 @@
 import { HOLDS } from "./ads.ts";
 import { type Ad, type Fields, served } from "./creative.ts";
 import { keyOf, ours } from "./key.ts";
-import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
+import { isAddress, keysAt } from "./pages.ts";
+import { allows, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
 import { sign } from "./tokens.ts";
 import { dayIn, isDay, leftToday } from "./time.ts";
 import { campaignOf, linked } from "./utm.ts";
@@ -34,6 +35,39 @@ export async function previewToken(db: D1Database, creative: number, ends: numbe
 export const LOOK_DAYS = 1;
 export async function lookToken(db: D1Database, kind: "a" | "c", id: number, ends: number): Promise<string> {
 	return `${kind}${id}.${ends}.${await sign(`look.${kind}.${id}.${ends}`, await keyOf(db))}`;
+}
+
+/**
+ * A link for an ad that is still being typed ("d"). It names only the site: the
+ * words and the picture stay in the sponsor's browser, whose own window hands
+ * them to the page (client/try.js, client/draft.js). So it shows nothing to
+ * anyone else, and there is nothing of it here to keep.
+ */
+export const DRAFT_MINUTES = 30;
+export async function draftLink(db: D1Database, site: Site, keys: string[], now: number): Promise<string> {
+	const ends = now + DRAFT_MINUTES * 60;
+	return `${tryPage(site, keys)}#${FRAGMENT}=d${site.id}.${ends}.${await sign(`draft.${site.id}.${ends}`, await keyOf(db))}`;
+}
+
+/** The page a sponsor sees it on: the site's own choice, unless the ad is for other pages, and else the home page. */
+export function tryPage(site: Pick<Site, "domains" | "pages" | "try_page">, keys: string[]): string {
+	const addresses = keys.filter(isAddress);
+	const chosen = site.try_page;
+	if (chosen && (addresses.length === 0 || keysAt(site.pages, chosen).some((key) => addresses.includes(key)))) return chosen;
+	// "/blog/*" is the blog's own page too. Any other star could be anything.
+	const plain = addresses.map((key) => key.replace(/\/\*$/, "") || "/").find((key) => !key.includes("*"));
+	return plain ? `https://${site.domains[0]}${plain}` : chosen || `https://${site.domains[0]}/`;
+}
+
+/** Whether such a link is good on this site. The page then asks the window that opened it for the ad. */
+export async function drafting(db: D1Database, body: unknown, origin: string | null, now: number): Promise<{ ok: true; draft: true } | null> {
+	const { v, site: key, token } = (body ?? {}) as Record<string, unknown>;
+	const [, id, ends, sign] = (typeof token === "string" && /^d(\d{1,15})\.(\d{1,12})\.([a-f0-9]{64})$/.exec(token)) || [];
+	if (v !== 1 || typeof key !== "string" || !KEY.test(key) || !sign) return null;
+	if (Number(ends) <= now || !(await ours(db, `draft.${id}.${ends}`, sign))) return null;
+	const row = await db.prepare("SELECT * FROM sites WHERE id = ? AND key = ?").bind(Number(id), key).first<SiteRow>();
+	const site = row && toSite(row);
+	return site?.enabled && site.selling && site.tries && allows(site, origin) ? { ok: true, draft: true } : null;
 }
 
 /** The creative a link shows on this site, or null when the link or the asker isn't good. */

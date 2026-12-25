@@ -27,6 +27,9 @@ export interface Site {
 	unasked: boolean;
 	/** Whether no ad at all is asked for before the reader said yes. */
 	waits: boolean;
+	/** Whether sponsors can see an ad on the website while they still type it (preview.ts), and on which page. Empty is the home page. */
+	tries: boolean;
+	try_page: string;
 	/** The UTM tags its ads' links get, or empty. */
 	utm: string;
 	/** What a sponsor accepts with a request, or empty. */
@@ -54,7 +57,7 @@ export interface Site {
 	ceiling: number;
 }
 
-export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "listing" | "why" | "timing" | "holds" | "unasked" | "waits"> & {
+export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "listing" | "why" | "timing" | "holds" | "unasked" | "waits" | "tries"> & {
 	domains: string;
 	enabled: number;
 	pages: string;
@@ -62,6 +65,7 @@ export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "
 	listing: number;
 	why: number;
 	timing: number;
+	tries: number;
 	holds: number;
 	waits: number;
 };
@@ -88,6 +92,7 @@ export function toSite(row: SiteRow): Site {
 		listing: row.listing === 1,
 		why: row.why === 1,
 		timing: row.timing === 1,
+		tries: row.tries === 1,
 		holds: row.holds === 1,
 		unasked: row.holds === 2,
 		waits: row.waits === 1,

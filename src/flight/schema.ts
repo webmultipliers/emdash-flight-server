@@ -886,6 +886,8 @@ export const MIGRATIONS: string[][] = [
 		...["film", "film_size", "seconds", "captions", "silent", "spoken"].map((name) => `ALTER TABLE creatives ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`),
 		"ALTER TABLE placements ADD COLUMN autoplay INTEGER NOT NULL DEFAULT 0",
 	],
+	// Whether sponsors can see an ad on the website while they still type it, and on which page.
+	["ALTER TABLE sites ADD COLUMN tries INTEGER NOT NULL DEFAULT 1", "ALTER TABLE sites ADD COLUMN try_page TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

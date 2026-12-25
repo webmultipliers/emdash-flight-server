@@ -116,6 +116,9 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		holds:
 			"true or false: whether an ad with another company's code waits until the site's consent tool says that the reader let that company in; true for a new site",
 		waits: "true or false: whether no ad at all is asked for before the consent tool or the page says yes",
+		tries:
+			"true or false: whether sponsors can open the website with the ad in its place while they still type it. Only their own browser sees it, and nothing is sent or kept",
+		try_page: "the page of the website they see it on, one with placements, such as https://example.com/an-article. Empty is the home page",
 		pitch: "what that page says first",
 		logo: "an image's key, from the images tool, for the pages sponsors see",
 		color: "of the buttons on those pages, such as #0a7d4b",

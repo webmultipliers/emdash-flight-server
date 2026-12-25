@@ -58,7 +58,7 @@ import { sayShare } from "./past.ts";
 import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
 import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, readPrivate, readSizes, showPicture } from "./pictures.ts";
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
-import { FRAGMENT, previewToken } from "./preview.ts";
+import { draftLink, FRAGMENT, previewToken } from "./preview.ts";
 import { type Act, actsIn, redeem, tellActs } from "./acts.ts";
 import { type AdDid, adsDid, inView, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
@@ -165,11 +165,15 @@ export async function sponsorPage(
 	guessing: () => Promise<boolean> = async () => false,
 	/** What cuts one picture into every size (client/cut.js). The router gives it. */
 	cutter = "",
+	/** What opens the website with the ad in its place (client/try.js). The router gives it. */
+	trier = "",
 ): Promise<Response> {
 	try {
 		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
 		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
-		return link ? await status(request, db, key, link, now, bucket, send) : await offers(request, db, key, sender, now, bucket, pricer, guessing, cutter);
+		return link
+			? await status(request, db, key, link, now, bucket, send)
+			: await offers(request, db, key, sender, now, bucket, pricer, guessing, cutter, trier);
 	} catch (error) {
 		console.error("[flight]", error);
 		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
@@ -305,6 +309,7 @@ async function offers(
 	pricer: string,
 	guessing: () => Promise<boolean>,
 	cutter: string,
+	trier: string,
 ): Promise<Response> {
 	const shop = await shopOf(db, key, now);
 	if (!shop?.site.enabled || !shop.site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
@@ -322,14 +327,27 @@ async function offers(
 			headers: { "Cache-Control": "no-store" },
 		});
 	}
+	// Where an ad that is being typed can be seen. Nothing of the ad is asked for, and nothing is written.
+	const tried = url.searchParams.get("try");
+	if (tried !== null && request.method !== "POST") {
+		const one = sold.find((each) => String(each.id) === tried);
+		if (!site.tries || !one) return Response.json({}, { status: 404, headers: { "Cache-Control": "no-store" } });
+		const places = spots
+			.filter((spot) => parts(one.placements).includes(String(spot.id)))
+			.map((spot) => ({ key: spot.key, formats: parts(spot.formats), sizes: parts(spot.sizes) }));
+		const picked = url.searchParams.get("page") ?? "";
+		const keys = parts(one.pages).filter((page) => !one.choose || page === picked || picked === "");
+		return Response.json(places.length > 0 ? { address: await draftLink(db, site, keys, now), places } : {}, { headers: { "Cache-Control": "no-store" } });
+	}
 	const joining = (code: number, wish: Partial<Wish>, wrong: Partial<Wish>, why = "") =>
 		page(code, `Sponsor ${site.name}`, offerForm(shop, {}, {}, newKey(), "", terms, { wish, problems: wrong, why }), site, {
 			script: codes.length > 0 || sold.some(isMoving) ? pricer : "",
 		});
 	const cuts = sold.some((one) => pictured(one, spots)) ? cutter : "";
+	const tries = canTry(shop) ? trier : "";
 	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "", theirs: Theirs | null = null, mine = "") =>
 		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms, undefined, theirs, mine), site, {
-			script: (codes.length > 0 || sold.some(isMoving) ? pricer : "") + cuts,
+			script: (codes.length > 0 || sold.some(isMoving) ? pricer : "") + cuts + tries,
 			style: cuts && CUTTER,
 		});
 
@@ -415,6 +433,9 @@ async function offers(
 	if (!made) return retry(429, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
+
+/** Whether the form offers to show the ad on the website: only for ads that have a place there. */
+const canTry = ({ site, sold }: Shop): boolean => site.tries && sold.some((one) => one.placements !== "");
 
 /** What a package costs from some first day on, or null when it can't be said. */
 function quoted(shop: Shop, id: string, starts: string, picked: string, code?: Code): Quote | null {
@@ -725,6 +746,7 @@ function offerForm(
 				${offered.some((one) => one !== "banner") ? field("desc", offered.includes("text") ? `Message${offered.includes("image") ? ' <span class="for-image">(optional)</span>' : ""}` : "Message (optional)", `Up to ${LIMITS.desc} characters`) : ""}
 				${offered.some((one) => one !== "banner") ? field("ctatext", "Link text", `Up to ${LIMITS.ctatext} characters, such as “Start a free trial”`) : ""}
 				${field("url", "Address it opens", "", 'type="url" placeholder="https://" inputmode="url"')}
+				${canTry(shop) ? SEE : ""}
 			</fieldset>
 			<fieldset><legend>About you</legend>
 				<p class="hint">Only ${esc(site.name)} sees this.</p>
@@ -747,6 +769,13 @@ function offerForm(
 		</form>
 		${waitingForm(shop, joining)}`;
 }
+
+/** Shows the ad on the website before it is sent (client/try.js), which also shows these. */
+const SEE = `<div class="field for-ad" data-try hidden>
+					<p class="hint" id="try-hint">Your ad as it is now, on the website itself. Only you see it, and nothing is sent yet.</p>
+					<p><button type="button" class="quiet" data-width="full" aria-describedby="try-hint">See it on the website</button> <button type="button" class="quiet" data-width="phone" aria-describedby="try-hint">On a phone’s width</button></p>
+					<p class="problem" role="status"></p>
+				</div>`;
 
 /** The pictures a sponsor keeps, to choose one of again. */
 const mineOf = (theirs: Theirs | null, chosen: string): string =>

@@ -62,6 +62,8 @@ The script is public, and so is what it holds: the site's label, its placements'
 
 A preview link shows its creative on any of your sites, not only where it is booked.
 
+While a sponsor still types an ad, the form can [show it on your website](selling.md#a-sponsor-sees-their-ad-on-your-website-first). The script then loads `/v1/draft.js`, about 3 KB, on that page only, and asks the window with the form for the ad. It listens to nobody but your ad server's own page. A page with a `Cross-Origin-Opener-Policy` of `same-origin` can't reach that window, and a content security policy has to allow `blob:` in `img-src` for the picture.
+
 ## Targeting
 
 A flight can be for some pages only. List them on the site's page in the admin, one on a line, then tick them on the flight.

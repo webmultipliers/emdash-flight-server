@@ -49,6 +49,52 @@ async function page(voices: { top?: number; side?: number } = {}) {
 
 const names = (answers: Shown[]) => answers.map((one) => one.fields?.sponsored ?? (one.keep ? "stays" : "nothing"));
 
+test("whoever is thanked is on the page as anyone is, and an order with the whole page is drawn once", async () => {
+	const { db, placement, side, sponsor, order, contoso, fabrikam, ask } = await page({ top: 50 });
+	for (const one of [placement, side]) await add(db, "placements", { fill_1: "thanks", fill_2: "", fill_3: "" }, one);
+	await add(db, "sponsors", { listed: true }, fabrikam.sponsor);
+	// Contoso competes with Northwind, and is the only one with an ad in the side.
+	await add(db, "flights", { voice: 50 }, contoso.flight);
+	await add(db, "flights", { enabled: false }, fabrikam.flight);
+	await add(db, "orders", { whole: true }, order);
+	await book(
+		db,
+		{
+			...{ sponsor_id: String(sponsor), sponsored: "Northwind", desc: "Hello.", ctatext: "See it", url: "https://example.com/", kind: "paid" },
+			starts: "2027-01-01",
+			ends: "2027-01-31",
+			voice: 50,
+			placements: [side],
+		},
+		ACTOR,
+		NOW,
+	);
+	const all = await everything(db);
+	for (const one of all.orders.filter((each) => each.sponsor_id === sponsor)) await add(db, "orders", { whole: true }, one.id);
+	await add(db, "sponsors", { listed: true }, sponsor);
+	const drawn = async (values: number[]) => {
+		const next = [...values];
+		const answer = await decide(
+			db,
+			{ v: 1, site: "shop", keys: [], device: "phone", placements: [{ id: "top" }, { id: "side" }], shown: [] },
+			ORIGIN,
+			NOW,
+			undefined,
+			() => next.shift() ?? 0,
+		);
+		return (answer?.placements ?? []) as (Shown & { format?: string; fields?: { sponsors?: { name: string }[] } })[];
+	};
+	// It won, so it has both.
+	assert.deepEqual(names(await drawn([0, 0])), ["Northwind", "Northwind"]);
+	// It lost, and the thank-you names it: it gets no second try in the other placement.
+	const lost = await drawn([0.99, 0, 0]);
+	const named = lost.flatMap((one) => one.fields?.sponsors?.map((each) => each.name) ?? []);
+	assert.ok(named.includes("Northwind"));
+	assert.ok(!lost.some((one) => one.fields?.sponsored), "neither it, nor its competitor beside the thank-you");
+	const token = lost.find((one) => one.format === "thanks")?.token as string;
+	assert.deepEqual(names(await ask(["side"], 0, [token])), ["nothing"], "also when the other placement asks later");
+});
+
 test("two sponsors of one category never show on a page together, however it asks", async () => {
 	const { db, sponsor, contoso, ask } = await page();
 	for (const random of [0, 0.4, 0.6, 0.99]) assert.deepEqual(names(await ask(["top", "side"], random)), ["Northwind", "Fabrikam"]);

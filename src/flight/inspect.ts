@@ -146,7 +146,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 		beside: other?.id ?? 0,
 		sent: { keys, sizes },
 		steps,
-		thanks: { chance: chances.get(THANKS_ID) ?? 0, names: names?.sponsors.map((one) => one.name) ?? [] },
+		thanks: { chance: chances.get(THANKS_ID) ?? 0, names: names?.says.sponsors.map((one) => one.name) ?? [] },
 		flights: all.flights
 			.filter((one) => one.placement_id === placement.id)
 			.map((one) => {

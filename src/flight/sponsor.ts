@@ -1989,7 +1989,7 @@ button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background
 .wide { overflow-x: auto; margin-block-end: 0.75rem; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 0.5rem 0.5rem 0.5rem 0; border-block-end: 1px solid var(--line); text-align: end; }
-th { font-weight: 400; }
+th { font-weight: 400; overflow-wrap: normal; }
 th:first-child { text-align: start; }
 thead th, .total > * { font-weight: 600; }
 dl { display: grid; grid-template-columns: fit-content(8rem) 1fr; gap: 0.25rem 1.5rem; margin: 0; }

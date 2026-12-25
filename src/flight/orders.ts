@@ -115,6 +115,9 @@ export const COUNTS = (table = "payments"): string =>
 /** In SQL: what came in for an order, whatever went back later. */
 export const RECEIVED = (id: string): string => `(SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = ${id} AND amount > 0 AND ${COUNTS()})`;
 
+/** In SQL: what is left of it, without what went back. */
+export const LEFT_OF = (id: string): string => `(SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = ${id} AND ${COUNTS()})`;
+
 /**
  * The currencies that don't have two decimals, by how many they have. Amounts
  * are stored in a currency's smallest unit, so one that changes here would make
@@ -133,13 +136,29 @@ export const DECIMALS = new Map(Object.entries(PLACES).flatMap(([places, currenc
 /** How many decimals a currency has, or null when it can't be one. */
 export const decimals = (currency: string): number | null => (/^[A-Z]{3}$/.test(currency) ? (DECIMALS.get(currency) ?? 2) : null);
 
-/** An amount as typed, such as "1,250.50", in the currency's smallest unit. Null when it can't be read. */
+/** Digits in groups of three, as they are written in one place or another: 1,250, 1.250.000, 1 250 or 1,25,000. */
+const GROUPED = /^[1-9]\d{0,2}(?:([., \u00a0\u202f'’])\d{3}(?:\1\d{3})*|(?:,\d{2})+,\d{3})$/;
+
+/**
+ * An amount as typed, such as "1,250.50" or "1.250,50", in the currency's
+ * smallest unit. Null when it can't be read, or could be two amounts: "1,250"
+ * in a currency with three decimals.
+ */
 export function toUnits(typed: string, currency: string): number | null {
 	const places = decimals(currency);
-	const amount = typed.replaceAll(",", "");
-	if (places === null || !/^\d{1,10}(\.\d+)?$/.test(amount)) return null;
-	const [whole, part = ""] = amount.split(".");
-	return part.length > places ? null : Number(whole + part.padEnd(places, "0"));
+	if (places === null) return null;
+	const text = typed.trim();
+	const at = Math.max(text.lastIndexOf("."), text.lastIndexOf(","));
+	const mark = text[at];
+	const [before, after] = at < 0 ? [text, ""] : [text.slice(0, at), text.slice(at + 1)];
+	// The last mark is the decimal one, unless there are more of it, or it is a comma before three digits that can't be decimals.
+	const grouped = at >= 0 && GROUPED.test(text) && (before.includes(mark) || mark === ",");
+	if (grouped && mark === "," && !before.includes(mark) && places >= 3) return null;
+	const [whole, part] = grouped ? [text, ""] : [before, after];
+	if ((at >= 0 && !grouped && !/^\d+$/.test(part)) || part.length > places) return null;
+	if (!/^\d+$/.test(whole) && !(GROUPED.test(whole) && (grouped || at < 0 || !whole.includes(mark)))) return null;
+	const digits = whole.replace(/\D/g, "");
+	return digits.length > 10 ? null : Number(digits + part.padEnd(places, "0"));
 }
 
 /** The amount again as it is typed: 125050 in USD is "1250.50". */

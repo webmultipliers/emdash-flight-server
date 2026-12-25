@@ -12,6 +12,7 @@
  */
 
 import { soldIn, orderLines } from "./agreements.ts";
+import { fromTool, TWICE } from "./billing.ts";
 import { newKey } from "./links.ts";
 import { load } from "./load.ts";
 import { INVOICED, partsOf, priceIn, toUnits } from "./orders.ts";
@@ -213,6 +214,12 @@ export async function writeInvoice(db: D1Database, id: number, values: Values, a
 	const docs = await invoicesOf(db, id);
 	const open = billable(order, billedSoFar(docs));
 	if (!open) throw new Problem(order.kind === "paid" ? "There is nothing left to bill on this order." : "Only a paid order has invoices.");
+	// A tool that sends the same call again would bill the next part too.
+	const newest = docs.filter((one) => one.kind === "invoice").toSorted((a, b) => b.id - a.id)[0];
+	if (fromTool(actor) && newest && newest.at > now - TWICE && (text(values, "due") === "" || text(values, "due") === newest.due))
+		throw new Problem(
+			`Invoice ${newest.code} was written for this order a moment ago, so no other one was. To bill more now, say on which day that is due, or wait ten minutes.`,
+		);
 	const { amount, due: agreed } = (values.what !== "rest" && open.part) || open.rest;
 	const day = dayIn(now, site.time_zone);
 	const due = text(values, "due") || agreed || day;
@@ -258,6 +265,14 @@ export async function writeNote(db: D1Database, id: number, invoice: number, val
 	if (rest.amount - amount < rest.tax - tax) throw new Problem("That would leave more tax than the invoice still comes to. Take back more of the tax.");
 	const note = short(values, "note", "the reason");
 	if (note === "") throw new Problem("Say what it corrects. The sponsor reads this.");
+	const same = docs.find(
+		(each) =>
+			each.kind === "note" && each.of_id === one.id && each.amount === amount && each.at > now - TWICE && (JSON.parse(each.words) as Words).note === note,
+	);
+	if (fromTool(actor) && same)
+		throw new Problem(
+			`Credit note ${same.code} says the same and was written a moment ago, so it wasn’t written again. If this is another one, say so in its note.`,
+		);
 	const old = JSON.parse(one.words) as Words;
 	const words = await speaking(
 		site,

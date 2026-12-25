@@ -52,6 +52,22 @@ test("the parts of an order are billed one after the other, to the cent", async 
 	await assert.rejects(write(), /nothing left to bill/);
 });
 
+test("a tool that sends the same call twice writes one invoice, and one credit note", async () => {
+	const { db, id, read } = await billing();
+	const tool = { ...ACTOR, via: "api" as const };
+	const write = (values: Values = {}, now = NOW) => writeInvoice(db, id, values, tool, now);
+	await write();
+	await assert.rejects(write({}, NOW + 60), /INV-0001 was written for this order a moment ago/);
+	assert.equal(await write({ due: "2027-02-15" }, NOW + 60), "INV-0002");
+	assert.equal(await write({}, NOW + 700), "INV-0003");
+	const [one] = (await read()).filter((each) => each.code === "INV-0001");
+	const note = (words: string, now: number) => writeNote(db, id, one.id, { amount: "10", note: words }, tool, now);
+	await note("Fewer days", NOW + 700);
+	await assert.rejects(note("Fewer days", NOW + 760), /a moment ago/);
+	await note("Fewer days, the second week", NOW + 760);
+	assert.equal((await read()).length, 5);
+});
+
 test("a page says what was billed, to whom, and what is left to pay", async () => {
 	const { db, id, write, read, say } = await billing();
 	await recordPayment(db, id, { amount: "100", day: "2027-01-10" }, ACTOR, NOW);

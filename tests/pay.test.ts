@@ -84,6 +84,16 @@ test("only a restricted key that can do what is needed is kept, and it is shown 
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM pay_accounts").get()?.n, 0);
 });
 
+test("a page of the account that only carries an attempt's number pays for nothing", async () => {
+	const { service, press, look, paid, order } = await paying();
+	await press();
+	const [real] = [...service.sessions.values()];
+	service.pays({ id: "cs_live_other", amount_total: 1 });
+	assert.ok(real && order);
+	await look();
+	assert.equal((await paid()).length, 0);
+});
+
 test("a sponsor pays exactly what is owed, and is told so when they come back", async () => {
 	const { service, words, press, open, path, paid, its, alerts, log, look, db, order } = await paying();
 	await recordPayment(db, order, { amount: "250.50", day: "2027-01-09" }, ACTOR, NOW);
@@ -511,6 +521,53 @@ test("disconnecting closes the pages that are open, and an order waiting for one
 	assert.equal([...service.sessions.values()][0].status, "expired");
 	await remove(db, "orders", order, ACTOR, NOW);
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM checkouts").get()?.n, 0);
+});
+
+test("a key of another account closes the pages of the one before, and what was paid there is said", async () => {
+	const { service, press, db, alerts } = await paying();
+	const other = `rk_live_${"c".repeat(24)}`;
+	const elsewhere = stripe();
+	/** Two accounts: each answers for its own key. */
+	const both: typeof service.send = (url, init) => (JSON.stringify(init.headers).includes(other) ? elsewhere : service).send(url, init);
+	const state = () => [...service.sessions.values()].at(-1)?.status;
+	const row = async () => (await db.prepare("SELECT status FROM checkouts ORDER BY at DESC, rowid DESC").first<{ status: string }>())?.status;
+	await press();
+	await connectPay(db, { key: `rk_live_${"d".repeat(24)}` }, ACTOR, NOW, both);
+	assert.equal(state(), "open", "another key of the same account changes nothing");
+	await connectPay(db, { key: other }, ACTOR, NOW, both);
+	assert.deepEqual([state(), await row()], ["expired", "expired"]);
+	assert.equal(alerts().length, 0);
+
+	// The old key can't close it any more, and somebody pays.
+	await connectPay(db, { key: KEY }, ACTOR, NOW, both);
+	await press(undefined, NOW + 1);
+	service.meanwhile = async (path) => {
+		service.unknown = path.endsWith("/expire");
+	};
+	await connectPay(db, { key: other }, ACTOR, NOW + 2, both);
+	service.meanwhile = null;
+	service.pays();
+	assert.equal(await row(), "open");
+	for (const later of [3, 4]) await lookForPayments(db, NOW + later * 3600, true, both);
+	assert.equal(await row(), "expired");
+	assert.equal(alerts().length, 1);
+	assert.match(alerts()[0], /order #\d+ was paid in your other Stripe account.*1250\.50 USD.*record it/);
+});
+
+test("every page that asks for an old price is closed, however many are open", async () => {
+	const { service, press, db, sqlite, order } = await paying();
+	await press();
+	const [first] = [...service.sessions.values()];
+	for (let at = 2; at <= 7; at++) {
+		service.sessions.set(`cs_live_${at}`, { ...first, id: `cs_live_${at}` });
+		const names = (sqlite.prepare("SELECT name FROM pragma_table_info('checkouts')").all() as { name: string }[]).map((one) => one.name);
+		const its = names.map((name) => (name === "ref" ? `'ref${at}'` : name === "session" ? `'cs_live_${at}'` : name));
+		sqlite.exec(`INSERT INTO checkouts (${names.join(", ")}) SELECT ${its.join(", ")} FROM checkouts LIMIT 1`);
+	}
+	await add(db, "orders", { amount: "900" }, order);
+	await closeStale(db, NOW, service.send);
+	assert.deepEqual(new Set([...service.sessions.values()].map((one) => one.status)), new Set(["expired"]));
+	assert.equal(service.sessions.size, 7);
 });
 
 test("credit closes the page that asks for the whole price, and waits for money that is on its way", async () => {

@@ -49,7 +49,7 @@ A link in a sponsored post or a podcast passes through the server, which counts 
 
 Where you put [an ad in your emails](email-ads.md), a reader's email service asks this server for its picture. The address holds a code for the email and one for the subscriber, which your service writes. The server works out the ad from them and doesn't store them. An email address there is refused and not used.
 
-For a reader whose ad changed after their email was first opened, the server keeps which ad they saw last, under a scrambled name made from the two codes and a secret of the server, for 30 days from the email's first opening. Nothing says who that is, and the name is in no backup. What is counted are totals of a day: pictures loaded, how many of them were loaded ahead or without a reader's code, and clicks.
+For each email, the server keeps how its readers were split between the ads, under a scrambled name made from the email's code and a secret of the server, for 400 days. For a reader whose ad changed after their email was first opened, the server keeps which ad they saw last, under a scrambled name made from the two codes and a secret of the server, for 30 days from the email's first opening. Nothing says who that is, and the name is in no backup. What is counted are totals of a day: pictures loaded, how many of them were loaded ahead or without a reader's code, and clicks.
 
 ## Your sponsors
 

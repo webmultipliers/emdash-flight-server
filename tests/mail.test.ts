@@ -4,7 +4,21 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { decide } from "../src/flight/decide.ts";
-import { type Asked, forgetKept, forgetMail, KEPT, MOST_NEW, nothing, picture, pressed, readCode, type Sender, tagOf, write } from "../src/flight/mail.ts";
+import {
+	type Asked,
+	forgetKept,
+	forgetMail,
+	hideCodes,
+	KEPT,
+	MOST_NEW,
+	nothing,
+	picture,
+	pressed,
+	readCode,
+	type Sender,
+	tagOf,
+	write,
+} from "../src/flight/mail.ts";
 import { purge } from "../src/flight/count.ts";
 import { type MailDid, mailDid, sayMail } from "../src/flight/report.ts";
 import { showOrder } from "../src/flight/sponsor.ts";
@@ -372,3 +386,26 @@ test("marks go 30 days after their email was first opened, and the email's row l
 	assert.equal(rows("emails"), 0);
 	assert.equal((sqlite.prepare("SELECT day FROM email_totals LIMIT 1").get() as { day: string }).day, DAY);
 });
+
+test("an email's code is kept scrambled, and one an older version kept as it came is scrambled too", async () => {
+	const { db, sqlite, opens, settled, rows } = await sending();
+	await opens("r1");
+	await settled();
+	const code = () => (sqlite.prepare("SELECT code FROM emails").get() as { code: string }).code;
+	const name = code();
+	assert.match(name, /^~[0-9a-f]{32}$/);
+	assert.equal(everythingIn(sqlite).includes("issue-1"), false);
+	// As a version before 0.99.1 wrote it.
+	sqlite.prepare("UPDATE emails SET code = 'issue-1'").run();
+	await hideCodes(db);
+	assert.deepEqual([code(), rows("emails")], [name, 1]);
+	// After going back and forward an email can have both: the scrambled one stays.
+	sqlite.prepare("INSERT INTO emails (placement_id, code, day, split, at) SELECT placement_id, 'issue-1', day, split, at FROM emails").run();
+	await hideCodes(db);
+	assert.deepEqual([code(), rows("emails")], [name, 1]);
+});
+
+/** Every value of the tables about emails, as one text. */
+function everythingIn(sqlite: { prepare: (sql: string) => { all: () => unknown[] } }): string {
+	return JSON.stringify(["emails", "email_marks", "email_totals"].map((table) => sqlite.prepare(`SELECT * FROM ${table}`).all()));
+}

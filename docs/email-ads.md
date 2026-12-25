@@ -80,4 +80,4 @@ A load is one request, where an ad on a website is three. Counts are written tog
 
 ## Privacy
 
-The codes are never stored. From them and a secret of this server, a scrambled name is worked out, and kept only for a reader whose ad changed after their email was first opened, for 30 days. See [Privacy](privacy.md#readers-of-your-emails).
+The codes are never stored. From them and a secret of this server, scrambled names are worked out: one for the email, kept for 400 days so that its readers stay split as they were, and one for a reader, kept only where their ad changed after their email was first opened, for 30 days. See [Privacy](privacy.md#readers-of-your-emails).

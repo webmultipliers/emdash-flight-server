@@ -83,6 +83,8 @@ Call it with every answer, also a later one. It counts for all companies at once
 
 ### CookieYes
 
+In WordPress, CookieYes tells your page about answers only when its plugin is connected to the CookieYes web app.
+
 ```html
 <script>
 	window.flight = window.flight || { cmd: [] };

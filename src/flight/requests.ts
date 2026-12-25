@@ -10,6 +10,7 @@
 import { alerting } from "./alerts.ts";
 import { type Held, leftOn, openings, type Span, taken } from "./availability.ts";
 import { bannerSize, FORMATS, isWebAddress, LIMITS } from "./creative.ts";
+import { formatOf } from "./formats.ts";
 import { newKey } from "./links.ts";
 import { filled, issuesFrom, lastStart, sayIssues, type Taker } from "./newsletters.ts";
 import { fromUnits, priceIn, renewTime, toUnits } from "./orders.ts";
@@ -88,10 +89,10 @@ export function kindsOf(one: Package, placements: Placement[]): { formats: strin
 	const wants = its.map((placement) => ({ name: placement.name, sizes: parts(placement.sizes) }));
 	const sizes = [...new Set(wants.flatMap((each) => each.sizes))];
 	const takes = (format: string) => its.every((placement) => parts(placement.formats).includes(format));
-	// An HTML ad is a program, so a stranger can't send one.
+	// A stranger can't send every kind: an HTML ad is a program.
 	const formats = Object.keys(FORMATS).filter(
 		(format) =>
-			format !== "html" &&
+			formatOf(format).asked &&
 			takes(format) &&
 			(format === "text" || one.pictures === 1) &&
 			(format !== "banner" || (wants.length > 0 && wants.every((each) => each.sizes.length > 0))),

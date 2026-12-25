@@ -6,19 +6,13 @@
 
 import { alerting } from "./alerts.ts";
 import { adsOf, holds, MOST_ADS, readMore, writeMore } from "./ads.ts";
-import { type Ad, isWebAddress, LIMITS } from "./creative.ts";
+import { type Ad, isWebAddress, LIMITS, ownOf, wordsIn } from "./creative.ts";
+import { formatOf } from "./formats.ts";
 import { load } from "./load.ts";
 import { clean, LONGEST } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { type Actor, type Creative, type Order, Problem, remove, save, typed } from "./store.ts";
 
-/** The words of an ad a sponsor can change, by its format. */
-const WORDS: Record<string, (keyof typeof NAMES)[]> = {
-	text: ["sponsored", "desc", "ctatext", "url"],
-	image: ["sponsored", "title", "desc", "ctatext", "url", "alt"],
-	banner: ["sponsored", "url", "alt"],
-	html: ["sponsored", "url", "alt"],
-};
 export const NAMES = {
 	sponsored: "Business name",
 	title: "Headline",
@@ -28,7 +22,11 @@ export const NAMES = {
 	alt: "What the image shows",
 } as const;
 export type Word = keyof typeof NAMES;
-export const wordsOf = (ad: Pick<Ad, "format">): Word[] => WORDS[ad.format] ?? WORDS.text;
+/** The words of an ad a sponsor can change. The name on one with words of its own goes to their analytics. */
+export const wordsOf = ({ format }: Pick<Ad, "format">): Word[] => {
+	const words = wordsIn(format);
+	return [...(words.length > 0 ? words : (["sponsored"] as const)), "url", ...(formatOf(format).fields.includes("alt") ? (["alt"] as const) : [])];
+};
 
 /** The most answers one order takes in a day. Each can be an email to the operator. */
 export const DAILY = 20;
@@ -57,13 +55,15 @@ export interface Answer {
 
 /** What readers see of an ad, always written the same way, so two can be compared. */
 export function shownAd(ad: Ad): string {
-	const { format, img, icon } = ad;
+	const { format } = ad;
+	const { fields } = formatOf(format);
 	return JSON.stringify({
 		format,
 		...Object.fromEntries(wordsOf(ad).map((name) => [name, ad[name]])),
-		img: format === "text" ? "" : img,
-		icon: format === "image" ? icon : "",
-		...(format === "html" && { code: ad.code ?? "", size: ad.size ?? "" }),
+		img: fields.includes("img") ? ad.img : "",
+		icon: fields.includes("icon") ? ad.icon : "",
+		...ownOf(ad),
+		...(fields.includes("code") && { code: ad.code ?? "", size: ad.size ?? "" }),
 	});
 }
 
@@ -142,7 +142,7 @@ export function readChange(sent: URLSearchParams, ad: Creative): { typed: Wanted
 		for (const name of wordsOf(ad)) {
 			const value = values[name] ?? "";
 			const most = name in LIMITS ? LIMITS[name as keyof typeof LIMITS] : name === "alt" ? LONGEST_ALT : LONGEST.url;
-			if (value === "" && !(name === "desc" && ad.format === "image")) problems.push(`${where}${NAMES[name]}: fill this in.`);
+			if (value === "" && formatOf(ad.format).words[name as "desc"] !== "may") problems.push(`${where}${NAMES[name]}: fill this in.`);
 			else if ([...value].length > most) problems.push(`${where}${NAMES[name]}: use ${most} characters or fewer.`);
 			else if (name === "url" && !isWebAddress(value)) problems.push(`${where}${NAMES.url}: use a full web address, such as https://example.com/.`);
 		}

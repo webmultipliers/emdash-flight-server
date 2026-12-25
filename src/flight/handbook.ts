@@ -12,7 +12,8 @@ import { adsOf as turnsOf } from "./ads.ts";
 import { isFilling, stepsOf, THANKS, voiceOf } from "./engine.ts";
 import { saySteps } from "./fills.ts";
 import { deals } from "./deals.ts";
-import { FORMATS, saying } from "./creative.ts";
+import { inWords, saying } from "./creative.ts";
+import { formatOf } from "./formats.ts";
 import { linkAddress, linksOf } from "./links.ts";
 import { load } from "./load.ts";
 import { KINDS, owing, priceIn, STATUSES } from "./orders.ts";
@@ -254,8 +255,8 @@ async function home(it: Now): Promise<string> {
 const takes = (one: Placement): string =>
 	list(
 		parts(one.formats).map((format) => {
-			const name = `${(FORMATS[format] ?? format).replace(/^[A-Z](?![A-Z])/, (first) => first.toLowerCase())}s`;
-			return ["banner", "html"].includes(format) && one.sizes ? `${name} (${parts(one.sizes).join(", ").replaceAll("x", " × ")})` : name;
+			const name = `${inWords(format)}s`;
+			return formatOf(format).sized && one.sizes ? `${name} (${parts(one.sizes).join(", ").replaceAll("x", " × ")})` : name;
 		}),
 	);
 

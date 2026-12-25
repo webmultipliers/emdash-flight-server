@@ -1,9 +1,22 @@
-/** What a message holds, and what keeps a booking from running. Pure. */
+/** What a message holds, and what keeps a booking from running. What sets each kind of ad apart is in formats.ts. Pure. */
 
-export const FORMATS: Record<string, string> = { text: "Text ad", image: "Image ad", banner: "Banner", html: "HTML ad" };
+import { formatOf, KINDS_OF_AD, type Written } from "./formats.ts";
+
+export const FORMATS: Record<string, string> = Object.fromEntries(Object.entries(KINDS_OF_AD).map(([format, { name }]) => [format, name]));
 
 /** Whether Flight writes an ad's words. A banner and an HTML ad bring their own. */
-export const isWorded = (format: string): boolean => format !== "banner" && format !== "html";
+export const isWorded = (format: string): boolean => Object.keys(formatOf(format).words).length > 0;
+
+/** The words a kind of ad shows, in the order they are read. */
+export const wordsIn = (format: string): Written[] => Object.keys(formatOf(format).words) as Written[];
+
+/** Kinds of ad as a sentence lists them, such as “a text ad or an image ad”. */
+export const listKinds = (formats = Object.keys(FORMATS)): string => {
+	const names = formats.map((one) => `${/^[AEIO]|^HTML/.test(FORMATS[one]) ? "an" : "a"} ${inWords(one)}`);
+	return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+};
+/** A kind of ad in the middle of a sentence. */
+export const inWords = (format: string): string => (FORMATS[format] ?? format).replace(/^[A-Z](?![A-Z])/, (first) => first.toLowerCase());
 
 /** What a new placement takes. A banner needs a size too. */
 export const DEFAULT_FORMATS = ["text", "image"];
@@ -46,7 +59,11 @@ export const IMAGE_KEY = new RegExp(`^[0-9A-Z]{26}(?:\\.[0-9A-Z]{26})?\\.(${Obje
 export const CODE = /^(0|[a-f0-9]{32})\/([a-f0-9]{32})$/;
 
 /** A message, whatever its format. A text ad has no title and no pictures, and a banner is only a picture. */
-export interface Ad {
+/** What only some ads have, each in a column of its own that is empty for the others. */
+export const OWN = ["dark"] as const;
+export type Own = (typeof OWN)[number];
+
+export interface Ad extends Partial<Record<Own, string>> {
 	format: string;
 	sponsored: string;
 	title: string;
@@ -71,23 +88,46 @@ export function bannerSize({ img_width: width, img_height: height }: Pick<Ad, "i
 
 /** The size of slot an ad needs, of the ones a placement has, or empty when it needs none. */
 export const slotSize = (ad: Ad, sizes: string[]): string =>
-	ad.format === "banner" ? bannerSize(ad, sizes) : ad.format === "html" && sizes.includes(ad.size ?? "") ? (ad.size ?? "") : "";
+	formatOf(ad.format).picture === "sized" ? bannerSize(ad, sizes) : ad.format === "html" && sizes.includes(ad.size ?? "") ? (ad.size ?? "") : "";
 
 /** Whether an ad goes only where there is room for its size. */
-export const isSized = ({ format, size }: Pick<Ad, "format" | "size">): boolean => format === "banner" || (format === "html" && Boolean(size));
+export const isSized = ({ format, size }: Pick<Ad, "format" | "size">): boolean => formatOf(format).picture === "sized" || (format === "html" && Boolean(size));
 
 /** What a report calls a message: the words of it that say the most. */
-export const saying = ({ format, title, alt, desc }: Pick<Ad, "format" | "title" | "alt" | "desc">): string =>
-	format === "image" ? title : isWorded(format) ? desc : alt;
+export const saying = (ad: Pick<Ad, "format" | "title" | "alt" | "desc">): string => String(ad[formatOf(ad.format).saying as "title"] ?? "");
 
 export type Fields = Partial<Ad>;
 
 /** What a website is told about a message: only what its format shows. A banner is shown in a size. */
 export function served(ad: Ad, size = ""): Fields {
-	const { format, sponsored, title, desc, ctatext, url, img, alt, icon } = ad;
-	if (format === "banner") return { sponsored, url, img, alt, size: size || bannerSize(ad, Object.keys(SIZES)) || `${ad.img_width}x${ad.img_height}` };
-	if (format === "html") return { sponsored, url, code: ad.code ?? "", size: ad.size ?? "", alt, img };
-	return format === "image" ? { sponsored, title, desc, ctatext, url, img, alt, icon } : { sponsored, desc, ctatext, url };
+	const { fields, picture } = formatOf(ad.format);
+	return {
+		// What it doesn't have isn't said, so that no other ad's answer grows.
+		...Object.fromEntries(fields.filter((name) => ad[name] || !OWN.includes(name as Own)).map((name) => [name, ad[name] ?? ""])),
+		...(picture === "sized" && { size: size || bannerSize(ad, Object.keys(SIZES)) || `${ad.img_width}x${ad.img_height}` }),
+	};
+}
+
+/** What it has of its own, by name, for whoever compares two. */
+export const ownOf = (ad: Ad): Partial<Record<Own, string>> =>
+	Object.fromEntries(OWN.filter((name) => ad[name] && formatOf(ad.format).fields.includes(name)).map((name) => [name, ad[name]]));
+
+export interface Shown {
+	key: string;
+	/** Which one it is, when it isn't the ad's first picture. */
+	what: string;
+	alt: string;
+	/** Whether it is for a dark page, so that it is looked at on one. */
+	dark?: boolean;
+}
+
+/** Every picture of an ad that a person has to look at before it runs, the first one first. */
+export function picturesOf(ad: Ad): Shown[] {
+	const { fields } = formatOf(ad.format);
+	return [
+		...(fields.includes("img") ? [{ key: ad.img, what: "", alt: ad.alt }] : []),
+		...(fields.includes("dark") ? [{ key: ad.dark ?? "", what: "On a dark page", alt: ad.alt, dark: true }] : []),
+	].filter((one) => IMAGE_KEY.test(one.key));
 }
 
 /** Where a sponsor pays: a web address, and only over https. */
@@ -106,26 +146,28 @@ export function isWebAddress(value: string): boolean {
 /** What is wrong with a message, in plain words. */
 export function creativeProblems(ad: Ad): string[] {
 	const problems: string[] = [];
-	const image = ad.format === "image";
-	const banner = ad.format === "banner";
-	const html = ad.format === "html";
-	for (const field of !isWorded(ad.format) ? [] : image ? (["sponsored", "title", "desc", "ctatext"] as const) : (["sponsored", "desc", "ctatext"] as const)) {
+	const { words, picture, access, lacks } = formatOf(ad.format);
+	for (const field of wordsIn(ad.format)) {
 		if (ad[field] === "") {
-			if (!(image && field === "desc")) problems.push(`It has no ${NAMES[field]}.`);
+			if (words[field] === "must") problems.push(`It has no ${NAMES[field]}.`);
 		} else if ([...ad[field]].length > LIMITS[field]) problems.push(`Its ${NAMES[field]} is over ${LIMITS[field]} characters.`);
 	}
 	if (!isWebAddress(ad.url)) problems.push("Its link isn’t a full web address, such as https://example.com/.");
-	if (html && !CODE.test(ad.code ?? "")) problems.push("It has no HTML yet.");
-	if (html && ad.alt === "") problems.push("It doesn’t say what it shows, for people who can’t see it.");
-	if (!image && !banner) return problems;
-	if (ad.img === "") problems.push("It has no image.");
-	else if (banner && (!ad.img_width || !ad.img_height)) problems.push("Its image’s size isn’t known. Upload it again as a PNG, JPEG, GIF or WebP.");
-	if (ad.img !== "" && ad.alt === "") problems.push("Its image has no description for people who can’t see it.");
+	if (ad.format === "html" && !CODE.test(ad.code ?? "")) problems.push("It has no HTML yet.");
+	problems.push(...(lacks?.(ad) ?? []));
+	const needed = picture === "shaped" || picture === "sized";
+	if (needed && ad.img === "") problems.push("It has no image.");
+	else if (picture === "sized" && (!ad.img_width || !ad.img_height))
+		problems.push("Its image’s size isn’t known. Upload it again as a PNG, JPEG, GIF or WebP.");
+	for (const [field, says] of Object.entries(access)) {
+		// Without a picture there is nothing to describe yet.
+		if (!ad[field as "alt"] && !(needed && field === "alt" && ad.img === "")) problems.push(says);
+	}
 	return problems;
 }
 
 /** What to know about a picture that still runs, or null. */
 export function shapeNote({ format, img, img_width: width, img_height: height }: Ad): string | null {
-	if (format !== "image" || img === "" || !width || !height || Math.abs(width / height / SHAPE - 1) <= SLACK) return null;
+	if (formatOf(format).picture !== "shaped" || img === "" || !width || !height || Math.abs(width / height / SHAPE - 1) <= SLACK) return null;
 	return `The image is ${width} by ${height}. It is shown ${SHAPE} to 1, such as 1200 by 628, so its edges are cut off.`;
 }

@@ -5,7 +5,8 @@
  * and what couldn't be looked at is said too. Pure.
  */
 
-import { type Ad, bannerSize, isWorded, SHAPE, shapeNote, SIZES } from "./creative.ts";
+import { type Ad, bannerSize, isWorded, SHAPE, shapeNote, SIZES, wordsIn } from "./creative.ts";
+import { formatOf } from "./formats.ts";
 
 /** One thing that could be better. */
 export interface Spot {
@@ -104,11 +105,12 @@ export function weakSpots(ad: Ad, html: string | null = null, sizes: string[] = 
 	const spots: Spot[] = [];
 	const add = (about: string, says: string) => spots.push({ about, says });
 	const unsure: string[] = [];
-	const pictured = ad.format !== "text";
+	const { picture } = formatOf(ad.format);
+	const pictured = picture !== "none";
 	if (isWorded(ad.format)) {
 		const words = [
 			["Message", ad.desc],
-			...(ad.format === "image" ? [["Headline", ad.title]] : []),
+			...(wordsIn(ad.format).includes("title") ? [["Headline", ad.title]] : []),
 			["Link text", ad.ctatext],
 			["Business name", ad.sponsored],
 		];
@@ -128,13 +130,13 @@ export function weakSpots(ad: Ad, html: string | null = null, sizes: string[] = 
 		else if (EMPTY_WORDS.test(ad.alt.trim()) || FILE_NAME.test(ad.alt.trim()))
 			add("What it shows", `“${ad.alt}” doesn’t say it. Write what someone would see.`);
 	}
-	if (ad.format === "image" && ad.img !== "") {
+	if (picture === "shaped" && ad.img !== "") {
 		const cut = shapeNote(ad);
 		if (cut) add("Picture", cut);
 		if (ad.img_width > 0 && ad.img_width < SHARP)
 			add("Picture", `It is ${ad.img_width} pixels wide, so it can look soft. ${SHARP * 2} by ${Math.round((SHARP * 2) / SHAPE)} is sharp everywhere.`);
 	}
-	if (ad.format === "banner" && ad.img !== "" && ad.img_width > 0) {
+	if (picture === "sized" && ad.img !== "" && ad.img_width > 0) {
 		const known = sizes.length > 0 ? sizes : Object.keys(SIZES);
 		if (bannerSize(ad, known) === "")
 			add(
@@ -142,7 +144,7 @@ export function weakSpots(ad: Ad, html: string | null = null, sizes: string[] = 
 				`The banner is ${ad.img_width} by ${ad.img_height}, which ${sizes.length > 0 ? "none of its placements has room for" : "is no usual size"}.`,
 			);
 	}
-	if (ad.format === "image" || ad.format === "banner")
+	if (picture === "shaped" || picture === "sized")
 		unsure.push(
 			ad.img !== "" && ad.img_width === 0
 				? "The picture’s size isn’t known, and nobody looked at the words in it."

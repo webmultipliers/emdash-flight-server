@@ -22,6 +22,7 @@ import {
 	type Weighed,
 	type Wish,
 } from "./amend.ts";
+import { formatOf } from "./formats.ts";
 import { attemptsOf } from "./pay.ts";
 import { parts } from "./pages.ts";
 import { ACCEPTED, MOST_PICTURE, type Picture } from "./pictures.ts";
@@ -42,7 +43,7 @@ function wishOf(sent: URLSearchParams): Wish | null {
 }
 
 /** The ads whose picture can be another one. */
-const pictured = (booked: Records): Creative[] => booked.creatives.filter((ad) => ad.format === "image" || ad.format === "banner");
+const pictured = (booked: Records): Creative[] => booked.creatives.filter((ad) => ["shaped", "sized"].includes(formatOf(ad.format).picture));
 const sizesOf = (booked: Records): string[] => [...new Set(booked.placements.flatMap((one) => parts(one.sizes)))];
 
 /** The package of a booking whose sponsor can change it now, or null. */

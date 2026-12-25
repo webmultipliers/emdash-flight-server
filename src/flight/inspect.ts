@@ -8,6 +8,7 @@ import { adsOf, split } from "./ads.ts";
 import { readSaid, UNKNOWN } from "./consent.ts";
 import { countryOf } from "./countries.ts";
 import { booked } from "./decide.ts";
+import { formatOf } from "./formats.ts";
 import { explain, inTurn, type Reason, stepsOf, THANKS, THANKS_ID, thanks } from "./engine.ts";
 import { thanked } from "./named.ts";
 import { DEVICES, keysAt, parts, readKeys } from "./pages.ts";
@@ -62,7 +63,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const width = Math.max(0, Math.trunc(Number(values.width ?? 360)) || 0);
 
 	const keys = [...keysAt(site.pages, page), ...readKeys(targeting.split(/[\s,]+/))];
-	const sizes = parts(placement.formats).some((format) => !["text", "image"].includes(format))
+	const sizes = parts(placement.formats).some((format) => formatOf(format).sized)
 		? parts(placement.sizes).filter((size) => Number.parseInt(size, 10) <= width)
 		: [];
 	const today = dayIn(now, site.time_zone);

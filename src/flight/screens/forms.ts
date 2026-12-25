@@ -6,6 +6,7 @@ import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
 import { TAG_CHANGES } from "../consent.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
+import { type Format, formatOf } from "../formats.ts";
 import { TIERS } from "../engine.ts";
 import { STEP_NAMES, THANK_WORDS } from "../fills.ts";
 import { LATEST_STEP, REPORTS, SENDING } from "../sending.ts";
@@ -173,9 +174,19 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 			];
 		}
 		case "creatives": {
-			const image = { field: "format", eq: "image" };
-			const pictured = { field: "format", neq: "text" };
-			const coded = { field: "format", eq: "html" };
+			// Each field shows for the kinds of ad that have it.
+			const only = (test: (kind: Format) => boolean) => {
+				const condition = { field: "format", in: Object.keys(FORMATS).filter((one) => test(formatOf(one))) };
+				return { condition };
+			};
+			const coded = only((kind) => kind.fields.includes("code"));
+			const say = (name: "title" | "desc" | "ctatext", label: string, more = {}) =>
+				(["must", "may"] as const).flatMap((need): FormField[] => {
+					const { condition } = only((kind) => kind.words[name] === need);
+					return condition.in.length > 0
+						? [{ ...input(name, `${label} (${LIMITS[name]} characters${need === "may" ? ", optional" : ""})`, more), condition }]
+						: [];
+				});
 			const size = value("size");
 			const sizes = {
 				"": "As wide as its slot, and as tall as it needs",
@@ -195,7 +206,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 						multiline: true,
 						placeholder: '<style>…</style>\n<a href="{{click}}">…</a>',
 					}),
-					condition: coded,
+					...coded,
 				},
 				{
 					...select(
@@ -203,18 +214,12 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 						"Size. An ad that says its own size, as most from ad tools do, sets it",
 						Object.entries(sizes).map(([one, label]) => ({ value: one, label })),
 					),
-					condition: coded,
+					...coded,
 				},
-				{ ...input("other_size", "Another size (optional)", { placeholder: "600x120" }), condition: coded },
-				{ ...input("title", `Headline (${LIMITS.title} characters)`), condition: image },
-				// A condition names one kind, so what two kinds have is there for each. Only one of them shows.
-				...["text", "image"].flatMap((kind): FormField[] => {
-					const condition = { field: "format", eq: kind };
-					return [
-						{ ...input("desc", `Message (${LIMITS.desc} characters${kind === "image" ? ", optional" : ""})`, { multiline: true }), condition },
-						{ ...input("ctatext", `Link text (${LIMITS.ctatext} characters)`), condition },
-					];
-				}),
+				{ ...input("other_size", "Another size (optional)", { placeholder: "600x120" }), ...coded },
+				...say("title", "Headline"),
+				...say("desc", "Message", { multiline: true }),
+				...say("ctatext", "Link text"),
 				input("url", "Link", { placeholder: "https://" }),
 				{
 					...picture(
@@ -222,17 +227,25 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 						"Image: 1200 by 628 for an image ad, or a banner at its own size or twice that. For an HTML ad it is optional: what shows where the ad can’t load, and in newsletters",
 						"No image yet",
 					),
-					condition: pictured,
+					...only((kind) => kind.picture !== "none"),
 				},
-				{ ...input("alt", "What the image or the HTML ad shows, for people who can’t see it"), condition: pictured },
-				{ ...picture("icon", "Sponsor’s icon, square (optional)", "No icon"), condition: image },
+				{
+					...picture(
+						"dark",
+						"Image for dark pages (optional). It takes the other one’s place where the page behind the ad is dark, so give it the same size",
+						"The same image",
+					),
+					...only((kind) => kind.dark === true),
+				},
+				{ ...input("alt", "What the image or the HTML ad shows, for people who can’t see it"), ...only((kind) => kind.fields.includes("alt")) },
+				{ ...picture("icon", "Sponsor’s icon, square (optional)", "No icon"), ...only((kind) => kind.fields.includes("icon")) },
 				{
 					...input(
 						"companies",
 						"Companies its code loads from (optional): each website, then the company’s number on the IAB’s vendor list, or none if it needs no consent. An ad with a company that has no number shows only to readers who allow everyone",
 						{ placeholder: "ads.example 755, fonts.example none" },
 					),
-					condition: coded,
+					...coded,
 				},
 				toggle(
 					"UTM tags on its link",

@@ -613,6 +613,8 @@ test("a picture an ad uses is kept, and the refusal names the ads", async () => 
 	assert.match((await keeps(db, main)) ?? "", /ads use it: #1 .*#5 Banner 3 \(Northwind\), and 2 more\./);
 	await add(db, "creatives", { img: "", icon: "" }, creative);
 	assert.equal(await keeps(db, icon), null);
+	await add(db, "creatives", { dark: icon }, creative);
+	assert.match((await keeps(db, icon)) ?? "", /#1 /);
 });
 
 test("a placement's height is a whole number of pixels, and none unless it is given", async () => {

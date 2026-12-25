@@ -386,7 +386,7 @@ export async function undoImport(db: D1Database, { library, bucket }: Shelf, id:
 	if (made.fetched.length > 0) {
 		const { results: free } = await db
 			.prepare(
-				"SELECT value AS key FROM json_each(?) WHERE value NOT IN (SELECT img FROM creatives UNION SELECT icon FROM creatives UNION SELECT logo FROM sites)",
+				"SELECT value AS key FROM json_each(?) WHERE value NOT IN (SELECT img FROM creatives UNION SELECT icon FROM creatives UNION SELECT dark FROM creatives UNION SELECT logo FROM sites)",
 			)
 			.bind(JSON.stringify(made.fetched))
 			.all<{ key: string }>();

@@ -2,6 +2,7 @@
 
 import { sayGot, saySold, tellReasons, VERDICTS } from "../src/flight/audit.ts";
 import { creativeProblems, LIMITS } from "../src/flight/creative.ts";
+import { exampleOf, type Format, KINDS_OF_AD } from "../src/flight/formats.ts";
 import type { Reason } from "../src/flight/engine.ts";
 import { priceIn } from "../src/flight/orders.ts";
 import { sayQuote } from "../src/flight/pricing.ts";
@@ -309,6 +310,22 @@ function playWeek(): void {
 	at("result").scrollIntoView({ block: "start" });
 }
 
+// 4. The kinds of ad.
+
+const shop = website(at<HTMLIFrameElement>("shop"));
+const kinds = Object.entries(KINDS_OF_AD as Record<string, Format>);
+
+function showKind(): void {
+	const values = new FormData(at<HTMLFormElement>("kinds"));
+	const [name, { what, keyboard, most }] = kinds[Number(values.get("kind"))];
+	shop.draw(exampleOf(name), values.get("dark") !== null);
+	at("costs").replaceChildren(
+		...[`It is ${what}.`, `With the keyboard: ${keyboard}`, `One showing is at most ${most.requests} requests and ${most.rows} rows in the database.`].map(
+			(one) => make("p", one),
+		),
+	);
+}
+
 // All together.
 
 function begin(): void {
@@ -358,5 +375,13 @@ at("mine").addEventListener("click", () => {
 });
 at("play").addEventListener("click", play);
 at("again").addEventListener("click", begin);
+choices(
+	"kind",
+	"kind",
+	kinds.map(([, { name, what }]) => ({ label: name, note: `${what[0].toUpperCase()}${what.slice(1)}` })),
+	0,
+);
+at("kinds").addEventListener("input", showKind);
 showBooking();
+showKind();
 begin();

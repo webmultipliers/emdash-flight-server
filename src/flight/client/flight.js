@@ -482,14 +482,76 @@
 		return element;
 	}
 
-	/** A picture from the server. One that can't be loaded leaves the words. */
-	function picture(key, alt, onError) {
+	/** A color's lightness from 0 to 1, or null when it lets through what is behind it. */
+	function lightness(color) {
+		const [one = 0, two = 0, three = 0, alpha = 1] = (color.replace(/^color\(\S+/, "").match(/-?[\d.]+(?:e-?\d+)?/g) ?? []).map(Number);
+		if (alpha < 0.5) {
+			return null;
+		}
+		const mixed = 0.3 * one + 0.59 * two + 0.11 * three;
+		return /^ok/.test(color) ? one : /^l/.test(color) ? one / 100 : /^rgb/.test(color) ? mixed / 255 : mixed;
+	}
+	/** Whether what is really behind an element is dark, whatever the reader's device is set to: many sites have no dark version. */
+	function onDark(element) {
+		for (let one = element; one; one = one.parentElement ?? one.getRootNode().host) {
+			const light = lightness(getComputedStyle(one).backgroundColor);
+			if (light !== null) {
+				return light < 0.5;
+			}
+		}
+		// Nothing is painted, so it is the browser's own page, which is dark where its words are light.
+		return lightness(getComputedStyle(document.documentElement).color) > 0.5;
+	}
+	/** Give each picture that has one for dark pages the right one, now and whenever the page changes its colors. */
+	const dress = (root) => root.querySelectorAll("img").forEach((image) => image.dress?.());
+	let dressing = 0;
+	function redress() {
+		clearTimeout(dressing);
+		dressing = setTimeout(() => showings.forEach(({ message }) => dress(message.shadowRoot)), REST);
+	}
+	let minding = false;
+	function mind() {
+		if (minding) {
+			return;
+		}
+		minding = true;
+		window.matchMedia?.("(prefers-color-scheme: dark)").addEventListener("change", redress);
+		const colors = new MutationObserver(redress);
+		[document.documentElement, document.body].forEach((one) => colors.observe(one, { attributes: true }));
+		// A page can fade from one to the other.
+		document.body.addEventListener("transitionend", ({ propertyName }) => propertyName === "background-color" && redress());
+	}
+
+	/** A picture from the server, with another one for a dark page or none. One that can't be loaded leaves the words. */
+	function picture(key, alt, onError, dark) {
 		const image = document.createElement("img");
+		const show = (one) => {
+			image.shows = one;
+			image.src = config.server + "/v1/image/" + encodeURIComponent(one);
+		};
 		image.alt = alt;
 		image.decoding = "async";
 		image.referrerPolicy = "no-referrer";
-		image.addEventListener("error", onError ?? (() => image.remove()));
-		image.src = config.server + "/v1/image/" + encodeURIComponent(key);
+		image.addEventListener("error", () => {
+			if (image.shows === key) {
+				(onError ?? (() => image.remove()))();
+			} else {
+				dark = key;
+				show(key);
+			}
+		});
+		if (dark) {
+			mind();
+			// Which one it is can only be told once it is on the page.
+			image.dress = () => {
+				const now = onDark(image) ? dark : key;
+				if (now !== image.shows) {
+					show(now);
+				}
+			};
+		} else {
+			show(key);
+		}
 		return image;
 	}
 
@@ -501,7 +563,7 @@
 	}
 
 	/** The picture beside the words, or above them where there is no room. */
-	function imageAd({ sponsored, title, desc, img, alt, icon }, link) {
+	function imageAd({ sponsored, title, desc, img, alt, icon, dark }, link) {
 		const ad = make("div", "", "ad");
 		const frame = make("div", "", "picture");
 		// The picture goes where the link does, by a second link over it. The keyboard and screen readers have the first one, and the picture's description.
@@ -511,7 +573,7 @@
 		over.tabIndex = -1;
 		over.setAttribute("aria-hidden", "true");
 		frame.append(
-			picture(img, alt, () => frame.remove()),
+			picture(img, alt, () => frame.remove(), dark),
 			over,
 		);
 		const by = make("span", sponsored, "sponsor");
@@ -528,8 +590,8 @@
 	}
 
 	/** A picture in its own size, or narrower where there is less room. draw() waits for it. */
-	function bannerAd({ img, alt, size }, link) {
-		const image = picture(img, alt, () => {});
+	function bannerAd({ img, alt, size, dark }, link) {
+		const image = picture(img, alt, () => image.failed?.(), dark);
 		if (size) {
 			[image.width, image.height] = size.split("x").map(Number);
 		}
@@ -690,6 +752,7 @@
 
 		element.append(message);
 		element.hidden = false;
+		dress(root);
 		showings.set(element, showing);
 		const drawn = () => {
 			owe(showing);
@@ -708,7 +771,7 @@
 		const pictured = () => {
 			const image = link.querySelector("img");
 			image.addEventListener("load", () => still() && drawn(), { once: true });
-			image.addEventListener("error", fail, { once: true });
+			image.failed = fail;
 		};
 		if (format === "html") {
 			const frame = box.querySelector("iframe");

@@ -15,7 +15,7 @@ import type { Amendment } from "./amend.ts";
 import { alerting, type Mailer } from "./alerts.ts";
 import { type Answer, asking, saidOf } from "./approvals.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
-import { creativeProblems, isWorded } from "./creative.ts";
+import { creativeProblems, isWorded, ownOf, wordsIn } from "./creative.ts";
 import { type Invoice, invoiceAddress } from "./invoices.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
 import { canRenew, lapsed, owing, type Part, priceIn, renewed, renewsUntil, schedule, shared } from "./orders.ts";
@@ -160,7 +160,9 @@ export function wanted(
 				const { good, change } = saidOf(ad, answers);
 				// What they wrote in their own request needs no yes.
 				if (good || change || isOwn(order, ad, all.requests) || creativeProblems(ad).length > 0) continue;
-				const said = markOf(JSON.stringify([ad.format, ad.sponsored, ad.title, ad.desc, ad.ctatext, ad.url, ad.alt, ad.img, ad.icon]));
+				const said = markOf(
+					JSON.stringify([ad.format, ad.sponsored, ad.title, ad.desc, ad.ctatext, ad.url, ad.alt, ad.img, ad.icon, ...Object.values(ownOf(ad))]),
+				);
 				list.push({ key: `approve:${order.id}:${ad.id}:${said}`, kind: "approve", site, order, creative: ad.id, fresh: true });
 			}
 		}
@@ -234,9 +236,7 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 		if (!page || !ad) return null;
 		return letter(`Please look at your ad on ${name}`, [
 			`Your ad on ${name} is ready for you to look at. It is booked for ${dates}.`,
-			[ad.sponsored, ad.format === "image" ? ad.title : "", isWorded(ad.format) ? ad.desc : "", isWorded(ad.format) ? ad.ctatext : "", ad.url]
-				.filter(Boolean)
-				.join("\n"),
+			[...(isWorded(ad.format) ? wordsIn(ad.format).map((name) => ad[name]) : [ad.sponsored]), ad.url].filter(Boolean).join("\n"),
 			`${order.ad_due >= dayIn(now, site.time_zone) ? `Please answer by ${written(order.ad_due)}. ` : ""}Approve it, or ask for a change, on your private page:\n${page}#ad-${ad.id}`,
 		]);
 	}

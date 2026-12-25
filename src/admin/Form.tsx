@@ -16,8 +16,9 @@ type Field = FormField & { group?: string; folds?: boolean; description?: string
 const SENDS = ["text", "number", "email", "url", "password", "search", "tel", "date"];
 
 const shows = (field: Field, values: Values): boolean => {
-	const asks = field.condition;
+	const asks: (NonNullable<Field["condition"]> & { in?: string[] }) | undefined = field.condition;
 	if (!asks) return true;
+	if (asks.in) return asks.in.includes(String(values[asks.field]));
 	if (asks.eq !== undefined) return values[asks.field] === asks.eq;
 	if (asks.neq !== undefined) return values[asks.field] !== asks.neq;
 	return true;

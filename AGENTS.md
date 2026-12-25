@@ -11,6 +11,7 @@ pnpm format           # Lay out the code and point out mistakes
 pnpm test
 pnpm typecheck
 pnpm playground       # Build the playground into dist-playground
+pnpm usable           # Check each kind of ad there for accessibility, light and dark
 pnpm website          # Build the project's website, the playground included, into dist-website
 npx emdash types      # Regenerate TypeScript types from a running site
 ```
@@ -51,7 +52,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/fills.ts`         | What a placement shows when nobody bought it: its steps in words, and how each is counted. Pure  |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
 | `src/flight/consent.ts`       | Whether a reader lets in the companies whose code an ad has: what the script says, what an ad needs, and the words about it. Pure |
-| `src/flight/creative.ts`      | The formats (text ad, image ad, banner, HTML ad), their limits, and what is wrong with a message                 |
+| `src/flight/formats.ts`       | What each kind of ad is, in one list: its words, what it needs so that everyone can use it, its picture for dark pages, what stands for it in a newsletter, the most it may cost, and an example. Pure |
+| `src/flight/creative.ts`      | The limits of an ad's words, what a website is told about one, and what is wrong with it         |
 | `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
 | `src/flight/countries.ts`     | Countries, as they are typed and as Cloudflare says them. Pure                                  |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
@@ -157,11 +159,12 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
 | `scripts/proof.mjs`           | Counts 1,000 showings, pauses an order during traffic and times decisions, against a dev server (`pnpm proof`) |
 | `scripts/preview-output.mjs`  | Puts a branch's build where Cloudflare's preview finds it. Never on main                       |
-| `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `main.ts` the page. It is a page of the website |
+| `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `drawings.ts` its pictures, `main.ts` the page. It is a page of the website |
 | `website/`                    | The project's public website: the home page, the guides, the sitemap and `llms.txt`, made with Astro. `scripts/website.mjs` builds it and checks every link, and `pages.yml` puts it on GitHub Pages |
+| `scripts/usable.mjs`          | Opens each kind of ad in the built playground, on a light page and a dark one, and checks it with axe (`pnpm usable`) |
 | `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |
 
-A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
+A new format is an entry in `KINDS_OF_AD` (`formats.ts`) and a function in `DRAWN` (`client/flight.js`); each placement says which ones it takes. Everything else about a kind is asked of its entry with `formatOf()`, never by its name. `tests/formats.test.ts` fails when a part of the entry is missing, `tests/workerd.test.ts` when a showing writes more rows than it says, and the table in `docs/costs.md` and the playground's examples are made from it.
 
 A new field needs a migration in `schema.ts`, its check in `CLEAN` (`store.ts`) and its input in `fields()` (`screens/forms.ts`).
 
@@ -229,6 +232,9 @@ By subject. Read the ones for what you change.
 - An ad is held back where its site says so (`holds`), a tag as a step where its placement does (`consent`). `holds` is 2 for a site from before 0.67.0 where nobody has said, and its ads don't wait: an update never stops a sold ad. The Overview says so while such an ad is live.
 - A reader's choice as the tools write it goes from the page into an ad's frame after the `#`, so this server never gets it (`choice()` in `client/flight.js`, `client/frame.js`). The frame's sandbox stays as it is.
 - A site that waits (`waits`) asks for nothing before a yes: `may()` in `client/flight.js` is the one place that says so.
+
+- What only some ads have, such as a picture for dark pages, is a column in `OWN` (`creative.ts`). `served()` leaves it out of the answer where it is empty, so the other ads cost nothing more. A reader's page is dark by what is behind the slot (`onDark()` in `client/flight.js`), never by the device's setting alone.
+- What an ad needs so that everyone can use it is `lacks` in its entry (`formats.ts`), and an ad without it doesn't show. So a need that is added to a kind of ad that exists begins as advice in `spots.ts`, and becomes one only in a later release that says so: an update never stops a sold ad.
 
 ### Counting
 

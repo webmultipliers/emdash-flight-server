@@ -2,8 +2,9 @@
 
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
-import type { Fields } from "../src/flight/creative.ts";
+import { type Ad, type Fields, LIMITS } from "../src/flight/creative.ts";
 import { decide } from "../src/flight/decide.ts";
+import { exampleOf, formatOf } from "../src/flight/formats.ts";
 import { load, type Want } from "../src/flight/load.ts";
 import { ready } from "../src/flight/schema.ts";
 import { type Records, save, standing, type Table, type Values } from "../src/flight/store.ts";
@@ -180,4 +181,14 @@ export function storage() {
 		"CREATE TABLE media (id TEXT PRIMARY KEY, filename TEXT NOT NULL, mime_type TEXT NOT NULL, size INTEGER, width INTEGER, height INTEGER, alt TEXT, caption TEXT, storage_key TEXT NOT NULL, content_hash TEXT, created_at TEXT, author_id TEXT, status TEXT NOT NULL DEFAULT 'ready')",
 	);
 	return { sqlite, library: d1(sqlite), ...r2() };
+}
+
+/** An ad of a kind with every word as long as it can be. */
+export function longest(format: string): Ad {
+	const ad = exampleOf(format);
+	return {
+		...ad,
+		...Object.fromEntries(Object.keys(formatOf(format).words).map((name) => [name, "é".repeat(LIMITS[name as keyof typeof LIMITS])])),
+		...{ url: `https://example.com/${"a".repeat(180)}`, alt: ad.alt && "é".repeat(120) },
+	};
 }

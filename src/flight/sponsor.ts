@@ -46,7 +46,7 @@ import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { balances, type Credit, creditsOf, sayBalance, usable } from "./credits.ts";
 import { codeOf as htmlOf, frameAddress, hasCode, SANDBOX } from "./html.ts";
-import { FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, saying, served } from "./creative.ts";
+import { FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, picturesOf, saying, served } from "./creative.ts";
 import { invoicesOf } from "./invoices.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
@@ -1003,7 +1003,14 @@ export const adsOf = (booked: Records): string[] =>
 		const { sponsored, title, desc, ctatext, img, alt } = served(creative);
 		const flight = booked.flights.find((one) => holds(one, creative.id));
 		const url = flight ? linkOf(flight, booked, creative.id) : creative.url;
-		return box([sponsored, title, desc, ctatext], url, libraryPicture(img), alt, hasCode(creative) ? framedAd(creative, url) : "");
+		// The first picture is in the ad. The others are said for what they are.
+		const others = picturesOf(creative)
+			.slice(1)
+			.map(
+				(one) =>
+					`<figure${one.dark ? ' class="dark"' : ""}><figcaption>${esc(one.what)}</figcaption><img src="${libraryPicture(one.key)}" alt="${esc(one.alt)}"></figure>`,
+			);
+		return box([sponsored, title, desc, ctatext], url, libraryPicture(img), alt, hasCode(creative) ? framedAd(creative, url) : "") + others.join("");
 	});
 
 /** The most days, and the most weeks, a printed page lists. */
@@ -1920,6 +1927,9 @@ input[type=date] { max-width: 14rem; }
 .box > :last-child, .ad > :last-child { margin-block-end: 0; }
 .ad { margin-block-end: 0.75rem; }
 .ad img { display: block; max-width: 100%; height: auto; margin-block-end: 0.75rem; }
+.ad + figure { margin: 0 0 0.75rem; }
+.ad + figure img { display: block; max-width: 100%; height: auto; max-height: 20rem; }
+.dark { padding: 1rem; border-radius: 0.5rem; background: #14181a; color: #fff; }
 .ad iframe { display: block; max-width: 100%; border: 0; margin-block-end: 0.75rem; color-scheme: light; }
 .quote > * { display: block; }
 [hidden] { display: none !important; }

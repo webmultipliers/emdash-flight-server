@@ -22,12 +22,12 @@ export async function images(library: D1Database): Promise<Image[]> {
 	return results.filter((one) => IMAGE_KEY.test(one.key));
 }
 
-/** Which ads show a picture, as main image or icon, each by its ID and its name in the operator's lists. */
+/** Which ads show a picture, each by its ID and its name in the operator's lists. */
 export async function usedBy(db: D1Database, key: string): Promise<string[]> {
 	await ready(db);
 	const { results } = await db
 		.prepare(
-			"SELECT c.id, COALESCE(NULLIF(c.name, ''), NULLIF(c.title, ''), NULLIF(c.alt, ''), c.desc) AS name, s.name AS sponsor FROM creatives c JOIN sponsors s ON s.id = c.sponsor_id WHERE ?1 IN (c.img, c.icon) ORDER BY c.id",
+			"SELECT c.id, COALESCE(NULLIF(c.name, ''), NULLIF(c.title, ''), NULLIF(c.alt, ''), c.desc) AS name, s.name AS sponsor FROM creatives c JOIN sponsors s ON s.id = c.sponsor_id WHERE ?1 IN (c.img, c.icon, c.dark) ORDER BY c.id",
 		)
 		.bind(key)
 		.all<{ id: number; name: string; sponsor: string }>();

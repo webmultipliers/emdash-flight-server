@@ -870,3 +870,37 @@ test("a site that waits asks for nothing before a yes, and at once after it", as
 	assert.ok(tool.told.includes("render"));
 	tool.close();
 });
+
+test("an ad's picture for dark pages shows where the page behind it is dark, whatever the reader's device says", async () => {
+	const fields = { ...WORDS, title: "Hosting", img: "A.png", dark: "B.png", alt: "A server", icon: "" };
+	const shown = async (style: string, format = "image") => {
+		const its = await page({ keep: false, token: "t", format, fields: format === "banner" ? { ...BANNER, dark: "B.png" } : fields }, undefined, {
+			html: `<html><body><main style="${style}"><div data-flight="top"></div></main></body></html>`,
+		});
+		return { ...its, src: () => its.ad()?.querySelector("img")?.getAttribute("src")?.slice(-5) };
+	};
+	for (const [style, name] of [
+		["background-color: rgb(20, 20, 30)", "B.png"],
+		["background-color: rgb(250, 250, 240)", "A.png"],
+		["background-color: rgba(0, 0, 0, 0.2)", "A.png"],
+		["", "A.png"],
+	]) {
+		const one = await shown(style);
+		assert.equal(one.src(), name, style);
+		one.close();
+	}
+
+	// The page turns dark while the ad is there.
+	const one = await shown("", "banner");
+	assert.equal(one.src(), "A.png");
+	one.window.document.body.style.backgroundColor = "rgb(0, 0, 0)";
+	await rest(250);
+	assert.equal(one.src(), "B.png");
+	// The dark one can't be loaded: the first one shows, and only without that the slot closes.
+	one.ad()?.querySelector("img")?.dispatchEvent(new one.window.Event("error"));
+	assert.equal(one.src(), "A.png");
+	assert.equal(one.slot.hidden, false);
+	one.ad()?.querySelector("img")?.dispatchEvent(new one.window.Event("error"));
+	assert.equal(one.slot.hidden, true);
+	one.close();
+});

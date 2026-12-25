@@ -7,7 +7,8 @@
 
 import { holds } from "./ads.ts";
 import { type Answer, saidOf } from "./approvals.ts";
-import { type Ad, CODE, isWebAddress, isWorded } from "./creative.ts";
+import { type Ad, CODE, isWebAddress } from "./creative.ts";
+import { formatOf } from "./formats.ts";
 import { lapsed, owing, priceIn } from "./orders.ts";
 import { readSizes } from "./pictures.ts";
 import type { Creative, Order, Records, SponsorRequest } from "./store.ts";
@@ -47,12 +48,11 @@ export const isOwn = (order: Order, ad: Creative, requests: SponsorRequest[]): b
 
 /** The words an ad has none of yet, by the names a sponsor knows them by. */
 function wordless(ad: Ad): string[] {
-	const pictured = ad.format !== "text";
+	const { words, picture } = formatOf(ad.format);
+	const says = { sponsored: "the business name", title: "the headline", desc: "the message", ctatext: "the link’s text" };
+	const pictured = picture !== "none";
 	return [
-		isWorded(ad.format) && ad.sponsored === "" && "the business name",
-		ad.format === "image" && ad.title === "" && "the headline",
-		ad.format === "text" && ad.desc === "" && "the message",
-		isWorded(ad.format) && ad.ctatext === "" && "the link’s text",
+		...(["sponsored", "title", "desc", "ctatext"] as const).map((name) => words[name] === "must" && ad[name] === "" && says[name]),
 		!isWebAddress(ad.url) && "the address it opens",
 		pictured && ad.alt === "" && "what it shows, for people who can’t see it",
 	].filter((one): one is string => one !== false);
@@ -75,7 +75,7 @@ export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights"
 		!all.flights.some((one) => one.order_id === order.id);
 	const several = ads.length > 1;
 	const missing = [...new Set(ads.flatMap(wordless))];
-	const pictured = ads.filter((one) => one.format !== "text");
+	const pictured = ads.filter((one) => formatOf(one.format).picture !== "none");
 	const left = pictured.filter((one) => !isPictured(one)).length;
 	const stands = ads.map((ad) => ({ ...saidOf(ad, answers), own: isOwn(order, ad, all.requests) }));
 	const waiting = stands.some((one) => one.change);

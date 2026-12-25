@@ -10,9 +10,11 @@ import {
 	creativeProblems,
 	FORMATS,
 	IMAGE_KEY,
+	inWords,
 	isPayLink,
 	isSized,
 	isWebAddress,
+	listKinds,
 	SIZE,
 	slotSize,
 } from "./creative.ts";
@@ -1140,7 +1142,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			throw new Problem("This creative is used by a flight or a mention, so its sponsor can’t change. Make a new creative instead.");
 		}
 		const format = text(values, "format") || "text";
-		if (!Object.hasOwn(FORMATS, format)) throw new Problem("Choose a text ad, an image ad, a banner or an HTML ad.");
+		if (!Object.hasOwn(FORMATS, format)) throw new Problem(`Choose ${listKinds()}.`);
 		const code = text(values, "code");
 		if (code !== "" && !CODE.test(code)) throw new Problem("That HTML isn’t one that was kept here.");
 		const { companies, bad } = readCompanies(text(values, "companies"));
@@ -1149,8 +1151,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!NEEDS.test(needs)) throw new Problem("What it needs consent for is worked out here.");
 		const fits = (text(values, "other_size") || text(values, "size")).toLowerCase().replace(/\s*[x×]\s*/, "x");
 		if (fits !== "" && !SIZE.test(fits)) throw new Problem("Write the size as width and height in pixels, such as 300x250.");
-		const [img, icon] = [text(values, "img"), text(values, "icon")];
-		if ([img, icon].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
+		const [img, icon, dark] = [text(values, "img"), text(values, "icon"), text(values, "dark")];
+		if ([img, icon, dark].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
 		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
 		const size = (name: string) => (img === "" ? 0 : Math.round(Number(values[name])) || 0);
 		return {
@@ -1161,6 +1163,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			img_width: size("img_width"),
 			img_height: size("img_height"),
 			icon,
+			dark,
 			code,
 			size: fits,
 			companies,
@@ -1393,6 +1396,7 @@ const LABELS: Record<string, string> = {
 	companies: "companies in its code",
 	title: "headline",
 	img: "image",
+	dark: "image for dark pages",
 	size: "size",
 	alt: "image description",
 	pitch: "words for sponsors",
@@ -2165,8 +2169,7 @@ export const RUNNING = ["Live", "Done for today", "Waits for its hours"];
 /** What keeps one ad out of a placement. */
 function adProblems(creative: Creative, placement: Placement): string[] {
 	const problems = creativeProblems(creative);
-	if (!parts(placement.formats).includes(creative.format))
-		problems.push(`Its placement doesn’t take ${creative.format === "html" ? "HTML ad" : FORMATS[creative.format]?.toLowerCase()}s.`);
+	if (!parts(placement.formats).includes(creative.format)) problems.push(`Its placement doesn’t take ${inWords(creative.format)}s.`);
 	else if (creative.format === "banner" && creative.img_width && slotSize(creative, parts(placement.sizes)) === "")
 		problems.push(`Its placement has no room for a ${creative.img_width} by ${creative.img_height} banner.`);
 	else if (creative.format === "html" && isSized(creative) && slotSize(creative, parts(placement.sizes)) === "")

@@ -64,7 +64,7 @@ export const missing = (): string[] =>
 
 /** The guides by what someone came to do. One that no group names is in the last. */
 const GROUPS: [string, string[]][] = [
-	["Start", ["start", "tour", "readme", "compare", "costs"]],
+	["Start", ["start", "tour", "readme", "compare", "never", "costs"]],
 	["Sell", ["selling", "bookings", "payments", "accounting", "emails"]],
 	["Put ads on your website", ["ads", "wordpress", "ghost-and-emdash", "implementation", "client", "email-ads"]],
 	["Look after your readers", ["consent", "privacy"]],

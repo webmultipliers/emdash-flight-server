@@ -8,7 +8,7 @@ This server isn't a consent tool. It shows no banner, asks nobody and keeps no a
 
 | Ad | What it loads, and from whom | What about the reader is used |
 | --- | --- | --- |
-| **Text ad, image ad, banner** | Words and pictures, from your server only | Nothing is stored on their device. Their IP address and browser name are used for a moment, and totals are counted |
+| **Every kind but an HTML ad**: text, image, native, cards, coupon, poll, video, audio and banner | Words, pictures, films and recordings, from your server only | Nothing is stored on their device. Their IP address and browser name are used for a moment, and totals are counted |
 | **HTML ad without another company's code** | Its page and files, from your server only | The same |
 | **HTML ad with another company's code**, such as a tag, a tracker or a font | Whatever that company sends | That company learns the IP address and browser, and may set out to learn more. It has no cookies of its own in the frame an ad runs in |
 | **Another company's tag as a step**, [where nobody bought a place](selling.md#when-nobody-bought-a-place) | The same | The same |

@@ -103,7 +103,7 @@ With several sites, `/?site=<site>` is the address of each, or give each [an add
 - **The blocks over its days say the same.** Green is free, and the greener the more: "All free", "30% free". Gray is sold out. Stripes along the bottom are the part that is on hold. In a quarter it is the fullest day of each week. Days that are over are hatched, and a blue line is today.
 - **A bar is a booking** over its days, with its sponsor and its share. A sponsor has the same color in every row. A dashed bar is on hold, a gray one is paused, and a bar without a round end goes on before or after what is shown. A bar that says **Kept** is no booking: its days wait for a sponsor who [can renew first](#let-a-sponsor-renew-first). A bar that goes on says its last day, and a diamond on a dashed bar is the day its hold runs out. Press it to open the order.
 - **Press a day** to see who has it, who holds it and whose last day it is. Press it in the row at the top to see that for everything at once.
-- **Each [channel](#sell-a-podcast-a-video-or-anything-else-by-the-date) has a row**, with a block on each of its dates that says how many spots are free. Posts and other things without a channel share a row.
+- **Sponsored posts and podcast episodes** have a row too.
 - **Under the calendar** is what ends between today and the last day shown, and what is on hold, with the day each hold ends. The sponsors whose booking ends are the ones to ask about renewing.
 - **To move a booking, drag its bar** to other days, or press it and choose its first and last day, which is how it works on a phone. A hold moves at once. A booking that was promised to its sponsor asks first, because their order page will show the new days. The order's days go along with its flight. If the order has other flights, change its days on the order first.
 
@@ -180,28 +180,11 @@ The price and its steps are kept with the request, on the sponsor's private page
 
 A package can have a sponsored post or a podcast episode in it, beside its placements, or alone.
 
-1. Open the package and, under **Podcast, posts and other dates**, choose what it is. For a post alone, tick no placement and choose the site.
+1. Open the package and choose **Post or episode in it**. For a post alone, tick no placement and choose the site.
 2. In the form, sponsors write what it should be about. You make it with them, on your own website.
 3. When you book the request, the draft has the post as a line of its own, with a tracked link to put in it. Its day is the first day of the booking, and you can change it.
 
 Clicks on that link are an estimate. The sponsor's results show them beside what the ad did, and never add the two.
-
-### Sell a podcast, a video or anything else by the date
-
-What you sell by the date is a **channel**: a podcast, a video show, posts on a social account, a community, an event or a page in print. It has dates, and each date has room for some sponsors. The calendar shows which are free, and a package can have some of them.
-
-1. Under **Inventory**, **Channels**, press **Add** and choose what it is. Give it the name your sponsors know.
-2. Tick the days of the week it is out on, or write its dates, one on a line. A date can have its own number of sponsors, such as `2027-03-01 2`, and `2027-03-08 0` is a week without one. Do both for a weekly show with a break.
-3. Say how many sponsors one date has room for.
-4. Open a package and, under **Podcast, posts and other dates**, write how many of its dates are part of it. One package can have ad space on your website, four episodes and a video.
-
-A sponsor who picks a first day gets the next free dates from there on, and reads which ones before asking. They can only choose first days with enough free dates among the package's days. When you book the request, the draft has a line for each date, with a tracked link of its own. A draft holds its dates as long as it holds its days.
-
-Each line's screen says where its link goes and how to say that it is sponsored, for what it is. When it is out, write there how many people your own tool says it reached. The sponsor sees the website, the podcast and the video on one results page, each apart: clicks on the links are an estimate, and what you typed is named as yours.
-
-You can book a date that is full, or one the channel isn't out on. The channel, the line and the request say so, because you may have agreed on it. **Channels** shows every date of the next 90 days with who is on it.
-
-**What it doesn't do:** it puts nothing into your episode, video or post, and places no order with a social network. You make those, and the server keeps the dates, the links and the numbers. Renewing an order moves each line to the next free date of its channel.
 
 ### What each part costs
 

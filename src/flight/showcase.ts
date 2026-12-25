@@ -9,7 +9,6 @@
 import { alerting } from "./alerts.ts";
 import { hashOf } from "./agreements.ts";
 import { type Audited, audit, MOST_BACK, sayDue, sayGot, saySold, VERDICTS } from "./audit.ts";
-import { CHANNEL_KINDS } from "./channels.ts";
 import { daysOn } from "./engine.ts";
 import { newKey } from "./links.ts";
 import { loadOrder } from "./load.ts";
@@ -80,7 +79,9 @@ export function writeShown(order: Order, all: Records, audited: Audited[], serve
 			got: sayGot(one),
 			verdict: told(VERDICTS[one.verdict]),
 		})),
-		posts: all.mentions.filter((one) => one.order_id === order.id).map((one) => `${told(CHANNEL_KINDS[one.kind])}, ${written(one.day)}`),
+		posts: all.mentions
+			.filter((one) => one.order_id === order.id)
+			.map((one) => `${one.kind === "post" ? t`A sponsored post` : t`A sponsored podcast episode`}, ${written(one.day)}`),
 	};
 }
 

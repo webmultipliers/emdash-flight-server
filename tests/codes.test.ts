@@ -63,7 +63,6 @@ test("a code comes off last, and never takes a price below nothing", () => {
 		days: 7,
 		placements: "1",
 		post: "",
-		channels: "",
 		post_price: null,
 		bundle: 0,
 		seasons: "January +10%",

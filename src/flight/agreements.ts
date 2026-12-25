@@ -11,7 +11,6 @@
 
 import { alerting } from "./alerts.ts";
 import { answerable } from "./approvals.ts";
-import { CHANNEL_KINDS } from "./channels.ts";
 import { voiceOf } from "./engine.ts";
 import { lapsed, partsOf, priceIn, renewTime } from "./orders.ts";
 import { isPaid, PAID_BY, pricedLines, sumOf } from "./prices.ts";
@@ -70,6 +69,7 @@ export const part = (voice: number, whole: boolean): string =>
 export const renewing = (days: number): string =>
 	days > 0 ? t`${days === 1 ? t`1 day` : t`${days} days`} to renew before others are offered the days after these` : "";
 export const UNPRICED = asWords("To be agreed");
+const MENTIONED: Record<string, string> = asWords({ post: "Sponsored post", episode: "Podcast episode" });
 
 /** What is in an order: its flights that are on, and its mentions. */
 export function soldIn(order: Order, { flights, mentions }: Pick<Records, "flights" | "mentions">): { flights: Flight[]; mentions: Mention[] } {
@@ -191,7 +191,7 @@ export function orderLines(order: Order, all: Records, bill?: { taxed: string })
 					.join("\n"),
 			];
 		}),
-		...mentions.map((one): [string, string] => [told(CHANNEL_KINDS[one.kind]) || t`Mention`, [name.mention(one), cost(one)].filter(Boolean).join("\n")]),
+		...mentions.map((one): [string, string] => [told(MENTIONED[one.kind]) || t`Mention`, [name.mention(one), cost(one)].filter(Boolean).join("\n")]),
 		[t`Label`, order.political ? t`Political advertisement, with a public notice that names who pays, how much and for what` : ""] as [string, string],
 		[t`In return`, traded ? order.trade : ""] as [string, string],
 		[t`Payment`, paidHow(order)] as [string, string],

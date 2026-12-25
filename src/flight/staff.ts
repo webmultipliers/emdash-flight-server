@@ -91,12 +91,12 @@ const TAKES: Record<string, Job> = {
 /** The least that a change to each kind of record takes. A site is an administrator's. */
 const CHANGES: Partial<Record<Listed, Job>> = {
 	...{ sponsors: "sell", creatives: "sell", orders: "sell", flights: "sell", mentions: "sell", requests: "sell", letters: "sell" },
-	...{ placements: "manage", channels: "manage", packages: "manage", codes: "manage", prospects: "sell" },
+	...{ placements: "manage", packages: "manage", codes: "manage", prospects: "sell" },
 };
 /** The screens everyone with a job opens. Any other is about the server itself, and takes an administrator. */
 const OPEN: View[] = [
 	...(["overview", "requests", "deals", "letters", "templates", "availability", "test", "trial", "reports", "activity"] as const),
-	...(["orders", "flights", "creatives", "sponsors", "mentions", "placements", "channels", "packages", "codes", "prospects", "sites"] as const),
+	...(["orders", "flights", "creatives", "sponsors", "mentions", "placements", "packages", "codes", "prospects", "sites"] as const),
 ];
 
 const enough = (job: Job, least: Job | undefined): boolean => least !== undefined && RANK.indexOf(job) >= RANK.indexOf(least);

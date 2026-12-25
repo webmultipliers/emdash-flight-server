@@ -64,7 +64,7 @@ async function shop(pack: Values) {
 }
 
 const pack: Priced = {
-	...{ amount: 50000, currency: "USD", days: 14, placements: "1", post: "post", channels: "", post_price: 40000 },
+	...{ amount: 50000, currency: "USD", days: 14, placements: "1", post: "post", post_price: 40000 },
 	...{ bundle: 0, seasons: "", rises: "", early_days: 0, early_percent: 0 },
 };
 const code: Discount = { code: "SPRING10", percent: 10, amount: null, currency: "USD" };
@@ -110,11 +110,11 @@ test("one request for a post and a share of a placement becomes one order, one f
 	const { db, send, read, book, site } = await shop({});
 	await add(db, "codes", { site_id: String(site), code: "SPRING10", percent: 10, currency: "usd" });
 	const page = await read("/shop/sponsor");
-	assert.ok(page.includes("in 25% of the views, and a sponsored post for the first day, made with you") && page.includes("What it should be about"), page);
+	assert.ok(page.includes("in 25% of the views, and a sponsored post that Shop makes with you") && page.includes("What it should be about"), page);
 	assert.ok(page.includes("Sponsored post: $400.00. Ad space: $100.00."));
 
 	const without = await send({ brief: "" });
-	assert.ok(without.status === 422 && (await without.text()).includes("Write what it should be about."));
+	assert.ok(without.status === 422 && (await without.text()).includes("Write what the post should be about."));
 	const sent = await send({ code: "spring10", quoted: "1 49000 USD" });
 	assert.equal(sent.status, 303, await sent.text());
 	const path = sent.headers.get("Location") as string;
@@ -140,9 +140,9 @@ test("one request for a post and a share of a placement becomes one order, one f
 test("a package can be a post alone, which needs no ad", async () => {
 	const { db, id, ask, send, read, book, site } = await shop({ name: "A post", placements: [], voice: "0", amount: "400", post_price: "" });
 	const page = await read("/shop/sponsor");
-	assert.ok(page.includes("A sponsored post for the first day, made with you") && !page.includes('name="desc"') && !page.includes("Takes "), page);
+	assert.ok(page.includes("A sponsored post that Shop makes with you") && !page.includes('name="desc"') && !page.includes("Takes "), page);
 	const kit = await (await mediaKit(db, null, NOW)).text();
-	assert.ok(kit.includes("A sponsored post for the first day, made with you") && !kit.includes('id="try"') && !kit.includes('id="needs"'));
+	assert.ok(kit.includes("A sponsored post that Shop makes with you") && !kit.includes('id="try"') && !kit.includes('id="needs"'));
 	const sent = await send({ desc: "", ctatext: "" });
 	assert.equal(sent.status, 303, await sent.text());
 	const drawn = async (view: "requests" | "orders", which: number) =>
@@ -164,7 +164,7 @@ test("a package can be a post alone, which needs no ad", async () => {
 
 test("prices of parts that can't be true aren't kept", async () => {
 	const { db, id } = await shop({});
-	await assert.rejects(add(db, "packages", { amount: "300" }, id), /cost more than all of it/);
+	await assert.rejects(add(db, "packages", { amount: "300" }, id), /costs more than all of it/);
 	await assert.rejects(add(db, "packages", { amount: "" }, id), /price of all of it/);
 	await add(db, "packages", { post: "" }, id);
 	const [plain] = (await everything(db)).packages;

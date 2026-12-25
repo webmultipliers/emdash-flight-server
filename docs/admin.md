@@ -36,7 +36,7 @@ The menu has four folders, and Overview, Reports and Activity on their own.
 - **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you, which has a tab of its own. The other tabs hold your proposals and what ended lately.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
 - **Accounts**: one [sign-in](selling.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
-- **Packages**: some placements for some days, a sponsored post or [dates in your channels](selling.md#sell-a-podcast-a-video-or-anything-else-by-the-date), alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
+- **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
 - **Templates**: what the next package, ad, terms or email can [start from](#templates).
 

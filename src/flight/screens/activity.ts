@@ -62,7 +62,7 @@ export const NONE: Activity = { lines: [], older: 0, people: [], asked: { who: "
 export function activity({ lines, older, people, asked }: Activity, all: Records, limited: boolean): Block[] {
 	const calls = calling(all);
 	const kinds = PAGES.filter(({ view }) =>
-		["sites", "placements", "channels", "packages", "codes", "sponsors", "prospects", "requests", "orders", "flights", "creatives"].includes(view),
+		["sites", "placements", "packages", "codes", "sponsors", "prospects", "requests", "orders", "flights", "creatives"].includes(view),
 	);
 	const where = (record: string, id: number): { open?: ActionElement; gone?: string } => {
 		const table = tableOf(record);

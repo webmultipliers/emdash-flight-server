@@ -8,7 +8,6 @@
 import type { ActionElement } from "@emdash-cms/blocks/server";
 
 import { FOREVER, type Held, held, type Shares, shares, type Span, within } from "./availability.ts";
-import { datesOf, takenOn } from "./channels.ts";
 import { voiceOf } from "./engine.ts";
 import { lapsed, shared } from "./orders.ts";
 import { named, open, opened, when } from "./screens/shared.ts";
@@ -389,69 +388,9 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 		};
 	});
 
-	const dated = all.channels
-		.filter((one) => one.enabled === 1)
-		.map((channel): Row => {
-			const day = at(channel.site_id);
-			const its = all.mentions.filter((one) => one.channel_id === channel.id && one.day >= day && keeps(orders.get(one.order_id), day));
-			const room = (span: Span) =>
-				datesOf(channel, span.starts > day ? span.starts : day, span.ends).map((one) => ({ ...one, taken: takenOn(channel.id, one.day, all.spots, day) }));
-			return {
-				key: `channels-${channel.id}`,
-				site: channel.site_id,
-				on: (span) =>
-					its
-						.filter((one) => one.day >= span.starts && one.day <= span.ends)
-						.map((one) => {
-							const order = orders.get(one.order_id) as Order;
-							return { open: open("mentions", one.id, name.mention(one)), says: sentence(name.sponsor(order.sponsor_id), sayHold(order)) };
-						}),
-				draw: () => {
-					const dates = room(shown);
-					const free = dates.filter((one) => one.taken < one.spots).length;
-					const label = several ? `${all.sites.find((one) => one.id === channel.site_id)?.name}: ${channel.name}` : channel.name;
-					return {
-						key: `channels-${channel.id}`,
-						name: label,
-						open: open("channels", channel.id, label),
-						free: dates.length === 0 ? "It has no dates here" : `${free} of ${dates.length} ${dates.length === 1 ? "date has" : "dates have"} room`,
-						note: "",
-						head: {
-							says: dates.length === 0 ? "No dates" : free === 0 ? "Full" : `${free} of ${dates.length} free`,
-							is: dates.length === 0 ? ("none" as const) : free === 0 ? ("out" as const) : free < dates.length ? ("part" as const) : ("free" as const),
-						},
-						cells: cells.map((cell): Mark => {
-							const there = room(cell);
-							if (there.length === 0) return null;
-							const [taken, spots] = [there.reduce((sum, one) => sum + one.taken, 0), there.reduce((sum, one) => sum + one.spots, 0)];
-							const holding = its.filter((one) => cell.starts <= one.day && one.day <= cell.ends && orders.get(one.order_id)?.status === "draft").length;
-							const part = (some: number) => Math.min(100, Math.round((some / spots) * 100));
-							const held = part(holding);
-							return {
-								sold: Math.max(0, part(taken) - held),
-								held,
-								free: 100 - part(taken),
-								mark: String(Math.max(0, spots - taken)),
-								long: `${Math.max(0, spots - taken)} free`,
-								says: `${taken} of ${spots} ${spots === 1 ? "spot is" : "spots are"} taken${holding > 0 ? `, ${holding} on hold` : ""}`,
-							};
-						}),
-						bars: [],
-						more: 0,
-					};
-				},
-			};
-		});
-
 	const others = all.sites.flatMap((site): Row[] => {
 		const day = at(site.id);
-		const its = all.mentions.filter(
-			(one) =>
-				one.site_id === site.id &&
-				!all.channels.some((each) => each.id === one.channel_id && each.enabled === 1) &&
-				one.day >= day &&
-				keeps(orders.get(one.order_id), day),
-		);
+		const its = all.mentions.filter((one) => one.site_id === site.id && one.day >= day && keeps(orders.get(one.order_id), day));
 		if (its.length === 0) return [];
 		const inside = (span: Span) => its.filter((one) => one.day >= span.starts && one.day <= span.ends).sort((a, b) => a.day.localeCompare(b.day));
 		const say = (one: Mention) => {
@@ -467,7 +406,7 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 					const here = inside(shown);
 					return {
 						key: `mentions-${site.id}`,
-						name: several ? `${site.name}: posts and other dates` : "Posts and other dates",
+						name: several ? `${site.name}: posts and episodes` : "Posts and episodes",
 						open: null,
 						free: here.length === 0 ? "None is planned" : `${here.length === 1 ? "One is" : `${here.length} are`} planned`,
 						note: "",
@@ -494,7 +433,7 @@ export function calendar(all: Records, booked: Booked[], given: Record<string, s
 		];
 	});
 
-	const rows = [...placements, ...dated, ...others].filter((one) => shown.site === 0 || one.site === shown.site);
+	const rows = [...placements, ...others].filter((one) => shown.site === 0 || one.site === shown.site);
 	const page = Math.min(shown.page, Math.max(1, Math.ceil(rows.length / LANES)));
 	const lanes = rows.slice((page - 1) * LANES, page * LANES).map((one) => one.draw());
 	const cell = shown.day ? cells.find((one) => one.starts <= shown.day && shown.day <= one.ends) : undefined;

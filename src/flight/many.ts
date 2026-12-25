@@ -157,10 +157,7 @@ export function plan(all: Records, table: Changeable, ids: number[], asked: Aske
 		return {
 			...joined(write("orders", one.id, to), ...flights),
 			...{ was: said(was), will: said(to), about: flightsOf(one.id).map((flight) => flight.id) },
-			note: noted(
-				pausing(was, to),
-				posts === 0 ? "" : posts === 1 ? "What it has on another date stays on its day." : "Its posts and other dates stay on their days.",
-			),
+			note: noted(pausing(was, to), posts === 0 ? "" : posts === 1 ? "Its post or episode stays on its day." : "Its posts and episodes stay on their days."),
 		};
 	};
 

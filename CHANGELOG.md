@@ -5,6 +5,8 @@ What each version changes for someone who runs a server, and anything to do afte
 ## 0.83.0
 
 - **You hear about an email to a sponsor that comes back.** The **Emails** screen shows it as **Came back** with the reason, such as an address that doesn't exist, the administrators are told once, and you can send it again to another address. It takes a queue in Cloudflare that you add once: [how to add it](docs/emails.md#hear-about-an-email-that-comes-back). Without one everything works as before.
+- **The free plan carries about 30,000 ads a day, where it was 25,000.** An ad writes a little over 3 database rows instead of 4, because what the server remembers of counted ads is kept for up to 25 of them in one row. Each showing still counts once. [What an ad uses](docs/costs.md#what-an-ad-uses).
+- **Going back:** An ad that was counted within the last day could be counted once more after you go back to an older version, if its page is still open.
 
 ## 0.82.0
 

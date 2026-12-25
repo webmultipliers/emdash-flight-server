@@ -31,7 +31,7 @@ export interface Still {
 export interface Cost {
 	/** To this server: the script, the question, the count and its files. */
 	requests: number;
-	/** Written in the database, with the one that is taken out again a day later. */
+	/** Written in the database. Forgetting it a day later is a part of one more, shared with others (tokens.ts). */
 	rows: number;
 	/** What the server answers about it, in bytes. */
 	bytes: number;
@@ -109,7 +109,7 @@ export const KINDS_OF_AD = {
 		access: {},
 		keyboard: "The link.",
 		still: (ad) => worded(ad, { img: "", title: "" }),
-		most: { requests: 3, rows: 4, bytes: 1200 },
+		most: { requests: 3, rows: 3, bytes: 1200 },
 		example: { sponsored: "Acme Tools", desc: "Bread knives that stay sharp for years.", ctatext: "See the knives" },
 	},
 	image: {
@@ -128,7 +128,7 @@ export const KINDS_OF_AD = {
 		access: { alt: NOT_SEEN },
 		keyboard: "The link. The picture opens the same address, so the keyboard passes it by.",
 		still: (ad) => worded(ad),
-		most: { requests: 5, rows: 4, bytes: 1700 },
+		most: { requests: 5, rows: 3, bytes: 1700 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "A knife that knows bread", desc: "Sharp for years.", ctatext: "See the knives" },
 			...{ img: picture("A"), img_width: 1200, img_height: 628, alt: "A bread knife beside a loaf", icon: picture("B"), dark: picture("C") },
@@ -150,7 +150,7 @@ export const KINDS_OF_AD = {
 		access: { alt: NOT_SEEN },
 		keyboard: "The headline, which is the link. The picture opens the same address, so the keyboard passes it by.",
 		still: (ad) => worded({ ...ad, ctatext: "" }),
-		most: { requests: 5, rows: 4, bytes: 1600 },
+		most: { requests: 5, rows: 3, bytes: 1600 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "How a knife is made, from bar to blade", desc: "A morning in the workshop." },
 			...{ img: picture("A"), img_width: 1200, img_height: 628, alt: "A bread knife beside a loaf", dark: picture("C") },
@@ -172,7 +172,7 @@ export const KINDS_OF_AD = {
 		keyboard: "Each card in turn, which is one link, and the row follows. Then the two buttons that move it, where not all cards fit.",
 		lacks: cardProblems,
 		still: (ad) => worded({ ...ad, desc: "", ctatext: "" }),
-		most: { requests: 9, rows: 4, bytes: 4800 },
+		most: { requests: 9, rows: 3, bytes: 4800 },
 		example: {
 			...{ sponsored: "Acme Tools", title: CARDS[0][0], img: picture("A"), img_width: 1200, img_height: 628, alt: CARDS[0][1] },
 			cards: JSON.stringify(CARDS.slice(1).map(([title, alt], at) => ({ title, url: `https://example.com/${at + 2}`, img: picture("GH"[at]), dark: "", alt }))),
@@ -195,7 +195,7 @@ export const KINDS_OF_AD = {
 		keyboard: "The button that copies the code, and then the link.",
 		lacks: ({ coupon = "" }) => ([...coupon].length > MOST_COUPON ? [`Its code is over ${MOST_COUPON} characters.`] : []),
 		still: (ad) => worded(ad, { img: "", says: [ad.desc, codeOf(ad)].filter(Boolean).join(" ") }),
-		most: { requests: 4, rows: 4, bytes: 1600 },
+		most: { requests: 4, rows: 3, bytes: 1600 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "20% off every knife", desc: "One code for each order.", ctatext: "See the knives" },
 			...{ coupon: "BREAD20", coupon_ends: "2099-12-31" },
@@ -223,7 +223,7 @@ export const KINDS_OF_AD = {
 					.map((one) => one.says)
 					.join(" · "),
 			}),
-		most: { requests: 4, rows: 4, bytes: 1600 },
+		most: { requests: 4, rows: 3, bytes: 1600 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "How do you cut bread?", desc: "A long knife with teeth makes the fewest crumbs.", ctatext: "See the knives" },
 			answers: "A bread knife\nWhatever is clean\nBy hand",
@@ -245,7 +245,7 @@ export const KINDS_OF_AD = {
 		keyboard: "The browser’s own player with its buttons, then the link.",
 		lacks: filmProblems,
 		still: (ad) => worded(ad),
-		most: { requests: 8, rows: 4, bytes: 7000 },
+		most: { requests: 8, rows: 3, bytes: 7000 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "One loaf, four seconds", desc: "", ctatext: "See the knives" },
 			...{ img: picture("A"), img_width: 1200, img_height: 628, alt: "A bread knife beside a loaf" },
@@ -268,7 +268,7 @@ export const KINDS_OF_AD = {
 		keyboard: "The browser’s own player with its buttons, then the words that are said, which open, then the link.",
 		lacks: soundProblems,
 		still: (ad) => worded(ad, { img: "", says: ad.spoken ?? "" }),
-		most: { requests: 4, rows: 4, bytes: 4000 },
+		most: { requests: 4, rows: 3, bytes: 4000 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "Two bells for a sharper knife", desc: "", ctatext: "See the knives" },
 			...{ film: `${"W".repeat(26)}.mp3`, seconds: "4", spoken: "Two bells ring. This recording is made up, and nothing is said in it." },
@@ -289,7 +289,7 @@ export const KINDS_OF_AD = {
 		access: { alt: NOT_SEEN },
 		keyboard: "The banner, which is a link.",
 		still: pictured,
-		most: { requests: 4, rows: 4, bytes: 800 },
+		most: { requests: 4, rows: 3, bytes: 800 },
 		example: { sponsored: "Acme Tools", img: picture("D"), img_width: 300, img_height: 250, alt: "Acme Tools: bread knives, 20% off", dark: picture("E") },
 	},
 	html: {
@@ -307,7 +307,7 @@ export const KINDS_OF_AD = {
 		access: { alt: "It doesn’t say what it shows, for people who can’t see it." },
 		keyboard: "Into the frame, and then as its own code says.",
 		still: pictured,
-		most: { requests: 4, rows: 4, bytes: 800 },
+		most: { requests: 4, rows: 3, bytes: 800 },
 		example: {
 			sponsored: "Acme Tools",
 			code: `0/${"a".repeat(32)}`,

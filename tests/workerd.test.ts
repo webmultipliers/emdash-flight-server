@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 import { createTestHarness } from "wrangler";
 
-import { count } from "../src/flight/count.ts";
+import { count, purge as forgetAll } from "../src/flight/count.ts";
 import { decide } from "../src/flight/decide.ts";
 import { exampleOf, KINDS_OF_AD } from "../src/flight/formats.ts";
 import { importing, importNow, readImport, undoImport } from "../src/flight/import.ts";
@@ -170,7 +170,7 @@ test("no kind of ad writes more rows for a showing than it says", async () => {
 	const site = await add(db, "sites", { name: "Kinds", key: "kinds", domains: "kinds.example", time_zone: "UTC" });
 	const order = String(await add(db, "orders", its.orderValues));
 	const origin = "https://kinds.example";
-	/** One showing that is seen, and its code forgotten a day later. */
+	/** One showing that is seen. Forgetting it a day later is a part of a row more, which the next test counts. */
 	const showing = async (key: string, now: number) => {
 		did.wrote = 0;
 		const work: Promise<unknown>[] = [];
@@ -179,7 +179,7 @@ test("no kind of ad writes more rows for a showing than it says", async () => {
 		assert.ok(token, `${key} shows`);
 		await Promise.all(work);
 		await count(watched, { v: 1, token, events: ["served", "seen"] }, origin, now + 2);
-		return did.wrote + 1;
+		return did.wrote;
 	};
 	for (const [format, { most }] of Object.entries(KINDS_OF_AD)) {
 		const placement = await add(db, "placements", { site_id: String(site), name: format, key: format, formats: [format], sizes: ["300x250"] });
@@ -189,6 +189,37 @@ test("no kind of ad writes more rows for a showing than it says", async () => {
 		await showing(format, NOW);
 		assert.equal(await showing(format, NOW + 1), most.rows, format);
 	}
+});
+
+test("showings that are told twice, some of them at once, count once, and write little over three rows each", async () => {
+	const { db: watched, did } = counting(db);
+	const site = await add(db, "sites", { name: "Many", key: "many", domains: "many.example", time_zone: "UTC" });
+	const placement = await add(db, "placements", { site_id: String(site), name: "Top", key: "top" });
+	const order = String(await add(db, "orders", its.orderValues));
+	const flight = await add(db, "flights", { ...its.flightValues, order_id: order, placement_id: String(placement) });
+	const origin = "https://many.example";
+	// Long after the others, so that forgetting these forgets nothing else.
+	const [now, many] = [NOW + 3 * 86400, 250];
+	await forgetAll(db, now);
+	did.wrote = 0;
+	for (let at = 0; at < many; at += 10)
+		await Promise.all(
+			Array.from({ length: 10 }, async () => {
+				const work: Promise<unknown>[] = [];
+				const answer = await decide(watched, { v: 1, site: "many", placements: [{ id: "top" }] }, origin, now + at, (one) => work.push(one));
+				const { token } = answer?.placements[0] as { token: string };
+				await Promise.all(work);
+				const tell = () => count(watched, { v: 1, token, events: ["served", "seen"] }, origin, now + at + 3);
+				await Promise.all([tell(), tell()]);
+			}),
+		);
+	const counted = await db.prepare("SELECT SUM(served) AS served, SUM(seen) AS seen FROM totals WHERE flight_id = ?").bind(flight).first();
+	assert.deepEqual(counted, { served: many, seen: many });
+	// That each came twice is tallied as well, in a row for each.
+	const repeats = many;
+	await forgetAll(watched, now + 2 * 86400);
+	assert.ok(did.wrote - repeats <= many * 3.2, `${did.wrote - repeats} rows for ${many} showings`);
+	assert.equal((await db.prepare("SELECT COUNT(*) AS left FROM used_together").first<{ left: number }>())?.left, 0);
 });
 
 test("a day of traffic is estimated within a tenth of the rows the database says", async () => {

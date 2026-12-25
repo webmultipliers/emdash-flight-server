@@ -36,6 +36,8 @@ pnpm typecheck
 
 `pnpm format` lays out the code and points out mistakes. A pull request that skips it fails its checks, which also build the server.
 
+`pnpm website` builds the project's website into `dist-website`: `website/` has its pages, which show `README.md`, `CHANGELOG.md` and `docs/` as they are. To work on it, run `pnpm exec astro dev --root website`.
+
 `pnpm playground` builds the public playground (`playground/`) into `dist-playground`. To work on it, run `pnpm exec vite --config playground/vite.config.mjs`.
 
 Two more need `pnpm dev` running in another terminal:

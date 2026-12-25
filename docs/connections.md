@@ -1,6 +1,6 @@
 # Connecting other tools
 
-To let sponsors pay through your Stripe account, see [payments.md](payments.md). For files made for QuickBooks Online or Xero, see [accounting.md](accounting.md#files-for-quickbooks-online-and-xero). This page is about everything else.
+Another tool can hear what happens on your server, or read its numbers: a CRM, a spreadsheet, or your team's chat. To let sponsors pay through your Stripe account, see [payments.md](payments.md). For files made for QuickBooks Online or Xero, see [accounting.md](accounting.md#files-for-quickbooks-online-and-xero).
 
 Under **Server**, **Connections**, an administrator lets another tool know what happens on the server. It works in two ways, and neither can change anything here:
 

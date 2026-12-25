@@ -1,0 +1,62 @@
+---
+import "./style.css";
+import { BASE, NAME, REPOSITORY, whole } from "./site.ts";
+
+interface Props {
+	title: string;
+	description: string;
+	/** The page's address after the website's own. Without one, search engines leave the page out. */
+	path?: string;
+}
+const { title, description, path } = Astro.props;
+const here = path ?? "404";
+const links = [
+	["playground/", "Playground"],
+	["docs", "Guides"],
+	["docs/compare", "Compare"],
+	["docs/changelog", "Changelog"],
+];
+const icon =
+	"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%2314191c'/%3E%3Cpath d='M0 6h16v4H0z' fill='%23ff5c26'/%3E%3C/svg%3E";
+---
+
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- No script, no cookie, and nothing from anyone else. -->
+		<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; form-action 'none'; base-uri 'none'" />
+		<title>{title}</title>
+		<meta name="description" content={description} />
+		{path === undefined ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={whole(path)} />}
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content={NAME} />
+		<meta property="og:title" content={title} />
+		<meta property="og:description" content={description} />
+		<meta property="og:url" content={whole(path ?? "")} />
+		<meta property="og:image" content={whole("share.png")} />
+		<meta property="og:image:width" content="1280" />
+		<meta property="og:image:height" content="640" />
+		<meta property="og:image:alt" content="EmDash Flight Server: an ad server for any website" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<meta name="theme-color" content="#dbe6eb" media="(prefers-color-scheme: light)" />
+		<meta name="theme-color" content="#12181b" media="(prefers-color-scheme: dark)" />
+		<link rel="icon" href={icon} />
+	</head>
+	<body>
+		<a class="skip" href="#content">Skip to the content</a>
+		<header class="top">
+			<a class="name" href={BASE}>{NAME}</a>
+			<nav aria-label="Website">
+				{links.map(([to, name]) => <a href={BASE + to} aria-current={to === here ? "page" : undefined}>{name}</a>)}
+				<a href={REPOSITORY}>GitHub</a>
+			</nav>
+		</header>
+		<main id="content"><slot /></main>
+		<footer>
+			<p>Open source, <a href={`${REPOSITORY}/blob/main/LICENSE`}>MIT</a>. This website sets no cookies and counts nobody.</p>
+			<p><a href={`${REPOSITORY}/issues`}>Ask or report something</a> <a href={`${REPOSITORY}/security/policy`}>Security</a></p>
+		</footer>
+	</body>
+</html>

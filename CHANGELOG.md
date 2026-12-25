@@ -11,6 +11,10 @@ What each version changes for someone who runs a server, and anything to do afte
 - If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can say how a line is paid too.
 - **Going back:** a server can't go back to a version before this one, because an older one would take what a traded line would have cost for money.
 
+## 0.67.1
+
+- **Three packages this server is made with are newer**, because their older versions have known problems. Only one of the three is in a running server, in EmDash's WordPress import, which only an administrator can open. Readers and sponsors never reached it, and your ads, records and pages stay as they are.
+
 ## 0.67.0
 
 - **Ads with another company's code can wait until the reader agrees.** An HTML ad that loads a tag, a tracker or a font from another company shows only once your website's own consent tool says that the reader let that company in. Until then the next ad shows, and no page waits. The script reads the two standards of the industry, TCF and GPP, and Global Privacy Control. For any other tool, one line on your page passes the answer on. [Consent](docs/consent.md) says how, with lines to paste for common tools.

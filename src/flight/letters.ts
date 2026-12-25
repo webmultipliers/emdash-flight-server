@@ -13,6 +13,7 @@
 
 import type { Amendment } from "./amend.ts";
 import { alerting, type Mailer } from "./alerts.ts";
+import { adsOf } from "./ads.ts";
 import { type Answer, asking, saidOf } from "./approvals.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { creativeProblems, isWorded, ownOf, wordsIn } from "./creative.ts";
@@ -97,6 +98,34 @@ export function reportDays(order: Order, today: string, after = 0): { starts: st
 /** On which days after a payment was due its sponsor is emailed. */
 const stepsOf = (site: Site): number[] => (site.chase === "" ? [1] : site.chase.split(",").map(Number));
 
+/** What belongs to one order, sorted once for all of them, so that the work grows with the orders and not with their square. */
+function byOrder(all: Records, answers: Answer[]): (order: Order) => { its: Records; said: Answer[]; next: Order[] } {
+	const under = <T>(some: T[], keysOf: (one: T) => number[]) => {
+		const found = new Map<number, T[]>();
+		for (const one of some) for (const key of new Set(keysOf(one))) found.get(key)?.push(one) ?? found.set(key, [one]);
+		return found;
+	};
+	const ofOrder = (one: { order_id: number | null }) => [one.order_id ?? 0];
+	const [flights, mentions, requests] = [under(all.flights, ofOrder), under(all.mentions, ofOrder), under(all.requests, ofOrder)];
+	const next = under(all.orders, (one) => [one.follows]);
+	const said = under(answers, (one) => [one.creative_id, one.became]);
+	const [ads, answered] = [new Map(all.creatives.map((one, at) => [one.id, { one, at }])), new Map(answers.map((one, at) => [one, at]))];
+	return (order) => {
+		const [flown, posts] = [flights.get(order.id) ?? [], mentions.get(order.id) ?? []];
+		const ids = [...new Set([...flown.flatMap((one) => adsOf(one).map((ad) => ad.creative)), ...posts.map((one) => one.creative_id)])];
+		const creatives = ids
+			.flatMap((id) => ads.get(id) ?? [])
+			.sort((a, b) => a.at - b.at)
+			.map(({ one }) => one);
+		return {
+			its: { ...all, orders: [order], flights: flown, mentions: posts, requests: requests.get(order.id) ?? [], creatives },
+			// In the order they were read: the first is the latest.
+			said: [...new Set(ids.flatMap((id) => said.get(id) ?? []))].sort((a, b) => (answered.get(a) ?? 0) - (answered.get(b) ?? 0)),
+			next: next.get(order.id) ?? [],
+		};
+	};
+}
+
 /**
  * Every email there should be now. Pure.
  *
@@ -112,27 +141,25 @@ export function wanted(
 	changes: Pick<Amendment, "id" | "order_id" | "answered">[] = [],
 ): Wanted[] {
 	const list: Wanted[] = [];
+	const orders = new Map(all.orders.map((one) => [one.id, one]));
 	for (const invoice of invoices) {
-		const [site, order] = [all.sites.find((one) => one.id === invoice.site_id), all.orders.find((one) => one.id === invoice.order_id)];
+		const [site, order] = [all.sites.find((one) => one.id === invoice.site_id), orders.get(invoice.order_id)];
 		if (site?.letters && order) list.push({ key: `invoice:${invoice.id}`, kind: "invoice", site, order, invoice, fresh: invoice.at > now - NEWS });
 	}
 	for (const request of all.requests) {
 		const site = all.sites.find((one) => one.id === request.site_id);
 		if (!site?.letters || request.status === "new" || request.email === "") continue;
-		if (request.status === "booked" && !all.orders.some((one) => one.id === request.order_id)) continue;
+		if (request.status === "booked" && !orders.has(request.order_id ?? 0)) continue;
 		list.push({ key: `answer:${request.id}:${request.status}`, kind: request.status, site, request, fresh: request.answered > now - NEWS });
 	}
+	const about = byOrder(all, answers);
 	for (const order of all.orders) {
-		const site = siteOf(order, all);
+		const { its, said, next } = about(order);
+		const site = siteOf(order, its);
 		if (!site || order.kind === "house" || order.status === "cancelled") continue;
 		const today = dayIn(now, site.time_zone);
-		const mentioned = all.mentions.some((one) => one.order_id === order.id);
-		if (
-			order.reports &&
-			(mentioned || all.flights.some((one) => one.order_id === order.id)) &&
-			order.status !== "draft" &&
-			hourIn(now, site.time_zone) >= HOUR
-		) {
+		const mentioned = its.mentions.length > 0;
+		if (order.reports && (mentioned || its.flights.length > 0) && order.status !== "draft" && hourIn(now, site.time_zone) >= HOUR) {
 			// People still open an email or a post for some days after the last one.
 			const days = reportDays(order, today, mentioned ? AFTER : 0);
 			if (days) list.push({ key: `report:${order.id}:${order.reports}:${days.ends}`, kind: "report", site, order, days, fresh: true });
@@ -141,31 +168,32 @@ export function wanted(
 		// What they saw happen on their own page is no news.
 		for (const one of changes.filter((each) => each.order_id === order.id))
 			list.push({ key: `change:${one.id}`, kind: "change", site, order, fresh: one.answered > now - NEWS });
-		for (const ad of adsIn(order, all)) {
+		const ads = adsIn(order, its);
+		for (const ad of ads) {
 			// Only the latest thing said here, and not once they answered it. The email doesn't say what it is.
-			const its = notes.filter((one) => one.order_id === order.id && one.creative_id === ad.id);
+			const talk = notes.filter((one) => one.order_id === order.id && one.creative_id === ad.id);
 			const at = Math.max(
 				0,
-				...its.filter((one) => one.side === "us").map((one) => one.at),
-				...answers.filter((one) => one.order_id === order.id && one.creative_id === ad.id).map((one) => one.answered),
+				...talk.filter((one) => one.side === "us").map((one) => one.at),
+				...said.filter((one) => one.order_id === order.id && one.creative_id === ad.id).map((one) => one.answered),
 			);
-			if (at > 0 && !its.some((one) => one.side === "sponsor" && one.at > at))
+			if (at > 0 && !talk.some((one) => one.side === "sponsor" && one.at > at))
 				list.push({ key: `talk:${order.id}:${ad.id}:${at}`, kind: "talk", site, order, creative: ad.id, fresh: at > now - NEWS });
 		}
-		const flights = all.flights.filter((one) => one.order_id === order.id && one.enabled);
+		const flights = its.flights.filter((one) => one.enabled);
 		// Once it shows, it is late to ask.
 		if ((order.status === "draft" && !lapsed(order, today)) || (order.status === "authorized" && order.starts > today)) {
-			const needs = needsOf(order, all, answers, today);
+			const needs = needsOf(order, its, said, today);
 			if (remindable(order, needs, today)) list.push({ key: `ad:${order.id}:${order.ad_due}`, kind: "ad", site, order, needs, fresh: true });
-			for (const ad of adsIn(order, all)) {
+			for (const ad of ads) {
 				// A renewal of an ad they approved needs no second yes.
-				const { good, change } = saidOf(ad, answers);
+				const { good, change } = saidOf(ad, said);
 				// What they wrote in their own request needs no yes.
-				if (good || change || isOwn(order, ad, all.requests) || creativeProblems(ad).length > 0) continue;
-				const said = markOf(
+				if (good || change || isOwn(order, ad, its.requests) || creativeProblems(ad).length > 0) continue;
+				const mark = markOf(
 					JSON.stringify([ad.format, ad.sponsored, ad.title, ad.desc, ad.ctatext, ad.url, ad.alt, ad.img, ad.icon, ...Object.values(ownOf(ad))]),
 				);
-				list.push({ key: `approve:${order.id}:${ad.id}:${said}`, kind: "approve", site, order, creative: ad.id, fresh: true });
+				list.push({ key: `approve:${order.id}:${ad.id}:${mark}`, kind: "approve", site, order, creative: ad.id, fresh: true });
 			}
 		}
 		if (order.status === "draft") continue;
@@ -180,9 +208,9 @@ export function wanted(
 			else if (today <= part.day && today >= addDays(part.day, -BEFORE))
 				list.push({ key: `pay:${order.id}:${part.day}`, kind: "pay", site, order, part, fresh: true });
 		}
-		if (flights.some((one) => ["Live", "Done for today"].includes(standing(one, all, now).state)))
+		if (flights.some((one) => ["Live", "Done for today"].includes(standing(one, its, now).state)))
 			list.push({ key: `live:${order.id}`, kind: "live", site, order, fresh: true });
-		if (order.status === "authorized" && flights.length > 0 && canRenew(order, today) && !renewed(order, all.orders))
+		if (order.status === "authorized" && flights.length > 0 && canRenew(order, today) && !renewed(order, next))
 			list.push({ key: `renew:${order.id}:${order.ends}`, kind: "renew", site, order, fresh: true });
 	}
 	return list;
@@ -375,7 +403,8 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 	// Kept for the privacy policy's sake, whether or not emails are still on. The plus keeps SQLite from finding them by status, which is nearly all of them.
 	await db
 		.prepare(
-			"UPDATE letters SET address = '', subject = '', text = '', returned = '' WHERE at < ? AND +status IN ('sent', 'failed', 'skipped') AND (address <> '' OR text <> '')",
+			// One that nobody sent in all that time is left out.
+			"UPDATE letters SET address = '', subject = '', text = '', returned = '', error = '', status = CASE status WHEN 'draft' THEN 'skipped' ELSE status END WHERE at < ? AND +status IN ('sent', 'failed', 'skipped', 'draft') AND (address <> '' OR text <> '')",
 		)
 		.bind(now - KEEP)
 		.run();
@@ -387,7 +416,16 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 		)
 		.bind(now - NEWS)
 		.all<Billed>();
-	const all = await load(db, { now, current: true, owed: true, ids: { orders: invoices.map((one) => one.order_id) } });
+	// One that waits stays for as long as it is true, so what it is about is read however long ago that was.
+	const { results: waiting } = await db
+		.prepare("SELECT key, kind, order_id, request_id FROM letters WHERE status IN ('draft', 'waiting')")
+		.all<Pick<Letter, "kind" | "order_id" | "request_id"> & { key: string }>();
+	const all = await load(db, {
+		now,
+		current: true,
+		owed: true,
+		ids: { orders: [...invoices, ...waiting].map((one) => one.order_id), requests: waiting.map((one) => one.request_id) },
+	});
 	const [answers, begun, brought, talk, changes] = await db.batch([
 		asking(
 			db,
@@ -397,9 +435,17 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 		db.prepare("SELECT key FROM meta WHERE key LIKE 'letters:%'"),
 		db.prepare("SELECT o.value AS id FROM imports, json_each(NULLIF(imports.made, ''), '$.orders') o WHERE imports.done > 0"),
 		db
-			.prepare("SELECT * FROM ad_notes WHERE order_id IN (SELECT value FROM json_each(?)) AND at > ?")
-			.bind(JSON.stringify(all.orders.map((one) => one.id)), now - NEWS),
-		db.prepare("SELECT id, order_id, answered FROM order_changes WHERE status IN ('done', 'dropped') AND tell = 1 AND answered > ?").bind(now - NEWS),
+			.prepare("SELECT * FROM ad_notes WHERE order_id IN (SELECT value FROM json_each(?1)) AND at > ?2 OR order_id IN (SELECT value FROM json_each(?3))")
+			.bind(
+				JSON.stringify(all.orders.map((one) => one.id)),
+				now - NEWS,
+				JSON.stringify(waiting.filter((one) => one.kind === "talk").map((one) => one.order_id)),
+			),
+		db
+			.prepare(
+				"SELECT id, order_id, answered FROM order_changes WHERE status IN ('done', 'dropped') AND tell = 1 AND (answered > ?1 OR id IN (SELECT value FROM json_each(?2)))",
+			)
+			.bind(now - NEWS, JSON.stringify(waiting.filter((one) => one.kind === "change").map((one) => Number(one.key.split(":")[1])))),
 	]);
 	const stripe = (await payAccount(db)) !== null;
 	const imported = new Set((brought.results as { id: number }[]).map((one) => one.id));
@@ -488,7 +534,8 @@ function whyNot(error: unknown): { said: string; final: boolean } {
 	const all: string[] = [];
 	for (let one = error; one && all.length < 6; one = (one as { cause?: unknown }).cause)
 		all.push(`${(one as { code?: unknown }).code ?? ""} ${one instanceof Error ? one.message : String(one)}`.trim());
-	const said = all.join(" ");
+	// It is kept and sent on for longer than the address is.
+	const said = all.join(" ").replace(/[^\s<>"'(),;:]+@[^\s<>"'(),;:]+/g, "the address");
 	if (/E_RECIPIENT_SUPPRESSED/.test(said))
 		return {
 			said: "An earlier email to this address came back, or was marked as spam, so Cloudflare no longer sends to it. Ask the sponsor for another one.",

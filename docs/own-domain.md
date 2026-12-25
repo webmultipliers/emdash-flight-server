@@ -15,7 +15,7 @@ It changes nothing about what an ad costs you.
 
 A domain that uses Cloudflare's DNS, in the same Cloudflare account as your server. If yours is somewhere else, [add it to Cloudflare](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) first. That moves the DNS of the whole domain, its website and email too, so check that every record came along.
 
-Choose a name that ad blockers leave alone. Common lists stop every address that starts with `ads.`, `adserver.`, `adv.`, `banner.` or `promo.`. `sponsors.example.com` is a good one.
+Choose a name that ad blockers leave alone. Common lists stop every address that starts with `ads.`, `adserver.`, `adsrv.`, `adv.`, `advert.`, `affiliate.`, `banner.` or `promo.`, and `adverts.`, `affiliates.` and `banners.` too. `sponsors.example.com` is a good one.
 
 ## Add it
 

@@ -2,6 +2,8 @@
 
 This is the short way to your own ad server, a first ad on your website and a first package for sponsors. You don't need to write code. It takes one script pasted into your website.
 
+Want to see what it does first? [The playground](https://webmultipliers.github.io/emdash-flight-server/) runs in your browser, with a made-up website and nothing to install.
+
 You need:
 
 - a [Cloudflare](https://dash.cloudflare.com/sign-up) account, where the server runs;

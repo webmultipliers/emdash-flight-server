@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.64.0
+
+- **Bring your bookings from a spreadsheet.** Save it as CSV and choose it under **Backup**. You say which column is which, or fill in the example, which needs no choosing. You see every sponsor, order and flight it would become, and each row that doesn't come and why, before anything is imported. Everything comes as a draft that holds its days, nobody is emailed, and it can be undone. [Importing](docs/importing.md).
+- A day that can be read two ways, such as 03/04, is asked about once for the whole file. A placement you don't have can be made, or matched to one of yours.
+
 ## 0.63.0
 
 - **Ads after a paragraph work on more themes.** Some themes, such as Ghost's own, lay an article out on a grid so that pictures can be wider than the text. An ad for "after paragraph 3" didn't show there, and now it does, in the same column as the text. Text in real columns still gets none.

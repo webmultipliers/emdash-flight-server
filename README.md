@@ -17,6 +17,10 @@ You run it in your own Cloudflare account. It decides which sponsor shows in eac
 
 Sign-in and the admin come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.
 
+## Try it first
+
+**[Open the playground](https://webmultipliers.github.io/emdash-flight-server/).** Buy a made-up ad on a made-up website, watch a day of readers decide who sees it, and check that you got your share. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
+
 ## Documentation
 
 Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and needs no code.
@@ -32,7 +36,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Put ads on a website, with targeting and JavaScript | [For developers](docs/implementation.md) |
 | Put ads on WordPress | [WordPress](docs/wordpress.md) |
 | Put ads on Ghost, or a website made with EmDash | [Ghost and EmDash](docs/ghost-and-emdash.md) |
-| Bring records from another ad server | [Importing](docs/importing.md) |
+| Bring bookings from a spreadsheet, or records from Revive Adserver | [Importing](docs/importing.md) |
 | Connect a spreadsheet, a CRM or bookkeeping | [Connections](docs/connections.md) |
 | Run it with Claude | [Claude](docs/claude.md) |
 | Write your privacy policy | [Privacy](docs/privacy.md) |

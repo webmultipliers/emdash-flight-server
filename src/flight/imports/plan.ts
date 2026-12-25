@@ -10,6 +10,7 @@ import { writePages } from "../pages.ts";
 import { clean, type Order, type Placement, Problem, type Records, type Row, type Sponsor, type Table, type Values } from "../store.ts";
 import { type SiteRow, toSite } from "../sites.ts";
 import { dayIn, isDay } from "../time.ts";
+import type { SheetAsks, SheetChoices } from "./sheet.ts";
 import { asKey, type Remark, type Source } from "./source.ts";
 
 /** What an import makes, in the order it is written. */
@@ -23,6 +24,8 @@ export interface Choices {
 	currency: string;
 	/** Where Revive keeps its pictures, such as https://ads.example.com/www/images. */
 	pictures: string;
+	/** What is said about a spreadsheet. */
+	sheet?: SheetChoices;
 }
 
 /** A picture to fetch once its ad is here. */
@@ -39,10 +42,13 @@ export interface Plan {
 	left: Remark[];
 	pictures: Fetching[];
 	/** Which of what is asked matters for this file. */
-	asks: { currency: boolean; pictures: boolean };
+	asks: { currency: boolean; pictures: boolean; sheet?: SheetAsks };
 }
 
 export const NEEDS_PAGE = "for pages that your website has to name, such as category:news";
+
+/** What a remark is about, with where that is in the file. */
+const said = (at: string | undefined, what: string): string => (at ? `${at}: ${what[0].toLowerCase()}${what.slice(1)}` : what);
 
 /** Whether the database takes two sponsors' names for the same one. */
 const sameName = (one: string, other: string): boolean => one.toLowerCase() === other.toLowerCase();
@@ -113,6 +119,10 @@ export function plan(
 	};
 
 	for (const one of source.sites) {
+		if (one.here) {
+			ids.sites.set(one.ref, one.here);
+			continue;
+		}
 		const found = here.sites.find((site) => one.domains.some((domain) => site.domains.includes(domain)));
 		if (found) {
 			ids.sites.set(one.ref, found.id);
@@ -142,10 +152,13 @@ export function plan(
 			left.push({ what, why: "Its site isn’t imported." });
 			continue;
 		}
-		const found = here.placements.find((each) => each.site_id === site.id && each.key === one.key);
+		const found = here.placements.find((each) => (one.here ? each.id === one.here : each.site_id === site.id && each.key === one.key));
 		if (found) {
 			ids.placements.set(one.ref, found.id);
-			used.push({ what: `Placement “${found.name}”`, why: `${site.name} has one with the same key, ${found.key}. It stays as it is.` });
+			used.push({
+				what: `Placement “${found.name}”`,
+				why: one.here ? `It is on ${site.name}, and stays as it is.` : `${site.name} has one with the same key, ${found.key}. It stays as it is.`,
+			});
 			continue;
 		}
 		const key = free(
@@ -174,11 +187,11 @@ export function plan(
 			(each) => all.sponsors.some((other) => sameName(other.name, each)),
 			(at) => ` (${at})`,
 		);
-		add("sponsors", one.ref, `Sponsor “${one.name}”`, { ...one, name }, { website: "website" });
+		add("sponsors", one.ref, said(one.at, `Sponsor “${one.name}”`), { ...one, name }, { website: "website" });
 	}
 
 	for (const one of source.creatives) {
-		const what = `Creative “${one.name || one.title || one.desc || one.ref}”`;
+		const what = said(one.at, `Creative “${one.name || one.title || one.desc || one.ref}”`);
 		const { ref, sponsor, img, icon, ...words } = one;
 		if (!add("creatives", ref, what, { ...words, sponsor_id: ids.sponsors.get(sponsor) })) continue;
 		for (const [name, said] of [
@@ -196,7 +209,7 @@ export function plan(
 	const [today, zone] = [dayIn(now, choices.time_zone), choices.time_zone];
 	const orders = new Map<string, Pick<Order, "starts" | "ends">>();
 	for (const one of source.orders) {
-		const what = `Order “${one.name || one.ref}”`;
+		const what = said(one.at, `Order “${one.name || source.sponsors.find((each) => each.ref === one.sponsor)?.name || one.ref}”`);
 		const its = source.flights.filter((each) => each.order === one.ref);
 		const ends = dayOf(one.ends, zone);
 		// Without a first day, its first flight's. A file that has neither says it is running now.
@@ -223,7 +236,7 @@ export function plan(
 		const placement = all.placements.find((each) => each.id === ids.placements.get(one.placement)) as Placement | undefined;
 		const order = all.orders.find((each) => each.id === ids.orders.get(one.order)) as Order | undefined;
 		const sponsor = (all.sponsors as Sponsor[]).find((each) => each.id === order?.sponsor_id);
-		const what = `Flight of “${order?.name || sponsor?.name || one.order}” in ${placement?.name ?? one.placement}`;
+		const what = said(one.at, `Flight of “${order?.name || sponsor?.name || one.order}” in ${placement?.name ?? one.placement}`);
 		const ads = one.ads.flatMap(({ creative, turns }) => (ids.creatives.has(creative) ? [{ creative: ids.creatives.get(creative) as number, turns }] : []));
 		const missing = !order ? "Its order" : !placement ? "Its placement" : ads.length === 0 ? "Its creative" : "";
 		if (missing) {
@@ -241,7 +254,7 @@ export function plan(
 			);
 		const values = {
 			...{ order_id: order?.id, placement_id: placement?.id, creative_id: first.creative, turns: first.turns, more: writeMore(more) },
-			...{ tier: one.tier, voice: 0, share: one.share, goal: one.goal, enabled: one.enabled && lost.length === 0 },
+			...{ tier: one.tier, voice: one.voice ?? 0, share: one.share, goal: one.goal, enabled: one.enabled && lost.length === 0 },
 			...{ starts: dayOf(one.starts, zone) || days.starts, ends: dayOf(one.ends, zone) || (one.starts === "" ? days.ends : "") },
 			...{ pages: one.pages.join(","), except_pages: one.except.join(","), devices: one.devices.join(","), weekdays: one.weekdays.join(","), hours: one.hours },
 		};

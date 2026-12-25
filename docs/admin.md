@@ -60,7 +60,7 @@ Each placement from request to click, whether each booking [got what it was sold
 - **People**: who else can sign in, and what each can do.
 - **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet.
 - **Claude**: how to let [Claude](claude.md) run the ad server with you.
-- **Backup**: [everything in one file](backup.md), and [records from another ad server](importing.md).
+- **Backup**: [everything in one file](backup.md), and [bookings from a spreadsheet or another ad server](importing.md).
 - **Version**: [which version your server runs](updating.md), with buttons to update, go back or stay.
 
 **Settings**, at the end, are EmDash's own, such as the email test and how you sign in. The pencil below the menu hides pages you don't use and changes their order.

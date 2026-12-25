@@ -88,7 +88,7 @@ To make the page look like yours, press **Your logo and color**, then choose a *
 ## What next
 
 - [The admin](admin.md) says what each screen is for, and how to let others in.
-- [Selling to sponsors](selling.md) follows a request from the form to the first results.
+- [Selling to sponsors](selling.md) is about the page where they ask, and its prices. [Running a booking](bookings.md) follows a request from there to the first results.
 - [Privacy](privacy.md) has words for your privacy policy.
 
 ## If you get stuck

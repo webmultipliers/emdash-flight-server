@@ -33,7 +33,7 @@ Once you made a booking of their request, their private page has a **Pay** butto
 
 The button isn't there when the order is cancelled, has no price or is paid, when the hold on its days ended, or when the order has a **Payment link** of its own. The link is shown then.
 
-A sponsor can also pay here for [more of the views](selling.md#changes-while-an-ad-runs) while their ad runs, where the package allows it. That is a payment of its own, and the change is made once it arrived. Until then it is kept apart: it covers nothing of what the order owes, and refunding it changes nothing there. The order's payments say which one it is.
+A sponsor can also pay here for [more of the views](bookings.md#changes-while-an-ad-runs) while their ad runs, where the package allows it. That is a payment of its own, and the change is made once it arrived. Until then it is kept apart: it covers nothing of what the order owes, and refunding it changes nothing there. The order's payments say which one it is.
 
 A payment from a bank account can take some days. The page says that it is on its way, and a draft keeps its days in the meantime.
 
@@ -86,7 +86,7 @@ One order can be for things that aren't worth the same, such as a sponsored post
 2. Press **Save the prices**. They count once they add up to the order's price. Until then the screen says how much is missing or too much, and the order has one price as before.
 
 - These are what the lines cost, not when the order is paid. For that, see [paid in parts](#paid-in-parts).
-- When a sponsor [changes a running order](selling.md#changes-while-an-ad-runs), what they add goes to the flights. A break divides a flight's price by the days before and after it. A renewal copies the prices.
+- When a sponsor [changes a running order](bookings.md#changes-while-an-ad-runs), what they add goes to the flights. A break divides a flight's price by the days before and after it. A renewal copies the prices.
 - The sponsor reads them too, with the total under them: on the page of their booking, and on a proposal, an insertion order or an invoice you make from then on. While they don't add up, or when a flight that is turned off has a part of the price, they read the total alone. What a view cost is never said.
 - If you change the order's price yourself, change its lines too.
 - You can change them at any time. For a month that is closed, the difference is a correction in the month that is open.
@@ -103,7 +103,7 @@ A sponsor can pay for the ad and give you something else for the post, in one or
 - The order owes only its price. Invoices list only what is paid, and credit, months, effective rates and [shares for other people](accounting.md#shares-for-other-people) go by it too.
 - The page of the booking says which part is for a trade or free. A proposal and an insertion order also say what you get in return. The sponsor never reads the values.
 - **Reports**, **Money** has the order under cash and under trades, with the part of each. They are never added together. Without a value for each traded line, it says that none was stated.
-- When a sponsor asks for [more of the views](selling.md#changes-while-an-ad-runs) of an ad that is traded, it always waits for you.
+- When a sponsor asks for [more of the views](bookings.md#changes-while-an-ad-runs) of an ad that is traded, it always waits for you.
 - For an order where nothing is paid, choose the kind **Comp or barter** instead. [Give an ad away or trade it](selling.md#give-an-ad-away-or-trade-it) has the steps.
 
 ## Credit for a sponsor
@@ -118,7 +118,7 @@ The sponsor's screen has the balance, and a line for each part that was given, u
 
 Credit is never money. It isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order.
 
-Credit is also given by itself, when a sponsor [gives up a part of the views](selling.md#changes-while-an-ad-runs) and the package allows it. The line says so.
+Credit is also given by itself, when a sponsor [gives up a part of the views](bookings.md#changes-while-an-ad-runs) and the package allows it. The line says so.
 
 ## What you earned in each month
 

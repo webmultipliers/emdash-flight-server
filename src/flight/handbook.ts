@@ -393,7 +393,7 @@ function sponsors({ all, stood, now }: Now): string {
 		<dl class="topics"><div><dt>The booking page</dt><dd>For the sponsor. It says where the booking stands, shows the ad and its results, and has your payment link. They approve their ad there, ask for a change in up to three versions, and write to you under it. A change waits for you and never goes live by itself. Until the ad shows, a list says what it still needs, and the order’s screen has the same one.</dd></div>
 			<div><dt>The results page</dt><dd>To pass on. It has the numbers and the ad, and no price or button.</dd></div></dl>
 		<p>Neither shows a tier, a problem or another sponsor, and a share only where you turn that on for the order. You can replace a link or turn it off on the order’s screen.</p>
-		<p>Someone who comes back often, or an agency with several sponsors, can sign in instead and see all of their bookings in one place. An administrator gives them an account under Sales, Accounts. <a href="/guide/docs/selling#let-a-sponsor-or-an-agency-sign-in">How accounts work</a></p>`;
+		<p>Someone who comes back often, or an agency with several sponsors, can sign in instead and see all of their bookings in one place. An administrator gives them an account under Sales, Accounts. <a href="/guide/docs/bookings#let-a-sponsor-or-an-agency-sign-in">How accounts work</a></p>`;
 }
 
 /** Everything about one sponsor, for whoever looks after them. */
@@ -494,7 +494,7 @@ function selling({ all, server, person, now }: Now): string {
 			<li>You book it, which makes the order and its flights as a draft, or decline it. A draft holds its days.</li>
 			<li>They pay from their private page, once you <a href="/guide/docs/payments">connected your Stripe account</a>. Or you agree on payment yourself, and the order can have the link to where they pay. It can be <a href="/guide/docs/payments#paid-in-parts">paid in parts</a>, such as a deposit first. If they need an invoice, <a href="/guide/docs/accounting#invoices">write one on the order</a>.</li>
 			<li>You authorize the order, and it runs on its days. With <strong>Goes live once it is paid</strong>, that happens by itself.</li>
-			<li>While it runs, a sponsor can ask for more or less of the views, a break or another picture, where the package has <strong>Let sponsors ask for changes</strong>. What you allow there is made by itself, and never takes a part from another booking. ${all.amending.length > 0 ? `<strong>${count(all.amending.length, "change waits", "changes wait")} for you now.</strong> ` : ""}<a href="/guide/docs/selling#changes-while-an-ad-runs">How it works</a></li>
+			<li>While it runs, a sponsor can ask for more or less of the views, a break or another picture, where the package has <strong>Let sponsors ask for changes</strong>. What you allow there is made by itself, and never takes a part from another booking. ${all.amending.length > 0 ? `<strong>${count(all.amending.length, "change waits", "changes wait")} for you now.</strong> ` : ""}<a href="/guide/docs/bookings#changes-while-an-ad-runs">How it works</a></li>
 			<li>Near its last day you hear of it, to ask whether they go on. With <strong>days to renew first</strong>, the days after it are offered to nobody else until those are over.</li></ol>`;
 }
 

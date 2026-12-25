@@ -7,7 +7,7 @@ import type { Records } from "../store.ts";
 import { brief } from "../time.ts";
 import { go, heading, open, opens, options, table, typed } from "./shared.ts";
 
-const GUIDE = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/selling.md#let-a-sponsor-or-an-agency-sign-in";
+const GUIDE = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/bookings.md#let-a-sponsor-or-an-agency-sign-in";
 
 const day = (seconds: number): string => brief(new Date(seconds * 1000).toISOString().slice(0, 10));
 

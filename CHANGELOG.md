@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.2
+
+The two longest guides are two pages each now. Nothing else changes, and an ad costs what it did.
+
+- [Running a booking](docs/bookings.md) goes from a sponsor's request to their results: getting the ad ready, changes while it runs, renewing, accounts for sponsors, and whether they got what they bought. [Selling to sponsors](docs/selling.md) keeps your page for them, prices and offers.
+- [Ads without the script](docs/client.md) is for whoever writes an app or a client of their own. [For developers](docs/implementation.md) keeps what a website needs.
+
 ## 0.99.1
 
 Three fixes, and the guides were checked against the code. An ad costs what it did.
@@ -103,8 +110,8 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 
 ## 0.88.0
 
-- **Add numbers of your own to a sponsor's results.** You know things the server can't count, such as how many people read the article an ad was in. On the order, under **For the sponsor**, say what the number is, for which days and where it is from. The sponsor sees it apart from what was counted, with your website's name on it. It changes no total, share or price. [How to add one](docs/selling.md#add-numbers-of-your-own).
-- **Show others how an ad did.** An order that is over can have a public page: what was sold, on how many of its days the ad ran, and whether it got its share. It has no price and no other sponsor. You ask, and only the sponsor can agree, on their private page, after reading exactly what it says. Either of you takes it down with one press. [How it works](docs/selling.md#show-others-how-an-ad-did).
+- **Add numbers of your own to a sponsor's results.** You know things the server can't count, such as how many people read the article an ad was in. On the order, under **For the sponsor**, say what the number is, for which days and where it is from. The sponsor sees it apart from what was counted, with your website's name on it. It changes no total, share or price. [How to add one](docs/bookings.md#add-numbers-of-your-own).
+- **Show others how an ad did.** An order that is over can have a public page: what was sold, on how many of its days the ad ran, and whether it got its share. It has no price and no other sponsor. You ask, and only the sponsor can agree, on their private page, after reading exactly what it says. Either of you takes it down with one press. [How it works](docs/bookings.md#show-others-how-an-ad-did).
 - **Members can see no ads.** Say so on the page, with `<meta name="flight-ads" content="off">` or `flight.setConfig( { ads: false } )`. The script then asks for nothing and leaves no gaps, and the server isn't told who is a member. There are lines ready for [WordPress](docs/wordpress.md#show-members-no-ads) and [Ghost](docs/ghost-and-emdash.md#ghost). [What the script does](docs/implementation.md#show-members-no-ads).
 - Connected tools can read your own numbers in the new file `figures`. An ad costs what it did.
 - **Going back:** An older version shows none of your own numbers, its public pages don't open, and members see ads again.
@@ -130,10 +137,10 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 
 ## 0.85.0
 
-- **You hear about an ad whose picture or files are gone.** Once a day the server looks whether the pictures, films and files of the ads that run are still there. A missing one is named on the flight, on the ad and under **Needs attention**, and every administrator gets one email, and one more when it is put right. Nothing is paused. [What is looked at](docs/selling.md#what-the-server-looks-at-each-day). An ad costs what it did: the look reads each running ad once a day and asks the storage once for each of its files.
+- **You hear about an ad whose picture or files are gone.** Once a day the server looks whether the pictures, films and files of the ads that run are still there. A missing one is named on the flight, on the ad and under **Needs attention**, and every administrator gets one email, and one more when it is put right. Nothing is paused. [What is looked at](docs/bookings.md#what-the-server-looks-at-each-day). An ad costs what it did: the look reads each running ad once a day and asks the storage once for each of its files.
 - **You hear about an ad that leads to a dead page.** The same look opens the ad's links. When a page is gone on every try for a day, you get one email and the flight says why. A website that only turns robots away is never called dead. The ad goes on, unless you turn on **Pause an ad while its link is dead** in the site's settings: it is off until you do. Then the ad stops, never its order, and it comes back when the page answers or when you press **The link works**.
 - **You hear about it when ads are served and nobody sees them any more.** A new theme can hide or cover a slot. Once a day the part of a placement's ads that was seen is compared with its own last four weeks. When it falls to under half, you get one email with both numbers and the day it began, and one more when it is right again. Nothing is said about a placement with few showings, and nothing is paused. [How it is compared](docs/emails.md#when-ads-are-no-longer-seen).
-- **An ad's screen says when readers click it far less than at first.** Many have seen it often after some weeks. With both numbers in front of you, you can suggest another ad to the sponsor while there is time. It is said only where there were enough clicks to tell, and emails nobody. [When it is said](docs/selling.md#when-readers-stop-clicking-an-ad).
+- **An ad's screen says when readers click it far less than at first.** Many have seen it often after some weeks. With both numbers in front of you, you can suggest another ad to the sponsor while there is time. It is said only where there were enough clicks to tell, and emails nobody. [When it is said](docs/bookings.md#when-readers-stop-clicking-an-ad).
 - If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating.
 - **Going back:** An older version pauses no ad for its link, so one that is paused for that shows again.
 
@@ -369,7 +376,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 
 ## 0.58.0
 
-- **Sponsors and agencies can sign in.** Under **Sales**, **Accounts**, give someone one sign-in for one sponsor or several. It shows every booking, ad and result of those sponsors in one place, and what waits for them. For each sponsor you choose whether they can do everything on the booking’s page or only see results. It is optional: private links go on working for everyone, and there is no page to sign in on until you add an account. [How it works](docs/selling.md#let-a-sponsor-or-an-agency-sign-in).
+- **Sponsors and agencies can sign in.** Under **Sales**, **Accounts**, give someone one sign-in for one sponsor or several. It shows every booking, ad and result of those sponsors in one place, and what waits for them. For each sponsor you choose whether they can do everything on the booking’s page or only see results. It is optional: private links go on working for everyone, and there is no page to sign in on until you add an account. [How it works](docs/bookings.md#let-a-sponsor-or-an-agency-sign-in).
 - **With a passkey, and nothing else.** You make a link that works once, for three days, and they make a passkey with it. Someone who lost theirs gets a new link from you, which replaces all their earlier ones. You are emailed whenever a link is used. If your server moves to another address, make each account a new link.
 - These accounts never open the admin. Only administrators can add or change them.
 - **Remove personal details** deletes the account of someone who was only there for that sponsor. A backup holds accounts without what lets anyone in. [What is kept](docs/privacy.md#your-sponsors).
@@ -377,7 +384,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 
 ## 0.57.0
 
-- **Sponsors change a running order themselves.** Turn it on for a package, and the private page of its orders has **Change this booking**: more or less of the views, a break that moves the end, or another picture. They see the price for the days that are left first. More is made once it is paid through Stripe, and less becomes credit. You say on the package how far that goes without you. It is off until you turn it on. [How it works](docs/selling.md#changes-while-an-ad-runs).
+- **Sponsors change a running order themselves.** Turn it on for a package, and the private page of its orders has **Change this booking**: more or less of the views, a break that moves the end, or another picture. They see the price for the days that are left first. More is made once it is paid through Stripe, and less becomes credit. You say on the package how far that goes without you. It is off until you turn it on. [How it works](docs/bookings.md#changes-while-an-ad-runs).
 - **Nobody loses what they were sold.** Whether there is room is asked again at the moment a change is made. If there isn't, or it is more than you allow, it waits for you on the order's screen, with the price it would have. Another picture always waits for you.
 - You get an email for each change, made or waiting. A site that emails its sponsors tells them when you have answered.
 - If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can read and answer these changes, and set what a package allows.
@@ -385,7 +392,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 
 ## 0.56.0
 
-- **Several versions of an ad.** A sponsor can send up to three at once. You see them beside the ad as it is, side by side on your own website, as on a phone and on a computer. Use one, or let several take turns. Nothing goes live by itself, and the sponsor sees which ones you used. [How it works](docs/selling.md#versions-of-an-ad-and-the-talk-about-it).
+- **Several versions of an ad.** A sponsor can send up to three at once. You see them beside the ad as it is, side by side on your own website, as on a phone and on a computer. Use one, or let several take turns. Nothing goes live by itself, and the sponsor sees which ones you used. [How it works](docs/bookings.md#versions-of-an-ad-and-the-talk-about-it).
 - **The talk about an ad stays with the ad.** You and the sponsor write to each other under it, and what was asked, approved, used and changed is in the same place on both sides. It takes the place of the one note that came with a change; earlier notes are still there. Each side is emailed that there is something new, never what it says. **Remove personal details** deletes all of it.
 - **One good picture fills every size.** Under a request, a sponsor chooses one picture, presses on what must stay in view and sees it cut into every banner size the package needs. The cutting is done in their browser, so a large photo from a phone works too. Without JavaScript, they send a finished file for each size. Booking it puts each size in the placements that take it. [How it works](docs/selling.md#one-picture-in-every-size).
 - **Packages with different banner sizes.** A package whose placements take different sizes now takes banners too, one for each. Before, all of its placements had to share a size. If such a package lets sponsors send a picture, its page offers banners after this update.
@@ -597,7 +604,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 
 - **See whether each sponsor got what they bought.** An order's and a flight's screen now compare the share of the views that was sold with the share that was served, day by day, and say why they differ: a pause, a goal that was reached, more than 100% sold, a competitor on the page, a website nobody visited. The new tab **Sold and served** on the Reports screen has every booking at once.
 - It reads what your server counted already, so it works for bookings from before this version too, and adds nothing to what an ad costs. It only looks back and never predicts views.
-- **You can show it to the sponsor.** Turn it on for an order, and their results page has the same numbers. It is off everywhere until you do, and never names another sponsor. [How to read it](docs/selling.md#did-they-get-what-they-bought).
+- **You can show it to the sponsor.** Turn it on for an order, and their results page has the same numbers. It is off everywhere until you do, and never names another sponsor. [How to read it](docs/bookings.md#did-they-get-what-they-bought).
 - For a booking that is only for some pages, devices, countries or hours, it is an estimate, or says that it can't be told: requests are counted by placement, not by page.
 - **Going back:** In an older version, orders and results pages no longer show the share that was sold and served.
 - If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating, because orders have a new field and the report tells more.

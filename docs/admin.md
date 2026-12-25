@@ -35,7 +35,7 @@ The menu has four folders, and Overview, Reports and Activity on their own.
 - **Prospects**: who you want to pitch, what, and when to follow up.
 - **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you, which has a tab of its own. The other tabs hold your proposals and what ended lately.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
-- **Accounts**: one [sign-in](selling.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
+- **Accounts**: one [sign-in](bookings.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
 - **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
 - **Discount codes**: [words that take something off a price](selling.md#give-someone-a-discount-code), for a partner or a season.
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
@@ -66,7 +66,7 @@ The menu has four folders, and Overview, Reports and Activity on their own.
 
 ### Reports
 
-What became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](selling.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
+What became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](bookings.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
 
 ### Activity
 

@@ -322,7 +322,7 @@ By subject. Read the ones for what you change.
 
 ### On the website
 
-- The page's side is public: the `data-flight*` attributes, `window.flight`, the `flight:*` events and the two POST addresses. Websites depend on them, so they only grow. `docs/implementation.md` is their guide: change it with them.
+- The page's side is public: the `data-flight*` attributes, `window.flight`, the `flight:*` events and the two POST addresses. Websites depend on them, so they only grow. `docs/implementation.md` is their guide, and `docs/client.md` that of the addresses: change them with it.
 - The script writes a creative's words as text, never as HTML, and sets no cookie. It stores two things on the reader's device, and only what the reader pressed, as soon as it is pressed: the sponsors they hid (`unwanted` in `client/flight.js`, under `flight:hidden`), and until the tab closes the placements they closed (`client/places.js`, under `flight:closed`). Anything else that would be kept there is the owner's decision first.
 - A reader hides a sponsor only where the site turned on `why`. The answer then names the winner's sponsor by `codeOf()` (`key.ts`), which says no number of ours and outlasts a replaced key, and the script sends the hidden ones back with each question. They are used to choose and never stored: `hidden_totals` only counts how often a flight was left out. It is the last reason in `outBy()` (`engine.ts`), so that it is counted only where the ad could have shown, and the audit names it (`hidden` in `audit.ts`). What the names are made with is in no backup, so a server made from one gives new ones, and what readers hid there shows again.
 - An ad isn't replaced while the keyboard is on its link (`hold()` in `client/flight.js`).
@@ -343,7 +343,7 @@ By subject. Read the ones for what you change.
 - A film or a recording is in the media library too (`film`), and `sized()` notes what it weighs and how long it is as it is chosen. It plays by itself only without sound, where its placement lets it, and never for a reader who asked for less motion or data (`video()` in `client/kinds.js`). What began by itself isn't counted as played. `GET /v1/film/` answers for a part, because Safari plays nothing without that.
 - An HTML ad is someone else's program on this server's address, which is the admin's too. So `serveHtml()` answers with `sandbox` in its content security policy, never `allow-same-origin`. It may load from any HTTPS address, as on other ad servers, so third-party tags work. Its frame has the same sandbox everywhere: websites, sponsors' pages, the admin. Its files are stored so that EmDash's own address gives them out as nothing that opens.
 - A creative names its code (`code`) by what is in it, so code never changes and browsers can keep it. Only `coded()` and `upload()` (`html.ts`) make that name: one from a form or a tool is dropped. `tidyCode()` deletes what no creative names.
-- The page believes a frame's message only from that frame's window, and counts it as served at `ready`. What the ad's page and `flight.js` say to each other is public too (`docs/implementation.md`).
+- The page believes a frame's message only from that frame's window, and counts it as served at `ready`. What the ad's page and `flight.js` say to each other is public too (`docs/implementation.md`, `docs/client.md`).
 
 ### The admin's screens
 

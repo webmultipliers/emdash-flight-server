@@ -31,7 +31,7 @@ import { inspect } from "./inspect.ts";
 import { replaceKey } from "./key.ts";
 import { coded, codeOf } from "./html.ts";
 import { linksIn } from "./inside.ts";
-import { images, sized } from "./library.ts";
+import { films, images, sized } from "./library.ts";
 import type { Shelf } from "./pictures.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { dropPayment, payments, recordPayment, renew, setPrices, splitOrder } from "./billing.ts";
@@ -362,7 +362,7 @@ async function act(
 		}
 		if (verb !== "save" || !isTable(table)) return { place: page };
 		const known = which === "new" ? null : Number(which);
-		const values = table === "creatives" ? await sized(library, await coded(db, known, interaction.values, now)) : interaction.values;
+		const values = table === "creatives" ? await sized(library, bucket, await coded(db, known, interaction.values, now)) : interaction.values;
 		const id = await save(db, table, known, values, actor, now, drawnAt(interaction.block_id));
 		if (table === "placements" && [values.fill_1, values.fill_2, values.fill_3].includes("network"))
 			return {
@@ -844,7 +844,9 @@ export function createPlugin() {
 					const [changes, counted, pictures, ads] = await Promise.all([
 						one ? history(db, one.view, one.id) : [],
 						one?.view === "flights" ? days(db, one.id) : [],
-						(view === "creatives" || view === "sites") && id !== undefined ? images(bindings.DB) : [],
+						(view === "creatives" || view === "sites") && id !== undefined
+							? Promise.all([images(bindings.DB), view === "creatives" ? films(bindings.DB) : []]).then((both) => both.flat())
+							: [],
 						one?.view === "flights" ? adsDid(db, "flight", one.id).all<AdDid>() : undefined,
 					]);
 					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");

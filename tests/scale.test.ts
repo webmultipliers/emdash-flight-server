@@ -51,7 +51,9 @@ async function crowded() {
 
 test("with 10,000 of each, every one is found, opened and changed, and no screen reads them all", async () => {
 	const { sqlite, db } = await crowded();
-	sqlite.exec("CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, status TEXT, created_at TEXT)");
+	sqlite.exec(
+		"CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, size INTEGER, status TEXT, created_at TEXT)",
+	);
 	Object.assign(env, { FLIGHT_DB: db, DB: db });
 	const route = createPlugin().routes?.admin as unknown as {
 		handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string; message: string } }>;

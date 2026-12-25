@@ -6,6 +6,7 @@
 
 import type { Ad } from "./creative.ts";
 import { formatOf, type Written } from "./formats.ts";
+import { cuesOf, minutes } from "./film.ts";
 import { answersOf, cardsOf, type Piece, piecesIn } from "./inside.ts";
 import { LIMITS } from "./limits.ts";
 import { addDays, brief, isDay, written } from "./time.ts";
@@ -91,6 +92,13 @@ export function dayProblems(ad: Daily): string[] {
 export function insideOf(ad: Ad): { name: string; says: string }[] {
 	if (ad.format === "coupon" && ad.coupon)
 		return [{ name: "Code", says: `${ad.coupon}${ad.coupon_ends ? `, until ${written(ad.coupon_ends)}` : ""}` }, ...laterIn(ad)];
+	if (ad.format === "video") {
+		const says = cuesOf(ad.captions)
+			.map(([, , one]) => one)
+			.join(" ");
+		return [{ name: "Said in it", says: says || "Nothing" }];
+	}
+	if (ad.format === "audio") return [{ name: `Said in it${Number(ad.seconds) > 0 ? ` (${minutes(Number(ad.seconds))})` : ""}`, says: ad.spoken ?? "" }];
 	if (ad.format === "poll") return answersOf(ad).map((one, at) => ({ name: `Answer ${at + 1}`, says: `${one.says}${one.right ? " (the right one)" : ""}` }));
 	return ad.format === "cards"
 		? cardsOf(ad)

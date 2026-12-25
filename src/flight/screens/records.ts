@@ -11,6 +11,8 @@ import { story, talkedOn } from "../talk.ts";
 import { amending } from "./amending.ts";
 import { lining } from "./prices.ts";
 import { VERSIONS_PAGE } from "../versions.ts";
+import { megabytes } from "../film.ts";
+import { MOST_FILM } from "../limits.ts";
 import { sayCompanies, TAG_WORDS } from "../consent.ts";
 import { type Code, codeNotes, outside } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
@@ -296,10 +298,21 @@ function made(creative: Creative, code: Code | undefined, server: string): Block
 	];
 }
 
+/** What the films in a placement weigh, for the readers who play one. */
+function weight(placement: Placement, all: Records): Block[] {
+	const ads = all.creatives.filter((ad) => ad.film && all.flights.some((one) => one.placement_id === placement.id && holds(one, ad.id)));
+	const most = Math.max(0, ...ads.map((ad) => Number(ad.film_size) || 0));
+	if (!parts(placement.formats).some((one) => one === "video" || one === "audio")) return [];
+	const when = placement.autoplay ? "for nearly every showing, because videos begin by themselves here" : "for each reader who presses play";
+	const what =
+		most > 0 ? `The largest film or recording booked here is ${megabytes(most)}, loaded` : `A film or a recording can be up to ${megabytes(MOST_FILM)}, loaded`;
+	return [{ type: "context", text: `${what} ${when}. Nobody loads one that isn’t played.` }];
+}
+
 /** Where pictures are uploaded, before a creative can use them. */
 export const library = (server: string): ActionElement => ({
 	type: "link",
-	label: "Upload an image",
+	label: "Upload a file",
 	appearance: "secondary",
 	target: { kind: "external", url: `${server}/_emdash/admin/media` },
 });
@@ -1476,6 +1489,21 @@ function tabbed(
 								{ type: "image", url: `${server}/v1/image/${key}`, alt } as Block,
 							]),
 							...(read ? [{ type: "fields", fields: [{ label: "How it reads", value: read }] } as Block] : []),
+							...(one.film
+								? [
+										{
+											type: "actions",
+											elements: [
+												{
+													type: "link",
+													label: `Play it${Number(one.film_size) > 0 ? ` (${megabytes(Number(one.film_size))})` : ""}`,
+													appearance: "secondary",
+													target: { kind: "external", url: `${server}/v1/film/${one.film}` },
+												},
+											],
+										} as Block,
+									]
+								: []),
 							...insideOf(one).map((each): Block => ({ type: "context", text: `${each.name}: ${each.says}` })),
 							...(acted
 								? [
@@ -1636,6 +1664,7 @@ function tabbed(
 								go("Test a request", { view: "test", given: { placement: String(id) } }),
 							),
 							flights((flight) => flight.placement_id === id, false),
+							...weight(one, all),
 							...lateness(one, all, details.lately ?? new Map(), day),
 						],
 					},

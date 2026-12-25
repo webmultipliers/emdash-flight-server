@@ -970,6 +970,17 @@ function framedAd(ad: Creative, url: string): string {
 	return `<iframe title="${esc(ad.alt)}" sandbox="${SANDBOX}" referrerpolicy="no-referrer" loading="lazy" width="${width}" height="${height}" src="${esc(frameAddress("", ad.code ?? "", url))}"></iframe>`;
 }
 
+/** A film with its first picture, or a recording. Nothing of it is loaded before someone presses play. */
+function playerOf({ format, film, img, alt }: Creative): string {
+	if (!film) return "";
+	const src = `src="/v1/film/${esc(film)}" controls preload="none"`;
+	return format === "video"
+		? `<video ${src} playsinline poster="${libraryPicture(img)}" aria-label="${esc(alt)}"></video>`
+		: format === "audio"
+			? `<audio ${src}></audio>`
+			: "";
+}
+
 function box(words: (string | undefined)[], url: string, imgs: string | string[] = "", alt = "", frame = ""): string {
 	return `<div class="ad">${
 		frame ||
@@ -1014,7 +1025,7 @@ export const adsOf = (booked: Records, day: string): string[] =>
 			);
 		const more = insideOf(creative).map((one) => `<li><strong>${esc(one.name)}:</strong> ${esc(one.says)}</li>`);
 		return (
-			box([sponsored, title, desc, ctatext], url, libraryPicture(img), alt, hasCode(creative) ? framedAd(creative, url) : "") +
+			box([sponsored, title, desc, ctatext], url, libraryPicture(img), alt, hasCode(creative) ? framedAd(creative, url) : playerOf(creative)) +
 			(more.length > 0 ? `<ul>${more.join("")}</ul>` : "") +
 			others.join("")
 		);
@@ -1911,7 +1922,7 @@ export function page(
 			headers: {
 				"Content-Type": "text/html; charset=utf-8",
 				"Cache-Control": "no-store",
-				"Content-Security-Policy": `default-src 'none'; ${script && `script-src 'nonce-${once}'; `}style-src 'unsafe-inline'; img-src 'self'${script && " blob:; connect-src 'self'"}; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+				"Content-Security-Policy": `default-src 'none'; ${script && `script-src 'nonce-${once}'; `}style-src 'unsafe-inline'; media-src 'self'; img-src 'self'${script && " blob:; connect-src 'self'"}; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
 				// A private page's address goes to no other website.
 				"Referrer-Policy": "same-origin",
 				"X-Content-Type-Options": "nosniff",
@@ -1969,7 +1980,8 @@ input[type=date] { max-width: 14rem; }
 .needs li { display: grid; grid-template-columns: 5rem 1fr; gap: 0.75rem; padding-block: 0.375rem; }
 .box > :last-child, .ad > :last-child { margin-block-end: 0; }
 .ad { margin-block-end: 0.75rem; }
-.ad img { display: block; max-width: 100%; height: auto; margin-block-end: 0.75rem; }
+.ad :is(img, video) { display: block; max-width: 100%; height: auto; margin-block-end: 0.75rem; }
+.ad audio { display: block; width: 100%; margin-block-end: 0.75rem; }
 .ad + figure { margin: 0 0 0.75rem; }
 .ad + figure img { display: block; max-width: 100%; height: auto; max-height: 20rem; }
 .dark { padding: 1rem; border-radius: 0.5rem; background: #14181a; color: #fff; }

@@ -118,7 +118,7 @@ test("what a tool can't do is answered in words, and changes nothing", async () 
 
 test("saving part of a record keeps the rest, and what is read can be sent back", async () => {
 	const { sqlite, db, ids } = await setUp();
-	sqlite.exec("CREATE TABLE media (storage_key TEXT, width INTEGER, height INTEGER)");
+	sqlite.exec("CREATE TABLE media (storage_key TEXT, width INTEGER, height INTEGER, size INTEGER)");
 	const call = caller(db);
 	for (const [kind, id] of Object.entries({
 		sites: ids.site,
@@ -149,7 +149,7 @@ test("saving part of a record keeps the rest, and what is read can be sent back"
 
 test("an HTML ad is saved with its HTML, which can be read again", async () => {
 	const { db, sqlite, ids } = await setUp();
-	sqlite.exec("CREATE TABLE media (storage_key TEXT, width INTEGER, height INTEGER)");
+	sqlite.exec("CREATE TABLE media (storage_key TEXT, width INTEGER, height INTEGER, size INTEGER)");
 	const call = caller(db);
 	const html = '<meta name="ad.size" content="width=728,height=90"><b>Hosting</b>';
 	await call("save", { kind: "creatives", id: ids.creative, fields: { format: "html", html, alt: "Hosting" } });

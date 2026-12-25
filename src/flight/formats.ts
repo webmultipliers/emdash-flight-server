@@ -6,6 +6,7 @@
  */
 
 import type { Ad } from "./creative.ts";
+import { filmProblems, soundProblems } from "./film.ts";
 import { answerProblems, answersOf, cardProblems } from "./inside.ts";
 import { MOST_COUPON } from "./limits.ts";
 import { written } from "./time.ts";
@@ -42,8 +43,8 @@ export interface Format {
 	what: string;
 	/** The words Flight writes, in the order they are read, and whether it can't do without them. One with none brings its own. */
 	words: Partial<Record<Written, "must" | "may">>;
-	/** Its picture: in one shape for all, in one of its placement's sizes, or only where the ad itself can't be shown. */
-	picture: "none" | "shaped" | "sized" | "spare";
+	/** Its picture: in one shape for all, the one that stands there until a film plays, in one of its placement's sizes, or only where the ad itself can't be shown. */
+	picture: "none" | "shaped" | "poster" | "sized" | "spare";
 	/** Whether it goes in slots of a size. */
 	sized: boolean;
 	/** Whether it can have another picture for dark pages, by its `dark`. If not, why it needs none. */
@@ -136,7 +137,7 @@ export const KINDS_OF_AD = {
 		access: { alt: NOT_SEEN },
 		keyboard: "The headline, which is the link. The picture opens the same address, so the keyboard passes it by.",
 		still: (ad) => worded({ ...ad, ctatext: "" }),
-		most: { requests: 6, rows: 4, bytes: 1600 },
+		most: { requests: 5, rows: 4, bytes: 1600 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "How a knife is made, from bar to blade", desc: "A morning in the workshop." },
 			...{ img: picture("A"), img_width: 1200, img_height: 628, alt: "A bread knife beside a loaf", dark: picture("C") },
@@ -207,6 +208,47 @@ export const KINDS_OF_AD = {
 		example: {
 			...{ sponsored: "Acme Tools", title: "How do you cut bread?", desc: "A long knife with teeth makes the fewest crumbs.", ctatext: "See the knives" },
 			answers: "A bread knife\nWhatever is clean\nBy hand",
+		},
+	},
+	video: {
+		name: "Video",
+		what: "a short film with its captions, which a reader starts, or which starts without sound where a placement lets it",
+		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
+		picture: "poster",
+		sized: false,
+		dark: "A film and its first picture fill their whole box.",
+		asked: false,
+		fields: ["sponsored", "title", "desc", "ctatext", "url", "img", "alt", "film", "captions", "silent"],
+		saying: "title",
+		access: { alt: NOT_SEEN, film: "It has no film yet." },
+		keyboard: "The browser’s own player with its buttons, then the link.",
+		lacks: filmProblems,
+		still: (ad) => worded(ad),
+		most: { requests: 8, rows: 4, bytes: 7000 },
+		example: {
+			...{ sponsored: "Acme Tools", title: "One loaf, four seconds", desc: "", ctatext: "See the knives" },
+			...{ img: picture("A"), img_width: 1200, img_height: 628, alt: "A bread knife beside a loaf" },
+			...{ film: `${"V".repeat(26)}.webm`, captions: "WEBVTT\n\n00:00.500 --> 00:03.500\nIt cuts by itself. Almost." },
+		},
+	},
+	audio: {
+		name: "Audio",
+		what: "a short recording that only a reader starts, with the words that are said",
+		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
+		picture: "none",
+		sized: false,
+		dark: "Its words take the page’s own colors, and the browser draws its player.",
+		asked: false,
+		fields: ["sponsored", "title", "desc", "ctatext", "url", "film", "seconds", "spoken"],
+		saying: "title",
+		access: { film: "It has no recording yet.", spoken: "The words that are said are missing, for people who can’t hear them." },
+		keyboard: "The browser’s own player with its buttons, then the words that are said, which open, then the link.",
+		lacks: soundProblems,
+		still: (ad) => worded(ad, { img: "", says: ad.spoken ?? "" }),
+		most: { requests: 4, rows: 4, bytes: 4000 },
+		example: {
+			...{ sponsored: "Acme Tools", title: "Two bells for a sharper knife", desc: "", ctatext: "See the knives" },
+			...{ film: `${"W".repeat(26)}.mp3`, seconds: "4", spoken: "Two bells ring. This recording is made up, and nothing is said in it." },
 		},
 	},
 	banner: {

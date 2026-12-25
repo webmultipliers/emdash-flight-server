@@ -36,6 +36,7 @@
  * - /account                every booking of the sponsors their account is for
  */
 
+import { FILM_TYPES, isFilm, SOUND_TYPES } from "./limits.ts";
 import { waitUntil } from "cloudflare:workers";
 
 import script from "./client/flight.js?raw";
@@ -131,6 +132,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	const read = /^\/data\/([a-f0-9]{32})\/([a-z]{1,20})\.(csv|json)$/.exec(pathname);
 	if (read) return feed(request, env.FLIGHT_DB, read[1], read[2], read[3], () => tooMany(request, env, "data"), clock());
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
+	if (pathname.startsWith("/v1/film/")) return serveFilm(env.MEDIA, pathname.slice("/v1/film/".length), request.headers.get("Range"));
 	if (pathname.startsWith("/v1/html/")) return htmlAd(request, env, pathname.slice("/v1/html/".length), origin);
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);
@@ -314,6 +316,35 @@ async function serveImage(bucket: R2Bucket, key: string): Promise<Response> {
 	});
 }
 
+/** A film or a recording, or the part of it a browser asks for: Safari plays nothing it can't have in parts. */
+async function serveFilm(bucket: R2Bucket, key: string, asked: string | null): Promise<Response> {
+	const type = isFilm(key) ? { ...FILM_TYPES, ...SOUND_TYPES }[key.split(".").at(-1)?.toLowerCase() ?? ""] : undefined;
+	const [, from, to] = /^bytes=(\d*)-(\d*)$/.exec(asked ?? "") ?? [];
+	// Several parts at once, or anything else that can't be read, gets it whole, as the standard says.
+	const end = to ? Number(to) : undefined;
+	const range = from ? { offset: Number(from), ...(end !== undefined && { length: end - Number(from) + 1 }) } : end !== undefined ? { suffix: end } : undefined;
+	const nothing = new Response(null, { status: 416 });
+	if (end !== undefined && (from ? end < Number(from) : end === 0)) return nothing;
+	// It throws for a part that begins after the end.
+	const file = type ? await bucket.get(key, range && { range }).catch(() => undefined) : null;
+	if (file === undefined && range) return nothing;
+	if (!file) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
+	const first = from ? Number(from) : range ? Math.max(0, file.size - (end as number)) : 0;
+	const last = from && end !== undefined ? Math.min(file.size, end + 1) : file.size;
+	return new Response(file.body, {
+		status: range ? 206 : 200,
+		headers: {
+			"Content-Type": type as string,
+			"Content-Length": String(last - first),
+			...(range && { "Content-Range": `bytes ${first}-${last - 1}/${file.size}` }),
+			"Accept-Ranges": "bytes",
+			"Cache-Control": "public, max-age=31536000, immutable",
+			"X-Content-Type-Options": "nosniff",
+			"Cross-Origin-Resource-Policy": "cross-origin",
+		},
+	});
+}
+
 /** An HTML ad's page, or a file of it. Only what is known is looked for, and a frame that gets nothing says so to the page by staying silent. */
 async function htmlAd(request: Request, env: FlightEnv, path: string, server: string): Promise<Response> {
 	if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
@@ -333,6 +364,7 @@ interface PlacementRow extends Fills {
 	formats: string;
 	sizes: string;
 	height: number;
+	autoplay: number;
 }
 
 const SCRIPT = { "Content-Type": "text/javascript; charset=utf-8", "X-Content-Type-Options": "nosniff", "Cross-Origin-Resource-Policy": "cross-origin" };
@@ -359,7 +391,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
 			db
 				.prepare(
-					"SELECT key, selector, position, formats, sizes, height, consent, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id",
+					"SELECT key, selector, position, formats, sizes, height, autoplay, consent, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id",
 				)
 				.bind(key),
 			// The companies the ads on this site need, and not those of another site: the script asks the site's consent tool about.
@@ -397,13 +429,15 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 				.filter(isAddress)
 				.map(matcher),
 			placements: site.enabled
-				? (placements.results as PlacementRow[]).map(({ key: id, selector, position, formats, sizes, height }) => ({
+				? (placements.results as PlacementRow[]).map(({ key: id, selector, position, formats, sizes, height, autoplay }) => ({
 						id,
 						selector,
 						position,
 						sizes: parts(formats).some((format) => formatOf(format).sized) ? parts(sizes) : [],
 						onlyBanners: !parts(formats).some(isWorded),
 						height,
+						// Whether a film may begin by itself, where the reader asked for no calm.
+						...(autoplay && { autoplay: true }),
 					}))
 				: [],
 		};

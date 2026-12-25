@@ -20,7 +20,7 @@ async function two() {
 	const records = await setUp();
 	const { db, sqlite } = records;
 	sqlite.exec(`
-		CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, status TEXT, created_at TEXT);
+		CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, size INTEGER, status TEXT, created_at TEXT);
 		CREATE TABLE users (id TEXT, name TEXT, email TEXT, role INTEGER, disabled INTEGER DEFAULT 0, created_at TEXT);
 		INSERT INTO users (id, name, email, role) VALUES ('ada', 'Ada', 'ada@example.com', 50), ('sam', 'Sam', 'sam@example.com', 20), ('kim', '', 'kim@example.com', 10);
 	`);

@@ -10,6 +10,7 @@
  */
 
 import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
+import { FILM_TYPES, isFilm, SOUND_TYPES } from "./limits.ts";
 import { FILE_KEY } from "./html.ts";
 import { privateKeys } from "./pictures.ts";
 import { tieToChanges } from "./billing.ts";
@@ -104,6 +105,9 @@ const MOST_TEXT = 400_000;
 /** The largest file a server can be made from, in bytes. A Worker has 128 MB of memory for everything. */
 export const MOST_FILE = 50_000_000;
 
+/** What a file of the media library is, by its name. */
+const typeOf = (key: string): string => ({ ...IMAGE_TYPES, ...FILM_TYPES, ...SOUND_TYPES })[key.split(".").at(-1)?.toLowerCase() ?? ""];
+
 const FORMAT = 1;
 type Rows = Record<string, string | number | null>[];
 
@@ -161,6 +165,13 @@ async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket
 		.prepare(`SELECT ${PICTURE.join(", ")} FROM media WHERE status = 'ready' AND mime_type LIKE 'image/%' ORDER BY id`)
 		.all<Rows[number]>();
 	const usable = pictures.filter((one) => IMAGE_KEY.test(String(one.storage_key)));
+	// Of films and recordings, only the ones an ad plays: they are the largest files there are.
+	const { results: played } = await db.prepare("SELECT DISTINCT film FROM creatives WHERE film <> ''").all<{ film: string }>();
+	const { results: films } = await library
+		.prepare(`SELECT ${PICTURE.join(", ")} FROM media WHERE storage_key IN (SELECT value FROM json_each(?)) ORDER BY id`)
+		.bind(JSON.stringify(played.map(({ film }) => film)))
+		.all<Rows[number]>();
+	usable.push(...films.filter((one) => isFilm(String(one.storage_key))));
 	yield json("pictures.json", usable);
 	for (const one of usable) {
 		const file = await bucket.get(String(one.storage_key));
@@ -284,7 +295,7 @@ export async function restore(
 			for (let part = 1; files.has(`data/${table}-${part}.json`); part++) rows.push(...read<Rows>(files, `data/${table}-${part}.json`));
 			tables.push([table, rows]);
 		}
-		pictures = read<Rows>(files, "pictures.json").filter((one) => IMAGE_KEY.test(String(one.storage_key)));
+		pictures = read<Rows>(files, "pictures.json").filter((one) => IMAGE_KEY.test(String(one.storage_key)) || isFilm(String(one.storage_key)));
 		if (about.format === FORMAT && about.schema <= MIGRATIONS.length && !Object.values(about.highest).every((one) => Number.isSafeInteger(one) && one >= 0))
 			throw new Problem("That file isn’t a backup, or it was changed.");
 		// The one address in it that a sponsor is sent to.
@@ -302,7 +313,7 @@ export async function restore(
 	for (const one of pictures) {
 		const key = String(one.storage_key);
 		const data = files.get(`pictures/${key}`);
-		if (data) await bucket.put(key, data, { httpMetadata: { contentType: IMAGE_TYPES[key.split(".").at(-1)?.toLowerCase() ?? ""] } });
+		if (data) await bucket.put(key, data, { httpMetadata: { contentType: typeOf(key) } });
 		else missing++;
 	}
 	for (const [name, data] of files) if (FILE_KEY.test(name)) await bucket.put(name, data, { httpMetadata: { contentType: "application/octet-stream" } });
@@ -313,7 +324,7 @@ export async function restore(
 		else missing++;
 	}
 	// What a picture is follows from its name, not from what the file says.
-	const kinds = pictures.map((one) => ({ ...one, mime_type: IMAGE_TYPES[String(one.storage_key).split(".").at(-1)?.toLowerCase() ?? ""] }));
+	const kinds = pictures.map((one) => ({ ...one, mime_type: typeOf(String(one.storage_key)) }));
 	const known = await inserts(library, "media", kinds, "ON CONFLICT DO NOTHING");
 	if (known.length > 0) await library.batch(known);
 

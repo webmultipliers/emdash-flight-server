@@ -9,7 +9,7 @@ import kinds from "../src/flight/client/kinds.js?raw";
 import script from "../src/flight/client/flight.js?raw";
 import { type Ad, served } from "../src/flight/creative.ts";
 import { framed } from "../src/flight/html.ts";
-import { drawing, HTML } from "./drawings.ts";
+import { drawing, HTML, playable } from "./drawings.ts";
 import { PAGES, SITE, type Words } from "./story.ts";
 
 const STYLE = `
@@ -45,6 +45,13 @@ function pretend(inside: Window & typeof globalThis): void {
 		return real;
 	};
 	const image = swap(inside.HTMLImageElement, (element, address) => image.call(element, drawing(address.slice("/v1/image/".length))));
+	const film = swap(inside.HTMLMediaElement, (element, address) => film.call(element, playable(address.slice("/v1/film/".length))));
+	const { set: still } = Object.getOwnPropertyDescriptor(inside.HTMLVideoElement.prototype, "poster") as Required<PropertyDescriptor>;
+	Object.defineProperty(inside.HTMLVideoElement.prototype, "poster", {
+		set(this: HTMLVideoElement, address: string) {
+			still.call(this, drawing(address.slice("/v1/image/".length)));
+		},
+	});
 	// A script put in the page as its own words runs at once, but never says that it loaded.
 	swap(inside.HTMLScriptElement, (element) => {
 		element.textContent = kinds;

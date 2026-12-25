@@ -6,7 +6,8 @@ import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
 import { TAG_CHANGES } from "../consent.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
-import { ANSWERS, MOST_COUPON } from "../limits.ts";
+import { megabytes } from "../film.ts";
+import { ANSWERS, FILM_KEY, IMAGE_KEY, MOST_COUPON, MOST_FILM, MOST_SPOKEN, SOUND_KEY } from "../limits.ts";
 import { type Format, formatOf } from "../formats.ts";
 import { TIERS } from "../engine.ts";
 import { STEP_NAMES, THANK_WORDS } from "../fills.ts";
@@ -38,7 +39,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		["For the sponsor", ["reports", "shares", "campaign"]],
 	],
 	placements: [
-		["Kinds of ad", ["formats", "sizes", "other_sizes", "height"]],
+		["Kinds of ad", ["formats", "sizes", "other_sizes", "height", "autoplay"]],
 		["Where it goes", ["selector", "position"]],
 		["When nothing is sold", ["fill_1", "fill_2", "fill_3", "consent", "thanks"]],
 	],
@@ -147,7 +148,18 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 		const chosen = value(field);
 		// One that was taken out of the library stays on the list, so saving never drops it.
 		const gone = chosen !== "" && !images.some((one) => one.key === chosen) ? [{ value: chosen, label: "No longer in the media library" }] : [];
-		return select(field, label, [{ value: "", label: none }, ...gone, ...images.map((one) => ({ value: one.key, label: one.name }))]);
+		return select(field, label, [
+			{ value: "", label: none },
+			...gone,
+			...images.filter((one) => IMAGE_KEY.test(one.key)).map((one) => ({ value: one.key, label: one.name })),
+		]);
+	};
+	const playable = (label: string, keys: RegExp, format: string): FormField => {
+		const chosen = value("film");
+		const gone = keys.test(chosen) && !images.some((one) => one.key === chosen) ? [{ value: chosen, label: "No longer in the media library" }] : [];
+		const all = images.filter((one) => keys.test(one.key));
+		const field = select("film", label, [{ value: "", label: "None yet" }, ...gone, ...all.map((one) => ({ value: one.key, label: one.name }))]);
+		return { ...field, condition: { field: "format", eq: format } };
 	};
 
 	switch (view) {
@@ -240,12 +252,33 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					),
 					...only((kind) => kind.fields.includes("answers")),
 				},
+				playable(`Film: an MP4 or WebM of up to ${megabytes(MOST_FILM)}, from the media library`, FILM_KEY, "video"),
+				playable(`Recording: an MP3 or M4A of up to ${megabytes(MOST_FILM)}, from the media library`, SOUND_KEY, "audio"),
+				{
+					type: "toggle",
+					action_id: "silent",
+					label: "Nothing is said in it",
+					description: "A film with music or without sound needs no captions.",
+					initial_value: value("silent") === "yes",
+					condition: { field: "format", eq: "video" },
+				},
+				{
+					...input("captions", "Captions, for people who can’t hear it or have the sound off. Paste the WebVTT or SubRip file from your video tool", {
+						multiline: true,
+						placeholder: "00:01.000 --> 00:04.000\nA good knife lasts for years.",
+					}),
+					condition: { field: "format", eq: "video" },
+				},
+				{
+					...input("spoken", `Every word that is said (${MOST_SPOKEN} characters). Readers can open it, and a newsletter shows it`, { multiline: true }),
+					condition: { field: "format", eq: "audio" },
+				},
 				...say("ctatext", "Link text"),
 				input("url", "Link", { placeholder: "https://" }),
 				{
 					...picture(
 						"img",
-						"Image: 1200 by 628 for an image ad, or a banner at its own size or twice that. For an HTML ad it is optional: what shows where the ad can’t load, and in newsletters",
+						"Image: 1200 by 628 for an image ad, or a banner at its own size or twice that. For a video, what shows before it plays. For an HTML ad it is optional: what shows where the ad can’t load, and in newsletters",
 						"No image yet",
 					),
 					...only((kind) => kind.picture !== "none"),
@@ -461,6 +494,12 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					max: 2000,
 					initial_value: Number(value("height", "0")),
 				},
+				toggle(
+					"Videos begin by themselves",
+					`Without sound, once half of one is in view. Then every showing can load its whole film, up to ${megabytes(MOST_FILM)}. Readers who ask for less motion or less data still start it themselves.`,
+					"autoplay",
+					"0",
+				),
 				toggle("On", "Off shows nothing here."),
 				select("fill_1", "First", steps, "house"),
 				{ ...select("fill_2", "If there is none", steps, ""), condition: { field: "fill_1", neq: "" } },

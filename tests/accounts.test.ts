@@ -556,7 +556,7 @@ test("the admin makes an account, its link once, and says when a passkey is for 
 	const { db, sqlite, sponsored, browser } = await server();
 	const [one, two] = [await sponsored("Aster"), await sponsored("Birch")];
 	sqlite.exec(
-		"CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, status TEXT, created_at TEXT); CREATE TABLE users (id TEXT, name TEXT, email TEXT, role INTEGER, disabled INTEGER DEFAULT 0, created_at TEXT);",
+		"CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, size INTEGER, status TEXT, created_at TEXT); CREATE TABLE users (id TEXT, name TEXT, email TEXT, role INTEGER, disabled INTEGER DEFAULT 0, created_at TEXT);",
 	);
 	Object.assign(bindings, { FLIGHT_DB: db, DB: db });
 	const route = createPlugin().routes?.admin as unknown as {

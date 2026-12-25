@@ -29,6 +29,11 @@
 		.coupon { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; margin: 0.5em 0; }
 		.code { padding: 0.35em 0.75em; border: 1px dashed; font: bold 1.1em ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
 		.copy { min-height: 2em; padding: 0.35em 0.75em; border: 1px solid; background: none; color: inherit; font: inherit; cursor: pointer; }
+		video.film { display: block; width: 100%; max-height: 80vh; aspect-ratio: 16 / 9; margin: 0.5em 0; background: #000; object-fit: contain; }
+		audio.film { width: 100%; margin: 0.5em 0; }
+		.spoken { margin-bottom: 0.5em; }
+		.spoken summary { cursor: pointer; }
+		.spoken p { margin: 0.25em 0; }
 		.answers { margin: 0.5em 0; padding: 0; list-style: none; }
 		.answers li { margin: 0.35em 0; }
 		.answer { display: flex; justify-content: space-between; gap: 1em; box-sizing: border-box; width: 100%; min-height: 2.25em; padding: 0.35em 0.75em; border: 1px solid; background: none; color: inherit; font: inherit; text-align: start; }
@@ -213,5 +218,95 @@
 		return ad;
 	}
 
-	currentScript.kinds = { native, cards, coupon, poll };
+	/** Count that a reader played it, and that they heard or saw it to the end. */
+	function heard(player, did) {
+		let begun = false;
+		player.addEventListener("ended", () => begun && did("end"));
+		return () => {
+			begun = true;
+			did("play");
+		};
+	}
+
+	/** A film in the browser's own player. It begins by itself only without sound, where the placement lets it and the reader asked for no calm. */
+	function video({ sponsored, title, desc, img, alt, film, captions = [] }, link, { make, film: where, poster, did, autoplay }) {
+		const ad = document.createElement("div");
+		const player = make("video", "", "film");
+		Object.assign(player, { controls: true, playsInline: true, preload: "none", poster: poster(img), src: where(film) });
+		player.setAttribute("aria-label", alt);
+		if (captions.length > 0) {
+			// The words come with the ad, so that no other file is asked for.
+			const track = player.addTextTrack("captions", "", language() ?? "");
+			for (const cue of captions) {
+				track.addCue(new VTTCue(...cue));
+			}
+			track.mode = "showing";
+		}
+
+		const asks = (what) => window.matchMedia?.(`(prefers-reduced-${what}: reduce)`).matches;
+		const itself = autoplay && !asks("motion") && !asks("data") && !navigator.connection?.saveData;
+		const played = heard(player, did);
+		// What this script does to the player is told apart from what the reader does.
+		let ours = false;
+		let theirs = !itself;
+		const take = () => {
+			theirs = true;
+			played();
+		};
+		player.addEventListener("play", () => {
+			if (!ours) {
+				take();
+			}
+			ours = false;
+		});
+		player.addEventListener("pause", () => {
+			theirs ||= !ours && !player.ended;
+			ours = false;
+		});
+		player.addEventListener("volumechange", () => !theirs && !player.muted && take());
+		if (itself) {
+			player.muted = true;
+			const watch = new IntersectionObserver(
+				(entries) => {
+					const inView = entries.at(-1).isIntersecting;
+					if (theirs || player.ended) {
+						watch.disconnect();
+					} else if (inView === player.paused) {
+						ours = true;
+						if (inView) {
+							// A browser can say no. Then the button is there.
+							player.play().catch(() => {
+								ours = false;
+							});
+						} else {
+							player.pause();
+						}
+					}
+				},
+				{ threshold: 0.5 },
+			);
+			watch.observe(player);
+		}
+
+		const words = make("div", "", "words");
+		words.append(make("span", sponsored, "sponsor"), make("strong", title, "title"), ...(desc ? [make("span", desc, "desc")] : []), link);
+		ad.append(player, words);
+		return ad;
+	}
+
+	/** A recording. Nothing of it is loaded before its reader presses play. */
+	function audio({ sponsored, title, desc, film, seconds, spoken }, link, { make, film: where, did }) {
+		const ad = make("div", "", "words");
+		const player = make("audio", "", "film");
+		Object.assign(player, { controls: true, preload: "none", src: where(film) });
+		player.setAttribute("aria-label", title);
+		player.addEventListener("play", heard(player, did));
+		const said = make("details", "", "spoken");
+		const long = Number(seconds) > 0 ? ` (${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")})` : "";
+		said.append(make("summary", `What is said${long}`), make("p", spoken));
+		ad.append(make("span", sponsored, "sponsor"), make("strong", title, "title"), ...(desc ? [make("span", desc, "desc")] : []), player, said, link);
+		return ad;
+	}
+
+	currentScript.kinds = { native, cards, coupon, poll, video, audio };
 })();

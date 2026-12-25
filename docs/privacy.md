@@ -12,7 +12,7 @@ Where ads wait for consent, the script reads what your website's consent tool sa
 
 Where you count how long ads stay in view, the script adds a whole number of seconds, up to 10, to the message that says an ad was seen. The server adds it to the day's total for that ad, and keeps nothing else of it.
 
-An answer to a poll, a copied coupon code and a press on one of several cards are totals too. The server keeps how many chose each answer, and not who.
+An answer to a poll, a copied coupon code, a press on one of several cards and a film that was played are totals too. The server keeps how many chose each answer, and not who.
 
 To count each ad once, it keeps a random code for it, with the time and what was counted, and deletes it within about two days. The code isn't linked to the reader.
 

@@ -113,7 +113,7 @@ test("pictures go into EmDash's own library, are found there, and come back from
 	const put = (name: string) => addToLibrary({ library, bucket }, picture, { name, alt: "A sun" }, NOW);
 	const [key, other] = [await put("sun"), await put("moon")];
 	assert.deepEqual((await images(library)).map((one) => one.name).sort(), ["moon.png", "sun.png"]);
-	assert.deepEqual(await sized(library, { img: key }), { img: key, img_width: 300, img_height: 250 });
+	assert.deepEqual(await sized(library, bucket, { img: key }), { img: key, img_width: 300, img_height: 250 });
 	await fromLibrary({ library, bucket }, other);
 	assert.deepEqual([(await images(library)).map((one) => one.key), [...files.keys()]], [[key], [key]]);
 

@@ -18,6 +18,18 @@ export const IMAGE_TYPES: Record<string, string> = {
 };
 export const IMAGE_KEY = new RegExp(`^[0-9A-Z]{26}(?:\\.[0-9A-Z]{26})?\\.(${Object.keys(IMAGE_TYPES).join("|")})$`, "i");
 
+/** What a film or a recording can be, and the largest file, in bytes. */
+export const FILM_TYPES: Record<string, string> = { mp4: "video/mp4", webm: "video/webm" };
+export const SOUND_TYPES: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4" };
+const keyOf = (types: Record<string, string>) => new RegExp(`^[0-9A-Z]{26}(?:\\.[0-9A-Z]{26})?\\.(${Object.keys(types).join("|")})$`, "i");
+export const FILM_KEY = keyOf(FILM_TYPES);
+export const SOUND_KEY = keyOf(SOUND_TYPES);
+export const isFilm = (key: string): boolean => FILM_KEY.test(key) || SOUND_KEY.test(key);
+export const MOST_FILM = 5_000_000;
+/** In characters. An ad's answer holds them. */
+export const MOST_CAPTIONS = 2000;
+export const MOST_SPOKEN = 1000;
+
 /** Whether something is a full address on the web. */
 export function isWebAddress(value: string): boolean {
 	if (!/^https?:\/\/[^\s"'<>\\`]+$/i.test(value)) return false;

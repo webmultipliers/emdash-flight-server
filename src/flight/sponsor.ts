@@ -72,6 +72,7 @@ import {
 	leftOf,
 	pagesOf,
 	heldUntil,
+	isPost,
 	kindsOf,
 	LEAST,
 	LONGEST,
@@ -82,10 +83,11 @@ import {
 	sellsShare,
 	sayKinds,
 	sayOpenings,
+	sayPost,
 	saySizes,
 	termsMark,
 } from "./requests.ts";
-import { askingPrice, isMoving, isRising, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
+import { askingPrice, isMoving, isRising, POSTS, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
 import { loadOrder } from "./load.ts";
@@ -501,6 +503,7 @@ export function telling(
 	const on = one.choose ? ", on one page you pick" : names.length > 0 ? `, on ${names.join(", ")}` : "";
 	const placed = where.length > 0 ? `${one.days === 1 ? "1 day" : `${one.days} days`} in ${where.join(", ")}${on}, ${part}` : "";
 	const newsletter = newsletters.find((each) => each.id === one.newsletter_id);
+	const posted = one.post ? `a ${POSTS[one.post].toLowerCase()} that ${site.name} makes with you` : "";
 	const mailed = newsletter ? `a spot in ${one.issues === 1 ? "one issue" : `${one.issues} issues`} of ${newsletter.name}` : "";
 	const next = newsletter ? issuesFrom(one, today, issues) : [];
 	const full = one.choose ? "" : when(one, parts(one.pages));
@@ -512,7 +515,7 @@ export function telling(
 					`Send your offer by ${date(one.offers_until)}: your days, ${sellsShare(one) ? "your share of the views and " : ""}your price. ${site.name} chooses after that. Only they see your offer, and nobody is told about anyone else’s.`,
 				)
 			: "",
-		what: esc(placed ? `${placed}${mailed && `, and ${mailed}`}` : `A${mailed.slice(1)}`),
+		what: esc([placed, mailed, posted].filter(Boolean).join(", and ").replace(/^a/, "A")),
 		next:
 			next.length > 0
 				? esc(
@@ -522,7 +525,7 @@ export function telling(
 							.join("; ")}`,
 					)
 				: "",
-		takes: esc(`Takes ${sayKinds(formats, sizes)}`),
+		takes: formats.length > 0 ? esc(`Takes ${sayKinds(formats, sizes)}`) : "",
 		free: esc(free.charAt(0).toUpperCase() + free.slice(1)),
 		rules: offers ? "" : esc(sayRules(one)),
 		pays: one.prepaid && one.amount !== null ? "You pay once your request is accepted, and your ad runs once it is paid." : "",
@@ -590,9 +593,10 @@ function offerForm(
 	const offered = Object.keys(FORMATS).filter((format) => kinds.some((one) => one.formats.includes(format)));
 	const pictures = offered.some((format) => format !== "text");
 	const banners = [...new Set(kinds.flatMap((one) => one.sizes))];
-	const format = filled.format && offered.includes(filled.format) ? filled.format : offered[0];
+	const format = filled.format && offered.includes(filled.format) ? filled.format : (offered[0] ?? "text");
 	// What only some kinds of ad have. The page hides the others, and the server says when one is missing.
-	const some = (name: string) => offered.length > 1 && ["title", "desc", "ctatext", "alt", "picture"].includes(name);
+	const adless = sold.some(isPost);
+	const some = (name: string) => (offered.length > 1 || adless) && ["title", "desc", "ctatext", "alt", "picture"].includes(name);
 	const value = (name: keyof Answers) => esc(filled[name] ?? "");
 	const marks = (name: keyof Answers, hint: string) => {
 		const said = [hint && `${name}-hint`, problems[name] && `${name}-problem`].filter(Boolean).join(" ");
@@ -607,14 +611,14 @@ function offerForm(
 	) => `<div class="field ${name}">
 			<label for="${name}">${label}</label>
 			${hint ? `<p class="hint" id="${name}-hint">${hint}</p>` : ""}${problem(name)}
-			${name === "desc" || name === "note" ? `<textarea id="${name}" name="${name}" rows="3" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || some(name) || format !== "text" ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) || name === "code" ? "" : " required"}>`}
+			${name === "desc" || name === "note" || name === "brief" ? `<textarea id="${name}" name="${name}" rows="${name === "brief" ? 5 : 3}" maxlength="${LONGEST[name]}"${marks(name, hint)}${name === "note" || (name === "brief" ? !sold.every((one) => one.post) : some(name) || format !== "text") ? "" : " required"}>${value(name)}</textarea>` : `<input id="${name}" name="${name}" ${more} value="${value(name)}"${name in LONGEST ? ` maxlength="${LONGEST[name as keyof typeof LONGEST]}"` : ""}${marks(name, hint)}${some(name) || name === "code" ? "" : " required"}>`}
 		</div>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
 	const choice = (one: Package) => {
 		const { offer, what, next, takes, free, rules, pays, renews, about, did } = telling(one, shop);
 		const hint = (words: string) => (words ? `<span class="hint">${words}</span>` : "");
 		return `<label class="package">
-				<input type="radio" name="package" value="${one.id}"${pictures ? ` data-cuts="${esc(JSON.stringify(cutsOf(one, spots)))}"` : ""}${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
+				<input type="radio" name="package" value="${one.id}"${one.post ? " data-post" : ""}${isPost(one) ? " data-alone" : ""}${pictures ? ` data-cuts="${esc(JSON.stringify(cutsOf(one, spots)))}"` : ""}${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(asking(one))}</b></span>
 				${[hint(what), hint(offer), hint(next), pictures ? hint(takes) : "", hint(free), hint(rules), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
 			</label>`;
@@ -697,11 +701,12 @@ function offerForm(
 							.join("")
 					: ""
 			}</p>
-			<fieldset><legend>Your ad</legend>
-				<p class="hint">Readers see it under the word “${esc(site.label)}”.</p>
+			${sold.some((one) => one.post) ? `<fieldset class="brief"><legend>Your post or episode</legend>${field("brief", "What it should be about", `The points you want in it, and who it is for. ${esc(site.name)} makes it with you. It comes out on the first day, unless you agree on another`)}</fieldset>` : ""}
+			<fieldset><legend>${offered.length > 0 ? '<span class="for-ad">Your ad</span><span class="for-post">Your business</span>' : "Your business"}</legend>
+				<p class="hint for-ad">Readers see it under the word “${esc(site.label)}”.</p>
 				${
 					offered.length > 1
-						? `<div class="field" role="radiogroup" aria-label="Kind of ad"${marks("format", "")}>${problem("format")}${offered
+						? `<div class="field kinds" role="radiogroup" aria-label="Kind of ad"${marks("format", "")}>${problem("format")}${offered
 								.map(
 									(one) =>
 										`<label class="agree"><input type="radio" name="format" value="${one}"${one === format ? " checked" : ""}> <span><b>${esc(FORMATS[one])}</b>: ${KINDS[one]}</span></label>`,
@@ -1593,7 +1598,7 @@ async function standingPage(
 			.map((each) => `<dt>${each.kind === "post" ? "Post" : "Podcast"}</dt><dd>${esc(each.name)}, ${esc(date(each.day))}</dd>`)
 			.join(
 				"",
-			)}${one?.status === "new" ? `<dt>${one.offers_until ? "Your offer" : "Price"}</dt><dd>${[`${price(one)}${one.offers_until && one.voice > 0 && one.placements ? `, for ${one.voice}% of the views` : ""}`, ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join("<br>")}</dd>` : ""}${prices.length > 0 ? `<dt>Price</dt><dd>${prices.map(([line, said]) => `${esc(line)}: ${esc(said)}`).join("<br>")}</dd>` : ""}</dl>
+			)}${one?.status === "new" ? `<dt>${one.offers_until ? "Your offer" : "Price"}</dt><dd>${[`${price(one)}${one.offers_until && one.voice > 0 && one.placements ? `, for ${one.voice}% of the views` : ""}`, ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join("<br>")}</dd>` : ""}${one?.post && !booked ? `<dt>${one.post === "post" ? "Post" : "Podcast"}</dt><dd>${esc(sayPost(one.post, one.starts))}</dd>` : ""}${one?.brief ? `<dt>What it should be about</dt><dd>${esc(one.brief).replaceAll("\n", "<br>")}</dd>` : ""}${prices.length > 0 ? `<dt>Price</dt><dd>${prices.map(([line, said]) => `${esc(line)}: ${esc(said)}`).join("<br>")}</dd>` : ""}</dl>
 		${booked && order ? await changeBox(db, booked, order, name, pathname, today, now) : ""}
 		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
 		sites[0],
@@ -1736,6 +1741,8 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 		["Dates", span(it.starts, it.ends)],
 		["On the website until", it.placed_until ? date(it.placed_until) : ""],
 		["Newsletter", it.issues ?? ""],
+		["Post or episode", it.post ?? ""],
+		["What it should be about", it.brief ?? ""],
 		[
 			"Share",
 			it.where && `${it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"}${it.whole ? ", with no other sponsor on the page" : ""}`,
@@ -1906,7 +1913,7 @@ input[type=date] { max-width: 14rem; }
 .agree input { flex: none; width: 1.125rem; height: 1.125rem; margin: 0.1875rem 0 0; }
 .field .agree { display: flex; font-weight: 400; }
 .agree + .agree { margin-block-start: 0.5rem; }
-form:has([name=format][value=text]:checked) :is(.picture, .alt, .title, .for-image), form:has([name=format][value=banner]:checked) :is(.title, .desc, .ctatext, .for-image), form:has([name=format][value=image]:checked) .for-banner { display: none; }
+form:has([name=package]:checked:not([data-post])) .brief, form:has([data-alone]:checked) :is(.kinds, .picture, .alt, .title, .desc, .ctatext, .for-ad), form:not(:has([data-alone]:checked)) .for-post, form:has([name=format][value=text]:checked) :is(.picture, .alt, .title, .for-image), form:has([name=format][value=banner]:checked) :is(.title, .desc, .ctatext, .for-image), form:has([name=format][value=image]:checked) .for-banner { display: none; }
 .unseen { position: absolute; inset-inline-start: -999rem; }
 button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background: var(--brand); color: var(--over); font: inherit; font-weight: 600; cursor: pointer; }
 .button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.375rem; background: var(--brand); color: var(--over); font-weight: 600; text-decoration: none; }

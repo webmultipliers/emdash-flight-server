@@ -13,7 +13,7 @@ import { lapsed, priceIn, renewTime, toUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { sayShare } from "./past.ts";
 import { isRising, quote, sayQuote } from "./pricing.ts";
-import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds } from "./requests.ts";
+import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayPost } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
@@ -121,6 +121,7 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 			["Share", placed && part(one.voice, one.whole === 1)],
 			["Dates", placed ? span(starts, placed) : ""],
 			["Newsletter", sayIssues(issues, newsletters)],
+			["Post or episode", one.post && sayPost(one.post, starts)],
 			["Kind of ad", sayKinds(formats, sizes).replace(/^./, (first) => first.toUpperCase())],
 			["Payment", one.prepaid ? "Before the ad runs" : ""],
 			["Renewing", placed && renewing(renewTime(one.days, one.renew_days))],

@@ -794,6 +794,17 @@ export const MIGRATIONS: string[][] = [
 	],
 	// 0.60.0: what each line of an order costs, in its currency's smallest unit (prices.ts). Empty where nobody said.
 	["ALTER TABLE flights ADD COLUMN price INTEGER", "ALTER TABLE mentions ADD COLUMN price INTEGER"],
+	// 0.65.0: a post or an episode in a package, what each of its parts costs (pricing.ts), and the same in a request. A code can be for all of them.
+	[
+		"ALTER TABLE packages ADD COLUMN post TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE packages ADD COLUMN post_price INTEGER",
+		"ALTER TABLE packages ADD COLUMN issues_price INTEGER",
+		"ALTER TABLE codes ADD COLUMN wide INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE sponsor_requests ADD COLUMN post TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN brief TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN post_price INTEGER",
+		"ALTER TABLE sponsor_requests ADD COLUMN issues_price INTEGER",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

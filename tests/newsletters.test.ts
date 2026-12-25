@@ -187,7 +187,7 @@ test("a package can be for the website and the newsletter together", async () =>
 	assert.deepEqual([flight.placement_id, flight.starts, flight.ends], [placement, "2027-01-14", "2027-01-20"]);
 	assert.equal(all.orders.find((one) => one.id === order)?.ends, "2027-02-02");
 	assert.equal(all.mentions.filter((one) => one.order_id === order).length, 3);
-	await assert.rejects(add(db, "packages", { name: "None", placements: [], days: 7, currency: "usd" }), /at least one placement, or a newsletter/);
+	await assert.rejects(add(db, "packages", { name: "None", placements: [], days: 7, currency: "usd" }), /at least one placement, a newsletter, or a post/);
 	const elsewhere = await add(db, "sites", { name: "Other", domains: "other.example", time_zone: "UTC" });
 	const theirs = await add(db, "newsletters", { site_id: String(elsewhere), name: "Other", spots: 1 });
 	await assert.rejects(

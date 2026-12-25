@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.65.0
+
+- **Sell a post and ad space in one package.** A package can have a sponsored post or a podcast episode in it, beside its placements and a newsletter, or alone. Sponsors write what it should be about, and booking makes the post's line and its tracked link in the same draft. [How it works](docs/selling.md#sell-a-post-together-with-ad-space).
+- **A discount leaves the post's price alone.** Say on the package what the post costs, and what its newsletter spots cost. Discount codes and price rules then change only the ad space: 10% off a $400 post with $100 of ad space takes off $10. A code can be for everything, if you turn that on. The booking gets a price for each line by itself.
+- A package with one price works as it did, and requests already sent keep theirs.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can read and set these too.
+- **Going back:** From this version on, the buttons don't go back to an older one. It would book a request for a post without the post, and take a discount off its price.
+
 ## 0.64.0
 
 - **Bring your bookings from a spreadsheet.** Save it as CSV and choose it under **Backup**. You say which column is which, or fill in the example, which needs no choosing. You see every sponsor, order and flight it would become, and each row that doesn't come and why, before anything is imported. Everything comes as a draft that holds its days, nobody is emailed, and it can be undone. [Importing](docs/importing.md).

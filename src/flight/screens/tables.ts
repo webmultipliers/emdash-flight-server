@@ -7,6 +7,7 @@ import { creativeProblems, FORMATS } from "../creative.ts";
 import { isDue } from "../deals.ts";
 import { KINDS, lapsed, owing, PAYMENTS, priceIn, shared, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
+import { POSTS } from "../pricing.ts";
 import { rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import { type Code, contactsOf, type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Prospect, type Records } from "../store.ts";
@@ -320,6 +321,7 @@ export function packageTable(packages: Package[], all: Records, day: string, lis
 			{ key: "problems", label: "Problem", long: true },
 			...extra([
 				{ key: "newsletter", label: "Newsletter" },
+				{ key: "post", label: "Post or episode" },
 				{ key: "pages", label: "Pages", long: true },
 				{ key: "voice", label: "Share of voice" },
 				{ key: "offers", label: "Offers until" },
@@ -340,6 +342,7 @@ export function packageTable(packages: Package[], all: Records, day: string, lis
 			newsletter: one.newsletter_id
 				? `${one.issues === 1 ? "1 issue" : `${one.issues} issues`} of ${all.newsletters.find((each) => each.id === one.newsletter_id)?.name ?? "one that is gone"}`
 				: "",
+			post: POSTS[one.post] ?? "",
 			pages:
 				one.placements === ""
 					? ""

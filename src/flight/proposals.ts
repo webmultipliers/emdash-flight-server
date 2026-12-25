@@ -10,7 +10,7 @@ import { newKey } from "./links.ts";
 import { load } from "./load.ts";
 import { lapsed, priceIn, renewTime, toUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
-import { sayShare } from "./past.ts";
+import { pagesFor, sayShare } from "./past.ts";
 import { isRising, quote, sayQuote } from "./pricing.ts";
 import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayPost } from "./requests.ts";
 import { ready } from "./schema.ts";
@@ -98,7 +98,7 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 	const total = own ?? priced?.total ?? null;
 	const placed = one.placements === "" ? "" : addDays(starts, one.days - 1);
 	const ids = parts(one.placements);
-	const did = past && placed ? await lately(db, today, site.id) : new Map();
+	const did = past && placed ? await lately(db, today, site.id, pagesFor([{ pages: pages.join(), choose: 0 }])) : new Map();
 	const { formats, sizes } = kindsOf(one, spots);
 	const free = open(one, pages).some((each) => each.starts <= starts && starts <= each.ends);
 	return {
@@ -126,7 +126,7 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 		past:
 			placed && past
 				? [
-						sayShare(one, did, today),
+						sayShare({ ...one, pages: pages.join(), choose: 0 }, did, today),
 						sayLately(
 							ids.map((id) => did.get(Number(id))),
 							one.pages !== "",

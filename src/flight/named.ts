@@ -121,7 +121,7 @@ ${before.length > 0 ? `<h2>Earlier sponsors</h2><ul>${before.map(line).join("")}
 <p>Each one carries the label “${esc(site.label || "Sponsored")}”. ${esc(site.name)} decides what shows where. A sponsor buys a place for some days, and learns nothing about who reads it.</p>
 <h2>What is counted</h2>
 <p>How often each message is shown, seen and clicked, as totals for each day. The totals say nothing about you, and they are all a sponsor gets.</p>
-<p>No cookie is set for this. ${kept.length > 0 ? `${kept.join(" ")} Nothing else is stored on your device.` : "Nothing is stored on your device."} Your IP address and the name of your browser are used for a moment to stop abuse, and the country you are in to choose a message. None of them is kept.</p>
+<p>No cookie is set for this. ${kept.length > 0 ? `${kept.join(" ")} Nothing else is stored on your device.` : "Nothing is stored on your device."} Your IP address and the name of your browser are used for a moment to stop abuse, and where that address says you are, down to the city, to choose a message. So can be the time, your kind of device, the kind of website you came from and whether your browser asks for less data. None of them is kept.</p>
 ${others ? "<p>Some messages are made by the sponsor or come from another company, and can load files from other companies, which then see your IP address and browser as any website does.</p>" : ""}
 ${links ? "<p>A sponsor’s link in a post or a podcast passes through this server, which counts the click. To tell people from programs, it keeps a scrambled form of your shortened IP address and of your browser’s name, for about two hours at most.</p>" : ""}
 ${site.selling ? `<p><a href="/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`;

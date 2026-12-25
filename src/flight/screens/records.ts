@@ -34,6 +34,8 @@ import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
 import { suggested } from "../pricing.ts";
 import { type Beside, compared, period, sayShare } from "../past.ts";
 import { parts } from "../pages.ts";
+import { ENOUGH, inAll, sayPart } from "../traffic.ts";
+import { isTopic } from "../topics.ts";
 import { type AdDid, percent, rates } from "../report.ts";
 import { REPORTED_DAYS, sayReported } from "../reports.ts";
 import { packageProblems } from "../requests.ts";
@@ -75,7 +77,7 @@ import { stepsOf, THANKS } from "../engine.ts";
 import { STEP_COUNTS, STEP_NAMES } from "../fills.ts";
 import { offerBlocks } from "./advertise.ts";
 import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
-import { brief } from "../time.ts";
+import { addDays, brief } from "../time.ts";
 import {
 	besideWhole,
 	chart,
@@ -1192,6 +1194,102 @@ flight.cmd.push(() => {
 	};
 }
 
+/** How many days a listed page can have no traffic before that is said. */
+const MISSED = 14;
+
+/** The topics of a site's pages: where they come from, and those a page already has. */
+function topical(site: Site, all: Records, given: Record<string, string>, { tags, lately: did }: Details, day: string): Block[] {
+	const { version } = all;
+	const listed = site.pages.filter((one) => isTopic(one.key));
+	const others = (tags?.topics ?? []).filter((one) => !listed.some((each) => each.key === one.key));
+	const known = (tags?.topics.length ?? 0) - others.length;
+	const [look, add] = [`tags:sites:${site.id}`, `topics:sites:${site.id}`];
+	return [
+		{
+			type: "section",
+			text:
+				listed.length > 0
+					? `Its flights can be for ${listed.length === 1 ? "one topic" : `${listed.length} topics`}. A page has a topic when it is among the tags the page has for search engines, or when the page sets it.`
+					: "Most pages have tags for search engines. Look at one, and pick those your flights can be for.",
+		},
+		...(site.pages.length > 0
+			? [
+					table(
+						[
+							{ key: "name", label: "About" },
+							{ key: "state", label: "State", format: "badge" },
+							{ key: "part", label: "Part of requests", format: "number" },
+							{ key: "key", label: "Written as" },
+						],
+						site.pages.map((one) => {
+							const some = all.placements.filter((each) => each.site_id === site.id).flatMap((each) => did?.get(each.id)?.pages?.get(one.key) ?? []);
+							const part = inAll(some);
+							const missing = part.asked >= ENOUGH && part.times === 0 && part.since <= addDays(day, -MISSED);
+							return {
+								name: one.name,
+								key: one.key,
+								part: part.times > 0 ? sayPart(part) : "",
+								state: part.times > 0 ? "Found" : missing ? "Not found" : "Too soon to say",
+								by: { part: part.asked > 0 ? part.times / part.asked : -1 },
+							};
+						}),
+						"",
+						"topics",
+					),
+					{
+						type: "context",
+						text: `From the last ${LATELY} days, as an estimate. Not found means that no page with an ad had it for ${MISSED} days or more: its tag may have another name now, and a flight for it shows nowhere.`,
+					} as Block,
+				]
+			: []),
+		...(tags?.problem ? [{ type: "banner", variant: "alert", title: "The page couldn’t be read", description: tags.problem } as Block] : []),
+		...(tags && !tags.problem && others.length === 0
+			? [
+					{
+						type: "banner",
+						title: known > 0 ? "All of its tags are on the list" : "This page has no tags",
+						description:
+							known > 0
+								? `${tags.page} is about ${tags.topics.map((one) => one.name).join(", ")}.`
+								: `${tags.page} has none for search engines, as its web server sends it. An SEO plugin adds them, or the page can set its topics itself.`,
+					} as Block,
+				]
+			: []),
+		...(others.length > 0
+			? [
+					{
+						type: "form",
+						block_id: `topics-${site.id}-${version}`,
+						fields: [
+							{
+								type: "checkbox",
+								action_id: "topics",
+								label: `Tags of ${tags?.page} that aren’t on the list yet`,
+								options: others.map((one) => ({ value: `${one.key} ${one.name}`, label: one.name })),
+								initial_value: [],
+							},
+						],
+						submit: { label: "Add these topics", action_id: add },
+					} as Block,
+				]
+			: []),
+		{
+			type: "form",
+			block_id: `tags-${site.id}-${version}`,
+			fields: [
+				{
+					type: "text_input",
+					action_id: "page",
+					label: "An article to read the tags of",
+					placeholder: `https://${site.domains[0] ?? "example.com"}/an-article/`,
+					initial_value: typed(given, look, "page") ?? "",
+				},
+			],
+			submit: { label: "Look at this page", action_id: look },
+		},
+	];
+}
+
 /** What the ad of an order still waits for, as its sponsor sees it too. */
 function needing(order: Order, needs: Need[], day: string): Block[] {
 	const late = order.ad_due !== "" && order.ad_due < day && lacking(needs).length > 0;
@@ -1730,6 +1828,8 @@ function tabbed(
 								all,
 								details.lately ?? new Map(),
 							),
+							heading("What its pages are about"),
+							...topical(one, all, given, details, day),
 							heading("The code"),
 							...implementation(one, all, server),
 						],
@@ -1823,7 +1923,7 @@ function tabbed(
 							form,
 							{
 								type: "accordion",
-								label: `Pages, devices, countries and hours: ${where(flight, all)}`,
+								label: `Pages, readers and hours: ${where(flight, all)}`,
 								block_id: `rules-${id}-${all.version}`,
 								default_open: false,
 								blocks: [
@@ -1831,7 +1931,7 @@ function tabbed(
 										type: "form",
 										block_id: `rules-form-${id}-${all.version}`,
 										fields: ruleFields(all, { ...flight, ...given }),
-										submit: { label: "Save pages, devices, countries and hours", action_id: `save:flights:${id}` },
+										submit: { label: "Save pages, readers and hours", action_id: `save:flights:${id}` },
 									},
 								],
 							},

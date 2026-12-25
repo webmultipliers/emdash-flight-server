@@ -89,13 +89,23 @@ A website can have a page that says who sponsors it, how a sponsor's message is 
 
 The page lists a sponsor under **Sponsors now** while an ad of theirs runs on the website, and for 30 days after a post or episode of theirs. Afterwards they are under **Earlier sponsors**, if their ad was ever shown. It has their name and a link to their website, and nothing about what they bought. A sponsor you didn't choose isn't on it, and the page says that there can be others. House ads name nobody.
 
+## What your pages are read for
+
+**Reports** says under **What the pages were about** which part of each placement's traffic each page, topic and word of your site's list had, such as "Bread, about 12%". It shows what is worth offering by itself. A page can have several topics, so the parts can add up to more than 100%.
+
+It is an estimate. Each day the first 200 times a placement is asked for an ad are all looked at, and one in ten after that, which counts for ten. With a few thousand a day it is mostly within a few percent of the real number. A page counts from the day after you list it.
+
+The site's screen says beside each one whether it was found in the last 30 days. **Not found** after two weeks mostly means that no page says it that way: check the spelling, or read a page's tags there.
+
 ## What the past says about a price
 
 A placement's screen shows its last 30 days beside **the usual one**: the median of the website's placements, each number by itself. It helps when you talk about price. It needs three placements that have each been in use for 30 days.
 
 A package with a share of voice says what that share would have been: "From December 12, 2026 to January 10, 2027, 25% would have been about 2,500 of the 10,000 times a page asked for an ad." When the package is for another number of days, it says that too, so nobody takes 30 days for 7. You see it on the package's screen. Sponsors see it only when you turn on **Show sponsors the last 30 days** in the package, and what it said when they sent their request is kept in their summary.
 
-It never says what is to come, so don't sell it as a promise. The line isn't there when its share can't be known: for a package without a share of its own, for some pages only, because requests are counted by placement, or with a placement in use for less than 30 days.
+A package for one page, topic or word of your list says it about those pages: "The pages it is for asked for an ad about 1,200 times, and 25% of that would have been about 300. This is an estimate." It needs seven whole days since you listed that page.
+
+It never says what is to come, so don't sell it as a promise. The line isn't there when its share can't be known: for a package without a share of its own, for several pages at once, because one page can be more than one of them, or with a placement in use for less than 30 days.
 
 ## Find a first price
 
@@ -402,7 +412,7 @@ The screen of an order and of a flight says so under **Did it get what it was so
 | As sold | The two are as close as chance allows. Every view is drawn, so they are never exactly the same. |
 | More than sold | Nobody else took the rest, so it had that too. |
 | Less than sold | **Why** says what happened: a pause, a goal that was reached, more than 100% sold, a competitor on the page. |
-| Can't be told | It is only for some pages, devices or countries, and requests are counted by placement, not by page. |
+| Can't be told | It is only for some pages, devices, places or readers, and requests are counted by placement, not by page. |
 | Too few views yet | Under 50 requests, chance says more than any share. |
 
 Only days that are over count, up to a year back. For a flight with hours of its own, its part is an estimate, because no two hours are as busy. Days when nobody asked for an ad are named, and don't count against the share. It never says how many views to expect.

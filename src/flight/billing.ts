@@ -7,6 +7,7 @@ import { load } from "./load.ts";
 import { divide, isPaid, PAID, PAYS, pricedLines, sumOf } from "./prices.ts";
 import { type Actor, type Order, ORDER, Outdated, Problem, save, sayChange, siteOf } from "./store.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
+import { AIMS } from "./pages.ts";
 
 /** The first day a renewal would have: right after the order it follows, or today when that is over. */
 export const renewsOn = (order: Order, today: string): string => (order.ends !== "" && order.ends >= today ? addDays(order.ends, 1) : today);
@@ -62,8 +63,8 @@ export async function renew(
 				.bind(id, later, until),
 			db
 				.prepare(
-					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours, pays, price)
-					SELECT ${ORDER}, creative_id, turns, more, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, pages, except_pages, devices, countries, weekdays, hours, ${pays},
+					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, ${AIMS.join(", ")}, pays, price)
+					SELECT ${ORDER}, creative_id, turns, more, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, ${AIMS.join(", ")}, ${pays},
 					(SELECT value->>1 FROM json_each(?3) WHERE value->>0 = flights.id)
 					FROM flights WHERE order_id = ?1 AND enabled = 1 ORDER BY id`,
 				)

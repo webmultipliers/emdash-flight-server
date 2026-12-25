@@ -39,7 +39,7 @@ The menu has four folders, and Overview and Reports on their own.
   - It is renewed in one step.
   - It can have the whole page, so that no other sponsor shows beside it.
   - It has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
-- **Flights**: what runs where. A flight has a share of voice, such as 25% of the views, or splits what others leave. It can be for some pages, devices, countries, weekdays and hours only.
+- **Flights**: what runs where. A flight has a share of voice, such as 25% of the views, or splits what others leave. It can be for some pages, words on them, languages, places, devices, kinds of visit, weekdays and hours only.
 - **Creatives**: the ads themselves. The media library, with the pictures they use, opens from here.
 - **Test a request**: ask as a page would, and see why each flight wins or loses, and which step fills a place nobody bought.
 

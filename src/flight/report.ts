@@ -15,7 +15,9 @@ import { listOf } from "./scope.ts";
 import { ready } from "./schema.ts";
 import type { Order } from "./store.ts";
 import { asRead, BY_DAY } from "./days.ts";
+import type { Page } from "./pages.ts";
 import { dayIn, isDay } from "./time.ts";
+import { type Part, partsOn } from "./traffic.ts";
 
 /** What a report is about: one sponsor, or 0 for all of them, from one day to another. */
 export interface Asked {
@@ -61,6 +63,8 @@ export interface Report extends Asked {
 	hosted: number;
 	/** Each placement from request to click. Requests belong to no sponsor. */
 	path: Path[];
+	/** What each listed page, topic and word had of its placement's requests, the most first. */
+	pages: { site: string; placement: string; page: string; part: Part }[];
 	/** Posts and episodes. They are counted in a way of their own, and never added to the rest. */
 	links: Tracked[];
 }
@@ -176,7 +180,7 @@ export async function eachDid(db: D1Database, creatives: number[], sites?: numbe
 export async function report(db: D1Database, { sponsor, from, to }: Asked, sites?: number[]): Promise<Report> {
 	await ready(db);
 	const of = (column: string) => (sites ? `${column} IN ${listOf(sites)}` : "1 = 1");
-	const [rows, refused, path, earlier, ran, hosts] = await db.batch([
+	const [rows, refused, path, earlier, ran, hosts, names] = await db.batch([
 		db
 			.prepare(
 				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc, ${BY_DAY.map((name) => `c.${name}`).join(", ")},
@@ -225,7 +229,10 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 				WHERE day BETWEEN ?1 AND ?2 AND (?3 = 0 OR flight_id IN (SELECT f.id FROM flights f JOIN orders o ON o.id = f.order_id WHERE o.sponsor_id = ?3)) AND ${of("site_id")}`,
 			)
 			.bind(from, to, sponsor),
+		db.prepare("SELECT p.id, s.name AS site, p.name AS placement, s.pages FROM placements p JOIN sites s ON s.id = p.site_id ORDER BY s.name, p.name"),
 	]);
+	const parted = await partsOn(db, { from, to }, { sites });
+	const listing = parted.size === 0 ? [] : (names.results as { id: number; site: string; placement: string; pages: string }[]);
 	const did = ran.results as (Pick<Row, "served" | "seen" | "clicks"> & { placement_id: number; ran: string })[];
 	const said = wording(earlier.results as Earlier[]);
 	const all = (rows.results as Counted[]).map(({ day, site, placement, sponsor: name, served, seen, clicks, seconds, timed, ...ad }) => ({
@@ -258,6 +265,13 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 			full: full === 1,
 			did: Object.fromEntries(did.filter((each) => each.placement_id === id).map(({ ran: kind, served, seen, clicks }) => [kind, { served, seen, clicks }])),
 		})),
+		pages: [...parted].flatMap(([id, its]) => {
+			const at = listing.find((one) => one.id === id);
+			const names = new Map(at ? (JSON.parse(at.pages) as Page[]).map((one) => [one.key, one.name]) : []);
+			return [...its]
+				.map(([key, part]) => ({ site: at?.site ?? "", placement: at?.placement ?? "", page: names.get(key) ?? key, part }))
+				.sort((a, b) => b.part.times - a.part.times);
+		}),
 		links: await tracked(db, { sponsor, sites }, from, to),
 	};
 }

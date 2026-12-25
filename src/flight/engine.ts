@@ -116,12 +116,7 @@ export type Reason =
 	| "ended"
 	| "goal"
 	| "pace"
-	| "except"
-	| "page"
-	| "device"
-	| "country"
-	| "hours"
-	| "size"
+	| NonNullable<ReturnType<typeof ruledOut>>
 	| "alone"
 	| "rival"
 	| "consent"

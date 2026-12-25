@@ -20,6 +20,7 @@ import { named, where } from "./screens/shared.ts";
 import type { Site } from "./sites.ts";
 import { type Actor, type Flight, type Mention, type Order, Problem, type Records, siteOf, type Values } from "./store.ts";
 import { dayIn, span, written } from "./time.ts";
+import type { Aims } from "./pages.ts";
 
 /** The longest each party and a typed name can be, in characters. */
 export const LONGEST = { party: 500, name: 100 };
@@ -222,6 +223,8 @@ export function dealOf(order: Order, all: Records): string {
 		flights.map((one) => [
 			...[one.placement_id, voiceOf(one), one.starts, one.ends, one.goal],
 			...[one.pages, one.except_pages, one.devices, one.countries, one.hours],
+			// Only where there is something, so that what was accepted before these existed stays accepted.
+			...["regions", "cities", "languages", "sources", "data", "clock"].map((name) => one[name as keyof Aims]).flatMap((each, at) => (each ? [at, each] : [])),
 		]),
 		mentions.map((one) => [one.kind, one.name, one.day]),
 		// Only where there are some, so that what was accepted without them stays accepted.

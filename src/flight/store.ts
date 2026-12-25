@@ -25,9 +25,12 @@ import { daysOn, isFilling, type Spent, spentBy, STEPS, stepsOf, TIERS } from ".
 import { MOST_WORDS } from "./fills.ts";
 import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
 import { decimals, ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
-import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
+import { AIMS, type Aims, CLOCKS, DATA, DEVICES, isPageKey, opens, parts, readHours, readPages, SOURCES, WEEKDAYS, writePages } from "./pages.ts";
+import { readPlaces } from "./regions.ts";
+import { readLanguages } from "./languages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
+import { dated, type Part as PagePart, partsOn } from "./traffic.ts";
 import { NEW_KEY, ready } from "./schema.ts";
 import { allows, offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
@@ -422,7 +425,8 @@ export interface Order {
 	archived: number;
 }
 
-export interface Flight {
+/** Whom it is for is in the columns of Aims, each empty for no limit: lists with commas, places with semicolons, and hours such as "9-17". */
+export interface Flight extends Aims {
 	id: number;
 	order_id: number;
 	/** Its first ad, how often that shows against its others, and those (ads.ts). */
@@ -437,15 +441,6 @@ export interface Flight {
 	starts: string;
 	ends: string;
 	enabled: number;
-	/** Page keys and devices, comma-separated. Empty is no limit. */
-	pages: string;
-	except_pages: string;
-	devices: string;
-	/** The countries it is for, by their two letters, comma-separated. Empty is no limit. */
-	countries: string;
-	/** The weekdays and hours it is for, in its site's time zone, such as "mon,tue" and "9-17". Empty is no limit. */
-	weekdays: string;
-	hours: string;
 	/** The served impressions it was sold, or 0. */
 	goal: number;
 	/** Its own part of the order's price, in the currency's smallest unit, or null where nobody said (prices.ts). */
@@ -595,14 +590,17 @@ export interface Lately {
 	whole: boolean;
 	/** Each of those days with anything on it, in no order. */
 	days: { day: string; served: number; seen: number }[];
+	/** What each listed page, topic or word had of the requests, where that was asked for. */
+	pages?: Map<string, PagePart>;
 }
 
 export const LATELY = 30;
 
 /** What each placement did in the last 30 days, today included. One without an entry has done nothing. */
-export async function lately(db: D1Database, today: string, site = 0): Promise<Map<number, Lately>> {
+export async function lately(db: D1Database, today: string, site = 0, pages?: string[]): Promise<Map<number, Lately>> {
 	await ready(db);
 	const first = addDays(today, 1 - LATELY);
+	const parted = pages && pages.length > 0 ? partsOn(db, { from: first, to: today }, { site, pages }) : undefined;
 	const [days, before] = await db.batch([
 		db
 			.prepare(
@@ -629,6 +627,7 @@ export async function lately(db: D1Database, today: string, site = 0): Promise<M
 			days: [...one.days, { day, served, seen }],
 		});
 	}
+	for (const [id, its] of (await parted) ?? []) Object.assign(did.get(id) ?? {}, { pages: its });
 	return did;
 }
 
@@ -1300,7 +1299,7 @@ function others(values: Values, first: Creative, all: Records): Pick<Flight, "tu
 	return { turns: more.length === 0 ? 1 : turns, more: writeMore(more) };
 }
 
-function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices" | "countries" | "weekdays" | "hours"> {
+function rules(values: Values): Aims {
 	const [pages, except] = ["pages", "except_pages"].map((name) => several(values, name, isPageKey));
 	const both = parts(pages).find((key) => parts(except).includes(key));
 	if (both) throw new Problem(`“${both}” is both chosen and left out.`);
@@ -1310,13 +1309,32 @@ function rules(values: Values): Pick<Flight, "pages" | "except_pages" | "devices
 	if (hours === null) throw new Problem("Write the hours as the first and the one it stops at, from 0 to 24, such as 9-17.");
 	const days = parts(several(values, "weekdays", (one) => Object.hasOwn(WEEKDAYS, one)));
 	const weekdays = Object.keys(WEEKDAYS).filter((one) => days.includes(one));
+	const places = (["regions", "cities"] as const).map((name) => {
+		const its = readPlaces(Array.isArray(values[name]) ? values[name].join("\n") : text(values, name), name);
+		if (its.bad)
+			throw new Problem(
+				`“${its.bad}” can’t be read. Write each ${name === "cities" ? "city with its country behind it, such as Austin, US or Austin, Texas, US" : "region with its country behind it, such as Texas, US"}, one to a line.`,
+			);
+		return its.places;
+	});
+	const { languages, bad: unknown } = readLanguages(Array.isArray(values.languages) ? values.languages.join(",") : text(values, "languages"));
+	if (unknown) throw new Problem(`“${unknown}” isn’t a language this knows. Write its letters or its name in English, such as nl or Dutch.`);
+	const [data, clock] = [text(values, "data"), text(values, "clock")];
+	if (data !== "" && !Object.hasOwn(DATA, data)) throw new Problem("Readers who ask for less data are the only ones it is for, or never.");
+	if (!Object.hasOwn(CLOCKS, clock)) throw new Problem("Its hours are on the site’s clock or on the reader’s.");
 	return {
 		pages,
 		except_pages: except,
 		devices: several(values, "devices", (one) => Object.hasOwn(DEVICES, one)),
 		countries,
+		regions: places[0],
+		cities: places[1],
+		languages,
+		sources: several(values, "sources", (one) => Object.hasOwn(SOURCES, one)),
+		data,
 		weekdays: weekdays.length === 7 ? "" : weekdays.join(","),
 		hours,
+		clock,
 	};
 }
 
@@ -1350,6 +1368,12 @@ const LABELS: Record<string, string> = {
 	due: "payment date",
 	except_pages: "pages left out",
 	countries: "countries",
+	regions: "regions",
+	cities: "cities",
+	languages: "languages",
+	sources: "where readers come from",
+	data: "readers who ask for less data",
+	clock: "whose clock its hours are on",
 	weekdays: "weekdays",
 	hours: "hours",
 	formats: "kinds of ad",
@@ -1549,6 +1573,8 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 	);
 	if (id === null && actor.sites && isShared(table)) row.made_for = actor.sites[0];
 	if (id === null && table === "prospects") row.at = now;
+	if (table === "sites")
+		row.pages = JSON.stringify(dated(JSON.parse(String(row.pages)), (old as unknown as Site | undefined)?.pages ?? [], dayIn(now, String(row.time_zone))));
 	const columns = Object.keys(row);
 
 	const before =
@@ -1949,12 +1975,12 @@ export async function book(
 				const also = rest.length > 0 ? rest.map((at) => `${madeAs(at)} || ':1'`).join(" || ',' || ") : "''";
 				return db
 					.prepare(
-						`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours, price)
-						VALUES (${ORDER}, COALESCE(?, ${madeAs(first)}), ?, COALESCE(?, ${also}), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+						`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, ${AIMS.join(", ")}, price)
+						VALUES (${ORDER}, COALESCE(?, ${madeAs(first)}), ?, COALESCE(?, ${also}), ?, ?, ?, ?, ?, ?, ?, ${AIMS.map(() => "?").join(", ")}, ?)`,
 					)
 					.bind(
 						...[creative?.id ?? null, turns, creative ? more : null, placement.id, tier, sold, part, count, starts, placed],
-						...[aimed.pages, aimed.except_pages, aimed.devices, aimed.countries, aimed.weekdays, aimed.hours, forPlacement[at] ?? null],
+						...[...AIMS.map((name) => aimed[name]), forPlacement[at] ?? null],
 					);
 			}),
 			...(post

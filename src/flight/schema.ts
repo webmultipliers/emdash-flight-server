@@ -917,6 +917,18 @@ export const MIGRATIONS: string[][] = [
 	["ALTER TABLE creatives ADD COLUMN found TEXT NOT NULL DEFAULT ''", "ALTER TABLE creatives ADD COLUMN look_next INTEGER NOT NULL DEFAULT 0"],
 	// Whether an ad whose link is dead is paused on the site. Off, because it can stop what a sponsor paid for.
 	["ALTER TABLE sites ADD COLUMN stops INTEGER NOT NULL DEFAULT 0"],
+	// 0.86.0: a flight can be for some regions and cities, languages, ways to get to the page, and readers who ask for less data, and its hours can be the reader's own.
+	["regions", "cities", "languages", "sources", "data", "clock"].map((name) => `ALTER TABLE flights ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`),
+	// How often a placement was asked for an ad on each of its site's listed pages, about, by day (traffic.ts). A page is first here, because it is read by page.
+	[
+		`CREATE TABLE IF NOT EXISTS page_totals (
+			placement_id INTEGER NOT NULL,
+			page TEXT NOT NULL,
+			day TEXT NOT NULL,
+			times INTEGER NOT NULL,
+			PRIMARY KEY (placement_id, page, day)
+		) WITHOUT ROWID`,
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

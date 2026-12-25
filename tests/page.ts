@@ -91,3 +91,39 @@ export async function shownOn(
 	const root = () => document.querySelector("flight-message")?.shadowRoot as ShadowRoot;
 	return { window, document, slot, root, sent, near, close: () => window.close() };
 }
+
+/** What a page asks about its ads, with some settings of its site. */
+interface Question {
+	placements: { id: string; keys: string[] }[];
+}
+export async function onPage(html: string, site: object, before = "", serve: (sent: Question) => Promise<object | null> = async () => null) {
+	const { window } = new JSDOM(html, { url: "https://shop.example/", runScripts: "outside-only" });
+	const asked: Question[] = [];
+	Object.assign(window, {
+		IntersectionObserver: class {
+			tell: (entries: object[]) => void;
+			constructor(tell: (entries: object[]) => void) {
+				this.tell = tell;
+			}
+			observe(target: Element) {
+				const box = { width: 300, height: 100 };
+				setTimeout(() => this.tell([{ target, isIntersecting: true, intersectionRect: box, boundingClientRect: box }]));
+			}
+			unobserve() {}
+			disconnect() {}
+		},
+		matchMedia: () => ({ matches: false, addEventListener() {} }),
+		fetch: async (url: string, { body }: { body: string }) => {
+			const sent = JSON.parse(body);
+			if (url.endsWith("/v1/decide")) asked.push(sent);
+			return { json: async () => (await serve(sent)) ?? { ok: true, again: 300, placements: sent.placements?.map(() => ({ keep: false })) } };
+		},
+	});
+	Object.defineProperty(window.document, "visibilityState", { value: "visible", configurable: true });
+	if (before) window.eval(before);
+	const placements = [{ id: "top", selector: "", position: "", sizes: [], onlyBanners: false }];
+	const config = { server: "https://ads.example", site: "shop", label: "Sponsored", pages: [], placements, ...site };
+	window.eval(read("flight").replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)));
+	await rest(50);
+	return { asked, close: () => window.close() };
+}

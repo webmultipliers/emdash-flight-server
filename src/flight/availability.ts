@@ -14,7 +14,7 @@
 
 import { type Candidate, compete, explain, isFilling, voiceOf } from "./engine.ts";
 import { lapsed, renewsUntil, shared } from "./orders.ts";
-import { DEVICES, isAddress, keysAt, opens, parts, type Times, type Visit, WEEK } from "./pages.ts";
+import { type Aims, DEVICES, isAddress, keysAt, type Limit, LIMITS_OF, parts, type Rules, rulesOf, type Visit, WEEK } from "./pages.ts";
 import type { Records } from "./store.ts";
 import { addDays } from "./time.ts";
 
@@ -31,19 +31,12 @@ export interface Span {
 }
 
 /** What someone has, or wants: a part of a placement's traffic on some pages. */
-export interface Spot {
+export interface Spot extends Omit<Rules, "size"> {
 	/** 0 is a sponsor who isn't known yet. */
 	sponsor: number;
 	placement: number;
 	tier: string;
 	voice: number;
-	pages: string[];
-	except: string[];
-	devices: string[];
-	/** The countries it is for, when it is for some. */
-	countries?: string[];
-	/** Its weekdays and hours, when it has some. */
-	times?: Times;
 }
 
 export interface Held extends Spot, Span {
@@ -55,7 +48,7 @@ export interface Held extends Spot, Span {
 }
 
 /** A flight and its order, as they are stored. */
-export interface Sold {
+export interface Sold extends Aims {
 	id: number;
 	placement_id: number;
 	sponsor_id: number;
@@ -72,12 +65,6 @@ export interface Sold {
 	ends: string;
 	order_starts: string;
 	order_ends: string;
-	pages: string;
-	except_pages: string;
-	devices: string;
-	countries: string;
-	weekdays: string;
-	hours: string;
 }
 
 /**
@@ -101,11 +88,7 @@ export function holding(sold: Sold[], today: string): Held[] {
 				voice: one.voice,
 				starts,
 				ends: ends || FOREVER,
-				pages: parts(one.pages),
-				except: parts(one.except_pages),
-				devices: parts(one.devices),
-				countries: parts(one.countries),
-				...((one.weekdays || one.hours) && { times: { weekdays: one.weekdays, hours: one.hours } }),
+				...rulesOf(one),
 			};
 			return { held, order, until };
 		})
@@ -152,14 +135,20 @@ export function held(all: Records, today: string): Held[] {
 /** Targeting that no flight names: a page like any other. */
 const ELSEWHERE = "?";
 
+/** The most kinds of request one spot is looked at with. */
+const MOST_VISITS = 2000;
+
 /**
- * The requests a spot is for, one of each kind: every page it names, or the
- * pages the others name and one that nobody does. Two pages of different kinds,
- * such as an address and a topic, are only taken together when the spot names
- * both, because nothing says which pages set which topic.
+ * The requests a spot is for, one for each different set of bookings that can
+ * have it. Every page it names is looked at, or the pages the others name and one
+ * that nobody does. Two pages of different kinds, such as an address and a topic,
+ * are only taken together when the spot names both, because nothing says which
+ * pages set which topic. Then each of the other limits in turn: what makes no
+ * difference to who can have a request is one and the same.
  */
 function visits(spot: Spot, others: Held[]): Visit[] {
-	const named = [...new Set([spot, ...others].flatMap((one) => [...one.pages, ...one.except]))];
+	const all = [spot, ...others].map((one): Rules => ({ ...one, size: "" }));
+	const named = [...new Set(all.flatMap((one) => [...one.pages, ...one.except]))];
 	const pages = named.map((key) => ({ key, name: key }));
 	// A page at an address is at every other address that fits it too.
 	const page = (key: string) => (isAddress(key) ? keysAt(pages, key.replaceAll("*", "x")) : [key]);
@@ -169,35 +158,61 @@ function visits(spot: Spot, others: Held[]): Visit[] {
 		kinds.length > 0
 			? kinds.reduce<string[][]>((so, keys) => so.flatMap((before) => keys.map((key) => [...before, ...page(key)])), [[ELSEWHERE]])
 			: [[ELSEWHERE], ...named.map((key) => [ELSEWHERE, ...page(key)])];
-	const devices = spot.devices.length > 0 ? spot.devices : others.some((one) => one.devices.length > 0) ? Object.keys(DEVICES) : [""];
-	const hours = moments(spot, others);
-	return places.flatMap((keys) =>
-		devices.flatMap((device) => lands(spot, others).flatMap((country) => hours.map((hour) => ({ keys, device, country, sizes: [], hour })))),
-	);
+	/** Everything the spot or a booking names, and something none of them does. */
+	const some = (of: (one: Rules) => string[] | undefined) => ["", ...new Set(all.flatMap((one) => of(one) ?? []))];
+	const timed = (clock: boolean) => all.some((one) => one.times && (one.times.clock === "reader") === clock);
+	const week = Array.from({ length: WEEK }, (_, hour) => hour);
+	const parts: [Limit[], Partial<Visit>[]][] = [
+		[["except", "page", "words"], places.map((keys) => ({ keys }))],
+		[["device"], (all.some((one) => one.devices.length > 0) ? Object.keys(DEVICES) : [""]).map((device) => ({ device }))],
+		[["country", "place"], lands(all)],
+		[["language"], some((one) => one.languages).map((language) => ({ language }))],
+		[["source"], some((one) => one.sources).map((source) => ({ source }))],
+		[["data"], (all.some((one) => one.data) ? [false, true] : [false]).map((less) => ({ less }))],
+		[["hours"], timed(false) ? week.map((hour) => ({ hour })) : [{}]],
+		[["local"], timed(true) ? week.map((local) => ({ local })) : [{}]],
+	];
+	const nothing: Visit = { keys: [], device: "", sizes: [] };
+	let found: { visit: Visit; lets: boolean[] }[] = [{ visit: nothing, lets: all.map(() => true) }];
+	for (const [limits, options] of parts) {
+		const each = options
+			.map((visit) => ({ visit, lets: all.map((rules) => !limits.some((one) => LIMITS_OF[one](rules, { ...nothing, ...visit }))) }))
+			// One the spot isn't for says nothing about it.
+			.filter(({ lets }) => lets[0]);
+		const different = new Map<string, (typeof found)[number]>();
+		for (const so of found)
+			for (const more of each) {
+				const lets = so.lets.map((one, at) => one && more.lets[at]);
+				const key = lets.map(Number).join("");
+				if (!different.has(key)) different.set(key, { visit: { ...so.visit, ...more.visit }, lets });
+			}
+		found = [...different.values()];
+		if (found.length > MOST_VISITS) {
+			// The fullest and the emptiest say what is sold, and what is left.
+			const many = ({ lets }: (typeof found)[number]) => lets.filter(Boolean).length;
+			found.sort((a, b) => many(b) - many(a)).splice(MOST_VISITS / 2, found.length - MOST_VISITS);
+		}
+	}
+	return found.map(({ visit }) => visit);
 }
 
-/** A country for each different set of bookings that are for it, among those a spot is for, and one that none of them names. */
-function lands(spot: Spot, others: Held[]): string[] {
-	const aimed = others.flatMap((one) => (one.countries?.length ? [one.countries] : []));
-	const found = new Map<string, string>();
-	for (const one of spot.countries?.length ? spot.countries : ["", ...aimed.flat()]) {
-		const its = aimed.map((countries) => Number(countries.includes(one))).join("");
-		if (!found.has(its)) found.set(its, one);
-	}
-	return [...found.values()];
-}
-
-/** An hour of the week for each different set of bookings that are for it, among the hours a spot is for. */
-function moments(spot: Spot, others: Held[]): (number | undefined)[] {
-	const timed = [spot, ...others].flatMap((one) => (one.times ? [one.times] : []));
-	if (timed.length === 0) return [undefined];
-	const found = new Map<string, number>();
-	for (let hour = 0; hour < WEEK; hour++) {
-		if (spot.times && !opens(spot.times, hour)) continue;
-		const open = timed.map((one) => Number(opens(one, hour))).join("");
-		if (!found.has(open)) found.set(open, hour);
-	}
-	return [...found.values()];
+/** Every place that somebody is for, alone and as a city in each region of its country, and one that nobody is. */
+function lands(all: Rules[]): Partial<Visit>[] {
+	const read = (place: string) => {
+		const names = place.split(", ");
+		return { country: names.at(-1) as string, region: names.slice(-2, -1) };
+	};
+	const regions = [...new Set(all.flatMap((one) => one.regions ?? []))].map(read);
+	const cities = [...new Set(all.flatMap((one) => one.cities ?? []))].map((place) => {
+		const { country, region } = read(place);
+		return { country, city: place.split(", ")[0], region: place.split(", ").length > 2 ? region : [] };
+	});
+	return [
+		...["", ...new Set(all.flatMap((one) => one.countries ?? []))].map((country) => ({ country })),
+		...regions,
+		...cities,
+		...cities.flatMap((one) => regions.filter(({ country }) => country === one.country && one.region.length === 0).map(({ region }) => ({ ...one, region }))),
+	];
 }
 
 const candidate = (spot: Spot, id: number): Candidate => ({
@@ -209,7 +224,7 @@ const candidate = (spot: Spot, id: number): Candidate => ({
 	share: 1,
 	starts: "",
 	ends: "",
-	rules: { pages: spot.pages, except: spot.except, devices: spot.devices, countries: spot.countries, size: "", times: spot.times },
+	rules: { ...spot, size: "" },
 	spent: null,
 	problems: [],
 });

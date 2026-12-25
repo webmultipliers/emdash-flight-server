@@ -28,6 +28,7 @@ import { ready } from "./schema.ts";
 import { type Actor, type Flight, type Order, type Package, Problem, type Records, save, sayChange, siteOf } from "./store.ts";
 import { isPayable, type Send } from "./stripe.ts";
 import { addDays, brief, dayIn, isDay } from "./time.ts";
+import { AIMS } from "./pages.ts";
 
 export interface Amendment {
 	id: number;
@@ -533,8 +534,7 @@ export function partsWith(order: Order, more: number, paid: boolean, today: stri
 const TRIES = 5;
 const ORDER_COLUMNS = ["ends", "amount", "parts", "due"] as const;
 /** What the part of a flight after a break has from the part before it. */
-export const COPIED =
-	"order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, enabled, pays, pages, except_pages, devices, countries, weekdays, hours";
+export const COPIED = `order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, enabled, pays, ${AIMS.join(", ")}`;
 
 /**
  * Make a change of share or a pause: all of it or none, and only while nothing

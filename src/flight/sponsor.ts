@@ -53,8 +53,8 @@ import { invoicesOf } from "./invoices.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
 import { canRenew, FOLLOWED, lapsed, missing, owing, priceIn, renewsUntil, renewTime, schedule, shared as sharedDays, SOLD } from "./orders.ts";
-import { type Page, parts } from "./pages.ts";
-import { sayShare } from "./past.ts";
+import { AIMS, type Page, parts } from "./pages.ts";
+import { pagesFor, sayShare } from "./past.ts";
 import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
 import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, readPrivate, readSizes, showPicture } from "./pictures.ts";
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
@@ -255,7 +255,7 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 		db.prepare(`SELECT * FROM packages WHERE enabled = 1 AND site_id = ${its} ORDER BY id`).bind(key),
 		db
 			.prepare(
-				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.kind, o.status, o.held_until, o.renew_days, ${FOLLOWED} AS followed, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours
+				`SELECT f.id, f.order_id, f.placement_id, o.sponsor_id, o.kind, o.status, o.held_until, o.renew_days, ${FOLLOWED} AS followed, f.tier, f.voice, f.enabled, f.starts, f.ends, o.starts AS order_starts, o.ends AS order_ends, ${AIMS.map((name) => `f.${name}`).join(", ")}
 				FROM flights f JOIN orders o ON o.id = f.order_id
 				WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) AND f.enabled = 1 AND ${SOLD("f.tier")} AND o.status IN (${HOLDS.map((one) => `'${one}'`).join(", ")})
 					AND (f.ends = '' OR f.ends >= ?2) AND (o.ends = '' OR o.ends >= ?2)`,
@@ -272,7 +272,8 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today);
 	const when = (one: Package, pages: string[]) => sayOpenings(open(one, pages), today, heldUntil(one, pages, spots, bookings, today));
 	const left = (one: Package, pages: string[], starts: string) => leftOf(one, pages, starts, spots, bookings);
-	const did = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
+	const told = sold.filter((one) => one.history);
+	const did = told.length > 0 ? await lately(db, today, site.id, pagesFor(told)) : new Map<number, Lately>();
 	return { site, spots, sold, today, open, when, left, did, codes: coded.results as Code[] };
 }
 

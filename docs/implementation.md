@@ -69,13 +69,32 @@ While a sponsor still types an ad, the form can [show it on your website](sellin
 A flight can be for some pages only. List them on the site's page in the admin, one on a line, then tick them on the flight.
 
 - **By address.** `/blog/*` is the blog and everything in it, `/pricing` is one page, and `/search?type=jobs` needs that part of the query. The page needs nothing added. The browser does the matching, and the address is never sent.
-- **By key and value.** `topic:cooking` is for what an address doesn't say. The page sets it:
+- **By topic.** Most websites already say what an article is about, for search engines: with WordPress an SEO plugin does it, and Ghost and Shopify do it themselves. List a topic as `topic:cooking`, and every page with the tag "Cooking" has it. Nothing is added to the page. Under **What its pages are about**, the site's screen reads the tags of a page you name and offers them for the list. The browser compares them, and sends only the topics of your list that fit. It reads `article:section`, `article:tag`, `keywords`, and the same fields in the page's structured data, but not those of other articles the page only lists.
+- **By key and value.** For anything else, or where a page's tags say the wrong thing, the page sets it. Topics a page sets itself win over its tags, and `topic: []` in JavaScript says that it has none:
 
 ```html
 <meta name="flight-targeting" content="topic:cooking level:beginner">
 ```
 
+- **By a word on the page.** `word:sourdough` is for every page about sourdough, with nothing to add to it. Write a dash for a space, as in `word:rye-bread`. The browser looks for the words on your list, in the page's title and its text. A word counts when the title has it or the text has it twice, and only whole: `word:rye` isn't in "fryer". Accents and capitals make no difference. The server is told which words of your list were found, and never what the page says.
+
 A flight with several addresses is for any of them. A flight with several keys needs each key to fit, with any of the values ticked for it. A slot's own value for a key replaces the page's. Never put anything about a reader in targeting.
+
+### Who a flight can be for
+
+A flight can have more limits, all of them on its own form. None needs anything from your pages, and an ad costs the same with them.
+
+| Limit | How it is known |
+| --- | --- |
+| **Language of the page** | From the `lang` of the page's `<html>`, which most websites set |
+| **How the reader came** | From a search engine, a social network, another website, another page of yours, or nowhere the browser names. The browser works out which, and sends that one word: never the address the reader came from |
+| **Readers who ask for less data** | From the browser's own setting. A flight can be only for them, such as a small text ad, or never for them, such as a film |
+| **Country, region and city** | Cloudflare says where a request comes from. The country is mostly right. **A city is often wrong**: it is the city of the reader's network, which can be hours away, so prefer regions |
+| **Weekdays and hours** | In your website's time zone, or where the reader is, such as breakfast wherever that is |
+
+A flight never shows where one of its limits can't be known, such as a city Cloudflare can't name. The script asks the browser for the first three only while a flight on your website is for some. Everything is used to choose the ad and kept nowhere: [what the server keeps](privacy.md#your-readers).
+
+**Test a request** sets each of them and says which one kept a flight from showing.
 
 ## JavaScript
 
@@ -275,13 +294,14 @@ POST /v1/decide
 | `device` | `phone`, `tablet` or `desktop`. Without it, flights for some devices only are left out |
 | `placements` | 1 to 20 slots |
 | `placements[].id` | The placement's key |
-| `placements[].keys` | What the page is: which of the site's listed addresses it is at, and its targeting. At most 40 |
+| `placements[].keys` | What the page is: which of the site's listed addresses it is at, which of its listed words it has, and its targeting. At most 40 |
 | `placements[].sizes` | The sizes there is room for. Without them, no banner is chosen, and no HTML ad with a size |
 | `placements[].token` | When asking again about a slot that shows an ad: that ad's token |
 | `consent` | Whom the reader lets in, for ads with another company's code: `"any"`, `"no"`, `"none"` when the page has no consent tool, or a list of the companies' numbers on the IAB's vendor list, such as `[755]`. Without it, it is `"no"`. It matters only where [such ads wait](consent.md), and is kept nowhere |
+| `visit` | What else is known of the visit, each of its three parts left out where it isn't: `language`, the page's, such as `"nl"`; `source`, how the reader came: `"search"`, `"social"`, `"link"`, `"site"` or `"direct"`; and `less`, `true` when their browser asks for less data. A flight that is for some shows only where it is told. None is kept |
 | `shown` | The tokens of ads in the page's other slots, so the same creative isn't chosen twice while there is another |
 
-The reader's country isn't sent: the server knows it from where the request comes from. So ask from the reader's browser. A request from your own server gets ads for the country that is in.
+Where the reader is isn't sent: the server knows the country, the region, the city and the time there from where the request comes from. So ask from the reader's browser. A request from your own server gets ads for the place that is in.
 
 The answer lists the placements in the order asked:
 

@@ -6,7 +6,9 @@
 
 import type { Placement } from "./store.ts";
 import { allows, type Site } from "./sites.ts";
+import type { Page } from "./pages.ts";
 import { isMarked } from "./positions.ts";
+import { topicsIn } from "./topics.ts";
 
 /** How long a page may take, in milliseconds, and how much of it is read, in characters. */
 const TIME_LIMIT = 10000;
@@ -59,9 +61,9 @@ export function faults(html: string, site: Site, placements: Placement[], server
 	return problems;
 }
 
-/** Open a page and say what is wrong with it. */
-export async function check(address: string, site: Site, placements: Placement[], server: string, get: typeof fetch = fetch): Promise<Checked> {
-	const said = (problem: string, page = address): Checked => ({ page, problems: [problem] });
+/** Open a page of a website, one of its own domains only, and read what its web server sends. */
+async function open(address: string, site: Site, get: typeof fetch): Promise<{ page: string; html: string } | { page: string; problem: string }> {
+	const said = (problem: string, page = address) => ({ page, problem });
 	if (!/^https?:\/\//i.test(address) || !URL.canParse(address)) return said("Write the page’s full address, such as https://example.com/.");
 	const outside = (url: string) =>
 		`The page is on ${new URL(url).host}, which isn’t one of ${site.name}’s domains, so the server refuses its requests. Add it on the site’s page.`;
@@ -75,8 +77,25 @@ export async function check(address: string, site: Site, placements: Placement[]
 				`The website answered with an error (${response.status}). Its protection against robots may have stopped this check, so open the page yourself.`,
 				page,
 			);
-		return { page, problems: faults((await response.text()).slice(0, MOST), site, placements, server) };
+		return { page, html: (await response.text()).slice(0, MOST) };
 	} catch {
 		return said("The page didn’t open in time. Check its address, or open it yourself.");
 	}
+}
+
+/** Open a page and say what is wrong with it. */
+export async function check(address: string, site: Site, placements: Placement[], server: string, get: typeof fetch = fetch): Promise<Checked> {
+	const opened = await open(address, site, get);
+	return { page: opened.page, problems: "problem" in opened ? [opened.problem] : faults(opened.html, site, placements, server) };
+}
+
+/** The tags a page has for search engines, for a site's list of topics. */
+export interface Tagged {
+	page: string;
+	problem?: string;
+	topics: Page[];
+}
+export async function tagsOf(address: string, site: Site, get: typeof fetch = fetch): Promise<Tagged> {
+	const opened = await open(address, site, get);
+	return "problem" in opened ? { ...opened, topics: [] } : { page: opened.page, topics: topicsIn(opened.html) };
 }

@@ -84,7 +84,7 @@ test("the report lists what was received, and says where nobody stated a value",
 	const { db, make } = await books();
 	await make({ name: "Swap", trade: "Two mentions" });
 	const shown = {
-		...{ ...YEAR, rows: [], more: false, refused: [], hosted: 0, path: [], links: [] },
+		...{ ...YEAR, rows: [], more: false, refused: [], hosted: 0, path: [], links: [], pages: [] },
 		total: { served: 0, seen: 0, clicks: 0, seconds: 0, timed: 0 },
 	};
 	const drawn = JSON.stringify(

@@ -7,6 +7,7 @@ import { tieToChanges } from "./billing.ts";
 import { weighAll } from "./html.ts";
 import { startAgain } from "./jobs.ts";
 import { NEW_KEY, ready } from "./schema.ts";
+import { sinceNow } from "./traffic.ts";
 
 /** The repository that copies get later versions from. */
 export const UPSTREAM = "webmultipliers/emdash-flight-server";
@@ -150,6 +151,8 @@ export async function noteVersion(db: D1Database, now: number, version = VERSION
 	const list = JSON.stringify([{ version, at: now }, ...before].slice(0, REMEMBERED));
 	const steps = [
 		startAgain(db, now),
+		// Pages that were listed before their traffic was counted, or by an older version after going back to it.
+		sinceNow(db, now),
 		// One made before 0.21.0, or by such a version after going back to it, has no tracked link.
 		db.prepare(`UPDATE mentions SET key = ${NEW_KEY} WHERE key = ''`),
 		db.prepare("INSERT INTO meta (key, value) VALUES ('ran', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(list),

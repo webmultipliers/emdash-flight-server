@@ -29,12 +29,15 @@ import { deadProblems } from "./found.ts";
 import { codeOf, isCode, keyOf, prove } from "./key.ts";
 import { type Thanked, thanked } from "./named.ts";
 import { kindFits } from "./orders.ts";
-import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
+import { AIMS, type Aims, DEVICES, type Neighbor, opens, parts, readKeys, rulesOf, SOURCES, type Visit, WEEK } from "./pages.ts";
+import { LANGUAGE } from "./languages.ts";
+import type { Place } from "./regions.ts";
 import { ready } from "./schema.ts";
 import { TOTAL } from "./sums.ts";
+import { sampled } from "./traffic.ts";
 import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { overOn, versionOn } from "./days.ts";
-import { addDays, dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
+import { addDays, dayIn, isTimeZone, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, linked } from "./utm.ts";
 import { HOUSE_ONLY, takesHouseOnly } from "./positions.ts";
@@ -53,6 +56,8 @@ interface Question {
 	/** Each with the keys of the page it is on, or its own when it has some, and the sizes it has room for. */
 	placements: { id: string; token: string; keys: string[]; sizes: string[] }[];
 	device: string;
+	/** The page's language, how the reader came and whether they ask for less data: only what a flight of the site is for. */
+	about: Pick<Visit, "language" | "source" | "less">;
 	shown: string[];
 	/** Whom the reader lets in, as the website's own consent tool says. */
 	said: Said;
@@ -75,7 +80,7 @@ export interface Decision {
 /** What the script asked, or null when it can't be read. Pure. */
 export function read(body: unknown): Question | null {
 	if (typeof body !== "object" || body === null) return null;
-	const { v, site, keys, device, placements, shown = [], hidden, consent } = body as Record<string, unknown>;
+	const { v, site, keys, device, placements, shown = [], hidden, consent, visit } = body as Record<string, unknown>;
 	if (v !== 1 || typeof site !== "string" || !KEY.test(site)) return null;
 	if (!Array.isArray(placements) || placements.length === 0 || placements.length > MOST_PLACEMENTS || !Array.isArray(shown)) return null;
 
@@ -96,13 +101,23 @@ export function read(body: unknown): Question | null {
 		site,
 		placements: asked,
 		device: typeof device === "string" && Object.hasOwn(DEVICES, device) ? device : "",
+		about: readAbout(visit),
 		shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN),
 		said: readSaid(consent),
 		hidden: Array.isArray(hidden) ? hidden.slice(0, MOST_HIDDEN).filter(isCode) : [],
 	};
 }
 
-interface FlightRow extends Ad, Delivery {
+function readAbout(sent: unknown): Question["about"] {
+	const { language, source, less } = (typeof sent === "object" && sent !== null ? sent : {}) as Record<string, unknown>;
+	return {
+		language: typeof language === "string" && LANGUAGE.test(language) ? language : "",
+		source: typeof source === "string" && Object.hasOwn(SOURCES, source) ? source : "",
+		less: less === true,
+	};
+}
+
+interface FlightRow extends Ad, Delivery, Aims {
 	id: number;
 	order: number;
 	sponsor: number;
@@ -126,12 +141,6 @@ interface FlightRow extends Ad, Delivery {
 	share: number;
 	starts: string;
 	ends: string;
-	pages: string;
-	except_pages: string;
-	devices: string;
-	countries: string;
-	weekdays: string;
-	hours: string;
 	/** What a reader has to allow for its ad, and whether the placement's tag and the site's ads wait for that. */
 	needs: string;
 	consent: number;
@@ -170,7 +179,7 @@ const asJson = (table: string, ...parts: string[][]): string =>
  * looked for where a flight has none.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, c.needs, p.id AS placement, p.consent, (SELECT holds FROM sites WHERE id = p.site_id) AS holds, p.key AS placement_key, p.position, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours, f.goal,
+	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, c.needs, p.id AS placement, p.consent, (SELECT holds FROM sites WHERE id = p.site_id) AS holds, p.key AS placement_key, p.position, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, ${AIMS.map((name) => `f.${name}`).join(", ")}, f.goal,
 		CASE WHEN f.goal > 0 THEN ${TOTAL("served", "= f.id")} ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
@@ -230,15 +239,7 @@ function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site, 
 				const row = its.find((ad) => ad.creative === creative);
 				return row ? [contender(row, turns, today, site, reader)] : [];
 			}),
-			rules: {
-				pages: parts(flight.pages),
-				except: parts(flight.except_pages),
-				devices: parts(flight.devices),
-				countries: parts(flight.countries),
-				// Each ad has its own.
-				size: "",
-				times: flight,
-			},
+			rules: rulesOf(flight),
 			spent: spentBy(flight, flight.ends, today, flight.weekdays),
 			problems: [
 				...(kindFits(flight.tier, flight.kind) ? [] : ["Its order is the wrong kind for its tier."]),
@@ -258,7 +259,7 @@ export async function booked(db: D1Database, site: Site, placement: string, toda
 const MOST_VALUES = 100;
 
 /** Add rows to a table's totals, in as many statements as D1 needs and all of them or none. */
-function insertAll(db: D1Database, into: string, rows: (string | number)[][], change: string): Promise<unknown> {
+function insertAll(db: D1Database, into: string, rows: (string | number)[][], change: string): Promise<D1Result[]> {
 	const many = Math.floor(MOST_VALUES / rows[0].length);
 	const some = Array.from({ length: Math.ceil(rows.length / many) }, (_, at) => rows.slice(at * many, (at + 1) * many));
 	return db.batch(
@@ -272,6 +273,9 @@ function insertAll(db: D1Database, into: string, rows: (string | number)[][], ch
 
 /** Work that may finish after the answer is sent. */
 export type Later = (work: Promise<unknown>) => void;
+
+/** Where in its country a request comes from. */
+export type Near = Pick<Place, "region" | "city"> & { zone?: string };
 
 /** Decide every placement asked about, or null when the question or the asker isn't good. */
 export async function decide(
@@ -287,6 +291,8 @@ export async function decide(
 	country = "",
 	/** Whether the browser sends Global Privacy Control. It is kept nowhere either. */
 	gpc = false,
+	/** The region and city it comes from, and the clock there, as Cloudflare says. They are used here and kept nowhere. */
+	near: Near = {},
 ): Promise<Decision | null> {
 	const asked = read(body);
 	if (!asked) return null;
@@ -338,11 +344,15 @@ export async function decide(
 	if (site.why) for (const sponsor of new Set(rows.map((flight) => flight.sponsor))) codes.set(sponsor, await codeOf(db, sponsor));
 	const hidden = asked.hidden.length === 0 ? [] : [...codes].filter(([, code]) => code !== null && asked.hidden.includes(code)).map(([sponsor]) => sponsor);
 	const unseen = new Map<number, number>();
-	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, country, sizes: one.sizes, hour, beside, hidden });
+	const local = near.zone && isTimeZone(near.zone) ? weekHourIn(now, near.zone) : undefined;
+	const about = { ...asked.about, device: asked.device, country, region: near.region, city: near.city, hour, local, beside, hidden };
+	const visit = (one: Question["placements"][number]): Visit => ({ ...about, keys: one.keys, sizes: one.sizes });
 	let again = ASK_AGAIN;
 	// A message whose last day is today, or whose hours end, is asked about again as they do.
 	const until = (flight: Candidate, row?: FlightRow) => {
-		if (flight.rules.times && !opens(flight.rules.times, (hour + 1) % WEEK)) again = Math.min(again, leftThisHour(now, site.time_zone) + 1);
+		const { times } = flight.rules;
+		const [clock, zone] = times?.clock === "reader" ? [local ?? 0, near.zone ?? ""] : [hour, site.time_zone];
+		if (times && !opens(times, (clock + 1) % WEEK)) again = Math.min(again, leftThisHour(now, zone) + 1);
 		// What an ad says from tomorrow on is another answer.
 		if (flight.ends === today || (row && versionOn(row, today) !== versionOn(row, addDays(today, 1))))
 			again = Math.min(again, leftToday(now, site.time_zone) + 1);
@@ -451,14 +461,31 @@ export async function decide(
 			1,
 			found.reduce((so, one) => so + (one.meta.rows_read ?? 0), 0),
 		);
+		const listed = new Set(site.pages.map((page) => page.key));
+		const pages = (id: number) =>
+			answers.flatMap((one, index) => (spots.get(asked.placements[index].id)?.id === id && !one.keep ? [asked.placements[index].keys] : []));
+		const some = requests.some(([, id]) => pages(id as number).some((keys) => keys.some((key) => listed.has(key))));
 		later(
 			insertAll(
 				db,
 				"requests (day, placement_id, requests, filled, thanks, trips, looked)",
 				requests,
 				// Nothing but this stops a flood from being written, because Cloudflare's spending limit doesn't cover its databases.
-				`requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks, trips = trips + excluded.trips, looked = looked + excluded.looked WHERE requests < ${site.ceiling * TALLIED}`,
-			),
+				`requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks, trips = trips + excluded.trips, looked = looked + excluded.looked WHERE requests < ${site.ceiling * TALLIED}${some ? " RETURNING placement_id, requests" : ""}`,
+			).then(async (done) => {
+				// What came past that end isn't among these, so its pages aren't counted either.
+				const tallied = done.flatMap((one) => one.results as { placement_id: number; requests: number }[]);
+				const rows = some
+					? sampled(
+							tallied.map((one) => ({ placement: one.placement_id, so: one.requests, pages: pages(one.placement_id) })),
+							listed,
+							random,
+						)
+					: [];
+				if (rows.length === 0) return done;
+				const added = rows.map(([placement, page, times]) => [placement, page, today, times]);
+				return [...done, ...(await insertAll(db, "page_totals (placement_id, page, day, times)", added, "times = times + excluded.times"))];
+			}),
 		);
 	}
 	if (unseen.size > 0 && !bot) {

@@ -17,6 +17,7 @@ import { alerting } from "./alerts.ts";
 import { formatOf } from "./formats.ts";
 import { ready } from "./schema.ts";
 import { addDays } from "./time.ts";
+import { PAGE_ROWS } from "./traffic.ts";
 
 const METERS = ["requests", "written", "read"] as const;
 type Meter = (typeof METERS)[number];
@@ -135,7 +136,7 @@ type SoFar = Record<string, Used>;
 async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 	// A day in any time zone is over within two days, and an ad counts for one more.
 	const since = addDays(utcDay(now), -3);
-	const [asked, counted, others, acts, refused, hidden] = await db.batch([
+	const [asked, counted, others, acts, refused, hidden, pages] = await db.batch([
 		db.prepare("SELECT day, SUM(trips) AS trips, SUM(looked) AS looked, SUM(requests) AS requests FROM requests WHERE day >= ? GROUP BY day").bind(since),
 		db
 			.prepare(
@@ -146,6 +147,7 @@ async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 		db.prepare("SELECT COALESCE(SUM(times), 0) AS many FROM acts"),
 		db.prepare("SELECT day, SUM(refused) AS many FROM refused WHERE day >= ? GROUP BY day").bind(since),
 		db.prepare("SELECT day, SUM(times) AS many FROM hidden_totals WHERE day >= ? GROUP BY day").bind(since),
+		db.prepare(PAGE_ROWS).bind(since),
 	]);
 	const so: SoFar = {};
 	const add = (day: string, used: Partial<Used>) => (so[day] = plus(so[day] ?? none(), { ...none(), ...used }));
@@ -164,6 +166,7 @@ async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 	for (const one of rows<{ many: number }>(acts)) add("acts", { requests: one.many, written: one.many * 2, read: one.many * MESSAGE.read });
 	for (const one of rows<Many>(refused)) add(one.day, { requests: one.many, written: one.many, read: one.many });
 	for (const one of rows<Many>(hidden)) add(one.day, { written: one.many, read: one.many });
+	for (const one of rows<Many>(pages)) add(one.day, { written: one.many, read: one.many });
 	return so;
 }
 

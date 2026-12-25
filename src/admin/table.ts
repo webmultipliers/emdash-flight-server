@@ -79,7 +79,7 @@ export function placeOf(list: Listing, change: { page?: number; search?: string;
 /** Named as Kumo names its badges. */
 type Tone = "success" | "error" | "warning" | "info" | "secondary";
 const TONES: Record<Exclude<Tone, "secondary">, string[]> = {
-	success: ["Can sign in", "Live", "On", "Open", "Running", "Authorized", "Paid", "Booked", "Sent", "As sold", "More than sold", "Done"],
+	success: ["Can sign in", "Found", "Live", "On", "Open", "Running", "Authorized", "Paid", "Booked", "Sent", "As sold", "More than sold", "Done"],
 	error: ["Not running", "Overdue", "Not sent", "Came back", "Hold ended"],
 	warning: [
 		"Asked",
@@ -93,6 +93,7 @@ const TONES: Record<Exclude<Tone, "secondary">, string[]> = {
 		"Order paused",
 		"Less than sold",
 		"Missing",
+		"Not found",
 		"Needs a link",
 	],
 	info: ["Held", "Invited", "Offered", "Draft", "Order draft", "In line", "Planned", "Scheduled", "Done for today", "Waits for its hours"],

@@ -118,6 +118,18 @@ test("an office's readers have a limit each, and a larger one together", async (
 	assert.deepEqual([await asks("One"), await asks("One"), await asks("Two"), await asks("Three")], [true, false, true, false]);
 });
 
+test("a question for many ads counts as that many, so nobody gets more by asking for a page full at once", async () => {
+	const { post, most } = await server();
+	most.reader = 5;
+	const ask = async (many: number) =>
+		(
+			(await (await post("/v1/decide", { v: 1, site: "shop", placements: Array.from({ length: many }, (_, at) => ({ id: `spot-${at}` })) })).json()) as {
+				ok: boolean;
+			}
+		).ok;
+	assert.deepEqual([await ask(3), await ask(2), await ask(1)], [true, true, false]);
+});
+
 test("a script made lately is sent again without the database, for as long as browsers may keep it", async () => {
 	const { ask, sqlite } = await server();
 	const first = await ((await ask("/shop/flight.js")) as Response).text();

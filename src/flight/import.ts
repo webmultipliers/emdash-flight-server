@@ -323,29 +323,29 @@ export async function fetchPictures(db: D1Database, shelf: Shelf, id: number, ac
 
 const ITS = (table: Made): string => `id IN (SELECT value FROM json_each(?1, '$.${table}'))`;
 
+const MOST_SAID = 5;
+
 /** What of an import is used by something it didn't make, or was counted, in words. */
 async function holding(db: D1Database, ids: string): Promise<string[]> {
 	const not = (table: Made, column = "id") => `${column} NOT IN (SELECT value FROM json_each(?1, '$.${table}'))`;
 	const its = (table: Made, column: string) => `${column} IN (SELECT value FROM json_each(?1, '$.${table}'))`;
-	const { results } = await db
-		.prepare(
-			`SELECT DISTINCT * FROM (
-			SELECT 'flight #' || flight_id || ' was counted' AS said FROM totals WHERE ${its("flights", "flight_id")}
-			UNION ALL SELECT 'order #' || order_id || ' has a payment' FROM payments WHERE ${its("orders", "order_id")}
-			UNION ALL SELECT 'sponsor #' || sponsor_id || ' was given credit' FROM credits WHERE ${its("sponsors", "sponsor_id")} OR ${its("orders", "order_id")}
-			UNION ALL SELECT 'order #' || order_id || ' has an invoice' FROM invoices WHERE ${its("orders", "order_id")}
-			UNION ALL SELECT 'placement #' || record_id || ' has someone who gets a share' FROM shares WHERE record = 'placement' AND ${its("placements", "record_id")}
-			UNION ALL SELECT 'order #' || order_id || ' was accepted by its sponsor' FROM agreements WHERE ${its("orders", "order_id")}
-			UNION ALL SELECT 'order #' || order_id || ' has a mention' FROM mentions WHERE ${its("orders", "order_id")}
-			UNION ALL SELECT 'flight #' || id || ' uses its order, placement or creative' FROM flights WHERE ${not("flights")} AND (${its("orders", "order_id")} OR ${its("placements", "placement_id")} OR ${its("creatives", "creative_id")})
-			UNION ALL SELECT 'order #' || id || ' is its sponsor’s' FROM orders WHERE ${not("orders")} AND ${its("sponsors", "sponsor_id")}
-			UNION ALL SELECT 'creative #' || id || ' is its sponsor’s' FROM creatives WHERE ${not("creatives")} AND ${its("sponsors", "sponsor_id")}
-			UNION ALL SELECT 'placement #' || id || ' is on its site' FROM placements WHERE ${not("placements")} AND ${its("sites", "site_id")}
-			) LIMIT 5`,
-		)
-		.bind(ids)
-		.all<{ said: string }>();
-	return results.map((one) => one.said);
+	// One by one, because D1 joins five queries at most.
+	const found = await db.batch<{ said: string }>(
+		[
+			`'flight #' || flight_id || ' was counted' FROM totals WHERE ${its("flights", "flight_id")}`,
+			`'order #' || order_id || ' has a payment' FROM payments WHERE ${its("orders", "order_id")}`,
+			`'sponsor #' || sponsor_id || ' was given credit' FROM credits WHERE ${its("sponsors", "sponsor_id")} OR ${its("orders", "order_id")}`,
+			`'order #' || order_id || ' has an invoice' FROM invoices WHERE ${its("orders", "order_id")}`,
+			`'placement #' || record_id || ' has someone who gets a share' FROM shares WHERE record = 'placement' AND ${its("placements", "record_id")}`,
+			`'order #' || order_id || ' was accepted by its sponsor' FROM agreements WHERE ${its("orders", "order_id")}`,
+			`'order #' || order_id || ' has a mention' FROM mentions WHERE ${its("orders", "order_id")}`,
+			`'flight #' || id || ' uses its order, placement or creative' FROM flights WHERE ${not("flights")} AND (${its("orders", "order_id")} OR ${its("placements", "placement_id")} OR ${its("creatives", "creative_id")})`,
+			`'order #' || id || ' is its sponsor’s' FROM orders WHERE ${not("orders")} AND ${its("sponsors", "sponsor_id")}`,
+			`'creative #' || id || ' is its sponsor’s' FROM creatives WHERE ${not("creatives")} AND ${its("sponsors", "sponsor_id")}`,
+			`'placement #' || id || ' is on its site' FROM placements WHERE ${not("placements")} AND ${its("sites", "site_id")}`,
+		].map((one) => db.prepare(`SELECT DISTINCT ${one.replace(" FROM ", " AS said FROM ")} LIMIT ${MOST_SAID}`).bind(ids)),
+	);
+	return found.flatMap(({ results }) => results.map((one) => one.said)).slice(0, MOST_SAID);
 }
 
 /** Take an import back: every record it made, changed since or not, or none of them when something else needs one. */

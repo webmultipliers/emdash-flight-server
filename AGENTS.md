@@ -196,7 +196,8 @@ By subject. Read the ones for what you change.
 - A save refuses only what can't be stored or would break another record. Anything else is saved and named as a problem.
 - A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
 - Archiving hides a record from lists and forms, and nothing else: reports, results pages and links go on. Only what is over is archived, and nothing under an archived record is saved until it is brought back.
-- A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.
+- D1 refuses what SQLite takes: more than 100 values in a statement, more than 5 queries joined by `UNION`, and a `LIKE` pattern over 50 bytes. Rows without a limit go in with `insertAll()` (`decide.ts`) or as one JSON value, and a search uses `instr()`. The tests' own database refuses the first two, and `tests/workerd.test.ts` runs what comes near a limit on Cloudflare's own.
+- A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's. What it takes is up to `MOST_FILE`, and the Backup screen says how big the last one was (`sizeOf()`), without making one.
 - An import puts nothing live and emails nobody: what ran comes as a draft, and a flight that loses a limit comes turned off with the reason. What doesn't come is always said. Its records are checked by `clean()` (`store.ts`), so a new rule or field in `CLEAN` holds there too, and another program is read by a new file in `imports/` that returns a `Source`. What a spreadsheet says in a way that can be read two ways is asked, never guessed, and its cells are kept as they are until then.
 
 ### Choosing an ad
@@ -238,6 +239,8 @@ By subject. Read the ones for what you change.
 - Whether a booking got what it was sold is said by `audited()` (`audit.ts`) everywhere. It asks `explain()` how each day was split, and knows how a flight and an order were then from the words of the change log (`undone()`). So a field's name in `LABELS` (`store.ts`) that changes, and anything else that changes an order's status, is added there: old lines keep their words. It looks back, and never forecasts.
 - What has been is never said as what will be: `sayShare()` (`past.ts`) always names its days, and says nothing where a share can't be known. No forecast is made anywhere.
 - What became of every request in a placement is said by `splitOf()` (`report.ts`): sold, each step, nothing. Asked is counted with the question and served a moment later, so what doesn't add up is said, never spread over the parts. An unsold place gets no price anywhere.
+- A placement's questions are tallied up to `TALLIED` times its site's daily limit, because no spending limit of Cloudflare's covers its database. Past it nothing is written, `full` (`report.ts`) says so in Reports, and it is no silence to `takePulse()`. Anything else that a stranger's request writes needs an end too.
+- What an ad did is `eachDid()` or `adsDid()` (`report.ts`), never the numbers of the flights it is in: those hold their other ads too.
 - What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
 - Clicks on tracked links are an estimate, and are never added to what is counted on a website. What looks automatic is shown beside them, never hidden (`judge()` in `clicks.ts`), and what the operator types, such as opens, is named as theirs. There is no picture that tracks opens.
 - A tracked link works for as long as its mention exists, whatever became of the order, because the email is in people's mailboxes. So `/go/` redirects also when the sender is over the limit, and only leaves out the count.
@@ -365,6 +368,7 @@ By subject. Read the ones for what you change.
 - A page to pay a change names it (`change_id` of `checkouts`), and costs that change alone. `settle()` counts the money first and then makes the change, so a server that stops in between finds it again (`finishPaid()`).
 - There is no webhook. A payment is found when its sponsor comes back, or by the trigger in Stripe's events, so both can find the same one, in any order and more than once: `payments.external` is unique, and everything `pay.ts` writes has to be safe to do twice.
 - An attempt to pay is in `checkouts` before Stripe is asked, and only a payment that names one is ours: the account can have a shop of its own. A payment of Stripe's can't be removed or typed by hand (`source`).
+- An amount is stored in its currency's smallest unit, by `DECIMALS` (`orders.ts`), never by what `Intl` says: that changes with the runtime, and would move every amount stored.
 - An amount goes to Stripe through `scale()`: it counts some currencies in other units than people do.
 
 ### Claude and other tools

@@ -19,10 +19,23 @@ interface Shown {
 
 export const ACTOR = { name: "test@example.com", via: "screen" } as const;
 
+/** Refuse what D1 refuses and SQLite takes: more than 100 values, or more than five queries joined by UNION. The rest of its limits are in workerd.test.ts. */
+function limits(text: string, values: unknown[]): void {
+	if (values.length > 100) throw new Error(`D1_ERROR: too many SQL variables, ${values.length}`);
+	if (!/\b(UNION|EXCEPT|INTERSECT)\b/.test(text)) return;
+	const joined = [0];
+	for (const [word] of text.replace(/'[^']*'/g, "''").matchAll(/[()]|\b(?:UNION|EXCEPT|INTERSECT)\b/g)) {
+		if (word === "(") joined.push(0);
+		else if (word === ")") joined.pop();
+		else if (++joined[joined.length - 1] > 4) throw new Error("D1_ERROR: too many terms in compound SELECT");
+	}
+}
+
 /** The part of D1 that Flight uses, over a SQLite database in memory. */
 export function d1(sqlite: DatabaseSync): D1Database {
 	const prepare = (text: string, values: SQLInputValue[] = []) => {
 		const run = () => {
+			limits(text, values);
 			const before = sqlite.prepare("SELECT total_changes() AS n").get() as { n: number };
 			const results = sqlite.prepare(text).all(...values);
 			const after = sqlite.prepare("SELECT total_changes() AS n, last_insert_rowid() AS id").get() as { n: number; id: number };
@@ -57,7 +70,11 @@ export const add = (db: D1Database, table: Table, values: Values, id: number | n
 /** A site, a placement, a sponsor, its creative and its order, and one flight. */
 export async function setUp() {
 	const sqlite = new DatabaseSync(":memory:");
-	const db = d1(sqlite);
+	return { sqlite, ...(await fill(d1(sqlite))) };
+}
+
+/** The same in any database. */
+export async function fill(db: D1Database) {
 	const site = await add(db, "sites", { name: "Shop", key: "shop", domains: "shop.example, https://www.shop.example/", time_zone: "America/New_York" });
 	const placement = await add(db, "placements", { site_id: String(site), name: "Top", key: "top", selector: "" });
 	const sponsor = await add(db, "sponsors", { name: "Northwind", website: "https://northwind.example/" });
@@ -96,7 +113,6 @@ export async function setUp() {
 		return standing(all.flights.find((one) => one.id === flight)!, all, NOW);
 	};
 	return {
-		sqlite,
 		db,
 		ids: { site, placement, sponsor, creative, order, flight },
 		site,
@@ -148,7 +164,7 @@ export function r2() {
 		list: async ({ prefix, cursor = "" }: { prefix: string; cursor?: string }) => {
 			const left = [...files].filter(([key]) => key.startsWith(prefix) && key > cursor).sort(([one], [other]) => (one < other ? -1 : 1));
 			return {
-				objects: left.slice(0, 2).map(([key, { at }]) => ({ key, uploaded: new Date(at * 1000) })),
+				objects: left.slice(0, 2).map(([key, { at, data }]) => ({ key, size: data.byteLength, uploaded: new Date(at * 1000) })),
 				truncated: left.length > 2,
 				cursor: left[1]?.[0],
 			};

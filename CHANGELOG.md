@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.75.0
+
+- **A flood of requests can write only so much.** Cloudflare's spending limit covers requests, not databases, and each question for an ad wrote a row without end. Now a placement's questions are counted up to five times the site's daily limit, so 100,000 a day unless you changed it. After that ads still show, and Reports says which numbers are too low. A page that asks for 20 ads at once also counts as 20 against the limit for each sender. If you have the $5 plan, read [the new advice on the spending limit](docs/costs.md#set-a-spending-limit).
+- **An order or a site can be deleted, and an import undone.** Cloudflare's database refused all three, because it joins fewer queries at once than the one the tests used. The tests now also run on Cloudflare's own database.
+- **A list can be searched for a long link.** More than 50 characters gave an error.
+- **Every ad on a large page is counted.** When dozens of flights were left out on one page because a reader hid their sponsor, nothing was written down for that page.
+- **A list of ads says what each ad did itself.** For a flight with several ads, the first one had the numbers of all of them, and the others had none.
+- **An update of Cloudflare's can't move the amounts you stored.** How many decimals each currency has came from its runtime, which can change. Now it is written down in the server. No amount changes with this version.
+- **The Backup screen says how big your backup is**, and warns you when it is too big to make a server from, before you need it.
+
 ## 0.74.0
 
 - **An ad on a page nobody sees isn't counted as served.** A browser can load a page ahead, or open it in a background tab. The script now asks for no ad there until someone looks at the page. Expect somewhat fewer served views from now on, most of all where a page sets `load` to `now`. What was seen and clicked doesn't change.

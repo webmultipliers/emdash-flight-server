@@ -30,7 +30,7 @@ import { type Thanked, thanked } from "./named.ts";
 import { kindFits } from "./orders.ts";
 import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
 import { ready } from "./schema.ts";
-import { allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
+import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, tagged } from "./utm.ts";
@@ -224,6 +224,22 @@ export async function booked(db: D1Database, site: Site, placement: string, toda
 	return candidates(flights.results as FlightRow[], today, sellsOf(sponsors.results), site, reader);
 }
 
+/** The most values D1 takes in one statement. */
+const MOST_VALUES = 100;
+
+/** Add rows to a table's totals, in as many statements as D1 needs and all of them or none. */
+function insertAll(db: D1Database, into: string, rows: (string | number)[][], change: string): Promise<unknown> {
+	const many = Math.floor(MOST_VALUES / rows[0].length);
+	const some = Array.from({ length: Math.ceil(rows.length / many) }, (_, at) => rows.slice(at * many, (at + 1) * many));
+	return db.batch(
+		some.map((part) =>
+			db
+				.prepare(`INSERT INTO ${into} VALUES ${part.map((row) => `(${row.map(() => "?").join(", ")})`).join(", ")} ON CONFLICT DO UPDATE SET ${change}`)
+				.bind(...part.flat()),
+		),
+	);
+}
+
 /** Work that may finish after the answer is sent. */
 export type Later = (work: Promise<unknown>) => void;
 
@@ -396,24 +412,23 @@ export async function decide(
 	});
 	if (requests.length > 0 && !bot) {
 		later(
-			db
-				.prepare(
-					`INSERT INTO requests (day, placement_id, requests, filled, thanks) VALUES ${requests.map(() => "(?, ?, ?, ?, ?)").join(", ")}
-					ON CONFLICT DO UPDATE SET requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks`,
-				)
-				.bind(...requests.flat())
-				.run(),
+			insertAll(
+				db,
+				"requests (day, placement_id, requests, filled, thanks)",
+				requests,
+				// Nothing but this stops a flood from being written, because Cloudflare's spending limit doesn't cover its databases.
+				`requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks WHERE requests < ${site.ceiling * TALLIED}`,
+			),
 		);
 	}
 	if (unseen.size > 0 && !bot) {
 		later(
-			db
-				.prepare(
-					`INSERT INTO hidden_totals (day, site_id, flight_id, times) VALUES ${[...unseen].map(() => "(?, ?, ?, ?)").join(", ")}
-					ON CONFLICT DO UPDATE SET times = times + excluded.times WHERE times < ${MOST_COUNTED}`,
-				)
-				.bind(...[...unseen].flatMap(([flight, times]) => [today, site.id, flight, times]))
-				.run(),
+			insertAll(
+				db,
+				"hidden_totals (day, site_id, flight_id, times)",
+				[...unseen].map(([flight, times]) => [today, site.id, flight, times]),
+				`times = times + excluded.times WHERE times < ${MOST_COUNTED}`,
+			),
 		);
 	}
 	return { ok: true, count: true, again, placements: answers };

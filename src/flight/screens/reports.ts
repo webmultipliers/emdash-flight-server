@@ -136,6 +136,20 @@ function unsold(path: Path[]): Block[] {
 			"Nothing was asked for on these days.",
 			"asked",
 		),
+		...(split.some(({ one }) => one.full)
+			? [
+					{
+						type: "banner",
+						title: "Asked for more often than is counted in a day",
+						description: `${split
+							.filter(({ one }) => one.full)
+							.map(({ name }) => name)
+							.join(
+								", ",
+							)}. The rest wasn’t counted, so the numbers under Asked for and Nothing shown are too low. If those were readers, raise the daily limit on the site’s form.`,
+					} as Block,
+				]
+			: []),
 		{
 			type: "context",
 			text: "A request is counted when the page asks, and an ad when it is drawn a moment later. A reader who leaves in between is in the first number only, so the parts can miss the whole by a little: Columns has that difference.",

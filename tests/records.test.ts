@@ -516,7 +516,7 @@ test("a report follows a placement from request to click", async () => {
 	const { path } = await report(db, readAsked({}, "2027-01-10"));
 	assert.deepEqual(
 		path.map((one) => ({ ...one })),
-		[{ site: "Shop", placement: "Top", requests: 2, filled: 1, served: 0, seen: 0, clicks: 0, thanks: 0, did: {} }],
+		[{ site: "Shop", placement: "Top", requests: 2, filled: 1, served: 0, seen: 0, clicks: 0, thanks: 0, full: false, did: {} }],
 	);
 });
 

@@ -182,7 +182,40 @@ async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket
 /** The whole server's records, totals and pictures, as one file. */
 export async function backup(db: D1Database, library: D1Database, bucket: R2Bucket, version: string, now: number): Promise<ReadableStream<Uint8Array>> {
 	await ready(db);
-	return zip(everything(db, library, bucket, version, now));
+	return zip(everything(db, library, bucket, version, now), async (size) => {
+		await db
+			.prepare("INSERT INTO meta (key, value) VALUES ('backup', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
+			.bind(JSON.stringify({ size, at: now }))
+			.run()
+			.catch((error) => console.error("[flight] The size of a backup wasn't kept:", error));
+	});
+}
+
+/** How big a backup is, in bytes. */
+export interface Size {
+	/** What its pictures and files come to now. Nothing in a backup is compressed, so the records come on top. */
+	files: number;
+	/** The last one that was downloaded whole, and when. */
+	last: { size: number; at: number } | null;
+}
+
+/** How big a backup is, without making one: that reads every record there is. */
+export async function sizeOf(db: D1Database, library: D1Database, bucket: R2Bucket): Promise<Size> {
+	await ready(db);
+	const [pictures, last] = await Promise.all([
+		library.prepare("SELECT COALESCE(SUM(size), 0) AS size FROM media WHERE status = 'ready' AND mime_type LIKE 'image/%'").first<{ size: number }>(),
+		db.prepare("SELECT value FROM meta WHERE key = 'backup'").first<{ value: string }>(),
+	]);
+	let files = pictures?.size ?? 0;
+	for (const prefix of ["ads/", "requests/", "sponsors/"]) {
+		let cursor: string | undefined;
+		do {
+			const found = await bucket.list({ prefix, cursor });
+			files += found.objects.reduce((sum, one) => sum + one.size, 0);
+			cursor = found.truncated ? found.cursor : undefined;
+		} while (cursor);
+	}
+	return { files, last: last && (JSON.parse(last.value) as Size["last"]) };
 }
 
 function read<T>(files: Map<string, Uint8Array>, name: string): T {

@@ -114,15 +114,23 @@ export const COUNTS = (table = "payments"): string =>
 /** In SQL: what came in for an order, whatever went back later. */
 export const RECEIVED = (id: string): string => `(SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = ${id} AND amount > 0 AND ${COUNTS()})`;
 
-/** How many decimals a currency has, or null when it isn't one. */
-export function decimals(currency: string): number | null {
-	if (!/^[A-Z]{3}$/.test(currency)) return null;
-	try {
-		return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
-	} catch {
-		return null;
-	}
-}
+/**
+ * The currencies that don't have two decimals, by how many they have. Amounts
+ * are stored in a currency's smallest unit, so one that changes here would make
+ * every stored amount in it 100 times what it is. It says what Cloudflare's
+ * runtime said when this became a table (0.75.0), which isn't the standard in
+ * each case, such as the Serbian dinar (RSD). A newer runtime changes nothing.
+ */
+const PLACES: Record<number, string> = {
+	0: "ADP AFN ALL BIF BYR CLP COP DJF ESP GNF HUF IDR IQD IRR ISK ITL JPY KMF KPW KRW LAK LBP LUF MGA MGF MMK MRO PKR PYG RSD RWF SLL SOS STD SYP TMM TRL UGX UYI VND VUV XAF XOF XPF YER ZMK ZWD",
+	3: "BHD JOD KWD LYD OMR TND",
+	4: "CLF UYW",
+};
+/** By currency, for decimals() and the test that compares it with the runtime. */
+export const DECIMALS = new Map(Object.entries(PLACES).flatMap(([places, currencies]) => currencies.split(" ").map((one) => [one, Number(places)] as const)));
+
+/** How many decimals a currency has, or null when it can't be one. */
+export const decimals = (currency: string): number | null => (/^[A-Z]{3}$/.test(currency) ? (DECIMALS.get(currency) ?? 2) : null);
 
 /** An amount as typed, such as "1,250.50", in the currency's smallest unit. Null when it can't be read. */
 export function toUnits(typed: string, currency: string): number | null {
@@ -141,7 +149,10 @@ export function fromUnits(units: number, currency: string): string {
 
 /** An amount as people read it, such as $750.00. */
 export function priceIn(units: number, currency: string): string {
-	return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(units / 10 ** (decimals(currency) ?? 2));
+	const places = decimals(currency) ?? 2;
+	return new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: places, maximumFractionDigits: places }).format(
+		units / 10 ** places,
+	);
 }
 
 /** A part of an order's price, and what is still missing of it, in the currency's smallest unit. */

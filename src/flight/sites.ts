@@ -68,6 +68,8 @@ export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "
 
 /** The least, the usual and the most a site's daily limit can be. The usual is far above most sites' days, so it only stops a flood. */
 export const CEILING = { least: 1000, usual: 20000, most: 10_000_000 };
+/** How many times that a placement's questions for an ad are tallied in a day: it can hold several ads that each reach it. */
+export const TALLIED = 5;
 
 /** The longest each part of an invoice can be, in characters. */
 export const PAPER = { business: 500, pay_to: 500, tax_label: 40, invoice_prefix: 20, billing: 500, note: 500 };

@@ -50,7 +50,7 @@ function safe({ html, path }: Told, name: Surface): string {
 	let bare = html;
 	for (let was = ""; was !== bare; ) {
 		was = bare;
-		bare = bare.replace(/<script\b[\s\S]*?<\/script\s*>/gi, "");
+		bare = bare.replace(/<script\b[\s\S]*?<\/script\b[^>]*>/gi, "");
 	}
 	return (
 		bare

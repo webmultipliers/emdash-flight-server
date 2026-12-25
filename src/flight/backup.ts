@@ -26,6 +26,8 @@ export const KEPT: Record<string, string[]> = {
 	ad_totals: ["day", "placement_id", "flight_id", "creative_id"],
 	acts: ["creative_id", "flight_id", "act"],
 	redeemed: ["creative_id", "side"],
+	sales: ["order_id", "what", "day"],
+	reached: ["flight_id", "creative_id", "goal", "day"],
 	refused: ["day", "site_id", "flight_id", "reason"],
 	hidden_totals: ["day", "site_id", "flight_id"],
 	reader_reports: ["day", "flight_id", "creative_id", "placement_id", "reason"],
@@ -88,6 +90,8 @@ export const LEFT_OUT = [
 	"watched",
 	"jobs",
 	"picks",
+	// The secret of a sponsor's system. After a backup is restored, they get a new one.
+	"tellers",
 	"pulse",
 	"usage",
 	"staff",

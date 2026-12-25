@@ -60,6 +60,7 @@ import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, r
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
 import { draftLink, FRAGMENT, previewToken } from "./preview.ts";
 import { type Act, actsIn, redeem, tellActs } from "./acts.ts";
+import { GOALS_NOTE, type Outcome, outcomes, SALES, SALES_NOTE, type Teller, tellerAddress, tellerOf } from "./outcomes.ts";
 import { type AdDid, adsDid, inView, fromHosts, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
@@ -1046,11 +1047,34 @@ async function resultsOf(db: D1Database, booked: Records, now: number, heading =
 	if (order.status === "draft") return "";
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today)) : "";
+	const came = cameBox(await outcomes(db, { order: order.id }), booked.flights.length > 0);
 	// One that isn't on the website has nothing served, and that isn't bad news.
-	if (booked.flights.length === 0 && links) return heading + links;
-	const placed = (await onSite(db, booked, now)) + (order.shares ? await soldAndGot(db, booked, now) : "");
+	if (booked.flights.length === 0 && links) return heading + links + came;
+	const placed = (await onSite(db, booked, now)) + came + (order.shares ? await soldAndGot(db, booked, now) : "");
 	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed);
 }
+
+/** What came of the clicks, beside them, and who says so. */
+function cameBox(came: Outcome[], placed: boolean): string {
+	if (came.length === 0) return "";
+	const lines: [string, string, number][] = [
+		...(placed ? [["Clicks on the website", "Counted by the website", came[0].clicks] as [string, string, number]] : []),
+		...came.map((one): [string, string, number] => [one.what, one.by === "sponsor" ? "Reported by the sponsor" : "Said by the page behind the ad", one.times]),
+	];
+	return `<h3>What came of the clicks</h3>
+	<table><tbody>${lines.map(([what, by, times]) => `<tr><th scope="row">${esc(what)}<br><span class="hint">${by}</span></th><td>${times.toLocaleString("en-US")}</td></tr>`).join("")}</tbody></table>
+	${folded("How this is counted", came[0].by === "sponsor" ? SALES_NOTE : GOALS_NOTE)}`;
+}
+
+/** Where a sponsor's own system says what was sold. Only their private page has it. */
+const tellerBox = (teller: Teller, server: string): string => `<details class="shown" id="sales"><summary>Report your sales</summary>
+	<p>Your own system can say here when something was sold. Your results then show it beside the clicks. Send no names or amounts: only how many are counted, for the day they come in, and the rest is dropped.</p>
+	<p>Address: <code>${esc(tellerAddress(server, teller))}</code></p><p>Secret: <code>${esc(teller.secret)}</code></p>
+	<pre tabindex="0"><code>${esc(`curl ${tellerAddress(server, teller)} \\
+  -H "Authorization: Bearer ${teller.secret}" \\
+  -H "Content-Type: application/json" \\
+  -d '{"what":"sale","times":1}'`)}</code></pre>
+	<p class="hint">What can be ${Object.keys(SALES).join(", ")}. Call it from your server, not from a page: whoever reads the code of a page can read the secret there, and report what they like. Each call counts, so send each sale once.</p></details>`;
 
 /** What posts and episodes did. They are counted their own way, so nothing here is added to what the website did. */
 function linked(some: Tracked[]): string {
@@ -1632,6 +1656,7 @@ async function standingPage(
 	const { starts, ends } = (order ?? one) as { starts: string; ends: string };
 	const papers = order && (await papersOf(db, order.id));
 	const links = order && (await linksOf(db, order.id));
+	const teller = order && order.kind !== "house" ? await tellerOf(db, order.id) : null;
 	const shared = order?.status === "draft" ? null : links?.results;
 	const again = by ? by.pass : links?.order;
 	const theirs = order && order.kind !== "house" && again ? await theirsBy(db, again, now) : null;
@@ -1659,6 +1684,7 @@ async function standingPage(
 		${order && booked && order.kind !== "house" ? creditBox(order, await creditsOf(db, order.sponsor_id), name, today) : ""}
 		${order ? await invoiceBox(db, order) : ""}
 		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
+		${teller ? tellerBox(teller, server) : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		${theirs ? againBox(theirs, booked?.sites ?? [], pathname, searchParams.has("kept") || (ends !== "" && ends < today)) : ""}
 		<h2>Booking</h2>
@@ -1951,6 +1977,7 @@ legend { padding: 0; margin-block-end: 0.5rem; font-size: 1.25rem; font-weight: 
 .field { margin-block-end: 1.25rem; }
 form > .field { margin-block-end: 2rem; }
 .field label { display: block; font-weight: 600; }
+pre { margin: 0; padding: 0.75rem 1rem; overflow-x: auto; border-radius: 0.375rem; background: light-dark(#f3f3f3, #262626); font-size: 0.875rem; }
 .hint { color: var(--quiet); font-size: 0.9375rem; }
 .field .hint, .field .problem { margin: 0; }
 input:not([type=radio], [type=checkbox]), select, textarea { display: block; width: 100%; margin-block-start: 0.25rem; padding: 0.625rem; border: 1px solid var(--quiet); border-radius: 0.375rem; background: Field; color: FieldText; font: inherit; }

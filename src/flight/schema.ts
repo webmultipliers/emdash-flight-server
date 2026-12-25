@@ -929,6 +929,20 @@ export const MIGRATIONS: string[][] = [
 			PRIMARY KEY (placement_id, page, day)
 		) WITHOUT ROWID`,
 	],
+	// 0.87.0: what came of the clicks (outcomes.ts). Where an order's sponsor reports sales, and what they reported. What a site's own ads can lead to, and how often they did.
+	[
+		"CREATE TABLE IF NOT EXISTS tellers (order_id INTEGER PRIMARY KEY, address TEXT NOT NULL UNIQUE, secret TEXT NOT NULL)",
+		"CREATE TABLE IF NOT EXISTS sales (order_id INTEGER NOT NULL, what TEXT NOT NULL, day TEXT NOT NULL, times INTEGER NOT NULL, PRIMARY KEY (order_id, what, day)) WITHOUT ROWID",
+		"ALTER TABLE sites ADD COLUMN goals TEXT NOT NULL DEFAULT ''",
+		`CREATE TABLE IF NOT EXISTS reached (
+			flight_id INTEGER NOT NULL,
+			creative_id INTEGER NOT NULL,
+			goal TEXT NOT NULL,
+			day TEXT NOT NULL,
+			times INTEGER NOT NULL,
+			PRIMARY KEY (flight_id, creative_id, goal, day)
+		) WITHOUT ROWID`,
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

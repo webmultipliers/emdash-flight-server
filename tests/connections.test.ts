@@ -206,7 +206,7 @@ test("a spreadsheet reads results, orders and payments, and nothing that wasn't 
 	assert.deepEqual([orders.rows.length, orders.rows[0].paid, orders.rows[0].owed, orders.rows[0].payment], [1, 200.5, 1000, "Part refunded"]);
 	const payments = await (await get(`payments.csv${days}`)).text();
 	assert.ok(payments.includes(",250.5,USD,'=1+1,,,no\r\n") && payments.includes(",-50,USD,,,,no\r\n"));
-	assert.equal(await (await get(`links.csv${days}`)).text(), "day,sponsor,kind,name,address,sent,opened,clicks,automatic\r\n");
+	assert.equal(await (await get(`links.csv${days}`)).text(), "day,sponsor,kind,name,address,reached,clicks,automatic\r\n");
 	for (const path of ["requests.csv", "sponsors.csv", "meta.json"]) assert.equal((await get(path)).status, 404, path);
 });
 

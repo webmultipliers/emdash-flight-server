@@ -20,7 +20,7 @@ Contact details stay out of both until you turn on **Contact details too**. Some
 
    Sheets reads it again about once an hour. In Excel, use Data, From Web.
 
-Without more, results and links cover the last 30 days, payments, credits, earned, invoices and requests the last year, and orders everything from the last year on. To choose, add to the address:
+Without more, results, links and outcomes cover the last 30 days, payments, credits, earned, invoices and requests the last year, and orders everything from the last year on. To choose, add to the address:
 
 - `?days=90` for the last 90 days, today included;
 - `?from=2027-01-01&to=2027-03-31` for some days.
@@ -33,6 +33,7 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 | --- | --- | --- |
 | `results` | ad, placement and day | day, site, placement, sponsor, ad, served, seen, clicks, seconds, timed |
 | `links` | post or episode | day, sponsor, kind, name, address, reached, clicks, automatic |
+| `outcomes` | thing that came of the clicks, and day | day, order_id, creative_id, sponsor, about, what, times, said_by, clicks |
 | `orders` | order | id, name, sponsor_id, sponsor, website, contact\*, site, kind, status, starts, ends, amount, currency, paid, owed, payment, due, reference, renews, archived, trade, trade_value, credited, next_due, next_owed, invoiced, traded, given_free |
 | `payments` | payment recorded | id, day, order_id, order, sponsor, amount, currency, reference, service, service_id, apart |
 | `credits` | line of a sponsor's credit | id, day, what, credit_id, sponsor_id, sponsor, order_id, amount, currency, why, until |
@@ -40,7 +41,7 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 | `invoices` | invoice or credit note | id, number, kind, corrects, day, due, order_id, order, sponsor_id, sponsor, amount, tax, tax_name, currency |
 | `requests` | request | id, received, status, answered, order_id, sponsor, website, email\*, note\*, site, package, starts, ends, amount, currency, post, brief\* |
 
-\* Only with **Contact details too**. `seconds` is how long an ad's showings stayed in view once they were seen, each up to 10, and `timed` how many showings that is of: both are 0 unless the website counts time in view. Money is in whole units, such as 250.5 for $250.50, and a payment given back is below zero. `next_due` and `next_owed` are what an order [paid in parts](payments.md#paid-in-parts) asks for now. `traded` and `given_free` are what the lines of a paid order that [aren't paid](payments.md#pay-for-one-part-and-trade-for-another) would have cost, as you stated it. They are no part of `amount`, and empty while one of them has no value. `apart` is yes for what was paid, or given back, for [a change of an order](payments.md#what-a-sponsor-sees) that isn't made: the order's `paid` and `owed` leave it out. In `credits`, `what` is given, used, back or ended, `credit_id` is the line that gave it, and the amounts of a sponsor add up to their balance. In `earned`, `of_month` differs from `month` for a [correction](payments.md#what-you-earned-in-each-month), a month that isn't closed can still change, and whole months are told. In `invoices`, a credit note is below zero, `corrects` is the number of its invoice, and `tax` is a part of the amount. `invoiced` is what an order's invoices bill, less its credit notes. Later versions can add columns, so read them by name and not by position.
+\* Only with **Contact details too**. `seconds` is how long an ad's showings stayed in view once they were seen, each up to 10, and `timed` how many showings that is of: both are 0 unless the website counts time in view. Money is in whole units, such as 250.5 for $250.50, and a payment given back is below zero. In `outcomes`, `said_by` is `sponsor` for what [a sponsor’s system reported](#hear-from-a-sponsor-what-was-sold) and `page` for what [your own ads led to](implementation.md#say-what-your-own-ads-led-to), and `clicks` is all of that order’s or ad’s clicks on the website that day, so don’t add it up over the rows of one day. `next_due` and `next_owed` are what an order [paid in parts](payments.md#paid-in-parts) asks for now. `traded` and `given_free` are what the lines of a paid order that [aren't paid](payments.md#pay-for-one-part-and-trade-for-another) would have cost, as you stated it. They are no part of `amount`, and empty while one of them has no value. `apart` is yes for what was paid, or given back, for [a change of an order](payments.md#what-a-sponsor-sees) that isn't made: the order's `paid` and `owed` leave it out. In `credits`, `what` is given, used, back or ended, `credit_id` is the line that gave it, and the amounts of a sponsor add up to their balance. In `earned`, `of_month` differs from `month` for a [correction](payments.md#what-you-earned-in-each-month), a month that isn't closed can still change, and whole months are told. In `invoices`, a credit note is below zero, `corrects` is the number of its invoice, and `tax` is a part of the amount. `invoiced` is what an order's invoices bill, less its credit notes. Later versions can add columns, so read them by name and not by position.
 
 ## Zapier, Make, n8n and others
 
@@ -71,6 +72,37 @@ A message comes within a minute or two:
 | `test` | you pressed Send a test |
 
 The order or request has the same names as in the files above. It is as it was when the message was sent, so look at its `id` and keep the latest. `what` says in words what changed, and the words can differ between versions. A day that passes isn't a change: an order that ends today sends nothing.
+
+## Hear from a sponsor what was sold
+
+A sponsor sees clicks here, and sales in their own shop. Their system can say when something was sold, so that both stand side by side in the results.
+
+1. Open the order, and under **For the sponsor** open **Sales the sponsor reports**. Press **Turn it on**.
+2. The sponsor finds the address, the secret and an example on the page of their order, under **Report your sales**. The page with only the results, which can be passed on, doesn’t have them.
+3. Their system sends a message when something was sold:
+
+   ```
+   curl https://sponsors.example.com/sold/… \
+     -H "Authorization: Bearer …" \
+     -H "Content-Type: application/json" \
+     -d '{"what":"sale","times":1}'
+   ```
+
+`what` is `sale`, `signup`, `trial`, `lead`, `download` or `other`, and a sale when it is left out. `times` is a whole number from 1 to 1,000, and 1 when it is left out, so a shop can also send one message a day with that day’s number. It counts on the day it arrives, in your website’s time zone. A tool that can’t send a header can put the secret in the message, as `"secret":"…"`.
+
+| Answer | What it means |
+| --- | --- |
+| 200 | It is counted. Don’t send it again: each message counts |
+| 400 | It can’t be read. The answer says how to write it |
+| 403 | The address or the secret is wrong, or was turned off or replaced |
+| 429 | Too many messages in a minute: try again in a minute. Or more than 10,000 of a kind in a day: the rest of that day isn’t counted |
+| 503 | Something went wrong. Try again in a few minutes |
+
+**These numbers are the sponsor’s.** Your server can’t check them, and every table says who reported them. It keeps a total for each day and kind, and nothing else from the message: no name, order number or amount. A sale is never matched to a click or a reader, so nobody can say which sale came from the ad. Set beside each other for some weeks, they still show whether more clicks came with more sales.
+
+**The message should come from the sponsor’s server**, such as from the shop’s own “order paid” event, or through Zapier, Make or n8n. Another way, such as a line of code on the page that says thank you, works only by putting the secret in that page. Whoever opens the page can then read it and report what they like, and a page that is loaded again reports a second sale. Take such numbers as unproven.
+
+If the secret got out, press **Replace both**. The old address stops at once. A backup leaves the secret out, so on a server made from one, turn it on again and send the sponsor to their page.
 
 ## What happens when a tool can't be reached
 

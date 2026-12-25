@@ -14,6 +14,8 @@ import type { Audited } from "../audit.ts";
 import { brief, inMonth } from "../time.ts";
 import { audits } from "./audit.ts";
 import { accounting } from "./books.ts";
+import { cameOf } from "./outcomes.ts";
+import type { Outcome } from "../outcomes.ts";
 import { splitting } from "./shares.ts";
 import { about } from "../past.ts";
 import { ENOUGH, ONE_IN, sayPart } from "../traffic.ts";
@@ -224,6 +226,7 @@ export function reports(
 	month?: Earned,
 	papers?: Listing,
 	shared?: Sharing & { given: Record<string, string>; books?: Bookish },
+	came: Outcome[] = [],
 ): Block[] {
 	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
@@ -299,6 +302,7 @@ export function reports(
 						),
 					],
 				},
+				...(came.length > 0 ? [{ label: "What came of it", blocks: cameOf(came) }] : []),
 				...(shown.links.length > 0
 					? [
 							{

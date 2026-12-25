@@ -5,6 +5,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import type { Own } from "../shelf.ts";
 import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
+import { cameHere, telling } from "./outcomes.ts";
 import { type Act, tellActs } from "../acts.ts";
 import { asRead, insideOf, turnsOf } from "../days.ts";
 import { story, talkedOn } from "../talk.ts";
@@ -1631,6 +1632,7 @@ function tabbed(
 										...(one.format === "coupon" ? [redeeming(one, details.acts ?? [], given)] : []),
 									]
 								: []),
+							...cameHere(details.came ?? [], "What came of it"),
 							...answered(one, all, details, given, sizesFor(one, all), server),
 							...previewing(one, all, details.preview, given),
 						],
@@ -1680,6 +1682,7 @@ function tabbed(
 								details.clicked,
 							),
 							...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
+							...cameHere(details.came ?? [], "What came of the clicks"),
 							...renewing(order, all, given, day),
 						],
 					},
@@ -1697,6 +1700,7 @@ function tabbed(
 						label: "For the sponsor",
 						blocks: [
 							...(details.links ? sharing(order, details.links, server, all.version) : []),
+							...(details.teller !== undefined && order.kind !== "house" ? telling(order, details.teller, server, all.version) : []),
 							...(details.papers ? agreeing(order, details.papers, all, given, day) : []),
 							...(details.proposals ? proposing("orders", id, details.proposals, all, given, server, day) : []),
 							...(letters.length > 0 ? [heading("Emails to its sponsor"), letterTable(letters)] : []),

@@ -15,8 +15,10 @@
  * - GET  /v1/places.js      what puts ads between the items of a list, at the window's edge and as a reader leaves
  * - GET  /v1/why.js         what a pressed label runs, on a site whose readers can ask why they see an ad
  * - POST /v1/answer         an answer to a poll, and how others answered
+ * - POST /v1/reached        what a house ad led to, from the page behind it
  * - POST /v1/report         what a reader says is wrong with an ad
  * - GET  /go/<key>          a tracked link, such as one in a sponsored post
+ * - POST /sold/<address>     what a sponsor's own system says was sold (outcomes.ts)
  * - GET  /data/<key>/<file>  what another program reads (feeds.ts)
  *
  * One for a site's readers (named.ts):
@@ -69,6 +71,7 @@ import { serveHtml } from "./html.ts";
 import { isLinkKind } from "./links.ts";
 import { CAME_FROM, finder, isAddress, isWord, matcher, parts } from "./pages.ts";
 import { isTopic, TOPIC } from "./topics.ts";
+import { reach, SALES, sold, type Taken } from "./outcomes.ts";
 import { pick } from "./pick.ts";
 import { drafting, preview } from "./preview.ts";
 import { keyOf } from "./key.ts";
@@ -151,6 +154,8 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	}
 	const link = /^\/go\/([a-z0-9-]{3,40})\/?$/i.exec(pathname)?.[1];
 	if (link) return go(request, env, link.toLowerCase());
+	const teller = /^\/sold\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
+	if (teller) return onSold(request, env, teller);
 	const read = /^\/data\/([a-f0-9]{32})\/([a-z]{1,20})\.(csv|json)$/.exec(pathname);
 	if (read) return feed(request, env.FLIGHT_DB, read[1], read[2], read[3], () => tooMany(request, env, "data"), clock());
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
@@ -164,6 +169,7 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	if (pathname === "/v1/pick.js") return Promise.resolve(new Response(picker, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	if (pathname === "/v1/count") return answer(request, env, onCount);
 	if (pathname === "/v1/answer") return answer(request, env, onAnswer);
+	if (pathname === "/v1/reached") return answer(request, env, onReached);
 	if (pathname === "/v1/report") return answer(request, env, onReport);
 	if (pathname === "/v1/kinds.js") return Promise.resolve(new Response(kinds, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	if (pathname === "/v1/places.js") return Promise.resolve(new Response(placer, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
@@ -262,6 +268,39 @@ async function onReport(request: Request, env: FlightEnv, body: unknown): Promis
 			await report(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), await mainOf(env.FLIGHT_DB, new URL(request.url).origin), bot(request));
 	}, "A report wasn't kept");
 	return Response.json({ ok: true });
+}
+
+/** The same answer whatever happened. A bot reaches nothing. */
+async function onReached(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
+	await finish(async () => {
+		if (!bot(request) && !(await tooMany(request, env, "reached"))) await reach(env.FLIGHT_DB, body, request.headers.get("Origin"), clock());
+	}, "A result wasn't counted");
+	return Response.json({ ok: true });
+}
+
+/** What is said to a sponsor's system, which a person reads when they set it up. */
+const TAKEN: Record<Taken, [status: number, says: string]> = {
+	counted: [200, ""],
+	unknown: [403, "The address or the secret is wrong, or was turned off."],
+	unreadable: [400, `Send JSON such as {"what":"sale","times":1}. What can be ${Object.keys(SALES).join(", ")}, and times a whole number from 1 to 1000.`],
+	full: [429, "More was reported today than is counted in a day."],
+};
+
+/** A sale, from a sponsor's own system. The secret comes in a header, or in the body from a tool that can't send one. */
+async function onSold(request: Request, env: FlightEnv, address: string): Promise<Response> {
+	const say = (status: number, error: string, more: Record<string, string> = {}) =>
+		Response.json(error ? { ok: false, error } : { ok: true }, { status, headers: { "Cache-Control": "no-store", ...more } });
+	if (request.method !== "POST") return say(405, "Send this with POST.", { Allow: "POST" });
+	try {
+		if (await tooMany(request, env, "sold")) return say(429, "Too many requests. Try again in a minute.", { "Retry-After": "60" });
+		const body = await readQuestion(request);
+		const [, header] = /^Bearer\s+(\S+)$/i.exec(request.headers.get("Authorization") ?? "") ?? [];
+		const secret = header ?? (body as { secret?: unknown } | null)?.secret;
+		return say(...TAKEN[await sold(env.FLIGHT_DB, address, typeof secret === "string" ? secret : "", body, clock())]);
+	} catch (error) {
+		console.error("[flight]", error);
+		return say(503, "Something went wrong. Try again in a few minutes.", { "Retry-After": "300" });
+	}
 }
 
 /** Send a reader on. Counting never keeps them waiting, or from getting there. */

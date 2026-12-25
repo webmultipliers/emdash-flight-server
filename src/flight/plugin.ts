@@ -44,6 +44,7 @@ import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, redeem } from "./acts.ts";
+import { outcomes, setTeller, tellerOf } from "./outcomes.ts";
 import { type AdDid, adsDid, eachDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
 import { askFor, lastParties, papersOf, stopAsking } from "./agreements.ts";
@@ -526,6 +527,13 @@ async function act(
 			await setLink(db, Number(id), kind, action === "link-new", actor, now);
 			return { place: { view: "orders", id: Number(id) }, done: action === "link-new" ? "The new link is ready to copy." : "That link no longer works." };
 		}
+		case "teller-new":
+		case "teller-off": {
+			const id = Number((value as { id: unknown }).id);
+			await setTeller(db, id, action === "teller-new", actor, now);
+			const done = action === "teller-new" ? "The address and its secret are ready to copy." : "That address no longer works. What it counted stays.";
+			return { place: { view: "orders", id }, done };
+		}
 		case "import-now": {
 			const many = await importNow(db, Number(value), actor, now);
 			return {
@@ -924,6 +932,13 @@ export function createPlugin() {
 							: view === "deals"
 								? await proposalsOn(db, sites)
 								: undefined;
+					const teller = links && one ? await tellerOf(db, one.id) : undefined;
+					const came =
+						one?.view === "orders" || one?.view === "creatives"
+							? await outcomes(db, { [one.view === "orders" ? "order" : "creative"]: one.id, sites })
+							: view === "reports"
+								? await outcomes(db, { ...asking, sites })
+								: undefined;
 					const invoices = links && one ? await invoicesOf(db, one.id) : undefined;
 					const written = view === "reports" ? await invoicesIn(db, asking, sites) : undefined;
 					const booked = links && all.orders.find((each) => each.id === one?.id);
@@ -991,6 +1006,8 @@ export function createPlugin() {
 							pick: spot,
 							tags,
 							links,
+							teller,
+							came,
 							proposals,
 							invoices,
 							written,

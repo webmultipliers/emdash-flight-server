@@ -418,3 +418,12 @@ The screen of an order and of a flight says so under **Did it get what it was so
 Only days that are over count, up to a year back. For a flight with hours of its own, its part is an estimate, because no two hours are as busy. Days when nobody asked for an ad are named, and don't count against the share. It never says how many views to expect.
 
 **To show it to the sponsor**, turn on **Its results page shows the part of the views it was sold and got** on the order. Both of their pages then have the same numbers, with the reasons in words that name nobody else. It is off until you do.
+
+## What came of the clicks
+
+Clicks say who was interested, not who bought. Two things can stand beside them, on the order, the ad, **Reports** under **What came of it**, and the sponsor's pages:
+
+- **Sales the sponsor reports.** Turn it on under **For the sponsor** on their order, and their shop can tell your server when something was sold. [How it works](connections.md#hear-from-a-sponsor-what-was-sold).
+- **What your own ads led to**, such as sign-ups on the page behind them. [How to say so](implementation.md#say-what-your-own-ads-led-to).
+
+Each says who reported it. Neither is matched to a reader or a click, and neither changes what is counted, priced or owed.

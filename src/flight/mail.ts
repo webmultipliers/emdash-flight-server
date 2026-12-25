@@ -321,17 +321,17 @@ export async function write(db: D1Database, again = true): Promise<void> {
 				db
 					.prepare(
 						`INSERT INTO ad_totals (day, placement_id, flight_id, creative_id, served, clicks)
-						SELECT ?1, ?2, ?3, ?4, MIN(?5, MAX(0, ?7 - t.served)), ?6 FROM totals t
-						WHERE t.day = ?1 AND t.placement_id = ?2 AND t.flight_id = ?3 AND t.creative_id <> ?4
+						SELECT ?1, ?2, ?3, ?4, MIN(?5, MAX(0, ?7 - t.served)), MIN(?6, MAX(0, ?7 - t.clicks)) FROM totals t
+						WHERE t.day = ?1 AND t.placement_id = ?2 AND t.flight_id = ?3 AND t.creative_id <> ?4 AND (t.served < ?7 OR t.clicks < ?7)
 						ON CONFLICT DO UPDATE SET served = served + excluded.served, clicks = clicks + excluded.clicks`,
 					)
 					.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.clicks, one.ceiling),
 				db
 					.prepare(
 						`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, clicks, hosted)
-						VALUES (?1, ?2, ?3, ?8, ?4, MIN(?5, ?7), ?6, MIN(?9, ?7))
-						ON CONFLICT DO UPDATE SET served = served + MIN(excluded.served, MAX(0, ?7 - served)), clicks = clicks + excluded.clicks,
-							hosted = hosted + MIN(excluded.hosted, MAX(0, ?7 - served))`,
+						VALUES (?1, ?2, ?3, ?8, ?4, MIN(?5, ?7), MIN(?6, ?7), MIN(?9, ?7))
+						ON CONFLICT DO UPDATE SET served = served + MIN(excluded.served, MAX(0, ?7 - served)), clicks = clicks + MIN(excluded.clicks, MAX(0, ?7 - clicks)),
+							hosted = hosted + MIN(excluded.hosted, MAX(0, ?7 - served)) WHERE served < ?7 OR clicks < ?7`,
 					)
 					.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.clicks, one.ceiling, one.site, one.hosted),
 			);
@@ -340,9 +340,10 @@ export async function write(db: D1Database, again = true): Promise<void> {
 				.prepare(
 					`INSERT INTO email_totals (day, placement_id, flight_id, creative_id, loads, ahead, unnamed, clicks, automatic) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
 					ON CONFLICT DO UPDATE SET loads = loads + excluded.loads, ahead = ahead + excluded.ahead, unnamed = unnamed + excluded.unnamed,
-						clicks = clicks + excluded.clicks, automatic = automatic + excluded.automatic`,
+						clicks = clicks + excluded.clicks, automatic = automatic + excluded.automatic
+					WHERE loads + clicks + automatic < ?`,
 				)
-				.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.ahead, one.unnamed, one.clicks, one.automatic),
+				.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.ahead, one.unnamed, one.clicks, one.automatic, one.ceiling * TALLIED),
 		);
 	}
 	const marked = [...its.marks].slice(0, (MOST_STATEMENTS - statements.length) * MARKS_EACH);

@@ -7,6 +7,7 @@ import { count, purge } from "../src/flight/count.ts";
 import { keyOf } from "../src/flight/key.ts";
 import { hash, issue, rowOf, sign } from "../src/flight/tokens.ts";
 import { decide } from "../src/flight/decide.ts";
+import { TALLIED } from "../src/flight/sites.ts";
 import { csv, inView, report } from "../src/flight/report.ts";
 import { add, NOW, setUp } from "./helpers.ts";
 
@@ -114,6 +115,13 @@ test("a flood stops at the day's ceiling", async () => {
 	for (let turn = 0; turn < 3; turn++) await send(["served"], 2, { token: ((await shows()) as { token: string }).token });
 	assert.deepEqual(totals(), { served: 2, seen: 0, clicks: 0 });
 	assert.deepEqual(refused(), { ceiling: 1 });
+	// Far past it nothing is written any more: not the day's row, and not that a showing was there.
+	const written = () => sqlite.prepare("SELECT (SELECT SUM(messages) FROM totals) AS messages, (SELECT SUM(length(tokens)) FROM used_together) AS kept").get();
+	for (let turn = 0; turn < 7; turn++) await send(["served", "seen"], 2, { token: ((await shows()) as { token: string }).token });
+	assert.deepEqual([totals(), written()?.messages], [{ served: 2, seen: 2, clicks: 0 }, 2 * TALLIED]);
+	const full = written();
+	await send(["served", "seen", "click"], 2, { token: ((await shows()) as { token: string }).token });
+	assert.deepEqual([totals(), written()], [{ served: 2, seen: 2, clicks: 0 }, full]);
 });
 
 test("a click after midnight counts on the day of its showing", async () => {

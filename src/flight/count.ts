@@ -26,7 +26,7 @@ import { forgetProspects } from "./prospects.ts";
 import { forgetReported } from "./reports.ts";
 import { FORGET } from "./requests.ts";
 import { ready } from "./schema.ts";
-import { allows, type Site, type SiteRow, toSite } from "./sites.ts";
+import { allows, type Site, type SiteRow, TALLIED, toSite } from "./sites.ts";
 import { addDays, dayIn } from "./time.ts";
 import { forgetMail } from "./mail.ts";
 import { forgetWaiting } from "./waiting.ts";
@@ -37,6 +37,9 @@ const SEEN_AFTER = 1;
 
 /** The most refusals tallied in a day for one reason and flight. */
 const REFUSED_TALLY = 10000;
+
+/** Where a flight's messages of a day stop being written down: past it nothing about them is kept, so a flood has an end. */
+const ROOM = `COALESCE((SELECT messages FROM totals WHERE day = ?1 AND placement_id = ?7 AND flight_id = ?3), 0) < ?8 * ${TALLIED}`;
 
 /** How long a token's row is kept: longer than any token can count. */
 const REMEMBER = LIFE + 3600;
@@ -55,7 +58,7 @@ const TOGETHER = `(SELECT 1 AS found, instr(tokens, ?4 || 's;') > 0 AS seen, ins
 	FROM used_together WHERE name = ?14 AND instr(tokens, ?4) > 0)`;
 const REMEMBERED = `INSERT INTO used_together (name, tokens)
 	SELECT ?14, ?4 || ';' || iif(?5, ?4 || 's;', '') || iif(?6, ?4 || 'c;', '') || ?13
-	WHERE ?11 OR EXISTS (SELECT 1 FROM used_together WHERE name = ?14 AND instr(tokens, ?4) > 0)
+	WHERE ${ROOM} AND (?11 OR EXISTS (SELECT 1 FROM used_together WHERE name = ?14 AND instr(tokens, ?4) > 0))
 	ON CONFLICT DO UPDATE SET tokens = tokens || iif(instr(tokens, ?4) = 0, ?4 || ';', '') || iif(?5 AND instr(tokens, ?4 || 's;') = 0, ?4 || 's;', '')
 		|| iif(?6 AND instr(tokens, ?4 || 'c;') = 0, ?4 || 'c;', '') || iif(instr(tokens, ?13) = 0, ?13, '')
 	WHERE instr(tokens, ?4) = 0 OR (?5 AND instr(tokens, ?4 || 's;') = 0) OR (?6 AND instr(tokens, ?4 || 'c;') = 0) OR instr(tokens, ?13) = 0`;
@@ -63,7 +66,7 @@ const REMEMBERED = `INSERT INTO used_together (name, tokens)
 /** The same for a token from before 0.83.0. A day after the update there are none. */
 const ALONE = "(SELECT 1 AS found, seen, clicks, instr(acts, ?13) > 0 AS did FROM used_tokens WHERE hash = ?4)";
 const REMEMBERED_ALONE = `INSERT INTO used_tokens (hash, issued, served, seen, clicks, acts)
-	SELECT ?4, ?10, 1, ?5, ?6, ?13 WHERE ?11 OR EXISTS (SELECT 1 FROM used_tokens WHERE hash = ?4)
+	SELECT ?4, ?10, 1, ?5, ?6, ?13 WHERE ${ROOM} AND (?11 OR EXISTS (SELECT 1 FROM used_tokens WHERE hash = ?4))
 	ON CONFLICT DO UPDATE SET seen = MAX(seen, excluded.seen), clicks = MAX(clicks, excluded.clicks),
 		acts = CASE WHEN instr(acts, excluded.acts) > 0 THEN acts ELSE rtrim(acts, ',') || excluded.acts END
 	WHERE seen < excluded.seen OR clicks < excluded.clicks OR instr(acts, excluded.acts) = 0`;
@@ -174,7 +177,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 				${TIMED("t.seen")} * ?12,
 				${TIMED("t.seen")}
 			FROM ${before}
-			WHERE t.creative_id <> ?9 AND CASE WHEN u.found IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
+			WHERE t.creative_id <> ?9 AND ${ROOM} AND CASE WHEN u.found IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
 			ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks,
 				seconds = seconds + excluded.seconds, timed = timed + excluded.timed`,
 		),
@@ -189,7 +192,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 				1,
 				(u.found IS NULL AND COALESCE(t.served, 0) < ?8) * ?15
 			FROM ${before}
-			WHERE CASE WHEN u.found IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
+			WHERE ${ROOM} AND CASE WHEN u.found IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
 			ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks,
 				seconds = seconds + excluded.seconds, timed = timed + excluded.timed, messages = messages + 1, hosted = hosted + excluded.hosted`,
 		),
@@ -197,7 +200,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 			? [
 					asking(
 						`INSERT INTO acts (creative_id, flight_id, act, day, today, times)
-						SELECT ?9, ?3, ?16, ?1, 1, 1 FROM ${before} WHERE CASE WHEN u.found IS NULL THEN ?11 ELSE NOT u.did END
+						SELECT ?9, ?3, ?16, ?1, 1, 1 FROM ${before} WHERE ${ROOM} AND CASE WHEN u.found IS NULL THEN ?11 ELSE NOT u.did END
 						ON CONFLICT DO UPDATE SET times = times + 1, today = CASE WHEN excluded.day > day THEN 1 ELSE today + 1 END, day = MAX(day, excluded.day)
 						WHERE excluded.day > day OR today < ?8`,
 					),

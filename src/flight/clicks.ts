@@ -17,6 +17,7 @@ import { isBot } from "./bots.ts";
 import { isWebAddress } from "./creative.ts";
 import { within } from "./scope.ts";
 import { ready } from "./schema.ts";
+import { TALLIED } from "./sites.ts";
 import { addDays, dayIn } from "./time.ts";
 import { campaignOf, tagged } from "./utm.ts";
 import { asWords } from "./words.ts";
@@ -73,7 +74,7 @@ export function leadsTo({ kind, name, day, link, url, tags, site, utm, order, ca
 
 /** In SQL: a mention with what its address is made from, and where and when it is out. */
 const LINKED = `SELECT m.id, m.kind, m.name, m.day, m.link, c.url, c.tags,
-	COALESCE(s.key, '') AS site, COALESCE(s.utm, '') AS utm, COALESCE(s.time_zone, 'UTC') AS time_zone, o.id AS "order", o.campaign
+	COALESCE(s.key, '') AS site, COALESCE(s.utm, '') AS utm, COALESCE(s.time_zone, 'UTC') AS time_zone, COALESCE(s.ceiling, 20000) AS ceiling, o.id AS "order", o.campaign
 	FROM mentions m JOIN orders o ON o.id = m.order_id LEFT JOIN creatives c ON c.id = m.creative_id
 	LEFT JOIN sites s ON s.id = m.site_id`;
 
@@ -89,7 +90,7 @@ export interface Followed {
  */
 export async function follow(db: D1Database, key: string, request: Request, now: number): Promise<Followed | null> {
 	await ready(db);
-	const one = await db.prepare(`${LINKED} WHERE m.key = ?`).bind(key).first<Leads & { id: number; time_zone: string }>();
+	const one = await db.prepare(`${LINKED} WHERE m.key = ?`).bind(key).first<Leads & { id: number; time_zone: string; ceiling: number }>();
 	const to = one ? leadsTo(one) : "";
 	if (!one || to === "") return null;
 	const today = dayIn(now, one.time_zone);
@@ -103,8 +104,13 @@ export async function follow(db: D1Database, key: string, request: Request, now:
 		to,
 		keep: (sender, browser) =>
 			db
-				.prepare("INSERT INTO link_visits (mention_id, issue_id, day, at, sender, browser, sign) VALUES (?, 0, ?, ?, ?, ?, ?)")
-				.bind(one.id, today, now, sender, browser, sign)
+				.prepare(
+					// A flood has an end: for one link in a day, and for all that wait to be added up.
+					`INSERT INTO link_visits (mention_id, issue_id, day, at, sender, browser, sign) SELECT ?1, 0, ?2, ?3, ?4, ?5, ?6
+					WHERE COALESCE((SELECT clicks + automatic + repeats FROM link_totals WHERE mention_id = ?1 AND day = ?2), 0) < ?7
+					AND COALESCE((SELECT MAX(id) FROM link_visits) - (SELECT MIN(id) FROM link_visits), 0) < ${MOST_VISITS}`,
+				)
+				.bind(one.id, today, now, sender, browser, sign, one.ceiling * TALLIED)
 				.run(),
 	};
 }

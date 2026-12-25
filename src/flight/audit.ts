@@ -55,6 +55,8 @@ export interface AuditDay {
 	/** Its part of those, from 0 to 1: what it should have been, and what it was. Null when nothing was asked for. */
 	due: number;
 	got: number | null;
+	/** What the rules gave it, with everyone who was there: less than its due where too much was sold, more where nobody took the rest. */
+	part: number;
 	why: Why[];
 }
 
@@ -141,6 +143,8 @@ export interface Facts {
 	hidden: { day: string; flight_id: number }[];
 	/** The flights with an ad that a reader has to let another company in for, as their ads are now. */
 	needing?: number[];
+	/** A flight, or an order, as someone tries it (trial.ts): so on every day, whatever the change log says. */
+	tried?: { flight?: { id: number } & Partial<FlightThen>; order?: { id: number } & Partial<OrderThen> };
 }
 
 /** The longest an audit looks back, in days. */
@@ -221,6 +225,11 @@ function remembered<T extends object>(now: T, changes: Logged[], zone: string, w
 	};
 }
 
+/** The same, where someone tries this record another way. */
+function trying<T extends object>(its: ReturnType<typeof remembered<T>>, id: number, tried?: { id: number } & Partial<T>): ReturnType<typeof remembered<T>> {
+	return tried?.id === id ? { ...its, at: (hour) => ({ ...its.at(hour), ...tried }), was: its.was.map((one) => ({ ...one, ...tried })) } : its;
+}
+
 /** Whether it was for some of its placement's requests only, which nobody counted apart. Hours on the site's clock are known. */
 const isAimed = (one: FlightThen): boolean =>
 	AIMS.some((name) => !["weekdays", "hours", "clock"].includes(name) && one[name] !== "") || (one.clock === "reader" && one.hours + one.weekdays !== "");
@@ -238,12 +247,16 @@ export function audited(facts: Facts): Audited[] {
 		log.set(key, [...(log.get(key) ?? []), one]);
 	}
 	const logOf = (record: string, id: number) => log.get(`${record} ${id}`) ?? [];
-	const orders = new Map(facts.orders.map((one) => [one.id, { ...one, ...remembered(one, logOf("order", one.id), zone, ORDER_WORDS) }]));
+	const orders = new Map(
+		facts.orders.map((one) => [one.id, { ...one, ...trying(remembered(one, logOf("order", one.id), zone, ORDER_WORDS), one.id, facts.tried?.order) }]),
+	);
 	const flights = facts.flights.flatMap((one) => {
 		const order = orders.get(one.order_id);
 		// One that was booked with its order has no line of its own.
 		const made = logOf("flight", one.id).find((each) => each.what === "Added")?.at ?? order?.made ?? 0;
-		return order ? [{ id: one.id, now: one, order, made: since(made, zone), ...remembered(one, logOf("flight", one.id), zone, FLIGHT_WORDS) }] : [];
+		const tried = facts.tried?.flight?.id === one.id;
+		const its = trying(remembered(one, logOf("flight", one.id), zone, FLIGHT_WORDS), one.id, facts.tried?.flight);
+		return order ? [{ id: one.id, now: one, order, made: tried ? 0 : since(made, zone), ...its }] : [];
 	});
 	type Known = (typeof flights)[number];
 	const open = remembered(site, logOf("site", site.id), zone, {});
@@ -327,7 +340,7 @@ export function audited(facts: Facts): Audited[] {
 			// Where nothing changes in a day, one hour stands for all of them.
 			const hours = hourly || changed.has(hourOf(day) / 24) ? Array.from({ length: 24 }, (_, hour) => hour) : [12];
 			const why = new Set<Why>();
-			let [due, spare, crowd, held] = [0, false, false, false];
+			let [due, part, spare, crowd, held] = [0, 0, false, false, false];
 			let ran = false;
 			for (const clock of hours) {
 				const hour = hourOf(day, clock);
@@ -351,6 +364,7 @@ export function audited(facts: Facts): Audited[] {
 				const voice = voiceOf(flight);
 				const chance = chanceOf(one, near, hour, day);
 				const others = near.filter((each) => each !== one && each.at(hour).placement_id === flight.placement_id && runs(each, hour) && isAimed(each.at(hour)));
+				part += chance / hours.length;
 				if (isAimed(flight)) aimed = true;
 				if (open.at(hour).holds === 1 && needing.has(one.id)) held = true;
 				// Where a reader didn't let its company in, a tag took nothing.
@@ -403,7 +417,7 @@ export function audited(facts: Facts): Audited[] {
 					}
 				}
 			}
-			found.push({ day, asked: count, served: its, due, got, why: [...why], count, sponsors });
+			found.push({ day, asked: count, served: its, due, got, part, why: [...why], count, sponsors });
 		}
 		if (found.length === 0) return null;
 
@@ -552,8 +566,9 @@ export async function audit(db: D1Database, about: About, now: number, sites?: n
  * What an audit of some flights needs, and not more: a site can have a year of
  * counts for each of its flights. So the counts of other placements are read
  * only for whoever could have kept these ads away, and for flights with a goal.
+ * A placement is one to read also when none of the flights is in it.
  */
-async function factsOf(db: D1Database, site: Facts["site"], about: number[], from: string, to: string): Promise<Facts> {
+export async function factsOf(db: D1Database, site: Facts["site"], about: number[], from: string, to: string, placement?: number): Promise<Facts> {
 	const days = Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, index) => addDays(from, index));
 	const every = JSON.stringify(days);
 	const ids = JSON.stringify(about);
@@ -573,7 +588,7 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 	]);
 	const categories = sponsors.results as Facts["categories"];
 	const its = theirs.results as { placement_id: number; sponsor_id: number; whole: number }[];
-	const spots = JSON.stringify([...new Set(its.map((one) => one.placement_id))]);
+	const spots = JSON.stringify([...new Set([...(placement ? [placement] : []), ...its.map((one) => one.placement_id)])]);
 	// Who is never beside one of them, by what each sponsor sells. Someone with whole pages is beside nobody.
 	const sells = categories.map((one) => ({ sponsor: one.id, whole: false, categories: parts(one.categories) }));
 	const mine = [...new Set(its.map((one) => one.sponsor_id))].flatMap((id) => sells.find((one) => one.sponsor === id) ?? []);

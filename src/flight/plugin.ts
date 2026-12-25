@@ -56,6 +56,7 @@ import { isSource, propose, proposalsFrom, proposalsOn, setProposal } from "./pr
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { adminPages, PAGES, type Place, screen, type View } from "./screens.ts";
+import { trial } from "./trial.ts";
 import { type Guide, guided, guiding, testable } from "./screens/guide.ts";
 import { onSites } from "./sites.ts";
 import { toLibrary } from "./pictures.ts";
@@ -192,6 +193,7 @@ async function act(
 		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
 		if (action === "activity") return { place: { view: "activity", given: typedBack(interaction.values) } };
 		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
+		if (action === "trial") return { place: { view: "trial", given: typedBack(interaction.values) } };
 		if (action.startsWith("staff:")) return { place: { view: "staff" }, done: await setJob(db, library, action.slice(6), interaction.values, actor, now) };
 		if (action === "check") return { place: { view: "overview", given: typedText(interaction.values) } };
 		const [verb, table, which, about] = action.split(":");
@@ -764,7 +766,7 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	if (isListed(view)) return wantOf({ view, id, given }, now);
 	const sponsor = (name: string) => [Number(given[name]) || 0];
 	if (view === "overview" || view === "deals") return { now, current: true, refused: view === "overview" };
-	if (view === "availability") return { now, current: true };
+	if (view === "availability" || view === "trial") return { now, current: true };
 	if (view === "accounts") return { now, choices: ["sponsors"], ids: { sponsors: sponsor("sponsor") } };
 	if (view === "test") return { now, current: true, choices: ["sponsors"], ids: { sponsors: sponsor("beside") } };
 	if (view === "reports") {
@@ -1039,6 +1041,7 @@ export function createPlugin() {
 									: undefined;
 					const mine = view === "overview" && who.id ? await waitingFor(db, who.id, sites) : undefined;
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
+					const tried = view === "trial" ? await trial(db, all, place.given ?? {}, now) : undefined;
 					const emails =
 						view === "requests" || view === "letters" || (view === "overview" && !person.job)
 							? { on: ctx.email !== undefined, error: await alertError(db) }
@@ -1142,6 +1145,7 @@ export function createPlugin() {
 							books: kept,
 							audit: audits,
 							tested,
+							trial: tried,
 							preview: token,
 							news,
 							ran,

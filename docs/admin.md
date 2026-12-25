@@ -55,6 +55,7 @@ The menu has four folders, and Overview, Reports and Activity on their own.
 - **Flights**: what runs where. A flight has a share of voice, such as 25% of the views, or splits what others leave. It can be for some pages, words on them, languages, places, devices, kinds of visit, weekdays and hours only.
 - **Creatives**: the ads themselves. The media library, with the pictures they use, opens from here.
 - **Test a request**: ask as a page would, and see why each flight wins or loses, and which step fills a place nobody bought.
+- **Try a change**: see how a day that is over would have been split [with another booking or share](selling.md#try-a-change-before-you-sell-it).
 
 ### Inventory
 

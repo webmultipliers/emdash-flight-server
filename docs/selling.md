@@ -125,6 +125,19 @@ A package for one page, topic or word of your list says it about those pages: "T
 
 It never says what is to come, so don't sell it as a promise. The line isn't there when its share can't be known: for a package without a share of its own, for several pages at once, because one page can be more than one of them, or with a placement in use for less than 30 days.
 
+## Try a change before you sell it
+
+What would another 25% have done to everyone else? **Try a change**, under **Delivery**, takes a day of the last 30 that is over, with the bookings you had then, and splits it again with one change:
+
+- a new booking, with a share of voice or a part of what is left, or
+- another share for one you have, or the day without it. One that is still to come is tried as if it ran that day.
+
+You see each sponsor's part as it was and as it would have been, and about how many views that is. Sell more than 100%, and you see how much less everyone gets.
+
+Nothing is saved, counted or sent. **Keep it as a new flight** opens the form with the share filled in, and it is kept when you save it there. Put it in a draft order, and nothing runs until you authorize that.
+
+It looks at days that have been, and is no forecast: the next month can have more readers or fewer. For a booking on some pages or for some readers only, it says the most it could have had, because requests are counted by placement and not by page. Sponsors who are never [on one page together](admin.md#sales) are split as if they were.
+
 ## Find a first price
 
 Open a package that has a share of voice. Under **A price from the last 30 days** is a sum, one step on each line:

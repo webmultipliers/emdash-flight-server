@@ -100,6 +100,7 @@ const VIEWS = [
 	"packages",
 	"sites",
 	"test",
+	"trial",
 	"reports",
 	"activity",
 	"templates",

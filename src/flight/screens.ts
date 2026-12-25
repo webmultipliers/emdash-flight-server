@@ -68,7 +68,9 @@ import { requests } from "./screens/requests.ts";
 import { go } from "./screens/shared.ts";
 import { type Staff, staff } from "./screens/staff.ts";
 import { testing } from "./screens/test.ts";
+import { trying } from "./screens/trial.ts";
 import { version } from "./screens/version.ts";
+import type { Trial } from "./trial.ts";
 import type { Tagged } from "./check.ts";
 import type { View } from "./places.ts";
 import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing } from "./store.ts";
@@ -113,6 +115,8 @@ export interface Details {
 	audit?: { all: Audited[]; more: boolean };
 	/** On the screen that tests a request. Null when there is no placement to test. */
 	tested?: Tested | null;
+	/** On the screen that tries a change. Null when there is no placement to try one in. */
+	trial?: Trial | null;
 	/** On the Requests and Emails screens, and on an administrator’s Overview: whether emails can be sent, and why the latest to the administrators wasn't. */
 	emails?: { on: boolean; error: string };
 	/** On an administrator’s Overview: what the server does by itself, and hasn’t for hours. */
@@ -232,6 +236,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 	if (view === "activity") return activity(details.activity ?? NONE, all, details.limited ?? false);
 	if (view === "deals") return dealing(all, today, details.proposals);
 	if (view === "test") return testing(all, stood, details.tested);
+	if (view === "trial") return trying(all, details.trial, today);
 	if (view === "backup") return backups(all, server, details.imports, details.size);
 	if (view === "version") return version({ news: details.news, ran: details.ran });
 	if (view === "claude") return connecting(server);

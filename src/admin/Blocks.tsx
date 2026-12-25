@@ -83,7 +83,7 @@ function Part({ block, send }: { block: Block; send: Send }) {
 			if (!block.code.includes("\n")) return <ClipboardText className="flight-copy" size="base" text={block.code} />;
 			break;
 		case "form":
-			return <Form block={block} send={send} main={!["report", "test"].includes(block.submit.action_id)} />;
+			return <Form block={block} send={send} main={!["report", "test", "trial"].includes(block.submit.action_id)} />;
 		case "tab":
 			return <Panels block={block} send={send} />;
 		case "accordion":

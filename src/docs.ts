@@ -16,7 +16,7 @@ const pictures = import.meta.glob<string>("../docs/**/*.png", { query: "?url", i
 /** What each is called in the menu, in this order. One that isn't named here comes last, under its own title. */
 const NAMES: Record<string, string> = {
 	start: "From nothing to a sold ad",
-	tour: "A tour in six screens",
+	tour: "A tour of one sponsor",
 	admin: "The admin",
 	ads: "The kinds of ad",
 	selling: "Selling to sponsors",
@@ -39,6 +39,7 @@ const NAMES: Record<string, string> = {
 	costs: "Costs and limits",
 	backup: "Backups",
 	updating: "Updating",
+	never: "What can never happen",
 	compare: "Compared with others",
 	readme: "Setting up a server",
 	changelog: "What changed",

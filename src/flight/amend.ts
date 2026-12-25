@@ -14,6 +14,7 @@
  * goes down and what was paid stays what was paid.
  */
 
+import { mainOf } from "./address.ts";
 import { alerting } from "./alerts.ts";
 import { clashes, rivals } from "./availability.ts";
 import { newKey } from "./links.ts";
@@ -383,7 +384,7 @@ export async function amend(db: D1Database, id: number, wish: Wish, seen: string
 		status: way === "pay" ? "pay" : "new",
 	};
 	const said = sayAmendment({ voice: 0, starts: "", days: 0, ...wish, was });
-	const server = new URL(back).origin;
+	const server = await mainOf(db, new URL(back).origin);
 	const results = await db.batch([
 		...adding(db, id, row, read.before[0]?.id ?? 0, now),
 		...(way === "ask"

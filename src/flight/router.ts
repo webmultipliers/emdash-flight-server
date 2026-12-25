@@ -38,6 +38,7 @@
  * - /account                every booking of the sponsors their account is for
  */
 
+import { mainOf } from "./address.ts";
 import { FILM_TYPES, isFilm, SOUND_TYPES } from "./limits.ts";
 import { waitUntil } from "cloudflare:workers";
 
@@ -55,6 +56,7 @@ import why from "./client/why.js?raw";
 import { ADS_OF } from "./ads.ts";
 import { readBody } from "./body.ts";
 import { isBot } from "./bots.ts";
+import { isHost } from "./networks.ts";
 import { count } from "./count.ts";
 import { follow, TRAP } from "./clicks.ts";
 import { IMAGE_KEY, IMAGE_TYPES, isWorded } from "./creative.ts";
@@ -81,6 +83,8 @@ import { report } from "./reports.ts";
 import { orderPage, say, sponsorPage, stopPage } from "./sponsor.ts";
 import { dayIn } from "./time.ts";
 import { hex } from "./tokens.ts";
+import { VERSION } from "./updates.ts";
+import { metered, noteRequest } from "./usage.ts";
 
 export interface FlightEnv {
 	FLIGHT_DB: D1Database;
@@ -96,8 +100,19 @@ export interface FlightEnv {
 /** The longest body either address reads, in bytes. */
 const MOST_BODY = 20000;
 
+/** Whether an address is a website's, for its ads, and not one that a person or another program opens. */
+export const isAd = (request: Request): boolean => /^\/v1\/|\/flight\.js$/.test(new URL(request.url).pathname);
+
 /** Answer one of Flight's addresses, or return null for anything else. */
-export function handleFlight(request: Request, env: FlightEnv): Promise<Response> | null {
+export function handleFlight(request: Request, real: FlightEnv): Promise<Response> | null {
+	// What an ad uses is known from its counts (usage.ts). Without a database this is a branch preview.
+	const isPage = !isAd(request) && Boolean(real.FLIGHT_DB);
+	const answer = route(request, isPage ? { ...real, FLIGHT_DB: metered(real.FLIGHT_DB, "pages") } : real);
+	if (answer && isPage) noteRequest(real.FLIGHT_DB, "pages");
+	return answer;
+}
+
+function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	const { pathname, origin } = new URL(request.url);
 	const site = /^\/([a-z][a-z0-9-]{0,39})\/flight\.js$/.exec(pathname);
 	if (site) return serveScript(env.FLIGHT_DB, site[1], origin);
@@ -140,6 +155,8 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname.startsWith("/v1/film/")) return serveFilm(env.MEDIA, pathname.slice("/v1/film/".length), request.headers.get("Range"));
 	if (pathname.startsWith("/v1/html/")) return htmlAd(request, env, pathname.slice("/v1/html/".length), origin);
+	// For the daily look from outside (scripts/update.mjs). It says nothing else.
+	if (pathname === "/v1/version") return Promise.resolve(Response.json({ version: VERSION }, { headers: { "Cache-Control": "no-store" } }));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);
 	if (pathname === "/v1/pick") return answer(request, env, onPick);
@@ -182,6 +199,8 @@ const countryIn = (request: Request): string => {
 	const { country } = (request.cf ?? {}) as { country?: unknown };
 	return typeof country === "string" ? country : "";
 };
+/** Whether it comes from the network of a hosting company. The network itself goes no further than here. */
+const hosted = (request: Request): boolean => isHost((request.cf as { asn?: unknown } | undefined)?.asn);
 const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error)));
 
 /** Do it before the answer, and to its end also when the reader is gone by then: most of this is sent as a page is left. */
@@ -217,7 +236,7 @@ async function onPreview(request: Request, env: FlightEnv, body: unknown): Promi
 /** The same answer whatever happened, so a sender learns nothing by probing. */
 async function onCount(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	await finish(async () => {
-		if (!(await flooding(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request));
+		if (!(await flooding(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request), hosted(request));
 	}, "A message wasn't counted");
 	return Response.json({ ok: true });
 }
@@ -225,14 +244,14 @@ async function onCount(request: Request, env: FlightEnv, body: unknown): Promise
 /** An answer to a poll counts as anything else does, and gets how others answered. */
 async function onAnswer(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await flooding(request, env, "count")) return refused();
-	return Response.json((await answered(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request))) ?? { ok: false });
+	return Response.json((await answered(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request), hosted(request))) ?? { ok: false });
 }
 
 /** The same answer whatever happened, as for a count. */
 async function onReport(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	await finish(async () => {
 		if (!(await tooMany(request, env, "report")))
-			await report(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), new URL(request.url).origin, bot(request));
+			await report(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), await mainOf(env.FLIGHT_DB, new URL(request.url).origin), bot(request));
 	}, "A report wasn't kept");
 	return Response.json({ ok: true });
 }

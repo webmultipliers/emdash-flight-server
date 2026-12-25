@@ -12,6 +12,7 @@ import { LATELY, type Lately, needsAttention, type Records, RUNNING } from "../s
 import { isNewer, marked, MODE, type Mode, type Notes, type Ran, UPSTREAM, VERSION } from "../updates.ts";
 import { isDue } from "../deals.ts";
 import { toOffer } from "../waiting.ts";
+import { METER_NAMES, PLANS, sharesOf, SOURCES, type Usage } from "../usage.ts";
 import { booking } from "./forms.ts";
 import { type Guide, guide, guiding, sell, starting, steps } from "./guide.ts";
 import { unread } from "./letters.ts";
@@ -94,6 +95,46 @@ export function halted(stopped: Stuck[], now: number): Block[] {
 	];
 }
 
+/** How much of its Cloudflare plan the server used. */
+export function limits(used: Usage): Block[] {
+	const plan = used.plan ?? "free";
+	const { name, each } = PLANS[plan];
+	const shares = sharesOf(used);
+	const other = plan === "free" ? "paid" : "free";
+	const many = (count: number) => Math.round(count).toLocaleString("en-US");
+	const on = (which: keyof typeof PLANS, label: string): ActionElement => ({ type: "button", action_id: "on-plan", label, value: which, style: "secondary" });
+	return [
+		heading("Cloudflare’s limits", used.plan === null ? undefined : on(other, `It is on the ${PLANS[other].name}`)),
+		table(
+			[
+				{ key: "what", label: each === "day" ? "Today, in UTC" : "This month, in UTC" },
+				{ key: "share", label: "Used", format: "number" },
+				{ key: "used", label: "About", format: "number" },
+				{ key: "has", label: `The ${name} has`, format: "number" },
+				{ key: "most", label: "Most of it" },
+			],
+			shares.map(({ meter, used: so, has, percent, most }) => ({
+				what: METER_NAMES[meter],
+				share: percent > 0 && percent < 1 ? "Under 1%" : `${Math.floor(percent)}%`,
+				used: many(so),
+				has: many(has),
+				most: most ? SOURCES[most] : "Nothing yet",
+			})),
+			"",
+		),
+		{
+			type: "context",
+			text: "An estimate of what this server used, not what will be. Other Workers in your Cloudflare account share the limits and aren’t in it. You get an email at 80%.",
+		},
+		...(used.plan === null
+			? [
+					{ type: "context", text: "Which Cloudflare plan is this server on? Until you say so, the free one is meant." } as Block,
+					{ type: "actions", elements: [on("free", "The free plan"), on("paid", "The $5 plan")] } as Block,
+				]
+			: []),
+	];
+}
+
 /** What is live, what needs attention and what ends soon. */
 export function overview(
 	all: Records,
@@ -107,6 +148,7 @@ export function overview(
 	emails?: Details["emails"],
 	stopped: Stuck[] = [],
 	reported: Reported[] = [],
+	used?: Usage,
 ): Block[] {
 	const title: Block = { type: "header", text: "Overview" };
 	const first = all.has.hidden ? [] : guiding(all) ? [...guide(all, stood, server, seen, given), steps(false)] : sell(all, stood, server, today);
@@ -300,6 +342,8 @@ export function overview(
 		...chart([...daily.values()]),
 		booking(all, today),
 		...lists,
+		// Before the first ad there is nothing to say of it, and a first step to take.
+		...(used && all.has.served ? limits(used) : []),
 		{ type: "actions", elements: [link("How this server works", `${server}/`)] },
 		...again,
 		...(all.refused.length > 0 ? [{ type: "context", text: `Last ${LATELY} days. ${leftOut(all.refused)}` } as Block] : []),

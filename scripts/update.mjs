@@ -16,6 +16,9 @@
  * come every day don't take each other's turn.
  * With "stay": true nothing is proposed. scripts/version.mjs does what the
  * admin's Version screen asks for.
+ *
+ * With "address": "https://…" the workflow also asks the server there each day
+ * whether it answers, and which version it runs (lookIn()).
  */
 
 import { execFileSync, spawnSync } from "node:child_process";
@@ -397,6 +400,62 @@ export async function daily({ source, now = Date.now(), ...options }) {
 		: `Already proposed ${update.latest}: ${url}`;
 }
 
+/** What the issue is called. It is found again by that, so it never changes. */
+const UNWELL = "Your ad server needs a look";
+/** How long a merge may take to reach the server, in milliseconds. The run a day after one is a little early or late. */
+const DEPLOYS = 20 * 3600 * 1000;
+
+const wait = (time) => new Promise((resolve) => setTimeout(resolve, time));
+
+/** Which version a server says it runs, or why nobody can tell. It is asked again before that is believed. */
+async function versionAt(address, { get, pause }) {
+	let why = "";
+	for (let tries = 0; tries < 3; tries++) {
+		if (tries > 0) await wait(pause);
+		try {
+			const response = await get(`${address}/v1/version`, { signal: AbortSignal.timeout(20_000) });
+			const { version } = response.ok ? await response.json() : {};
+			if (typeof version === "string") return { version };
+			why = response.ok ? "Something else than this ad server answered there." : `It answered with an error (${response.status}).`;
+		} catch (error) {
+			why = error instanceof SyntaxError ? "Something else than this ad server answered there." : "Nothing answered there.";
+		}
+	}
+	return { why };
+}
+
+/** What is wrong with the server at an address, or nothing. */
+async function wrongAt(address, now, options) {
+	if (typeof address !== "string" || !/^https?:$/.test(URL.canParse(address) ? new URL(address).protocol : ""))
+		return "The `address` in `updates.json` isn't a whole one. It should be like `https://sponsors.example.com`.";
+	const { origin } = new URL(address);
+	const { version, why } = await versionAt(origin, options);
+	if (why)
+		return `Your ad server at ${origin} didn't answer as it should. ${why} It was asked three times. Your websites may be without ads.\n\nOpen that address yourself. If it doesn't open, look at the Worker in Cloudflare: whether its last deploy went through, and whether the account is at a limit.`;
+	const current = JSON.parse(git("show", "HEAD:package.json")).version;
+	const since = Number(git("log", "-1", "--first-parent", "--format=%ct", "HEAD", "--", "package.json")) * 1000;
+	if (version === current || now - since < DEPLOYS) return "";
+	return `Your ad server at ${origin} runs version ${version}, and this repository has ${current} since ${new Date(since).toISOString().slice(0, 10)}. So what was merged didn't reach it. It goes on working as it is.\n\nIn Cloudflare, open the Worker, then Deployments, and look at why the last build failed.`;
+}
+
+/** Ask the server from outside whether it is well. When it isn't, that is one issue, which is closed once it is. */
+export async function lookIn({ repository, token, api, now = Date.now(), get = fetch, pause = 20_000 }) {
+	const { address } = settings();
+	if (!address) return "";
+	const { must } = github({ repository, token, api });
+	const wrong = await wrongAt(address, now, { get, pause });
+	const open = (await must("GET", "/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100")).find((one) => one.title === UNWELL && !one.pull_request);
+	if (!wrong) {
+		if (!open) return "The server answers, and runs what it should.";
+		await must("POST", `/issues/${open.number}/comments`, { body: "It answers again, and runs the version it should." });
+		await must("PATCH", `/issues/${open.number}`, { state: "closed" });
+		return "The server is well again.";
+	}
+	if (open) return `The server still needs a look: ${open.html_url}`;
+	const body = `${wrong}\n\nThis was asked once, from GitHub, and is asked again every day. This issue closes by itself when the server is well. To stop being asked, take \`address\` out of \`updates.json\`.`;
+	return `The server needs a look: ${(await must("POST", "/issues", { title: UNWELL, body })).html_url}`;
+}
+
 /** The withdrawn versions, for someone at a computer. Without an answer from GitHub nobody can say, so they are told that. */
 async function withdrawnHere(options) {
 	try {
@@ -414,6 +473,11 @@ async function main() {
 		.slice(2)
 		.find((one) => /^v?\d/.test(one))
 		?.replace(/^v/, "");
+	if (proposing && !to) {
+		// Whatever comes of it, updates go on.
+		const found = await lookIn({ repository: process.env.GITHUB_REPOSITORY, token, api }).catch((error) => `Couldn't look at the server: ${error.message}`);
+		if (found) say(found);
+	}
 	if (!to && mode() === "stay") return say("This copy stays on its version: updates.json says so. Name a version to have it anyway.");
 	if (proposing && !to)
 		return say(

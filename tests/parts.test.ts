@@ -10,7 +10,7 @@ import { linksOf } from "../src/flight/links.ts";
 import { missing, owing, readParts, schedule, splitPrice } from "../src/flight/orders.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
-import { rememberServer } from "../src/flight/letters.ts";
+import { rememberServer } from "../src/flight/address.ts";
 import { history, type Order, type Values } from "../src/flight/store.ts";
 import { ACTOR, add, everything, NOW, setUp } from "./helpers.ts";
 

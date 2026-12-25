@@ -4,7 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { recordPayment } from "../src/flight/billing.ts";
-import { correspond, rememberServer, sendLetters, tellLate } from "../src/flight/letters.ts";
+import { rememberServer } from "../src/flight/address.ts";
+import { correspond, sendLetters, tellLate } from "../src/flight/letters.ts";
 import type { Values } from "../src/flight/store.ts";
 import { ACTOR, add, NOW, setUp } from "./helpers.ts";
 

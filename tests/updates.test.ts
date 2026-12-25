@@ -10,7 +10,7 @@ import { test } from "node:test";
 
 import { getCoreMigrationIdentity } from "emdash/migrations";
 
-import { daily, describe, install, mode, notesBetween, prepare, propose, ripe, waitsFor } from "../scripts/update.mjs";
+import { daily, describe, install, lookIn, mode, notesBetween, prepare, propose, ripe, waitsFor } from "../scripts/update.mjs";
 import { answer } from "../scripts/version.mjs";
 import { screen } from "../src/flight/screens.ts";
 import { update } from "../src/flight/screens/overview.ts";
@@ -431,6 +431,79 @@ async function living(own: Record<string, string>) {
 		},
 	};
 }
+
+test("a server that is gone, or that a merge never reached, is one issue until it is well", async () => {
+	const { root, git, source, copy } = repositories({ "updates.json": '{ "stay": true, "address": "https://ads.example/" }\n' });
+	const { github, answers, asked } = await pretend();
+	const issues: { number: number; title: string; body: string; html_url: string }[] = [];
+	const merged = Date.parse("2027-01-10T12:00:00Z");
+	const look = async (get: () => Promise<Response>, hours = 0) => {
+		answers["GET /issues"] = [200, issues];
+		answers["POST /issues"] = [201, { html_url: "issue/7" }];
+		asked.length = 0;
+		const options = { repository: "someone/ads", token: "test", api: `http://127.0.0.1:${(github.address() as AddressInfo).port}` };
+		let tries = 0;
+		const said = await lookIn({
+			...options,
+			now: merged + hours * 3600000,
+			pause: 1,
+			get: ((address: string) => {
+				assert.equal(address, "https://ads.example/v1/version");
+				tries++;
+				return get();
+			}) as typeof fetch,
+		});
+		const made = asked.find((one) => one.method === "POST" && one.path === "/issues")?.body;
+		if (made) issues.push({ number: 7, html_url: "issue/7", ...(made as { title: string; body: string }) });
+		return { said, tries, made: made?.body as string | undefined };
+	};
+	const runs = (version: string) => async () => Response.json({ version });
+	const dead = () => Promise.reject(new TypeError("fetch failed"));
+
+	await inside(copy, async () => {
+		git("copy", "fetch", "-q", source, "v1.1.0");
+		assert.deepEqual(await look(runs("1.0.0")), { said: "The server answers, and runs what it should.", tries: 1, made: undefined });
+
+		// It fails twice, and answers in the end.
+		const slow = [dead, async () => new Response("", { status: 500 }), runs("1.0.0")];
+		assert.equal((await look(() => (slow.shift() ?? dead)())).tries, 3);
+		assert.equal(issues.length, 0);
+
+		const gone = await look(dead);
+		assert.equal(gone.tries, 3);
+		assert.match(gone.made ?? "", /at https:\/\/ads\.example didn't answer.*Nothing answered there/);
+		assert.deepEqual(await look(dead), { said: "The server still needs a look: issue/7", tries: 3, made: undefined });
+		assert.equal((await look(runs("1.0.0"))).said, "The server is well again.");
+		assert.deepEqual(asked.at(-1), { method: "PATCH", path: "/issues/7", body: { state: "closed" } });
+		issues.length = 0;
+
+		assert.match((await look(async () => new Response("<p>Parked</p>"))).made ?? "", /Something else than this ad server/);
+		issues.length = 0;
+
+		// A merge, and a server that never got it.
+		const when = { ...process.env, GIT_COMMITTER_DATE: new Date(merged).toISOString() };
+		const update = prepare({ source, to: "1.1.0" });
+		assert.ok(update);
+		execFileSync("git", ["merge", "-q", "--no-ff", "-m", "Merge the update", update.commit], { cwd: copy, env: when });
+		assert.equal((await look(runs("1.0.0"), 2)).made, undefined, "it takes a while");
+		assert.match((await look(runs("1.0.0"), 23.5)).made ?? "", /runs version 1\.0\.0, and this repository has 1\.1\.0 since 2027-01-10/);
+		assert.match((await look(runs("1.0.0"), 48)).said, /still needs a look/);
+		assert.equal((await look(runs("1.1.0"), 72)).said, "The server is well again.");
+		issues.length = 0;
+
+		// An address kept through an update, and none at all.
+		assert.match(git("copy", "show", "HEAD:updates.json"), /ads\.example/);
+		writeFileSync(join(copy, "updates.json"), '{ "address": "ads.example" }');
+		git("copy", "commit", "-qam", "Not a whole address");
+		assert.match((await look(dead)).made ?? "", /isn't a whole one/);
+		writeFileSync(join(copy, "updates.json"), '{ "automatic": false }');
+		git("copy", "commit", "-qam", "No address");
+		assert.deepEqual(await look(dead), { said: "", tries: 0, made: undefined });
+		assert.equal(asked.length, 0);
+	});
+	github.close();
+	rmSync(root, { recursive: true });
+});
 
 test("a copy that updates by itself keeps up with a release every day", async () => {
 	const it = await living({ "updates.json": '{ "automatic": true }\n' });

@@ -7,8 +7,9 @@ import { isBot } from "../src/flight/bots.ts";
 import { count } from "../src/flight/count.ts";
 import { decide } from "../src/flight/decide.ts";
 import { linksOf, setLink } from "../src/flight/links.ts";
+import { isHost } from "../src/flight/networks.ts";
 import { preview, previewToken } from "../src/flight/preview.ts";
-import { csv, leftOut, report } from "../src/flight/report.ts";
+import { csv, fromHosts, leftOut, report } from "../src/flight/report.ts";
 import { ask, bookRequest } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage, sponsorPage } from "../src/flight/sponsor.ts";
@@ -109,6 +110,34 @@ test("known bots are told from readers", () => {
 	];
 	for (const one of reader) assert.equal(isBot(one), false, String(one));
 	for (const one of bots) assert.equal(isBot(one), true, one);
+});
+
+test("a hosting company's network is known by its number, and one where readers come out isn't there", () => {
+	for (const one of [16509, 24940, 14061]) assert.equal(isHost(one), true, String(one));
+	for (const one of [13335, 15169, 7922, "16509", undefined]) assert.equal(isHost(one), false, String(one));
+});
+
+test("showings from hosting companies are counted, and reports, files and the sponsor's page say how many", async () => {
+	const { db, sqlite, sponsor, order, shown, open } = await serving();
+	const readers = [await shown(), await shown(), await shown()];
+	const send = (at: number, events: string[], hosted: boolean) => count(db, { v: 1, token: readers[at].token, events }, ORIGIN, NOW + 2, false, hosted);
+	await send(0, ["served", "seen"], true);
+	// The same showing again, and a click later on, are no other showing.
+	await send(0, ["served", "seen"], true);
+	await send(0, ["served", "seen", "click"], true);
+	await send(1, ["served", "seen"], false);
+	await send(2, ["served"], true);
+	assert.deepEqual({ ...sqlite.prepare("SELECT served, seen, clicks, hosted FROM totals").get() }, { served: 3, seen: 2, clicks: 1, hosted: 2 });
+	const [{ day }] = sqlite.prepare("SELECT day FROM totals").all() as { day: string }[];
+	const its = await report(db, { sponsor, from: day, to: day });
+	assert.equal(its.hosted, 2);
+	const words = "At least 2 of the 3 served (66.7%) came from networks of hosting companies";
+	assert.ok(fromHosts(its.hosted, its.total.served).startsWith(words));
+	assert.ok(csv("Acme", its).includes(words));
+	assert.equal((await report(db, { sponsor: sponsor + 1, from: day, to: day })).hosted, 0);
+	assert.ok((await (await open("results", (await linksOf(db, order)).results)).text()).includes(words));
+	// Nothing says so where none is known.
+	assert.equal(fromHosts(0, 3), "");
 });
 
 test("a known bot gets an ad, isn't counted, and is reported as left out", async () => {

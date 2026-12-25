@@ -15,6 +15,7 @@ import { tidyPictures } from "./pictures.ts";
 import { sumUp } from "./sums.ts";
 import { summarize } from "./summary.ts";
 import { checkForUpdate, noteVersion } from "./updates.ts";
+import { metered, noteRequest, takeUsage } from "./usage.ts";
 import { watch, watchWaiting } from "./watch.ts";
 
 type Work = (db: D1Database, bucket: R2Bucket, now: number) => Promise<unknown>;
@@ -38,6 +39,7 @@ const HOURLY: Partial<Record<Job, Work>> = {
 	credits: (db, _, now) => endCredits(db, now),
 	letters: (db, _, now) => correspond(db, now),
 	sums: (db, _, now) => sumUp(db, now),
+	usage: (db, _, now) => takeUsage(db, now),
 };
 
 /** The minute of the hour of each hourly job, by its place among them. Every tenth minute is left to the clicks and payments. */
@@ -52,7 +54,9 @@ export const TELLS = 20;
  *
  * @param send Sends the emails that wait. It needs EmDash, which the Worker has.
  */
-export function trigger(db: D1Database, bucket: R2Bucket, now: number, send: () => Promise<void>, hourly = HOURLY): Promise<unknown>[] {
+export function trigger(real: D1Database, bucket: R2Bucket, now: number, send: () => Promise<void>, hourly = HOURLY): Promise<unknown>[] {
+	noteRequest(real, "jobs");
+	const db = metered(real, "jobs");
 	const time = new Date(now * 1000);
 	const minute = time.getUTCMinutes();
 	const onTheHour = minute === 0;

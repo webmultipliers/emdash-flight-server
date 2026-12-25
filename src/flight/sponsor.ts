@@ -8,6 +8,7 @@
  * the operator's records.
  */
 
+import { mainOf } from "./address.ts";
 import {
 	acceptable,
 	accept,
@@ -60,7 +61,7 @@ import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, r
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
 import { draftLink, FRAGMENT, previewToken } from "./preview.ts";
 import { type Act, actsIn, redeem, tellActs } from "./acts.ts";
-import { type AdDid, adsDid, inView, leftOut, NOTE, percent, sum } from "./report.ts";
+import { type AdDid, adsDid, inView, fromHosts, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
 	type Agreed,
@@ -418,7 +419,7 @@ async function offers(
 		answers,
 		form,
 		await sender(),
-		url.origin,
+		await mainOf(db, url.origin),
 		now,
 		spots,
 		file,
@@ -1151,7 +1152,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 	const [counted, left, each] = await db.batch([
 		db
 			.prepare(
-				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks, SUM(seconds) AS seconds, SUM(timed) AS timed FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
+				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks, SUM(seconds) AS seconds, SUM(timed) AS timed, SUM(hosted) AS hosted FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
 			)
 			.bind(order.id),
 		// Nothing is refused before an order starts. A day's slack covers every time zone.
@@ -1171,7 +1172,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 		{ order: order.id },
 	);
 	const ads = each.results as AdDid[];
-	const rows = counted.results as (Day & { placement_id: number; seconds: number; timed: number })[];
+	const rows = counted.results as (Day & { placement_id: number; seconds: number; timed: number; hosted: number })[];
 	const all = sum(rows);
 	const stayed = inView({ seconds: rows.reduce((so, one) => so + one.seconds, 0), timed: rows.reduce((so, one) => so + one.timed, 0) });
 	const cells = (one: Omit<Day, "day">) => [one.served, one.seen, one.clicks].map((many) => `<td>${many.toLocaleString("en-US")}</td>`).join("");
@@ -1223,7 +1224,19 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 			${booked.creatives.map((ad) => didBox(ad, acts, booked.creatives.length > 1)).join("")}
 			${short ? `<div class="shown">${days}</div><div class="printed">${short}</div>` : days}`
 	}
-	${folded("How this is counted", `${NOTE} ${leftOut(left.results as { reason: string; refused: number }[])}`)}`;
+	${folded(
+		"How this is counted",
+		[
+			NOTE,
+			leftOut(left.results as { reason: string; refused: number }[]),
+			fromHosts(
+				rows.reduce((so, one) => so + one.hosted, 0),
+				all.served,
+			),
+		]
+			.filter(Boolean)
+			.join(" "),
+	)}`;
 }
 
 /** Small print that is one line until someone wants it, and whole on paper. */
@@ -1417,7 +1430,7 @@ async function bookingPage(
 	if (sent.get("do") === "write") {
 		const words = sent.get("words") ?? "";
 		try {
-			return (await theyWrote(db, order, ad, words, url.origin, now)) ? back : enough();
+			return (await theyWrote(db, order, ad, words, await mainOf(db, url.origin), now)) ? back : enough();
 		} catch (error) {
 			if (!(error instanceof Problem)) throw error;
 			return standing({ creative: ad.id, words, problems: [error.message] });
@@ -1443,7 +1456,7 @@ async function bookingPage(
 			ad,
 			(await answersOn(db, ad.id)).filter((each) => each.order_id === order.id),
 		).good !== undefined;
-	return again || (await answerAd(db, order, ad, change?.versions ?? [], url.origin, now)) ? back : enough();
+	return again || (await answerAd(db, order, ad, change?.versions ?? [], await mainOf(db, url.origin), now)) ? back : enough();
 }
 
 /** Keep one of a sponsor's own pictures, or forget one. */
@@ -1829,7 +1842,7 @@ async function accepting(db: D1Database, booked: Records, order: Order, sent: UR
 	const name = clean(sent.get("name") ?? "");
 	const says = name === "" ? "Type your name to accept it." : name.length > LONGEST_NAME ? `Use ${LONGEST_NAME} characters or fewer.` : "";
 	if (says) return agreementPage(db, booked, order, "", url, now, { name, says });
-	const kept = await accept(db, order, booked, words, papers, name, url.origin, now);
+	const kept = await accept(db, order, booked, words, papers, name, await mainOf(db, url.origin), now);
 	const [latest] = (await papersOf(db, order.id)).accepted;
 	return kept || latest ? to(latest.id) : say(409, "This can’t be accepted now", "Go back and reload the page of your booking. It says where it stands.");
 }

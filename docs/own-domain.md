@@ -27,20 +27,20 @@ Choose a name that ad blockers leave alone. Common lists stop every address that
 
 ## Move a server that already runs
 
-Nothing stops when you add a domain: the server answers at both addresses. Leave the old one on, and you can take your time with the rest.
+Nothing stops when you add a domain: the server answers at both addresses. The **Site URL** says which one is the main one. Leave the old one on, and you can take your time with the rest.
 
 The first two steps were tried on December 24, 2026, with EmDash 1.8.0 on a computer with two addresses, not yet on Cloudflare.
 
 1. In the admin at the old address, open Settings, General. Beside **Site URL**, press **Change domain**, enter the new one and press **Check and switch**. The check can fail although the domain works, because a Worker can't always reach itself. If your server opens at the new address in your browser, press **Use … anyway**.
 2. On the same page, press **Continue on** your new address. It signs you in there once, within 5 minutes. Add a passkey: the one you have works only at the old address.
-3. From now on, open the admin only at the new address. It gives out scripts and links with the address you opened it at, and emails to sponsors link to the address where the admin was last used.
+3. Open the Overview once. From then on, emails and every script and link you copy from the admin have the new address, also when someone opens the admin at the old one. There the Overview says that the server has moved, with a link to the new address.
 4. Go through the list below.
 
 | What | What to do |
 | --- | --- |
 | The script on your websites | Nothing at once: it goes on working. Copy the new one when it suits you. If a page has a content security policy, add the new address to it first |
 | Links you sent to sponsors, and tracked links in newsletters | Nothing. They work for as long as the old address does |
-| Emails that already wait to be sent | They have the old address, which works too |
+| Emails that already wait to be sent | They keep the old address, which works too |
 | "Advertise here" ads | They lead to the old address. Change the link of each one |
 | People who help you in the admin | Each needs a passkey at the new address. With [emails](emails.md) set up, they sign in there with a link by email and add one. An administrator can also do step 2. Anyone else goes on at the old address until emails work |
 | [Sponsors who sign in](selling.md#let-a-sponsor-or-an-agency-sign-in) | Make each account a new link, at the new address |

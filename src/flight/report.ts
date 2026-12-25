@@ -57,6 +57,8 @@ export interface Report extends Asked {
 	/** Whether there was more than a report holds. */
 	more: boolean;
 	refused: { reason: string; refused: number }[];
+	/** How many of those served came from networks of hosting companies, as far as we know them. */
+	hosted: number;
 	/** Each placement from request to click. Requests belong to no sponsor. */
 	path: Path[];
 	/** Newsletters, posts and episodes. They are counted in a way of their own, and never added to the rest. */
@@ -124,6 +126,12 @@ export function leftOut(refused: Report["refused"]): string {
 	return `Left out of the counts: ${said.length === 0 ? "nothing" : said.join("; ")}.`;
 }
 
+/** How many counted showings came from rented computers, the same everywhere it is said, or nothing where none is known. */
+export function fromHosts(hosted: number, served: number): string {
+	if (hosted === 0) return "";
+	return `At least ${hosted.toLocaleString("en-US")} of the ${served.toLocaleString("en-US")} served (${percent(hosted, served)}) came from networks of hosting companies, where programs that pretend to be readers often run. They are counted, because VPNs and offices use such networks too.`;
+}
+
 /** The report asked for. Without good dates, this month so far. */
 export function readAsked(values: Record<string, unknown>, today: string): Asked {
 	const [from, to] = [values.from, values.to].map((day) => (typeof day === "string" && isDay(day) ? day : ""));
@@ -168,7 +176,7 @@ export async function eachDid(db: D1Database, creatives: number[], sites?: numbe
 export async function report(db: D1Database, { sponsor, from, to }: Asked, sites?: number[]): Promise<Report> {
 	await ready(db);
 	const of = (column: string) => (sites ? `${column} IN ${listOf(sites)}` : "1 = 1");
-	const [rows, refused, path, earlier, ran] = await db.batch([
+	const [rows, refused, path, earlier, ran, hosts] = await db.batch([
 		db
 			.prepare(
 				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc, ${BY_DAY.map((name) => `c.${name}`).join(", ")},
@@ -211,6 +219,12 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 				WHERE t.day BETWEEN ?1 AND ?2 AND ${of("t.site_id")} GROUP BY 1, 2`,
 			)
 			.bind(from, to),
+		db
+			.prepare(
+				`SELECT COALESCE(SUM(hosted), 0) AS hosted FROM totals t
+				WHERE day BETWEEN ?1 AND ?2 AND (?3 = 0 OR flight_id IN (SELECT f.id FROM flights f JOIN orders o ON o.id = f.order_id WHERE o.sponsor_id = ?3)) AND ${of("site_id")}`,
+			)
+			.bind(from, to, sponsor),
 	]);
 	const did = ran.results as (Pick<Row, "served" | "seen" | "clicks"> & { placement_id: number; ran: string })[];
 	const said = wording(earlier.results as Earlier[]);
@@ -238,6 +252,7 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 		rows: all.slice(0, MOST_ROWS),
 		more: all.length > MOST_ROWS,
 		refused: refused.results as Report["refused"],
+		hosted: (hosts.results as { hosted: number }[])[0].hosted,
 		path: (path.results as (Omit<Path, "did" | "full"> & { id: number; full: number })[]).map(({ id, full, ...one }) => ({
 			...one,
 			full: full === 1,
@@ -265,7 +280,7 @@ export function cell(value: string | number): string {
 }
 
 /** The file for one sponsor. */
-export function csv(name: string, { from, to, rows, total, more, refused, links }: Report): string {
+export function csv(name: string, { from, to, rows, total, more, refused, hosted, links }: Report): string {
 	// Only a file with a timed showing in it has the column, so the others stay as they were.
 	const timed = total.timed > 0;
 	const numbers = (one: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed">) => [
@@ -281,6 +296,7 @@ export function csv(name: string, { from, to, rows, total, more, refused, links 
 		["Dates", `${from} to ${to}`],
 		["How it is counted", timed ? `${NOTE} ${TIME_NOTE}` : NOTE],
 		["Left out", leftOut(refused)],
+		...(hosted > 0 ? [["From hosting companies", fromHosts(hosted, total.served)]] : []),
 		...(more ? [["Note", `This file holds the latest ${MOST_ROWS} rows. Choose fewer days to get the rest. The total counts them all.`]] : []),
 		[],
 		["Day", "Website", "Placement", "Message", "Served", "Seen", "Seen rate", "Clicks", "Click rate", ...(timed ? ["Time in view"] : [])],

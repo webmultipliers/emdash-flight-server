@@ -42,7 +42,7 @@ import { readSizes } from "./pictures.ts";
 import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, tellActs } from "./acts.ts";
-import { type AdDid, adsDid, leftOut, money, rates, readAsked, report } from "./report.ts";
+import { type AdDid, adsDid, fromHosts, leftOut, money, rates, readAsked, report } from "./report.ts";
 import { type Agreed, bookRequest, declineRequest } from "./requests.ts";
 import { CEILING, onSites } from "./sites.ts";
 import { load, onPage, type Want, wantOf } from "./load.ts";
@@ -753,7 +753,7 @@ export const TOOLS: Record<string, Tool> = {
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
 			const all = await load(db, { now, during: asked });
-			const [{ rows, total, more, refused, path, links }, delivery, byMonth] = await Promise.all([
+			const [{ rows, total, more, refused, hosted, path, links }, delivery, byMonth] = await Promise.all([
 				report(db, asked),
 				audit(db, asked, now),
 				earned(db, asked, now),
@@ -771,6 +771,7 @@ export const TOOLS: Record<string, Tool> = {
 				}),
 				newsletters_posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
 				not_counted: leftOut(refused),
+				from_hosting_companies: fromHosts(hosted, total.served) || undefined,
 				sold_and_served: {
 					note: `${AUDIT_NOTE} The reasons name other sponsors, so they are for the operator only.`,
 					bookings: delivery.all.map((one) => ({

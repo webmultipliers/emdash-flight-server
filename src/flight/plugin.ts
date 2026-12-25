@@ -1,5 +1,6 @@
 /** Flight in EmDash: its pages in the admin, and what happens when something on them is pressed or saved. */
 
+import { mainOf, moved, openedAt, settleAddress } from "./address.ts";
 import { sizeOf } from "./backup.ts";
 import { env } from "cloudflare:workers";
 import type { Block, BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server";
@@ -26,7 +27,7 @@ import { advertise, openPage, setSteps } from "./advertise.ts";
 import { audit } from "./audit.ts";
 import { type Ad, LIMITS } from "./creative.ts";
 import { followed, forgetLink } from "./follow.ts";
-import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts";
+import { correspond, sendLetter, skipLetter } from "./letters.ts";
 import { inspect } from "./inspect.ts";
 import { replaceKey } from "./key.ts";
 import { coded, codeOf } from "./html.ts";
@@ -86,6 +87,7 @@ import { addDays, dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
 import { offered, unlist } from "./waiting.ts";
 import { newsOf, VERSION, versionsRun } from "./updates.ts";
+import { isPlan, metered, setPlan, usage } from "./usage.ts";
 
 const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
 const isView = (value: unknown): value is View => isTable(value) || PAGES.some((page) => page.view === value);
@@ -432,6 +434,10 @@ async function act(
 		case "steps-show":
 			await setSteps(db, action === "steps-show");
 			return { place: { view: "overview" }, done: action === "steps-show" ? undefined : "Hidden. A button at the end of this screen brings them back." };
+		case "on-plan":
+			if (!isPlan(value)) return { place: page };
+			await setPlan(db, value);
+			return { place: { view: "overview" }, done: "Noted. You get an email before its limit." };
 		case "pick-use": {
 			const { id, seen } = value as { id: number; seen: string };
 			await approvePick(db, Number(id), String(seen), actor, now);
@@ -751,14 +757,15 @@ const toolRoutes = Object.fromEntries(
 			permission: "plugins:manage" as const,
 			methods: ["POST" as const],
 			handler: async (ctx: { input: unknown; request: Request; user?: { email: string } }) => {
-				const { FLIGHT_DB: db, DB: library, MEDIA: bucket } = env as unknown as Bindings;
+				const { FLIGHT_DB, DB: library, MEDIA: bucket } = env as unknown as Bindings;
+				const db = metered(FLIGHT_DB, "admin");
 				return run(
 					name,
 					{
 						db,
 						library,
 						bucket,
-						server: new URL(ctx.request.url).origin,
+						server: await mainOf(db, new URL(ctx.request.url).origin),
 						actor: { name: ctx.user?.email ?? "unknown", via: "mcp" },
 						now: Math.floor(Date.now() / 1000),
 					},
@@ -786,11 +793,13 @@ export function createPlugin() {
 				// Whoever can sign in gets here, and staff.ts says what they see and change.
 				permission: "content:read",
 				handler: async (ctx): Promise<BlockResponse> => {
-					const bindings = env as unknown as Bindings;
+					const real = env as unknown as Bindings;
+					const bindings = { ...real, FLIGHT_DB: metered(real.FLIGHT_DB, "admin") };
 					const db = bindings.FLIGHT_DB;
 					const interaction = ctx.input as BlockInteraction;
 					const now = Math.floor(Date.now() / 1000);
 					const person = await whoIs(db, ctx.user);
+					const opened = new URL(ctx.request.url).origin;
 					if (!person)
 						return {
 							blocks: [
@@ -798,6 +807,8 @@ export function createPlugin() {
 								{ type: "empty", title: "You don’t have a job here yet.", description: "Ask an administrator to choose what you can do, under People." },
 							],
 						};
+					// What goes out has the main address, wherever the admin is open.
+					const server = await settleAddress(db, bindings.DB, opened);
 					const { sites } = person;
 					const read = async (where: Place) => load(db, { ...(await wanting(db, where, now, sites)), sites });
 					let place: Place;
@@ -805,17 +816,10 @@ export function createPlugin() {
 					let key: string | undefined;
 					try {
 						await permit(db, person, interaction, now);
-						const outcome = await act(
-							bindings,
-							interaction,
-							{ name: ctx.user?.email ?? "unknown", via: "screen", sites },
-							now,
-							new URL(ctx.request.url).origin,
-						);
+						const outcome = await act(bindings, interaction, { name: ctx.user?.email ?? "unknown", via: "screen", sites }, now, server);
 						place = outcome.place;
 						key = outcome.key;
 						if (outcome.done) toast = { type: "success", message: outcome.done };
-						await rememberServer(db, new URL(ctx.request.url).origin);
 						// What was just answered or booked can be told to its sponsor right away.
 						if (outcome.done) await closeStale(db, now);
 						if (outcome.done) await correspond(db, now, true).catch((error) => console.error("[flight] Emails to sponsors failed:", error));
@@ -893,7 +897,6 @@ export function createPlugin() {
 					const news = versions ? await newsOf(db) : undefined;
 					const ran = versions ? await versionsRun(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
-					const server = new URL(ctx.request.url).origin;
 					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
 					const spot = one?.view === "placements" ? await pickOf(db, one.id, now) : undefined;
 					// What is also used elsewhere is only read here, and its results are for both. Its sponsor's own page can answer for them.
@@ -933,7 +936,7 @@ export function createPlugin() {
 						: undefined;
 					const clicks = one?.view === "mentions" ? await clickDays(db, one.id) : undefined;
 					const staff = view === "staff" ? { people: await people(db, bindings.DB), log: await jobLog(db) } : undefined;
-					const blocks = screen(
+					const drawn = screen(
 						place,
 						all,
 						{
@@ -953,6 +956,7 @@ export function createPlugin() {
 							ran,
 							emails,
 							stopped: view === "overview" && !person.job ? await stuck(db, now) : undefined,
+							usage: view === "overview" && !person.job ? await usage(db, now) : undefined,
 							guide,
 							asked,
 							said,
@@ -996,6 +1000,7 @@ export function createPlugin() {
 						server,
 						now,
 					);
+					const blocks = openedAt(drawn, server, opened);
 					const note: Block[] = closed
 						? [
 								{
@@ -1006,7 +1011,7 @@ export function createPlugin() {
 							]
 						: [];
 					const [heading, ...rest] = person.job ? fitting(blocks, person, closed) : blocks;
-					return { blocks: person.job ? [heading, ...note, ...rest] : blocks, toast };
+					return { blocks: [heading, ...(view === "overview" ? moved(server, opened) : []), ...note, ...rest], toast };
 				},
 			},
 		},

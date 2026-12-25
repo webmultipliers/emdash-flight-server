@@ -34,6 +34,7 @@ import type { Importing } from "./import.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
 import type { Figure } from "./figures.ts";
+import type { Showcase, Shown } from "./showcase.ts";
 import type { Outcome, Teller } from "./outcomes.ts";
 import type { Links } from "./links.ts";
 import type { Attempt, PayAccount } from "./pay.ts";
@@ -129,6 +130,8 @@ export interface Details {
 	came?: Outcome[];
 	/** On an order’s screen: the numbers the operator added to its results. */
 	figures?: Figure[];
+	/** On an order’s screen: the public page of its results, and what one would say or why there can’t be one. */
+	showcase?: { its: Showcase | null; words: Shown | { why: string } };
 	/** On a package's and an order's screen: the proposals made from it. On the Deals screen, all of them, without their links. */
 	proposals?: Proposal[];
 	/** On an order's screen: its invoices and credit notes. On the Reports screen: those of the days it shows. */

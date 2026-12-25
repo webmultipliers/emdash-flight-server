@@ -45,6 +45,7 @@ import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from ".
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, redeem } from "./acts.ts";
 import { dropFigure, figuresOf, keepFigure } from "./figures.ts";
+import { askToShow, showcaseOf, shownFor, takeDown } from "./showcase.ts";
 import { outcomes, setTeller, tellerOf } from "./outcomes.ts";
 import { type AdDid, adsDid, eachDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
@@ -540,6 +541,14 @@ async function act(
 			await dropFigure(db, Number(id), Number(figure), actor, now);
 			return { place: { view: "orders", id: Number(id), tab: "For the sponsor" }, done: "Removed." };
 		}
+		case "show-ask":
+		case "show-off": {
+			const id = Number((value as { id: unknown }).id);
+			if (action === "show-ask") await askToShow(db, id, actor, now);
+			else if (!(await takeDown(db, id, now, actor))) throw new Problem("There is no such page any more.");
+			const done = action === "show-ask" ? "Their order page asks them now. Send them the order link." : "Done. Nobody can open that page.";
+			return { place: { view: "orders", id, tab: "For the sponsor" }, done };
+		}
 		case "teller-new":
 		case "teller-off": {
 			const id = Number((value as { id: unknown }).id);
@@ -954,6 +963,7 @@ export function createPlugin() {
 								? await outcomes(db, { ...asking, sites })
 								: undefined;
 					const figures = links && one ? await figuresOf(db, { order: one.id }) : undefined;
+					const showcase = links && one ? { its: await showcaseOf(db, one.id), words: await shownFor(db, one.id, now) } : undefined;
 					const invoices = links && one ? await invoicesOf(db, one.id) : undefined;
 					const written = view === "reports" ? await invoicesIn(db, asking, sites) : undefined;
 					const booked = links && all.orders.find((each) => each.id === one?.id);
@@ -1024,6 +1034,7 @@ export function createPlugin() {
 							teller,
 							came,
 							figures,
+							showcase,
 							proposals,
 							invoices,
 							written,

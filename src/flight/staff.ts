@@ -49,6 +49,8 @@ const TAKES: Record<string, Job> = {
 		"teller-off": "sell",
 		figure: "sell",
 		"figure-off": "sell",
+		"show-ask": "sell",
+		"show-off": "sell",
 	},
 	...{
 		answer: "sell",
@@ -171,6 +173,8 @@ function read(action: string, value?: unknown): Asked {
 		case "teller-new":
 		case "teller-off":
 		case "figure-off":
+		case "show-ask":
+		case "show-off":
 		case "payment-off":
 		case "credit-back":
 		case "invoice-new":

@@ -9,6 +9,7 @@ import { percent } from "../src/flight/report.ts";
 import { WHY } from "../src/flight/screens/test.ts";
 import { weakSpots } from "../src/flight/spots.ts";
 import { written } from "../src/flight/time.ts";
+import { adOf, auditsOf, type Booked, clock as timeOf, daysOf, happened, HARD, type HardDay, sayAsked, SPOTS, toldOf, verdictOf } from "./hard.ts";
 import { kindsOn } from "./kinds.ts";
 import {
 	auditOf,
@@ -310,7 +311,132 @@ function playWeek(): void {
 	at("result").scrollIntoView({ block: "start" });
 }
 
-// 4. The kinds of ad.
+// 4. The harder days.
+
+let hard = HARD[0];
+let hardDays: HardDay[] = daysOf(hard);
+/** Which reader of its first day is shown, from 0. */
+let hardAt = 0;
+/** The made-up website of each, with the spots it has. */
+const hardSites = new Map<string, ReturnType<typeof website>>();
+
+/** A sponsor has the same color wherever it is booked. */
+const toneOf = (one: Booked): number =>
+	one.sponsor === 9 ? 5 : (hard.booked.filter((each) => each.sponsor !== 9).findIndex((each) => each.sponsor === one.sponsor) % 4) + 1;
+const inSpot = (spot: string) => hard.booked.filter((one) => one.spot === spot);
+
+function showCase(): void {
+	const [first] = hardDays;
+	at("booked").replaceChildren(
+		...hard.spots.map((spot) =>
+			make(
+				"div",
+				"",
+				"",
+				make("h4", SPOTS[spot].name),
+				make("ul", "", "", ...inSpot(spot).map((one) => make("li", "", "", make("strong", one.name), `: ${one.sold.toLowerCase()}`))),
+			),
+		),
+	);
+	at("came-title").textContent = hard.days > 1 ? `What came of it, on ${written(first.day)}` : "What came of it";
+	at("came").replaceChildren(
+		...hard.spots.flatMap((spot) => [
+			...(hard.spots.length > 1 ? [make("h4", SPOTS[spot].name)] : []),
+			make(
+				"div",
+				"",
+				"bars",
+				...inSpot(spot).map((one) => {
+					const got = first.served.get(one.id) ?? 0;
+					const bar = make("div", "", `bar tone-${toneOf(one)}`, make("i"));
+					(bar.firstChild as HTMLElement).style.width = `${(100 * got) / READERS}%`;
+					if (one.voice > 0) {
+						const mark = make("b");
+						mark.style.left = `${one.voice}%`;
+						bar.appendChild(mark);
+					}
+					return make(
+						"div",
+						"",
+						"row",
+						make("span", "", "", make("strong", one.name)),
+						bar,
+						make("span", `${percent(got, READERS) || "0%"}, ${one.voice > 0 ? `sold ${one.voice}%` : "what is left"}`),
+					);
+				}),
+			),
+		]),
+		...toldOf(hard, hardDays).map((one) => make("p", one)),
+		make("h4", "What the server’s check of the booking says"),
+		...auditsOf(hard, hardDays).flatMap((one) => {
+			const its = hard.booked.find((each) => each.id === one.flight) as Booked;
+			const { website: ours, sponsor } = verdictOf(one);
+			const where = hard.about.length > 1 ? `, ${SPOTS[its.spot].name.toLowerCase()}` : "";
+			return [
+				make(
+					"dl",
+					"",
+					"says",
+					make("dt", `To the website${where}`),
+					make("dd", ours),
+					...(ours === sponsor ? [] : [make("dt", `To ${its.name}`), make("dd", sponsor)]),
+				),
+			];
+		}),
+		make(
+			"p",
+			"A sponsor reads the same check on their own page, in words that never name another sponsor. The real server keeps a day’s totals, so it knows the reason and the days. Only this page, which made up every reader, can count the pages.",
+			"hint",
+		),
+	);
+	showHardReader();
+}
+
+function showHardReader(): void {
+	const { reader, asked, spots } = hardDays[0].seen[hardAt];
+	let site = hardSites.get(hard.key);
+	if (!site) {
+		// Each has a page of its own, because a page's slots don't change.
+		const frame = document.createElement("iframe");
+		frame.title = "The website as this reader sees it";
+		frame.setAttribute("sandbox", "allow-same-origin allow-scripts");
+		frame.dataset.for = hard.key;
+		at("hard-sites").appendChild(frame);
+		site = website(frame, undefined, hard.spots);
+		hardSites.set(hard.key, site);
+	}
+	for (const one of at("hard-sites").querySelectorAll("iframe")) one.hidden = one.dataset.for !== hard.key;
+	const won = (spot: string) => hard.booked.find((one) => one.id === spots.find((each) => each.spot === spot)?.winner);
+	site.fill(reader.page, Object.fromEntries(hard.spots.map((spot) => [spot, ((its) => (its ? adOf(its) : null))(won(spot))])));
+	at("hard-reader").textContent =
+		`What reader ${many(hardAt + 1)} of ${many(READERS)} sees: ${PAGES[reader.page].says}, at ${timeOf(reader.minute)}${hard.holds ? `, and ${sayAsked(asked)}` : ""}.`;
+	at("hard-who").replaceChildren(
+		...spots.flatMap(({ spot, winner, chances, reasons }, order) => [
+			make("h4", spots.length > 1 ? `${order + 1}. ${SPOTS[spot].name}${order === 0 ? " chooses first" : ""}` : "Who could show"),
+			make(
+				"ul",
+				"",
+				"who",
+				...inSpot(spot).map((one) => {
+					const part = chances.get(one.id) ?? 0;
+					const bar = make("div", "", `bar tone-${toneOf(one)}`, make("i"));
+					(bar.firstChild as HTMLElement).style.width = `${part * 100}%`;
+					const why = one.id === winner ? "Drawn" : part > 0 ? "Could show" : WHY[reasons.get(one.id) as Reason];
+					return make(
+						"li",
+						"",
+						one.id === winner ? "won" : "",
+						make("div", "", "names", make("strong", one.name), make("span", percent(part, 1) || "0%")),
+						bar,
+						make("small", `${why}.`),
+					);
+				}),
+			),
+		]),
+	);
+}
+
+// 5. The kinds of ad.
 
 const shop = website(at<HTMLIFrameElement>("shop"));
 const kinds = kindsOn(new Date().toISOString().slice(0, 10));
@@ -383,6 +509,28 @@ at("mine").addEventListener("click", () => {
 at("play").addEventListener("click", play);
 at("again").addEventListener("click", begin);
 choices(
+	"case",
+	"case",
+	HARD.map(({ name, note }) => ({ label: name, note })),
+	0,
+);
+at("cases").addEventListener("input", () => {
+	hard = HARD[Number(new FormData(at<HTMLFormElement>("cases")).get("case"))];
+	hardDays = daysOf(hard);
+	hardAt = 0;
+	showCase();
+});
+at("hard-next").addEventListener("click", () => {
+	hardAt = (hardAt + 1) % READERS;
+	showHardReader();
+});
+at("hard-find").addEventListener("click", () => {
+	const { seen } = hardDays[0];
+	const later = seen.findIndex((one, index) => index > hardAt && happened(hard, one));
+	hardAt = later < 0 ? seen.findIndex((one) => happened(hard, one)) : later;
+	showHardReader();
+});
+choices(
 	"kind",
 	"kind",
 	kinds.map(({ name, what }) => ({ label: name, note: `${what[0].toUpperCase()}${what.slice(1)}` })),
@@ -391,4 +539,5 @@ choices(
 at("kinds").addEventListener("input", showKind);
 showBooking();
 showKind();
+showCase();
 begin();

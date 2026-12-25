@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.84.0
+
+- **Newsletters are gone from this server.** What it had for them was an ad to paste into an issue: the same for every reader, and fixed once the issue was sent. That is no ad serving, so it is removed whole, until the server can answer an email with an ad when it is opened. Nothing replaces it yet.
+- Gone with it: the **Newsletters** page, issues and their spots, the block to paste, newsletter spots in packages, requests and orders, their rows on the calendar, and what each kind of ad would be in an email.
+- Newsletters, issues and spots you entered are no longer shown or in a backup. Nothing is kept for them.
+- **Sponsored posts and podcast episodes stay**, with their tracked links, prices and clicks.
+- The `links` file for other tools has `reached` where it had `sent` and `opened`.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating.
+
 ## 0.83.0
 
 - **You hear about an email to a sponsor that comes back.** The **Emails** screen shows it as **Came back** with the reason, such as an address that doesn't exist, the administrators are told once, and you can send it again to another address. It takes a queue in Cloudflare that you add once: [how to add it](docs/emails.md#hear-about-an-email-that-comes-back). Without one everything works as before.

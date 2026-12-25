@@ -41,9 +41,9 @@ test("a menu Flight made before is replaced, and one someone arranged stays", ()
 	assert.equal(menuFor({ role: ADMINISTRATOR, data: { adminLayout: first } }), null);
 
 	const editor = { order: [], hidden: [] };
-	const before = { version: 1, nav: { order: ["/", "/plugins/flight/overview"], hidden: ["/content-types", "/plugins/flight/newsletters"] }, editor };
+	const before = { version: 1, nav: { order: ["/", "/plugins/flight/overview"], hidden: ["/content-types", "/plugins/flight/codes"] }, editor };
 	const after = menuFor({ role: ADMINISTRATOR, data: { adminLayout: before } });
-	assert.deepEqual(after?.nav, { order: [], hidden: [...(first?.nav.hidden ?? []), "/plugins/flight/newsletters"] });
+	assert.deepEqual(after?.nav, { order: [], hidden: [...(first?.nav.hidden ?? []), "/plugins/flight/codes"] });
 	const arrangedByThem = { version: 1, nav: { order: ["/plugins/flight/reports", "/users"], hidden: [] }, editor };
 	assert.equal(menuFor({ role: ADMINISTRATOR, data: { adminLayout: arrangedByThem } }), null);
 });

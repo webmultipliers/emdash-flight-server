@@ -29,7 +29,7 @@ If you don't want to sell ads by tag, the last line is enough.
 
 - **By clicking.** On the Overview, press **Choose the spot** and click on your page. Nothing changes in Ghost. See [Choose the ad's spot](start.md#3-choose-the-ads-spot).
 - **In every post, after a paragraph.** On the placement's screen, under **Settings**, open **Where it goes** and enter `.gh-content` under **Element it goes next to**, and choose **Inside it, after paragraph 3** or another one. A short post gets no ad. That is the name in Ghost's own themes. Another theme can have another.
-- **In one post.** Type `/html` in the editor, choose the HTML card, and paste the slot from the placement's screen, such as `<div data-flight="in-the-article"></div>`. Set the card's visibility to the web only: a newsletter can't run the script. For ads in newsletters, there are [tracked links](selling.md).
+- **In one post.** Type `/html` in the editor, choose the HTML card, and paste the slot from the placement's screen, such as `<div data-flight="in-the-article"></div>`. Set the card's visibility to the web only: a newsletter can't run the script.
 
 ## EmDash
 

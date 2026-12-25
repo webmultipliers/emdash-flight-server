@@ -29,8 +29,8 @@ interface MenuPage {
 const folder = (group: string, pages: MenuPage[]): MenuPage[] => pages.map((page) => ({ ...page, group }));
 
 /**
- * The pages in the admin's menu, in order. A folder has the icon of its first page. Issues and mentions
- * aren't in it: a newsletter's and an order's screens lead to them.
+ * The pages in the admin's menu, in order. A folder has the icon of its first page. Posts and episodes
+ * aren't in it: an order's screen leads to them.
  */
 export const PAGES: MenuPage[] = [
 	{ view: "overview", label: "Overview", icon: "house" },
@@ -53,7 +53,6 @@ export const PAGES: MenuPage[] = [
 	...folder("Inventory", [
 		{ view: "sites", label: "Sites", icon: "globe" },
 		{ view: "placements", label: "Placements", icon: "grid" },
-		{ view: "newsletters", label: "Newsletters", icon: "newspaper" },
 		{ view: "availability", label: "Availability", icon: "calendar" },
 	]),
 	{ view: "reports", label: "Reports", icon: "chart" },

@@ -208,12 +208,10 @@ test("a line's own changes are in its order's log, because they move what it ear
 	await remove(db, "flights", free, ACTOR, NOW);
 	assert.equal(await last(), `Line prices changed: flight #${free} is gone`);
 	assert.equal((await history(db, "flights", free))[0].what, "Deleted");
-	const letter = await add(db, "newsletters", { site_id: "1", name: "Weekly", spots: "2" });
-	const issue = await add(db, "issues", { newsletter_id: String(letter), day: "2027-03-01" });
-	await add(db, "mentions", { order_id: String(order), issue_id: String(issue), price: "7" });
+	const next = await add(db, "mentions", { order_id: String(order), kind: "post", site_id: "1", name: "A post", day: "2027-03-01", price: "7" });
 	assert.equal(await last(), "Line prices changed with a new mention");
-	await add(db, "issues", { day: "2027-03-08" }, issue);
-	assert.equal(await last(), `Line prices changed with issue #${issue}`);
+	await add(db, "mentions", { day: "2027-03-08" }, next);
+	assert.equal(await last(), `Line prices changed with mention #${next}`);
 });
 
 test("a renewal costs the same line by line, and a flight that was turned off leaves its part to the others", async () => {

@@ -8,7 +8,6 @@
 import { orderLines, orderPrice, part, renewing, soldIn, UNPRICED } from "./agreements.ts";
 import { newKey } from "./links.ts";
 import { load } from "./load.ts";
-import { issuesFrom, sayIssues } from "./newsletters.ts";
 import { lapsed, priceIn, renewTime, toUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { sayShare } from "./past.ts";
@@ -86,19 +85,16 @@ type Offer = Pick<Words, "lines" | "price" | "steps" | "past" | "holds"> & { sit
 async function fromPackage(db: D1Database, one: Package, site: Site, given: Record<string, string>, past: boolean, now: number): Promise<Offer> {
 	const shop = await shopOf(db, site.key, now);
 	if (!shop) throw new Problem("Its site is gone.");
-	const { today, spots, newsletters, open, left } = shop;
+	const { today, spots, open, left } = shop;
 	const { starts = "", page: picked = "", price: typed = "" } = given;
 	if (!isDay(starts) || starts < today || starts > addDays(today, AHEAD)) throw new Problem("Choose a first day from today to a year from now.");
 	if (one.choose && !parts(one.pages).includes(picked)) throw new Problem("Choose the page it is for.");
-	const issues = issuesFrom(one, starts, shop.issues);
-	if (one.newsletter_id > 0 && issues.length < one.issues)
-		throw new Problem("There aren’t enough issues with a free spot from that day on. Plan more of them, or choose an earlier day.");
 	const own = typed.trim() === "" ? null : toUnits(typed.trim(), one.currency);
 	if (typed.trim() !== "" && own === null) throw new Problem(`Write the price as a number in ${one.currency}, such as 250.`);
 
 	const pages = pagesOf(one, picked);
 	const its = isRising(one) ? left(one, pages, starts) : [];
-	const priced = quote(one, daysOf(one, starts, issues), today, undefined, its);
+	const priced = quote(one, daysOf(one, starts), today, undefined, its);
 	const total = own ?? priced?.total ?? null;
 	const placed = one.placements === "" ? "" : addDays(starts, one.days - 1);
 	const ids = parts(one.placements);
@@ -120,7 +116,6 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 			["Pages", placed && (pages.map((key) => site.pages.find((each) => each.key === key)?.name ?? key).join(", ") || "Every page")],
 			["Share", placed && part(one.voice, one.whole === 1)],
 			["Dates", placed ? span(starts, placed) : ""],
-			["Newsletter", sayIssues(issues, newsletters)],
 			["Post or episode", one.post && sayPost(one.post, starts)],
 			["Kind of ad", sayKinds(formats, sizes).replace(/^./, (first) => first.toUpperCase())],
 			["Payment", one.prepaid ? "Before the ad runs" : ""],

@@ -40,7 +40,7 @@ const form = (answer: Answer, view: string) => flat(answer).find((one) => one.ty
 test("every page of the menu opens, and an unknown one is the Overview", async () => {
 	const { visit, press } = await admin();
 	const { pages } = createPlugin().admin;
-	assert.equal(pages?.length, 23);
+	assert.equal(pages?.length, 22);
 	for (const { path, label } of pages ?? []) assert.equal(heading(await visit(path)), label);
 	assert.equal(heading(await visit("/constructor")), "Overview");
 	assert.equal(heading(await press("go:orders", { view: "nowhere" })), "Overview");

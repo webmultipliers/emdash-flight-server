@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { exampleOf, formatOf } from "../src/flight/formats.ts";
+import { exampleOf } from "../src/flight/formats.ts";
 import { creativeProblems, served } from "../src/flight/creative.ts";
 import { rest, shownOn } from "./page.ts";
 
@@ -11,7 +11,6 @@ test("a native ad is a picture, a headline that is the link, and who it is from"
 	const ad = exampleOf("native");
 	assert.deepEqual(creativeProblems(ad), []);
 	assert.deepEqual(creativeProblems({ ...ad, alt: "" }), ["Its image has no description for people who can’t see it."]);
-	assert.equal(formatOf("native").still(ad).title, ad.title);
 	const { root, sent, close, window } = await shownOn("native", served(ad));
 	const links = [...root().querySelectorAll("a")];
 	const [over, main] = links;

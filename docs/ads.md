@@ -2,20 +2,20 @@
 
 What each kind of ad is good for, what it needs, and what you see of it afterwards. You choose the kind when you add a creative. A placement shows only the kinds that are ticked under **Kinds of ad** in its settings, and a new one starts with text ads and image ads, so tick a new kind there first.
 
-**[See all of them live, side by side](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, on a light website and on a dark one, with the places they can go and which of them an email can carry.
+**[See all of them live, side by side](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, on a light website and on a dark one, with the places they can go.
 
-| Kind | What a reader sees on a website | Can an email carry it? |
-| --- | --- | --- |
-| **Text ad** | The sponsor's name, a message and a link | Yes, as words with a link |
-| **Image ad** | A picture beside a headline, a message and a link | Yes, the picture over the words |
-| **Native ad** | A picture, a headline and one line that look like the rest of your page | Yes, the picture over the words |
-| **Cards** | Two to six pictures to go through, each with its own link | No. Only its first card, as one picture with one link |
-| **Coupon** | An offer, its code with a button to copy it, and the day it ends | As words only. The offer and its code: no button copies it, and a sent email doesn't end on the last day |
-| **Poll** | A question with two to five answers, and then how others answered | No. Only the question and its answers as words, with the link: nobody can answer, and nothing is counted |
-| **Video** | A short film with its captions, and a link | No. Only its first picture, with the words and the link |
-| **Audio** | A recording with a player, and the words that are said | No. Only the words that are said, with the link |
-| **Banner** | A picture in a fixed size | Yes, the picture with a link |
-| **HTML ad** | A small page of its own, in a frame | No. Only the picture you chose for it, with the link |
+| Kind | What a reader sees on a website |
+| --- | --- |
+| **Text ad** | The sponsor's name, a message and a link |
+| **Image ad** | A picture beside a headline, a message and a link |
+| **Native ad** | A picture, a headline and one line that look like the rest of your page |
+| **Cards** | Two to six pictures to go through, each with its own link |
+| **Coupon** | An offer, its code with a button to copy it, and the day it ends |
+| **Poll** | A question with two to five answers, and then how others answered |
+| **Video** | A short film with its captions, and a link |
+| **Audio** | A recording with a player, and the words that are said |
+| **Banner** | A picture in a fixed size |
+| **HTML ad** | A small page of its own, in a frame |
 
 None of them sets a cookie. What each one costs in requests and database rows is in [Costs and limits](costs.md#what-each-kind-of-ad-uses).
 
@@ -24,10 +24,6 @@ None of them sets a cookie. What each one costs in requests and database rows is
 **Dark pages.** An image ad, a banner and each card can have a second picture for pages that are dark. [How it is chosen](implementation.md#dark-pages).
 
 **Videos, recordings and pictures** come from the media library. **Upload a file** on a creative's screen opens it.
-
-**Newsletters.** An email holds words, pictures and links. Nothing in it can be pressed, played or filled in, and no mail app runs an ad's code. So a text ad, an image ad, a native ad and a banner go into a newsletter as they are, and the other kinds lose what makes them what they are: the table says what is left. Book those for a website.
-
-The server doesn't choose an ad when an email is opened. You paste [the block for one issue](selling.md), every reader gets the same, and once the issue is sent nothing in it changes or stops. Its picture comes from this server, and isn't counted, because mail apps load pictures ahead. Only clicks on its link are counted, as an estimate. Where your newsletter tool takes no HTML, paste the words and the link instead, and add the picture by hand.
 
 ## Words for set days, and a countdown
 
@@ -38,7 +34,7 @@ A text ad, an image ad and a native ad can say something else from a day on, wit
 
 Every change is checked before the ad runs, as the ad itself is, and the sponsor sees all of them on their page when they approve it. The preview link has one for each day something changes, and any other day works too: write it behind the link, such as `.2027-03-01`.
 
-A page that stays open past midnight counts on by itself. The report says what the ad said on each day. A newsletter names the day itself, "on Mar 10, 2027", because nobody knows when an email is read.
+A page that stays open past midnight counts on by itself. The report says what the ad said on each day.
 
 For a banner, make a creative for each stretch of days, and a flight for each with those days.
 
@@ -67,8 +63,6 @@ An offer with a code. Readers press **Copy code**, or mark the code themselves.
 - **Last day of the code** is optional. The ad says it, and stops by itself once it is over.
 - **Copied** is counted here, once for each time the ad was shown.
 - **Redeemed** is something only the shop knows. The sponsor types it on the page of their booking, or you type it on the creative's screen. The results say who typed it and when, and never add it to what was counted.
-
-A newsletter shows the code in words. To know which readers came from the newsletter, give it a creative and a code of its own.
 
 ## Poll
 
@@ -102,6 +96,6 @@ A short film in the browser's own player.
 A short recording. It never starts by itself, and nothing of it is loaded before a reader presses play.
 
 - Upload an MP3 or M4A of up to 5 MB. Thirty seconds come to about half a megabyte. Its length is read from the file.
-- Write down **every word that is said**. Readers can open it under the player, and a newsletter shows it in the recording's place. Without it the ad doesn't run.
+- Write down **every word that is said**. Readers can open it under the player. Without it the ad doesn't run.
 
 Plays are counted as they are for a video.

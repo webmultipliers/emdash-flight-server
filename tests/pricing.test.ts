@@ -17,10 +17,8 @@ const plain: Priced = {
 	currency: "USD",
 	days: 10,
 	placements: "1",
-	newsletter_id: 0,
 	post: "",
 	post_price: null,
-	issues_price: null,
 	bundle: 0,
 	seasons: "",
 	early_days: 0,
@@ -54,7 +52,6 @@ test("each rule is a step, a season counts for its days, and the steps add up to
 	);
 	assert.equal(quote(all, from("2027-01-25"), "2026-12-27")?.steps.length, 3, "29 days ahead isn't early");
 	assert.equal(quote({ ...plain, bundle: 10 }, from("2027-01-25"), "2027-01-10")?.total, 30000, "one placement is no bundle");
-	assert.equal(quote({ ...plain, placements: "", newsletter_id: 1, seasons: "March +50%" }, ["2027-02-25", "2027-03-04"], "2027-01-10")?.total, 37500);
 	assert.equal(quote({ ...plain, amount: null, seasons: "January +20%" }, from("2027-01-25"), "2027-01-10"), null);
 	assert.equal(askingPrice(all).amount, 27000);
 	assert.equal(
@@ -88,7 +85,7 @@ test("a first price comes from what was counted, step by step, or says what is m
 	const missing = (more: object, lately?: Lately) => suggested({ ...pack, ...more }, new Map(lately && [[1, lately]])).missing;
 	assert.match(missing({ voice: 0 }, did()), /share of voice/);
 	assert.match(missing({ pages: "topic:a" }, did()), /some pages/);
-	assert.match(missing({ placements: "" }), /newsletter/);
+	assert.match(missing({ placements: "" }), /a post or an episode/);
 	assert.match(missing({}), /yet/);
 	assert.match(missing({}, did({ whole: false, since: "2027-01-02" })), /look again on February 1, 2027/);
 	assert.match(missing({}, did({ served: 0, seen: 0 })), /No ad was served/);
@@ -236,18 +233,4 @@ test("two sponsors who ask for other days are quoted other prices, by what is bo
 	assert.deepEqual(JSON.parse(kept.agreed).steps, some.slice(1), "the step that applied is kept");
 	const page = await (await ask("/shop/sponsor")).text();
 	assert.ok(!page.includes("Northwind"), "never by whom");
-});
-
-test("an issue with few spots left costs more", async () => {
-	const { db, site, order, ask } = await shop();
-	const newsletter = await add(db, "newsletters", { site_id: String(site), name: "The Letter", spots: 4 });
-	const issues = await Promise.all(["2027-01-14", "2027-01-21"].map((day) => add(db, "issues", { newsletter_id: String(newsletter), day, spots: 4 })));
-	const pack = await add(db, "packages", {
-		...{ name: "Two issues", placements: [], days: 7, amount: "100", currency: "usd", rises: "last 75% +50%" },
-		...{ newsletter_id: String(newsletter), issues: 2 },
-	});
-	const lines = async () => ((await (await ask(`/shop/sponsor?price=${pack}&starts=2027-01-12`)).json()) as { lines: string[] }).lines;
-	assert.equal((await lines())[0], "On these days: $100.00");
-	await add(db, "mentions", { order_id: String(order), issue_id: String(issues[1]), url: "https://northwind.example/" });
-	assert.deepEqual(await lines(), ["On these days: $125.00", "Package: $100.00", "75% or less still free, 50% more for 1 of 2 issues: +$25.00"]);
 });

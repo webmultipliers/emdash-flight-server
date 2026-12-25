@@ -179,14 +179,14 @@ test("a tracked link sends a reader on, also when they aren't counted", async ()
 	const post = { order_id: String(order), kind: "post", site_id: String(site), name: "A post", day: "2026-01-01", creative_id: String(creative), key: "acme" };
 	await add(db, "mentions", post);
 	const go = (path: string, method = "GET") => ask(path, { method }) as Promise<Response>;
-	for (const path of ["/go/acme", "/go/ACME/", "/go/acme/more"]) {
+	for (const path of ["/go/acme", "/go/ACME/"]) {
 		const answer = await go(path);
 		assert.deepEqual([answer.status, answer.headers.get("Cache-Control"), answer.headers.get("X-Robots-Tag")], [302, "no-store", "noindex"], path);
 		assert.match(answer.headers.get("Location") as string, /^https:\/\/northwind\.example\/\?utm_source=shop/);
 	}
 	assert.equal((await go("/go/nobody")).status, 404);
 	assert.equal((await go("/go/acme", "POST")).status, 405);
-	assert.equal(ask("/go/acme/else"), null);
+	assert.equal(ask("/go/acme/more"), null);
 	limit();
 	assert.equal((await go("/go/acme")).status, 302);
 });

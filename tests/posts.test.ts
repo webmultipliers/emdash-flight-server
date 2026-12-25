@@ -64,7 +64,7 @@ async function shop(pack: Values) {
 }
 
 const pack: Priced = {
-	...{ amount: 50000, currency: "USD", days: 14, placements: "1", newsletter_id: 0, post: "post", post_price: 40000, issues_price: null },
+	...{ amount: 50000, currency: "USD", days: 14, placements: "1", post: "post", post_price: 40000 },
 	...{ bundle: 0, seasons: "", rises: "", early_days: 0, early_percent: 0 },
 };
 const code: Discount = { code: "SPRING10", percent: 10, amount: null, currency: "USD" };
@@ -72,10 +72,10 @@ const days = Array.from({ length: 14 }, (_, at) => `2027-07-${String(at + 1).pad
 
 test("a discount leaves the post's price alone, and a wide code doesn't", () => {
 	const its = quote(pack, days, "2027-01-10", code)!;
-	assert.deepEqual([its.total, its.shares], [49000, { ads: 9000, issues: 0, post: 40000 }]);
+	assert.deepEqual([its.total, its.shares], [49000, { ads: 9000, post: 40000 }]);
 	assert.deepEqual(sayQuote(its), ["Sponsored post: $400.00", "Ad space: $100.00", "Code SPRING10, 10% less on the ad space: −$10.00"]);
 	const wide = quote(pack, days, "2027-01-10", { ...code, wide: 1 })!;
-	assert.deepEqual([wide.total, wide.shares], [45000, { ads: 9000, issues: 0, post: 36000 }]);
+	assert.deepEqual([wide.total, wide.shares], [45000, { ads: 9000, post: 36000 }]);
 	const off = { ...code, percent: 0, amount: 25000 };
 	assert.equal(quote(pack, days, "2027-01-10", off)?.total, 40000, "an amount never takes more than the prices it is for");
 	assert.equal(quote(pack, days, "2027-01-10", { ...off, wide: 1 })?.total, 25000);
@@ -91,7 +91,7 @@ test("every rule changes only the ad space, where each part has its price", () =
 		days.map(() => 10),
 	)!;
 	// 100 less 10%, then 50% and 100% of that more, then 20% less.
-	assert.deepEqual([its.total, its.shares], [40000 + 18000, { ads: 18000, issues: 0, post: 40000 }]);
+	assert.deepEqual([its.total, its.shares], [40000 + 18000, { ads: 18000, post: 40000 }]);
 	assert.ok(its.steps.every(({ why }) => why.includes("on the ad space")));
 	assert.match(sayRules(all), /^Sponsored post: \$400\.00\. Ad space: \$100\.00\. Taking all of it together makes the ad space 10% less\./);
 	// With one price, they change all of it, as before.
@@ -99,14 +99,11 @@ test("every rule changes only the ad space, where each part has its price", () =
 	assert.deepEqual([one.total, one.shares], [50000 * 0.9 * 1.5 * 0.8, undefined]);
 });
 
-test("what nobody typed is the rest, and without ad space everything moves together", () => {
-	const three = { ...pack, newsletter_id: 1, issues_price: 7000 };
-	assert.deepEqual(pricesOf(three), { ads: 3000, issues: 7000, post: 40000 });
-	assert.equal(pricesOf({ ...three, issues_price: null }), null, "nobody said how the rest is divided");
+test("a package with one thing in it has one price", () => {
+	assert.deepEqual(pricesOf(pack), { ads: 10000, post: 40000 });
 	assert.equal(pricesOf({ ...pack, amount: null }), null);
-	const letter = { ...pack, placements: "", newsletter_id: 1, issues_price: null };
-	const its = quote(letter, ["2027-07-01"], "2027-01-10", code)!;
-	assert.deepEqual([its.total, its.shares], [45000, { ads: 0, issues: 9000, post: 36000 }]);
+	assert.equal(pricesOf({ ...pack, placements: "" }), null);
+	assert.equal(pricesOf({ ...pack, post_price: null }), null, "nobody said what the post costs");
 });
 
 test("one request for a post and a share of a placement becomes one order, one flight and one mention, each at its price", async () => {
@@ -166,15 +163,10 @@ test("a package can be a post alone, which needs no ad", async () => {
 });
 
 test("prices of parts that can't be true aren't kept", async () => {
-	const { db, id, site } = await shop({});
-	await assert.rejects(add(db, "packages", { amount: "300" }, id), /cost more than all of it/);
+	const { db, id } = await shop({});
+	await assert.rejects(add(db, "packages", { amount: "300" }, id), /costs more than all of it/);
 	await assert.rejects(add(db, "packages", { amount: "" }, id), /price of all of it/);
-	const letter = await add(db, "newsletters", { site_id: String(site), name: "Letter", spots: 1 });
-	await assert.rejects(add(db, "packages", { newsletter_id: String(letter), issues: 1 }, id), /each cost, or neither/);
-	await add(db, "packages", { newsletter_id: String(letter), issues: 1, issues_price: "40" }, id);
-	const [kept] = (await everything(db)).packages;
-	assert.deepEqual(pricesOf(kept), { ads: 6000, issues: 4000, post: 40000 });
-	await add(db, "packages", { post: "", newsletter_id: "" }, id);
+	await add(db, "packages", { post: "" }, id);
 	const [plain] = (await everything(db)).packages;
-	assert.deepEqual([plain.post_price, plain.issues_price], [null, null], "a price goes with its part");
+	assert.equal(plain.post_price, null, "a price goes with its part");
 });

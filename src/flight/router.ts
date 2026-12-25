@@ -16,7 +16,7 @@
  * - GET  /v1/why.js         what a pressed label runs, on a site whose readers can ask why they see an ad
  * - POST /v1/answer         an answer to a poll, and how others answered
  * - POST /v1/report         what a reader says is wrong with an ad
- * - GET  /go/<key>          a tracked link, such as one in a newsletter
+ * - GET  /go/<key>          a tracked link, such as one in a sponsored post
  * - GET  /data/<key>/<file>  what another program reads (feeds.ts)
  *
  * One for a site's readers (named.ts):
@@ -58,7 +58,7 @@ import { readBody } from "./body.ts";
 import { isBot } from "./bots.ts";
 import { isHost } from "./networks.ts";
 import { count } from "./count.ts";
-import { follow, TRAP } from "./clicks.ts";
+import { follow } from "./clicks.ts";
 import { IMAGE_KEY, IMAGE_TYPES, isWorded } from "./creative.ts";
 import { formatOf } from "./formats.ts";
 import { MOST_COMPANIES } from "./consent.ts";
@@ -148,8 +148,8 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 		const about = { db: env.FLIGHT_DB, now: clock(), tooMany: () => tooMany(request, env, "account"), script: account, bucket: env.MEDIA };
 		return portal(request, signed[1] ?? "", about);
 	}
-	const link = /^\/go\/([a-z0-9-]{3,40})(\/[a-z]+)?\/?$/i.exec(pathname);
-	if (link && (link[2] === undefined || link[2] === `/${TRAP}`)) return go(request, env, link[1].toLowerCase(), link[2] !== undefined);
+	const link = /^\/go\/([a-z0-9-]{3,40})\/?$/i.exec(pathname)?.[1];
+	if (link) return go(request, env, link.toLowerCase());
 	const read = /^\/data\/([a-f0-9]{32})\/([a-z]{1,20})\.(csv|json)$/.exec(pathname);
 	if (read) return feed(request, env.FLIGHT_DB, read[1], read[2], read[3], () => tooMany(request, env, "data"), clock());
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
@@ -257,10 +257,10 @@ async function onReport(request: Request, env: FlightEnv, body: unknown): Promis
 }
 
 /** Send a reader on. Counting never keeps them waiting, or from getting there. */
-async function go(request: Request, env: FlightEnv, key: string, trap: boolean): Promise<Response> {
+async function go(request: Request, env: FlightEnv, key: string): Promise<Response> {
 	if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
 	try {
-		const found = await follow(env.FLIGHT_DB, key, trap, request, clock());
+		const found = await follow(env.FLIGHT_DB, key, request, clock());
 		if (!found) return say(404, "There is nothing here", "Check that you have the whole link.");
 		const { to, keep } = found;
 		if (keep) later(visited(request, env, keep));

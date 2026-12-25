@@ -9,7 +9,7 @@ import { formatOf, type Written } from "./formats.ts";
 import { cuesOf, minutes } from "./film.ts";
 import { answersOf, cardsOf, type Piece, piecesIn } from "./inside.ts";
 import { LIMITS } from "./limits.ts";
-import { addDays, brief, isDay, written } from "./time.ts";
+import { addDays, isDay, written } from "./time.ts";
 
 /** What stands in an ad's words for the days that are left. */
 export const LEFT = "{countdown}";
@@ -54,12 +54,12 @@ export function countdown(ad: Daily, day: string): { field: Written; days: numbe
 
 const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
 
-/** An ad as it is read on a day. In what stays as it is, such as an email, the day itself is named, because nobody knows when it is read. */
-export function asRead<One extends Daily>(ad: One, day: string, stays = false): One {
+/** An ad as it is read on a day. */
+export function asRead<One extends Daily>(ad: One, day: string): One {
 	const now = onDay(ad, day);
 	const its = countdown(now, day);
 	if (!its) return now;
-	const left = stays ? `on ${brief(ad.counts_to as string)}` : relative.format(its.days, "day");
+	const left = relative.format(its.days, "day");
 	return { ...now, [its.field]: its.days < 0 ? (now.after ?? "") : String(now[its.field]).replaceAll(LEFT, left) };
 }
 

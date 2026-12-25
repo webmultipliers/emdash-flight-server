@@ -183,8 +183,8 @@ test("what shows as a reader leaves is for house ads only, in words and in decis
 	assert.deepEqual(standing(its, all, NOW).problems, ["What shows as a reader leaves is for house ads only."]);
 	assert.equal(Object.hasOwn((await ask()) as object, "token"), false);
 	await add(db, "packages", { site_id: site, name: "Popup", placements: String(placement), days: 7, price: 10, currency: "USD" });
-	const { packages, placements, newsletters } = await everything(db);
-	assert.match(packageProblems(packages[0], placements, newsletters, "2027-01-10").join(), /house ads only/);
+	const { packages, placements } = await everything(db);
+	assert.match(packageProblems(packages[0], placements, "2027-01-10").join(), /house ads only/);
 });
 
 test("a place is one of those the script knows", () => {

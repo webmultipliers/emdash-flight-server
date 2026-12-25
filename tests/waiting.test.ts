@@ -154,7 +154,7 @@ test("days that come free are one task, once, for whoever asked first", async ()
 });
 
 test("whoever has a turn keeps it when someone who asked earlier could have one too", () => {
-	const pack = { id: 1, placements: "1", newsletter_id: 0, pages: "", choose: 0 } as unknown as Package;
+	const pack = { id: 1, placements: "1", pages: "", choose: 0 } as unknown as Package;
 	const one = { site_id: 1, package_id: 1, page: "", starts: "2027-01-18", ends: "2027-01-24", email: "", at: 0, freed: 0, offered: 0 };
 	const list = [
 		{ ...one, id: 1 },

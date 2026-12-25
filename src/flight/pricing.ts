@@ -67,45 +67,28 @@ const change = (percent: number): string => `${Math.abs(percent)}% ${percent > 0
 
 export type Priced = Pick<
 	Package,
-	| "amount"
-	| "currency"
-	| "days"
-	| "placements"
-	| "newsletter_id"
-	| "post"
-	| "post_price"
-	| "issues_price"
-	| "bundle"
-	| "seasons"
-	| "rises"
-	| "early_days"
-	| "early_percent"
+	"amount" | "currency" | "days" | "placements" | "post" | "post_price" | "bundle" | "seasons" | "rises" | "early_days" | "early_percent"
 >;
 
 /** What the price is for taking all of it together, or 0: one thing alone is no bundle. */
-const bundled = (one: Priced): number => (parts(one.placements).length + (one.newsletter_id ? 1 : 0) + (one.post ? 1 : 0) > 1 ? one.bundle : 0);
+const bundled = (one: Priced): number => (parts(one.placements).length + (one.post ? 1 : 0) > 1 ? one.bundle : 0);
 
-/** What each part of a package costs, in the currency's smallest unit: its ad space, its spots in a newsletter, and its post or episode. */
-export type Share = Record<"ads" | "issues" | "post", number>;
+/** What each part of a package costs, in the currency's smallest unit: its ad space, and its post or episode. */
+export type Share = Record<"ads" | "post", number>;
 
 /** The same, or null where the package has one price for everything. What nobody typed is the rest. */
-export function pricesOf(one: Pick<Priced, "amount" | "placements" | "newsletter_id" | "post" | "post_price" | "issues_price">): Share | null {
-	const [placed, mailed, posted] = [one.placements !== "", one.newsletter_id > 0, one.post !== ""];
-	if (one.amount === null || Number(placed) + Number(mailed) + Number(posted) < 2) return null;
-	const post = posted ? one.post_price : 0;
-	const issues = !mailed ? 0 : placed ? one.issues_price : one.amount - (post ?? 0);
-	if (post === null || issues === null) return null;
-	const ads = placed ? one.amount - post - issues : 0;
-	return Math.min(ads, issues) < 0 ? null : { ads, issues, post };
+export function pricesOf(one: Pick<Priced, "amount" | "placements" | "post" | "post_price">): Share | null {
+	if (one.amount === null || one.placements === "" || one.post === "" || one.post_price === null) return null;
+	const ads = one.amount - one.post_price;
+	return ads < 0 ? null : { ads, post: one.post_price };
 }
 
 /** What a post or an episode is called to sponsors. */
 export const POSTS: Record<string, string> = { post: "Sponsored post", episode: "Podcast episode" };
 
 /** The parts of a price in words, each with its amount. */
-const sayShares = ({ ads, issues, post }: Share, one: Pick<Priced, "placements" | "newsletter_id" | "post">): [string, number][] => [
+const sayShares = ({ ads, post }: Share, one: Pick<Priced, "placements" | "post">): [string, number][] => [
 	...(one.post ? [[POSTS[one.post], post] as [string, number]] : []),
-	...(one.newsletter_id ? [["Newsletter", issues] as [string, number]] : []),
 	...(one.placements ? [["Ad space", ads] as [string, number]] : []),
 ];
 
@@ -152,7 +135,7 @@ export interface Quote {
  * Where each part has its price, only the one for ad space moves: a post is as
  * much work in July. A code can be for all of them.
  *
- * @param days Every day it runs, or the days of its issues when it has no placement.
+ * @param days Every day it runs, or the day of its post when it has no placement.
  * @param left How much of each of those days is still free, in percent. Only a package whose last part costs more needs it.
  */
 export function quote(one: Priced, days: string[], today: string, code?: Discount, left: number[] = []): Quote | null {
@@ -173,7 +156,7 @@ export function quote(one: Priced, days: string[], today: string, code?: Discoun
 	const start = total;
 	const some = (why: string, percent: number, its: number) => {
 		if (its === 0) return;
-		const which = its < days.length ? ` for ${its} of ${days.length} ${one.placements === "" ? "issues" : "days"}` : "";
+		const which = its < days.length ? ` for ${its} of ${days.length} days` : "";
 		add(`${why}${only}${which}`, Math.round((start * percent * its) / (100 * days.length)));
 	};
 	for (const [month, percent] of readSeasons(one.seasons) ?? []) {
@@ -188,7 +171,7 @@ export function quote(one: Priced, days: string[], today: string, code?: Discoun
 	if (one.early_percent > 0 && days.length > 0 && addDays(today, one.early_days) <= days[0])
 		add(`Asking ${one.early_days} days ahead or more, ${change(-one.early_percent)}${only}`, -Math.round((total * one.early_percent) / 100));
 	const off = (from: number) => (code ? (code.amount === null ? Math.round((from * code.percent) / 100) : Math.min(from, code.amount)) : 0);
-	const others = apart ? prices.issues + prices.post : 0;
+	const others = apart ? prices.post : 0;
 	const wide = code?.wide === 1;
 	if (code && !wide) add(`Code ${code.code}, ${sayOff(code)}${only}`, -off(total));
 	const before = total + others;
@@ -196,10 +179,10 @@ export function quote(one: Priced, days: string[], today: string, code?: Discoun
 	if (code && all < before) steps.push({ why: `Code ${code.code}, ${sayOff(code)}`, by: all - before });
 	const its = { currency: one.currency, base: one.amount, steps, total: all };
 	if (!prices) return its;
-	const by = apart ? [total, prices.issues, prices.post] : [0, prices.issues, prices.post];
+	const by = apart ? [total, prices.post] : [0, prices.post];
 	// Divided anew only where something was taken off everything, so that a part nothing touched stays to the last unit.
-	const [ads, issues, post] = apart && all === before ? by : divided(all, by);
-	return { ...its, parts: sayShares(prices, one), shares: { ads, issues, post } };
+	const [ads, post] = apart && all === before ? by : divided(all, by);
+	return { ...its, parts: sayShares(prices, one), shares: { ads, post } };
 }
 
 /** divide(), which never gives something to a part that costs nothing. */
@@ -253,8 +236,7 @@ export function sayRules(one: Priced): string {
 			: "",
 		seasons.length > 0 ? `${apart ? "The ad space" : "It"} costs ${seasons.join(", ")}.` : "",
 		...(readRises(one.rises) ?? []).map(
-			([last, percent]) =>
-				`${apart ? "Ad space on days" : one.placements === "" ? "Issues" : "Days"} with ${last}% or less still free ${apart ? "costs" : "cost"} ${change(percent)}.`,
+			([last, percent]) => `${apart ? "Ad space on days" : "Days"} with ${last}% or less still free ${apart ? "costs" : "cost"} ${change(percent)}.`,
 		),
 		one.early_percent > 0 ? `Ask ${one.early_days} days ahead or more, and ${it} is ${change(-one.early_percent)}.` : "",
 	]
@@ -285,7 +267,7 @@ export function suggested(
 	const none = (missing: string): Suggestion => ({ steps: [], price: null, comes: null, missing });
 	const ids = parts(one.placements).map(Number);
 	const some = ids.flatMap((id) => did.get(id) ?? []);
-	if (ids.length === 0) return none("Only what placements did is counted, so there is no number to start from for a spot in a newsletter.");
+	if (ids.length === 0) return none("Only what placements did is counted, so there is no number to start from for a post or an episode.");
 	if (one.voice <= 0) return none("It needs a share of voice. Without one, nobody can say how much of the views it gets.");
 	if (one.pages !== "" || one.choose) return none("It is for some pages only, and views are counted by placement, not by page.");
 	if (some.length < ids.length)

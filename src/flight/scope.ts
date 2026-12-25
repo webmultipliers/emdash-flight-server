@@ -19,8 +19,7 @@ export const listOf = (sites: number[]): string => `(${sites.filter(Number.isSaf
 const ours = (
 	list: string,
 ): string => `WITH our_flights AS (SELECT id, order_id FROM flights WHERE placement_id IN (SELECT id FROM placements WHERE site_id IN ${list})),
-	our_issues AS (SELECT id FROM issues WHERE newsletter_id IN (SELECT id FROM newsletters WHERE site_id IN ${list})),
-	our_mentions AS (SELECT id, order_id, creative_id FROM mentions WHERE CASE kind WHEN 'issue' THEN issue_id IN (SELECT id FROM our_issues) ELSE site_id IN ${list} END),
+	our_mentions AS (SELECT id, order_id, creative_id FROM mentions WHERE site_id IN ${list}),
 	our_orders AS (SELECT id, sponsor_id FROM orders WHERE made_for IN ${list} OR id IN (SELECT order_id FROM our_flights) OR id IN (SELECT order_id FROM our_mentions)),
 	our_sponsors AS (SELECT id FROM sponsors WHERE made_for IN ${list} OR id IN (SELECT sponsor_id FROM our_orders))`;
 
@@ -34,7 +33,6 @@ export function within(table: Listed, sites: number[]): string {
 		case "packages":
 		case "codes":
 		case "prospects":
-		case "newsletters":
 		case "letters":
 			return `SELECT id FROM ${table} WHERE site_id IN ${list}`;
 		case "requests":
@@ -69,5 +67,5 @@ export function beyond(table: Shared, sites: number[]): string {
 /** In SQL: the site an order is on, by its first flight, or its first mention. */
 export const FOR_SITE = (column: string) => `(SELECT ${column} FROM sites WHERE id = COALESCE(
 	(SELECT p.site_id FROM flights f JOIN placements p ON p.id = f.placement_id WHERE f.order_id = o.id ORDER BY f.id LIMIT 1),
-	(SELECT COALESCE(n.site_id, m.site_id) FROM mentions m LEFT JOIN issues i ON i.id = m.issue_id LEFT JOIN newsletters n ON n.id = i.newsletter_id WHERE m.order_id = o.id ORDER BY m.id LIMIT 1)
+	(SELECT m.site_id FROM mentions m WHERE m.order_id = o.id ORDER BY m.id LIMIT 1)
 ))`;

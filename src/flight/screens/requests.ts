@@ -6,7 +6,6 @@ import { onPage } from "../load.ts";
 import { held, type Spot, taken, within } from "../availability.ts";
 import { FORMATS, IMAGE_KEY, saying } from "../creative.ts";
 import { voiceOf } from "../engine.ts";
-import { filled, takers } from "../newsletters.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { ASKED_KEY, type Cut, readSizes } from "../pictures.ts";
@@ -15,7 +14,7 @@ import type { Details, Place } from "../screens.ts";
 import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
 import { addDays, brief, dayIn } from "../time.ts";
 import { placeInLine } from "../waiting.ts";
-import { clashing, EMAILS, go, heading, type Listing, listing, looking, named, open, opens, pageNames, table, today, when } from "./shared.ts";
+import { clashing, EMAILS, go, heading, type Listing, listing, looking, open, opens, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
@@ -211,10 +210,6 @@ export function requests(
 			});
 			return spans.length > 0 ? [clashing(spans, voiceOf(spot), placement, all)] : [];
 		});
-	const issues = all.issues.filter((each) => parts(one.issues).includes(String(each.id)));
-	const some = takers(all);
-	for (const issue of one.status === "booked" ? [] : issues)
-		if (filled(issue, some, dayIn(now, site.time_zone)).open === 0) full.push(`${named(all).issue(issue)} has no spot open.`);
 	const pages = pageNames(all);
 	const address = `${sponsorAddress(site, server)}/${one.key}`;
 	const rivals = rivalsOf(one, all.requests);
@@ -377,14 +372,12 @@ export function requests(
 						.join(", "),
 				],
 				["Dates", when(one.starts, one.ends)],
-				["On the website until", one.placed_until],
-				["In newsletters", issues.map(named(all).issue).reverse().join("; ")],
 				["Post or episode", one.post && sayPost(one.post, one.starts)],
 				["What it should be about", one.brief],
 				["Share of the views", one.offers_until && one.placements !== "" && one.voice > 0 ? `${one.voice}%` : ""],
 				[one.offers_until ? "Price they offer" : "Price", one.amount === null ? "On request" : priceIn(one.amount, one.currency)],
 				["How it came about", ((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || []).join("; ")],
-				["Kind of ad", isPost({ ...one, newsletter_id: one.issues === "" ? 0 : 1 }) ? "" : FORMATS[one.format]],
+				["Kind of ad", isPost(one) ? "" : FORMATS[one.format]],
 				["Headline", one.title],
 				["Message", one.desc],
 				["Link text", one.ctatext],
@@ -427,7 +420,7 @@ export function requests(
 					} as Block,
 				]
 			: []),
-		...(one.status === "new" && one.format !== "" && !isPost({ ...one, newsletter_id: one.issues === "" ? 0 : 1 })
+		...(one.status === "new" && one.format !== "" && !isPost(one)
 			? [
 					heading("Worth a look before you book it"),
 					looking(

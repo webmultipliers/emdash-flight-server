@@ -36,7 +36,7 @@ const HOUR = 8;
 const PAUSE = 1800;
 /** How long before its due date a payment gets one, in days. */
 const BEFORE = 7;
-/** How long after an order with a newsletter, a post or an episode its last results wait, in days. */
+/** How long after an order with a post or an episode its last results wait, in days. */
 const AFTER = 7;
 /** How long after a request was answered an email about it is still news, in seconds. */
 const NEWS = 2 * 86400;
@@ -329,13 +329,10 @@ async function report(
 	const [ran] = some.results as { served: number; hosted: number }[];
 	const first = days.starts === order.starts;
 	const placed = all.flights.some((one) => one.order_id === order.id);
-	// They are told as a whole each time: an issue is read in a day or two, and its clicks belong together.
+	// They are told as a whole each time: a post is read in a day or two, and its clicks belong together.
 	const links = await tracked(db, { order: order.id }, "", dayIn(now, site.time_zone));
 	const link = (one: Tracked) => {
-		const people =
-			one.kind === "issue"
-				? [one.sends && `sent to ${one.sends.toLocaleString("en-US")}`, one.opens && `opened by ${one.opens.toLocaleString("en-US")}`]
-				: [one.reach && `reached ${one.reach.toLocaleString("en-US")}`];
+		const people = [one.reach && `reached ${one.reach.toLocaleString("en-US")}`];
 		const clicks = `about ${one.clicks.toLocaleString("en-US")} ${one.clicks === 1 ? "click" : "clicks"}${one.automatic > 0 ? `, and ${one.automatic.toLocaleString("en-US")} more that look automatic` : ""}`;
 		return `${one.name}, ${written(one.day)}: ${[...people, clicks].filter(Boolean).join(", ")}`;
 	};
@@ -343,7 +340,7 @@ async function report(
 		`How your ad did on ${site.name}, ${span(days.starts, days.ends)}:`,
 		placed ? `${links.length > 0 ? "On the website\n" : ""}${say(some.results[0])}` : "",
 		first || !placed ? "" : `Since it started on ${written(order.starts)}:\n${say(whole.results[0])}`,
-		links.length > 0 ? `In newsletters, posts and episodes, so far\n${links.map(link).join("\n")}` : "",
+		links.length > 0 ? `In posts and episodes, so far\n${links.map(link).join("\n")}` : "",
 		results ? `Day by day. You can pass this link on:\n${results}` : "",
 		placed ? [NOTE, leftOut(left.results as Report["refused"]), fromHosts(ran.hosted, ran.served)].filter(Boolean).join(" ") : "",
 		links.length > 0 ? CLICKS_NOTE : "",

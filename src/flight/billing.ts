@@ -1,39 +1,19 @@
 /** What the operator does with an order there already: renew it, and record its payments. What a payment service says goes the same way (pay.ts). */
 
 import { COUNTS, CREDITED, fromUnits, MOST_PARTS, RECEIVED, splitPrice, toUnits, writeParts } from "./orders.ts";
-import { openIssues, takers } from "./newsletters.ts";
 import { NEW_KEY } from "./schema.ts";
 import { PRICED } from "./earned.ts";
 import { load } from "./load.ts";
 import { divide, isPaid, PAID, PAYS, pricedLines, sumOf } from "./prices.ts";
-import { type Actor, type Issue, type Mention, type Order, ORDER, Outdated, Problem, type Records, save, sayChange, siteOf } from "./store.ts";
+import { type Actor, type Order, ORDER, Outdated, Problem, save, sayChange, siteOf } from "./store.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
 
 /** The first day a renewal would have: right after the order it follows, or today when that is over. */
 export const renewsOn = (order: Order, today: string): string => (order.ends !== "" && order.ends >= today ? addDays(order.ends, 1) : today);
 
-/** An order's spots in issues again, each in the next issue of its newsletter with a free one. */
-function again(order: Order, all: Records, starts: string, now: number): { mention: Mention; issue: Issue }[] {
-	const today = dayIn(now, siteOf(order, all)?.time_zone ?? "UTC");
-	const left = openIssues(all.newsletters, all.issues, takers(all), today).filter((one) => one.day >= starts);
-	const issueOf = (mention: Mention) => all.issues.find((one) => one.id === mention.issue_id);
-	return all.mentions
-		.filter((one) => one.order_id === order.id && one.kind === "issue")
-		.sort((a, b) => (issueOf(a)?.day ?? "").localeCompare(issueOf(b)?.day ?? ""))
-		.map((mention) => {
-			const newsletter = issueOf(mention)?.newsletter_id;
-			const at = left.findIndex((one) => one.newsletter_id === newsletter);
-			if (at < 0) {
-				const name = all.newsletters.find((one) => one.id === newsletter)?.name ?? "Its newsletter";
-				throw new Problem(`${name} has too few issues with a free spot from that day on. Plan more of them on its screen first.`);
-			}
-			return { mention, issue: left.splice(at, 1)[0] };
-		});
-}
-
 /**
  * Copy an order to new dates, as a draft: its terms, every flight that is on,
- * each as many days after the first as it was, a spot in as many issues, and its posts and episodes. A free one makes up for a problem.
+ * each as many days after the first as it was, and its posts and episodes. A free one makes up for a problem.
  * Asked for twice with the same first day, it is made once.
  */
 export async function renew(
@@ -45,7 +25,7 @@ export async function renew(
 ): Promise<{ id: number; again: boolean }> {
 	if (!isDay(starts)) throw new Problem("Choose the first day.");
 	if (until !== "" && !isDay(until)) throw new Problem("The last day of the hold isn’t a date.");
-	const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] }, ahead: true });
+	const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] } });
 	const order = all.orders.find((one) => one.id === id);
 	if (!order) throw new Problem("That order is gone.");
 	if (all.sponsors.some((one) => one.id === order.sponsor_id && one.archived))
@@ -55,13 +35,6 @@ export async function renew(
 	const made = await find();
 	if (made) return { id: made.id, again: true };
 
-	const mentions = again(order, all, starts, now);
-	const last =
-		mentions
-			.map(({ issue }) => issue.day)
-			.sort()
-			.at(-1) ?? "";
-	const alone = !all.flights.some((one) => one.order_id === id) && all.mentions.every((one) => one.order_id !== id || one.kind === "issue");
 	const later = `${Math.round((Date.parse(starts) - Date.parse(order.starts)) / 86400000)} days`;
 	// The price of a flight that was turned off goes to those that are copied, so that the lines still add up.
 	const own = all.flights.filter((one) => one.order_id === id).sort((a, b) => a.id - b.id);
@@ -84,9 +57,9 @@ export async function renew(
 			db
 				.prepare(
 					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, trade, trade_value, campaign, reports, whole, prepaid, shares, renew_days, held_until, follows, package_id)
-					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, CASE WHEN ends = '' OR ?4 = '' THEN ${moved("ends")} WHEN ?5 = 1 THEN ?4 ELSE MAX(date(ends, ?2), ?4) END, ${free ? "NULL" : "amount"}, currency, ${free ? "'', NULL" : "trade, trade_value"}, campaign, reports, whole, prepaid, shares, renew_days, ?3, id, package_id FROM orders WHERE id = ?1`,
+					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, ${moved("ends")}, ${free ? "NULL" : "amount"}, currency, ${free ? "'', NULL" : "trade, trade_value"}, campaign, reports, whole, prepaid, shares, renew_days, ?3, id, package_id FROM orders WHERE id = ?1`,
 				)
-				.bind(id, later, until, last, Number(alone)),
+				.bind(id, later, until),
 			db
 				.prepare(
 					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours, pays, price)
@@ -95,16 +68,11 @@ export async function renew(
 					FROM flights WHERE order_id = ?1 AND enabled = 1 ORDER BY id`,
 				)
 				.bind(id, later, prices),
-			...mentions.map(({ mention, issue }) =>
-				db
-					.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, price, pays, key) VALUES (${ORDER}, ?, ?, ?, ?, ${NEW_KEY})`)
-					.bind(mention.creative_id, issue.id, free ? null : mention.price, free ? "" : mention.pays),
-			),
 			// A post or an episode is a new one, as much later.
 			db
 				.prepare(
 					`INSERT INTO mentions (order_id, creative_id, kind, site_id, name, day, link, price, pays, key)
-					SELECT ${ORDER}, creative_id, kind, site_id, name, ${moved("day")}, link, ${free ? "NULL" : "price"}, ${pays}, ${NEW_KEY} FROM mentions WHERE order_id = ?1 AND kind <> 'issue' ORDER BY id`,
+					SELECT ${ORDER}, creative_id, kind, site_id, name, ${moved("day")}, link, ${free ? "NULL" : "price"}, ${pays}, ${NEW_KEY} FROM mentions WHERE order_id = ?1 ORDER BY id`,
 				)
 				.bind(id, later),
 			db
@@ -194,8 +162,8 @@ export async function splitOrder(
 }
 
 /**
- * Say what each line of an order costs: its flights, and its spots in
- * newsletters, its posts and its episodes. All of them at once, so that they
+ * Say what each line of an order costs: its flights, its posts
+ * and its episodes. All of them at once, so that they
  * never add up only halfway. An empty one has no price of its own. A line can
  * be a trade or free instead, which is never a part of the order's price.
  *

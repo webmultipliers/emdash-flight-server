@@ -262,7 +262,7 @@ export function reports(
 				...(shown.links.length > 0
 					? [
 							{
-								label: "Newsletters, posts and episodes",
+								label: "Posts and episodes",
 								blocks: [
 									{ type: "context", text: "They are counted their own way, so they aren’t in the numbers above." } as Block,
 									table(
@@ -270,15 +270,14 @@ export function reports(
 											{ key: "sponsor", label: "Sponsor" },
 											{ key: "where", label: "Where" },
 											{ key: "day", label: "Day" },
-											{ key: "people", label: "Sent to or reached", format: "number" },
-											{ key: "opens", label: "Opened", format: "number" },
+											{ key: "people", label: "Reached", format: "number" },
 											{ key: "clicks", label: "Clicks (estimate)", format: "number" },
 											{ key: "automatic", label: "Look automatic", format: "number" },
 										],
 										shown.links.map((one) => ({
 											...one,
 											where: `${{ post: "Post: ", episode: "Episode: " }[one.kind] ?? ""}${one.name}`,
-											people: one.kind === "issue" ? one.sends : one.reach,
+											people: one.reach,
 										})),
 										"",
 									),

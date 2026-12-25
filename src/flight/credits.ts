@@ -105,7 +105,7 @@ export function shortfall(order: Order, audited: Audited[], lines: Credit[], all
 	return units > 0 ? units : null;
 }
 
-/** Whether an order's price is also for a newsletter, a post or an episode, and nothing says how much of it. */
+/** Whether an order's price is also for a post or an episode, and nothing says how much of it. */
 export const unknownPart = (order: Order, all: Lines): boolean =>
 	order.kind === "paid" &&
 	order.amount !== null &&

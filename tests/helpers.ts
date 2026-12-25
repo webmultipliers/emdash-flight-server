@@ -139,7 +139,6 @@ export async function everything(db: D1Database): Promise<Records> {
 		creatives: "creatives",
 		orders: "orders",
 		flights: "flights",
-		issues: "issues",
 		mentions: "mentions",
 		requests: "sponsor_requests",
 		letters: "letters",

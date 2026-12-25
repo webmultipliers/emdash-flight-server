@@ -91,13 +91,10 @@ test("what can't be offered is refused, and days that are taken are warned about
 	await draft();
 	sqlite.prepare("DELETE FROM flights").run();
 	await assert.rejects(make("orders", order), /nothing in this order/);
-	const letter = await add(db, "newsletters", { site_id: String(site), name: "Weekly" });
-	const mailed = { site_id: String(site), name: "Mail", placements: [], days: 1, newsletter_id: String(letter), issues: 1, amount: "", currency: "usd" };
-	const mail = await add(db, "packages", mailed);
-	await assert.rejects(make("packages", mail), /enough issues/);
-	await add(db, "issues", { newsletter_id: String(letter), day: "2027-02-04", spots: 1 });
-	await make("packages", mail);
-	assert.equal((await newest("packages", mail)).price, "To be agreed");
+	const posted = { site_id: String(site), name: "Post", placements: [], days: 1, post: "post", amount: "", currency: "usd" };
+	const post = await add(db, "packages", posted);
+	await make("packages", post);
+	assert.equal((await newest("packages", post)).price, "To be agreed");
 });
 
 test("one from a draft order says what is in it, and none of the operator's own words", async () => {

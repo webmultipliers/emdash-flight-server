@@ -38,7 +38,7 @@ import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, suggested } from "./pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, MOST_PARTS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { readSizes } from "./pictures.ts";
-import { DEVICES, WEEKDAYS } from "./pages.ts";
+import { DEVICES, SOURCES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, tellActs } from "./acts.ts";
 import { type AdDid, adsDid, fromHosts, leftOut, money, rates, readAsked, report } from "./report.ts";
@@ -104,7 +104,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		domains: "separated by spaces, such as example.com",
 		time_zone: "such as Europe/Paris",
 		label: "shown over every ad; Sponsored unless changed",
-		pages: "what its flights can be aimed at, one on a line: an address (/blog/*) or a key and value (topic:cooking), then a name",
+		pages:
+			"what its flights can be aimed at, one on a line: an address (/blog/*), a key and value (topic:cooking) or a word on the page (word:sourdough), then a name",
 		enabled: "true or false",
 		selling: "true or false: whether it has a public page where sponsors ask for its packages",
 		listing: "true or false: whether it has a public page that tells readers who sponsors it; only sponsors with listed are on it",
@@ -296,7 +297,13 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		devices: `a list of ${words(DEVICES)}; empty is all`,
 		countries: "the countries it is for, by their two letters, such as US,CA; empty is everywhere",
 		weekdays: `a list of ${Object.keys(WEEKDAYS).join(", ")}; empty is every day`,
-		hours: "the first hour and the one it stops at, in its site's time zone, such as 9-17; empty is all day",
+		regions: "the regions it is for, one on a line with the country behind it, such as Texas, US; empty is everywhere. Any of its regions or cities will do",
+		cities: "the cities it is for, such as Austin, Texas, US. Where a reader is is a guess from their network and often wrong for cities",
+		languages: "the languages of the pages it is for, such as nl,fr; empty is all",
+		sources: `where its readers come from, a list of ${words(SOURCES)}; empty is anywhere`,
+		data: "less for only readers whose browser asks for less data, full for never them, or empty",
+		hours: "the first hour and the one it stops at, such as 9-17; empty is all day",
+		clock: "reader when its weekdays and hours are in the reader's own time zone, or empty for its site's",
 	},
 	mentions: {
 		order_id: "only when it is made; a mention is that order's sponsored post or its podcast episode",
@@ -626,9 +633,21 @@ export const TOOLS: Record<string, Tool> = {
 		input: z.object({
 			placement_id: id,
 			page: z.string().default("/").describe("The page's address, such as /blog/a-post"),
-			targeting: z.string().default("").describe("What the page sets, such as topic:cooking, separated by spaces"),
+			targeting: z
+				.string()
+				.default("")
+				.describe("Its topics and other targeting, and the words on it from the site's list, such as topic:cooking word:sourdough"),
 			device: z.enum(Object.keys(DEVICES) as [string, ...string[]]).default("desktop"),
 			country: z.string().default("").describe("Where the reader is, such as US. Empty is not known"),
+			region: z.string().default("").describe("The reader's region, such as Texas or TX. Empty is not known"),
+			city: z.string().default("").describe("The reader's city. Empty is not known"),
+			clock: z.string().default("").describe("The hour where the reader is, 0 to 23. Empty is not known"),
+			language: z.string().default("").describe("The page's language, such as nl"),
+			source: z
+				.enum(["", ...Object.keys(SOURCES)])
+				.default("")
+				.describe("Where the reader came from: site is another page of the same website, link another website"),
+			less: z.boolean().default(false).describe("Whether the reader's browser asks for less data"),
 			width: z.number().int().min(0).default(1200).describe("The slot's width in pixels, for banners"),
 			beside: z.number().int().min(0).default(0).describe("The ID of a sponsor whose ad another placement of the page shows, to see who steps aside for them"),
 			consent: z
@@ -646,7 +665,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				reasons:
-					"in: it can show, by its chance. page, except, device, country, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. consent: it has another company's code, and the reader didn't let that company in. hidden: the reader asked their browser not to show this sponsor. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so what fills the rest waits. step: a step before it in the placement's order has it. unused: the placement doesn't show this when nothing is sold. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+					"in: it can show, by its chance. page, words, except, device, country, place, language, source, data, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. consent: it has another company's code, and the reader didn't let that company in. hidden: the reader asked their browser not to show this sponsor. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so what fills the rest waits. step: a step before it in the placement's order has it. unused: the placement doesn't show this when nothing is sold. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
 				sent: tested?.sent,
 				when_nothing_is_sold: tested && { steps: tested.steps, thank_you: tested.steps.includes("thanks") ? tested.thanks : undefined },
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
@@ -784,7 +803,16 @@ export const TOOLS: Record<string, Tool> = {
 			devices: z.array(z.string()).default([]),
 			countries: z.array(z.string()).default([]).describe("Such as US and CA. Empty is everywhere"),
 			weekdays: z.array(z.string()).default([]).describe("Such as mon and tue. Empty is every day"),
-			hours: z.string().default("").describe("Such as 9-17, in the site's time zone. Empty is all day"),
+			regions: z.array(z.string()).default([]).describe("Such as Texas, US. Empty is everywhere"),
+			cities: z.array(z.string()).default([]).describe("Such as Austin, Texas, US"),
+			languages: z.array(z.string()).default([]).describe("Of the pages, such as nl. Empty is all"),
+			sources: z
+				.array(z.string())
+				.default([])
+				.describe(`Where readers come from: ${Object.keys(SOURCES).join(", ")}. Empty is anywhere`),
+			data: z.enum(["", "less", "full"]).default("").describe("less is only for readers whose browser asks for less data, full never for them"),
+			hours: z.string().default("").describe("Such as 9-17. Empty is all day"),
+			clock: z.enum(["", "reader"]).default("").describe("reader when the weekdays and hours are the reader's own, not the site's"),
 		}),
 		destructive: false,
 		async run(desk, { sponsor, ...values }) {

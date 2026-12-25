@@ -349,7 +349,7 @@ function ads({ all, stood }: Now): string {
 		}${folds ? "</details>" : ""}</section>`;
 	});
 	return `<p>Each time a page asks, the server goes through these steps, for each placement:</p>
-		<ol><li><strong>Who fits.</strong> A flight counts only if its order is authorized, today is one of its days, and the page, device, country, hour and size are ones it is for.</li>
+		<ol><li><strong>Who fits.</strong> A flight counts only if its order is authorized, today is one of its days, and the page, the reader’s device, place and language, the hour and the size are ones it is for.</li>
 			<li><strong>Who was sold a share.</strong> A flight with a share of voice gets that part of the views: 25% is every fourth one.</li>
 			<li><strong>Who splits the rest.</strong> Other paid flights share what is left.</li>
 			<li><strong>What you show instead.</strong> When no paid flight splits it, the placement’s own steps have what is left, in your order: house ads, an affiliate’s ad, another company’s tag or a thank-you to sponsors. The first that has something shows. If none has, whoever was sold a share has it too. A house ad that says “Advertise here” stops while the page for sponsors it leads to is off.</li></ol>

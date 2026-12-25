@@ -1823,7 +1823,7 @@ function tabbed(
 							form,
 							{
 								type: "accordion",
-								label: `Pages, devices, countries and hours: ${where(flight, all)}`,
+								label: `Pages, readers and hours: ${where(flight, all)}`,
 								block_id: `rules-${id}-${all.version}`,
 								default_open: false,
 								blocks: [
@@ -1831,7 +1831,7 @@ function tabbed(
 										type: "form",
 										block_id: `rules-form-${id}-${all.version}`,
 										fields: ruleFields(all, { ...flight, ...given }),
-										submit: { label: "Save pages, devices, countries and hours", action_id: `save:flights:${id}` },
+										submit: { label: "Save pages, readers and hours", action_id: `save:flights:${id}` },
 									},
 								],
 							},

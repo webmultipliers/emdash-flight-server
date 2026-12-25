@@ -8,6 +8,7 @@ import { JSDOM } from "jsdom";
 
 import { smaller } from "../scripts/smaller.mjs";
 import { decide } from "../src/flight/decide.ts";
+import { CAME_FROM, finder } from "../src/flight/pages.ts";
 import { book } from "../src/flight/store.ts";
 import { ACTOR, add, NOW, setUp } from "./helpers.ts";
 
@@ -24,11 +25,14 @@ interface Asked {
 	device: string;
 	placements: { id: string; keys: string[]; sizes: string[] }[];
 	hidden?: string[];
+	visit?: object;
 }
 
 /** A page's own side of a test: its address, its markup, what runs before the script, and more of the site's settings. */
 interface Setting {
 	url?: string;
+	/** The address the reader came from. */
+	referrer?: string;
 	html?: string;
 	before?: string;
 	site?: object;
@@ -42,9 +46,9 @@ interface Setting {
 async function page(
 	answer: object,
 	inView = { width: 300, height: 100 },
-	{ url: address = "https://shop.example/", html = '<div data-flight="top"></div>', before = "", site = {}, whole, serve }: Setting = {},
+	{ url: address = "https://shop.example/", html = '<div data-flight="top"></div>', before = "", referrer, site = {}, whole, serve }: Setting = {},
 ) {
-	const { window } = new JSDOM(html, { url: address, runScripts: "outside-only" });
+	const { window } = new JSDOM(html, { url: address, referrer, runScripts: "outside-only" });
 	const asked: Asked[] = [];
 	const warned: string[] = [];
 	window.console.warn = (text: string) => warned.push(text);
@@ -903,4 +907,34 @@ test("an ad's picture for dark pages shows where the page behind it is dark, wha
 	one.ad()?.querySelector("img")?.dispatchEvent(new one.window.Event("error"));
 	assert.equal(one.slot.hidden, true);
 	one.close();
+});
+
+test("the page's words, language and kind of visit are found in the browser, and only what a flight needs is sent", async () => {
+	const words = [finder("word:sourdough"), finder("word:café"), finder("word:rye-bread"), finder("word:pizza")];
+	const html = `<title>Our Cafe</title><html lang="nl-BE"><nav>Pizza pizza</nav><main>Sourdough at home. A sourdough starter. One rye bread.<div data-flight="top"></div></main>`;
+	const answer = { keep: false, token: "t", format: "text", fields: WORDS };
+	const { asked, close } = await page(answer, undefined, { html, site: { words, visit: { language: true, source: CAME_FROM, less: true } } });
+	assert.deepEqual(asked[0].placements[0].keys, ["word:sourdough", "word:café"], "a word in the title, or twice in the text");
+	assert.deepEqual(asked[0].visit, { language: "nl", source: "direct", less: false });
+	assert.equal(/starter|pizza/i.test(JSON.stringify(asked)), false, "what the page says isn't sent");
+	close();
+
+	const came = async (referrer: string) => {
+		const { asked: sent, close: end } = await page(answer, undefined, { referrer, site: { visit: { source: CAME_FROM } } });
+		end();
+		assert.equal(JSON.stringify(sent).includes("secret"), false, "the address they came from isn't sent");
+		return sent[0].visit;
+	};
+	assert.deepEqual(
+		[
+			await came("https://www.google.com/search?q=secret"),
+			await came("https://t.co/secret"),
+			await came("https://www.shop.example/secret"),
+			await came("https://news.example/secret"),
+		],
+		[{ source: "search" }, { source: "social" }, { source: "site" }, { source: "link" }],
+	);
+	const plain = await page(answer);
+	assert.equal("visit" in plain.asked[0], false);
+	plain.close();
 });

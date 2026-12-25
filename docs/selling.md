@@ -402,7 +402,7 @@ The screen of an order and of a flight says so under **Did it get what it was so
 | As sold | The two are as close as chance allows. Every view is drawn, so they are never exactly the same. |
 | More than sold | Nobody else took the rest, so it had that too. |
 | Less than sold | **Why** says what happened: a pause, a goal that was reached, more than 100% sold, a competitor on the page. |
-| Can't be told | It is only for some pages, devices or countries, and requests are counted by placement, not by page. |
+| Can't be told | It is only for some pages, devices, places or readers, and requests are counted by placement, not by page. |
 | Too few views yet | Under 50 requests, chance says more than any share. |
 
 Only days that are over count, up to a year back. For a flight with hours of its own, its part is an estimate, because no two hours are as busy. Days when nobody asked for an ad are named, and don't count against the share. It never says how many views to expect.

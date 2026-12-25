@@ -5,7 +5,7 @@ import type { Block, FormField } from "@emdash-cms/blocks/server";
 import { type Reason, THANKS } from "../engine.ts";
 import { saySteps, STEP_COUNTS, STEP_NAMES } from "../fills.ts";
 import type { Shut, Tested } from "../inspect.ts";
-import { DEVICES, parts } from "../pages.ts";
+import { DEVICES, parts, SOURCES } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Placement, Records } from "../store.ts";
 import type { Placed } from "./forms.ts";
@@ -24,9 +24,14 @@ export const WHY: Record<Reason | Shut, string> = {
 	pace: "It has served today’s part of its goal",
 	except: "It is never shown on this page",
 	page: "It is for other pages or targeting",
+	words: "The page doesn’t have the words it is for",
 	device: "It is for other devices",
 	country: "It is for other countries",
-	hours: "It is for other days or hours",
+	place: "It is for other regions or cities, or the reader’s isn’t known",
+	language: "It is for pages in other languages",
+	source: "It is for readers who came from somewhere else",
+	data: "It is only for readers who ask for less data, or never for them",
+	hours: "It is for other days or hours, or the reader’s time isn’t known",
 	size: "There is no room for its size",
 	alone: "Another sponsor is on the page, and one of the two has the whole page",
 	rival: "A competitor’s ad is on the page: they have a category in common",
@@ -120,7 +125,7 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 		{ type: "context", text: "Ask for an ad as a page would, and see why each flight wins or loses. Nothing is counted." },
 		{
 			type: "form",
-			block_id: `test-${JSON.stringify([tested.placement, tested.page, tested.targeting, tested.device, tested.country, tested.width, tested.consent, tested.beside])}`,
+			block_id: `test-${JSON.stringify([tested.placement, tested.page, tested.targeting, tested.device, tested.country, tested.region, tested.city, tested.clock, tested.language, tested.source, tested.less, tested.width, tested.consent, tested.beside])}`,
 			fields: [
 				{
 					type: "select",
@@ -132,8 +137,25 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 				text("page", "Page, by its address", tested.page, "/blog/a-post"),
 				{ type: "select", action_id: "device", label: "Device", options: options(DEVICES), initial_value: tested.device },
 				...[
-					text("targeting", "Targeting the page sets", tested.targeting, "topic:cooking"),
+					text("targeting", "Its topics, other targeting and words from the site’s list", tested.targeting, "topic:cooking word:sourdough"),
 					text("country", "Country the reader is in, as two letters (empty is not known)", tested.country, "US"),
+					...tested.uses.map(
+						(one): FormField =>
+							({
+								region: text("region", "Region the reader is in, by its name or code (empty is not known)", tested.region, "Texas"),
+								city: text("city", "City the reader is in (empty is not known)", tested.city, "Austin"),
+								clock: text("clock", "Hour where the reader is, from 0 to 23 (empty is not known)", tested.clock, "8"),
+								language: text("language", "Language of the page, by its letters (empty is not said)", tested.language, "nl"),
+								source: {
+									type: "select",
+									action_id: "source",
+									label: "Where the reader came from",
+									options: options({ "": "Not known", ...SOURCES }),
+									initial_value: tested.source,
+								} as FormField,
+								less: { type: "toggle", action_id: "less", label: "Their browser asks for less data", initial_value: tested.less } as FormField,
+							})[one],
+					),
 					{ type: "number_input", action_id: "width", label: "Width of the slot, in pixels", min: 0, initial_value: tested.width },
 					...(tested.asks
 						? [

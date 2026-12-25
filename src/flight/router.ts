@@ -62,12 +62,12 @@ import { follow } from "./clicks.ts";
 import { IMAGE_KEY, IMAGE_TYPES, isWorded } from "./creative.ts";
 import { formatOf } from "./formats.ts";
 import { MOST_COMPANIES } from "./consent.ts";
-import { read, decide } from "./decide.ts";
+import { decide, type Near, read } from "./decide.ts";
 import { type Fills, stepsOf } from "./engine.ts";
 import { feed } from "./feeds.ts";
 import { serveHtml } from "./html.ts";
 import { isLinkKind } from "./links.ts";
-import { isAddress, matcher, parts } from "./pages.ts";
+import { CAME_FROM, finder, isAddress, isWord, matcher, parts } from "./pages.ts";
 import { pick } from "./pick.ts";
 import { drafting, preview } from "./preview.ts";
 import { keyOf } from "./key.ts";
@@ -199,6 +199,12 @@ const countryIn = (request: Request): string => {
 	const { country } = (request.cf ?? {}) as { country?: unknown };
 	return typeof country === "string" ? country : "";
 };
+/** The region, city and time zone it comes from, as far as Cloudflare can say. They go no further than the decision. */
+const nearIn = (request: Request): Near => {
+	const { region, regionCode, city, timezone } = (request.cf ?? {}) as Record<string, unknown>;
+	const text = (one: unknown): one is string => typeof one === "string" && one !== "";
+	return { region: [region, regionCode].filter(text), city: text(city) ? city : "", zone: text(timezone) ? timezone : "" };
+};
 /** Whether it comes from the network of a hosting company. The network itself goes no further than here. */
 const hosted = (request: Request): boolean => isHost((request.cf as { asn?: unknown } | undefined)?.asn);
 const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error)));
@@ -222,6 +228,7 @@ async function onDecide(request: Request, env: FlightEnv, body: unknown): Promis
 		bot(request),
 		countryIn(request),
 		request.headers.get("Sec-GPC") === "1",
+		nearIn(request),
 	);
 	return decision ? Response.json(decision) : refused();
 }
@@ -415,7 +422,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 	if (before && clock() - before.at < SCRIPT_HERE) return send(before);
 	try {
 		await ready(db);
-		const [sites, placements, needing] = await db.batch([
+		const [sites, placements, needing, aimed] = await db.batch([
 			db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
 			db
 				.prepare(
@@ -429,12 +436,22 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 				)
 				// Yesterday in UTC is over nowhere yet.
 				.bind(key, dayIn(clock() - 86400, "UTC")),
+			// What a flight is for that only the browser knows. Nothing else about a visit is asked, or sent.
+			db
+				.prepare(
+					`SELECT MAX(f.languages <> '') AS language, MAX(f.sources <> '') AS source, MAX(f.data <> '') AS less FROM flights f
+					WHERE f.placement_id IN (SELECT id FROM placements WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) AND f.enabled = 1 AND (f.ends = '' OR f.ends >= ?2)`,
+				)
+				.bind(key, dayIn(clock() - 86400, "UTC")),
 		]);
 		const row = (sites.results as SiteRow[])[0];
 		if (!row) return new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...SCRIPT, "Cache-Control": "no-store" } });
 		const site = toSite(row);
 		const needs = [...new Set((needing.results as { needs: string }[]).flatMap((one) => parts(one.needs)))];
 		const tags = (placements.results as PlacementRow[]).some((one) => one.consent === 1 && stepsOf(one).includes("network"));
+		const asks = aimed.results[0] as Record<"language" | "source" | "less", number | null>;
+		const listed = site.pages.map((page) => page.key);
+		const words = listed.filter(isWord).map(finder);
 		const config = {
 			server,
 			site: site.key,
@@ -452,10 +469,11 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			}),
 			// Whether to ask for nothing before the reader said yes.
 			...(site.waits && { wait: true }),
-			pages: site.pages
-				.map((page) => page.key)
-				.filter(isAddress)
-				.map(matcher),
+			pages: listed.filter(isAddress).map(matcher),
+			...(words.length > 0 && { words }),
+			...((asks.language || asks.source || asks.less) && {
+				visit: { ...(asks.language && { language: true }), ...(asks.source && { source: CAME_FROM }), ...(asks.less && { less: true }) },
+			}),
 			placements: site.enabled
 				? (placements.results as PlacementRow[]).map(({ key: id, selector, position, formats, sizes, height, autoplay }) => ({
 						id,

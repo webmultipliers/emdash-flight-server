@@ -113,11 +113,36 @@
 		);
 	const kind = (pair) => pair.split(":")[0];
 
+	/** Text without accents and case. */
+	const plain = (text) =>
+		text
+			.normalize("NFD")
+			.replace(/[\u0300-\u036f]/g, "")
+			.normalize("NFC")
+			.toLowerCase();
+	const finders = (config.words ?? []).map(([key, pattern]) => [key, new RegExp(pattern, "gu")]);
+	let wrote;
+	let said = [];
+	/** Which of the site's listed words this page is about: one in its title, or twice in its text. The text stays here. */
+	function words() {
+		if (finders.length === 0) {
+			return said;
+		}
+		const main = document.querySelector("main, [role=main]") ?? document.querySelector("article") ?? document.body;
+		const now = document.title + "\n" + main.textContent;
+		if (now !== wrote) {
+			wrote = now;
+			const [title, text] = [document.title, main.textContent].map(plain);
+			said = finders.filter(([, word]) => title.search(word) >= 0 || (text.match(word) ?? []).length > 1).map(([key]) => key);
+		}
+		return said;
+	}
+
 	/** What a request says about its page: the addresses it is at and its targeting. A slot's own value for a key replaces the page's. */
 	function keys({ dataset }) {
 		const own = read(dataset.flightTargeting ?? "");
 		const page = [...read(document.querySelector('meta[name="flight-targeting"]')?.content ?? ""), ...pairs(settings.targeting)];
-		return [...places(), ...page.filter((pair) => !own.some((one) => kind(one) === kind(pair))), ...own].slice(0, MOST_KEYS);
+		return [...places(), ...page.filter((pair) => !own.some((one) => kind(one) === kind(pair))), ...own, ...words()].slice(0, MOST_KEYS);
 	}
 
 	/** The sizes a placement takes that its slot has room for, and allows. */
@@ -133,6 +158,25 @@
 	/** By the width of the window. */
 	function device() {
 		return window.innerWidth < 768 ? "phone" : window.innerWidth <= 1024 ? "tablet" : "desktop";
+	}
+
+	/** How the reader got here, by a kind of website and never its address. */
+	function source() {
+		if (!document.referrer) {
+			return "direct";
+		}
+		const { hostname } = new URL(document.referrer);
+		const same = [hostname, window.location.hostname].map((host) => host.replace(/^www\./, ""));
+		return same[0] === same[1] ? "site" : (config.visit.source.find(([, hosts]) => new RegExp(hosts).test(hostname))?.[0] ?? "link");
+	}
+	/** What else a question says about the visit: only what an ad of this site is chosen by. */
+	function visit() {
+		const { language, less, source: came } = config.visit;
+		return {
+			...(language && { language: document.documentElement.lang.toLowerCase().split("-")[0] }),
+			...(came && { source: source() }),
+			...(less && { less: navigator.connection?.saveData === true || window.matchMedia("(prefers-reduced-data: reduce)").matches }),
+		};
 	}
 
 	/** Where this browser keeps the sponsors its reader asked not to see on this website. */
@@ -364,6 +408,7 @@
 					v: 1,
 					site: config.site,
 					device: device(),
+					...(config.visit && { visit: visit() }),
 					placements: elements.map(ask),
 					shown: others.map(([, showing]) => showing.token),
 					...(config.consent && { consent: word() }),

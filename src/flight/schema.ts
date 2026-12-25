@@ -917,6 +917,8 @@ export const MIGRATIONS: string[][] = [
 	["ALTER TABLE creatives ADD COLUMN found TEXT NOT NULL DEFAULT ''", "ALTER TABLE creatives ADD COLUMN look_next INTEGER NOT NULL DEFAULT 0"],
 	// Whether an ad whose link is dead is paused on the site. Off, because it can stop what a sponsor paid for.
 	["ALTER TABLE sites ADD COLUMN stops INTEGER NOT NULL DEFAULT 0"],
+	// 0.86.0: a flight can be for some regions and cities, languages, ways to get to the page, and readers who ask for less data, and its hours can be the reader's own.
+	["regions", "cities", "languages", "sources", "data", "clock"].map((name) => `ALTER TABLE flights ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`),
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

@@ -17,6 +17,7 @@ import { ACTOR, add, NOW, setUp } from "./helpers.ts";
 const SET: Record<string, string | number> = {
 	...{ order_id: 1, creative_id: 1, placement_id: 1, tier: "exclusive", share: 4, voice: 30, goal: 900, turns: 3, more: "[[2,1]]" },
 	...{ starts: "2027-01-02", ends: "2027-01-30", enabled: 1, pages: '["/blog/*"]', except_pages: '["/shop"]', devices: '["phone"]' },
+	...{ regions: "Texas, US", cities: "Austin, Texas, US", languages: "nl", sources: "search", data: "less", clock: "reader" },
 	...{ countries: '["US"]', weekdays: "[1,2,3]", hours: "9-17", price: 70000, pays: "trade" },
 };
 const row = (sqlite: DatabaseSync, id: number) => ({ ...sqlite.prepare("SELECT * FROM flights WHERE id = ?").get(id) }) as Record<string, unknown>;

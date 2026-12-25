@@ -8,6 +8,8 @@ import type { Followed } from "../follow.ts";
 import { weakSpots } from "../spots.ts";
 import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
 import { countryName } from "../countries.ts";
+import { languageName } from "../languages.ts";
+import { placesIn, sayPlace } from "../regions.ts";
 import { isFilling, voiceOf } from "../engine.ts";
 import { type Listed, PAGE, type Part } from "../load.ts";
 import { KINDS, priceIn, TIER_NAMES } from "../orders.ts";
@@ -129,6 +131,15 @@ export function pageNames(all: Records): Map<string, string> {
 	return names;
 }
 
+/** The kinds of SOURCES within a sentence. */
+const CAME: Record<string, string> = {
+	search: "search engines",
+	social: "social networks",
+	link: "other websites",
+	site: "the site’s other pages",
+	direct: "nowhere named",
+};
+
 /** Where a flight shows within its placement, in a few words, or with every page and country named. */
 export function where(flight: Flight, all: Records, every = false): string {
 	const names = pageNames(all);
@@ -144,10 +155,23 @@ export function where(flight: Flight, all: Records, every = false): string {
 			: `, ${parts(flight.devices)
 					.map((one) => DEVICES[one].toLowerCase())
 					.join(" and ")} only`;
-	const lands = parts(flight.countries).map(countryName);
-	const countries = lands.length === 0 ? "" : `, in ${lands.length > 3 && !every ? `${lands.length} countries` : lands.join(" and ")} only`;
+	const some = (names: string[], many: string, or = "and") => (names.length > 3 && !every ? `${names.length} ${many}` : names.join(` ${or} `));
+	/** What a limit says, or nothing where there is none. */
+	const only = (names: string[], many: string, before: string, or?: string) => (names.length === 0 ? "" : `, ${before} ${some(names, many, or)} only`);
+	const more = [
+		only(parts(flight.countries).map(countryName), "countries", "in"),
+		only([...placesIn(flight.regions), ...placesIn(flight.cities)].map(sayPlace), "places", "in", "or"),
+		only(parts(flight.languages).map(languageName), "languages", "on pages in"),
+		only(
+			parts(flight.sources).map((one) => CAME[one]),
+			"kinds of visit",
+			"from",
+			"or",
+		),
+		flight.data === "" ? "" : flight.data === "less" ? ", readers who ask for less data only" : ", never readers who ask for less data",
+	].join("");
 	const times = timesOf(flight);
-	return pages + except + devices + countries + (times && `, ${times}`);
+	return pages + except + devices + more + (times && `, ${times}`);
 }
 
 export const NUMBERS: Column[] = [

@@ -14,7 +14,7 @@
 import { EACH_AD } from "./ads.ts";
 import { type Candidate, compete, explain, type Fills, spentBy, stepsOf, voiceOf } from "./engine.ts";
 import { kindFits, shared, SOLD } from "./orders.ts";
-import { opens, parts } from "./pages.ts";
+import { AIMS, type Aims, opens, parts, rulesOf, someone } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { addDays, dayIn, hourIn, leftThisHour, weekday } from "./time.ts";
@@ -80,7 +80,7 @@ export interface Audited {
 	days: AuditDay[];
 }
 
-export interface FlightThen {
+export interface FlightThen extends Aims {
 	id: number;
 	order_id: number;
 	placement_id: number;
@@ -91,12 +91,6 @@ export interface FlightThen {
 	starts: string;
 	ends: string;
 	enabled: number;
-	pages: string;
-	except_pages: string;
-	devices: string;
-	countries: string;
-	weekdays: string;
-	hours: string;
 }
 
 export interface OrderThen {
@@ -169,8 +163,14 @@ export const FLIGHT_WORDS: Partial<Record<keyof FlightThen, string>> = {
 	except_pages: "pages left out",
 	devices: "devices",
 	countries: "countries",
+	regions: "regions",
+	cities: "cities",
+	languages: "languages",
+	sources: "where readers come from",
+	data: "readers who ask for less data",
 	weekdays: "weekdays",
 	hours: "hours",
+	clock: "whose clock its hours are on",
 };
 export const PLACEMENT_WORDS: Partial<Record<keyof Fills, string>> = {
 	fill_1: "what fills it first",
@@ -221,7 +221,9 @@ function remembered<T extends object>(now: T, changes: Logged[], zone: string, w
 	};
 }
 
-const isAimed = (one: FlightThen): boolean => [one.pages, one.except_pages, one.devices, one.countries].some((each) => each !== "");
+/** Whether it was for some of its placement's requests only, which nobody counted apart. Hours on the site's clock are known. */
+const isAimed = (one: FlightThen): boolean =>
+	AIMS.some((name) => !["weekdays", "hours", "clock"].includes(name) && one[name] !== "") || (one.clock === "reader" && one.hours + one.weekdays !== "");
 
 /** A placement's steps when nothing is sold: house ads, where nobody says. */
 const filled = <T extends Partial<Fills>>(one: T): T & Fills => ({ ...one, fill_1: one.fill_1 ?? "house", fill_2: one.fill_2 ?? "", fill_3: one.fill_3 ?? "" });
@@ -278,14 +280,7 @@ export function audited(facts: Facts): Audited[] {
 			voice: flight.voice,
 			share: flight.share,
 			...shared(flight, order),
-			rules: {
-				pages: parts(flight.pages),
-				except: parts(flight.except_pages),
-				devices: parts(flight.devices),
-				countries: parts(flight.countries),
-				size: "",
-				times: flight,
-			},
+			rules: rulesOf(flight),
 			// What it was sold is asked, not what its own goal left of it.
 			spent: !itself && flight.goal > 0 && (begun.get(day)?.get(one.id) ?? 0) >= flight.goal ? "goal" : null,
 			problems: kindFits(flight.tier, order.kind) ? [] : ["kind"],
@@ -297,14 +292,15 @@ export function audited(facts: Facts): Audited[] {
 	const asking = new Map<string, Map<number, number>>();
 	const chanceOf = (one: Known, near: Known[], hour: number, day: string): number => {
 		const flight = one.at(hour);
-		const its = { pages: parts(flight.pages), device: parts(flight.devices)[0] ?? "", country: parts(flight.countries)[0] ?? "" };
+		const { pages, ...its } = someone(rulesOf(flight));
 		const on = runs(one, hour) && flight.goal === 0;
-		const key = `${flight.placement_id} ${hour} ${JSON.stringify(its)} ${on ? "" : one.id}`;
+		const key = `${flight.placement_id} ${hour} ${JSON.stringify([pages, its])} ${on ? "" : one.id}`;
 		let chances = asking.get(key);
 		if (!chances) {
 			const there = near.filter((each) => each === one || (each.at(hour).placement_id === flight.placement_id && runs(each, hour)));
 			// A page that is any page, and also the ones this booking is for.
-			const visit = { keys: ["?", ...its.pages], device: its.device, country: its.country, sizes: [], hour: (hour % 24) + weekday(day) * 24 };
+			const clock = (hour % 24) + weekday(day) * 24;
+			const visit = { ...its, keys: ["?", ...pages], sizes: [], hour: clock, local: clock };
 			chances = explain(
 				there.map((each) => candidate(each, hour, day, each === one)),
 				day,
@@ -623,7 +619,7 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 	const [flights] = await db.batch([
 		db
 			.prepare(
-				`SELECT id, order_id, placement_id, tier, voice, share, goal, starts, ends, enabled, pages, except_pages, devices, countries, weekdays, hours FROM flights
+				`SELECT id, order_id, placement_id, tier, voice, share, goal, starts, ends, enabled, ${AIMS.join(", ")} FROM flights
 				WHERE id IN (SELECT value FROM json_each(?2)) OR (placement_id IN ${PLACES} AND ends = '') OR (placement_id IN ${PLACES} AND ends >= ?3)`,
 			)
 			.bind(site.id, known, from),

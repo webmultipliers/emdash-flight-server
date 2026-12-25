@@ -271,6 +271,7 @@ test("a line of the change log takes a record back to what it was, for every fie
 				pages: ["/blog/*", "/news"],
 			},
 			...{ except_pages: ["/shop"], devices: ["phone", "tablet"], countries: "US, FR", weekdays: ["mon", "fri"], hours: "9-17", enabled: false },
+			...{ regions: "Texas, US; Ontario, CA", cities: "Austin, Texas, US", languages: "nl, de", sources: ["search", "social"], data: "less", clock: "reader" },
 		},
 		orders: { name: "Spring, last day", kind: "comp", status: "completed", starts: "2027-01-03", ends: "" },
 		placements: { fill_1: "affiliate", fill_2: "house", fill_3: "thanks", enabled: false },

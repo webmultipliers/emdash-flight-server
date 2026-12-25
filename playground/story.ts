@@ -6,7 +6,7 @@
 
 import { type Audited, audited, type FlightThen, type OrderThen } from "../src/flight/audit.ts";
 import { adOf, type Candidate, explain, pick, type Reason } from "../src/flight/engine.ts";
-import { parts, type Visit } from "../src/flight/pages.ts";
+import { NO_AIMS, parts, type Visit } from "../src/flight/pages.ts";
 import { type Priced, type Quote, quote } from "../src/flight/pricing.ts";
 import { addDays, weekday } from "../src/flight/time.ts";
 
@@ -116,7 +116,7 @@ export function storyOf({ pack, starts, words }: Booking): Story {
 	];
 	const flight = (id: number, more: Partial<FlightThen>): FlightThen => ({
 		...{ id, order_id: id, placement_id: 1, tier: "paid", voice: 0, share: 1, goal: 0, starts, ends: days[LONG - 1], enabled: 1 },
-		...{ pages: "", except_pages: "", devices: "", countries: "", weekdays: "", hours: "" },
+		...NO_AIMS,
 		...more,
 	});
 	const flights = [

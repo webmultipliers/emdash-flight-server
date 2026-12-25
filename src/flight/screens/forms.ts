@@ -15,7 +15,8 @@ import { LATEST_STEP, REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
 import { MOST_EARLY, MOST_LESS, POSTS } from "../pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, partsOf, STATUSES, TIER_NAMES, writeParts } from "../orders.ts";
-import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
+import { CLOCKS, DATA, DEVICES, type Page, parts, SOURCES, WEEKDAYS, writePages } from "../pages.ts";
+import { placesIn } from "../regions.ts";
 import type { Code, Flight, Mention, Order, Package, Prospect, Records, Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
@@ -745,7 +746,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					type: "text_input",
 					action_id: "pages",
 					label:
-						"Pages and targeting its flights can be for, one on a line: an address (/blog/* is the whole blog) or a key and a value (topic:cooking), then a name",
+						"Pages, topics and words its flights can be for, one on a line: an address (/blog/* is the whole blog), a key and a value (topic:cooking) or a word on the page (word:sourdough), then a name",
 					placeholder: "/blog/* Blog",
 					multiline: true,
 					initial_value: given.pages ?? writePages((site?.pages ?? []) as Page[]),
@@ -855,7 +856,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 }
 
 /** Which pages, devices and hours a flight is for. A page that was chosen stays on the list after its site stops naming it. */
-export function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {
+export function ruleFields(all: Records, flight: Partial<Flight>): Placed[] {
 	const names = pageNames(all);
 	const [pages, except, devices] = [flight.pages, flight.except_pages, flight.devices].map((stored) => parts(stored ?? ""));
 	for (const key of [...pages, ...except]) if (!names.has(key)) names.set(key, `${key} (no longer on the site’s list)`);
@@ -870,8 +871,16 @@ export function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {
 		},
 		{ type: "checkbox", action_id: "except_pages", label: "Never on these pages", options: choices, initial_value: except },
 	];
-	return [
-		{ type: "checkbox", action_id: "devices", label: "Only on these devices (none ticked is every device)", options: options(DEVICES), initial_value: devices },
+	const part = (group: string, fields: FormField[]): Placed[] => fields.map((one) => ({ ...one, group, folds: true }));
+	const places = (name: "regions" | "cities", label: string, placeholder: string): FormField => ({
+		type: "text_input",
+		action_id: name,
+		label,
+		multiline: true,
+		initial_value: placesIn(flight[name] ?? "").join("\n"),
+		placeholder,
+	});
+	const where: FormField[] = [
 		{
 			type: "text_input",
 			action_id: "countries",
@@ -879,6 +888,18 @@ export function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {
 			initial_value: parts(flight.countries ?? "").join(", "),
 			placeholder: "US, Canada",
 		},
+		places(
+			"regions",
+			"Only in these regions: one on a line, by its name in English, with its country behind it. Any of the regions or cities will do",
+			"Texas, US",
+		),
+		places(
+			"cities",
+			"Or in these cities: one on a line, with the country behind it. A city is a guess from the reader’s network and is often wrong, most of all on phones, so prefer a region",
+			"Austin, Texas, US",
+		),
+	];
+	const when: FormField[] = [
 		{
 			type: "checkbox",
 			action_id: "weekdays",
@@ -889,12 +910,43 @@ export function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {
 		{
 			type: "text_input",
 			action_id: "hours",
-			label: "Only between these hours, in the site’s time zone: 9-17 is from 9 AM until 5 PM, and 22-2 runs past midnight (empty is all day)",
+			label: "Only between these hours: 9-17 is from 9 AM until 5 PM, and 22-2 runs past midnight (empty is all day)",
 			initial_value: flight.hours ?? "",
 			placeholder: "9-17",
 		},
-		...(choices.length > 0 ? lists : []),
+		{
+			type: "select",
+			action_id: "clock",
+			label: "Whose clock: by the reader’s own, breakfast is breakfast wherever they are, and one whose time zone isn’t known doesn’t see it",
+			options: options(CLOCKS),
+			initial_value: flight.clock ?? "",
+		},
 	];
+	const how: FormField[] = [
+		{ type: "checkbox", action_id: "devices", label: "Only on these devices (none ticked is every device)", options: options(DEVICES), initial_value: devices },
+		{
+			type: "text_input",
+			action_id: "languages",
+			label: "Only on pages in these languages, by their letters or names, as the page’s code says (empty is every language)",
+			initial_value: parts(flight.languages ?? "").join(", "),
+			placeholder: "Dutch, fr",
+		},
+		{
+			type: "checkbox",
+			action_id: "sources",
+			label: "Only for readers who came from: as their browser says for this one page (none ticked is anywhere)",
+			options: options(SOURCES),
+			initial_value: parts(flight.sources ?? ""),
+		},
+		{
+			type: "select",
+			action_id: "data",
+			label: "Readers who ask for less data, in their browser’s settings. Chrome on Android says so, and most other browsers don’t",
+			options: options({ "": "Also to them", ...DATA }),
+			initial_value: flight.data ?? "",
+		},
+	];
+	return [...(choices.length > 0 ? lists : []), ...part("Where readers are", where), ...part("Days and hours", when), ...part("Devices and visits", how)];
 }
 
 /** The booking form: a sponsor, its message, an order and its flights in one go. */

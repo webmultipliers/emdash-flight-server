@@ -13,7 +13,7 @@ This server isn't a consent tool. It shows no banner, asks nobody and keeps no a
 | **HTML ad with another company's code**, such as a tag, a tracker or a font | Whatever that company sends | That company learns the IP address and browser, and may set out to learn more. It has no cookies of its own in the frame an ad runs in |
 | **Another company's tag as a step**, [where nobody bought a place](selling.md#when-nobody-bought-a-place) | The same | The same |
 | **A flight for some pages or topics** | Nothing more | Only what the page is |
-| **A flight for some countries, devices or hours** | Nothing more | More than the page: the country Cloudflare says the reader is in, the kind of device, or the time |
+| **A flight for some places, devices, hours, kinds of visit or readers who ask for less data** | Nothing more | More than the page: where Cloudflare says the reader is, the kind of device, the time, the kind of website they came from, or their browser's setting |
 
 Some laws, such as those of Europe on what is read from a device, may ask for consent for more than cookies. So none of these rows says that you need none.
 

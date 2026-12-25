@@ -61,7 +61,7 @@ async function look() {
 			}
 			await check(name, shop.contentWindow, shop.contentDocument.querySelector("[data-flight]"));
 		}
-	// The page with all of them: each shows, with what a newsletter gets of it.
+	// The page with all of them: each shows, with what an email can carry of it.
 	const gallery = side.contentDocument;
 	const names = [...gallery.querySelectorAll("#all h3")].map((one) => one.textContent);
 	for (const kind of kinds) {
@@ -81,6 +81,8 @@ async function look() {
 			more++;
 			if (!article.querySelector("iframe").contentDocument.querySelector("flight-message")) found.push(`${name}: it doesn’t show`);
 			const mail = article.querySelector(".pair figure + figure iframe");
+			const lost = article.querySelector(".pair .lost");
+			if (article.querySelector(".pair") && !mail && !(lost?.textContent.length > 40)) found.push(`${name}: nothing says whether an email can carry it`);
 			if (mail && mail.contentDocument.querySelectorAll("p").length < 2 && !mail.contentDocument.querySelector("img"))
 				found.push(`${name}: a newsletter gets nothing`);
 		}

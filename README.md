@@ -8,11 +8,23 @@ You run it in your own Cloudflare account. It decides which sponsor shows in eac
 
 ![The Overview: what is live, what ends soon and what was counted on each day](docs/overview.png)
 
-- **Works on any website.** One script, and you choose the ad's spot by clicking on your page.
-- **Sells a share of the views**, such as 25% of a placement for a month, to one sponsor or several side by side.
+- **Works on any website.** One script, and you choose the ad's spot by clicking on your page: in an article, between the items of a list, at the window's edge or as a reader leaves. There are steps for [WordPress](docs/wordpress.md), [Ghost and EmDash](docs/ghost-and-emdash.md).
+- **Sells a share of the views**, such as 25% of a placement for a month, to one sponsor or several side by side. Competitors are kept apart, and one sponsor can have a whole page.
 - **Shows** [many kinds of ad](docs/ads.md): text, pictures, cards to go through, coupons, polls, items for a list of articles, video, audio, banners, and HTML ads with their own code. None sets a cookie.
-- **Lets sponsors do their part.** They pick a package, write their ad, cut one picture into every size, see what it still needs, send a few versions of it, approve it, pay through your own Stripe account, change a booking that runs as far as you allow and see their results, without an account here.
+- **Puts ads in your emails too.** [A newsletter](docs/email-ads.md) asks the server for a banner when it is opened, so what you sold decides there as well.
+- **Aims an ad** at [some pages, topics, countries, regions, cities, languages, devices, weekdays and hours](docs/implementation.md#who-a-flight-can-be-for), without knowing who the reader is.
+- **Fills what nobody bought**, [step by step](docs/selling.md#when-nobody-bought-a-place): your own ads, affiliate links, “Advertise here”, a thank-you to your sponsors or another company's tag.
+- **Lets sponsors do their part.** They pick a package, write their ad, see it on your website first, cut one picture into every size, send a few versions of it, approve it, pay through your own Stripe account, change a booking that runs as far as you allow and see their results, without an account here. An agency can [sign in with a passkey](docs/selling.md#let-a-sponsor-or-an-agency-sign-in).
+- **Helps you sell.** A [media kit](docs/selling.md#the-media-kit), a calendar of what is free, [prices that depend on the days](docs/selling.md#prices-that-depend-on-the-days), discount codes, sealed offers, a waiting list, [proposals](docs/selling.md#write-a-proposal), insertion orders and a list of who to pitch.
 - **Sells sponsored posts and podcast episodes too**, with tracked links.
+- **Says whether a sponsor got what they bought.** Reports by day, [an audit of each booking's share](docs/selling.md#did-they-get-what-they-bought) with the reasons, credit for what fell short, and a results page a sponsor can pass on.
+- **Does the paperwork.** [Payments through your own Stripe account](docs/payments.md), instalments, invoices, what partners are due, and [files for QuickBooks Online and Xero](docs/accounting.md).
+- **Looks after the ads.** It checks each day that pictures are there and links open, notices an ad readers stopped clicking, and [emails you](docs/emails.md) when something stops or ends soon.
+- **Respects readers.** No cookies and no profiles. It [waits for consent](docs/consent.md) where an ad has another company's code, lets readers ask why they see an ad and hide a sponsor, and labels political ads with a public notice.
+- **Works for a team.** [Jobs with their own rights](docs/admin.md#letting-others-in), for some websites or all, notes to a colleague, a log of who changed what, and one change to many records at once.
+- **Talks to other programs.** [An API](docs/api.md), [messages and files for a CRM or a spreadsheet](docs/connections.md), and tools for [Claude](docs/claude.md).
+- **Lets you come and go.** [Bring your bookings](docs/importing.md) from a spreadsheet, Google Ad Manager or Revive Adserver, leave for Revive, and keep [the whole server in one file](docs/backup.md).
+- **Stays yours.** It runs under [your own domain](docs/own-domain.md), and you choose [its version](docs/updating.md): update by hand or by itself, or go back.
 - **Explains itself.** Its own address is a media kit for visitors, and a guide to your server for you.
 
 Sign-in and the admin come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.

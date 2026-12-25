@@ -45,6 +45,9 @@ export function isPublic(address: string, server: string): boolean {
 	return !LOCAL.test(host) && host !== new URL(server).hostname.toLowerCase();
 }
 
+/** Whether an address is this server's own, which can't open itself. */
+const isOwn = (address: string, server: string): boolean => new URL(address).host.toLowerCase() === new URL(server).host.toLowerCase();
+
 const plain = (address: string): string =>
 	new URL(address).hostname
 		.replace(/\.$/, "")
@@ -80,10 +83,14 @@ export async function follow(address: string, server: string, get: typeof fetch 
 		if (status >= 300 && status < 400 && next) {
 			if (!URL.canParse(next, at)) return said("broken", "Its link sends readers on to an address that doesn’t exist.");
 			at = new URL(next, at).href;
+			if (isOwn(at, server)) return said("unsure", "Its link leads to this server, which can’t open its own pages. Open it yourself.");
 			if (!isPublic(at, server)) return said("broken", "Its link sends readers on to an address that isn’t on the public web.");
 			continue;
 		}
 		const [from, to] = [plain(address), plain(at)];
+		// Workers of one account can't open each other at these addresses, and get this answer whatever is there.
+		if (status === 404 && new URL(at).hostname.endsWith(".workers.dev"))
+			return said("unsure", `Whether its link works couldn’t be told from here. Open it yourself.`);
 		if (status === 404 || status === 410) return said("broken", `Its link opens a page that isn’t there (${status}).`);
 		// Cloudflare's own answer when a name leads nowhere.
 		if (status === 530) return said("broken", `Its link can’t be opened: nothing answers at ${to}.`);

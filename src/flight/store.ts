@@ -33,7 +33,7 @@ import { allows, offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./
 import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, pricesOf, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { divide, PAYS } from "./prices.ts";
 import { overOn } from "./days.ts";
-import { notesOn } from "./found.ts";
+import { deadProblems, notesOn } from "./found.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
@@ -866,7 +866,13 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
 	if (table === "sites")
-		Object.assign(values, { selling: (record as Site).selling, listing: (record as Site).listing, why: (record as Site).why, timing: (record as Site).timing });
+		Object.assign(values, {
+			selling: (record as Site).selling,
+			listing: (record as Site).listing,
+			why: (record as Site).why,
+			timing: (record as Site).timing,
+			stops: (record as Site).stops,
+		});
 	if (table === "sites")
 		Object.assign(values, {
 			holds: (record as Site).unasked ? undefined : (record as Site).holds,
@@ -965,6 +971,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			listing: values.listing === true ? 1 : 0,
 			why: values.why === true ? 1 : 0,
 			timing: values.timing === true ? 1 : 0,
+			stops: values.stops === true ? 1 : 0,
 			// A site made from now on waits. One from before does what it did, until someone says.
 			holds: values.holds === undefined && old?.unasked ? 2 : (values.holds ?? !old) === true ? 1 : 0,
 			waits: values.waits === true ? 1 : 0,
@@ -1538,6 +1545,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "listing") return `page that names its sponsors ${row.listing ? "turned on" : "turned off"}`;
 				if (name === "why") return row.why ? "readers can ask why they see an ad" : "readers can no longer ask why they see an ad";
+				if (name === "stops") return row.stops ? "an ad whose link is dead is paused" : "an ad whose link is dead goes on";
 				if (name === "timing") return row.timing ? "time in view is counted" : "time in view is no longer counted";
 				if (name === "tries")
 					return row.tries ? "sponsors can see an ad in place while they type it" : "sponsors can no longer see an ad in place while they type it";
@@ -1642,6 +1650,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 					listing: Number((old as unknown as Site).listing),
 					why: Number((old as unknown as Site).why),
 					timing: Number((old as unknown as Site).timing),
+					stops: Number((old as unknown as Site).stops),
 					holds: (old as unknown as Site).unasked ? 2 : Number((old as unknown as Site).holds),
 					waits: Number((old as unknown as Site).waits),
 					tries: Number((old as unknown as Site).tries),
@@ -2263,13 +2272,13 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	// One ad that can't show leaves its turns to the others. When none can, the flight doesn't run.
 	const each = (ads as Creative[]).map((one) => ({
 		id: one.id,
-		problems: [...adProblems(one, placement), ...overOn(one, today), ...offerProblems(one.url, flight.tier, site)],
+		problems: [...adProblems(one, placement), ...overOn(one, today), ...offerProblems(one.url, flight.tier, site), ...deadProblems(one, site)],
 	}));
 	const some = problems.length === 0 && each.some((one) => one.problems.length > 0) && each.some((one) => one.problems.length === 0);
 	const byAd = (its: { id: number; says: string[] }[]) =>
 		its.flatMap(({ id, says }) => (says.length > 0 && its.length > 1 ? [`Ad #${id}: ${says.join(" ")}`] : says));
 	problems.push(...byAd(each.map((one) => ({ id: one.id, says: one.problems }))));
-	const notes = byAd((ads as Creative[]).map((one) => ({ id: one.id, says: notesOn(one) })));
+	const notes = byAd((ads as Creative[]).map((one) => ({ id: one.id, says: notesOn(one, site) })));
 
 	let state = "Live";
 	if (order.status !== "authorized") state = order.status === "paused" ? "Paused" : `Order ${STATUSES[order.status]?.toLowerCase()}`;

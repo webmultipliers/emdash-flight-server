@@ -18,7 +18,7 @@ import { type Code, codeNotes, outside } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { auditOf, audits } from "./audit.ts";
 import { creativeProblems, picturesOf, wordsIn } from "../creative.ts";
-import { notesOn } from "../found.ts";
+import { deadIn, isStopped, notesOn } from "../found.ts";
 import type { Clicked } from "../clicks.ts";
 import { fitsOn } from "../credits.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
@@ -26,7 +26,7 @@ import { issueProblems } from "../newsletters.ts";
 import { fromUnits, KINDS, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule, TIER_NAMES } from "../orders.ts";
 import { pricedLines } from "../prices.ts";
 import { disputesOf, renewsOn } from "../billing.ts";
-import { offerProblems, stoppedWord } from "../sites.ts";
+import { offerProblems, type Site, stoppedWord } from "../sites.ts";
 import { isWaiting, lacking, type Need, needsOf, timeLeft } from "../needs.ts";
 import { isPayableHere } from "../pay.ts";
 import { paymentPage } from "../stripe.ts";
@@ -1837,11 +1837,16 @@ function tabbed(
 	return undefined;
 }
 
+/** The sites an ad is booked on. */
+const sitesOf = (creative: Creative, all: Records): Site[] => {
+	const its = all.flights.filter((one) => holds(one, creative.id));
+	return all.sites.filter((site) => its.some((one) => all.placements.some((each) => each.id === one.placement_id && each.site_id === site.id)));
+};
+
 /** What is wrong with an "Advertise here" ad where it is booked now. */
 const leadsNowhere = (creative: Creative, all: Records): string[] => {
-	const its = all.flights.filter((one) => holds(one, creative.id));
-	const sites = all.sites.filter((site) => its.some((one) => all.placements.some((each) => each.id === one.placement_id && each.site_id === site.id)));
-	return its.some((one) => one.tier === "house") ? sites.flatMap((site) => offerProblems(creative.url, "house", site)) : [];
+	const isHouse = all.flights.some((one) => one.tier === "house" && holds(one, creative.id));
+	return isHouse ? sitesOf(creative, all).flatMap((site) => offerProblems(creative.url, "house", site)) : [];
 };
 
 export function record(
@@ -1960,7 +1965,11 @@ export function record(
 	const first = panels?.findIndex((one) => one.label === (tab ?? its?.first)) ?? -1;
 	const tabs = panels && ({ type: "tab", block_id: `tabs-${view}-${id}`, panels, ...(first > 0 && { default_tab: first }) } as Block);
 	const problems = flight?.problems ?? (creative ? [...creativeProblems(creative), ...leadsNowhere(creative, all)] : []);
-	const notes = flight?.notes ?? (creative ? notesOn(creative) : []);
+	const pausing = creative ? sitesOf(creative, all).filter((site) => isStopped(creative, site)) : [];
+	const notes = [
+		...(flight?.notes ?? (creative ? notesOn(creative) : [])),
+		...(pausing.length > 0 ? [`It is paused on ${pausing.map((site) => site.name).join(" and ")} until the page answers again.`] : []),
+	];
 	return [
 		{ type: "header", text: title ?? "" },
 		{ type: "actions", elements: buttons },
@@ -1979,6 +1988,17 @@ export function record(
 			? [{ type: "banner", variant: "alert", title: flight?.some ? "Not every ad shows" : "It doesn’t run", description: problems.join(" ") } as Block]
 			: []),
 		...(notes.length > 0 ? [{ type: "banner", variant: "alert", title: "Something needs a look", description: notes.join(" ") } as Block] : []),
+		...(creative && deadIn(creative).length > 0
+			? [
+					{
+						type: "actions",
+						elements: [
+							{ type: "link", label: "Open its link", appearance: "secondary", target: { kind: "external", url: deadIn(creative)[0].url } },
+							{ type: "button", action_id: "link-works", label: "The link works", value: id, style: "primary" },
+						],
+					} as Block,
+				]
+			: []),
 		...(view === "orders" || view === "flights"
 			? doubled(
 					all.flights.filter((one) => (view === "orders" ? one.order_id : one.id) === id),

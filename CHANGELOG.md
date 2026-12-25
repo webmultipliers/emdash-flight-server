@@ -5,6 +5,9 @@ What each version changes for someone who runs a server, and anything to do afte
 ## 0.85.0
 
 - **You hear about an ad whose picture or files are gone.** Once a day the server looks whether the pictures, films and files of the ads that run are still there. A missing one is named on the flight, on the ad and under **Needs attention**, and every administrator gets one email, and one more when it is put right. Nothing is paused. [What is looked at](docs/selling.md#what-the-server-looks-at-each-day). An ad costs what it did: the look reads each running ad once a day and asks the storage once for each of its files.
+- **You hear about an ad that leads to a dead page.** The same look opens the ad's links. When a page is gone on every try for a day, you get one email and the flight says why. A website that only turns robots away is never called dead. The ad goes on, unless you turn on **Pause an ad while its link is dead** in the site's settings: it is off until you do. Then the ad stops, never its order, and it comes back when the page answers or when you press **The link works**.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating.
+- **Going back:** An older version pauses no ad for its link, so one that is paused for that shows again.
 
 ## 0.83.0
 

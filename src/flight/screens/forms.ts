@@ -56,7 +56,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	],
 	codes: [["Where and how often it works", ["packages", "wide", "ends", "uses"]]],
 	sites: [
-		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing"]],
+		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing", "stops"]],
 		["Consent", ["holds", "waits"]],
 		["Selling", ["selling", "tries", "try_page", "listing", "logo", "color", "pitch", "terms"]],
 		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
@@ -862,6 +862,12 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"Count how long ads stay in view",
 					"Reports then say how many seconds an ad stayed in view on average, once it was seen, up to 10. An ad that was seen is counted when it leaves view, after 10 seconds or when the page goes, instead of after one second, so a few may be lost where a browser closes at that moment.",
 					"timing",
+					"0",
+				),
+				toggle(
+					"Pause an ad while its link is dead",
+					"Once a day the server opens the link of each ad that runs. When its page is gone on every try for a day, you get an email, and here the ad also stops until the page answers again or you say that the link works. Its order goes on, and so do the other ads of its flight.",
+					"stops",
 					"0",
 				),
 				toggle(

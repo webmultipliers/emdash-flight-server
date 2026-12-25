@@ -915,6 +915,8 @@ export const MIGRATIONS: string[][] = [
 	],
 	// What the daily look found wrong with an ad that runs, as JSON (found.ts), and when its next turn is.
 	["ALTER TABLE creatives ADD COLUMN found TEXT NOT NULL DEFAULT ''", "ALTER TABLE creatives ADD COLUMN look_next INTEGER NOT NULL DEFAULT 0"],
+	// Whether an ad whose link is dead is paused on the site. Off, because it can stop what a sponsor paid for.
+	["ALTER TABLE sites ADD COLUMN stops INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

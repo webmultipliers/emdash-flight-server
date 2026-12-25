@@ -8,7 +8,7 @@
 import { ADS_OF, adsOf } from "./ads.ts";
 import { alerting, type Alert } from "./alerts.ts";
 import { answersFor } from "./approvals.ts";
-import { goneFrom, notesOn } from "./found.ts";
+import { deadIn, goneNotes, isStopped } from "./found.ts";
 import { load } from "./load.ts";
 import { adsIn, lacking, missed, needsOf } from "./needs.ts";
 import { canRenew, endsSoon, renewed, renewsUntil } from "./orders.ts";
@@ -153,16 +153,35 @@ async function problems(
 		const starts = flight.starts > order.starts ? flight.starts : order.starts;
 		const where = `${placement.name} on ${site.name}`;
 		if (RUNNING.includes(state)) live.add(`flight:${flight.id}`);
-		if (isUp(state)) for (const one of adsOf(flight)) live.add(`gone:${one.creative}`);
 		for (const { creative: id } of adsOf(flight)) {
 			const ad = all.creatives.find((one) => one.id === id);
-			if (!ad || !isUp(state) || goneFrom(ad).length === 0) continue;
+			if (isUp(state)) live.add(`gone:${id}`);
+			if (ad && isTold(ad, state, site)) live.add(`dead:${id}`);
+		}
+		for (const { creative: id } of adsOf(flight)) {
+			const ad = all.creatives.find((one) => one.id === id);
+			if (!ad) continue;
+			const [dead] = deadIn(ad);
+			if (dead && isTold(ad, state, site)) {
+				const stopped = isStopped(ad, site);
+				found.set(`dead:${ad.id}`, {
+					subject: `${sponsor(order)}’s ad leads to a dead page`,
+					text: `${dead.says} It was so on every try for a day.\n\nThe link is ${dead.name === "Link" ? "the one" : "one of the cards"} of creative #${ad.id}, which is booked in ${where}. ${
+						stopped
+							? "The ad is paused there, and its order isn’t. It shows again when the page answers or its link is changed, or as soon as you say on the creative’s screen that the link works."
+							: "Nothing was paused. Ask the sponsor for another link, or say on the creative’s screen that it works. In the site’s settings you can have such ads paused."
+					} You get one more email when this is over.`,
+				});
+			}
+			if (!isUp(state) || goneNotes(ad).length === 0) continue;
 			found.set(`gone:${ad.id}`, {
 				subject: `Something of ${sponsor(order)}’s ad is gone`,
-				text: `${notesOn(ad).join(" ")}\n\nIt is creative #${ad.id}, and it runs in ${where}. Nothing was paused. You get one more email when nothing is missing.`,
+				text: `${goneNotes(ad).join(" ")}\n\nIt is creative #${ad.id}, and it runs in ${where}. Nothing was paused. You get one more email when nothing is missing.`,
 			});
 		}
-		if (starts <= today && ["Not running", "Site off", "Placement off"].includes(state)) {
+		// An ad that is paused for its link has an email of its own.
+		const resting = state === "Not running" && adsOf(flight).every((ad) => all.creatives.some((one) => one.id === ad.creative && isStopped(one, site)));
+		if (starts <= today && !resting && ["Not running", "Site off", "Placement off"].includes(state)) {
 			const reason = state === "Site off" ? "The site is turned off." : state === "Placement off" ? "The placement is turned off." : why.join(" ");
 			found.set(`flight:${flight.id}`, {
 				subject: `${sponsor(order)}’s ad isn’t running`,
@@ -234,9 +253,13 @@ async function lateAds(db: D1Database, now: number): Promise<Map<string, Alert>>
 /** Whether a flight shows, or will by itself: then something wrong with its ad is worth an email. */
 const isUp = (state: string): boolean => RUNNING.includes(state) || state === "Scheduled";
 
+/** The same for a dead link, which can be why the flight doesn't show. */
+const isTold = (ad: Creative, state: string, site: Site): boolean => isUp(state) || (state === "Not running" && isStopped(ad, site));
+
 /** What the second email says, by what the first was about. */
 const OVER: Record<string, string> = {
 	flight: "This is over. The ad can show again.",
+	dead: "The page answers again, or the ad has another link, or someone said that its link works.",
 	gone: "Nothing of the ad is missing any more.",
 };
 

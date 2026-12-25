@@ -267,8 +267,13 @@ What wasn't looked at is said too, such as the words inside a picture. The spons
 An ad can break while it runs. So once a day the server looks at each ad that runs, or begins tomorrow:
 
 - **Are its pictures, films and files still there?** One that is gone is named on the flight, on the ad's own screen and on the Overview under **Needs attention**. Upload it again, or choose another.
+- **Do its links still open?** A page that is gone, a website that nothing answers at, and one that shows an error count as a failed try. After the first one the server tries again every half day. After three in a row, so after a day, the link is called dead. A website that turns robots away or is slow never is, because nobody can tell from here. Then the flight says nothing, and you still have to [look yourself](#weak-spots-and-whether-the-link-works).
 
-Every administrator gets [one email](emails.md#what-administrators-get) when something is found, and one more when it is put right. The ad goes on.
+If the page is there after all, press **The link works** on the ad's screen. The server then leaves that link alone for 30 days.
+
+**An ad with a dead link goes on**, because the server could be wrong about what a sponsor paid for. To have it paused instead, turn on **Pause an ad while its link is dead** in the site's settings, under **Ads on the site**. Then only that ad stops: its order goes on, and so do the other ads of its flight, which take its turns. It comes back by itself when the page answers or the link is changed, and at once when you press **The link works**. A card that leads nowhere pauses nothing.
+
+Every administrator gets [one email](emails.md#what-administrators-get) when something is found, and one more when it is put right.
 
 ## One picture in every size
 

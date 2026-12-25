@@ -112,6 +112,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		selling: "true or false: whether it has a public page where sponsors ask for its packages",
 		listing: "true or false: whether it has a public page that tells readers who sponsors it; only sponsors with listed are on it",
 		timing: "true or false: whether its ads are timed, so reports say how many seconds an ad stayed in view on average once it was seen, up to 10",
+		stops: "true or false: whether an ad is paused there while its link is dead: its page was gone on every try for a day. The operator is emailed either way",
 		why: "true or false: whether readers can press an ad's label to learn why they see it, to report it, and to stop seeing its sponsor, which their own browser remembers",
 		holds:
 			"true or false: whether an ad with another company's code waits until the site's consent tool says that the reader let that company in; true for a new site",

@@ -25,6 +25,7 @@ import {
 	thanks,
 	withAd,
 } from "./engine.ts";
+import { deadProblems } from "./found.ts";
 import { codeOf, isCode, keyOf, prove } from "./key.ts";
 import { type Thanked, thanked } from "./named.ts";
 import { kindFits } from "./orders.ts";
@@ -138,7 +139,24 @@ interface FlightRow extends Ad, Delivery {
 }
 
 /** What an ad is, by its columns. */
-const AD = ["format", "sponsored", "title", "desc", "ctatext", "url", "img", "img_width", "img_height", "alt", "icon", "code", "size", "tags", "needs"];
+const AD = [
+	"format",
+	"sponsored",
+	"title",
+	"desc",
+	"ctatext",
+	"url",
+	"img",
+	"img_width",
+	"img_height",
+	"alt",
+	"icon",
+	"code",
+	"size",
+	"tags",
+	"needs",
+	"found",
+];
 /** Some columns as JSON. D1 takes 32 values in one function, so they come in two parts. */
 const asJson = (table: string, ...parts: string[][]): string =>
 	`json_patch(${parts.map((names) => `json_object(${names.map((name) => `'${name}', ${table}.${name}`).join(", ")})`).join(", ")})`;
@@ -158,7 +176,7 @@ const FLIGHTS = (count: number) => `
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
 		MAX(f.starts, o.starts) AS starts,
 		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
-		f.turns, f.more, c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.img_width, c.img_height, c.alt, c.icon, c.code, c.size, ${OWN.map((name) => `c.${name}`).join(", ")},
+		f.turns, f.more, c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.img_width, c.img_height, c.alt, c.icon, c.code, c.size, c.found, ${OWN.map((name) => `c.${name}`).join(", ")},
 		CASE WHEN f.more <> '' THEN (SELECT json_group_array(json_patch(${asJson("n", AD, [...OWN])}, json_object('creative', n.id))) FROM creatives n
 			WHERE n.sponsor_id = o.sponsor_id AND n.id IN (SELECT CAST(value AS INTEGER) FROM ${EACH_AD("f")} WHERE key > 0)) END AS others
 	FROM placements p
@@ -189,6 +207,7 @@ function contender(row: FlightRow, turns: number, today: string, site: Site, rea
 			...(parts(row.formats).includes(row.format) ? [] : ["Its placement doesn’t take its format."]),
 			...(!isSized(row) || size !== "" ? [] : ["Its placement doesn’t take its size."]),
 			...offerProblems(row.url, row.tier, site),
+			...deadProblems(row, site),
 		],
 	};
 }

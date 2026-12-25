@@ -6,8 +6,8 @@ import type { Activity } from "../activity.ts";
 import { type Note, type Noted, tableOf } from "../notes.ts";
 import { PAGES, type View } from "../places.ts";
 import type { Someone } from "../staff.ts";
-import type { Change, Records } from "../store.ts";
-import { go, heading, named, open, opens, table } from "./shared.ts";
+import type { Records } from "../store.ts";
+import { byWhom, go, heading, named, open, opens, table } from "./shared.ts";
 
 /** What a record is called, where it is still there. */
 export function calling(all: Records): (table: Noted, id: number) => string {
@@ -51,7 +51,6 @@ const PLACES: Record<string, [label: string, view: View]> = {
 /** The tab of a record with its notes and what was changed. */
 export const NOTES = "Notes and changes";
 
-const SAYS = (one: Change): string => (one.via === "mcp" ? `${one.actor}, through MCP` : one.actor);
 const at = (time: number): string => new Date(time * 1000).toISOString();
 const word = (record: string): string => record[0].toUpperCase() + record.slice(1);
 
@@ -114,7 +113,7 @@ export function activity({ lines, older, people, asked }: Activity, all: Records
 				...where(one.record, one.record_id),
 				kind: word(tableOf(one.record) ? one.record : "server"),
 				what: one.what,
-				who: SAYS(one),
+				who: byWhom(one),
 				at: at(one.at),
 			})),
 			older > 0 ? "Nothing in the latest changes. Look further back." : "Nothing was changed yet.",

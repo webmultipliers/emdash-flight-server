@@ -138,7 +138,10 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 	await save(db, "sponsors", old, { website: "https://changed.example/" }, ACTOR, REAL);
 	const { id } = await book(db, { creative_id: String(old), kind: "paid", share: 1, starts: TODAY, placements: ["3"] }, ACTOR, REAL);
 	assert.equal(id, MANY + 1);
-	const listed = (await run("list", { db, now: REAL } as never, { kind: "orders", search: "Campaign 6000" })) as { total: number; records: { id: number }[] };
+	const listed = (await run("list", { db, actor: ACTOR, now: REAL } as never, { kind: "orders", search: "Campaign 6000" })) as {
+		total: number;
+		records: { id: number }[];
+	};
 	assert.deepEqual([listed.total, listed.records[0].id], [1, old]);
 
 	const many = await archiveOld(db, ACTOR, REAL);

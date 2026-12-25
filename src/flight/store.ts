@@ -57,7 +57,7 @@ export class Outdated extends Problem {}
 export interface Actor {
 	name: string;
 	/** "payment" is a payment service that says what happened (pay.ts). */
-	via: "screen" | "mcp" | "link" | "payment";
+	via: "screen" | "mcp" | "api" | "link" | "payment";
 	/** The sites they work on. Without them, every one. */
 	sites?: number[];
 }

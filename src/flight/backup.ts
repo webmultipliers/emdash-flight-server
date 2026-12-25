@@ -104,6 +104,7 @@ export const LEFT_OUT = [
 	"usage",
 	"staff",
 	"connections",
+	"api_keys",
 	"pay_accounts",
 	"followed",
 	"account_passkeys",

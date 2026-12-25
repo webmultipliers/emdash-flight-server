@@ -20,6 +20,7 @@
  * - GET  /go/<key>          a tracked link, such as one in a sponsored post
  * - POST /sold/<address>     what a sponsor's own system says was sold (outcomes.ts)
  * - GET  /data/<key>/<file>  what another program reads (feeds.ts)
+ * - POST /api/v1/<call>     what a program with a key reads and changes (api.ts)
  *
  * One for a site's readers (named.ts):
  *
@@ -58,6 +59,7 @@ import drafter from "./client/draft.js?raw";
 import trier from "./client/try.js?raw";
 import why from "./client/why.js?raw";
 import { ADS_OF } from "./ads.ts";
+import { api, MOST_SENT } from "./api.ts";
 import { readBody } from "./body.ts";
 import { isBot } from "./bots.ts";
 import { isHost } from "./networks.ts";
@@ -167,6 +169,8 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	if (link) return go(request, env, link.toLowerCase());
 	const teller = /^\/sold\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
 	if (teller) return onSold(request, env, teller);
+	const call = /^\/api\/v1(?:\/([a-z_.]{0,40}))?\/?$/.exec(pathname);
+	if (call) return onApi(request, env, call[1] ?? "", origin);
 	const read = /^\/data\/([a-f0-9]{32})\/([a-z]{1,20})\.(csv|json)$/.exec(pathname);
 	if (read) return feed(request, env.FLIGHT_DB, read[1], read[2], read[3], () => tooMany(request, env, "data"), clock());
 	const mail = /^\/v1\/e\/([a-z][a-z0-9-]{0,39})\/([a-z][a-z0-9-]{0,39})\/(img|go)$/.exec(pathname);
@@ -316,6 +320,19 @@ async function onSold(request: Request, env: FlightEnv, address: string): Promis
 		return say(503, "Something went wrong. Try again in a few minutes.", { "Retry-After": "300" });
 	}
 }
+
+/** A call from another program. It reaches the media library too, as Claude's tools do. */
+const onApi = (request: Request, env: FlightEnv, path: string, origin: string): Promise<Response> =>
+	api(request, path, {
+		db: env.FLIGHT_DB,
+		library: (env as FlightEnv & { DB: D1Database }).DB,
+		bucket: env.MEDIA,
+		server: () => mainOf(env.FLIGHT_DB, origin),
+		now: clock(),
+		sender: () => tooMany(request, env, "api"),
+		flooded: async (id) => !(await env.FLIGHT_LIMIT.limit({ key: `api-key:${id}` })).success,
+		body: () => readBody(request, MOST_SENT),
+	});
 
 /** Send a reader on. Counting never keeps them waiting, or from getting there. */
 async function go(request: Request, env: FlightEnv, key: string): Promise<Response> {

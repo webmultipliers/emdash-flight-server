@@ -12,6 +12,7 @@ Download one now and then, and before anything big, such as an update or a move.
 - **What lets sponsors sign in**. Their [accounts](selling.md#let-a-sponsor-or-an-agency-sign-in) and the sponsors they are for are in the file, their passkeys aren't. Make each one a new link on the new server.
 - **The key to your Stripe account**. Connect it again on the new server, so that sponsors can pay there. What was paid is in the file.
 - **Connections** to other tools, because their keys are secrets. Add them again on the new server.
+- **The keys of [your own programs](api.md).** The server never keeps a key, so make new ones there.
 - **The addresses and secrets sponsors report sales with.** Turn them on again on each order. What was reported is in the file.
 - **Settings in Cloudflare**, such as the domain, `EMAIL_FROM`, `EMAIL_QUEUE` and the setup code.
 - **The secret that proves an ad came from your server.** The new server makes its own. An ad that is open on someone's page while you move isn't counted.

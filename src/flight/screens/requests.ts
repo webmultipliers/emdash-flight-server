@@ -16,7 +16,7 @@ import { homeOf } from "../sites.ts";
 import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
 import { addDays, brief, dayIn } from "../time.ts";
 import { placeInLine } from "../waiting.ts";
-import { clashing, EMAILS, go, heading, type Listing, listing, looking, open, opens, pageNames, table, today, when } from "./shared.ts";
+import { byWhom, clashing, EMAILS, go, heading, type Listing, listing, looking, open, opens, pageNames, table, today, when } from "./shared.ts";
 
 const ANSWERED: Record<SponsorRequest["status"], string> = { new: "Waiting", booked: "Booked", declined: "Declined" };
 
@@ -454,11 +454,7 @@ export function requests(
 			? [
 					{
 						type: "context",
-						text: changes
-							.map(
-								(each) => `${each.what} by ${each.actor}${each.via === "mcp" ? ", through MCP" : ""}, ${new Date(each.at * 1000).toISOString().slice(0, 10)}.`,
-							)
-							.join(" "),
+						text: changes.map((each) => `${each.what} by ${byWhom(each)}, ${new Date(each.at * 1000).toISOString().slice(0, 10)}.`).join(" "),
 					} as Block,
 				]
 			: []),

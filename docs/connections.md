@@ -7,6 +7,8 @@ Under **Server**, **Connections**, an administrator lets another tool know what 
 - **Tell a tool when something changes.** The server sends a message to an address your tool gives you, when a request arrives or an order changes. Use it for a CRM, for bookkeeping, or for a message in your team's chat through Zapier, Make or n8n.
 - **Let a tool read your numbers.** The server gives you an address for each file, and the tool opens it whenever it likes. Use it for a spreadsheet or a dashboard.
 
+To let a program of your own book ads or change records, give it a key: see [the API](api.md).
+
 Contact details stay out of both until you turn on **Contact details too**. Someone's email address then also lives in the other tool: say so in your privacy policy, and remove it there too when they ask.
 
 ## A spreadsheet

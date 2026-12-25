@@ -1,13 +1,14 @@
-/** The Connections screen: the Stripe account sponsors pay to, and other tools that are told what happens here, or read it. */
+/** The Connections screen: the Stripe account sponsors pay to, other tools that are told what happens here or read it, and the keys of programs that work here. */
 
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 
+import { type ApiKey, CALLS, MAY } from "../api.ts";
 import { ABOUT, type Connection, type Kind } from "../connections.ts";
 import { FILES } from "../feeds.ts";
 import type { PayAccount } from "../pay.ts";
 import type { Records } from "../store.ts";
 import { PERMISSIONS } from "../stripe.ts";
-import { heading, options } from "./shared.ts";
+import { heading, options, typed } from "./shared.ts";
 
 const GUIDE = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/connections.md";
 
@@ -103,6 +104,138 @@ const adding = (kind: Kind, label: string, version: number): Block => ({
 		},
 	],
 });
+
+const API = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/api.md";
+
+/** The keys of other programs, one that was just made, and what was typed in a form that couldn't be saved. */
+export interface Keys {
+	all: ApiKey[];
+	made?: string;
+	given: Record<string, string>;
+}
+
+/** What one key may do, or a new one. */
+function keyForm(all: Records, given: Record<string, string>, one?: ApiKey): Block {
+	const action = `api:${one?.id ?? "new"}`;
+	const was = (name: string, or: string) => typed(given, action, name) ?? or;
+	return {
+		type: "form",
+		block_id: `${action.replace(":", "-")}-${all.version}`,
+		fields: [
+			{
+				type: "text_input",
+				action_id: "name",
+				label: "Name, which the log shows with every change it makes",
+				placeholder: "Booking form",
+				initial_value: was("name", one?.name ?? ""),
+			},
+			{ type: "select", action_id: "may", label: "What it may do", options: options(MAY), initial_value: was("may", one?.may ?? "read") },
+			...(all.sites.length > 1
+				? [
+						{
+							type: "checkbox" as const,
+							action_id: "sites",
+							label: "On these sites",
+							options: all.sites.map((site) => ({ value: String(site.id), label: site.name })),
+							initial_value: was("sites", one?.sites ?? "")
+								.split(",")
+								.filter(Boolean),
+						},
+						{
+							type: "toggle" as const,
+							action_id: "all",
+							label: "On every site, also ones you add later",
+							initial_value: was("all", one && one.sites === "" ? "1" : "0") === "1",
+						},
+					]
+				: []),
+			{
+				type: "toggle",
+				action_id: "people",
+				label: "Contact details too: email addresses, sponsors’ private links, and what they wrote to you",
+				initial_value: was("people", String(one?.people ?? 0)) === "1",
+			},
+			{
+				type: "number_input",
+				action_id: "most",
+				label: "Calls a day, at most: a program that goes wrong stops there",
+				initial_value: Number(was("most", String(one?.most ?? CALLS.usual))),
+				min: 1,
+				max: CALLS.most,
+			},
+		],
+		submit: { label: one ? "Save" : "Make the key", action_id: action },
+	};
+}
+
+/** Programs that work here with a key. */
+function programs(all: Records, { all: keys, made, given }: Keys, server: string): Block[] {
+	const button = (action_id: string, label: string, one: ApiKey, confirm?: { title: string; text: string; danger?: boolean }): ActionElement => ({
+		type: "button",
+		action_id,
+		label,
+		value: one.id,
+		style: confirm?.danger ? "danger" : "secondary",
+		...(confirm && {
+			confirm: { title: confirm.title, text: confirm.text, confirm: label, deny: "Cancel", ...(confirm.danger && { style: "danger" as const }) },
+		}),
+	});
+	const typing = (id: string) => Object.keys(given).some((name) => name.startsWith(`api:${id}.`));
+	const used = (one: ApiKey) =>
+		one.used === 0
+			? "It hasn’t called yet."
+			: `It last called on ${new Date(one.used * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC, ${one.calls.toLocaleString("en-US")} of ${one.most.toLocaleString("en-US")} calls that day.`;
+	return [
+		heading("Programs that work here"),
+		{
+			type: "section",
+			text: "Give a program of yours a key, and it can read and change what Claude can: book a draft, look up what is free, or read results. You choose what each may do, and the log names it with every change.",
+			accessory: { type: "link", label: "How to write one", appearance: "secondary", target: { kind: "external", url: API } },
+		},
+		...(made
+			? [
+					{
+						type: "banner",
+						title: "Copy this key now: it isn’t shown again",
+						description: "Whoever has it can do what you chose for it. Keep it where the program keeps its secrets, and never in a web page.",
+					} as Block,
+					{ type: "code", language: "jsonc", code: made } as Block,
+					{ type: "context", text: `The program sends it to ${server}/api/v1/` } as Block,
+				]
+			: []),
+		...keys.map(
+			(one): Block => ({
+				type: "accordion",
+				block_id: `api-one-${one.id}`,
+				label: `${one.name}: ${one.enabled ? MAY[one.may].replace(/^R/, "r") : "off"}`,
+				default_open: typing(String(one.id)),
+				blocks: [
+					{ type: "context", text: one.enabled ? used(one) : "Off. Its key doesn’t work." },
+					{
+						type: "actions",
+						elements: [
+							button(one.enabled ? "api-off" : "api-on", one.enabled ? "Turn it off" : "Turn it on", one),
+							button("api-key", "New key", one, { title: "Replace the key?", text: "The one the program has now stops working at once." }),
+							button("api-delete", "Delete", one, {
+								title: `Delete “${one.name}”?`,
+								text: "Its key stops working at once. What the program made stays.",
+								danger: true,
+							}),
+						],
+					},
+					keyForm(all, given, one),
+				],
+			}),
+		),
+		{
+			type: "accordion",
+			block_id: `api-add-${all.version}`,
+			label: "Let a program work here",
+			default_open: typing("new"),
+			blocks: [keyForm(all, given)],
+		},
+	];
+}
 
 const PAYING = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/payments.md";
 const KEYS = "https://dashboard.stripe.com/apikeys";
@@ -202,7 +335,7 @@ function paying(stripe: PayAccount | null, version: number): Block[] {
 	];
 }
 
-export function connections(all: Records, some: Connection[], stripe: PayAccount | null, server: string): Block[] {
+export function connections(all: Records, some: Connection[], stripe: PayAccount | null, keys: Keys, server: string): Block[] {
 	return [
 		{ type: "header", text: "Connections" },
 		...paying(stripe, all.version),
@@ -218,5 +351,6 @@ export function connections(all: Records, some: Connection[], stripe: PayAccount
 		...(some.some((one) => one.kind === "read")
 			? [{ type: "context", text: "Whoever has an address can read what is there. Share it only with the tool it is for." } as Block]
 			: []),
+		...programs(all, keys, server),
 	];
 }

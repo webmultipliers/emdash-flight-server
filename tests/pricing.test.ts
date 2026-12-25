@@ -9,7 +9,7 @@ import { sponsorPage } from "../src/flight/sponsor.ts";
 import type { Lately, Values } from "../src/flight/store.ts";
 import { addDays } from "../src/flight/time.ts";
 import { run } from "../src/flight/tools.ts";
-import { add, everything, NOW, r2, setUp } from "./helpers.ts";
+import { ACTOR, add, everything, NOW, r2, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const plain: Priced = {
@@ -176,7 +176,7 @@ test("the rules are checked as they are saved, and Claude reads the suggestion",
 	const all = await everything(db);
 	assert.equal(all.packages[0].rate, 1250);
 	assert.equal(all.packages[0].amount, 30000, "a rate changes no price");
-	const got = JSON.stringify(await run("get", { db, now: NOW, server: SERVER } as never, { kind: "packages", id: pack }));
+	const got = JSON.stringify(await run("get", { db, actor: ACTOR, now: NOW, server: SERVER } as never, { kind: "packages", id: pack }));
 	assert.ok(got.includes('"rate":"12.50"') && got.includes('"seasons":"December +25%"') && got.includes("suggested_price"), got);
 	const shown = JSON.stringify(screen({ view: "packages", id: pack }, all, { changes: [], days: [] } as never, SERVER, NOW));
 	assert.match(shown, /A price from the last 30 days/);

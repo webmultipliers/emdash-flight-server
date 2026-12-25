@@ -251,7 +251,16 @@ export async function recordPayment(
 	if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as a receipt number, not a link.");
 	const said = `${fromUnits(amount, order.currency)} ${order.currency}`;
 	const what = back ? `Refund recorded: ${said}` : `Payment recorded: ${said}`;
-	const sent = [id, day, back ? -amount : amount, reference.trim(), seen ?? Number.MAX_SAFE_INTEGER, Number(actor.via === "mcp"), what, now - TWICE];
+	const sent = [
+		id,
+		day,
+		back ? -amount : amount,
+		reference.trim(),
+		seen ?? Number.MAX_SAFE_INTEGER,
+		Number(actor.via === "mcp" || actor.via === "api"),
+		what,
+		now - TWICE,
+	];
 	const [kept] = await db.batch([
 		// Checked as it is written, so two at once can't give back more than came in.
 		db

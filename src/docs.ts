@@ -28,6 +28,7 @@ const NAMES: Record<string, string> = {
 	"email-ads": "Ads in your emails",
 	importing: "Importing",
 	connections: "Connections",
+	api: "The API",
 	claude: "Claude",
 	"own-domain": "Your own domain",
 	consent: "Consent",

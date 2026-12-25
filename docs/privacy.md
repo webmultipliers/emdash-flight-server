@@ -89,6 +89,8 @@ Someone who signs in to an account gets one cookie, `__Host-flight_account`, whi
 
 A tool you connect under **Connections** can get orders, payments, credit, invoices and requests. It gets email addresses and messages only if you turn on **Contact details too** for it. What it has then is under its own policy, and stays there when you remove it here.
 
+A [program with a key](api.md) reads and changes what you chose for it. It gets contact details, what sponsors wrote and their private links only if you turned that on for its key. The server keeps when each key was last used and how often that day, and nothing about who sent the call.
+
 If you connect [Claude](claude.md) or another app to run the server with you, it can read what you can, sponsors' contact details and your notes included. What it does with them is under its own policy.
 
 A file you choose to import is read, and what it says about sponsors is kept until you import it, put it away or a week has passed. Of a spreadsheet that is every cell, and of another ad server's file only its records.
@@ -115,7 +117,7 @@ A template has who kept it and what it fills in, until you delete it. Write noth
 
 1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, their address for invoices and on them, your notes, the email address, messages and what a post should be about in their requests, their place on the waiting list, a prospect of the same name or email address, the proposals from their orders or with their name on them, their notes on ads, what you wrote in fields of your own on them, their orders and their creatives, your notes to each other on all of these, their names on insertion orders, the public pages of their results, the notices of their political ads and the emails to them, and stops their results by email. Their ads, orders and totals stay. An account that is only for this sponsor is deleted too. One that also has other sponsors loses this one: delete it under **Accounts** if the person asks.
 2. If they never became a sponsor, delete them under **Prospects** if they are there. Then open their request under **Requests** and delete it. If they are on the waiting list on that screen, remove them there. If you made a proposal for them, **Deals** lists it: open what it was made from, and press **Delete it**.
-3. If you turned on contact details for a connection, remove them in that tool too.
+3. If you turned on contact details for a connection or the key of a program, remove them in that tool too.
 4. If the sponsor's name is a person's name, change the name too.
 5. Delete backups and emails that still hold it.
 

@@ -87,6 +87,7 @@ import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
 import { addDays, brief } from "../time.ts";
 import { asTemplate, starting } from "./templates.ts";
 import {
+	byWhom,
 	besideWhole,
 	chart,
 	counts,
@@ -2088,7 +2089,7 @@ export function record(
 			details.changes.map((one) => ({
 				at: new Date(one.at * 1000).toISOString(),
 				what: one.what,
-				actor: one.via === "mcp" ? `${one.actor}, through MCP` : one.actor,
+				actor: byWhom(one),
 			})),
 			"No changes yet.",
 		),

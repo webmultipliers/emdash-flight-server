@@ -229,6 +229,14 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					),
 					...only((kind) => kind.picture !== "none"),
 				},
+				{
+					...picture(
+						"dark",
+						"Image for dark pages (optional). It takes the other one’s place where the page behind the ad is dark, so give it the same size",
+						"The same image",
+					),
+					...only((kind) => kind.dark === true),
+				},
 				{ ...input("alt", "What the image or the HTML ad shows, for people who can’t see it"), ...only((kind) => kind.fields.includes("alt")) },
 				{ ...picture("icon", "Sponsor’s icon, square (optional)", "No icon"), ...only((kind) => kind.fields.includes("icon")) },
 				{

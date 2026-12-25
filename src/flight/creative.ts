@@ -59,7 +59,11 @@ export const IMAGE_KEY = new RegExp(`^[0-9A-Z]{26}(?:\\.[0-9A-Z]{26})?\\.(${Obje
 export const CODE = /^(0|[a-f0-9]{32})\/([a-f0-9]{32})$/;
 
 /** A message, whatever its format. A text ad has no title and no pictures, and a banner is only a picture. */
-export interface Ad {
+/** What only some ads have, each in a column of its own that is empty for the others. */
+export const OWN = ["dark"] as const;
+export type Own = (typeof OWN)[number];
+
+export interface Ad extends Partial<Record<Own, string>> {
 	format: string;
 	sponsored: string;
 	title: string;
@@ -72,8 +76,6 @@ export interface Ad {
 	img_height: number;
 	alt: string;
 	icon: string;
-	/** Another picture for pages that are dark, by its key. */
-	dark?: string;
 	/** An HTML ad's code, by its name, and its size, such as 300x250. Empty is as wide as its slot and as tall as it needs. */
 	code?: string;
 	size?: string;
@@ -98,13 +100,34 @@ export type Fields = Partial<Ad>;
 
 /** What a website is told about a message: only what its format shows. A banner is shown in a size. */
 export function served(ad: Ad, size = ""): Fields {
-	const { fields, picture, dark } = formatOf(ad.format);
+	const { fields, picture } = formatOf(ad.format);
 	return {
-		...Object.fromEntries(fields.map((name) => [name, ad[name] ?? ""])),
+		// What it doesn't have isn't said, so that no other ad's answer grows.
+		...Object.fromEntries(fields.filter((name) => ad[name] || !OWN.includes(name as Own)).map((name) => [name, ad[name] ?? ""])),
 		...(picture === "sized" && { size: size || bannerSize(ad, Object.keys(SIZES)) || `${ad.img_width}x${ad.img_height}` }),
-		// Said only where there is one, so that no other ad's answer grows.
-		...(dark === true && ad.dark && { dark: ad.dark }),
 	};
+}
+
+/** What it has of its own, by name, for whoever compares two. */
+export const ownOf = (ad: Ad): Partial<Record<Own, string>> =>
+	Object.fromEntries(OWN.filter((name) => ad[name] && formatOf(ad.format).fields.includes(name)).map((name) => [name, ad[name]]));
+
+export interface Shown {
+	key: string;
+	/** Which one it is, when it isn't the ad's first picture. */
+	what: string;
+	alt: string;
+	/** Whether it is for a dark page, so that it is looked at on one. */
+	dark?: boolean;
+}
+
+/** Every picture of an ad that a person has to look at before it runs, the first one first. */
+export function picturesOf(ad: Ad): Shown[] {
+	const { fields } = formatOf(ad.format);
+	return [
+		...(fields.includes("img") ? [{ key: ad.img, what: "", alt: ad.alt }] : []),
+		...(fields.includes("dark") ? [{ key: ad.dark ?? "", what: "On a dark page", alt: ad.alt, dark: true }] : []),
+	].filter((one) => IMAGE_KEY.test(one.key));
 }
 
 /** Where a sponsor pays: a web address, and only over https. */

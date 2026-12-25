@@ -109,6 +109,14 @@ flight-message::part(box) { border-radius: 8px; }
 
 The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, and `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`. An HTML ad looks as its own code says: from outside you can only style its `frame`.
 
+### Dark pages
+
+An ad takes the text color of your page, so words read well on a light page and on a dark one. A picture can't do that. A logo in black with nothing behind it is gone on a dark page. So an image ad and a banner can have a second picture for dark pages, of the same shape. Add it to the creative, as **Image for dark pages**.
+
+You set nothing on the page. The script looks at what is really behind the slot: the first background color it finds, going up from the ad. A page that stays light when the reader's device is dark therefore gets the first picture. When your page changes between light and dark, with a class or an attribute on `html` or `body` or with the device's own setting, the picture changes with it. Where only a picture or a gradient is behind the slot, there is no color to read, and the page's `color-scheme` decides.
+
+A creative without a second picture shows its first one everywhere. Newsletters always get the first, because no mail program says which kind of page it draws.
+
 ### Keep the page from moving
 
 An ad that arrives after the page is drawn pushes down what is below it, unless its room was kept:
@@ -172,6 +180,8 @@ trustedTypes.createPolicy( 'default', {
 ## Accessibility
 
 An ad is a group with the site's label as its name. An image ad has one link for the keyboard and screen readers, and its picture keeps its description. An ad isn't replaced while the keyboard is on its link: that waits until it moves on. An HTML ad's frame has its description as its title. What is in it is up to whoever made it, so try it with a keyboard.
+
+Each kind of ad has a list of what it needs so that everyone can use it: a description for a picture, for example. An ad that lacks one of them can be saved, but doesn't show, and the admin says what is missing. Every kind is also checked by a machine before each release, on a light page and on a dark one, with [axe](https://github.com/dequelabs/axe-core). That finds text that is too pale and a frame without a name. It can't tell whether a description is a good one.
 
 ## Why does this ad show, or not?
 
@@ -252,6 +262,7 @@ What `fields` holds depends on `format`:
 | `ctatext` | yes | yes | | | The link's text |
 | `url` | yes | yes | yes | yes | Where the ad goes |
 | `img`, `alt` | | yes | yes | yes | The picture, at `/v1/image/<img>`, and its description. An HTML ad's `img` can be empty: it is for where the ad can't load |
+| `dark` | | maybe | maybe | | A second picture, for a page that is dark behind the ad, at `/v1/image/<dark>`. It is left out where the ad has none |
 | `icon` | | yes | | | The sponsor's square icon, at `/v1/image/<icon>`, or empty |
 | `size` | | | yes | yes | The size to show it in, such as `300x250`. A banner's picture may be twice as large. Empty for an HTML ad that is as wide as its slot |
 | `code` | | | | yes | The ad's page, at `/v1/html/<code>#?clickTag=<url, encoded>`. For a tag that asks for the reader's choice, add `&gdpr=`, `&gdpr_consent=`, `&gpp=` and `&gpp_sid=` behind it |

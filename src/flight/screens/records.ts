@@ -13,8 +13,7 @@ import { sayCompanies, TAG_WORDS } from "../consent.ts";
 import { type Code, codeNotes, outside } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { auditOf, audits } from "./audit.ts";
-import { creativeProblems, IMAGE_KEY, wordsIn } from "../creative.ts";
-import { formatOf } from "../formats.ts";
+import { creativeProblems, picturesOf, wordsIn } from "../creative.ts";
 import type { Clicked } from "../clicks.ts";
 import { fitsOn } from "../credits.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
@@ -1442,9 +1441,10 @@ function tabbed(
 					{
 						label: "The ad",
 						blocks: [
-							...(formatOf(one.format).picture !== "none" && IMAGE_KEY.test(one.img)
-								? [{ type: "image", url: `${server}/v1/image/${one.img}`, alt: one.alt } as Block]
-								: []),
+							...picturesOf(one).flatMap(({ key, what, alt }): Block[] => [
+								...(what ? [{ type: "context", text: `${what}:` } as Block] : []),
+								{ type: "image", url: `${server}/v1/image/${key}`, alt } as Block,
+							]),
 							...(read ? [{ type: "fields", fields: [{ label: "How it reads", value: read }] } as Block] : []),
 							...answered(one, all, details, given, sizesFor(one, all), server),
 							...previewing(one, all, details.preview, given),

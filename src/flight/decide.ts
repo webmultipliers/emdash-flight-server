@@ -7,7 +7,7 @@
 
 import { adsOf, EACH_AD } from "./ads.ts";
 import { ANYONE, lets, type Reader, readSaid, type Said, UNKNOWN } from "./consent.ts";
-import { type Ad, creativeProblems, type Fields, isSized, served, slotSize } from "./creative.ts";
+import { type Ad, creativeProblems, type Fields, isSized, OWN, served, slotSize } from "./creative.ts";
 import {
 	adOf,
 	type Candidate,
@@ -136,6 +136,9 @@ interface FlightRow extends Ad, Delivery {
 
 /** What an ad is, by its columns. */
 const AD = ["format", "sponsored", "title", "desc", "ctatext", "url", "img", "img_width", "img_height", "alt", "icon", "code", "size", "tags", "needs"];
+/** Some columns as JSON. D1 takes 32 values in one function, so they come in two parts. */
+const asJson = (table: string, ...parts: string[][]): string =>
+	`json_patch(${parts.map((names) => `json_object(${names.map((name) => `'${name}', ${table}.${name}`).join(", ")})`).join(", ")})`;
 
 /**
  * The flights in some placements whose order lets them run. A flight runs
@@ -152,8 +155,8 @@ const FLIGHTS = (count: number) => `
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
 		MAX(f.starts, o.starts) AS starts,
 		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
-		f.turns, f.more, c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.img_width, c.img_height, c.alt, c.icon, c.code, c.size,
-		CASE WHEN f.more <> '' THEN (SELECT json_group_array(json_object(${AD.map((name) => `'${name}', n.${name}`).join(", ")}, 'creative', n.id)) FROM creatives n
+		f.turns, f.more, c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.img_width, c.img_height, c.alt, c.icon, c.code, c.size, ${OWN.map((name) => `c.${name}`).join(", ")},
+		CASE WHEN f.more <> '' THEN (SELECT json_group_array(json_patch(${asJson("n", AD, [...OWN])}, json_object('creative', n.id))) FROM creatives n
 			WHERE n.sponsor_id = o.sponsor_id AND n.id IN (SELECT CAST(value AS INTEGER) FROM ${EACH_AD("f")} WHERE key > 0)) END AS others
 	FROM placements p
 	JOIN flights f ON f.enabled = 1 AND f.id IN (

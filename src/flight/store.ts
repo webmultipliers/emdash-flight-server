@@ -1151,8 +1151,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!NEEDS.test(needs)) throw new Problem("What it needs consent for is worked out here.");
 		const fits = (text(values, "other_size") || text(values, "size")).toLowerCase().replace(/\s*[x×]\s*/, "x");
 		if (fits !== "" && !SIZE.test(fits)) throw new Problem("Write the size as width and height in pixels, such as 300x250.");
-		const [img, icon] = [text(values, "img"), text(values, "icon")];
-		if ([img, icon].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
+		const [img, icon, dark] = [text(values, "img"), text(values, "icon"), text(values, "dark")];
+		if ([img, icon, dark].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
 		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
 		const size = (name: string) => (img === "" ? 0 : Math.round(Number(values[name])) || 0);
 		return {
@@ -1163,6 +1163,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			img_width: size("img_width"),
 			img_height: size("img_height"),
 			icon,
+			dark,
 			code,
 			size: fits,
 			companies,
@@ -1395,6 +1396,7 @@ const LABELS: Record<string, string> = {
 	companies: "companies in its code",
 	title: "headline",
 	img: "image",
+	dark: "image for dark pages",
 	size: "size",
 	alt: "image description",
 	pitch: "words for sponsors",

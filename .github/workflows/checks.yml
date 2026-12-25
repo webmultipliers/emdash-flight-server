@@ -30,6 +30,8 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm exec cf build
       - run: pnpm website
+      # Each kind of ad, light and dark, as someone meets it who can't see it well.
+      - run: pnpm usable
 
   # Refuses a package with a known problem before it is merged. Only here: a
   # private copy on a free plan can't have it.

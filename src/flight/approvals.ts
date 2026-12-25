@@ -6,7 +6,7 @@
 
 import { alerting } from "./alerts.ts";
 import { adsOf, holds, MOST_ADS, readMore, writeMore } from "./ads.ts";
-import { type Ad, isWebAddress, LIMITS, wordsIn } from "./creative.ts";
+import { type Ad, isWebAddress, LIMITS, ownOf, wordsIn } from "./creative.ts";
 import { formatOf } from "./formats.ts";
 import { load } from "./load.ts";
 import { clean, LONGEST } from "./requests.ts";
@@ -62,6 +62,7 @@ export function shownAd(ad: Ad): string {
 		...Object.fromEntries(wordsOf(ad).map((name) => [name, ad[name]])),
 		img: fields.includes("img") ? ad.img : "",
 		icon: fields.includes("icon") ? ad.icon : "",
+		...ownOf(ad),
 		...(fields.includes("code") && { code: ad.code ?? "", size: ad.size ?? "" }),
 	});
 }

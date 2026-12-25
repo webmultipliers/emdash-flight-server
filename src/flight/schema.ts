@@ -845,6 +845,8 @@ export const MIGRATIONS: string[][] = [
 		) WITHOUT ROWID`,
 		"CREATE INDEX IF NOT EXISTS orders_whole ON orders (whole) WHERE whole = 1",
 	],
+	// Another picture of an ad, for pages that are dark.
+	["ALTER TABLE creatives ADD COLUMN dark TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

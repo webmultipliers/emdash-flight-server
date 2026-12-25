@@ -43,11 +43,11 @@ export interface Format {
 	picture: "none" | "shaped" | "sized" | "spare";
 	/** Whether it goes in slots of a size. */
 	sized: boolean;
-	/** Whether it can have another picture for dark pages. If not, why it needs none. */
+	/** Whether it can have another picture for dark pages, by its `dark`. If not, why it needs none. */
 	dark: true | string;
 	/** Whether a stranger can send one with a request. */
 	asked: boolean;
-	/** What a website is told about it, in this order. */
+	/** What a website is told about it, in this order. One of `OWN` (creative.ts) only when the ad has it. */
 	fields: (keyof Ad)[];
 	/** What a report calls it. */
 	saying: keyof Ad;
@@ -96,7 +96,7 @@ export const KINDS_OF_AD = {
 		sized: false,
 		dark: true,
 		asked: true,
-		fields: ["sponsored", "title", "desc", "ctatext", "url", "img", "alt", "icon"],
+		fields: ["sponsored", "title", "desc", "ctatext", "url", "img", "alt", "icon", "dark"],
 		saying: "title",
 		access: { alt: NOT_SEEN },
 		keyboard: "The link. The picture opens the same address, so the keyboard passes it by.",
@@ -115,7 +115,7 @@ export const KINDS_OF_AD = {
 		sized: true,
 		dark: true,
 		asked: true,
-		fields: ["sponsored", "url", "img", "alt"],
+		fields: ["sponsored", "url", "img", "alt", "dark"],
 		saying: "alt",
 		access: { alt: NOT_SEEN },
 		keyboard: "The banner, which is a link.",

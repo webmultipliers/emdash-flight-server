@@ -1780,7 +1780,7 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 			.bind(id),
 		db
 			.prepare(
-				`UPDATE letters SET address = '', subject = '', text = '', status = CASE status WHEN 'sent' THEN status ELSE 'skipped' END
+				`UPDATE letters SET address = '', subject = '', text = '', returned = '', status = CASE status WHEN 'sent' THEN status ELSE 'skipped' END
 				WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1) OR (request_id <> 0 AND request_id IN (SELECT value FROM json_each(?2)))`,
 			)
 			.bind(id, ids),

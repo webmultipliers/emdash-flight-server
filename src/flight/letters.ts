@@ -372,7 +372,7 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 	// Kept for the privacy policy's sake, whether or not emails are still on. The plus keeps SQLite from finding them by status, which is nearly all of them.
 	await db
 		.prepare(
-			"UPDATE letters SET address = '', subject = '', text = '' WHERE at < ? AND +status IN ('sent', 'failed', 'skipped') AND (address <> '' OR text <> '')",
+			"UPDATE letters SET address = '', subject = '', text = '', returned = '' WHERE at < ? AND +status IN ('sent', 'failed', 'skipped') AND (address <> '' OR text <> '')",
 		)
 		.bind(now - KEEP)
 		.run();
@@ -614,6 +614,8 @@ export async function sendLetters(db: D1Database, mailer: Mailer, now: number): 
 }
 
 const OPEN = "status IN ('draft', 'waiting', 'failed')";
+/** One that came back can be sent again, to another address. */
+const AGAIN = `(${OPEN} OR (status = 'sent' AND returned <> ''))`;
 const GONE = "That email was sent, or isn’t needed any more.";
 
 /** Send one as the operator wants it to read. The trigger does it within a minute. */
@@ -626,7 +628,9 @@ export async function sendLetter(db: D1Database, id: number, words: { address: s
 	if (subject.length > LONGEST_SUBJECT || text.length > LONGEST_TEXT)
 		throw new Problem(`Use ${LONGEST_SUBJECT} characters or fewer in the subject, and ${LONGEST_TEXT.toLocaleString("en-US")} in the email.`);
 	const { meta } = await db
-		.prepare(`UPDATE letters SET address = ?, subject = ?, text = ?, status = 'waiting', at = ?, next = ?, tries = 0, error = '' WHERE id = ? AND ${OPEN}`)
+		.prepare(
+			`UPDATE letters SET address = ?, subject = ?, text = ?, status = 'waiting', at = ?, next = ?, tries = 0, error = '', returned = '' WHERE id = ? AND ${AGAIN}`,
+		)
 		.bind(address, subject, text, now, now, id)
 		.run();
 	if (meta.changes === 0) throw new Problem(GONE);

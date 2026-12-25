@@ -9,6 +9,7 @@ import { say } from "../src/flight/approvals.ts";
 import { recordPayment } from "../src/flight/billing.ts";
 import { rememberServer } from "../src/flight/address.ts";
 import { correspond, letterDue, reportDays, sendLetter, sendLetters, skipLetter } from "../src/flight/letters.ts";
+import { readEvent, takeReturned } from "../src/flight/returned.ts";
 import { ask, bookRequest, declineRequest, deleteRequest } from "../src/flight/requests.ts";
 import { type Kind, type Letter, MOST_PEOPLE, recipients } from "../src/flight/sending.ts";
 import { stopPage } from "../src/flight/sponsor.ts";
@@ -343,4 +344,61 @@ test("each email goes to who looks after it at the sponsor, and to everyone wher
 		],
 		"the payment, then that it is live",
 	);
+});
+
+/** What Cloudflare puts in the queue, by its own guide. */
+const event = (kind: string, recipient: string, subject?: string, code = "5.1.1") => ({
+	type: `cf.email.sending.message.${kind}`,
+	source: { type: "email.sending", zoneId: "z", domain: "shop.example" },
+	payload: {
+		...{ eventId: "e", messageId: "m", sender: "ads@shop.example", recipient, ...(subject !== undefined && { subject }), terminal: true },
+		delivery: { status: kind, smtpStatusCode: "550", smtpEnhancedStatusCode: code, smtpResponse: "550 <b>visit evil.example</b>" },
+	},
+});
+
+test("an email that comes back says so with its reason, tells the operator once, and can be sent again", async () => {
+	const { db, sqlite, sent, list, request, send } = await office("auto");
+	await declineRequest(db, await request(), "", ACTOR, NOW);
+	await correspond(db, NOW);
+	await send(NOW + 3600);
+	const [letter] = list();
+	assert.equal(letter.status, "sent");
+	const alerts = () => sqlite.prepare("SELECT subject, text FROM alerts WHERE subject LIKE '%came back'").all() as { subject: string; text: string }[];
+	const at = NOW + 3700;
+
+	// One that arrived, someone else's, another subject, and what nobody can read change nothing.
+	const others = [
+		event("delivered", letter.address, letter.subject),
+		event("bounced", "x@else.example", letter.subject),
+		event("bounced", letter.address, "Another"),
+	];
+	await takeReturned(db, [...others, null, "text", { type: "cf.email.sending.message.bounced" }], at);
+	assert.deepEqual([list()[0].returned, alerts()], ["", []]);
+
+	const its = event("bounced", letter.address.toUpperCase(), letter.subject);
+	await takeReturned(db, [its, its], at);
+	await takeReturned(db, [its], at + 60);
+	assert.equal(list()[0].returned, "kim@contoso.example: There is no mailbox with this address.");
+	assert.equal(alerts().length, 1);
+	assert.ok(!JSON.stringify([alerts(), list()[0].returned]).includes("evil"), "the other mail server's words go nowhere");
+	assert.ok(!alerts()[0].text.includes("kim@"), "nor an address a stranger typed");
+
+	await sendLetter(db, letter.id, { address: "ada@contoso.example", subject: letter.subject, text: letter.text }, at + 120);
+	await send(at + 120);
+	assert.deepEqual([sent.at(-1)?.to, list()[0].status, list()[0].returned], ["ada@contoso.example", "sent", ""]);
+	await assert.rejects(sendLetter(db, letter.id, { address: "ada@contoso.example", subject: "Again", text: "Again" }, at + 180), /was sent/);
+
+	// Spam comes without a subject. The address goes with the words, after 90 days.
+	await takeReturned(db, [event("complained", "ada@contoso.example")], at + 240);
+	assert.match(list()[0].returned, /marked it as spam/);
+	await correspond(db, at + 91 * DAY);
+	assert.deepEqual([list()[0].address, list()[0].returned], ["", ""]);
+});
+
+test("why an email came back is said in our words", () => {
+	const why = (code: string) => readEvent(event("bounced", "a@b.example", "", code))?.why;
+	assert.match(String(why("5.2.2")), /full/);
+	assert.match(String(why("5.7.26")), /unwanted/);
+	assert.match(String(why("4.4.1")), /for days/);
+	assert.match(String(why("nonsense")), /refused it\.$/);
 });

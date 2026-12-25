@@ -46,7 +46,11 @@ function showKind(kind: Kind): void {
 		title,
 		make("p", `${what[0].toUpperCase()}${what.slice(1)}. ${good}`),
 		live.figure,
-		make("p", `One showing is at most ${most.requests} requests, ${most.rows} database rows and an answer of ${(most.bytes / 1000).toFixed(1)} KB. `, open),
+		make(
+			"p",
+			`One showing is at most ${most.requests} requests, about ${most.rows} database rows and an answer of ${(most.bytes / 1000).toFixed(1)} KB. `,
+			open,
+		),
 	);
 	article.setAttribute("aria-labelledby", key);
 	at("all").appendChild(article);

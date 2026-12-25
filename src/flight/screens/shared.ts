@@ -360,6 +360,7 @@ const VIEWS: Partial<Record<Listed, [key: string, label: string, rare?: true][]>
 		["yours", "Waits for you"],
 		["waiting", "In line"],
 		["sent", "Sent"],
+		["back", "Came back", true],
 	],
 };
 

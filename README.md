@@ -73,7 +73,7 @@ You need a Cloudflare account and a GitHub account. The free plan is enough to t
 
 ## What it costs
 
-The software is free, and Cloudflare bills you for what it uses. The free plan runs out at about 25,000 ads a day. The $5 plan includes about 3.3 million ads a month, and another million cost about $0.90. [Costs and limits](docs/costs.md) has the numbers, and how to set a spending limit.
+The software is free, and Cloudflare bills you for what it uses. The free plan runs out at about 30,000 ads a day. The $5 plan includes about 3.3 million ads a month, and another million cost about $0.90. [Costs and limits](docs/costs.md) has the numbers, and how to set a spending limit.
 
 ## What it doesn't do
 

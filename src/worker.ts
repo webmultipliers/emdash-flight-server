@@ -3,6 +3,7 @@ import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 import { due, sendAlerts } from "./flight/alerts.ts";
 import { letterDue, sendLetters } from "./flight/letters.ts";
 import { handleFlight, type FlightEnv, isAd } from "./flight/router.ts";
+import { takeReturned } from "./flight/returned.ts";
 import { trigger } from "./flight/trigger.ts";
 import { metered, noteRequest, writeUsed } from "./flight/usage.ts";
 import { guardSetup, type SetupEnv } from "./setup.ts";
@@ -47,6 +48,18 @@ export default class extends EmDashWorker {
 		const jobs = trigger(db, bucket, now, () => this.alert(now));
 		this.ctx.waitUntil(Promise.all(jobs).then(() => writeUsed(db, now)));
 		return super.scheduled(controller);
+	}
+
+	/** Emails that came back, where the operator connected the queue that says so (docs/emails.md). */
+	async queue(batch: MessageBatch): Promise<void> {
+		const { FLIGHT_DB } = this.env as FlightEnv;
+		const now = Math.floor(Date.now() / 1000);
+		await takeReturned(
+			metered(FLIGHT_DB, "jobs"),
+			batch.messages.map((one) => one.body),
+			now,
+		);
+		this.ctx.waitUntil(writeUsed(FLIGHT_DB, now));
 	}
 
 	/** Email what waits for the administrators, and for sponsors. EmDash is started only when something does. */

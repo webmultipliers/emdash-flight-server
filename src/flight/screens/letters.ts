@@ -3,12 +3,15 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { onPage } from "../load.ts";
-import { type Letter, LETTERS, MOST_PEOPLE } from "../sending.ts";
+import { HEARS_BACK, type Letter, LETTERS, MOST_PEOPLE } from "../sending.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records } from "../store.ts";
 import { EMAILS, go, type Listing, listing, open, opens, table } from "./shared.ts";
 
 const STATES: Record<Letter["status"], string> = { draft: "Waits for you", waiting: "In line", sent: "Sent", failed: "Not sent", skipped: "Left out" };
+
+/** What became of one, in a word or two. */
+const stateOf = (one: Letter): string => (one.status === "sent" && one.returned ? "Came back" : STATES[one.status]);
 
 /** The emails that need the operator. */
 export const unread = (all: Records): Letter[] => all.letters.filter((one) => one.status === "draft" || one.status === "failed");
@@ -24,7 +27,7 @@ export function letterTable(list: Letter[], its?: Listing): Block {
 		],
 		list.map((one) => ({
 			open: open("letters", one.id, one.subject || "Its words are deleted"),
-			status: STATES[one.status],
+			status: stateOf(one),
 			kind: LETTERS[one.kind] ?? one.kind,
 			address: one.address || "Nobody yet",
 			at: new Date((one.sent || one.at) * 1000).toISOString(),
@@ -63,6 +66,28 @@ export function letters(id: Place["id"], all: Records, { emails }: Details, give
 					]
 				: []),
 			letterTable(onPage(all.letters, all.part), listing(all)),
+			...(on.length > 0 && emails?.on && !HEARS_BACK
+				? [
+						{
+							type: "context",
+							text: "This server isn’t told yet when an email comes back after it was sent. Cloudflare can tell it, once you add a queue.",
+						} as Block,
+						{
+							type: "actions",
+							elements: [
+								{
+									type: "link",
+									label: "How to add it",
+									appearance: "secondary",
+									target: {
+										kind: "external",
+										url: "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/emails.md#hear-about-an-email-that-comes-back",
+									},
+								},
+							],
+						} as Block,
+					]
+				: []),
 		];
 	}
 	const order = all.orders.find((each) => each.id === one.order_id);
@@ -78,6 +103,13 @@ export function letters(id: Place["id"], all: Records, { emails }: Details, give
 		multiline,
 		initial_value: given[action_id] ?? one[action_id],
 	});
+	const back = one.status === "sent" && one.returned !== "";
+	const form = {
+		type: "form",
+		block_id: `letter-${one.id}-${one.at}-${one.status}`,
+		fields: [said(`To (up to ${MOST_PEOPLE} addresses, with commas between)`, "address"), said("Subject", "subject"), said("Email", "text", true)],
+		submit: { label: back ? "Send it again" : "Send it", action_id: `letter:send:${one.id}` },
+	} as Block;
 	return [
 		{ type: "header", text: LETTERS[one.kind] ?? "Email" },
 		{ type: "actions", elements: buttons },
@@ -88,7 +120,18 @@ export function letters(id: Place["id"], all: Records, { emails }: Details, give
 						text: `Sent on ${new Date(one.sent * 1000).toISOString().slice(0, 10)} to ${one.address || "an address that is deleted by now"}.`,
 					} as Block,
 					{ type: "section", text: one.subject || "Its words are deleted. They are kept for 90 days." } as Block,
-					...(one.text ? [{ type: "code", language: "jsonc", code: one.text } as Block] : []),
+					...(one.text && !back ? [{ type: "code", language: "jsonc", code: one.text } as Block] : []),
+					...(back
+						? [
+								{
+									type: "banner",
+									variant: "alert",
+									title: "It came back",
+									description: `${one.returned} Cloudflare may send nothing more to that address. Ask the sponsor for another one, change it on their screen too, and send this again.`,
+								} as Block,
+								form,
+							]
+						: []),
 				]
 			: [
 					...off,
@@ -103,12 +146,7 @@ export function letters(id: Place["id"], all: Records, { emails }: Details, give
 							]
 						: []),
 					...(one.status === "waiting" ? [{ type: "context", text: "It is in line and goes by itself. Send it from here to change it first." } as Block] : []),
-					{
-						type: "form",
-						block_id: `letter-${one.id}-${one.at}-${one.status}`,
-						fields: [said(`To (up to ${MOST_PEOPLE} addresses, with commas between)`, "address"), said("Subject", "subject"), said("Email", "text", true)],
-						submit: { label: "Send it", action_id: `letter:send:${one.id}` },
-					} as Block,
+					form,
 					{
 						type: "actions",
 						elements: [{ type: "button", action_id: "letter-skip", label: "Don’t send it", value: one.id, style: "danger" }],

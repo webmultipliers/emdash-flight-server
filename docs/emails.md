@@ -66,4 +66,17 @@ sam@example.com Sam, owner
 
 Someone without brackets, such as Sam, gets all of these. Once somebody has a word in brackets, an email that is for nobody goes to every contact, and time to renew goes to those without brackets, or to everyone. An answer to a request goes to whoever sent it. An email goes to five people at most, and they see each other's addresses. The contacts' table says who gets what.
 
-An email that can't be sent is tried again, and then the administrators are told. One that comes back later isn't noticed: the next one to that address is refused, and the Emails screen says why.
+An email that can't be sent is tried again, and then the administrators are told. One that was sent can still come back later: [let Cloudflare tell the server](#hear-about-an-email-that-comes-back).
+
+## Hear about an email that comes back
+
+A mail server can take minutes or days to say that an address doesn't exist. Cloudflare can pass that on to your server through a queue. Then the **Emails** screen shows such an email as **Came back** with the reason, also when somebody marked it as spam, and the administrators get one email about it. You can send it again from there, to another address.
+
+It is only for emails to sponsors that Cloudflare sends, so not for EmDash's SMTP settings or another mail service. Without it everything else works, but the server doesn't notice: the next email to that address is refused, and the Emails screen says why.
+
+1. In Cloudflare, open **Queues** and create a queue. Name it, for example, `ad-server-emails`.
+2. Open the queue, choose **Subscriptions**, **Subscribe to events**, and Email Sending as the source with the domain your emails come from. Choose the events `message.bounced` and `message.complained`.
+3. In the Worker, open Settings, Build, Variables and secrets, and add `EMAIL_QUEUE` with the queue's name. It is a build variable, like `EMAIL_FROM`.
+4. Deploy again. The queue has to be there before, or the deploy stops and says so.
+
+To try it, send an email to an address on your own domain that doesn't exist. It costs next to nothing: three queue operations for each email that comes back, of [10,000 a day that are free](https://developers.cloudflare.com/queues/platform/pricing/).

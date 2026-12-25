@@ -116,7 +116,7 @@ Targeting that is set again replaces the same key and leaves the others. So an a
 
 | Call | What it does |
 | --- | --- |
-| `flight.setConfig( { targeting, load, consent } )` | Adds to the page's targeting, and sets when slots ask: `lazy` (the default) when a slot is within a screen of being seen, `now` at once, or once someone can see a page that was loaded ahead or in a background tab, `manual` only when the page calls `request()`. `consent` is `true` or `false`: what the reader answered, where the script can't read your [consent tool](consent.md) itself |
+| `flight.setConfig( { targeting, load, consent, ads } )` | Adds to the page's targeting, and sets when slots ask: `lazy` (the default) when a slot is within a screen of being seen, `now` at once, or once someone can see a page that was loaded ahead or in a background tab, `manual` only when the page calls `request()`. `consent` is `true` or `false`: what the reader answered, where the script can't read your [consent tool](consent.md) itself. `ads` is `false` on [a page without ads](#show-members-no-ads) |
 | `flight.defineSlot( { placement, element, sizes, targeting } )` | Makes an element, or the first that fits a selector, a slot. Returns the element, or `null` when it or the placement isn't there |
 | `flight.request( slots )` | Asks for a new ad, for one slot, a list, or all of them |
 | `flight.destroySlots( slots )` | Empties slots and stops using them |
@@ -126,6 +126,31 @@ Targeting that is set again replaces the same key and leaves the others. So an a
 | `flight.on( step, listener )` | Calls the listener at each step. Returns a function that stops it |
 
 `request()` counts a new request and a new showing each time. Call it when the page has really changed, not on a timer.
+
+### Show members no ads
+
+Someone who pays you may not want to see ads. Say on the page that it has none, with one line. In its `<head>`:
+
+```html
+<meta name="flight-ads" content="off">
+```
+
+Or in JavaScript, before the script loads. This goes before the line above, and `true` turns ads on again:
+
+```html
+<script>
+	window.flight = window.flight || { cmd: [] };
+	flight.cmd.push( () => flight.setConfig( { ads: false } ) );
+</script>
+```
+
+The script then places no slot and asks for nothing. Slots in your markup close without leaving room, and each says so once with `flight:empty`. The ad server isn't told who is a member, or that a page was opened without ads. It only sends the script, as on every page. To save that too, leave the script out for members.
+
+Your website decides who that is, so write the line on your server where you can. One that a script adds after the page has loaded takes ads away that already showed. A cache in front of your pages must keep members' pages apart from everyone else's.
+
+A link to preview an ad or to choose a spot still works on such a page, so you can use it while you are signed in.
+
+For [WordPress](wordpress.md#show-members-no-ads) and [Ghost](ghost-and-emdash.md#ghost) the lines are ready.
 
 ### Say what your own ads led to
 

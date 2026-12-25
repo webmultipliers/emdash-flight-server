@@ -76,6 +76,23 @@ Or put a Shortcode block where the ad goes, in a post, a widget area or a templa
 
 A spot with nothing booked closes, and isn't in your feed.
 
+## Show members no ads
+
+Add this to the end of the snippet, and nobody who is signed in sees an ad:
+
+```php
+// No ads for anyone who is signed in.
+add_action( 'wp_head', function () {
+	if ( is_user_logged_in() ) {
+		echo '<meta name="flight-ads" content="off">' . "\n";
+	}
+} );
+```
+
+That is you too: look at your website in a private window to see its ads. If only some accounts pay, ask for their role instead: `in_array( 'subscriber', wp_get_current_user()->roles, true )`, with the role your membership plugin gives them.
+
+The page says it, so a caching plugin must not give a member's page to others. Most don't cache pages for people who are signed in.
+
 ## Sell a category
 
 1. In the ad server, open **Inventory**, **Sites**, then your website. Under **Settings**, **Ads on the site**, **Pages, topics and words**, add a line with `category:` and the category's slug, then a name: `category:recipes Recipes`. For a tag it is `tag:`. The slug is on the category's screen in WordPress.

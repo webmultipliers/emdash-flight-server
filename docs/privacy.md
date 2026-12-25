@@ -31,6 +31,8 @@ To choose an ad, the server also uses what is in this table, each only where one
 | Whether the browser asks for less data | The browser's setting | Yes or no |
 | The kind of device | The width of the window | Phone, tablet or desktop |
 
+A page can say that it has no ads, such as for a paying member. The script then asks for none, and the server isn't told: not who the member is, and not that there was such a page.
+
 One of these leaves a number behind: how often each page, topic and word of your list was asked for an ad on a day, as a total for each placement. Nothing in it says who was there, or which pages one reader saw.
 
 If your own privacy policy lists what is used to choose ads, you could write: *"Which ad you see depends on the page, and can depend on your country, region or city as your internet address suggests it, the time, the kind of device, how you came to this page (such as from a search engine) and whether your browser asks for less data. We don't keep any of this, and build no profile of you."* Leave out what your ads don't use. Some laws treat what a page reads from the browser as they treat cookies: have someone who knows yours confirm it.

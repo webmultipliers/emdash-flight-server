@@ -258,6 +258,7 @@ By subject. Read the ones for what you change.
 - An ad is held back where its site says so (`holds`), a tag as a step where its placement does (`consent`). `holds` is 2 for a site from before 0.67.0 where nobody has said, and its ads don't wait: an update never stops a sold ad. The Overview says so while such an ad is live.
 - A reader's choice as the tools write it goes from the page into an ad's frame after the `#`, so this server never gets it (`choice()` in `client/flight.js`, `client/frame.js`). The frame's sandbox stays as it is.
 - A site that waits (`waits`) asks for nothing before a yes: `may()` in `client/flight.js` is the one place that says so.
+- A page without ads, such as a member's, is `adFree()` in `client/flight.js`: a meta tag, or `setConfig({ ads })`, which wins. It places no slot, asks for nothing and tells the server nothing, not even that. A preview still shows.
 
 - What only some ads have, such as a picture for dark pages, is a column in `OWN` (`creative.ts`). `served()` leaves it out of the answer where it is empty, so the other ads cost nothing more. A reader's page is dark by what is behind the slot (`onDark()` in `client/flight.js`), never by the device's setting alone.
 - What an ad has several of is one list in a column (`SEVERAL` in `inside.ts`), and the first is the ad itself. A new list with pictures or links in it goes in `picturesOf()`, `linksIn()` and `linked()` (`utm.ts`) too, or a picture can be deleted under it, and a link has no tags.

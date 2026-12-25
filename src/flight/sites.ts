@@ -100,12 +100,25 @@ export function onSites(sites: Site[], address: string): boolean {
 	return /^https?:/i.test(address) && URL.canParse(address) && sites.some((site) => allows(site, new URL(address).origin));
 }
 
+/** Whether a link leads to a site's own page for sponsors, on this server. An address on the website itself is the operator's own page. */
+export const isOffer = (url: string, site: Pick<Site, "key" | "domains">): boolean => {
+	if (!URL.canParse(url)) return false;
+	const { origin, pathname } = new URL(url);
+	return pathname.replace(/\/$/, "") === `/${site.key}/sponsor` && !allows(site, origin);
+};
+
+/** What is wrong with an "Advertise here" ad while the page it leads to is off. Any other ad has nothing to do with that page. */
+export const offerProblems = (url: string, tier: string, site: Pick<Site, "key" | "name" | "domains" | "selling">): string[] =>
+	tier === "house" && !site.selling && isOffer(url, site)
+		? [`It leads to ${site.name}’s page for sponsors, which is off. Turn that page on, or turn this ad off.`]
+		: [];
+
 /**
  * Whether a browser's Origin header names one of the site's domains, with or
  * without www. A script
  * outside a browser can fake it, so this is one layer, not proof.
  */
-export function allows(site: Site, origin: string | null): boolean {
+export function allows(site: Pick<Site, "domains">, origin: string | null): boolean {
 	if (!origin) return false;
 	try {
 		const plain = (host: string) => host.replace(/^www\./, "");

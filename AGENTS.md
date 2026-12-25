@@ -43,6 +43,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `POST /v1/report`, `GET /v1/image/<key>`, `GET /v1/html/<code>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, the page that names a site's sponsors, a proposal's page `GET /proposal/<key>`, the five sponsor pages, and `/account` |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
+| `src/flight/advertise.ts`     | The "Advertise here" ad, opening the page it leads to, and hiding the first steps on the Overview |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
 | `src/flight/creative.ts`      | The formats (text ad, image ad, banner, HTML ad), their limits, and what is wrong with a message                 |
 | `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
@@ -286,6 +287,7 @@ By subject. Read the ones for what you change.
 - What a camera wrote in a sponsor's picture is taken out as it is kept (`bare()`), but for its colors and which way up it is. A new kind of picture needs its own part there.
 - A site's page is off until `selling` is on, and so is its media kit (`kit.ts`), which never shows more than that page: `shopOf()` and `telling()` (`sponsor.ts`) are what both are made of.
 - A sponsor sees the share they were sold and got only on their own pages, where the operator turned it on for the order (`shares`), and in words that name nobody else (`tellReasons()`).
+- An "Advertise here" ad is known by its link alone: `isOffer()` (`sites.ts`), for a house ad on this server's own address. `offerProblems()` stops it while that page is off, in `decide.ts` and `standing()` both. It is a plain house ad in everything else.
 - A site's page for its readers (`named.ts`) is off until `listing` is on, and names only sponsors with `listed`: a name and a website, never an order, a day, a price or a placement. Removing a sponsor's personal details takes them off it. What it says about counting is what `count.ts` and `clicks.ts` do: change its words with them.
 - What orders are worth is said by `money()` (`report.ts`) everywhere: cash, trades and what was given free apart (`bringing()` in `orders.ts`), and never one sum. The amount of an order that isn't paid is a value the operator stated, never money, and a missing one is said, never shown as 0. A sponsor reads `trade` only on a proposal or an insertion order, and never a value.
 - A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.

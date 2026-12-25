@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.62.0
+
+- **From a first ad to a first sale.** Once your first ad has shown, the Overview goes on: make a package, open your page for sponsors with one button, and share its address. Each step says what it makes public first. You can hide the steps at any point and bring them back, and a server that has sold something or has been asked to never sees them. [How it goes](docs/start.md#5-sell-a-first-package).
+- **“Advertise here”, with one press.** Once your page for sponsors is open, a placement’s screen has a button that puts an ad there with a link to that page. It fills only what nobody bought, and it stops by itself while the page is off. [How it works](docs/selling.md#advertise-here).
+- A house ad of your own that links to your page for sponsors on this server also stops while that page is off, and says so. Before, it sent readers to a page that isn’t there.
+- **Going back:** An older version shows an “Advertise here” ad also while the page it leads to is off.
+
 ## 0.61.0
 
 - **Sponsors read what each line costs.** Once the prices of an order's lines add up, its sponsor sees them on their booking's page with the total under them, such as $400 for a post and $100 for an ad. A proposal, an insertion order or an invoice you make from then on says so too. An invoice for one part of the price lists all of the lines. What a view cost is never said. [How it works](docs/payments.md#what-each-line-costs).

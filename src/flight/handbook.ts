@@ -333,7 +333,7 @@ function ads({ all, stood }: Now): string {
 		<ol><li><strong>Who fits.</strong> A flight counts only if its order is authorized, today is one of its days, and the page, device, country, hour and size are ones it is for.</li>
 			<li><strong>Who was sold a share.</strong> A flight with a share of voice gets that part of the views: 25% is every fourth one.</li>
 			<li><strong>Who splits the rest.</strong> Other paid flights share what is left.</li>
-			<li><strong>House ads.</strong> They have what is left when no paid flight splits it.</li></ol>
+			<li><strong>House ads.</strong> They have what is left when no paid flight splits it. One that says “Advertise here” stops while the page for sponsors it leads to is off.</li></ol>
 		<p>Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. A pause works at the next request.</p>
 		<h2>Your placements now</h2>${placed.join("") || "<p>There is no placement yet.</p>"}
 		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Test a request")}

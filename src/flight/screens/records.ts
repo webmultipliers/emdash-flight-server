@@ -20,7 +20,7 @@ import { issueProblems } from "../newsletters.ts";
 import { fromUnits, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule } from "../orders.ts";
 import { pricedLines } from "../prices.ts";
 import { renewsOn } from "../billing.ts";
-import { stoppedWord } from "../sites.ts";
+import { offerProblems, stoppedWord } from "../sites.ts";
 import { isWaiting, lacking, type Need, needsOf, timeLeft } from "../needs.ts";
 import { isPayableHere } from "../pay.ts";
 import { paymentPage } from "../stripe.ts";
@@ -66,6 +66,7 @@ import { letterTable } from "./letters.ts";
 import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
 import { invoicing } from "./invoices.ts";
 import { proposing } from "./proposals.ts";
+import { offerBlocks } from "./advertise.ts";
 import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
 import { brief } from "../time.ts";
 import {
@@ -1384,6 +1385,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					: [];
 			return [
 				...by,
+				...offerBlocks(one, all, stood, server, day, "placements"),
 				...lateness(one, all, details.lately ?? new Map(), day),
 				{ type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] },
 				heading(all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights`),
@@ -1479,6 +1481,13 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 	}
 }
 
+/** What is wrong with an "Advertise here" ad where it is booked now. */
+const leadsNowhere = (creative: Creative, all: Records): string[] => {
+	const its = all.flights.filter((one) => holds(one, creative.id));
+	const sites = all.sites.filter((site) => its.some((one) => all.placements.some((each) => each.id === one.placement_id && each.site_id === site.id)));
+	return its.some((one) => one.tier === "house") ? sites.flatMap((site) => offerProblems(creative.url, "house", site)) : [];
+};
+
 export function record(
 	view: Table,
 	id: number,
@@ -1527,7 +1536,7 @@ export function record(
 	const put = isArchivable(view)
 		? { view, on: (all[view] as { id: number; archived: number }[]).some((one) => one.id === id && one.archived === 1) }
 		: undefined;
-	const problems = flight?.problems ?? (creative ? creativeProblems(creative) : []);
+	const problems = flight?.problems ?? (creative ? [...creativeProblems(creative), ...leadsNowhere(creative, all)] : []);
 	return [
 		{ type: "header", text: title ?? "" },
 		{ type: "actions", elements: buttons },

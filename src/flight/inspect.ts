@@ -55,7 +55,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const whole = all.orders.some((one) => one.sponsor_id === other?.id && one.whole === 1 && one.status === "authorized");
 	const beside = other ? [{ sponsor: other.id, categories: parts(other.categories), whole }] : [];
 	const visit = { keys, device, country, sizes, hour: weekHourIn(now, site.time_zone), beside };
-	const candidates = await booked(db, site.key, placement.key, today);
+	const candidates = await booked(db, site, placement.key, today);
 	const { reasons, chances } = explain(candidates, today, visit);
 	return {
 		placement: placement.id,

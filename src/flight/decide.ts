@@ -12,7 +12,7 @@ import { codeOf, isCode, keyOf, prove } from "./key.ts";
 import { kindFits } from "./orders.ts";
 import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
 import { ready } from "./schema.ts";
-import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
+import { allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, tagged } from "./utm.ts";
@@ -138,7 +138,7 @@ const FLIGHTS = (count: number) => `
 	ORDER BY f.id`;
 
 /** One ad of a flight, as the rules see it. */
-function contender(row: FlightRow, turns: number) {
+function contender(row: FlightRow, turns: number, site: Site) {
 	const size = slotSize(row, parts(row.sizes));
 	return {
 		row,
@@ -149,6 +149,7 @@ function contender(row: FlightRow, turns: number) {
 			...creativeProblems(row),
 			...(parts(row.formats).includes(row.format) ? [] : ["Its placement doesn’t take its format."]),
 			...(!isSized(row) || size !== "" ? [] : ["Its placement doesn’t take its size."]),
+			...offerProblems(row.url, row.tier, site),
 		],
 	};
 }
@@ -160,7 +161,7 @@ const sellsOf = (rows: unknown[]): Sells => new Map((rows as { id: number; categ
 const neighbor = (sponsor: number, whole: number, sells: Sells): Neighbor => ({ sponsor, categories: sells.get(sponsor) ?? [], whole: whole === 1 });
 
 /** The flights as the rules see them on a day. */
-function candidates(rows: FlightRow[], today: string, sells: Sells) {
+function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site) {
 	return rows.map((flight) => {
 		const others = flight.others === null ? [] : (JSON.parse(flight.others) as Partial<FlightRow>[]);
 		const its = [flight, ...others.map((ad) => ({ ...flight, ...ad }))];
@@ -169,7 +170,7 @@ function candidates(rows: FlightRow[], today: string, sells: Sells) {
 			owner: neighbor(flight.sponsor, flight.whole, sells),
 			ads: adsOf({ ...flight, creative_id: flight.creative }).flatMap(({ creative, turns }) => {
 				const row = its.find((ad) => ad.creative === creative);
-				return row ? [contender(row, turns)] : [];
+				return row ? [contender(row, turns, site)] : [];
 			}),
 			rules: {
 				pages: parts(flight.pages),
@@ -187,9 +188,9 @@ function candidates(rows: FlightRow[], today: string, sells: Sells) {
 }
 
 /** The flights that one placement's request is matched against, with the ended ones, to say so. */
-export async function booked(db: D1Database, site: string, placement: string, today: string) {
-	const [flights, sponsors] = await db.batch([db.prepare(FLIGHTS(1)).bind("", site, placement), db.prepare(CATEGORIES)]);
-	return candidates(flights.results as FlightRow[], today, sellsOf(sponsors.results));
+export async function booked(db: D1Database, site: Site, placement: string, today: string) {
+	const [flights, sponsors] = await db.batch([db.prepare(FLIGHTS(1)).bind("", site.key, placement), db.prepare(CATEGORIES)]);
+	return candidates(flights.results as FlightRow[], today, sellsOf(sponsors.results), site);
 }
 
 /** Work that may finish after the answer is sent. */
@@ -244,7 +245,7 @@ export async function decide(
 	const today = dayIn(now, site.time_zone);
 	const hour = weekHourIn(now, site.time_zone);
 	const sells = sellsOf(sponsors?.results ?? []);
-	const rows = candidates(flights.results as FlightRow[], today, sells);
+	const rows = candidates(flights.results as FlightRow[], today, sells, site);
 	const beside = ((owners?.results ?? []) as { id: number; whole: number }[]).map((one) => neighbor(one.id, one.whole, sells));
 	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
 	// Only a site that lets readers ask about an ad gives sponsors a name for their browsers, and hears which ones a reader hid.

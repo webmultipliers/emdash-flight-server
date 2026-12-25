@@ -89,12 +89,13 @@ export const stopsOf = (facts: Facts): Stop[] => {
 			...{ key: "read", name: "Read", turn: "A reader sees the ad", title: "A reader gets one ad, and no cookie" },
 			shows: `An article of ${facts.site} with the ad of ${facts.sponsor}`,
 			who: `A reader of ${facts.site}.`,
-			what: `The article asks the server once and gets the ad that won, and nothing else: no other candidate, share or price leaves the server. The script that websites load draws it here.`,
-			rule: "The ad is written as text, under the word “Sponsored”, and sets no cookie. It counts as served once it is on the page, and as seen once it was in view.",
+			what: `The article asks the server once and gets the ad that won, and nothing else: no other candidate, share or price leaves the server. The script that websites load draws it here. Press “Sponsored”: this website lets its readers ask why they see an ad, report it, or hide its sponsor.`,
+			rule: "The ad is written as text, under the word “Sponsored”, and sets no cookie. It counts as served once it is on the page, and as seen once it was in view. A report is one of four reasons and never typed words. A hidden sponsor is remembered by the reader’s browser alone, and here not even there.",
 			next: `After the last day, ${facts.sponsor} wants to know what they got.`,
 			deeper: {
-				says: "Every kind of ad, each drawn live on a light page and a dark one, and the places an ad can go.",
+				says: "Hide the sponsor, and the article asks again and gets the website’s own ad. An ad with another company’s code waits for the reader’s yes in the website’s own consent tool, which the server reads and never keeps. Every kind of ad is drawn live in the gallery, on a light page and a dark one.",
 				links: [
+					["docs/consent", "Consent"],
 					["playground/gallery", "Every kind of ad"],
 					["docs/privacy", "What is kept about readers"],
 				],

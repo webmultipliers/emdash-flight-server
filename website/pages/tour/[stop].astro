@@ -83,7 +83,7 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 			{
 				stop.key === "read" && (
 					<>
-						<iframe id="reader" title={stop.shows} sandbox="allow-same-origin allow-scripts" data-words={JSON.stringify(facts.words)} />
+						<iframe id="reader" title={stop.shows} sandbox="allow-same-origin allow-scripts" data-words={JSON.stringify(facts.words)} data-house={JSON.stringify(facts.house)} />
 						<p class="small">{stop.shows}, drawn by the script that websites load. It asks nobody for anything here.</p>
 						<noscript>
 							<p class="quoted">

@@ -8,6 +8,7 @@ import frame from "../src/flight/client/frame.js?raw";
 import places from "../src/flight/client/places.js?raw";
 import kinds from "../src/flight/client/kinds.js?raw";
 import script from "../src/flight/client/flight.js?raw";
+import why from "../src/flight/client/why.js?raw";
 import { type Ad, served } from "../src/flight/creative.ts";
 import { framed } from "../src/flight/html.ts";
 import { drawing, HTML, playable } from "./drawings.ts";
@@ -69,13 +70,17 @@ function pretend(inside: Window & typeof globalThis): void {
 	});
 	// A script put in the page as its own words runs at once, but never says that it loaded.
 	swap(inside.HTMLScriptElement, (element, address) => {
-		element.textContent = address.endsWith("/places.js") ? places : kinds;
+		element.textContent = address.endsWith("/places.js") ? places : address.endsWith("/why.js") ? why : kinds;
 		inside.setTimeout(() => element.dispatchEvent(new inside.Event("load")));
 	});
 	// What a reader closes stays closed until the tab is. Here that is until the page is made again.
 	const kept = new Map<string, string>();
 	const storage = { getItem: (name: string) => kept.get(name) ?? null, setItem: (name: string, value: string) => kept.set(name, value) };
 	Object.defineProperty(inside, "sessionStorage", { configurable: true, value: storage });
+	// The same holds for the sponsors a reader hides: nothing is kept in the browser of whoever looks at this.
+	const hid = new Map<string, string>();
+	const lasting = { getItem: (name: string) => hid.get(name) ?? null, setItem: (name: string, value: string) => hid.set(name, value), removeItem: (name: string) => hid.delete(name) };
+	Object.defineProperty(inside, "localStorage", { configurable: true, value: lasting });
 	swap(inside.HTMLIFrameElement, (element) => {
 		(element as HTMLIFrameElement).srcdoc = framed({ html: HTML, opens: 1 }, frame);
 	});
@@ -89,7 +94,13 @@ const LIST = `<ul class="articles">${["Rye, slowly", "What a crust is for", "Sal
 /** An ad as the server tells a website about it. */
 const told = (ad: Ad) => ({ format: ad.format, fields: served(ad, "", { day: new Date().toISOString().slice(0, 10), left: 86400 }) });
 
-export function website(frame: HTMLIFrameElement, place?: Place, spots = ["article"]): Website {
+/** A website whose readers can ask why they see an ad: the name the server gives the ad's sponsor, and what shows to a reader who hid them. */
+export interface Asking {
+	code: string;
+	instead: Words;
+}
+
+export function website(frame: HTMLIFrameElement, place?: Place, spots = ["article"], asking?: Asking): Website {
 	let ads: Record<string, { format: string; fields: object } | null> = {};
 	let shown = 0;
 	const page = frame.contentDocument as Document;
@@ -100,12 +111,21 @@ export function website(frame: HTMLIFrameElement, place?: Place, spots = ["artic
 	page.close();
 	const inside = frame.contentWindow as Window & typeof globalThis & { flight: { request(): void } };
 	const asked = (body: unknown): { id: string }[] => (JSON.parse(String(body)) as { placements: { id: string }[] }).placements;
+	/** The ad of a spot, as the server answers: with its sponsor's name where readers can hide one, and the house ad for a reader who did. */
+	const answer = (id: string, body: unknown) => {
+		if (!ads[id]) return {};
+		if (!asking) return { token: `made-up-${++shown}`, ...ads[id] };
+		const gone = ((JSON.parse(String(body)) as { hidden?: string[] }).hidden ?? []).includes(asking.code);
+		return gone
+			? { token: `made-up-${++shown}`, format: "text", fields: { ...asking.instead, url: "https://example.com/" }, sponsor: "house" }
+			: { token: `made-up-${++shown}`, ...ads[id], sponsor: asking.code };
+	};
 	inside.fetch = async (address, sent) =>
 		Response.json(
 			String(address).endsWith("/v1/answer")
 				? { ok: true, percents: [62, 27, 11], of: 1204 }
 				: String(address).endsWith("/v1/decide")
-					? { ok: true, again: 86400, placements: asked(sent?.body).map(({ id }) => (ads[id] ? { token: `made-up-${++shown}`, ...ads[id] } : {})) }
+					? { ok: true, again: 86400, placements: asked(sent?.body).map(({ id }) => answer(id, sent?.body)) }
 					: { ok: true },
 		);
 	pretend(inside);
@@ -113,6 +133,7 @@ export function website(frame: HTMLIFrameElement, place?: Place, spots = ["artic
 	page.addEventListener("click", (event) => event.preventDefault(), true);
 	const config = {
 		...{ server: "", site: "daily-loaf", label: "Sponsored", pages: [] },
+		...(asking && { why: SITE }),
 		placements: spots.map((id) => ({ id, selector: "", position: "", ...place, sizes: [], onlyBanners: false, height: 0 })),
 	};
 	const heading = page.querySelector("h1") as HTMLHeadingElement;

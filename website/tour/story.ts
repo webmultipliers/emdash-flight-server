@@ -234,6 +234,8 @@ export async function tell() {
 		...{ readers: sum("readers"), served: sum("served"), seen: sum("seen"), clicks: sum("clicks") },
 		got: `${((sum("served") / sum("readers")) * 100).toFixed(1)}%`,
 		words,
+		/** The website's own ad, which a reader gets who hid the sponsor. */
+		house: story.sponsors[story.sponsors.length - 1].ads[0].words,
 		/** How the server splits one request, for two readers of the week's fourth day. */
 		splits: (
 			[

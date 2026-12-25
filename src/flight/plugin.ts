@@ -21,6 +21,7 @@ import { clickDays, clicksSoFar } from "./clicks.ts";
 import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } from "./import.ts";
 import { connectionsOf, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "./connections.ts";
 import { adsOf, writeMore } from "./ads.ts";
+import { advertise, openPage, setSteps } from "./advertise.ts";
 import { audit } from "./audit.ts";
 import { type Ad, LIMITS } from "./creative.ts";
 import { followed, forgetLink } from "./follow.ts";
@@ -152,7 +153,13 @@ async function copied(db: D1Database, shelf: Shelf, id: number, actor: Actor, no
 }
 
 /** Do what was asked, and say where that leads. */
-async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, interaction: BlockInteraction, actor: Actor, now: number): Promise<Outcome> {
+async function act(
+	{ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings,
+	interaction: BlockInteraction,
+	actor: Actor,
+	now: number,
+	server: string,
+): Promise<Outcome> {
 	const page: Place = toPlace({ view: interaction.page?.split("/").filter(Boolean).at(-1) });
 	if (interaction.type === "page_load") return { place: page };
 	const { action_id: action } = interaction;
@@ -348,6 +355,8 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 		const known = which === "new" ? null : Number(which);
 		const values = table === "creatives" ? await sized(library, await coded(db, known, interaction.values, now)) : interaction.values;
 		const id = await save(db, table, known, values, actor, now, drawnAt(interaction.block_id));
+		// What the steps on the Overview asked for leads back to them.
+		if (which === "new" && about === "overview") return { place: { view: "overview" }, done: "Added. Here is the next step." };
 		return { place: { view: table, id }, done: which === "new" ? "Added." : "Saved." };
 	}
 
@@ -387,6 +396,21 @@ async function act({ FLIGHT_DB: db, DB: library, MEDIA: bucket }: Bindings, inte
 			const { again } = await bookTest(db, actor, now);
 			return { place: { view: "overview" }, done: again ? "Today’s test ad is already there, under Flights." : "The test ad is there until midnight." };
 		}
+		case "advertise": {
+			const { id, from } = value as { id: number; from?: unknown };
+			const { again } = await advertise(db, Number(id), server, actor, now);
+			return {
+				place: from === "overview" ? { view: "overview" } : { view: "placements", id: Number(id) },
+				done: again ? "It is there already." : "It shows from now on, wherever nobody bought the place.",
+			};
+		}
+		case "open-page":
+			await openPage(db, Number(value), actor, now);
+			return { place: { view: "overview" }, done: "Your page for sponsors is open. Its address is under step 3." };
+		case "steps-hide":
+		case "steps-show":
+			await setSteps(db, action === "steps-show");
+			return { place: { view: "overview" }, done: action === "steps-show" ? undefined : "Hidden. A button at the end of this screen brings them back." };
 		case "pick-use": {
 			const { id, seen } = value as { id: number; seen: string };
 			await approvePick(db, Number(id), String(seen), actor, now);
@@ -622,6 +646,10 @@ async function look(db: D1Database, all: Records, page: string | undefined, serv
 const currencyOf = async (db: D1Database, order: number): Promise<string> =>
 	(await db.prepare("SELECT currency FROM orders WHERE id = ?").bind(order).first<{ currency: string }>())?.currency ?? "";
 
+/** Whether "Advertise here" was pressed on a placement's own screen. */
+const isOnPlacement = ({ action_id: action, value }: { action_id: string; value?: unknown }): boolean =>
+	action === "advertise" && (value as { from?: unknown } | undefined)?.from === "placements";
+
 /** Where to stay when something couldn't be done: the form or the record it was about. */
 function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "form_submit") {
@@ -643,7 +671,8 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "take") return { view: "sponsors", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "talk") return { view: "creatives", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "change" || verb === "choose") return { view: "creatives", id: Number(on), given: typedIn(interaction.action_id, interaction.values) };
-		if (verb === "save") return toPlace({ view, id: id === "new" ? id : Number(id), given: typedBack(interaction.values) });
+		if (verb === "save")
+			return toPlace({ view, id: id === "new" ? id : Number(id), given: { ...typedBack(interaction.values), ...(on === "overview" && { back: on }) } });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
 		if (verb === "staff") return { view: "staff" };
@@ -663,7 +692,7 @@ function same(interaction: BlockInteraction): Place {
 	// A move that is refused leaves the calendar where it was.
 	if (interaction.type === "block_action" && interaction.action_id === "move")
 		return { ...toPlace({ view: "availability", given: (interaction.value as { given?: unknown }).given }), view: "availability" };
-	if (interaction.type === "block_action" && interaction.action_id === "pick-use")
+	if (interaction.type === "block_action" && (interaction.action_id === "pick-use" || isOnPlacement(interaction)))
 		return { view: "placements", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id === "change-use")
 		return { view: "creatives", id: Number((interaction.value as { id: number }).id) };
@@ -753,7 +782,13 @@ export function createPlugin() {
 					let key: string | undefined;
 					try {
 						await permit(db, person, interaction, now);
-						const outcome = await act(bindings, interaction, { name: ctx.user?.email ?? "unknown", via: "screen", sites }, now);
+						const outcome = await act(
+							bindings,
+							interaction,
+							{ name: ctx.user?.email ?? "unknown", via: "screen", sites },
+							now,
+							new URL(ctx.request.url).origin,
+						);
 						place = outcome.place;
 						key = outcome.key;
 						if (outcome.done) toast = { type: "success", message: outcome.done };
@@ -776,8 +811,8 @@ export function createPlugin() {
 						place = { view: place.view };
 						all = await read(place);
 					}
-					// Getting the first ad to show is an administrator's work.
-					if (person.job) all.has.served = 1;
+					// Getting the first ad to show, and the first one sold, is an administrator's work.
+					if (person.job) Object.assign(all.has, { served: 1, sold: 1 });
 					const { view, id } = place;
 					const one = (isTable(view) || view === "requests") && typeof id === "number" ? { view, id } : null;
 					const [changes, counted, pictures, ads] = await Promise.all([

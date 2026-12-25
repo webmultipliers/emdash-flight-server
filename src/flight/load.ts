@@ -557,7 +557,8 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 		db.prepare("SELECT key FROM watched WHERE key LIKE 'ad:%'"),
 		db.prepare(`SELECT (SELECT COALESCE(MAX(id), 0) FROM changes) AS version, EXISTS (SELECT 1 FROM sponsors WHERE ${having("sponsors")}) AS sponsors, EXISTS (SELECT 1 FROM creatives WHERE ${having("creatives")}) AS creatives,
 			(SELECT COUNT(*) FROM (SELECT 1 FROM orders WHERE ${having("orders")} LIMIT 2)) AS orders, EXISTS (SELECT 1 FROM flights WHERE ${having("flights")}) AS flights, EXISTS (SELECT 1 FROM sponsor_requests WHERE ${of("site_id")}) AS requests,
-			EXISTS (SELECT 1 FROM totals WHERE served > 0 AND ${of("site_id")}) AS served`),
+			EXISTS (SELECT 1 FROM totals WHERE served > 0 AND ${of("site_id")}) AS served,
+			EXISTS (SELECT 1 FROM sponsor_requests) OR EXISTS (SELECT 1 FROM orders WHERE kind <> 'house') AS sold, EXISTS (SELECT 1 FROM meta WHERE key = 'steps') AS hidden`),
 		...reads.map(([, statement]) => statement),
 	]);
 	keep(reads, seeds);
@@ -723,7 +724,7 @@ export async function loadOrders(db: D1Database, ids: number[]): Promise<Records
 		newsletters: newsletters.results as Newsletter[],
 		issues: issues.results as Issue[],
 		mentions: mentions.results as Mention[],
-		has: { sponsors: 0, creatives: 0, orders: 0, flights: 0, requests: 0, served: 0 },
+		has: { sponsors: 0, creatives: 0, orders: 0, flights: 0, requests: 0, served: 0, sold: 0, hidden: 0 },
 		version: 0,
 	};
 }

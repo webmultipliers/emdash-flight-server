@@ -69,7 +69,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		newsletters: newsletters.results as Newsletter[],
 		issues: issues.results as Issue[],
 		mentions: mentions.results as Mention[],
-		has: { sponsors: 0, creatives: 0, orders: 0, flights: 0, requests: 0, served: 0 },
+		has: { sponsors: 0, creatives: 0, orders: 0, flights: 0, requests: 0, served: 0, sold: 0, hidden: 0 },
 		version: 0,
 	};
 }

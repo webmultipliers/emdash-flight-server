@@ -182,6 +182,8 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["preview-off", () => sam.press("preview-off", theirs.creatives)],
 		["pick", () => sam.submit(`pick:${theirs.placements}`, { page: "https://secret.example/" })],
 		["pick-use", () => sam.press("pick-use", { id: theirs.placements, seen: "" })],
+		["advertise", () => sam.press("advertise", { id: theirs.placements, from: "placements" })],
+		...["open-page", "steps-hide", "steps-show"].map((verb): [string, () => Promise<Answer>] => [verb, () => sam.press(verb, theirs.sites)]),
 		["pick-drop", () => sam.press("pick-drop", theirs.placements)],
 		["move", () => sam.press("move", { id: theirs.flights, starts: day(2), ends: day(9), seen: 1e9, sure: true })],
 		["ads", () => sam.submit(`ads:flights:${theirs.flights}`, { add: String(creative) })],
@@ -291,16 +293,20 @@ test("each job does what it includes, and no more", async () => {
 	await job("read");
 	assert.doesNotMatch(JSON.stringify((await sam.visit("packages", pack)).blocks), /ads\.example\/proposal|Contoso/);
 	assert.match(JSON.stringify((await sam.visit("deals")).blocks), /Contoso/);
+	await save(db, "sites", site, { selling: true }, BY, REAL);
 	const before = await stored(db);
 	for (const view of VIEWS) {
 		const drawn = JSON.stringify((await sam.visit(view)).blocks);
 		assert.doesNotMatch(drawn, /"action_id":"(save|book|pause|archive|delete|answer|staff)/, view);
 	}
+	const inPlace = async () => JSON.stringify((await sam.visit("placements", placement)).blocks);
+	assert.doesNotMatch(await inPlace(), /"action_id":"advertise"/);
 	const screen = JSON.stringify((await sam.visit("orders", order)).blocks);
 	assert.match(screen, /"type":"fields".*"label":"Kind","value":"Paid"/);
 	assert.doesNotMatch(screen, /"type":"form"|Pause everywhere|ads\.example\/order/);
 	for (const attempt of [
 		() => sam.press("pause", order),
+		() => sam.press("advertise", { id: placement, from: "placements" }),
 		() => sam.submit(`propose:packages:${pack}`, offer),
 		() => sam.press("proposal-new", proposal),
 		() => sam.submit(`agree:orders:${order}`, parties),
@@ -313,6 +319,8 @@ test("each job does what it includes, and no more", async () => {
 	assert.equal(await stored(db), before);
 
 	await job("sell");
+	assert.match(await inPlace(), /"action_id":"advertise"/);
+	assert.match((await sam.press("advertise", { id: placement, from: "placements" })).toast?.message ?? "", /It shows from now on/);
 	const made = await sam.submit("save:sponsors:new", { name: "New one" });
 	assert.equal(made.toast?.message, "Added.");
 	assert.match(JSON.stringify(await sam.visit("sponsors")), /New one/, "what someone adds is theirs to see before it is used");

@@ -1,4 +1,4 @@
-/** The way from an empty server to a first ad that a reader has seen, for any website. */
+/** The way from an empty server to a first ad that a reader has seen, and on to a page that sells the next one, for any website. */
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
@@ -6,8 +6,12 @@ import type { Checked } from "../check.ts";
 import { parts } from "../pages.ts";
 import type { Place } from "../screens.ts";
 import type { Placement, Records } from "../store.ts";
-import { go, type Stood } from "./shared.ts";
+import { isOpen } from "../advertise.ts";
+import { packageProblems } from "../requests.ts";
+import { offerBlocks } from "./advertise.ts";
 import { implementation } from "./records.ts";
+import { sponsorAddress } from "./requests.ts";
+import { go, heading, type Stood } from "./shared.ts";
 
 /** What a site's pages asked for so far, and a page that was looked at. */
 export interface Guide {
@@ -66,13 +70,14 @@ export function guide(all: Records, stood: Stood[], server: string, seen: Guide,
 		return step("Start with the website that will show ads. It can be made with anything: all it needs is one script.", "Add a site", {
 			view: "sites",
 			id: "new",
+			given: { back: "overview" },
 		});
 	const its = all.placements.filter((one) => one.site_id === site.id);
 	if (its.length === 0)
 		return step(`Next, choose a place for ads on ${site.name}, such as a sidebar or the space under a headline.`, "Add a placement", {
 			view: "placements",
 			id: "new",
-			given: { site_id: String(site.id) },
+			given: { site_id: String(site.id), back: "overview" },
 		});
 
 	const booked = stood.filter((one) => its.some((placement) => placement.id === one.placement_id));
@@ -120,17 +125,100 @@ export function guide(all: Records, stood: Stood[], server: string, seen: Guide,
 	];
 }
 
-/** The first ad was served, by a real request, and nothing else has been booked yet. */
-export function arrived(all: Records): Block[] {
-	const site = all.sites.find((one) =>
+/** The site that shows ads already: the first one whose ad was served, or that the guide was about. */
+const working = (all: Records): Records["sites"][number] | undefined =>
+	all.sites.find((one) =>
 		all.placements.some((placement) => placement.site_id === one.id && all.flights.some((flight) => flight.placement_id === placement.id && flight.served > 0)),
-	);
-	if (!site || all.has.orders > 1) return [];
+	) ?? guided(all);
+
+/** Whether the steps to a first sale still matter: an ad was served, and nobody was booked or asked to be. */
+export const starting = (all: Records): boolean => !guiding(all) && !all.has.sold && Boolean(working(all)?.enabled);
+
+const link = (label: string, url: string): ActionElement => ({ type: "link", label, target: { kind: "external", url }, appearance: "secondary" });
+/** What nobody needs for a first sale, once at the end. */
+const LATER = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs";
+
+/** From the first ad that was served to a page where sponsors can buy one: a package, the page, and its link. */
+export function sell(all: Records, stood: Stood[], server: string, today: string): Block[] {
+	const site = working(all);
+	if (!site || !starting(all)) return [];
+	const its = all.placements.filter((one) => one.site_id === site.id && one.enabled);
+	const spot = its.find((one) => all.flights.some((flight) => flight.placement_id === one.id && flight.served > 0)) ?? its[0];
+	const packages = all.packages.filter((one) => one.site_id === site.id);
+	const ready = isOpen({ ...site, selling: true }, all, today);
+	const open = isOpen(site, all, today);
+	const wrong = packages.find((one) => !one.enabled || packageProblems(one, all.placements, all.newsletters, today).length > 0);
+	const address = sponsorAddress(site, server);
+	const title: Block[] =
+		packages.length === 0
+			? [
+					banner(
+						`Your ad is showing on ${site.domains.length === 1 ? site.domains[0] : site.name}`,
+						"A page asked for it, drew it and counted it. Everything works. Next comes a page where sponsors ask for one, in three steps.",
+					),
+				]
+			: [text(open ? `Sponsors can ask for an ad on ${site.name} now.` : `Next, get ${site.name} ready for its first sponsor.`)];
 	return [
-		banner(
-			`Your ad is showing on ${site.domains.length === 1 ? site.domains[0] : site.name}`,
-			"A page asked for it, drew it and counted it. Everything works. Next, add your first sponsor, or a package that sponsors can ask for.",
-		),
-		{ type: "actions", elements: [go("Add a sponsor", { view: "sponsors", id: "new" }, "primary"), go("Add a package", { view: "packages", id: "new" })] },
+		...title,
+		heading("1. Make a package"),
+		...(ready
+			? [text(`Done: ${packages.length === 1 ? `“${packages[0].name}” is ready to sell.` : "you have packages to sell."}`)]
+			: wrong
+				? [
+						text(
+							`Sponsors can’t buy “${wrong.name}” yet. ${wrong.enabled ? packageProblems(wrong, all.placements, all.newsletters, today).join(" ") : "It is off."}`,
+						),
+						{ type: "actions", elements: [go("Open the package", { view: "packages", id: wrong.id }, "primary")] } as Block,
+					]
+				: [
+						text(
+							"It says what a sponsor gets, for how many days and at what price. You choose the price. This server can suggest one later, after 30 days of visits.",
+						),
+						{
+							type: "actions",
+							elements: [
+								go("Make a package", { view: "packages", id: "new", given: { back: "overview", ...(spot && { placements: String(spot.id) }) } }, "primary"),
+							],
+						} as Block,
+					]),
+		heading("2. Open your page for sponsors"),
+		...(open
+			? [text("Done: it is open.")]
+			: [
+					text(
+						`Anyone can then see your packages, their prices and which days are free, on that page and in the media kit at ${server}/. Sponsors can send you requests. No ad of theirs shows until you say so.`,
+					),
+					...(ready
+						? [{ type: "actions", elements: [{ type: "button", action_id: "open-page", label: "Open the page", value: site.id, style: "primary" }] } as Block]
+						: [{ type: "context", text: "It opens once there is a package on it." } as Block]),
+				]),
+		heading("3. Share it"),
+		...(open
+			? [
+					text("Link to it from your website, or send it to someone who may want to sponsor you:"),
+					{ type: "code", language: "jsonc", code: address } as Block,
+					{ type: "actions", elements: [link("See it as a sponsor does", address), link("See the media kit", `${server}/?site=${site.key}`)] } as Block,
+					...(spot ? offerBlocks(spot, all, stood, server, today, "overview") : []),
+					{ type: "context", text: "You can sell now. These make it better, and none of them has to be done first:" } as Block,
+					{
+						type: "actions",
+						elements: [
+							go("Your logo and color", { view: "sites", id: site.id }),
+							go("Get paid with Stripe", { view: "connections" }),
+							link("Emails", `${LATER}/emails.md`),
+							link("Prices that change", `${LATER}/selling.md#prices-that-depend-on-the-days`),
+						],
+					} as Block,
+				]
+			: [{ type: "context", text: "Its address will be here to copy." } as Block]),
+		steps(false),
 	];
 }
+
+/** The way to hide the steps, or to have them back. */
+export const steps = (hidden: boolean): Block => ({
+	type: "actions",
+	elements: [
+		{ type: "button", action_id: hidden ? "steps-show" : "steps-hide", label: hidden ? "Show the first steps" : "Hide these steps", style: "secondary" },
+	],
+});

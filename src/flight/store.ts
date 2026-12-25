@@ -23,7 +23,7 @@ import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, write
 import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
 import { NEW_KEY, ready } from "./schema.ts";
-import { CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
+import { offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
@@ -499,7 +499,17 @@ export interface Records {
 	/** Emails to sponsors: the ones that need the operator first, then the latest. */
 	letters: Letter[];
 	/** What there is at all, wherever it is: how many orders, up to 2, and whether anything was served. */
-	has: { sponsors: number; creatives: number; orders: number; flights: number; requests: number; served: number };
+	has: {
+		sponsors: number;
+		creatives: number;
+		orders: number;
+		flights: number;
+		requests: number;
+		served: number;
+		/** Whether somebody was ever booked, or asked to be, and whether the steps to a first sale were hidden (screens/guide.ts). */
+		sold: number;
+		hidden: number;
+	};
 	/** The page of a list that was asked for. */
 	part?: Part;
 	/** The newest change's ID. It is different after every save. */
@@ -1988,7 +1998,7 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
 	else if (days.ends !== "" && daysOn(flight.weekdays, days.starts, days.ends) === 0) problems.push("None of its days is one of its weekdays.");
 	// One ad that can't show leaves its turns to the others. When none can, the flight doesn't run.
-	const each = (ads as Creative[]).map((one) => ({ id: one.id, problems: adProblems(one, placement) }));
+	const each = (ads as Creative[]).map((one) => ({ id: one.id, problems: [...adProblems(one, placement), ...offerProblems(one.url, flight.tier, site)] }));
 	const some = problems.length === 0 && each.some((one) => one.problems.length > 0) && each.some((one) => one.problems.length === 0);
 	problems.push(...each.flatMap((one) => (one.problems.length > 0 && each.length > 1 ? [`Ad #${one.id}: ${one.problems.join(" ")}`] : one.problems)));
 

@@ -10,6 +10,20 @@ A website can have a page where sponsors pick a package, write their ad and send
 
 There you can also choose a **Logo**, a **Color** for the buttons, and the terms a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
 
+The steps on the Overview do the same until something is sold, with one button that opens the page.
+
+## Advertise here
+
+A place nobody bought is seen by the readers most likely to buy it. Once the page is open and has a package, each placement's screen, under **Inventory**, **Placements**, has a button: **Show “Advertise here”**. It puts an ad there with your website's name, a line of words and a link to the page.
+
+- **It fills only what nobody bought.** It is a house ad, so every sponsor keeps the part they were sold. If you sold one sponsor 40% of the views and nobody has the rest, they had all of them until now. From then on they have their 40%, and this ad has the rest. **Test a request**, under **Delivery**, shows who gets what.
+- **The words are yours.** Press **Open it** and change them like any ad's. It promises no price, no number of readers and no free days, so nothing in it goes out of date.
+- **It is there once**, however often you press. It has no last day. To stop it, open its flight and turn it off.
+- **When you turn the page for sponsors off**, the ad stops by itself, and the Overview says why. It is back when the page is.
+- **It isn't sold space.** No report counts it as something you sold.
+
+A placement that takes only pictures needs a picture of your own that says so. Its screen has a button that starts one with the link filled in. The ad costs what any ad does on Cloudflare, in a place that would be empty without it: [what that adds up to](costs.md#what-uses-more).
+
 ## The media kit
 
 Turning the page on also opens a media kit at the server's own address. It has your packages and when they are free, what an ad needs, and an ad to try in place on a computer and a phone. What a sponsor writes there goes along to the form. It says what your placements did lately only for packages where you turned that on.

@@ -57,17 +57,29 @@ Leave WPCode on: without it the script is gone. To sell ads by category, or to p
 
 When the Overview says "Your ad is showing on" your website, everything works. If you don't see the ad yourself, turn off your ad blocker for your website and reload the page.
 
+You can press **Hide these steps** at any point. **Show the first steps**, at the end of the Overview, brings them back.
+
 ## 5. Sell a first package
 
-1. Open **Sales**, **Packages** and add one: what sponsors get, for how many days, and its price. Sponsors can send a picture with their ad, unless you turn off **Let sponsors send a picture**.
-2. Open **Inventory**, **Sites**, then your website. Turn on **Page for sponsors** and save. The page's address is on the same screen. Link to it from your website. The server's own address is now a media kit, where sponsors can try an ad first. To make it look like yours, choose a **Logo** there and a **Color** for the buttons.
-3. A sponsor picks a package, writes the ad and sends it. They need no account.
+The Overview goes on with three more steps, until something is sold.
+
+1. Press **Make a package**. Say what sponsors get, for how many days, and its price. The price is yours to choose: the server can suggest one only after 30 days of visits. Sponsors can send a picture with their ad, unless you turn off **Let sponsors send a picture**.
+2. Press **Open the page**. From then on anyone can see your packages, their prices and which days are free. The server's own address becomes a media kit, where sponsors can try an ad first.
+3. Copy the page's address and link to it from your website. **See it as a sponsor does** opens it. If you like, press **Show “Advertise here”**: an ad that leads readers to the page, [wherever nobody bought the place](selling.md#advertise-here).
+
+![The Overview with a package, an open page for sponsors, its address to copy and a button that shows an ad saying "Advertise here"](start/first-sale.png)
+
+To make the page look like yours, press **Your logo and color**, then choose a **Logo** and a **Color** for the buttons.
+
+## 6. Take the first request
+
+1. A sponsor picks a package, writes the ad and sends it. They need no account.
 
 ![The page for sponsors, with a package, its price and the form](start/sponsor-page.png)
 
-4. It waits under **Sales**, **Requests**. Read it, then press **Make it a draft booking**.
-5. To be paid, [connect your Stripe account](payments.md): the sponsor finds a **Pay** button on their private page, and the order says by itself that it is paid. If you use another service, such as PayPal, paste its link into the order's **Payment link** instead. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page. For a sponsor you book by hand, copy the **Results link** from the order's screen and send it to them.
-6. To have sponsors emailed about all this, [set up emails](emails.md), then choose **Emails to sponsors** on your website's screen under **Sites**. You can read each one before it goes.
+2. It waits under **Sales**, **Requests**. Read it, then press **Make it a draft booking**.
+3. To be paid, [connect your Stripe account](payments.md): the sponsor finds a **Pay** button on their private page, and the order says by itself that it is paid. If you use another service, such as PayPal, paste its link into the order's **Payment link** instead. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page. For a sponsor you book by hand, copy the **Results link** from the order's screen and send it to them.
+4. To have sponsors emailed about all this, [set up emails](emails.md), then choose **Emails to sponsors** on your website's screen under **Sites**. You can read each one before it goes.
 
 ## What next
 

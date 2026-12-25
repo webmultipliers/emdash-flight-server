@@ -66,6 +66,7 @@ const TAKES: Record<string, Job> = {
 	},
 	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell", move: "sell" },
 	...{ plan: "manage", pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
+	advertise: "sell",
 };
 /** The least that a change to each kind of record takes. A site is an administrator's. */
 const CHANGES: Partial<Record<Listed, Job>> = {
@@ -166,6 +167,9 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "creatives", id: id(value) };
 		case "pick-use":
 			return { verb, table: "placements", id: id(about.id) };
+		// It books an ad in the placement, and changes nothing about it.
+		case "advertise":
+			return { verb, table: "placements", id: id(about.id), uses: true };
 		case "move":
 			return { verb, table: "flights", id: id(about.id) };
 		case "pick-drop":

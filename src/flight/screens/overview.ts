@@ -11,7 +11,7 @@ import { isNewer, marked, MODE, type Mode, type Notes, type Ran, UPSTREAM, VERSI
 import { isDue } from "../deals.ts";
 import { toOffer } from "../waiting.ts";
 import { booking } from "./forms.ts";
-import { arrived, type Guide, guide, guiding } from "./guide.ts";
+import { type Guide, guide, guiding, sell, starting, steps } from "./guide.ts";
 import { unread } from "./letters.ts";
 import { chart, clash, counts, EMAILS, go, heading, named, NUMBERS, open, opens, stats, type Stood, table, timing } from "./shared.ts";
 import { flightTable } from "./tables.ts";
@@ -75,9 +75,11 @@ export function overview(
 	reported: Reported[] = [],
 ): Block[] {
 	const title: Block = { type: "header", text: "Overview" };
-	const first = guiding(all) ? guide(all, stood, server, seen, given) : arrived(all);
+	const first = all.has.hidden ? [] : guiding(all) ? [...guide(all, stood, server, seen, given), steps(false)] : sell(all, stood, server, today);
+	// Hidden steps can be found again for as long as they matter.
+	const again = all.has.hidden && (guiding(all) || starting(all)) ? [steps(true)] : [];
 	// Until something is booked, the rest would only be empty lists.
-	if (all.has.flights === 0 && all.has.requests === 0) return [title, ...first, ...(all.placements.length > 0 ? [booking(all, today)] : [])];
+	if (all.has.flights === 0 && all.has.requests === 0) return [title, ...first, ...(all.placements.length > 0 ? [booking(all, today)] : []), ...again];
 	const soon = new Date(Date.parse(`${today}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
 	const live = stood.filter((one) => RUNNING.includes(one.state));
 	const attention = stood.filter(needsAttention);
@@ -245,6 +247,7 @@ export function overview(
 		booking(all, today),
 		...lists,
 		{ type: "actions", elements: [link("How this server works", `${server}/`)] },
+		...again,
 		...(all.refused.length > 0 ? [{ type: "context", text: leftOut(all.refused) } as Block] : []),
 	];
 }

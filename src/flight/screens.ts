@@ -195,13 +195,19 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 	if (id === "new") {
 		return [
 			{ type: "header", text: `New ${ONE[view]}` },
-			{ type: "actions", elements: [go(`All ${view}`, { view }), ...(view === "creatives" || view === "sites" ? [library(server)] : [])] },
+			{
+				type: "actions",
+				elements: [
+					given.back === "overview" ? go("Back to the steps", { view: "overview" }) : go(`All ${view}`, { view }),
+					...(view === "creatives" || view === "sites" ? [library(server)] : []),
+				],
+			},
 			...(view === "packages" ? history(all, details.lately) : []),
 			{
 				type: "form",
 				block_id: `${view}-new-${all.version}`,
 				fields: fields(view, all, id, given, today, details.images),
-				submit: { label: `Add ${ONE[view]}`, action_id: `save:${view}:new` },
+				submit: { label: `Add ${ONE[view]}`, action_id: `save:${view}:new${given.back === "overview" ? ":overview" : ""}` },
 			},
 		];
 	}

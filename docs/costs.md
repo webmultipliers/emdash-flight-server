@@ -24,6 +24,7 @@ On the $5 plan, set one, because anyone can send requests to a public address. I
 ## What uses more
 
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
+- **An ad that says “Advertise here”** costs what any ad does: 3 requests and 4 rows written each time it is shown and seen. A slot nobody bought is closed without it and writes less, so on a website with few sponsors this ad is most of what the server uses.
 - A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
 - Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
 - With Stripe connected, the server asks it for news once an hour, and every ten minutes while a sponsor is paying. That is a few requests and database rows each time.

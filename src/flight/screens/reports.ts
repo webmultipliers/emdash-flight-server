@@ -2,6 +2,7 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
+import { SHORT } from "../channels.ts";
 import { CLICKS_NOTE } from "../clicks.ts";
 import { inView, fromHosts, leftOut, money as worth, NOTE, type Path, percent, RAN, type Report, type Row, splitOf, sum, trades } from "../report.ts";
 import { type Earned, MONTHS } from "../earned.ts";
@@ -306,7 +307,7 @@ export function reports(
 				...(shown.links.length > 0
 					? [
 							{
-								label: "Posts and episodes",
+								label: "Posts and other dates",
 								blocks: [
 									{ type: "context", text: "They are counted their own way, so they aren’t in the numbers above." } as Block,
 									table(
@@ -320,7 +321,7 @@ export function reports(
 										],
 										shown.links.map((one) => ({
 											...one,
-											where: `${{ post: "Post: ", episode: "Episode: " }[one.kind] ?? ""}${one.name}`,
+											where: `${SHORT[one.kind]}: ${one.name}`,
 											people: one.reach,
 										})),
 										"",

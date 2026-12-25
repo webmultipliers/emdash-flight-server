@@ -343,7 +343,7 @@ async function report(
 		t`How your ad did on ${site.name}, ${span(days.starts, days.ends)}:`,
 		placed ? `${links.length > 0 ? t`On the website\n` : ""}${say(some.results[0])}` : "",
 		first || !placed ? "" : t`Since it started on ${written(order.starts)}:\n${say(whole.results[0])}`,
-		links.length > 0 ? t`In posts and episodes, so far\n${links.map(link).join("\n")}` : "",
+		links.length > 0 ? t`Posts, episodes and other dates, so far\n${links.map(link).join("\n")}` : "",
 		results ? t`Day by day. You can pass this link on:\n${results}` : "",
 		placed ? [told(NOTE), leftOut(left.results as Report["refused"]), fromHosts(ran.hosted, ran.served)].filter(Boolean).join(" ") : "",
 		links.length > 0 ? told(CLICKS_NOTE) : "",

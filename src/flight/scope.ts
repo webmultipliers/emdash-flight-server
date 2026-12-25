@@ -30,6 +30,7 @@ export function within(table: Listed, sites: number[]): string {
 		case "sites":
 			return `SELECT id FROM sites WHERE id IN ${list}`;
 		case "placements":
+		case "channels":
 		case "packages":
 		case "codes":
 		case "prospects":

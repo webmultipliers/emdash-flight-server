@@ -167,8 +167,8 @@ test("a sponsor sees the website and a post on one page, never added together", 
 
 	const shown = await report(db, { sponsor, from: "2027-01-01", to: "2027-01-31" });
 	assert.equal(shown.links.length, 1);
-	assert.match(csv("Northwind", shown), /Total,,,,100,50,50%,7,7%\r\n\r\nPosts and episodes,/);
-	assert.match(csv("Northwind", shown), /2027-01-10,A sponsored post,Ten tools,,12000,1,1/);
+	assert.match(csv("Northwind", shown), /Total,,,,100,50,50%,7,7%\r\n\r\nPosts and other dates,/);
+	assert.match(csv("Northwind", shown), /2027-01-10,Sponsored post,Ten tools,,12000,1,1/);
 	assert.deepEqual(await tracked(db, { sponsor: 99 }, "", "2027-12-31"), []);
 	const drawn = JSON.stringify(screen({ view: "reports" }, await everything(db), { changes: [], days: [], images: [], report: shown }, SERVER, NOW));
 	assert.ok(drawn.includes("counted their own way"));

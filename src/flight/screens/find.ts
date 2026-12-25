@@ -45,13 +45,14 @@ export function finding(all: Records, ids: Record<Finds, number[]>): Found[] {
 		...its("prospects", all.prospects, (one) => [one.name, "Prospect"]),
 		...its("packages", all.packages, (one) => [one.name, facts("Package", site(one.site_id))]),
 		...its("placements", all.placements, (one) => [one.name, facts("Placement", site(one.site_id))]),
+		...its("channels", all.channels, (one) => [one.name, facts("Channel", site(one.site_id))]),
 		...its("sites", all.sites, (one) => [one.name, "Site"]),
 		...its("codes", all.codes, (one) => [one.code, facts("Discount code", site(one.site_id))]),
 	];
 }
 
 /** What can be added from anywhere, the most common first. */
-const ADDS: Table[] = ["orders", "sponsors", "creatives", "flights", "prospects", "packages", "placements", "codes", "sites"];
+const ADDS: Table[] = ["orders", "sponsors", "creatives", "flights", "prospects", "packages", "placements", "channels", "codes", "sites"];
 
 /** What there is to do and to open. Who asks gets only what their job includes. */
 export const commands = (): Found[] => [

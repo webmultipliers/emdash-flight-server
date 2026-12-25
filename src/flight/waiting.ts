@@ -6,6 +6,7 @@
 
 import { alerting } from "./alerts.ts";
 import type { Span } from "./availability.ts";
+import { readCounts } from "./channels.ts";
 import { parts } from "./pages.ts";
 import { AHEAD, clean, DAILY, FORGET, isEmail, LONGEST, pagesOf } from "./requests.ts";
 import { ready } from "./schema.ts";
@@ -25,8 +26,8 @@ export type Wish = Record<"wanted" | "from" | "address", string>;
 
 const day = (time: number): string => new Date(time * 1000).toISOString().slice(0, 10);
 
-/** A package for a post or an episode alone has one day, and nothing that can be taken. */
-const postOnly = (one: Package): boolean => one.placements === "";
+/** A post or an episode alone, without a channel, has one day, and nothing that can be taken. */
+const postOnly = (one: Package): boolean => one.placements === "" && one.channels === "";
 
 /** The first day it could still start, or null when that is over. */
 function startOf(one: Waiting, today: string): string | null {
@@ -45,8 +46,10 @@ function compete(a: Waiting, b: Waiting, sold: Map<number, Package>): boolean {
 	if (!one || !other) return false;
 	const pages = [pagesOf(one, a.page), pagesOf(other, b.page)];
 	const apart = pages.every((some) => some.length > 0) && !pages[0].some((page) => pages[1].includes(page));
-	const beside = !apart && parts(one.placements).some((id) => parts(other.placements).includes(id)) && a.starts <= b.ends && b.starts <= a.ends;
-	return beside;
+	const meet = a.starts <= b.ends && b.starts <= a.ends;
+	const beside = !apart && parts(one.placements).some((id) => parts(other.placements).includes(id));
+	const channel = readCounts(one.channels).some((each) => readCounts(other.channels).some((its) => its.channel === each.channel));
+	return meet && (beside || channel);
 }
 
 /** Whose turn it is: the ones whose days are free now, the first who asked before anyone else who wants the same. Who has a turn keeps it. */

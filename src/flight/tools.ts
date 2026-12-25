@@ -15,7 +15,8 @@ import { compared, period } from "./past.ts";
 import { clashes, rivals, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { MOST_TURNS } from "./ads.ts";
 import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, VERDICTS } from "./audit.ts";
-import { clickDays, CLICKS_NOTE, goAddress, PLACES } from "./clicks.ts";
+import { CHANNEL_KINDS } from "./channels.ts";
+import { clickDays, CLICKS_NOTE, goAddress } from "./clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { megabytes } from "./film.ts";
 import { ANSWERS, MOST_CAPTIONS, MOST_COUPON, MOST_FILM, MOST_SPOKEN } from "./limits.ts";
@@ -188,10 +189,23 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		rises: `what it costs more on days with little still free, such as last 50% +10%, last 25% +20%; a day counts for the smallest part it fits in, up to ${MOST_MORE}% more. It needs no share of its own: how much is free comes from the bookings`,
 		early_percent: `the percent off for asking early_days ahead or more, 0 to ${MOST_LESS}; 0 is none`,
 		early_days: `0 to ${MOST_EARLY}`,
-		bundle: `the percent off for taking all of it together, 0 to ${MOST_LESS}; it counts when there is more than one placement, or a post too`,
+		bundle: `the percent off for taking all of it together, 0 to ${MOST_LESS}; it counts when there is more than one placement, or a post or dates in channels too`,
+		post: `one thing that is made with the sponsor for its first day, without a channel: ${Object.keys(CHANNEL_KINDS).join(", ")}, or empty`,
+		channels:
+			"which channels of its site are in it, and how many dates of each, such as 3:4,5:1 for four dates of channel 3 and one of channel 5; the sponsor gets the next free dates from the first day on",
+		post_price: "what the post and the dates cost of the amount, where a package says what each part costs, or empty",
 		enabled: "true or false",
 		pictures: "true or false: whether sponsors can send a picture, for an image ad or a banner",
 		history: "true or false: whether sponsors see what its placements did in the last 30 days",
+	},
+	channels: {
+		site_id: "only for a new one",
+		kind: `only for a new one, what each date of it is; ${Object.keys(CHANNEL_KINDS).join(", ")}`,
+		name: "sponsors see it",
+		weekdays: `the days it is out on, a list of ${Object.keys(WEEKDAYS).join(", ")}, or empty where only its dates say`,
+		dates: "dates of its own, one on a line, YYYY-MM-DD, with how many sponsors behind it where that isn't the usual number; 0 skips that date",
+		spots: "how many sponsors one date has room for",
+		enabled: "true or false; off takes its packages off the page for sponsors",
 	},
 	codes: {
 		site_id: "only for a new one",
@@ -327,8 +341,10 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		clock: "reader when its weekdays and hours are in the reader's own time zone, or empty for its site's",
 	},
 	mentions: {
-		order_id: "only when it is made; a mention is that order's sponsored post or its podcast episode",
-		kind: `only when it is made; ${Object.keys(PLACES).join(", ")}`,
+		order_id: "only when it is made; a mention is that order's sponsored post, its podcast episode or another thing on a date",
+		channel_id:
+			"the channel it is on, which says its site and what it is; 0 is none. Booking a date that is full or that the channel isn't out on is allowed, and said",
+		kind: `only when it is made, and only without a channel; ${Object.keys(CHANNEL_KINDS).join(", ")}`,
 		creative_id: "what it says, of the order's own sponsor; 0 is none yet",
 		site_id: "its site, with the name, day, url, link and reach",
 		name: "its title or number, which the sponsor sees",

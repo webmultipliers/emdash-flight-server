@@ -403,6 +403,9 @@
 		picker.src = config.server + "/v1/pick.js";
 		document.head.append(picker);
 	}
+	/** Which of the website's own ads opened this page, as its link says, and what was reached here so far. It is the same for every reader. */
+	const from = new URLSearchParams(window.location.search).get("flight-from");
+	const reached = new Set();
 	let previewed;
 	/** What a sponsor is still typing, by placement (client/draft.js). */
 	let drafted;
@@ -1375,6 +1378,24 @@
 				waiting.add(element);
 			}
 			work();
+		},
+		/**
+		 * Say that this website's own ad led to one of the results on the site's list, such as a sign-up. It counts once,
+		 * on the page the ad's link opened. Returns whether this is that page. Nothing about the reader is sent or kept.
+		 */
+		reached(goal) {
+			if (!from || !may() || reached.has(goal)) {
+				return Boolean(from);
+			}
+			reached.add(goal);
+			fetch(config.server + "/v1/reached", {
+				method: "POST",
+				keepalive: true,
+				credentials: "omit",
+				referrerPolicy: "no-referrer",
+				body: JSON.stringify({ v: 1, site: config.site, from, goal }),
+			}).catch(() => {});
+			return true;
 		},
 		/** The sponsors this reader asked not to see here, as the reader saw their names. */
 		hidden: () => unwanted.map((one) => one.name),

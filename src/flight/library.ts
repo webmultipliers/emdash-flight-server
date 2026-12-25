@@ -34,15 +34,15 @@ export async function usedBy(db: D1Database, key: string): Promise<string[]> {
 	return results.map(({ id, name, sponsor }) => `#${id} ${name || "without a name"} (${sponsor})`);
 }
 
-/** What the media library is told when a picture can't go, or null when nothing uses it. */
-export async function keeps(db: D1Database, key: string): Promise<string | null> {
+/** What the media library is told when a picture can't be deleted or replaced, or null when nothing uses it. */
+export async function keeps(db: D1Database, key: string, done: "deleted" | "replaced" = "deleted"): Promise<string | null> {
 	await ready(db);
 	const site = await db.prepare("SELECT name FROM sites WHERE logo = ?").bind(key).first<{ name: string }>();
-	if (site) return `This picture can’t be deleted, because it is the logo on ${site.name}’s pages for sponsors. Under Sites, choose another one there first.`;
+	if (site) return `This picture can’t be ${done}, because it is the logo on ${site.name}’s pages for sponsors. Under Sites, choose another one there first.`;
 	const ads = await usedBy(db, key);
 	if (ads.length === 0) return null;
 	const more = ads.length > MOST_NAMED ? `, and ${ads.length - MOST_NAMED} more` : "";
-	return `This picture can’t be deleted, because ${ads.length === 1 ? "an ad uses" : "ads use"} it: ${ads.slice(0, MOST_NAMED).join(", ")}${more}. Under Creatives, choose another picture there first.`;
+	return `This picture can’t be ${done}, because ${ads.length === 1 ? "an ad uses" : "ads use"} it: ${ads.slice(0, MOST_NAMED).join(", ")}${more}. Under Creatives, choose another picture there first.`;
 }
 
 /** A creative's fields, with its image's size. */

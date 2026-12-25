@@ -27,6 +27,7 @@ const setup = (await import("emdash/internal/middleware/setup")) as unknown as {
 const EMDASH = "../node_modules/emdash/dist/astro/routes/api/";
 type Route = (context: object) => Promise<Response>;
 const { DELETE: deleteMedia } = (await import(`${EMDASH}media/_id_.mjs`)) as { DELETE: Route };
+const { PUT: replaceMedia } = (await import(`${EMDASH}media/_id_/replace.mjs`)) as { PUT: Route };
 const { POST: mcp } = (await import(`${EMDASH}mcp.mjs`)) as { POST: Route };
 
 const folder = mkdtempSync(join(tmpdir(), "flight-emdash-"));
@@ -195,5 +196,40 @@ test("no picture is deleted where EmDash no longer has the function Flight looks
 	] as const) {
 		const url = new URL(`https://ads.example/_emdash/api/${path}`);
 		assert.equal((await onRequest({ url, request: new Request(url, init), locals: { emdash: {} } }, async () => new Response())).status, 200, path);
+	}
+});
+
+test("the file of a picture an ad uses can't be replaced under it, and another's can", async () => {
+	const { db, creative } = await setUp();
+	Object.assign(env, { FLIGHT_DB: db });
+	const [used, free] = [`${"A".repeat(26)}.png`, `${"B".repeat(26)}.png`];
+	await add(db, "creatives", { format: "image", title: "Stays up", img: used }, creative);
+	for (const [key, status] of [
+		[used, 409],
+		[free, 200],
+	] as const) {
+		const uploaded: string[] = [];
+		const body = new FormData();
+		for (const [name, value] of Object.entries({ width: "10", height: "10" })) body.set(name, value);
+		body.set("file", new File([new Uint8Array([1])], "new.png", { type: "image/png" }));
+		const url = new URL("https://ads.example/_emdash/api/media/one/replace");
+		const found = { id: "one", storageKey: key, mimeType: "image/png", authorId: "one", status: "ready" };
+		const context = {
+			...{ url, params: { id: "one" }, request: new Request(url, { method: "PUT", body }), cache: { enabled: false } },
+			locals: {
+				user: { id: "one", role: ADMINISTRATOR },
+				emdash: {
+					...{ db: {}, config: {} },
+					storage: { upload: async (file: { key: string }) => void uploaded.push(file.key) },
+					handleMediaGet: async () => ({ success: true, data: { item: found } }),
+					handleMediaDelete: deleting([]),
+					handleMediaReplaceMetadata: async () => ({ success: true, data: { item: found } }),
+				},
+			},
+		};
+		const answer = await onRequest(context, () => replaceMedia(context));
+		const text = await answer.text();
+		assert.deepEqual([answer.status, uploaded], [status, status === 200 ? [key] : []], text);
+		if (status === 409) assert.match(text, /can’t be replaced, because an ad uses it: #1 Stays up/);
 	}
 });

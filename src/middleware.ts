@@ -302,6 +302,9 @@ async function restoring(request: Request, url: URL): Promise<Response> {
 	}
 }
 
+/** Where EmDash's admin sends the file that takes a picture's place. */
+const REPLACE = /^\/_emdash\/api\/media\/[^/]+\/replace$/;
+
 /**
  * EmDash has no hook before a picture is deleted, so its own function for it is
  * wrapped: the admin and the MCP tool both go through it. When Flight's records
@@ -319,6 +322,22 @@ function keepPictures(emdash: NonNullable<App.Locals["emdash"]>): boolean {
 	return true;
 }
 
+/**
+ * EmDash can put another file in a picture's place, under the same key. An ad
+ * that uses it would change with no word in its changes and without its
+ * sponsor's yes, and browsers would keep the old one for a year. EmDash looks
+ * the picture up before it does so, and is told no there.
+ */
+function keepFile(emdash: NonNullable<App.Locals["emdash"]>): void {
+	const { handleMediaGet } = emdash;
+	if (!handleMediaGet) return;
+	emdash.handleMediaGet = async (id) => {
+		const found = await handleMediaGet(id);
+		const kept = found.success ? await keeps((env as unknown as FlightEnv).FLIGHT_DB, found.data.item.storageKey, "replaced") : null;
+		return kept ? { success: false, error: { code: "CONFLICT", message: kept } } : found;
+	};
+}
+
 /** Whether a request deletes a picture, in the admin or as a tool. Only asked when it can't be seen from EmDash's function. */
 const deletesPicture = async (request: Request, path: string): Promise<boolean> =>
 	request.method === "DELETE"
@@ -332,6 +351,7 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 		const message = "Pictures can’t be deleted in this version, because Flight can’t see whether an ad uses one. A newer version may put this right.";
 		return Response.json({ success: false, error: { code: "NOT_CONFIGURED", message } }, { status: 503 });
 	}
+	if (locals.emdash && request.method === "PUT" && REPLACE.test(path)) keepFile(locals.emdash);
 	if (request.method === "GET" && OFFERS.includes(path)) {
 		const offer = await next();
 		return offer.ok ? new Response(JSON.stringify({ ...(await offer.json<object>()), scopes_supported: SCOPES }), offer) : offer;

@@ -87,7 +87,7 @@ test("a translation has the same blanks and tags, and nothing that would break t
 			for (const each of typeof said === "string" ? [said] : Object.values(said)) {
 				assert.notEqual(each.trim(), "", where);
 				assert.deepEqual(tags(each), tags(english), where);
-				assert.doesNotMatch(each.replace(/<[^>]+>/g, ""), /["<>]/, `${where}: use “ and ”, because it can be in an attribute`);
+				assert.doesNotMatch(each.split(/<[^>]+>/).join(" "), /["<>]/, `${where}: use “ and ”, because it can be in an attribute`);
 				assert.equal(/^\s/.test(each), /^\s/.test(english), `${where}: the space before it`);
 			}
 		}

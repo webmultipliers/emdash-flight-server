@@ -36,6 +36,7 @@ import { overOn, versionOn } from "./days.ts";
 import { addDays, dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, linked } from "./utm.ts";
+import { HOUSE_ONLY, takesHouseOnly } from "./positions.ts";
 
 export const MOST_PLACEMENTS = 20;
 const MOST_SHOWN = 60;
@@ -116,6 +117,7 @@ interface FlightRow extends Ad, Delivery {
 	/** Its other ads, as JSON, when it has some. */
 	others: string | null;
 	formats: string;
+	position: string;
 	sizes: string;
 	tier: string;
 	kind: string;
@@ -150,7 +152,7 @@ const asJson = (table: string, ...parts: string[][]): string =>
  * looked for where a flight has none.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, c.needs, p.id AS placement, p.consent, (SELECT holds FROM sites WHERE id = p.site_id) AS holds, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours, f.goal,
+	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, c.needs, p.id AS placement, p.consent, (SELECT holds FROM sites WHERE id = p.site_id) AS holds, p.key AS placement_key, p.position, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours, f.goal,
 		CASE WHEN f.goal > 0 THEN ${TOTAL("served", "= f.id")} ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
@@ -219,7 +221,10 @@ function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site, 
 				times: flight,
 			},
 			spent: spentBy(flight, flight.ends, today, flight.weekdays),
-			problems: kindFits(flight.tier, flight.kind) ? [] : ["Its order is the wrong kind for its tier."],
+			problems: [
+				...(kindFits(flight.tier, flight.kind) ? [] : ["Its order is the wrong kind for its tier."]),
+				...(takesHouseOnly(flight.position) && flight.tier !== "house" ? [HOUSE_ONLY] : []),
+			],
 		};
 	});
 }

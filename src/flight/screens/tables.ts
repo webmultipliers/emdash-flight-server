@@ -33,6 +33,7 @@ import {
 	total,
 	where,
 } from "./shared.ts";
+import { placeOf } from "../positions.ts";
 
 /** One fact in a column, six of them at first, and the others for who chooses them. */
 export function flightTable(flights: Stood[], all: Records, empty: string, day: string, placed = true, list?: Listing): Block {
@@ -202,12 +203,7 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 				open: open("placements", one.id, one.name),
 				site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
 				key: one.key,
-				how:
-					one.selector === ""
-						? "Marked by hand"
-						: one.position.startsWith("paragraph:")
-							? `After paragraph ${one.position.split(":")[1]} of ${one.selector}`
-							: `Next to ${one.selector}`,
+				how: placeOf(one),
 				takes: parts(one.formats)
 					.map((format) => (formatOf(format).sized ? `${FORMATS[format]} ${parts(one.sizes).join(", ")}`.trim() : FORMATS[format]))
 					.join(", "),

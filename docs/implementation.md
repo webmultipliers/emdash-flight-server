@@ -30,6 +30,26 @@ A placement that names an element in the admin (a CSS selector) needs no slot: t
 
 A placement can also go **after a paragraph** of the element, for ads inside articles. Name the part that holds the article's text, such as `.entry-content`. Only its own paragraphs with words count, not those in a list, table, quote, form, figure or aside. When the text goes on into a list or a picture there, or ends with a colon, the ad moves on to the next paragraph where it fits. It needs a paragraph below it, so a short article gets none. Text laid out in several columns gets none either: mark the spot by hand there. A theme that lays its text out on a grid only to let pictures be wider, as Ghost's own does, isn't that: the ad goes in the same column as the paragraph above it.
 
+### Between items, at the edge of the window, and as a reader leaves
+
+Three more places need no slot either. Choose them under **Where it goes** in a placement's settings.
+
+**Between the items of a list**, after every 3, 4 or more of them. Name the list itself, such as `.articles`, or click one of its items on the page. As the list grows, more ads come, up to five in one list. None comes after the last item. In a `ul` or an `ol` the slot is an `li`. Each is an ad of its own, and is counted and [costs](costs.md) as one.
+
+**At the edge of the window**: along the bottom, or in the corner. It needs no element. One such ad shows on a page.
+
+- It has a button that closes it, and Escape closes it too while the keyboard is in it. It then stays closed until the reader closes the tab, also on your other pages, and no question is sent for it.
+- It never covers what your page keeps on the screen itself. It goes above a bar or a chat button, and away while a dialog is open, or while someone types on a phone. It leaves room below the page, so your last lines aren't under it.
+- It takes three tenths of the window's height at most. A banner that is taller isn't asked for, and anything else scrolls in that room. Text ads, native ads and banners of 320 by 50 or 728 by 90 fit best.
+
+**As a reader leaves**: over the page, once, when the pointer leaves the window at the top after five seconds or more. It is for house ads only, such as your newsletter, and a flight of a sponsor doesn't run there. A phone has no such moment, so nothing shows on one. It doesn't show while someone types either.
+
+**Think twice before you cover a page.** Google can rank a page lower when something hides its text. Chrome can block every ad on a website that keeps breaking the [Better Ads Standards](https://www.betterads.org/standards/), which name large sticky ads and pop-ups. That is why an ad at the edge stays small. One over the page is a pop-up, and may count as one there even as a reader leaves, so use it rarely, for something of your own.
+
+Their looks: `--flight-edge-layer` is the `z-index` of the one at the edge, 90 without it, and `flight-edge::part(close)` and `flight-leaving::part(close)` are the buttons. The colors and the font are your page's own.
+
+What draws these places is loaded only on websites that use one: about 3 KB, once.
+
 | Attribute | What it does |
 | --- | --- |
 | `data-flight` | The placement's key |

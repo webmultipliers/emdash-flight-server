@@ -36,6 +36,7 @@ import { overOn } from "./days.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
+import { HOUSE_ONLY, isAlone, isBeside, takesHouseOnly } from "./positions.ts";
 
 /** Something the operator has to put right before it can be saved. */
 export class Problem extends Error {}
@@ -689,11 +690,6 @@ export function linkOf(flight: Pick<Flight, "order_id" | "creative_id" | "placem
 	return tagged(creative.url, creative.tags ? site.utm : "", { site: site.key, placement: placement.key, order: campaignOf(order) });
 }
 
-/** Where a placement can go, next to its element, as insertAdjacentElement() names them. */
-const POSITIONS = ["beforebegin", "afterbegin", "beforeend", "afterend"];
-/** Whether a placement can go there: next to its element, or after one of the paragraphs in it, such as "paragraph:3". */
-export const isPosition = (value: string): boolean => POSITIONS.includes(value) || /^paragraph:[1-9]\d?$/.test(value);
-
 function domain(value: string): string {
 	try {
 		const { host, hostname } = new URL(value.includes("://") ? value : `https://${value}`);
@@ -984,9 +980,10 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const site = old?.site_id ?? chosen(all.sites, values, "site_id", "a site").id;
 		const name = text(values, "name");
 		if (name === "") throw new Problem("The placement needs a name.");
-		const selector = text(values, "selector");
 		const position = text(values, "position");
-		if (selector !== "" && !isPosition(position)) throw new Problem("Choose where the placement goes, next to its element.");
+		// The window's edge is beside no element.
+		const selector = isAlone(position) ? "" : text(values, "selector");
+		if (selector !== "" && !isBeside(position)) throw new Problem("Choose where the placement goes, next to its element.");
 		const formats = values.formats === undefined ? DEFAULT_FORMATS.join(",") : several(values, "formats", (one) => Object.hasOwn(FORMATS, one));
 		if (formats === "") throw new Problem("Choose at least one kind of ad the placement takes.");
 		const others = text(values, "other_sizes")
@@ -1000,7 +997,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			key: old?.key ?? key(values, "placement", all.placements),
 			name,
 			selector,
-			position: selector === "" ? "" : position,
+			position: selector === "" && !isAlone(position) ? "" : position,
 			formats,
 			sizes,
 			height: height(values),
@@ -2238,7 +2235,8 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	const problems: string[] = [];
 	if ((ads as Creative[]).some((one) => one.sponsor_id !== order.sponsor_id)) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
-	if (isFilling(flight.tier) && !stepsOf(placement).includes(flight.tier))
+	if (takesHouseOnly(placement.position) && flight.tier !== "house") problems.push(HOUSE_ONLY);
+	else if (isFilling(flight.tier) && !stepsOf(placement).includes(flight.tier))
 		problems.push(
 			`Its placement doesn’t show ${{ house: "house ads", affiliate: "an affiliate’s ad" }[flight.tier] ?? "another company’s tag"} when nothing is sold.`,
 		);

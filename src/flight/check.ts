@@ -6,6 +6,7 @@
 
 import type { Placement } from "./store.ts";
 import { allows, type Site } from "./sites.ts";
+import { isMarked } from "./positions.ts";
 
 /** How long a page may take, in milliseconds, and how much of it is read, in characters. */
 const TIME_LIMIT = 10000;
@@ -47,7 +48,7 @@ export function faults(html: string, site: Site, placements: Placement[], server
 	const unknown = [...new Set(marked)].filter((key) => !its.some((one) => one.key === key));
 	if (unknown.length > 0) problems.push(`The page has a slot for “${unknown[0].slice(0, 40)}”, which isn’t the key of a placement on ${site.name}.`);
 	// One that goes next to an element needs no slot.
-	const waiting = its.filter((one) => one.enabled && one.selector === "");
+	const waiting = its.filter((one) => one.enabled && isMarked(one));
 	if (
 		unknown.length === 0 &&
 		waiting.length > 0 &&

@@ -11,6 +11,7 @@
  * - GET  /v1/pick.js        what a page opened to choose a spot runs
  * - POST /v1/pick           the spot that was clicked there
  * - GET  /v1/kinds.js       what draws the kinds of ad that are more than words and a picture
+ * - GET  /v1/places.js      what puts ads between the items of a list, at the window's edge and as a reader leaves
  * - GET  /v1/why.js         what a pressed label runs, on a site whose readers can ask why they see an ad
  * - POST /v1/answer         an answer to a poll, and how others answered
  * - POST /v1/report         what a reader says is wrong with an ad
@@ -46,6 +47,7 @@ import picker from "./client/pick.js?raw";
 import cutter from "./client/cut.js?raw";
 import pricer from "./client/price.js?raw";
 import kinds from "./client/kinds.js?raw";
+import placer from "./client/places.js?raw";
 import why from "./client/why.js?raw";
 import { ADS_OF } from "./ads.ts";
 import { readBody } from "./body.ts";
@@ -142,6 +144,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (pathname === "/v1/answer") return answer(request, env, onAnswer);
 	if (pathname === "/v1/report") return answer(request, env, onReport);
 	if (pathname === "/v1/kinds.js") return Promise.resolve(new Response(kinds, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
+	if (pathname === "/v1/places.js") return Promise.resolve(new Response(placer, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	if (pathname === "/v1/why.js") return Promise.resolve(new Response(why, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	return null;
 }

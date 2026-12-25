@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.80.0
+
+- **More places for an ad**, under **Where it goes** in a placement's settings. [How they behave](docs/implementation.md#between-items-at-the-edge-of-the-window-and-as-a-reader-leaves), and what search engines think of the last two.
+  - **Between the items of a list**, after every few of them, up to five times. You can choose the list by clicking on your page.
+  - **At the edge of the window**, along the bottom or in the corner. Readers can close it. It goes above what your page keeps there, never over it, and takes a third of a phone's screen at most.
+  - **As a reader leaves**, once, on computers only and for house ads only.
+- **A closed ad stays closed** until the reader closes the tab, on your other pages too. Their browser remembers it, and the server is never told. [Privacy](docs/privacy.md#your-readers) has the words.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating.
+- **Going back:** An older version shows no ads in these places.
+
 ## 0.79.0
 
 - **Video ads.** A short film with a first picture and captions, up to 5 MB, in the browser's own player. A reader starts it. If you turn on **Videos begin by themselves** in a placement, it starts without sound once it is in view, but not for readers who asked for less motion or less data. The placement's screen says what a film weighs there.

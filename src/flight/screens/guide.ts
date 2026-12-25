@@ -12,6 +12,7 @@ import { offerBlocks } from "./advertise.ts";
 import { implementation } from "./records.ts";
 import { sponsorAddress } from "./requests.ts";
 import { go, heading, type Stood } from "./shared.ts";
+import { isMarked } from "../positions.ts";
 
 /** What a site's pages asked for so far, and a page that was looked at. */
 export interface Guide {
@@ -90,7 +91,7 @@ export function guide(all: Records, stood: Stood[], server: string, seen: Guide,
 		{ type: "header", text: "1. Connect your website" },
 		...implementation(site, all, server, false),
 		...its
-			.filter((one) => one.enabled && one.selector === "")
+			.filter((one) => one.enabled && isMarked(one))
 			.slice(0, 1)
 			.flatMap((one) =>
 				step(

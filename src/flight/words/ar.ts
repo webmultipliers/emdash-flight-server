@@ -1198,4 +1198,9 @@ export default {
 	from: "من",
 	", readers who ask for less data only": "، فقط القراء الذين يطلبون بيانات أقل",
 	", never readers who ask for less data": "، ليس للقراء الذين يطلبون بيانات أقل",
+	"In emails, its picture was loaded {0} times. A load is not a reader: some mail programs load pictures whether or not an email is read, so nothing in an email is counted as seen.":
+		"في الرسائل البريدية، حُمِّلت صورته {0} مرة. التحميل ليس قارئًا: بعض برامج البريد تحمّل الصور سواء قُرئت الرسالة أم لا، لذلك لا يُحسب شيء في الرسالة على أنه شوهد.",
+	" About {0} of the loads came from such a program.": " نحو {0} من مرات التحميل جاءت من برنامج كهذا.",
+	" {0} more clicks looked automatic, and aren’t among the clicks.": " {0} نقرة أخرى بدت آلية، وليست ضمن النقرات.",
+	"Clicked {0} of the times its picture was loaded.": "نُقر عليه في {0} من مرات تحميل صورته.",
 } satisfies Words;

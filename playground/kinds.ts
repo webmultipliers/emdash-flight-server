@@ -44,3 +44,9 @@ export const PLACES = [
 		says: "Once, on computers only, and only for the website’s own ads: nobody can buy a place that is in a reader’s way.",
 	},
 ];
+
+/** An ad in an email, which no script draws: a picture in a link, which the server chooses as the email is opened. */
+export const EMAIL = {
+	name: "In an email",
+	says: "A newsletter runs no script, so the ad is a picture in a link. The server chooses it each time the email is opened, and a click opens the ad that reader saw. Nothing is pasted that stays as it was.",
+};

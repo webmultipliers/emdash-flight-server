@@ -75,6 +75,13 @@ async function look() {
 		await check(`The gallery, ${light}`, side.contentWindow);
 		for (const article of gallery.querySelectorAll("article")) {
 			const name = `${article.querySelector("h3").textContent} in the gallery, ${light}`;
+			// An email runs no script, so there is nothing for axe to run in: its ad is a picture with words for it, in a link.
+			if (article.querySelector("#email")) {
+				for (let tries = 0; tries < 20 && !article.querySelector("iframe").contentDocument.querySelector("a[rel~=sponsored] img"); tries++) await rest(200);
+				more++;
+				if (!article.querySelector("iframe").contentDocument.querySelector("a[rel~=sponsored] img[alt]:not([alt=''])")) found.push(`${name}: it doesn’t show`);
+				continue;
+			}
 			// What shows as a reader leaves waits for that.
 			if (article.querySelector("#leaving")) article.querySelector("button").click();
 			for (let tries = 0; tries < 20 && !article.querySelector("iframe").contentDocument.querySelector("flight-message"); tries++) await rest(200);

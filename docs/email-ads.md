@@ -63,6 +63,8 @@ A picture that is asked for is a **load**, counted as an impression of its fligh
 
 So loads say more than opens and less than readers, and no "seen" is ever counted for an email: nothing can tell whether a picture was looked at. Don't promise a sponsor readers. Clicks are firmer. Those of bots that say what they are, of link checkers that only ask whether a page is there, and of networks of hosting companies are counted beside them as automatic, never among them.
 
+An order's screen, a flight's and the placement's say what emails did under **In emails**: loads, how many came from a program that loads pictures ahead, how many had no reader's code, and clicks. A sponsor's results page says the same in its own words, and never a part that was seen. In **Reports**, an email's loads are under Served, and its Seen is 0.
+
 A goal counts loads. A mail service's server asks for the picture, not the reader, so nothing is known about the page, the device or the country. A flight that is limited to some of those doesn't show in an email. Its days and hours work.
 
 ## What it can't do

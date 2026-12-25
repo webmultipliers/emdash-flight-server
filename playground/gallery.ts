@@ -1,6 +1,7 @@
 /** Every kind of ad side by side, and the places they can go. Each is drawn by the script that websites load. */
 
-import { type Kind, kindsOn, PLACES } from "./kinds.ts";
+import { drawing } from "./drawings.ts";
+import { EMAIL, type Kind, kindsOn, PLACES } from "./kinds.ts";
 import { website } from "./website.ts";
 
 const at = <T extends HTMLElement>(id: string): T => document.getElementById(id) as T;
@@ -97,8 +98,30 @@ function leave(frame: HTMLIFrameElement): void {
 	}, 300);
 }
 
+/** A made-up email with the tag in it, as a mail program shows it: no script, only the picture and its link. */
+function showEmail(): void {
+	const { frame, figure } = framed(`${EMAIL.name}, in a mail program`, "In a mail program. The picture is the whole ad.", "allow-same-origin");
+	const title = make("h3", EMAIL.name);
+	title.id = "email";
+	const article = make("article", "", title, make("p", EMAIL.says), figure);
+	article.setAttribute("aria-labelledby", "email");
+	at("spots").appendChild(article);
+	draws.push((dark) => {
+		const [ground, ink, soft] = dark ? ["#16181c", "#f2f2f2", "#b4b8bf"] : ["#ffffff", "#1c1e21", "#5b6068"];
+		frame.srcdoc = `<!doctype html><html lang="en"><title>An email</title><body style="margin:0;padding:1rem;background:${ground};color:${ink};font:1rem/1.5 system-ui,sans-serif">
+			<p style="margin:0;color:${soft};font-size:0.9rem">From: The Bread Letter</p>
+			<h1 style="margin:0.25rem 0 1rem;font-size:1.25rem">This week: a loaf that keeps</h1>
+			<p>A made-up newsletter. Rye keeps for a week when it is wrapped in cloth, and tastes best on the third day.</p>
+			<p style="margin:1rem 0 0.25rem;color:${soft};font-size:0.8rem">Sponsored</p>
+			<a href="#email" rel="sponsored noopener"><img src="${drawing("A")}" width="382" height="200" alt="Advertisement: a bread knife beside a loaf" style="display:block;border:0;width:100%;max-width:382px;height:auto"></a>
+			<p>Next week: what to do with the last slice.</p>
+		</body></html>`;
+	});
+}
+
 kinds.forEach(showKind);
 PLACES.forEach(showPlace);
+showEmail();
 const draw = () => {
 	draws.forEach((one) => one(isDark()));
 };

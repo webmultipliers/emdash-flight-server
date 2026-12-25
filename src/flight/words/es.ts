@@ -1226,4 +1226,9 @@ export default {
 	from: "desde",
 	", readers who ask for less data only": ", solo lectores que piden usar menos datos",
 	", never readers who ask for less data": ", nunca lectores que piden usar menos datos",
+	"In emails, its picture was loaded {0} times. A load is not a reader: some mail programs load pictures whether or not an email is read, so nothing in an email is counted as seen.":
+		"En correos, su imagen se cargó {0} veces. Una carga no es un lector: algunos programas de correo cargan las imágenes se lea o no el correo, así que en un correo nada se cuenta como visto.",
+	" About {0} of the loads came from such a program.": " Unas {0} de las cargas vinieron de un programa así.",
+	" {0} more clicks looked automatic, and aren’t among the clicks.": " Otros {0} clics parecían automáticos y no están entre los clics.",
+	"Clicked {0} of the times its picture was loaded.": "Pulsado en el {0} de las veces que se cargó su imagen.",
 } satisfies Words;

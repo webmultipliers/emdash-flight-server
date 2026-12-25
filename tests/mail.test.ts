@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { decide } from "../src/flight/decide.ts";
 import { type Asked, forgetKept, forgetMail, KEPT, MOST_NEW, nothing, picture, pressed, readCode, type Sender, tagOf, write } from "../src/flight/mail.ts";
 import { purge } from "../src/flight/count.ts";
+import { type MailDid, mailDid, sayMail } from "../src/flight/report.ts";
+import { showOrder } from "../src/flight/sponsor.ts";
 import { standing } from "../src/flight/store.ts";
 import { add, everything, NOW, r2, setUp } from "./helpers.ts";
 
@@ -322,6 +324,23 @@ test("what loads pictures ahead and what checks links is counted beside the rest
 		[total("loads", "email_totals"), total("ahead", "email_totals"), total("clicks", "email_totals"), total("automatic", "email_totals"), total("clicks")],
 		[2, 1, 1, 2, 1],
 	);
+});
+
+test("results say loads for what they are: never seen, with what was loaded ahead and which clicks looked automatic", async () => {
+	const { db, order, theirs, opens, clicks, settled } = await sending();
+	for (const reader of readers(40)) await opens(reader, "issue-1", { ...READER, ahead: reader.endsWith("3") });
+	for (const reader of readers(10)) await clicks(reader, "issue-1", { ...READER, only: reader === "reader-0" });
+	await settled();
+	const did = [await mailDid(db, "order", order).first<MailDid>(), await mailDid(db, "order", theirs).first<MailDid>()] as MailDid[];
+	assert.equal(did[0].loads + did[1].loads, 40, "every load belongs to one of the two orders");
+	assert.equal(did[0].ahead + did[1].ahead, 4);
+	assert.equal(did[0].clicks + did[1].clicks + did[0].automatic + did[1].automatic, 10);
+	assert.match(sayMail(did[0]), /never as seen/);
+	assert.equal(sayMail({ loads: 0, ahead: 0, unnamed: 0, clicks: 0, automatic: 0 }), "");
+	const page = await (await showOrder(new Request("https://ads.example/results/x"), db, "results", order, NOW + 60, async () => new Response())).text();
+	assert.match(page, new RegExp(`In emails, its picture was loaded ${did[0].loads} times\\. A load is not a reader`));
+	assert.match(page, /Clicked [\d.]+% of the times its picture was loaded/);
+	assert.doesNotMatch(page, /Seen [\d.]*%? ?of the times it was served/, "nothing in an email is said to be seen");
 });
 
 test("a political ad doesn't run in an email, and its flight says so", async () => {

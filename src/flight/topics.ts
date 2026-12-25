@@ -39,21 +39,21 @@ const attribute = (tag: string, name: string): string => {
 
 /** The topics a page's own tags come to, each with its name as the page writes it. */
 export function topicsIn(html: string): Page[] {
-	const text = html.replace(/<!--[\s\S]*?-->/g, "");
-	const metas = [...text.matchAll(/<meta\s[^>]*>/gi)]
-		.map(([tag]) => tag)
-		.filter((tag) => ["article:section", "article:tag"].includes(attribute(tag, "property")) || attribute(tag, "name").toLowerCase() === "keywords")
-		.map((tag) => attribute(tag, "content"));
-	const data = [...text.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)]
-		.filter(([, attributes]) => /application\/ld\+json/i.test(attributes))
-		.flatMap(([, , json]) => {
+	const metas: string[] = [];
+	const data: string[] = [];
+	// A comment is read as one piece, so that nothing in it counts as a tag.
+	for (const [tag, attributes, json] of html.matchAll(/<!--[\s\S]*?(?:-->|$)|<meta\s[^>]*>|<script\b([^>]*)>([\s\S]*?)<\/script\b[^>]*>/gi)) {
+		if (json === undefined) {
+			const isTag = ["article:section", "article:tag"].includes(attribute(tag, "property")) || attribute(tag, "name").toLowerCase() === "keywords";
+			if (isTag && !tag.startsWith("<!--")) metas.push(attribute(tag, "content"));
+		} else if (/application\/ld\+json/i.test(attributes)) {
 			try {
-				return inData(JSON.parse(json));
+				data.push(...inData(JSON.parse(json)));
 			} catch {
 				// Search engines can't read it either.
-				return [];
 			}
-		});
+		}
+	}
 	const found = new Map<string, Page>();
 	for (const name of named([...metas, ...data]).map((one) => one.replace(/\s+/g, " ").trim())) {
 		const value = slug(name);

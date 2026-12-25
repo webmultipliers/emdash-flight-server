@@ -23,11 +23,38 @@ None of them sets a cookie. What each one costs in requests and database rows is
 
 **Dark pages.** An image ad, a banner and each card can have a second picture for pages that are dark. [How it is chosen](implementation.md#dark-pages).
 
-**Videos, recordings and pictures** come from the media library. **Upload a file** on a creative's screen opens it.
+**Videos, recordings and pictures** come from the media library. **Upload a file** on a creative's screen opens it. A picture can be a PNG, JPEG, GIF, WebP or AVIF.
+
+**How long the words can be.** A sponsor's name and a link's text have up to 25 characters, a headline 90 and a message 140. The form says so beside each field.
+
+To show an ad you made, [book it](admin.md#book-an-ad-yourself).
+
+## Text ad
+
+A line of words in the type of your page, and the cheapest ad there is. It needs the sponsor's name, a message, the link and its text. It has no picture, so it is there at once and reads well on any page.
+
+## Image ad
+
+A picture beside words, for a sponsor with something to show. It needs the sponsor's name, a headline, the link and its text, a picture and a description of it. A message and a small square icon are optional.
+
+The picture is shown 1.91 to 1, so make it 1200 by 628 pixels. One of another shape still runs, but is cut at its edges, and its screen says so.
+
+## Banner
+
+A picture that is the whole ad, in a size that ad tools and sponsors know. It needs the picture, a description of it that says what its words say, and the link.
+
+1. In the placement, under **Kinds of ad**, tick **Banner** and the sizes it takes. The common ones are 300 × 250, 336 × 280, 728 × 90, 970 × 90, 970 × 250, 300 × 600, 160 × 600, 320 × 50 and 320 × 100. Write any other under **Other sizes**.
+2. Give the picture exactly that size, or twice as much both ways so that it is sharp on every screen. A picture of any other size doesn't show.
+
+For a wide place on computers and a narrow one on phones, tick two sizes and book a banner of each. A page shows only those it has room for. [In an email](email-ads.md) a banner is the only kind there is.
+
+## HTML ad
+
+A page of its own in a frame, for what an ad tool made or another company's tag. It needs its HTML or a zip, a link, and a description of what it shows. [How links, sizes and tags work](implementation.md#html-ads) is in the guide for developers. One with another company's code [can wait for consent](consent.md).
 
 ## Words for set days, and a countdown
 
-A text ad, an image ad and a native ad can say something else from a day on, without anyone awake at midnight.
+A text ad, an image ad, a native ad and a coupon can say something else from a day on, without anyone awake at midnight.
 
 - **Change 1** to **Change 5** in the creative's form each have a day, and the words and image from that day on. What you leave empty stays as it was. The days are days in the website's time zone.
 - **Countdown** needs three things. Write `{countdown}` in the headline or the message, such as "The sale ends {countdown}". Choose the last day. Then write what that text says once the day is over. Readers see "in 12 days", "tomorrow" and "today", in the language of the page.
@@ -68,7 +95,7 @@ An offer with a code. Readers press **Copy code**, or mark the code themselves.
 
 One question. A reader presses an answer and sees how many in a hundred chose each.
 
-- The headline is the question. Write the **answers** one on each line, two to five of them.
+- The headline is the question. Write the **answers** one on each line, two to five of them, with up to 40 characters each.
 - The message is shown with the result, such as what the sponsor has to say about it.
 - For a quiz, begin the right answer with a star: `* A bread knife`. Readers are told which one it is once they answered, not before.
 
@@ -83,7 +110,7 @@ A short film in the browser's own player.
 1. Make the film small: an MP4 or WebM of up to 5 MB. Ten seconds at 1280 by 720 fit in about 2 MB. MP4 with H.264 plays everywhere.
 2. Upload it and its first picture under **Upload a file**.
 3. Add a creative of the kind **Video** and choose both. Describe what the picture shows.
-4. Paste the **captions**. Video tools export them as a WebVTT or SubRip file. If nothing is said in the film, turn on **Nothing is said in it** instead.
+4. Paste the **captions**, up to 2,000 characters. Video tools export them as a WebVTT or SubRip file. If nothing is said in the film, turn on **Nothing is said in it** instead.
 
 **Who starts it.** The reader, unless you turn on **Videos begin by themselves** in the placement. Then a film starts without sound once half of it is in view, and stops when it leaves. Readers who asked their device for less motion or less data still get the first picture and start it themselves. What a reader stopped stays stopped.
 
@@ -96,6 +123,6 @@ A short film in the browser's own player.
 A short recording. It never starts by itself, and nothing of it is loaded before a reader presses play.
 
 - Upload an MP3 or M4A of up to 5 MB. Thirty seconds come to about half a megabyte. Its length is read from the file.
-- Write down **every word that is said**. Readers can open it under the player. Without it the ad doesn't run.
+- Write down **every word that is said**, up to 1,000 characters. Readers can open it under the player. Without it the ad doesn't run.
 
 Plays are counted as they are for a video.

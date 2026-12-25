@@ -1,5 +1,7 @@
 /** What the website's pages share: the documents as they are in the repository, and what is said about each. */
 
+import { JSDOM } from "jsdom";
+
 import { readDocs } from "../src/docs.ts";
 import { UPSTREAM } from "../src/flight/updates.ts";
 
@@ -15,16 +17,7 @@ export const documents = await readDocs(`${BASE}docs/`);
 /** Where a document is in the repository. */
 export const fileOf = (name: string): string => (name === "readme" || name === "changelog" ? `${name.toUpperCase()}.md` : `docs/${name}.md`);
 
-const plain = (html: string): string =>
-	html
-		.replace(/<[^>]+>/g, "")
-		.replace(/&#x27;|&#39;/g, "'")
-		.replace(/&quot;/g, '"')
-		.replace(/&lt;/g, "<")
-		.replace(/&gt;/g, ">")
-		.replace(/&amp;/g, "&")
-		.replace(/\s+/g, " ")
-		.trim();
+const plain = (html: string): string => (JSDOM.fragment(html).textContent ?? "").replace(/\s+/g, " ").trim();
 
 /** What a document is about: whole sentences of its first paragraph, as many as a search result shows. */
 export function about(name: string): string {

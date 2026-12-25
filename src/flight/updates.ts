@@ -6,7 +6,7 @@ import { alerting } from "./alerts.ts";
 import { tieToChanges } from "./billing.ts";
 import { weighAll } from "./html.ts";
 import { startAgain } from "./jobs.ts";
-import { NEW_KEY, ready } from "./schema.ts";
+import { CHANNELS_AS_POSTS, NEW_KEY, ready } from "./schema.ts";
 import { sinceNow } from "./traffic.ts";
 
 /** The repository that copies get later versions from. */
@@ -17,7 +17,7 @@ export const VERSION: string = pkg.version;
  * The oldest version a server can go back to by itself. An older one can't come forward again, because it has
  * no Version screen. Raise it to the version being released when what that version stores would break the ones before it.
  */
-export const BACK_TO = "0.94.0";
+export const BACK_TO = "0.72.0";
 
 /** What a server does when there is a new version: updates.json says it, and scripts/update.mjs does it. */
 export type Mode = "offer" | "automatic" | "stay";
@@ -155,6 +155,7 @@ export async function noteVersion(db: D1Database, now: number, version = VERSION
 		sinceNow(db, now),
 		// One made before 0.21.0, or by such a version after going back to it, has no tracked link.
 		db.prepare(`UPDATE mentions SET key = ${NEW_KEY} WHERE key = ''`),
+		db.prepare(CHANNELS_AS_POSTS),
 		db.prepare("INSERT INTO meta (key, value) VALUES ('ran', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(list),
 	];
 	if (automatic && before[0] && isNewer(version, before[0].version))

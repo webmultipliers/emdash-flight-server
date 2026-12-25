@@ -1,6 +1,5 @@
 /** What the operator does with an order there already: renew it, and record its payments. What a payment service says goes the same way (pay.ts). */
 
-import { datesFor } from "./channels.ts";
 import { COUNTS, CREDITED, fromUnits, MOST_PARTS, RECEIVED, splitPrice, toUnits, writeParts } from "./orders.ts";
 import { NEW_KEY } from "./schema.ts";
 import { PRICED } from "./earned.ts";
@@ -37,17 +36,7 @@ export async function renew(
 	const made = await find();
 	if (made) return { id: made.id, again: true };
 
-	const by = Math.round((Date.parse(starts) - Date.parse(order.starts)) / 86400000);
-	const later = `${by} days`;
-	const today = new Date(now * 1000).toISOString().slice(0, 10);
-	const spots = [...all.spots];
-	const dates: [number, string][] = [];
-	for (const one of all.mentions.filter((each) => each.order_id === id && each.channel_id !== 0).sort((a, b) => a.day.localeCompare(b.day))) {
-		const [next] = datesFor({ channels: `${one.channel_id}:1`, days: 60 }, addDays(one.day, by), { channels: all.channels, spots }, today) ?? [];
-		if (!next) continue;
-		dates.push([one.id, next.day]);
-		spots.push({ id: 0, channel_id: one.channel_id, day: next.day, status: "authorized", held_until: "" });
-	}
+	const later = `${Math.round((Date.parse(starts) - Date.parse(order.starts)) / 86400000)} days`;
 	// The price of a flight that was turned off goes to those that are copied, so that the lines still add up.
 	const own = all.flights.filter((one) => one.order_id === id).sort((a, b) => a.id - b.id);
 	const copied = own.filter((one) => one.enabled);
@@ -80,13 +69,13 @@ export async function renew(
 					FROM flights WHERE order_id = ?1 AND enabled = 1 ORDER BY id`,
 				)
 				.bind(id, later, prices),
-			// A post or an episode is a new one, as much later. One on a channel is on its next free date from there.
+			// A post or an episode is a new one, as much later.
 			db
 				.prepare(
-					`INSERT INTO mentions (order_id, creative_id, kind, site_id, channel_id, name, day, link, price, pays, key)
-					SELECT ${ORDER}, creative_id, kind, site_id, channel_id, name, COALESCE((SELECT value->>1 FROM json_each(?3) WHERE value->>0 = mentions.id), ${moved("day")}), link, ${free ? "NULL" : "price"}, ${pays}, ${NEW_KEY} FROM mentions WHERE order_id = ?1 ORDER BY id`,
+					`INSERT INTO mentions (order_id, creative_id, kind, site_id, name, day, link, price, pays, key)
+					SELECT ${ORDER}, creative_id, kind, site_id, name, ${moved("day")}, link, ${free ? "NULL" : "price"}, ${pays}, ${NEW_KEY} FROM mentions WHERE order_id = ?1 ORDER BY id`,
 				)
-				.bind(id, later, JSON.stringify(dates)),
+				.bind(id, later),
 			db
 				.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'order', ${ORDER}, ?)`)
 				.bind(now, actor.name, actor.via, free ? `Made as a draft, to make up for order #${id}` : `Made as a draft, to renew order #${id}`),

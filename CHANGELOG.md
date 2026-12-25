@@ -2,9 +2,25 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.96.0
+
+- **Ads in your emails.** A placement can now be **In an email**: a newsletter, or any email you send with a service. You paste one tag into your template, a link around a picture, and each time an email is opened this server answers with the ad that is due, by the same bookings, shares and days as on your website. Nothing is pasted that stays as it was. The placement's screen has the tag for Mailchimp, Buttondown, beehiiv and Ghost. [Ads in your emails](docs/email-ads.md) says how, and what it can't do. Kit and Substack don't work yet.
+- A reader gets the same ad each time they open an email, and a click opens the ad they saw, also after a booking ended or a share changed while the email was still being opened. When a share changes, only as many readers change ad as it takes.
+- A picture that an email loads is counted as an impression, and never as seen: Apple Mail loads pictures whether an email is read or not, and nothing can tell. Clicks that look automatic are counted beside the clicks.
+- **This was not tried in a real inbox yet**, only against a running server with made-up readers. Send yourself a test before you sell it.
+- An ad on a website costs what it did. An ad in an email is one request, and about a tenth of a database row when an email is opened by many at once. The server keeps a scrambled name for a reader whose ad changed, for 30 days: [Privacy](docs/privacy.md#readers-of-your-emails) has the words for your policy.
+- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the new place for an ad.
+- **Going back:** Ads in emails don't show in an older version: their pictures are broken there until you come back.
+
+## 0.95.0
+
+- **Channels are gone again.** Version 0.94.0 added a page **Channels** to sell a podcast, videos, social posts, events and print by the date. It is taken out: selling those well needs research first. Packages no longer have dates in a channel, and the calendar shows only your website. Sponsored posts and podcast episodes work as they did before 0.94.0, each as a line of an order with a tracked link.
+- **By hand:** If you made channels in 0.94.0, look at your packages and orders. A package that had dates in one now sells without them, and lines for a video, a social post, a community post, an event or a print ad are now sponsored posts.
+- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools no longer know channels.
+
 ## 0.94.0
 
-- **Sell your podcast, videos and social posts by the date.** The new page **Channels**, under **Inventory**, takes whatever you sell by the date: a podcast, a video show, posts on a social account, a community, events or print. Say when it is out and how many sponsors one date has room for. A package can have some of its dates beside ad space, a sponsor gets the next free ones and reads which before asking, and one order and one results page cover all of it. The calendar shows which dates are free, and a date with too many sponsors says so. [How to set one up](docs/selling.md#sell-a-podcast-a-video-or-anything-else-by-the-date).
+- **Sell your podcast, videos and social posts by the date.** The new page **Channels**, under **Inventory**, takes whatever you sell by the date: a podcast, a video show, posts on a social account, a community, events or print. Say when it is out and how many sponsors one date has room for. A package can have some of its dates beside ad space, a sponsor gets the next free ones and reads which before asking, and one order and one results page cover all of it. The calendar shows which dates are free, and a date with too many sponsors says so.
 - An ad costs what it did.
 - **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know channels.
 - **Going back:** The Version screen doesn't go back to before this version, because an older one would sell such a package without its dates.

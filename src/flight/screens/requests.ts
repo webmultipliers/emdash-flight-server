@@ -10,8 +10,7 @@ import { voiceOf } from "../engine.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { ASKED_KEY, type Cut, readSizes } from "../pictures.ts";
-import { readTaking } from "../channels.ts";
-import { type Agreed, FORGET, HOLD, isPost, nameKey, rivalsOf, sayMade, datesProblems } from "../requests.ts";
+import { type Agreed, FORGET, HOLD, isPost, nameKey, rivalsOf, sayPost } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import { homeOf } from "../sites.ts";
 import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
@@ -216,7 +215,6 @@ export function requests(
 	const pages = pageNames(all);
 	const address = `${sponsorAddress(site, server)}/${one.key}`;
 	const rivals = rivalsOf(one, all.requests);
-	const stuck = datesProblems(one, all, dayIn(now, site.time_zone));
 	const wants = (each: SponsorRequest) =>
 		[
 			when(each.starts, each.ends),
@@ -338,9 +336,6 @@ export function requests(
 					} as Block,
 				]
 			: []),
-		...(one.status === "new" && stuck.length > 0
-			? [{ type: "banner", variant: "alert", title: "Look at its dates", description: stuck.join(" ") } as Block]
-			: []),
 		...(rivals.length > 0
 			? [
 					table(
@@ -383,7 +378,7 @@ export function requests(
 						.join(", "),
 				],
 				["Dates", when(one.starts, one.ends)],
-				["Posts and other dates", sayMade(one.post, one.starts, readTaking(one.dates), all.channels)],
+				["Post or episode", one.post && sayPost(one.post, one.starts)],
 				["What it should be about", one.brief],
 				["Share of the views", one.offers_until && one.placements !== "" && one.voice > 0 ? `${one.voice}%` : ""],
 				[one.offers_until ? "Price they offer" : "Price", one.amount === null ? "On request" : priceIn(one.amount, one.currency)],

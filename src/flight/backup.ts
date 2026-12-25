@@ -15,7 +15,7 @@ import { FILE_KEY } from "./html.ts";
 import { privateKeys } from "./pictures.ts";
 import { tieToChanges } from "./billing.ts";
 import { weighAll } from "./html.ts";
-import { MIGRATIONS, NEW_KEY, ready } from "./schema.ts";
+import { CHANNELS_AS_POSTS, MIGRATIONS, NEW_KEY, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { type Entry, unzip, zip } from "./zip.ts";
 
@@ -70,7 +70,6 @@ export const KEPT: Record<string, string[]> = {
 	codes: ["id"],
 	prospects: ["id"],
 	packages: ["id"],
-	channels: ["id"],
 	placements: ["id"],
 	account_sponsors: ["account_id", "sponsor_id"],
 	accounts: ["id"],
@@ -84,9 +83,10 @@ export const KEPT: Record<string, string[]> = {
 
 /** What a backup doesn't need: secrets, what goes within days, and what is worked out again. */
 export const LEFT_OUT = [
-	// Nothing reads these two any more.
+	// Nothing reads these any more.
 	"newsletters",
 	"issues",
+	"channels",
 	"meta",
 	"sums",
 	"used_tokens",
@@ -376,6 +376,7 @@ export async function restore(
 		db.prepare("UPDATE sponsor_requests SET order_id = NULL WHERE order_id NOT IN (SELECT id FROM orders)"),
 		// One from before 0.21.0 has no tracked links yet.
 		db.prepare(`UPDATE mentions SET key = ${NEW_KEY} WHERE key = ''`),
+		db.prepare(CHANNELS_AS_POSTS),
 		// What waited may have been sent since by the server the backup is from.
 		db.prepare("UPDATE letters SET status = 'draft' WHERE status = 'waiting'"),
 		// So that a server restored from an empty backup isn't restored again over something.

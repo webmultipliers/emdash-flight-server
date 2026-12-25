@@ -101,8 +101,8 @@ export function isAsSaved(saved: Pick<Saved, "given" | "columns">, given: Record
 /** Named as Kumo names its badges. */
 type Tone = "success" | "error" | "warning" | "info" | "secondary";
 const TONES: Record<Exclude<Tone, "secondary">, string[]> = {
-	success: ["Free", "Can sign in", "Found", "Live", "On", "Open", "Running", "Authorized", "Paid", "Booked", "Sent", "As sold", "More than sold", "Done"],
-	error: ["Overbooked", "Not running", "Overdue", "Not sent", "Came back", "Hold ended"],
+	success: ["Can sign in", "Found", "Live", "On", "Open", "Running", "Authorized", "Paid", "Booked", "Sent", "As sold", "More than sold", "Done"],
+	error: ["Not running", "Overdue", "Not sent", "Came back", "Hold ended"],
 	warning: [
 		"Asked",
 		"Waiting",

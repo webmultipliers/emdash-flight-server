@@ -3,7 +3,7 @@
 import type { Block, FormField } from "@emdash-cms/blocks/server";
 
 import { CHOICES } from "../load.ts";
-import { type Channel, CHANNEL_KINDS, MOST_DATES, MOST_SPOTS, readCounts } from "../channels.ts";
+import { PLACES } from "../clicks.ts";
 import { TAG_CHANGES } from "../consent.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
 import { megabytes } from "../film.ts";
@@ -13,7 +13,7 @@ import { TIERS } from "../engine.ts";
 import { STEP_NAMES, THANK_WORDS } from "../fills.ts";
 import { LATEST_STEP, REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
-import { MOST_EARLY, MOST_LESS } from "../pricing.ts";
+import { MOST_EARLY, MOST_LESS, POSTS } from "../pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, partsOf, STATUSES, TIER_NAMES, writeParts } from "../orders.ts";
 import { CLOCKS, DATA, DEVICES, type Page, parts, SOURCES, WEEKDAYS, writePages } from "../pages.ts";
 import { placesIn } from "../regions.ts";
@@ -28,8 +28,6 @@ import { LANGUAGES } from "../words.ts";
 
 /** The part for what is the operator's alone (labels.ts). */
 const YOURS: [string, string[]] = ["Tags and fields of your own", ["labels", "facts"]];
-
-const DATES = "Podcast, posts and other dates";
 
 /** The parts of a long form, by its fields. A field no part names stays on top, and each part keeps the order its fields are written in below. */
 const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
@@ -57,7 +55,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	packages: [
 		["What it sells", ["placements", "voice", "days"]],
 		["Price", ["amount", "currency"]],
-		[DATES, ["post", "post_price", "site_id"]],
+		["With a post or an episode", ["post", "post_price", "site_id"]],
 		["Pages", ["pages", "choose", "whole"]],
 		["Offers and payment", ["offers_until", "prepaid"]],
 		["Price rules", ["rate", "seasons", "rises", "early_percent", "early_days", "bundle"]],
@@ -85,14 +83,11 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 	const listed = written(view, all, id, given, today, images);
 	const parts = PARTS[view];
 	if (!parts) return listed;
-	// A package has a field for each channel, which stand together.
-	const its = (group: string, names: string[]) =>
-		group === DATES ? [...listed.map((one) => one.action_id).filter((one) => one.startsWith("channel_")), ...names] : names;
-	const where = (field: FormField) => parts.findIndex(([group, names]) => its(group, names).includes(field.action_id));
+	const where = (field: FormField) => parts.findIndex(([, names]) => names.includes(field.action_id));
 	return [
 		...listed.filter((one) => where(one) < 0),
 		...parts.flatMap(([group, names]) =>
-			its(group, names).flatMap((name) =>
+			names.flatMap((name) =>
 				listed.filter((one) => one.action_id === name).map((one): Placed => ({ ...one, group, ...(!OPEN.includes(group) && { folds: true }) })),
 			),
 		),
@@ -550,38 +545,6 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				}),
 			];
 		}
-		case "channels": {
-			const kept = record as Channel | undefined;
-			return [
-				...(kept
-					? []
-					: [
-							records("site_id", "Site it belongs to", all.sites, (one) => one.name),
-							select("kind", "What each date of it is", options(CHANNEL_KINDS), "episode"),
-						]),
-				input("name", "Name, as sponsors see it", { placeholder: "The weekly show" }),
-				{
-					type: "checkbox",
-					action_id: "weekdays",
-					label: "Out every (none ticked is only on the dates below)",
-					options: options(WEEKDAYS),
-					initial_value: parts(value("weekdays")),
-				},
-				{
-					type: "number_input",
-					action_id: "spots",
-					label: "Sponsors a date has room for",
-					min: 1,
-					max: MOST_SPOTS,
-					initial_value: Number(value("spots", "1")),
-				},
-				input("dates", "Dates of its own, one on a line. Write how many sponsors behind one that has another number, and 0 for a date that is skipped", {
-					multiline: true,
-					placeholder: "2027-03-01\n2027-03-15 2\n2027-12-27 0",
-				}),
-				toggle("On", "Off takes its packages off the page for sponsors. What is booked stays."),
-			];
-		}
 		case "codes": {
 			const kept = record as Code | undefined;
 			const its = all.packages.filter((one) => (kept ? one.site_id === kept.site_id : true));
@@ -605,7 +568,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 						]
 					: []),
 				toggle(
-					"Take it from posts and other dates too",
+					"Take it from posts and episodes too",
 					"Where a package says what each of its parts costs, a code takes only from its ad space unless this is on.",
 					"wide",
 					"0",
@@ -647,23 +610,14 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 			const order = all.orders.find((one) => String(one.id) === value("order_id"));
 			const creatives = order ? all.creatives.filter((one) => one.sponsor_id === order.sponsor_id) : all.creatives;
 			const kept = record as Mention | undefined;
-			const alone = all.channels.length > 0 ? { condition: { field: "channel_id", eq: "" } } : {};
 			return [
 				...(kept
 					? []
 					: [
 							records("order_id", "Order", all.orders, (one) => `${name.sponsor(one.sponsor_id)}: ${name.order(one)}`),
-							...(all.channels.length > 0
-								? [
-										select("channel_id", "Channel it is on. Without one, say below what it is", [
-											{ value: "", label: "None" },
-											...all.channels.map((one) => ({ value: String(one.id), label: one.name })),
-										]),
-									]
-								: []),
-							{ ...select("kind", "What it is", options(CHANNEL_KINDS)), ...alone },
+							select("kind", "What it is", options(PLACES)),
 						]),
-				...(kept?.channel_id ? [] : [{ ...records("site_id", "Site it is for", all.sites, (one) => one.name), ...(!kept && alone) }]),
+				records("site_id", "Site it is for", all.sites, (one) => one.name),
 				input("name", "Its title or number, as the sponsor sees it", { placeholder: "Episode 12" }),
 				date("day", "Day it is out", today),
 				input("url", "Its own address, once it is out (optional). The sponsor gets a link to it", { placeholder: "https://" }),
@@ -672,7 +626,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					...creatives.map((one) => ({ value: String(one.id), label: `${name.sponsor(one.sponsor_id)}: ${name.creative(one)}` })),
 				]),
 				input("link", "Without an ad: the sponsor’s address that the tracked link goes to", { placeholder: "https://" }),
-				...(kept ? [many("reach", "How many it reached, as your own tool says (0 is not known). The sponsor sees it")] : []),
+				...(kept ? [many("reach", "How many read or heard it, as your own tool says (0 is not known). The sponsor sees it")] : []),
 				input(
 					"key",
 					`The last part of its tracked link, such as a word to say in a podcast${kept ? ". Change it only before you use the link: the old one stops working" : " (left empty, it is made for you)"}`,
@@ -718,33 +672,15 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					max: 100,
 					initial_value: Number(value("voice", "0")),
 				},
-				{
-					type: "number_input",
-					action_id: "days",
-					label: "Days it runs. Its dates in channels are the next free ones among these days",
-					min: 1,
-					max: 366,
-					initial_value: Number(value("days", "30")),
-				},
-				...all.channels.map(
-					(one): FormField => ({
-						type: "number_input",
-						action_id: `channel_${one.id}`,
-						label: `Dates in ${all.sites.length > 1 ? `${all.sites.find((site) => site.id === one.site_id)?.name}: ` : ""}${one.name} (0 is none)`,
-						min: 0,
-						max: MOST_DATES,
-						initial_value: Number(given[`channel_${one.id}`] ?? readCounts(value("channels")).find((each) => each.channel === one.id)?.dates ?? 0),
-					}),
-				),
-				select(
-					"post",
-					"A post or something else without a channel (optional). A sponsor writes what it should be about, and you make it. It is out on the first day",
-					[{ value: "", label: "None" }, ...Object.entries(CHANNEL_KINDS).map(([kind, label]) => ({ value: kind, label }))],
-				),
+				{ type: "number_input", action_id: "days", label: "Days it runs in its placements", min: 1, max: 366, initial_value: Number(value("days", "30")) },
+				select("post", "Post or episode in it (optional). A sponsor writes what it should be about, and you write or record it. It is out on the first day", [
+					{ value: "", label: "None" },
+					...Object.entries(POSTS).map(([kind, label]) => ({ value: kind, label })),
+				]),
 				...(all.sites.length > 1
 					? [
-							select("site_id", "Site of that post, when there is nothing else in the package", [
-								{ value: "", label: "The one of its placements and channels" },
+							select("site_id", "Site of the post or episode, when there is nothing else in the package", [
+								{ value: "", label: "The one of its placements" },
 								...all.sites.map((one) => ({ value: String(one.id), label: one.name })),
 							]),
 						]
@@ -753,7 +689,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				input("currency", "Currency", { or: "USD" }),
 				part(
 					"post_price",
-					"What the post and these dates cost of that price (optional). With it, price rules and discount codes change only the price of the ad space, and an order booked from it starts with each price",
+					"What the post or episode costs of that price (optional). With it, price rules and discount codes change only the price of the ad space, and an order booked from it starts with each price",
 				),
 				date(
 					"offers_until",
@@ -775,7 +711,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				}),
 				percent("early_percent", "Percent off for asking early (0 is none)", MOST_LESS),
 				percent("early_days", "How many days ahead is early", MOST_EARLY),
-				percent("bundle", "Percent off for taking all of it together, when it has more than one placement or channel, or a post too (0 is none)", MOST_LESS),
+				percent("bundle", "Percent off for taking all of it together, when it has more than one placement, or a post too (0 is none)", MOST_LESS),
 				{
 					type: "number_input",
 					action_id: "renew_days",

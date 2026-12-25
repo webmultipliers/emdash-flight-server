@@ -167,8 +167,8 @@ test("a sponsor sees the website and a post on one page, never added together", 
 
 	const shown = await report(db, { sponsor, from: "2027-01-01", to: "2027-01-31" });
 	assert.equal(shown.links.length, 1);
-	assert.match(csv("Northwind", shown), /Total,,,,100,50,50%,7,7%\r\n\r\nPosts and other dates,/);
-	assert.match(csv("Northwind", shown), /2027-01-10,Sponsored post,Ten tools,,12000,1,1/);
+	assert.match(csv("Northwind", shown), /Total,,,,100,50,50%,7,7%\r\n\r\nPosts and episodes,/);
+	assert.match(csv("Northwind", shown), /2027-01-10,A sponsored post,Ten tools,,12000,1,1/);
 	assert.deepEqual(await tracked(db, { sponsor: 99 }, "", "2027-12-31"), []);
 	const drawn = JSON.stringify(screen({ view: "reports" }, await everything(db), { changes: [], days: [], images: [], report: shown }, SERVER, NOW));
 	assert.ok(drawn.includes("counted their own way"));
@@ -234,4 +234,20 @@ test("a mention from before tracked links gets one when this version first runs"
 	sqlite.exec("UPDATE mentions SET key = ''");
 	await noteVersion(db, NOW, "0.21.0", false);
 	assert.match((await everything(db)).mentions.find((one) => one.id === mention)!.key, /^[a-f0-9]{12}$/);
+});
+
+test("what was sold on a channel of 0.94.0 is a sponsored post again, and its link goes on", async () => {
+	const { db, sqlite, click, mention } = await sent();
+	const to = await click("a");
+	sqlite.prepare("INSERT INTO channels (site_id, name, kind) VALUES (1, 'Garden TV', 'video')").run();
+	sqlite.prepare("UPDATE mentions SET kind = 'video', channel_id = 1").run();
+	await noteVersion(db, NOW, "99.0.0");
+	assert.deepEqual(
+		sqlite
+			.prepare("SELECT kind FROM mentions WHERE id = ?")
+			.all(mention)
+			.map((one) => ({ ...(one as object) })),
+		[{ kind: "post" }],
+	);
+	assert.equal(await click("a"), to);
 });

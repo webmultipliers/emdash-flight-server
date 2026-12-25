@@ -56,7 +56,7 @@ Keep the spending limit and the budget alert beside it on the $5 plan: they are 
 
 ## What an ad in an email uses
 
-[An ad in an email](email-ads.md) is one request for its picture, and one more for a click. Its counts are written together every second or two, so the busier an email, the less each load writes. Measured with version 0.95.0 on Cloudflare's own database: 2,000 loads wrote 206 rows, and 200 clicks wrote 30. A load that comes alone writes up to 3.
+[An ad in an email](email-ads.md) is one request for its picture, and one more for a click. Its counts are written together every second or two, so the busier an email, the less each load writes. Measured with version 0.96.0 on Cloudflare's own database: 2,000 loads wrote 206 rows, and 200 clicks wrote 30. A load that comes alone writes up to 3.
 
 So on the free plan the requests run out first, at about 100,000 loads a day with nothing else running. A send to a large list is opened within a few hours: 50,000 subscribers of whom most open it use more than half of that day. On the $5 plan a million loads are a tenth of the month's requests.
 
@@ -80,7 +80,7 @@ So on the free plan the requests run out first, at about 100,000 loads a day wit
 - Where readers can ask why they see an ad, nothing is added until one presses the label: then the words load, kept by their browser for five minutes. Those words are a file, which Cloudflare sends for free. A report is one more request, reads about 3 rows and writes 2, and 1 more for the first of a flight's day. A reader who hid a sponsor costs nothing more, except 1 row written each time an ad of that sponsor could have shown and didn't.
 - A look at a site's page that names its sponsors is one request, and reads a few rows for each sponsor you chose to name.
 - Counting how long ads stay in view adds nothing: the seconds come with the message that says an ad was seen, and go in the row that is written anyway.
-- A click on a tracked link in a post, an episode or another channel is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
+- A click on a tracked link in a post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
 - An email that comes back, where you [connected the queue for it](emails.md#hear-about-an-email-that-comes-back), is three queue operations and a few rows.
 - A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
 - A flight with a goal reads at least two rows more at each request, and up to about seven: what it did in all, and its last few days.

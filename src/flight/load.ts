@@ -4,7 +4,6 @@
  * with its sponsor and a flight with its ads.
  */
 
-import type { Channel, Spot } from "./channels.ts";
 import { ADS_OF, adsOf, HOLDS, holds, readMore } from "./ads.ts";
 import { everyLabel } from "./labels.ts";
 import { COUNTS, CREDITED, FOLLOWED, INVOICED, RECEIVED } from "./orders.ts";
@@ -29,7 +28,7 @@ export const isListed = (view: string): view is Listed => Object.hasOwn(LISTS, v
 /** How many rows a list shows at a time. */
 export const PAGE = 25;
 /** What there are few of comes as one page, and the browser sorts it. */
-const FEW: Listed[] = ["sites", "placements", "channels", "packages", "codes"];
+const FEW: Listed[] = ["sites", "placements", "packages", "codes"];
 const ALL = 1000;
 /** How many of the newest records a form offers to choose from. */
 export const CHOICES = 200;
@@ -199,7 +198,6 @@ const LISTS: Record<Listed, List> = {
 	sites: { search: ["name", "key", "domains"], by: "name" },
 	placements: { search: ["name", "key", "(SELECT name FROM sites WHERE id = x.site_id)"], by: "site_id, name" },
 	packages: { search: ["name", "(SELECT name FROM sites WHERE id = x.site_id)"], by: "site_id, id" },
-	channels: { search: ["name", "(SELECT name FROM sites WHERE id = x.site_id)"], by: "site_id, name" },
 	codes: { search: ["code", "note"], by: "id DESC" },
 	// The ones to follow up first. The month of the pitch can be searched for by its name.
 	prospects: {
@@ -399,7 +397,7 @@ export async function firstOf(db: D1Database, { list, sites, now }: Want, many: 
 }
 
 /** What can be found by its name from anywhere, in the order it is listed. */
-export const FINDS = ["sponsors", "orders", "flights", "creatives", "requests", "prospects", "packages", "placements", "channels", "sites", "codes"] as const;
+export const FINDS = ["sponsors", "orders", "flights", "creatives", "requests", "prospects", "packages", "placements", "sites", "codes"] as const;
 export type Finds = (typeof FINDS)[number];
 /** How many of each kind are listed. */
 const FOUND = 5;
@@ -464,7 +462,6 @@ const PARTS: Partial<Record<Listed, [Many, string][]>> = {
 		],
 	],
 	placements: [["flights", `WHERE f.id IN (SELECT id FROM flights WHERE placement_id ${IN()} ORDER BY id DESC LIMIT ${NEWEST})`]],
-	channels: [["mentions", `WHERE channel_id ${IN()} ORDER BY day DESC LIMIT ${NEWEST}`]],
 	requests: [],
 	letters: [],
 	prospects: [],
@@ -564,14 +561,10 @@ function namedBy(found: Found): Partial<Record<Many, Set<number>>> {
 	};
 }
 
-/** In SQL: what is booked in channels from the day ?1 on. */
-export const SPOTS =
-	"SELECT m.id, m.channel_id, m.day, o.status, o.held_until FROM mentions m JOIN orders o ON o.id = m.order_id WHERE m.channel_id <> 0 AND m.day >= ?1";
-
 const byNewest = (a: { id: number }, b: { id: number }) => b.id - a.id;
 const byName = (a: { name: string }, b: { name: string }) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
-/** Read what is wanted. The sites, placements, channels, packages, codes and the waiting list come whole. */
+/** Read what is wanted. The sites, placements, packages, codes and the waiting list come whole. */
 export async function load(db: D1Database, want: Want): Promise<Records> {
 	await ready(db);
 	const today = new Date(want.now * 1000).toISOString().slice(0, 10);
@@ -585,11 +578,9 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 	const of = (column: string) => (want.sites ? `${column} IN ${listOf(want.sites)}` : "1 = 1");
 	const having = (table: Many, column = "id") => (want.sites ? `${column} IN (${within(table, want.sites)})` : "1 = 1");
 	const reads = first(db, want, part, today);
-	const [sites, placements, channels, spots, packages, codes, waiting, refused, proposed, amending, missed, facts, ...seeds] = await db.batch([
+	const [sites, placements, packages, codes, waiting, refused, proposed, amending, missed, facts, ...seeds] = await db.batch([
 		db.prepare(`SELECT * FROM sites WHERE ${of("id")} ORDER BY name`),
 		db.prepare(`SELECT * FROM placements WHERE ${of("site_id")} ORDER BY site_id, name`),
-		db.prepare(`SELECT * FROM channels WHERE ${of("site_id")} ORDER BY site_id, name`),
-		db.prepare(`${SPOTS} AND ${of("m.site_id")}`).bind(addDays(today, -1)),
 		db.prepare(`SELECT * FROM packages WHERE ${of("site_id")} ORDER BY site_id, id`),
 		db.prepare(`SELECT c.*, ${USED_CODE} AS used FROM codes c WHERE ${of("c.site_id")} ORDER BY c.id DESC`),
 		db.prepare(`SELECT * FROM waitlist WHERE ${of("site_id")} ORDER BY id`),
@@ -637,8 +628,6 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),
 		placements: placements.results as Placement[],
-		channels: channels.results as Channel[],
-		spots: spots.results as Spot[],
 		packages: packages.results as Package[],
 		codes: codes.results as Code[],
 		prospects: [...found.prospects.values()].sort((a, b) => Number(a.next === "") - Number(b.next === "") || a.next.localeCompare(b.next) || byNewest(a, b)),
@@ -748,8 +737,6 @@ export async function loadOrders(db: D1Database, ids: number[]): Promise<Records
 	return {
 		sites: (sites.results as SiteRow[]).map(toSite),
 		placements: placements.results as Placement[],
-		channels: [],
-		spots: [],
 		packages: [],
 		codes: [],
 		prospects: [],

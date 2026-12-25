@@ -11,6 +11,9 @@
  * the first installation: a database counts its steps, so the place stays.
  */
 
+/** In SQL: what 0.94.0 sold on its channels, but for posts and episodes, is a post since then. */
+export const CHANNELS_AS_POSTS = "UPDATE mentions SET kind = 'post' WHERE kind IN ('video', 'social', 'community', 'event', 'print')";
+
 /** In SQL: a new last part for a tracked link (clicks.ts). */
 export const NEW_KEY = "lower(hex(randomblob(6)))";
 
@@ -1026,8 +1029,7 @@ export const MIGRATIONS: string[][] = [
 	],
 	// 0.93.0: the language of a site's pages and emails for sponsors (words.ts).
 	["ALTER TABLE sites ADD COLUMN language TEXT NOT NULL DEFAULT 'en'"],
-	// 0.94.0: what a site sells by the date, such as a podcast (channels.ts), the channel a mention is on, or 0,
-	// how many dates of which a package has, as "3:4,5:1", and the ones a request takes, as "3@2027-03-01".
+	// 0.94.0: channels, which were taken out in 0.95.0. Nothing reads these any more. They stay, because a server that ran 0.94.0 has them.
 	[
 		`CREATE TABLE IF NOT EXISTS channels (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -1044,7 +1046,7 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE packages ADD COLUMN channels TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE sponsor_requests ADD COLUMN dates TEXT NOT NULL DEFAULT ''",
 	],
-	// 0.95.0: ads in emails (mail.ts). How the readers of an email were split between the ads when it was first opened,
+	// 0.96.0: ads in emails (mail.ts). How the readers of an email were split between the ads when it was first opened,
 	// which ad a reader got instead once that changed, for 30 days, and what its pictures and links did.
 	[
 		`CREATE TABLE IF NOT EXISTS emails (

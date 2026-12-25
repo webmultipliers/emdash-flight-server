@@ -58,7 +58,6 @@ export const PAGES: MenuPage[] = [
 	...folder("Inventory", [
 		{ view: "sites", label: "Sites", icon: "globe" },
 		{ view: "placements", label: "Placements", icon: "grid" },
-		{ view: "channels", label: "Channels", icon: "broadcast" },
 		{ view: "availability", label: "Availability", icon: "calendar" },
 	]),
 	{ view: "reports", label: "Reports", icon: "chart" },

@@ -56,8 +56,6 @@ const EMPTY = {
 	placements: [],
 	sites: [],
 	mentions: [],
-	channels: [],
-	spots: [],
 	packages: [],
 	codes: [],
 	requests: [],

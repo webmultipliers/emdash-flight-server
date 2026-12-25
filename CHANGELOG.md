@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.8
+
+- **The tour follows one sponsor from the first word to the renewal.** [It](docs/tour.md) now has eleven screens: the prospect, the proposal, the booking, a day that was paused by mistake and what the server said about it, the sponsor's own page with the payment and the invoice, the credit, the renewal and the reports. A drawing at the end shows how the records hang together.
+- **What can never happen.** [A new guide](docs/never.md) lists the promises a server keeps, such as that two competitors never share a page and a showing counts once, each with the test that tries to break it. Nothing else changes in a server.
+
 ## 0.99.7
 
 - **A tour in six screens.** [A new guide](docs/tour.md) follows one made-up booking through a real server: the media kit, the page for sponsors, the Overview, the order, Test a request and the sponsor's results. It is on the project's website and in each server's guide. Nothing else changes in a server.

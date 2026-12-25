@@ -10,11 +10,13 @@ interface Props {
 	path?: string;
 	/** Whether ads are drawn on it, in frames of its own. Every other page has no script at all. */
 	live?: boolean;
+	/** Whether it shows other pages of this website in frames. */
+	frames?: boolean;
 }
-const { title, description, path, live = false } = Astro.props;
+const { title, description, path, live = false, frames = false } = Astro.props;
 const here = path ?? "404";
 const links = [
-	...("tour" in documents ? [["docs/tour", "Tour"]] : []),
+	["tour", "Tour"],
 	["playground/", "Playground"],
 	["playground/gallery", "Every ad"],
 	["docs", "Guides"],
@@ -22,7 +24,7 @@ const links = [
 ];
 const policy = live
 	? "default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; media-src data:; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
-	: "default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; form-action 'none'; base-uri 'none'";
+	: `default-src 'none'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data:; ${frames ? "frame-src 'self'; " : ""}form-action 'none'; base-uri 'none'`;
 const icon =
 	"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111'/%3E%3Cpath d='M0 6h16v4H0z' fill='%23ff4a1c'/%3E%3C/svg%3E";
 ---

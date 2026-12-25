@@ -26,9 +26,9 @@ const count = Object.keys(KINDS_OF_AD).length;
 				</p>
 				<p class="actions">
 					<a class="main" href={`${BASE}playground/`}>Buy a made-up ad</a>
-					<a href={guide("start")}>Set up your own</a>
+					<a href={`${BASE}tour`}>Walk through a made-up server</a>
 				</p>
-				<p class="small">Free and open source. No cookies.</p>
+				<p class="small">Free and open source. No cookies. <a href={guide("start")}>Set up your own</a></p>
 			</div>
 			<div class="squares">
 				<div class="bar">
@@ -195,7 +195,7 @@ const count = Object.keys(KINDS_OF_AD).length;
 			<p>You need a Cloudflare account, a GitHub account and one line to paste into your website. The guide has pictures, and needs no code.</p>
 			<p class="actions">
 				<a class="main" href={guide("start")}>From nothing to a sold ad</a>
-				{"tour" in documents && <a href={guide("tour")}>Take the tour first</a>}
+				<a href={`${BASE}tour`}>Take the tour first</a>
 				<a href={`${BASE}playground/`}>Try the playground</a>
 			</p>
 		</div>

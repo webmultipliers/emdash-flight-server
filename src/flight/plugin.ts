@@ -46,6 +46,7 @@ import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from ".
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, redeem } from "./acts.ts";
 import { dropFigure, figuresOf, keepFigure } from "./figures.ts";
+import { gapsIn, type Marked, writeNotice } from "./political.ts";
 import { askToShow, showcaseOf, shownFor, takeDown } from "./showcase.ts";
 import { outcomes, setTeller, tellerOf } from "./outcomes.ts";
 import { type AdDid, adsDid, eachDid, readAsked, report } from "./report.ts";
@@ -267,6 +268,10 @@ async function act(
 			await recordPayment(db, Number(which), { amount, day, reference, back: interaction.values.back === true }, actor, now, drawnAt(interaction.block_id));
 			return { place: { view: "orders", id: Number(which) }, done: "Recorded." };
 		}
+		if (verb === "notice") {
+			const id = await save(db, "orders", Number(which), { notice: writeNotice(interaction.values) }, actor, now, drawnAt(interaction.block_id));
+			return { place: { view: "orders", id, tab: "Notice" }, done: "Saved. Anyone with its link reads it like this now." };
+		}
 		if (verb === "figure") {
 			const [, , , one] = interaction.action_id.split(":");
 			// A number comes as a number.
@@ -425,6 +430,11 @@ async function act(
 				place: { view: table, id },
 				done: "Saved. The company behind the tag learns the IP address and browser of readers who get it. Words for your privacy policy are under “When nothing is sold”.",
 			};
+		if (table === "orders" && values.political === true) {
+			const its = await db.prepare("SELECT political, notice, kind, amount, trade_value FROM orders WHERE id = ?").bind(id).first<Marked>();
+			if (its && gapsIn(its).length > 0)
+				return { place: { view: table, id, tab: "Notice" }, done: "Saved. Fill in its public notice next: its ads don’t run before that." };
+		}
 		// What the steps on the Overview asked for leads back to them.
 		if (which === "new" && about === "overview") return { place: { view: "overview" }, done: "Added. Here is the next step." };
 		return { place: { view: table, id }, done: which === "new" ? "Added." : "Saved." };
@@ -838,6 +848,7 @@ function same(interaction: BlockInteraction): Place {
 			verb.startsWith("invoice")
 		)
 			return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "notice") return { view: "orders", id: Number(id), tab: "Notice", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "figure") return { view: "orders", id: Number(id), tab: "For the sponsor", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };

@@ -19,19 +19,21 @@ function Panels({ block, send }: { block: TabBlock; send: Send }) {
 	const at = block.panels.some((one) => one.label === named) ? named : block.panels[0]?.label;
 	// A record's tabs stay as they were left, so that what was typed in one is there after a look at another.
 	const [seen, setSeen] = useState<(string | undefined)[]>([at]);
+	const show = (label: string) => {
+		setNamed(label);
+		setSeen((old) => (old.includes(label) ? old : [...old, label]));
+	};
+	// What was just saved can lead to another tab. Without a name, whoever saved stays where they are.
+	const [led, setLed] = useState(block.default_tab);
+	if (block.default_tab !== led) {
+		setLed(block.default_tab);
+		const next = block.default_tab && block.panels[block.default_tab]?.label;
+		if (next) show(next);
+	}
 	const stays = block.block_id?.startsWith("tabs-");
 	return (
 		<div className="flight-screen">
-			<Tabs
-				variant="underline"
-				className="flight-views"
-				value={at}
-				onValueChange={(now) => {
-					setNamed(now);
-					setSeen((old) => (old.includes(now) ? old : [...old, now]));
-				}}
-				tabs={block.panels.map(({ label }) => ({ value: label, label }))}
-			/>
+			<Tabs variant="underline" className="flight-views" value={at} onValueChange={show} tabs={block.panels.map(({ label }) => ({ value: label, label }))} />
 			{block.panels
 				.filter((one) => one.label === at || (stays && seen.includes(one.label)))
 				.map((one) => (

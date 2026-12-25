@@ -13,7 +13,9 @@
 import { HOLDS } from "./ads.ts";
 import { type Ad, type Fields, served } from "./creative.ts";
 import { keyOf, ours } from "./key.ts";
+import { marked, POLITICAL } from "./decide.ts";
 import { isAddress, keysAt } from "./pages.ts";
+import { isAimed } from "./political.ts";
 import { allows, homeOf, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
 import { sign } from "./tokens.ts";
 import { dayIn, isDay, leftToday } from "./time.ts";
@@ -98,7 +100,7 @@ export async function preview(db: D1Database, body: unknown, origin: string | nu
 		// Where it is booked on this site, for its link's tags.
 		db
 			.prepare(
-				`SELECT p.key AS placement, o.id, o.campaign FROM flights f JOIN placements p ON p.id = f.placement_id JOIN orders o ON o.id = f.order_id
+				`SELECT p.key AS placement, o.id, o.campaign, ${POLITICAL} AS political, ${["countries", "regions", "cities", "clock"].map((one) => `f.${one}`).join(", ")} FROM flights f JOIN placements p ON p.id = f.placement_id JOIN orders o ON o.id = f.order_id
 				WHERE f.order_id IN (SELECT id FROM orders WHERE sponsor_id = (SELECT sponsor_id FROM creatives WHERE id = ?1)) AND ${HOLDS("?1")} AND p.site_id = (SELECT id FROM sites WHERE key = ?2)
 				ORDER BY f.id DESC LIMIT 1`,
 			)
@@ -107,9 +109,10 @@ export async function preview(db: D1Database, body: unknown, origin: string | nu
 	const row = (sites.results as SiteRow[])[0];
 	const its = (ads.results as (Ad & { tags: number })[])[0];
 	const ad = its && wanted ? { ...its, ...(JSON.parse(wanted.ad) as Partial<Ad>) } : its;
-	const booked = (flights.results as { placement: string; id: number; campaign: string }[])[0];
+	const booked = (flights.results as (Parameters<typeof isAimed>[0] & { placement: string; id: number; campaign: string; political: string | null })[])[0];
 	if (!row || !ad || !allows(toSite(row), origin)) return null;
 	const clock = { day: found[5] && isDay(found[5]) ? found[5] : dayIn(now, row.time_zone), left: leftToday(now, row.time_zone) };
 	const filling = { site: row.key, placement: booked?.placement ?? "preview", order: booked ? campaignOf(booked) : "preview" };
-	return { ok: true, format: ad.format, fields: linked(served(ad, "", clock), ad.tags ? row.utm : "", filling) };
+	const fields = linked(served(ad, "", clock), ad.tags ? row.utm : "", filling);
+	return { ok: true, format: ad.format, fields: { ...fields, ...(booked?.political && marked(booked.political, isAimed(booked))) } };
 }

@@ -261,6 +261,24 @@ A missing acceptance stops nothing: the ad runs when you authorize the order. It
 
 Each accepted document has a **fingerprint**, the SHA-256 of its exact words. The page links to those words, so anyone can work it out again and see that no letter changed.
 
+## Sell a political ad
+
+In the EU, whoever publishes a political ad has to say on it that it is one, who is behind it and where to read more ([Regulation (EU) 2024/900](https://eur-lex.europa.eu/eli/reg/2024/900/oj), Articles 11 and 12). That counts when the ad is shown in the EU, wherever you and the sponsor are. It is about ads by or for a party, a candidate or another political actor, and about any ad made to influence an election, a vote or a law. Some countries, and some websites and companies, don't allow such ads at all. Before you take one, ask someone who knows the law where you are.
+
+1. On the order, under **Settings**, **Political ad**, turn on **It is a political ad**, and save.
+2. The order opens on **Notice**. Fill in what only you and the sponsor know: who they are, where the money is from, how the amount was worked out, what vote or law the ad is about, and where readers report a problem with it. The days, the price, the places and the counts come from the order.
+3. Press **Save the notice**.
+
+Each ad of the order then has the label **Political advertisement**, the sponsor's name and a link to the **Transparency notice**, a public page. The page has a version for programs too, as JSON.
+
+**While something is missing in the notice, its ads don't run**, and the order and its flights say what it is. Everyone can read what you write there, so write nothing that isn't meant for them. Correct it as soon as something changes: the page always shows the newest words.
+
+- **Readers' places.** In the EU, a political ad may be aimed at readers by personal data only with their explicit consent to just that. A reader's place comes from their IP address, and this server doesn't ask for such consent. So the **Notice** screen warns you when one of the order's flights is for some countries, regions or cities, or on the reader's own clock.
+- **Posts and episodes.** You write those yourself, so the label and the link in them are yours to add.
+- **How long.** The notice stays for seven years after the order's last day, and is then deleted. **Remove personal details** of its sponsor deletes it at once, so save a copy first if your law asks you to keep it.
+
+This gives you the label and the page. It doesn't check who the sponsor is, whether you may show the ad, or whether what you wrote is true and enough.
+
 ## Give an ad away or trade it
 
 Not every ad is paid with money. An order of the kind **Comp or barter** can say what it was worth, so that a yearly report is honest about what was money and what wasn't.

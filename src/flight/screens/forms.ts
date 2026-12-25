@@ -43,6 +43,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		["Holding and deadlines", ["held_until", "ad_due", "renew_days"]],
 		["Payment", ["payment", "due", "parts", "pay_url", "reference", "prepaid", "deposit"]],
 		["For the sponsor", ["reports", "shares", "campaign"]],
+		["Political ad", ["political"]],
 		YOURS,
 	],
 	placements: [
@@ -410,6 +411,12 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					initial_value: Number(value("renew_days", "0")),
 				},
 				toggle("The whole page: no other sponsor shows on it, in any placement. It needs a flight in each", "One without a flight stays empty.", "whole", "0"),
+				toggle(
+					"It is a political ad",
+					"For a party, a candidate, an election, a vote or a law. Its label says so and links to a public notice, which you fill in on this order after saving. It doesn’t run before that.",
+					"political",
+					"0",
+				),
 				toggle("Goes live once it is paid", "A draft is authorized by itself once it is paid in full. A payment never stops an ad.", "prepaid", "0"),
 				toggle("The first part is enough to go live", "For an order that goes live once it is paid, and is paid in parts.", "deposit", "0"),
 				toggle(

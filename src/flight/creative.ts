@@ -3,6 +3,7 @@
 import { IMAGE_KEY, isWebAddress, LIMITS } from "./limits.ts";
 import { BY_DAY, countdown, dayProblems, LEFT, onDay, stretchesOf } from "./days.ts";
 import { formatOf, KINDS_OF_AD, type Written } from "./formats.ts";
+import type { NoticeLabel } from "./political.ts";
 import { brief } from "./time.ts";
 import { type Cue, cuesOf } from "./film.ts";
 import { answersOf, isSeveral, type Piece, piecesIn, SEVERAL, type Several } from "./inside.ts";
@@ -101,7 +102,7 @@ export const saying = (ad: Pick<Ad, "format" | "title" | "alt" | "desc">): strin
 export type Fields = Partial<Omit<Ad, Several | "answers" | "captions">> & { answers?: string[]; captions?: Cue[] } & Partial<Record<Several, Piece[]>> & {
 		/** How many days are left, today included, and the seconds until today ends where the site is. */
 		countdown?: { days: number; seconds: number };
-	};
+	} & Partial<NoticeLabel>;
 
 /** One of the things only some ads have, as a website is told it: a list as a list, without what is empty in it, and never which answer is right. */
 const told = (name: keyof Ad, value: Ad[keyof Ad]) =>

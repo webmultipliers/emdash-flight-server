@@ -25,6 +25,8 @@ import { daysOn, isFilling, type Spent, spentBy, STEPS, stepsOf, TIERS } from ".
 import { MOST_WORDS } from "./fills.ts";
 import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
 import { decimals, ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
+import { newKey } from "./links.ts";
+import { noticeProblems, readNotice } from "./political.ts";
 import { AIMS, type Aims, CLOCKS, DATA, DEVICES, isPageKey, opens, parts, readHours, readPages, SOURCES, WEEKDAYS, writePages } from "./pages.ts";
 import { readPlaces } from "./regions.ts";
 import { readLanguages } from "./languages.ts";
@@ -425,6 +427,10 @@ export interface Order extends Labeled {
 	followed?: number;
 	/** Whether its sponsor sees the part of the views they were sold and got (audit.ts). */
 	shares: number;
+	/** Whether its ads are political, what their public notice says, and the last part of its address (political.ts). */
+	political: number;
+	notice: string;
+	notice_key: string;
 	/** Whether it is put away: out of the lists, and still in the reports. */
 	archived: number;
 }
@@ -867,6 +873,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("prepaid" in record) values.prepaid = Boolean(record.prepaid);
 	if ("deposit" in record) Object.assign(values, { deposit: Boolean(record.deposit), parts: writeParts(partsOf(record), record.currency) });
 	if ("shares" in record) values.shares = Boolean(record.shares);
+	if ("political" in record) values.political = Boolean(record.political);
 	if ("tags" in record) values.tags = Boolean(record.tags);
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	if ("trade_value" in record) values.trade_value = record.trade_value === null ? "" : fromUnits(record.trade_value, record.currency);
@@ -1244,6 +1251,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (!Object.hasOwn(REPORTS, reports)) throw new Problem("Choose how often the sponsor gets their results.");
 		const reference = text(values, "reference");
 		if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as an invoice number, not a link.");
+		const notice = readNotice(text(values, "notice"));
+		if (typeof notice === "string") throw new Problem(notice);
+		const political = values.political === true;
 		return {
 			sponsor_id: sponsor,
 			name: text(values, "name"),
@@ -1268,6 +1278,10 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			deposit: values.deposit === true ? 1 : 0,
 			renew_days: renewDays(values),
 			shares: values.shares === true ? 1 : 0,
+			political: political ? 1 : 0,
+			...notice,
+			// Its address stays the same for as long as the order is there.
+			notice_key: old?.notice_key || (political ? newKey() : ""),
 			...labeled(values),
 		};
 	},
@@ -1516,7 +1530,7 @@ function difference(old: Row, row: Row): string {
 	return (
 		Object.keys(row)
 			// An image's size changes with the image, and what an ad needs consent for with its code.
-			.filter((name) => row[name] !== old[name] && !name.startsWith("img_") && !["needs", "film_size", "seconds"].includes(name))
+			.filter((name) => row[name] !== old[name] && !name.startsWith("img_") && !["needs", "film_size", "seconds", "notice_key"].includes(name))
 			.map((name) => {
 				// Somebody who never asked to be here is in no log.
 				if ("touched" in row) return `the ${{ contact: "contacts", pitch: "pitch" }[name] ?? LABELS[name] ?? name}`;
@@ -1561,6 +1575,8 @@ function difference(old: Row, row: Row): string {
 				if (name === "deposit") return row.deposit ? "its first part is enough to go live" : "goes live only once all of it is paid";
 				if (name === "parts") return row.parts ? "the parts it is paid in" : "no longer paid in parts";
 				if (name === "pays") return row.pays === "" ? "paid for with money" : row.pays === "trade" ? "traded, not paid" : "given free, not paid";
+				if (name === "political") return row.political ? "a political ad" : "no longer a political ad";
+				if (name === "notice") return "the notice of its political ad";
 				if (name === "shares") return `the part sold and served ${row.shares ? "shown to" : "hidden from"} its sponsor`;
 				if (name === "tags") return `UTM tags on its link ${row.tags ? "turned on" : "turned off"}`;
 				if (name === "enabled") return row.enabled ? "turned on" : "turned off";
@@ -1922,7 +1938,7 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 			)
 			.bind(id, ids),
 		// There is nobody left to write to.
-		db.prepare("UPDATE orders SET reports = '' WHERE sponsor_id = ?").bind(id),
+		db.prepare("UPDATE orders SET reports = '', notice = '' WHERE sponsor_id = ?").bind(id),
 		// The log says what each field was before.
 		db.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%contact from%'").bind(id),
 		// A sponsor can be a person, and their name is then no longer said to readers.
@@ -2268,6 +2284,7 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	const problems: string[] = [];
 	if ((ads as Creative[]).some((one) => one.sponsor_id !== order.sponsor_id)) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
+	problems.push(...noticeProblems(order));
 	if (takesHouseOnly(placement.position) && flight.tier !== "house") problems.push(HOUSE_ONLY);
 	else if (isFilling(flight.tier) && !stepsOf(placement).includes(flight.tier))
 		problems.push(

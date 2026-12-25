@@ -1018,6 +1018,12 @@ export const MIGRATIONS: string[][] = [
 	["ALTER TABLE sites ADD COLUMN styles TEXT NOT NULL DEFAULT ''", "ALTER TABLE sites ADD COLUMN styled INTEGER NOT NULL DEFAULT 1"],
 	// 0.91.0: a site's own address on this server, as its host (own.ts).
 	["ALTER TABLE sites ADD COLUMN address TEXT NOT NULL DEFAULT ''"],
+	// 0.92.0: an order for a political ad, what its public notice says, and the last part of that page's address (political.ts).
+	[
+		"ALTER TABLE orders ADD COLUMN political INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE orders ADD COLUMN notice TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE orders ADD COLUMN notice_key TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

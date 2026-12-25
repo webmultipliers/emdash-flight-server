@@ -34,6 +34,7 @@
  * - /stop/<key>             stops the results a sponsor gets by email
  * - /proposal/<key>         what one sponsor was offered, as it was sent
  * - /invoice/<key>          an invoice or a credit note, as it was written
+ * - /notice/<key>[.json]    the public notice of a political ad (notice.ts)
  * - /shown/<key>            the results of an order that is over, once its sponsor agreed (showcase.ts)
  *
  * And for a sponsor who signs in (portal.ts):
@@ -80,6 +81,7 @@ import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import { namedPage } from "./named.ts";
+import { noticePage } from "./notice.ts";
 import { invoicePage } from "./invoices.ts";
 import { portal } from "./portal.ts";
 import { answer as answered } from "./poll.ts";
@@ -146,6 +148,8 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	if (stop) return stopPage(request, env.FLIGHT_DB, stop, () => tooMany(request, env, "sponsor"), clock());
 	const shown = /^\/shown\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
 	if (shown) return shownPage(request, env.FLIGHT_DB, shown, () => tooMany(request, env, "sponsor"));
+	const [, about, json] = /^\/notice\/([a-f0-9]{32})(\.json)?\/?$/.exec(pathname) ?? [];
+	if (about) return noticePage(request, env.FLIGHT_DB, about, json !== undefined, () => tooMany(request, env, "sponsor"));
 	const paper = /^\/invoice\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];
 	if (paper) return invoicePage(request, env.FLIGHT_DB, paper, () => tooMany(request, env, "sponsor"));
 	const offer = /^\/proposal\/([a-f0-9]{32})\/?$/.exec(pathname)?.[1];

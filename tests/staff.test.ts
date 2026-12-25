@@ -172,6 +172,7 @@ test("nobody changes anything of a site they don't work on", async () => {
 		...["archive", "bring-back"].map((verb): [string, () => Promise<Answer>] => [verb, () => sam.press(verb, about("sponsors"))]),
 		...["pause", "resume"].map((verb): [string, () => Promise<Answer>] => [verb, () => sam.press(verb, theirs.orders)]),
 		...["link-new", "link-off"].map((verb): [string, () => Promise<Answer>] => [verb, () => sam.press(verb, { id: theirs.orders, kind: "results" })]),
+		["notice", () => sam.submit(`notice:orders:${theirs.orders}`, { about: "None" })],
 		["figure", () => sam.submit(`figure:orders:${theirs.orders}:new`, { name: "Views", number: "5", starts: day(-2), ends: day(-1), source: "x" })],
 		...["show-ask", "show-off"].map((verb): [string, () => Promise<Answer>] => [verb, () => sam.press(verb, { id: theirs.orders })]),
 		["figure-off", () => sam.press("figure-off", { id: theirs.orders, figure: 1 })],

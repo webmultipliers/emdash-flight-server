@@ -39,6 +39,7 @@ import { MOST_EARLY, MOST_LESS, MOST_MORE, suggested } from "./pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, MOST_PARTS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { readSizes } from "./pictures.ts";
 import { DEVICES, SOURCES, WEEKDAYS } from "./pages.ts";
+import { MONEY, NOTICE, ORIGINS } from "./political.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, tellActs } from "./acts.ts";
 import { type Figure, FIGURES_NOTE, figuresOf } from "./figures.ts";
@@ -287,6 +288,11 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		reports: `emails the sponsor their results: ${words(REPORTS)}, or empty for no`,
 		whole: "true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. It needs a flight in each",
 		shares: "true or false: whether its sponsor sees, with their results, the part of the views they were sold and got",
+		political:
+			"true or false: whether its ads are political. Their label then says so and links to a public notice, and they don't run while the notice has a gap",
+		notice: `what that public notice says, one field on a line as its name, a colon and a value, all of them together: ${Object.entries(NOTICE)
+			.map(([name, says]) => `${name} (${says})`)
+			.join(", ")}. money is ${words(MONEY)}; origin is ${words(ORIGINS)}. Never make any of it up: ask the operator`,
 		labels: "its tags, for the operator only, with commas between, such as spring, q2; the list tool can filter by one",
 		facts: "the operator's own fields, one on a line as a name, a colon and a value, such as Account manager: Ada",
 	},

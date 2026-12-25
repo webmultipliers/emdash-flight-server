@@ -8,7 +8,8 @@
  */
 
 import { type Audited, audited, factsOf, type Facts } from "./audit.ts";
-import { FILLING, voiceOf } from "./engine.ts";
+import { voiceOf } from "./engine.ts";
+import { SOLD } from "./orders.ts";
 import { NO_AIMS } from "./pages.ts";
 import { ready } from "./schema.ts";
 import type { Records } from "./store.ts";
@@ -104,7 +105,7 @@ export async function trial(db: D1Database, all: Records, given: Record<string, 
 	const day = days.includes(given.day) ? given.day : days[0];
 	const { results: there } = await db
 		.prepare(
-			`SELECT f.id FROM flights f WHERE f.placement_id = ?1 AND f.tier NOT IN (${FILLING.map((one) => `'${one}'`).join(", ")}) AND f.starts <= ?2 AND (f.ends = '' OR f.ends >= ?3)
+			`SELECT f.id FROM flights f WHERE f.placement_id = ?1 AND ${SOLD("f.tier")} AND f.starts <= ?2 AND (f.ends = '' OR f.ends >= ?3)
 			ORDER BY f.id DESC LIMIT 100`,
 		)
 		.bind(placement.id, addDays(today, 366), day)

@@ -20,13 +20,14 @@ import { ACT, markOf } from "./acts.ts";
 import { THANKS_ID } from "./engine.ts";
 import { forgetFollowed } from "./follow.ts";
 import { dropOldKeys, prove } from "./key.ts";
+import { KEPT_YEARS } from "./political.ts";
 import { forgetProposals } from "./proposals.ts";
 import { forgetProspects } from "./prospects.ts";
 import { forgetReported } from "./reports.ts";
 import { FORGET } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { allows, type Site, type SiteRow, toSite } from "./sites.ts";
-import { dayIn } from "./time.ts";
+import { addDays, dayIn } from "./time.ts";
 import { forgetWaiting } from "./waiting.ts";
 import { hash, LIFE, OPEN, rowOf, SERVED_WITHIN, type Showing } from "./tokens.ts";
 
@@ -253,6 +254,11 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 		prospects: () => forgetProspects(db, now),
 		"emails about deleted requests": () =>
 			db.prepare("DELETE FROM letters WHERE request_id <> 0 AND request_id NOT IN (SELECT id FROM sponsor_requests)").run(),
+		"notices of political ads": () =>
+			db
+				.prepare("UPDATE orders SET notice = '' WHERE notice <> '' AND ends <> '' AND ends < ?")
+				.bind(addDays(new Date(now * 1000).toISOString().slice(0, 10), -Math.ceil(KEPT_YEARS * 365.25)))
+				.run(),
 		notes: () => tidyNotes(db),
 		templates: () => tidyTemplates(db, now),
 		"checked links": () => forgetFollowed(db, now),

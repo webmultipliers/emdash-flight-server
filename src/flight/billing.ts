@@ -57,8 +57,8 @@ export async function renew(
 		await db.batch([
 			db
 				.prepare(
-					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, trade, trade_value, campaign, reports, whole, prepaid, shares, renew_days, labels, facts, held_until, follows, package_id)
-					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, ${moved("ends")}, ${free ? "NULL" : "amount"}, currency, ${free ? "'', NULL" : "trade, trade_value"}, campaign, reports, whole, prepaid, shares, renew_days, labels, facts, ?3, id, package_id FROM orders WHERE id = ?1`,
+					`INSERT INTO orders (sponsor_id, name, kind, status, starts, ends, amount, currency, trade, trade_value, campaign, reports, whole, prepaid, shares, renew_days, political, notice, notice_key, labels, facts, held_until, follows, package_id)
+					SELECT sponsor_id, name, ${free ? "CASE kind WHEN 'house' THEN kind ELSE 'comp' END" : "kind"}, 'draft', ${moved("starts")}, ${moved("ends")}, ${free ? "NULL" : "amount"}, currency, ${free ? "'', NULL" : "trade, trade_value"}, campaign, reports, whole, prepaid, shares, renew_days, political, notice, CASE political WHEN 1 THEN lower(hex(randomblob(16))) ELSE '' END, labels, facts, ?3, id, package_id FROM orders WHERE id = ?1`,
 				)
 				.bind(id, later, until),
 			db

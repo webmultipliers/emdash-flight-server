@@ -7,6 +7,7 @@ import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
 import { story, talkedOn } from "../talk.ts";
 import { amending } from "./amending.ts";
+import { lining } from "./prices.ts";
 import { VERSIONS_PAGE } from "../versions.ts";
 import { type Code, codeNotes } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
@@ -17,6 +18,7 @@ import { fitsOn } from "../credits.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { issueProblems } from "../newsletters.ts";
 import { fromUnits, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule } from "../orders.ts";
+import { pricedLines } from "../prices.ts";
 import { renewsOn } from "../billing.ts";
 import { stoppedWord } from "../sites.ts";
 import { isWaiting, lacking, type Need, needsOf, timeLeft } from "../needs.ts";
@@ -256,7 +258,7 @@ export const library = (server: string): ActionElement => ({
 
 /** What an order's flat price came to so far. */
 function earning(order: Order, all: Records, day: string): Block[] {
-	const come = rates(order, total(all.flights.filter((one) => one.order_id === order.id)), day);
+	const come = rates(order, total(all.flights.filter((one) => one.order_id === order.id)), day, all);
 	if (!come) return [];
 	const price = (units: number | null) => (units === null ? "Nothing yet" : priceIn(units, order.currency));
 	return [
@@ -272,7 +274,7 @@ function earning(order: Order, all: Records, day: string): Block[] {
 		},
 		{
 			type: "context",
-			text: `${order.kind === "comp" ? "What it would have cost" : "Its price"} is spread evenly over its days: ${price(come.earned)} so far. Only you see this.`,
+			text: `${order.kind === "comp" ? "What it would have cost" : pricedLines(order, all) ? "The price of its flights" : "Its price"} is spread evenly over ${pricedLines(order, all) ? "their" : "its"} days: ${price(come.earned)} so far. Only you see this.`,
 		},
 	];
 }
@@ -1329,6 +1331,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					day,
 					details.clicked,
 				),
+				...lining(order, all, given),
 				...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
 				...(details.credits ? makingUp(order, details.credits, details.audit?.all ?? [], all, given, day) : []),
 				...(details.links ? sharing(order, details.links, server, all.version) : []),

@@ -88,9 +88,9 @@ export interface Placed {
 
 /**
  * Split what orders earned. The shares of the package an order was booked from
- * come first. Without any, each of its flights and mentions brought a like
- * part, and a flight's goes by its placement. Never more than all of it, and
- * what doesn't divide stays with the operator. Pure.
+ * come first. Without any, each flight's part goes by its placement: what its
+ * own price earned, or else a like part for each flight and mention. Never
+ * more than all of it, and what doesn't divide stays with the operator. Pure.
  */
 export function splitUp(lines: Line[], shares: Share[], orders: Map<number, Placed>): Due[] {
 	const of = new Map<string, Share[]>();
@@ -102,26 +102,36 @@ export function splitUp(lines: Line[], shares: Share[], orders: Map<number, Plac
 		over.set(about, found);
 		return found;
 	};
+	const many = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
 	return lines.flatMap((line): Due[] => {
 		const order = orders.get(line.order_id);
 		if (!order) return [];
+		const packed = of.has(`package ${order.package_id}`);
+		const due = (sums: Map<number, number>) =>
+			[...sums]
+				.map(([payee, amount]) => ({
+					...{ payee_id: payee, order_id: line.order_id, month: line.month, of: line.of, currency: line.currency },
+					// A sum of parts can be a hair under a whole unit.
+					amount: Math.trunc(Number(amount.toFixed(6))),
+				}))
+				.filter((one) => one.amount !== 0);
+		const sums = new Map<number, number>();
+		if (line.flights && !packed) {
+			for (const { placement, amount, starts, ends } of line.flights)
+				for (const [id, part] of held(`placement ${placement}`, starts, ends))
+					sums.set(id, (sums.get(id) ?? 0) + (amount * part) / (many(starts, ends) * WHOLE));
+			return due(sums);
+		}
 		const last = addDays(`${addDays(`${line.of}-28`, 4).slice(0, 7)}-01`, -1);
 		const from = order.starts > `${line.of}-01` ? order.starts : `${line.of}-01`;
 		const to = order.ends !== "" && order.ends < last ? order.ends : last;
 		// An order whose days moved away from a month is corrected by what held in all of it.
 		const [first, end] = from <= to ? [from, to] : [`${line.of}-01`, last];
-		const days = Math.round((Date.parse(end) - Date.parse(first)) / 86400000) + 1;
-		const packed = of.has(`package ${order.package_id}`);
+		const days = many(first, end);
 		const keys = packed ? [`package ${order.package_id}`] : order.placements.map((id) => `placement ${id}`);
 		const all = packed ? 1 : order.placements.length + order.mentions;
-		const sums = new Map<number, number>();
 		for (const key of keys) for (const [id, part] of held(key, first, end)) sums.set(id, (sums.get(id) ?? 0) + part);
-		return [...sums]
-			.map(([payee, part]) => ({
-				...{ payee_id: payee, order_id: line.order_id, month: line.month, of: line.of, currency: line.currency },
-				amount: Math.trunc((line.amount * part) / (all * days * WHOLE)),
-			}))
-			.filter((one) => one.amount !== 0);
+		return due(new Map([...sums].map(([id, part]) => [id, (line.amount * part) / (all * days * WHOLE)])));
 	});
 }
 
@@ -132,6 +142,21 @@ export function splitUp(lines: Line[], shares: Share[], orders: Map<number, Plac
 export function corrected(line: Line, was: number, dues: Due[]): Due[] {
 	return dues
 		.map((one) => ({ ...one, month: line.month, amount: Math.trunc((one.amount * (was + line.amount)) / was) - one.amount }))
+		.filter((one) => one.amount !== 0);
+}
+
+/**
+ * What changes for people where an order's lines have prices, or had: what they
+ * are due of all of that month now, without what was written down. Pure.
+ */
+function anew(line: Line, was: number, dues: Due[], shares: Share[], orders: Map<number, Placed>): Due[] {
+	const now = new Map(splitUp([{ ...line, amount: was + line.amount }], shares, orders).map((one) => [one.payee_id, one.amount]));
+	const gave = new Map(dues.map((one) => [one.payee_id, one.amount]));
+	return [...new Set([...now.keys(), ...gave.keys()])]
+		.map((payee) => ({
+			...{ payee_id: payee, order_id: line.order_id, month: line.month, of: line.of, currency: line.currency },
+			amount: (now.get(payee) ?? 0) - (gave.get(payee) ?? 0),
+		}))
 		.filter((one) => one.amount !== 0);
 }
 
@@ -166,7 +191,13 @@ export async function duesOf(db: D1Database, lines: Line[]): Promise<Due[]> {
 	const fresh = lines.filter((one) => one.of === one.month || !was.has(keyed(one)));
 	const changed = lines.filter((one) => one.of !== one.month && was.has(keyed(one)));
 	const placed = new Map(results.map((one) => [one.id, { ...one, placements: (one.placements ?? "").split(",").filter(Boolean).map(Number) }]));
-	return [...splitUp(fresh, shares, placed), ...changed.flatMap((one) => corrected(one, was.get(keyed(one)) ?? 0, gave.get(keyed(one)) ?? []))];
+	return [
+		...splitUp(fresh, shares, placed),
+		...changed.flatMap((one) => {
+			const [before, given] = [was.get(keyed(one)) ?? 0, gave.get(keyed(one)) ?? []];
+			return one.again ? anew(one, before, given, shares, placed) : corrected(one, before, given);
+		}),
+	];
 }
 
 export interface Sharing {

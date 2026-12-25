@@ -12,6 +12,7 @@ import type { Audited } from "./audit.ts";
 import { authorizing } from "./billing.ts";
 import { load } from "./load.ts";
 import { CREDITED, decimals, fromUnits, owing, partOf, priceIn, toUnits } from "./orders.ts";
+import { type Lines, pricedLines } from "./prices.ts";
 import { closePages } from "./pay.ts";
 import { ready } from "./schema.ts";
 import { beyond } from "./scope.ts";
@@ -84,18 +85,26 @@ export const fitsOn = (order: Order, lines: Credit[], today: string): number =>
 /**
  * What a booking that got less than it was sold fell short by, as a part of its
  * price. A proposal for the operator, who gives it or doesn't. Null where the
- * price has no days to be spread over, or nothing fell short.
+ * price has no days to be spread over, nothing fell short, or a mention is in
+ * the same price and nobody said how much of it that is.
  */
-export function shortfall(order: Order, found: Audited[], lines: Credit[]): number | null {
-	if (order.kind !== "paid" || found.length === 0) return null;
+export function shortfall(order: Order, found: Audited[], lines: Credit[], all: Lines): number | null {
+	if (order.kind !== "paid" || found.length === 0 || unknownPart(order, all)) return null;
+	const priced = pricedLines(order, all);
 	const lost = found.reduce((sum, one) => {
-		const part = partOf(order, { starts: one.from, ends: one.to });
+		const its = priced ? priced.find((each) => each.flight === one.flight) : order;
+		const part = its ? partOf(its, { starts: one.from, ends: one.to }) : 0;
 		return part === null || one.verdict !== "less" || one.due <= 0 ? sum : sum + part * (1 - one.got / one.due);
 	}, 0);
 	const given = lines.reduce((sum, one) => sum + (one.kind === "given" && one.order_id === order.id && one.currency === order.currency ? one.amount : 0), 0);
-	const units = Math.round(lost / found.length) - given;
+	// Without prices of their own, its flights have a like part of the order's.
+	const units = Math.round(priced ? lost : lost / found.length) - given;
 	return units > 0 ? units : null;
 }
+
+/** Whether an order's price is also for a newsletter, a post or an episode, and nothing says how much of it. */
+export const unknownPart = (order: Order, all: Lines): boolean =>
+	order.kind === "paid" && order.amount !== null && all.mentions.some((one) => one.order_id === order.id) && pricedLines(order, all) === null;
 
 /** Whoever works on some sites only can't change a balance that is also another site's. */
 async function allowed(db: D1Database, { sites }: Actor, sponsor: number): Promise<void> {

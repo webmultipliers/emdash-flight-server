@@ -792,6 +792,8 @@ export const MIGRATIONS: string[][] = [
 		"CREATE INDEX account_sessions_account ON account_sessions (account_id)",
 		"CREATE TABLE account_answers (hash TEXT PRIMARY KEY, ends INTEGER NOT NULL)",
 	],
+	// 0.60.0: what each line of an order costs, in its currency's smallest unit (prices.ts). Empty where nobody said.
+	["ALTER TABLE flights ADD COLUMN price INTEGER", "ALTER TABLE mentions ADD COLUMN price INTEGER"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

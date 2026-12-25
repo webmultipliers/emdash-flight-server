@@ -88,6 +88,9 @@ export interface Desk {
 
 const words = (names: Record<string, string>) => Object.keys(names).filter(Boolean).join(", ");
 
+const LINE_PRICE =
+	"its own part of the order's price, such as 100.00, or empty. The prices of an order's flights and mentions count once they add up to its amount: for what each earned and when, for credit and for shares";
+
 /** What each kind of record is made of: the fields a tool may send. */
 const FIELDS: Record<Table, Record<string, string>> = {
 	sites: {
@@ -248,6 +251,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		voice: "the part of the available traffic it was sold, in percent, such as 25; 0 splits what is left",
 		share: "1 to 100, its weight against the others that split what is left",
 		goal: "times served; 0 is none",
+		price: LINE_PRICE,
 		starts: "YYYY-MM-DD",
 		ends: "YYYY-MM-DD, or empty for its order's end",
 		enabled: "true or false",
@@ -285,6 +289,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		link: "where its tracked link goes when it has no creative",
 		reach: "how many read or heard it, as the operator's own tool says; 0 is not known",
 		key: "the last part of its tracked link; left out, it is made; changing it breaks a link already used",
+		price: LINE_PRICE,
 	},
 };
 
@@ -318,10 +323,14 @@ function told(table: Table, id: number, all: Records, now: number) {
 	if (!record) throw new Problem(`There is no ${ONE[table]} ${id}.`);
 	const values = typed(table, record as Records[Table][number]);
 	const fields = Object.fromEntries(Object.keys(FIELDS[table]).map((name) => [name, values[name]]));
+	if ("price" in fields) {
+		const { order_id: whose, price } = record as Flight | Mention;
+		fields.price = price === null ? "" : fromUnits(price, all.orders.find((one) => one.id === whose)?.currency ?? "");
+	}
 	const archived = "archived" in record && record.archived ? true : undefined;
 	if (table === "orders") {
 		const order = record as Order;
-		const come = rates(order, sum(all.flights.filter((one) => one.order_id === id)), dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
+		const come = rates(order, sum(all.flights.filter((one) => one.order_id === id)), dayIn(now, all.sites[0]?.time_zone ?? "UTC"), all);
 		const owed = owing(order, dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
 		const price = (units: number | null) => (units === null ? null : fromUnits(units, order.currency));
 		return {
@@ -706,7 +715,7 @@ export const TOOLS: Record<string, Tool> = {
 					})),
 					more: delivery.more,
 				},
-				money: money(all.orders, asked),
+				money: money(all, asked),
 				earned_by_month: {
 					note: `The ${MONTHS} months up to the last day. Each paid order's price is spread evenly over its days. earned holds corrections, which are what later changes to orders moved in months that were closed. came_in and given_back are money by the day it moved. credit_used is no money. A month never changes once it is closed.`,
 					open_month: byMonth.open,
@@ -851,7 +860,7 @@ export const TOOLS: Record<string, Tool> = {
 			const sponsor = order?.sponsor_id ?? whose;
 			if (!sponsor || !all.sponsors.some((each) => each.id === sponsor)) throw new Problem("There is no such sponsor or order.");
 			const lines = await creditsOf(db, sponsor);
-			const short = order && shortfall(order, (await audit(db, { order: order.id }, now)).all, lines);
+			const short = order && shortfall(order, (await audit(db, { order: order.id }, now)).all, lines, all);
 			return {
 				note: UNTRUSTED,
 				sponsor_id: sponsor,

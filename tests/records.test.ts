@@ -326,9 +326,9 @@ test("a sponsor's file holds their results and nothing else", async () => {
 	assert.equal((await report(db, { ...asked, sponsor: 0 })).rows.length, 3);
 
 	await add(db, "orders", { payment: "paid" }, order);
-	const { orders } = await everything(db);
+	const all = await everything(db);
 	assert.deepEqual(
-		money(orders, { ...asked, sponsor: 0 })
+		money(all, { ...asked, sponsor: 0 })
 			.map((one) => [one.what, one.amount, one.paid])
 			.sort(),
 		[
@@ -336,7 +336,7 @@ test("a sponsor's file holds their results and nothing else", async () => {
 			["Given free", "50.00 USD", ""],
 		],
 	);
-	assert.deepEqual(money(orders, { sponsor: 0, from: "2027-03-01", to: "2027-03-31" }), []);
+	assert.deepEqual(money(all, { sponsor: 0, from: "2027-03-01", to: "2027-03-31" }), []);
 });
 
 test("a report's total counts the rows it has no room for", async () => {

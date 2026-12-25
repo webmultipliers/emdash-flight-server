@@ -18,7 +18,7 @@ import {
 } from "./creative.ts";
 import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
 import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
-import { ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
+import { decimals, ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
@@ -227,6 +227,8 @@ export interface Mention {
 	reach: number;
 	/** The last part of its tracked link. */
 	key: string;
+	/** Its own part of the order's price, in the currency's smallest unit, or null where nobody said (prices.ts). */
+	price: number | null;
 }
 
 /** What a sponsor asked for on a site's page (requests.ts). A stranger wrote it. */
@@ -442,6 +444,8 @@ export interface Flight {
 	hours: string;
 	/** The served impressions it was sold, or 0. */
 	goal: number;
+	/** Its own part of the order's price, in the currency's smallest unit, or null where nobody said (prices.ts). */
+	price: number | null;
 	last_day: string;
 	last_served: number;
 	served: number;
@@ -813,6 +817,8 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	if ("trade_value" in record) values.trade_value = record.trade_value === null ? "" : fromUnits(record.trade_value, record.currency);
 	if ("rate" in record) values.rate = record.rate === null ? "" : fromUnits(record.rate, record.currency);
+	// A line's price is in its order's currency, which it doesn't know. Left out, it stays (linePrice()).
+	delete values.price;
 	return values;
 }
 
@@ -1080,6 +1086,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (old && old.currency !== currency && (old.received > 0 || old.refunded > 0)) {
 			throw new Problem(`Payments in ${old.currency} were recorded for this order, so its currency can’t change. Remove them first.`);
 		}
+		const its = (one: { order_id: number; price: number | null }) => one.order_id === old?.id && one.price !== null;
+		if (old && decimals(old.currency) !== decimals(currency) && (all.flights.some(its) || all.mentions.some(its)))
+			throw new Problem(`Its lines have prices in ${old.currency}, so its currency can’t change to one that is counted another way. Empty them first.`);
 		if (old && old.credited > 0 && (old.sponsor_id !== sponsor || old.kind !== kind || old.currency !== currency))
 			throw new Problem("This order uses its sponsor’s credit, so its sponsor, kind and currency can’t change. Put the credit back first, under Payments.");
 		if (old && old.invoiced > 0 && (old.sponsor_id !== sponsor || old.kind !== kind || old.currency !== currency))
@@ -1119,7 +1128,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			shares: values.shares === true ? 1 : 0,
 		};
 	},
-	flights(values, all) {
+	flights(values, all, old) {
 		const order = chosen(all.orders, values, "order_id", "an order");
 		const creative = chosen(all.creatives, values, "creative_id", "a creative");
 		const placement = chosen(all.placements, values, "placement_id", "a placement");
@@ -1135,6 +1144,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			voice: voice(values),
 			share: share(values),
 			goal: goal(values),
+			...linePrice(values, order, old),
 			...term(values),
 			enabled: on(values),
 			...rules(values),
@@ -1176,7 +1186,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (creative && order && creative.sponsor_id !== order.sponsor_id) throw new Problem("The order and the creative belong to different sponsors.");
 		const key = text(values, "key").toLowerCase() || old?.key || crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 		if (!LINK_KEY.test(key)) throw new Problem("The last part of its link has 3 to 40 small letters, numbers and dashes.");
-		const its = { order_id: (order as Order).id, creative_id: creative?.id ?? 0, kind, key };
+		const its = { order_id: (order as Order).id, creative_id: creative?.id ?? 0, kind, key, ...linePrice(values, order as Order, old) };
 		if (kind === "issue") return { ...its, issue_id: chosen(all.issues, values, "issue_id", "an issue").id };
 		const [day, name] = [text(values, "day"), text(values, "name")];
 		if (name === "") throw new Problem("It needs a title or a number, so the sponsor knows which one it is.");
@@ -1194,6 +1204,12 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		};
 	},
 };
+
+/** A line's own price, where it was said. One that moves to another order leaves its price there. */
+function linePrice(values: Values, order: Order, old?: { order_id: number }): { price?: number | null } {
+	if (values.price !== undefined) return { price: units(values, "price", order.currency, "what it costs") };
+	return old && old.order_id !== order.id ? { price: null } : {};
+}
 
 /** A flight's other ads, and how often its first one shows against them. */
 function others(values: Values, first: Creative, all: Records): Pick<Flight, "turns" | "more"> {
@@ -1318,6 +1334,7 @@ const LABELS: Record<string, string> = {
 	sends: "how many it was sent to",
 	opens: "how many opened it",
 	reach: "how many it reached",
+	price: "price",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -1327,7 +1344,7 @@ function difference(old: Row, row: Row): string {
 		Object.fromEntries(
 			Object.entries(one).map(([name, value]) => [
 				name,
-				["amount", "rate", "trade_value"].includes(name) && value !== null ? fromUnits(Number(value), String(one.currency)) : value,
+				["amount", "rate", "trade_value", "price"].includes(name) && value !== null ? fromUnits(Number(value), String(one.currency)) : value,
 			]),
 		);
 	const [from, to] = [amounts(old), amounts(row)];
@@ -1379,6 +1396,30 @@ export const sayChange = (old: object, row: object): string => sentence(differen
 /** A new record as it would be stored, by the same rules as one that is saved. Nothing is written. */
 export const clean = (table: Table, values: Values, all: Records): Row => CLEAN[table](values, all, undefined);
 
+/** What moves what a line earned, or the day it is earned on. */
+const EARNING = ["price", "starts", "ends", "day", "issue_id", "order_id"];
+
+/**
+ * Lines in the log of the orders whose priced lines a save changed. What an
+ * order earned is worked out again from its own log (earned.ts). They go right
+ * after the line about the record itself, and nowhere when nothing was saved.
+ */
+function movedPrices(db: D1Database, table: Table, id: number | null, old: Row | undefined, row: Row, actor: Actor, now: number): D1PreparedStatement[] {
+	const moved = EARNING.some((name) => name in row && row[name] !== old?.[name]);
+	const said = `Line prices changed with ${id === null ? `a new ${ONE[table]}` : `${ONE[table]} #${id}`}`;
+	const log = (order: string, ...values: number[]) =>
+		db
+			.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?1, ?2, ?3, 'order', ${order}`)
+			.bind(now, actor.name, actor.via, said, ...values);
+	if (!moved) return [];
+	if (table === "issues" && id !== null)
+		return [log("o, ?4 FROM (SELECT DISTINCT order_id AS o FROM mentions WHERE issue_id = ?5 AND price IS NOT NULL) WHERE changes() > 0", id)];
+	if (table !== "flights" && table !== "mentions") return [];
+	const price = "price" in row ? row.price : (old?.price ?? null);
+	const orders = new Set([...(price !== null ? [Number(row.order_id)] : []), ...((old?.price ?? null) !== null ? [Number(old?.order_id)] : [])]);
+	return [...orders].map((order) => log("?5, ?4 WHERE changes() > 0", order));
+}
+
 /**
  * Save a new record, or changes to one there is: what isn't sent stays.
  * Returns its ID.
@@ -1417,7 +1458,11 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 					timing: Number((old as unknown as Site).timing),
 				}
 			: old);
-	const what = before ? sentence(difference(before as unknown as Row, row)) : "Added";
+	// The price of a line is in the currency of its order.
+	const currency = "order_id" in row ? (all.orders.find((one) => one.id === row.order_id)?.currency ?? "") : undefined;
+	const what = before
+		? sentence(difference({ ...before, ...(currency && { currency }) } as unknown as Row, { ...row, ...(currency && { currency }) }))
+		: "Added";
 	if (what === "") return id as number;
 
 	try {
@@ -1436,6 +1481,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 				)
 				.bind(...[now, actor.name, actor.via, ONE[table], ...(id === null ? [] : [id]), what]),
 			...(table === "creatives" && before ? keepWords(db, before as unknown as Creative, row, now) : []),
+			...movedPrices(db, table, id, before as unknown as Row | undefined, row, actor, now),
 		]);
 		if (result.meta.changes === 0)
 			throw new Outdated(`This ${ONE[table]} was changed since you opened it, so nothing was saved. This is how it is now. Make your change again.`);
@@ -1493,7 +1539,18 @@ export const inUse = (table: Table): string => `EXISTS (${USED[table].replaceAll
 /** Delete a record nothing uses and nothing was counted for. Its change log stays. */
 export async function remove(db: D1Database, table: Table, id: number, actor: Actor, now: number): Promise<void> {
 	await ready(db);
-	const [deleted] = await db.batch([
+	const priced = table === "flights" || table === "mentions";
+	const results = await db.batch([
+		// Its order earned something else without it, which is worked out from its log (earned.ts).
+		...(priced
+			? [
+					db
+						.prepare(
+							`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?2, ?3, ?4, 'order', order_id, ?5 FROM ${table} WHERE id = ?1 AND price IS NOT NULL AND NOT EXISTS (${USED[table]})`,
+						)
+						.bind(id, now, actor.name, actor.via, `Line prices changed: ${ONE[table]} #${id} is gone`),
+				]
+			: []),
 		db.prepare(`DELETE FROM ${table} WHERE id = ?1 AND NOT EXISTS (${USED[table]})`).bind(id),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, 'Deleted' WHERE changes() > 0")
@@ -1515,7 +1572,7 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 				)
 			: []),
 	]);
-	if (deleted.meta.changes === 0) {
+	if (results[Number(priced)].meta.changes === 0) {
 		throw new Problem(
 			table === "flights" ? "This flight has counts, so it can’t be deleted. Turn it off instead." : `This ${ONE[table]} is in use, so it can’t be deleted.`,
 		);

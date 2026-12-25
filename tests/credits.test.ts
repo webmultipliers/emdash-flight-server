@@ -106,10 +106,7 @@ test("an order that goes live once it is paid does with credit too, and money ma
 	assert.equal(owing({ ...order, received: 0, payment: "paid" }, TODAY).paid, 7000);
 	const all = await everything(db);
 	assert.deepEqual(
-		money(
-			all.orders.filter((one) => one.id === next),
-			{ sponsor: 0, from: "2027-01-01", to: "2027-12-31" },
-		).map((one) => one.paid),
+		money({ ...all, orders: all.orders.filter((one) => one.id === next) }, { sponsor: 0, from: "2027-01-01", to: "2027-12-31" }).map((one) => one.paid),
 		["70.00 USD"],
 	);
 
@@ -155,16 +152,19 @@ test("credit ends with its last day, and a line says so", async () => {
 	);
 });
 
+/** An order without any lines. */
+const NONE = { flights: [], mentions: [], issues: [] };
+
 test("a shortfall is proposed as the part of the price it comes to, less what was given for it", async () => {
 	const { read, order, give, db, sponsor } = await owed();
 	const paid = await read(order);
 	const one = { verdict: "less", from: "2027-01-01", to: "2027-01-31", due: 0.5, got: 0.25 } as Audited;
-	assert.equal(shortfall(paid, [one], []), 62525, "half of all its days");
-	assert.equal(shortfall(paid, [one, { ...one, verdict: "as" }], []), 31263, "half of its flights");
-	assert.equal(shortfall(paid, [{ ...one, verdict: "loose" }], []), null);
-	assert.equal(shortfall({ ...paid, ends: "" }, [one], []), null, "no last day, no price for a day");
+	assert.equal(shortfall(paid, [one], [], NONE), 62525, "half of all its days");
+	assert.equal(shortfall(paid, [one, { ...one, verdict: "as" }], [], NONE), 31263, "half of its flights");
+	assert.equal(shortfall(paid, [{ ...one, verdict: "loose" }], [], NONE), null);
+	assert.equal(shortfall({ ...paid, ends: "" }, [one], [], NONE), null, "no last day, no price for a day");
 	await giveCredit(db, { order }, { amount: "600", why: "x" }, ACTOR, NOW);
-	assert.equal(shortfall(paid, [one], await creditsOf(db, sponsor)), 2525);
+	assert.equal(shortfall(paid, [one], await creditsOf(db, sponsor), NONE), 2525);
 	await give("9");
 });
 

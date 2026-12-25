@@ -17,7 +17,7 @@ async function books() {
 	const { db, sponsor } = records;
 	const make = (more: Values) =>
 		add(db, "orders", { sponsor_id: String(sponsor), kind: "comp", status: "authorized", payment: "", starts: "2027-02-01", ends: "2027-02-28", ...more });
-	const all = async () => (await everything(db)).orders;
+	const all = () => everything(db);
 	return { ...records, make, all };
 }
 
@@ -44,14 +44,14 @@ test("cash, trades and what was given free are lines of their own, and each curr
 		],
 	);
 	assert.ok(!JSON.stringify(lines).includes(" 0.00") && lines.every((one) => one.what === "Cash" || one.paid === ""));
-	assert.equal(trades(await all(), YEAR).length, 3);
-	assert.equal(trades(await all(), { ...YEAR, to: "2027-01-31" }).length, 0);
+	assert.equal(trades((await all()).orders, YEAR).length, 3);
+	assert.equal(trades((await all()).orders, { ...YEAR, to: "2027-01-31" }).length, 0);
 });
 
 test("a trade says what it brings, and only an order that isn't paid is one", async () => {
 	const { db, make, all, order } = await books();
 	const id = await make({ trade: "Two mentions", trade_value: "150" });
-	const find = async (which: number) => (await all()).find((one) => one.id === which) as Order;
+	const find = async (which: number) => (await all()).orders.find((one) => one.id === which) as Order;
 	assert.equal(orderPrice(await find(id)), "No money. In return: Two mentions");
 	const records = await everything(db);
 	const before = dealOf(await find(id), records);
@@ -61,7 +61,7 @@ test("a trade says what it brings, and only an order that isn't paid is one", as
 	// Only a comp order trades. What was typed before its kind changed is no trade.
 	await add(db, "orders", { trade: "Left over" }, order);
 	assert.equal(orderPrice(await find(order)), "$1,250.50");
-	assert.equal(trades(await all(), YEAR).length, 1);
+	assert.equal(trades((await all()).orders, YEAR).length, 1);
 	assert.equal(dealOf({ ...(await find(order)), trade: "" }, records), dealOf(await find(order), records));
 
 	await assert.rejects(add(db, "orders", { trade_value: "lots" }, id), /what you got for it is worth as a number/);
@@ -75,7 +75,7 @@ test("a renewal trades the same again, and a make-good trades nothing", async ()
 	await add(db, "flights", { order_id: String(id), creative_id: String(creative), placement_id: String(placement), tier: "paid", starts: "2027-02-01" });
 	const next = await renew(db, id, { starts: "2027-03-01" }, ACTOR, NOW);
 	const good = await renew(db, id, { starts: "2027-04-01", free: true }, ACTOR, NOW);
-	const find = async (which: number) => (await all()).find((one) => one.id === which) as Order;
+	const find = async (which: number) => (await all()).orders.find((one) => one.id === which) as Order;
 	assert.deepEqual([(await find(next.id)).trade, (await find(next.id)).trade_value], ["Two mentions", 15000]);
 	assert.deepEqual([(await find(good.id)).trade, (await find(good.id)).trade_value, (await find(good.id)).amount], ["", null, null]);
 });

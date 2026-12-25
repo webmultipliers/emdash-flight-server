@@ -21,6 +21,7 @@ import { load } from "./load.ts";
 import { fromUnits, MOST_PARTS, owing, type Part, partsOf, priceIn, renewed, schedule, shared, toUnits } from "./orders.ts";
 import { closePages, openPayment, payAccount, toStripe } from "./pay.ts";
 import { fromLibrary, keepPicture, type Picture, type Shelf, toLibrary } from "./pictures.ts";
+import { divide, piecesOf, pricedLines, sumOf } from "./prices.ts";
 import { clean, LONGEST } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { type Actor, type Flight, type Order, type Package, Problem, type Records, save, sayChange, siteOf } from "./store.ts";
@@ -68,6 +69,8 @@ interface Basis {
 	days: number;
 	/** The order's price once this change was made. While it is still that, the next change has the same basis. */
 	after: number;
+	/** What its flights cost then, where a newsletter, a post or an episode is in its price too. */
+	ads?: number;
 }
 
 /** What a change would come to. */
@@ -76,7 +79,7 @@ export interface Weighed {
 	pack: Package;
 	was: number;
 	price: number | null;
-	basis: Omit<Basis, "after"> | null;
+	basis: Omit<Basis, "after" | "ads"> | null;
 	/** How many days of the order it is for. */
 	left: number;
 	/** The order's last day after it. */
@@ -177,6 +180,7 @@ interface Span {
 	starts: string;
 	ends: string;
 }
+const lengthOf = ({ starts, ends }: Span): number => Math.max(0, Math.round((Date.parse(ends) - Date.parse(starts)) / (DAY * 1000)) + 1);
 
 /** The records as they would be with a change made. A flight that isn't there yet has a number below 0. */
 function changed(all: Records, order: Order, wish: Wish, today: string): Records {
@@ -224,15 +228,23 @@ async function reading(db: D1Database, id: number, now: number, sites?: number[]
 }
 type Read = Awaited<ReturnType<typeof reading>>;
 
+/** What an order's flights cost: their own prices, or all of it when it is for nothing else. Null when nobody knows. */
+function adPrice(order: Order, all: Records): number | null {
+	const pieces = pricedLines(order, all);
+	if (pieces) return sumOf(pieces.filter((one) => one.flight !== 0));
+	return all.mentions.some((one) => one.order_id === order.id) ? null : order.amount;
+}
+
 /** What an order's price is for, or null when nothing can be worked out from it. */
-function basisOf({ all, order, before }: Read, voice: number): Omit<Basis, "after"> | null {
-	if (order.kind !== "paid" || order.amount === null || all.mentions.some((one) => one.order_id === order.id)) return null;
+function basisOf({ all, order, before }: Read, voice: number): Weighed["basis"] {
+	const ads = adPrice(order, all);
+	if (order.kind !== "paid" || ads === null) return null;
 	const last = before.find((one) => one.status === "done" && one.kind === "share" && one.basis !== "");
 	const kept = last && (JSON.parse(last.basis) as Basis);
 	// A price that was changed by hand since may hold what this server can't know, so the operator says.
-	if (kept) return kept.after === order.amount ? { amount: kept.amount, voice: kept.voice, days: kept.days } : null;
+	if (kept) return kept.after === order.amount && (kept.ads ?? kept.after) === ads ? { amount: kept.amount, voice: kept.voice, days: kept.days } : null;
 	const days = daysOf(order, all, "");
-	return days ? { amount: order.amount, voice, days } : null;
+	return days ? { amount: ads, voice, days } : null;
 }
 
 /** What a change comes to and who decides about it, or why it can't be asked for. Pure. */
@@ -557,7 +569,20 @@ async function make(db: D1Database, id: number, actor: Actor, now: number, by?: 
 				return stop("This order is set to Paid by hand, so what is added would count as paid too. Record its payment first, and take that setting off.");
 			Object.assign(row, { amount: order.amount + price, ...partsWith(order, price, one.paid === 1, today) });
 		}
-		const basis = one.basis ? JSON.stringify({ ...(JSON.parse(one.basis) as Basis), after: row.amount }) : "";
+		// What is added is for its flights, so their own prices go up by it. Credit leaves them as they are.
+		const priced = piecesOf(order, all).length > 0;
+		const added = divide(
+			priced ? Math.max(price, 0) : 0,
+			its.map((flight) => flight.price ?? 0),
+		);
+		const cost = (flight: Flight): number | null => {
+			const more = added[its.indexOf(flight)];
+			return more > 0 ? (flight.price ?? 0) + more : flight.price;
+		};
+		const ads = adPrice(order, all);
+		const basis = one.basis
+			? JSON.stringify({ ...(JSON.parse(one.basis) as Basis), after: row.amount, ...(ads !== null && { ads: ads + Math.max(price, 0) }) })
+			: "";
 
 		const mark = newKey();
 		const here = "EXISTS (SELECT 1 FROM order_changes WHERE mark = ?)";
@@ -572,8 +597,8 @@ async function make(db: D1Database, id: number, actor: Actor, now: number, by?: 
 			return [
 				db
 					.prepare(`UPDATE flights SET ${names.map((name) => `${name} = ?`).join(", ")} WHERE id = ? AND ${here}`)
-					.bind(...names.map((name) => to[name] as string | number), flight.id, mark),
-				log("flight", flight.id, sayChange(flight, to)),
+					.bind(...names.map((name) => to[name] as string | number | null), flight.id, mark),
+				log("flight", flight.id, sayChange({ ...flight, currency: order.currency }, { ...to, currency: order.currency })),
 			];
 		};
 		const steps = [
@@ -585,21 +610,32 @@ async function make(db: D1Database, id: number, actor: Actor, now: number, by?: 
 				.bind(mark, now, by?.reply ?? "", price, basis, id, all.version),
 			onOrder(db, order.id, `Changed as its sponsor asked: ${sayAmendment(one)}`, actor, now),
 		];
-		if (wish.kind === "share") for (const flight of its) steps.push(...setFlight(flight, { voice: wish.voice }));
+		const costing = (flight: Flight, price: number | null) => price !== flight.price && { price };
+		if (wish.kind === "share") for (const flight of its) steps.push(...setFlight(flight, { voice: wish.voice, ...costing(flight, cost(flight)) }));
 		else
 			for (const {
 				flight,
 				days: [first, after],
 			} of breaking(its, order, wish)) {
+				// Each of the two costs what its days do.
+				const price = cost(flight);
+				const until = { starts: order.starts, ends: row.ends };
+				const [before, rest] =
+					after && price !== null
+						? divide(
+								price,
+								[first, after].map((one) => lengthOf(shared(one, until))),
+							)
+						: [price, null];
 				if (after)
 					steps.push(
 						db
-							.prepare(`INSERT INTO flights (${COPIED}, starts, ends) SELECT ${COPIED}, ?, ? FROM flights WHERE id = ? AND ${here}`)
-							.bind(after.starts, after.ends, flight.id, mark),
+							.prepare(`INSERT INTO flights (${COPIED}, starts, ends, price) SELECT ${COPIED}, ?, ?, ? FROM flights WHERE id = ? AND ${here}`)
+							.bind(after.starts, after.ends, rest, flight.id, mark),
 						log("flight", null, "Added"),
 					);
 				const { starts, ends } = first;
-				steps.push(...setFlight(flight, { ...(starts !== flight.starts && { starts }), ...(ends !== flight.ends && { ends }) }));
+				steps.push(...setFlight(flight, { ...(starts !== flight.starts && { starts }), ...(ends !== flight.ends && { ends }), ...costing(flight, before) }));
 			}
 		const moved = ORDER_COLUMNS.filter((name) => row[name] !== order[name]);
 		if (moved.length > 0)

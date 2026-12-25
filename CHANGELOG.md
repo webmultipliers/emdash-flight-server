@@ -7,6 +7,7 @@ What each version changes for someone who runs a server, and anything to do afte
 - **Results for ads in emails, in the right words.** An order's, a flight's and an email placement's screen now say under **In emails** how often the picture was loaded, how many of those loads came from a mail program that fetches pictures whether or not an email is read, how many had no reader's code, and how many clicks looked automatic.
 - A sponsor's results page says the same for their order, and no longer works out a part that was "seen" from pictures in emails, which are never counted as seen. For an order that only runs in emails it says how often its picture was clicked.
 - The button that shows an ad on your website while a sponsor types it leaves out placements in emails, which have no page.
+- The public gallery of every kind of ad shows one in a made-up email too.
 - An ad costs what it did.
 
 ## 0.96.0

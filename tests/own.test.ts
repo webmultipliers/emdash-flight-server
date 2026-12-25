@@ -49,7 +49,7 @@ test("each address has its own site's pages, and none of the other's", async () 
 		/** Without the word a script gets for each answer. */
 		const read = async (address: string) => (await ((await open(address)) as Response).text()).replace(/nonce="\w+"/g, "");
 		const kit = await read(`${at}/`);
-		assert.match(kit, new RegExp(its));
+		assert.ok(kit.includes(its));
 		assert.doesNotMatch(kit, name);
 		assert.doesNotMatch(kit, /EmDash|_emdash|Sign in/, "nothing leads to the admin");
 		// Asking for the other one by name doesn't help.
@@ -114,7 +114,8 @@ test("emails to a sponsor have their site's address, and an order for both sites
 	assert.equal(texts.length, 2);
 	assert.equal(texts.filter((one) => one.includes(`${ONE}/shop/sponsor/`)).length, 1);
 	assert.equal(texts.filter((one) => one.includes(`${TWO}/bakery/sponsor/`)).length, 1);
-	assert.ok(!texts.some((one) => one.includes(MAIN)));
+	const origins = texts.flatMap((one) => (one.match(/https:\/\/[^\s<>"]+/g) ?? []).map((link) => new URL(link).origin));
+	assert.deepEqual([...new Set(origins)].sort(), [TWO, ONE]);
 
 	assert.equal(homeFor({ id: order }, await everything(db), MAIN), ONE);
 	await add(db, "flights", { ...flightValues, order_id: String(order), creative_id: String(creative), placement_id: String(counter) });

@@ -59,6 +59,7 @@ import { go } from "./screens/shared.ts";
 import { type Staff, staff } from "./screens/staff.ts";
 import { testing } from "./screens/test.ts";
 import { version } from "./screens/version.ts";
+import type { Tagged } from "./check.ts";
 import type { View } from "./places.ts";
 import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing } from "./store.ts";
 import type { Notes, Ran } from "./updates.ts";
@@ -112,6 +113,8 @@ export interface Details {
 	preview?: string;
 	/** On a placement's screen: the link to choose its spot, and what was chosen. */
 	pick?: (Pick & { token: string }) | null;
+	/** On a site's screen: the tags of a page someone wants to look at. */
+	tags?: Tagged;
 	/** On the Overview and the Version screen: what the versions newer than this one change, the newest first. */
 	news?: Notes[];
 	/** On the Overview and the Version screen: the versions this server ran, newest first. */

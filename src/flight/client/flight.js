@@ -138,10 +138,55 @@
 		return said;
 	}
 
+	const topics = new Set(config.topics ?? []);
+	let tagged;
+	let filed = [];
+	/** Names as they are written for search engines: a list with commas, several, or a term with a name. */
+	const names = (value) => [value].flat().flatMap((one) => (typeof one === "string" ? one.split(",") : one?.name ? names(one.name) : []));
+	/** The tags in a page's structured data, but for those of other articles it lists. */
+	const tags = (node) =>
+		node === null || typeof node !== "object"
+			? []
+			: Object.entries(node).flatMap(([key, value]) =>
+					["articleSection", "keywords"].includes(key) ? names(value) : ["itemListElement", "blogPost", "hasPart"].includes(key) ? [] : tags(value),
+				);
+	/** Which of the site's listed topics are among the tags this page has for search engines. The others stay here. */
+	function filedUnder() {
+		if (topics.size === 0) {
+			return filed;
+		}
+		const said = [...document.querySelectorAll('meta[property="article:section"], meta[property="article:tag"], meta[name="keywords"]')].map(
+			(one) => one.content,
+		);
+		const data = [...document.querySelectorAll('script[type="application/ld+json"]')].map((one) => one.textContent);
+		const now = JSON.stringify([said, data]);
+		if (now !== tagged) {
+			tagged = now;
+			for (const text of data) {
+				try {
+					said.push(...tags(JSON.parse(text)));
+				} catch {
+					// Search engines can't read it either.
+				}
+			}
+			const found = names(said).map((name) =>
+				plain(name)
+					.replace(/[^a-z0-9_]+/g, "-")
+					.replace(/^-+|-+$/g, ""),
+			);
+			filed = [...topics].filter((topic) => found.includes(topic)).map((topic) => `topic:${topic}`);
+		}
+		return filed;
+	}
+
 	/** What a request says about its page: the addresses it is at and its targeting. A slot's own value for a key replaces the page's. */
 	function keys({ dataset }) {
 		const own = read(dataset.flightTargeting ?? "");
 		const page = [...read(document.querySelector('meta[name="flight-targeting"]')?.content ?? ""), ...pairs(settings.targeting)];
+		// A page that says its topics itself knows better, also where it says that it has none.
+		if (!("topic" in settings.targeting) && !page.some((pair) => kind(pair) === "topic")) {
+			page.push(...filedUnder());
+		}
 		return [...places(), ...page.filter((pair) => !own.some((one) => kind(one) === kind(pair))), ...own, ...words()].slice(0, MOST_KEYS);
 	}
 

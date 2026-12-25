@@ -68,6 +68,7 @@ import { feed } from "./feeds.ts";
 import { serveHtml } from "./html.ts";
 import { isLinkKind } from "./links.ts";
 import { CAME_FROM, finder, isAddress, isWord, matcher, parts } from "./pages.ts";
+import { isTopic, TOPIC } from "./topics.ts";
 import { pick } from "./pick.ts";
 import { drafting, preview } from "./preview.ts";
 import { keyOf } from "./key.ts";
@@ -452,6 +453,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 		const asks = aimed.results[0] as Record<"language" | "source" | "less", number | null>;
 		const listed = site.pages.map((page) => page.key);
 		const words = listed.filter(isWord).map(finder);
+		const topics = listed.filter(isTopic).map((one) => one.slice(TOPIC.length));
 		const config = {
 			server,
 			site: site.key,
@@ -471,6 +473,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			...(site.waits && { wait: true }),
 			pages: listed.filter(isAddress).map(matcher),
 			...(words.length > 0 && { words }),
+			...(topics.length > 0 && { topics }),
 			...((asks.language || asks.source || asks.less) && {
 				visit: { ...(asks.language && { language: true }), ...(asks.source && { source: CAME_FROM }), ...(asks.less && { less: true }) },
 			}),

@@ -34,6 +34,8 @@ import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
 import { suggested } from "../pricing.ts";
 import { type Beside, compared, period, sayShare } from "../past.ts";
 import { parts } from "../pages.ts";
+import type { Tagged } from "../check.ts";
+import { isTopic } from "../topics.ts";
 import { type AdDid, percent, rates } from "../report.ts";
 import { REPORTED_DAYS, sayReported } from "../reports.ts";
 import { packageProblems } from "../requests.ts";
@@ -1192,6 +1194,68 @@ flight.cmd.push(() => {
 	};
 }
 
+/** The topics of a site's pages: where they come from, and those a page already has. */
+function topical(site: Records["sites"][number], version: number, given: Record<string, string>, tags: Tagged | undefined): Block[] {
+	const listed = site.pages.filter((one) => isTopic(one.key));
+	const others = (tags?.topics ?? []).filter((one) => !listed.some((each) => each.key === one.key));
+	const known = (tags?.topics.length ?? 0) - others.length;
+	const [look, add] = [`tags:sites:${site.id}`, `topics:sites:${site.id}`];
+	return [
+		{
+			type: "section",
+			text:
+				listed.length > 0
+					? `Its flights can be for ${listed.length === 1 ? "one topic" : `${listed.length} topics`}. A page has a topic when it is among the tags the page has for search engines, or when the page sets it.`
+					: "Most pages have tags for search engines. Look at one, and pick those your flights can be for.",
+		},
+		...(tags?.problem ? [{ type: "banner", variant: "alert", title: "The page couldn’t be read", description: tags.problem } as Block] : []),
+		...(tags && !tags.problem && others.length === 0
+			? [
+					{
+						type: "banner",
+						title: known > 0 ? "All of its tags are on the list" : "This page has no tags",
+						description:
+							known > 0
+								? `${tags.page} is about ${tags.topics.map((one) => one.name).join(", ")}.`
+								: `${tags.page} has none for search engines, as its web server sends it. An SEO plugin adds them, or the page can set its topics itself.`,
+					} as Block,
+				]
+			: []),
+		...(others.length > 0
+			? [
+					{
+						type: "form",
+						block_id: `topics-${site.id}-${version}`,
+						fields: [
+							{
+								type: "checkbox",
+								action_id: "topics",
+								label: `Tags of ${tags?.page} that aren’t on the list yet`,
+								options: others.map((one) => ({ value: `${one.key} ${one.name}`, label: one.name })),
+								initial_value: [],
+							},
+						],
+						submit: { label: "Add these topics", action_id: add },
+					} as Block,
+				]
+			: []),
+		{
+			type: "form",
+			block_id: `tags-${site.id}-${version}`,
+			fields: [
+				{
+					type: "text_input",
+					action_id: "page",
+					label: "An article to read the tags of",
+					placeholder: `https://${site.domains[0] ?? "example.com"}/an-article/`,
+					initial_value: typed(given, look, "page") ?? "",
+				},
+			],
+			submit: { label: "Look at this page", action_id: look },
+		},
+	];
+}
+
 /** What the ad of an order still waits for, as its sponsor sees it too. */
 function needing(order: Order, needs: Need[], day: string): Block[] {
 	const late = order.ad_due !== "" && order.ad_due < day && lacking(needs).length > 0;
@@ -1730,6 +1794,8 @@ function tabbed(
 								all,
 								details.lately ?? new Map(),
 							),
+							heading("What its pages are about"),
+							...topical(one, all.version, given, details.tags),
 							heading("The code"),
 							...implementation(one, all, server),
 						],

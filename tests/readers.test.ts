@@ -9,7 +9,11 @@ import { inspect } from "../src/flight/inspect.ts";
 import { readLanguages } from "../src/flight/languages.ts";
 import { CAME_FROM, finder, NO_AIMS, pageKey, rulesOf, SOURCES } from "../src/flight/pages.ts";
 import { inPlace, readPlaces } from "../src/flight/regions.ts";
+import { tagsOf } from "../src/flight/check.ts";
+import { screen } from "../src/flight/screens.ts";
+import { topicsIn } from "../src/flight/topics.ts";
 import { add, everything, NOW, setUp } from "./helpers.ts";
+import { onPage } from "./page.ts";
 
 const TEXAS: Near = { region: ["Texas", "TX"], city: "Austin", zone: "America/Chicago" };
 
@@ -163,4 +167,64 @@ test("two bookings clash only where somebody could be for both", async () => {
 		[clash({}), clash({ regions: "Ohio, US" }), clash({ cities: "Austin, Texas, US" }), clash({ languages: "nl" }), clash({ sources: "social,search" })],
 		[true, false, true, false, true],
 	);
+});
+
+const TAGS = `<!doctype html><head><title>Rye</title>
+<!-- <meta property="article:tag" content="Old"> -->
+<meta property="article:section" content="Home &amp; Baking"><meta content='Crème brûlée' property='article:tag'><meta name=keywords content="bread, Rye Bread ,">
+<script type="application/ld+json">{"@graph":[{"@type":"Article","articleSection":["Recipes"],"keywords":[{"@type":"DefinedTerm","name":"Sourdough"},"Rye bread"]},{"@type":"ItemList","itemListElement":[{"@type":"Article","keywords":"Knives"}]}]}</script>
+<script type="application/ld+json">{broken</script></head><body><div data-flight="top"></div></body>`;
+
+test("a page's tags for search engines are its topics, on the server and in the browser alike", async () => {
+	const found = topicsIn(TAGS);
+	const keys = ["topic:home-baking", "topic:creme-brulee", "topic:bread", "topic:rye-bread", "topic:recipes", "topic:sourdough"];
+	assert.deepEqual(
+		found.map((one) => one.key),
+		keys,
+	);
+	assert.deepEqual([found[0].name, found[1].name], ["Home & Baking", "Crème brûlée"]);
+	assert.deepEqual(topicsIn("<meta name=description content=bread>"), []);
+
+	const { asked, close } = await onPage(TAGS, {
+		topics: ["creme-brulee", "sourdough", "knives", "old", "bread", "recipes", "home-baking", "rye-bread", "pizza"],
+	});
+	assert.deepEqual(asked[0].placements[0].keys.sort(), [...keys].sort());
+	close();
+	const { asked: few, close: end } = await onPage(TAGS, { topics: ["bread", "pizza"] });
+	assert.deepEqual(few[0].placements[0].keys, ["topic:bread"], "only what is on the site's list is sent");
+	assert.equal(/creme|recipes|Sourdough/i.test(JSON.stringify(few)), false);
+	end();
+});
+
+test("topics that the page sets itself win over its tags", async () => {
+	const site = { topics: ["bread"] };
+	const keys = async (html: string, before?: string) => {
+		const { asked, close } = await onPage(html, site, before);
+		close();
+		return asked[0].placements[0].keys;
+	};
+	assert.deepEqual(await keys(`<meta name="flight-targeting" content="topic:cake level:new">${TAGS}`), ["topic:cake", "level:new"]);
+	assert.deepEqual(await keys(`<meta name="flight-targeting" content="level:new">${TAGS}`), ["level:new", "topic:bread"]);
+	assert.deepEqual(await keys(TAGS.replace('data-flight="top"', 'data-flight="top" data-flight-targeting="topic:cake"')), ["topic:cake"]);
+	assert.deepEqual(await keys(TAGS, "window.flight = { cmd: [() => flight.setConfig({ targeting: { topic: [] } })] };"), []);
+});
+
+test("an article with ordinary tags gets the ad for its topic, and the site's screen offers the tags of a page", async () => {
+	const { db, site, flight } = await setUp();
+	await add(db, "sites", { pages: "topic:bread Bread" }, site);
+	await add(db, "flights", { pages: ["topic:bread"] }, flight);
+	const { asked, close } = await onPage(TAGS, { topics: ["bread"] }, "", (sent) => decide(db, sent, "https://shop.example", NOW, undefined, () => 0));
+	assert.deepEqual(asked[0].placements[0].keys, ["topic:bread"]);
+	close();
+	const without = await decide(db, { v: 1, site: "shop", placements: [{ id: "top" }] }, "https://shop.example", NOW, undefined, () => 0);
+	assert.equal("token" in (without?.placements[0] ?? {}), false);
+
+	const all = await everything(db);
+	const get = (async () => new Response(TAGS)) as unknown as typeof fetch;
+	const tags = await tagsOf("https://shop.example/rye/", all.sites[0], get);
+	assert.equal(tags.topics.length, 6);
+	assert.match((await tagsOf("https://elsewhere.example/", all.sites[0], get)).problem ?? "", /isn’t one of/);
+	const drawn = JSON.stringify(screen({ view: "sites", id: site }, all, { changes: [], days: [], images: [], tags }, "https://ads.example", NOW));
+	assert.match(drawn, /topic:creme-brulee Crème brûlée/);
+	assert.equal(drawn.includes('"value":"topic:bread bread"'), false, "one that is listed isn't offered again");
 });

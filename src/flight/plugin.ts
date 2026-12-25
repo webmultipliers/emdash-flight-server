@@ -12,8 +12,9 @@ import { answerAmendment, readPrice, waitingOn } from "./amend.ts";
 import { answerChange, answersFor, answersOn } from "./approvals.ts";
 import { orderDays } from "./calendar.ts";
 import { asksOf } from "./places.ts";
-import { clash, named, when } from "./screens/shared.ts";
-import { check } from "./check.ts";
+import { writePages } from "./pages.ts";
+import { clash, named, typed, when } from "./screens/shared.ts";
+import { check, tagsOf } from "./check.ts";
 import { creditsOf, endCredit, giveCredit, returnCredit, useCredit } from "./credits.ts";
 import { bookish, saveBooks } from "./books.ts";
 import { closeMonths, earned, openMonth } from "./earned.ts";
@@ -194,6 +195,16 @@ async function act(
 				throw new Problem("Use the full address of a page on one of your sites, such as https://example.com/page/.");
 			await setPreview(db, Number(table), now + PREVIEW_DAYS * 86400, actor, now, address);
 			return { place: { view: "creatives", id: Number(table), given: { page: address } }, done: "The link is ready to copy." };
+		}
+		if (verb === "tags") return { place: { view: "sites", id: Number(which), given: typedIn(action, interaction.values) } };
+		if (verb === "topics") {
+			const site = (await load(db, { now, sites: actor.sites })).sites.find((one) => one.id === Number(which));
+			if (!site) throw new Problem("That site is gone.");
+			const chosen = (Array.isArray(interaction.values.topics) ? interaction.values.topics : []).map(String);
+			if (chosen.length === 0) throw new Problem("Tick the topics to add.");
+			const pages = [writePages(site.pages), ...chosen].filter(Boolean).join("\n");
+			await save(db, "sites", site.id, { pages }, actor, now, drawnAt(interaction.block_id));
+			return { place: { view: "sites", id: site.id }, done: chosen.length === 1 ? "Added to the list." : `${chosen.length} topics added to the list.` };
 		}
 		if (verb === "pick") {
 			const { page: address = "" } = typedText(interaction.values);
@@ -703,6 +714,7 @@ function same(interaction: BlockInteraction): Place {
 			return toPlace({ view, id: id === "new" ? id : Number(id), given: { ...typedBack(interaction.values), ...(on === "overview" && { back: on }) } });
 		if (verb === "preview") return { view: "creatives", id: Number(view) };
 		if (verb === "pick") return { view: "placements", id: Number(view) };
+		if (verb === "tags" || verb === "topics") return { view: "sites", id: Number(id) };
 		if (verb === "staff") return { view: "staff" };
 		if (verb.startsWith("account"))
 			return { view: "accounts", id: view === "new" ? view : Number(view), given: typedIn(interaction.action_id, interaction.values) };
@@ -896,6 +908,9 @@ export function createPlugin() {
 					const ran = versions ? await versionsRun(db) : undefined;
 					const token = one && ends > now ? await previewToken(db, one.id, ends) : undefined;
 					const guide = view === "overview" ? await look(db, all, place.given?.page, server) : undefined;
+					const address = one?.view === "sites" ? typed(place.given ?? {}, `tags:sites:${one.id}`, "page")?.trim() : undefined;
+					const tagged = all.sites.find((each) => address && each.id === one?.id);
+					const tags = address && tagged ? await tagsOf(address, tagged) : undefined;
 					const spot = one?.view === "placements" ? await pickOf(db, one.id, now) : undefined;
 					// What is also used elsewhere is only read here, and its results are for both. Its sponsor's own page can answer for them.
 					const closed = one ? await reaches(db, person, one.view, one.id) : false;
@@ -964,6 +979,7 @@ export function createPlugin() {
 							talk: one?.view === "creatives" ? await talkOn(db, [one.id]) : undefined,
 							followed: opening && (await followed(db, opening, server, now)),
 							pick: spot,
+							tags,
 							links,
 							proposals,
 							invoices,

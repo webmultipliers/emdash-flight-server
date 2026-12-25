@@ -69,7 +69,8 @@ While a sponsor still types an ad, the form can [show it on your website](sellin
 A flight can be for some pages only. List them on the site's page in the admin, one on a line, then tick them on the flight.
 
 - **By address.** `/blog/*` is the blog and everything in it, `/pricing` is one page, and `/search?type=jobs` needs that part of the query. The page needs nothing added. The browser does the matching, and the address is never sent.
-- **By key and value.** `topic:cooking` is for what an address doesn't say. The page sets it:
+- **By topic.** Most websites already say what an article is about, for search engines: with WordPress an SEO plugin does it, and Ghost and Shopify do it themselves. List a topic as `topic:cooking`, and every page with the tag "Cooking" has it. Nothing is added to the page. Under **What its pages are about**, the site's screen reads the tags of a page you name and offers them for the list. The browser compares them, and sends only the topics of your list that fit. It reads `article:section`, `article:tag`, `keywords`, and the same fields in the page's structured data, but not those of other articles the page only lists.
+- **By key and value.** For anything else, or where a page's tags say the wrong thing, the page sets it. Topics a page sets itself win over its tags, and `topic: []` in JavaScript says that it has none:
 
 ```html
 <meta name="flight-targeting" content="topic:cooking level:beginner">

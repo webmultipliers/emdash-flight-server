@@ -358,3 +358,22 @@ test("a payment that is sent twice at once is recorded once, and what was typed 
 	assert.equal((await submit(`payment:orders:${order}`, values, box(late)?.block_id)).toast?.message, "Recorded.");
 	assert.deepEqual([(await now()).received, (await now()).status], [10000, "authorized"]);
 });
+
+test("topics that were ticked join a site's list, and keep what is on it", async () => {
+	const { db, submit, ids } = await admin();
+	await add(db, "sites", { pages: "/blog/* Blog\ntopic:bread Bread" }, ids.site);
+	const { toast } = await submit(`topics:sites:${ids.site}`, { topics: ["topic:rye-bread Rye bread", "topic:cake Cake"] });
+	assert.equal(toast?.type, "success");
+	assert.deepEqual(
+		(await everything(db)).sites[0].pages.map((one) => [one.key, one.name]),
+		[
+			["/blog/*", "Blog"],
+			["topic:bread", "Bread"],
+			["topic:rye-bread", "Rye bread"],
+			["topic:cake", "Cake"],
+		],
+	);
+	assert.equal((await submit(`topics:sites:${ids.site}`, { topics: [] })).toast?.type, "error");
+	const refused = await submit(`tags:sites:${ids.site}`, { page: "https://elsewhere.example/" });
+	assert.match(JSON.stringify(refused.blocks), /The page couldn’t be read/);
+});

@@ -427,3 +427,19 @@ Clicks say who was interested, not who bought. Two things can stand beside them,
 - **What your own ads led to**, such as sign-ups on the page behind them. [How to say so](implementation.md#say-what-your-own-ads-led-to).
 
 Each says who reported it. Neither is matched to a reader or a click, and neither changes what is counted, priced or owed.
+
+## Add numbers of your own
+
+You know things the server can't count, such as how many people read the article an ad was in. On the order, under **For the sponsor**, open **Numbers of your own** and say what the number is, for which days, and where it is from, such as "Page views of the article, from our analytics".
+
+The sponsor's results show it under **What (your website) says**, apart from what the server counted. It is in no total, share, price or credit, and in **Did they get what they bought?** neither. It says what has been, so days to come aren't taken. The order's **Changes** say when one was added, changed or removed.
+
+## Show others how an ad did
+
+An order that is over can have a public page: what was sold, on how many of its days the ad ran, and whether it got its share. It has no price and no other sponsor. Show it to someone who wonders what an ad with you is worth.
+
+1. On the order, under **For the sponsor**, open **Public page of its results**, read what it would say and press **Ask the sponsor**.
+2. Send them the order link. Their page asks them, shows the whole page as anyone would read it, and takes their yes with their name typed. Only they can agree.
+3. You get an email when they do. The same place on the order has the link then.
+
+The page names the sponsor only while **Name them to readers** is on in the sponsor's settings. Otherwise it says "A sponsor". What it says is kept as they read it and doesn't change later. Either of you takes it down with one press, and another one needs another yes. An order that began more than a year ago can't have one, because what each day was like is known for a year.

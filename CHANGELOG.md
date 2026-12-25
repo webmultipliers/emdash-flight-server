@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.88.0
+
+- **Add numbers of your own to a sponsor's results.** You know things the server can't count, such as how many people read the article an ad was in. On the order, under **For the sponsor**, say what the number is, for which days and where it is from. The sponsor sees it apart from what was counted, with your website's name on it. It changes no total, share or price. [How to add one](docs/selling.md#add-numbers-of-your-own).
+- **Show others how an ad did.** An order that is over can have a public page: what was sold, on how many of its days the ad ran, and whether it got its share. It has no price and no other sponsor. You ask, and only the sponsor can agree, on their private page, after reading exactly what it says. Either of you takes it down with one press. [How it works](docs/selling.md#show-others-how-an-ad-did).
+- **Members can see no ads.** Say so on the page, with `<meta name="flight-ads" content="off">` or `flight.setConfig( { ads: false } )`. The script then asks for nothing and leaves no gaps, and the server isn't told who is a member. There are lines ready for [WordPress](docs/wordpress.md#show-members-no-ads) and [Ghost](docs/ghost-and-emdash.md#ghost). [What the script does](docs/implementation.md#show-members-no-ads).
+- Connected tools can read your own numbers in the new file `figures`. An ad costs what it did.
+- **Going back:** An older version shows none of your own numbers, its public pages don't open, and members see ads again.
+
 ## 0.87.0
 
 - **A sponsor's own system can say what was sold.** Turn it on for an order under **For the sponsor**. The sponsor's page then has an address, a secret and an example for their shop. Results show the sales beside the clicks, on your screens and theirs, and say that the sponsor reported them. Only a total for each day is kept, nothing about who bought, and no sale is matched to a reader. [How it works](docs/connections.md#hear-from-a-sponsor-what-was-sold).

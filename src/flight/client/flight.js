@@ -74,7 +74,7 @@
 	const known = new WeakMap();
 	/** The elements a placement was already put next to. */
 	const anchors = new WeakSet();
-	/** What the page set with flight.setConfig(). Load is lazy, now or manual, and consent is true or false where the page says it itself. */
+	/** What the page set with flight.setConfig(). Load is lazy, now or manual, and consent and ads are true or false where the page says so itself. */
 	const settings = { targeting: {}, load: "lazy" };
 	let looking = 0;
 	let busy = false;
@@ -362,6 +362,10 @@
 	}
 	/** Whether the page may ask for ads now. Only a site that waits for a yes has it any other way. */
 	const may = () => !config.wait || previewing !== undefined || consent()?.ads === true;
+
+	/** Whether this page shows no ads, such as to a member. The page says so, and the server is told nothing. A preview link still shows its ad. */
+	const adFree = () =>
+		previewing === undefined && (settings.ads === undefined ? document.querySelector('meta[name="flight-ads"]')?.content === "off" : !settings.ads);
 
 	let last;
 	/** An answer came or changed. One that lets fewer in takes the ads with code of their own away, and asks again. */
@@ -1154,14 +1158,14 @@
 			return;
 		}
 		busy = true;
-		while (waiting.size && may() && open()) {
+		while (waiting.size && may() && open() && !adFree()) {
 			const elements = [...waiting].slice(0, MOST);
 			elements.forEach((element) => waiting.delete(element));
 			const were = elements.map(signature);
 			elements.filter((element) => !showings.has(element)).forEach((element) => tell(element, "request", { targeting: keys(element), sizes: sizes(element) }));
 			const answer = await learn(await (previewing ? preview(elements) : decide(elements)));
 			// One that changed while the answer came is asked about again as what it is now.
-			const same = elements.filter((element, index) => signature(element) === were[index]);
+			const same = elements.filter((element, index) => signature(element) === were[index] && !adFree());
 			put(same, answer && { ...answer, placements: answer.placements.filter((_, index) => same.includes(elements[index])) });
 		}
 		busy = false;
@@ -1270,6 +1274,10 @@
 	 */
 	function look() {
 		looking = 0;
+		if (adFree()) {
+			empty(slots());
+			return;
+		}
 		for (const { id, selector, position, onlyBanners, height } of config.placements) {
 			const marked = () => [...document.querySelectorAll(`[data-flight="${id}"]`)];
 			if (PLACED.test(position)) {
@@ -1337,13 +1345,28 @@
 	const ours = (element) => config.placements.some(({ id }) => id === element.dataset.flight);
 	const slots = (some) => (some === undefined ? [...document.querySelectorAll("[data-flight]")].filter(ours) : [some].flat().map(find).filter(Boolean));
 
+	/** Close slots on a page without ads, each once. They are looked at as new when the page shows ads again. */
+	function empty(some) {
+		for (const element of some.filter((one) => known.get(one) !== "none")) {
+			near.unobserve(element);
+			waiting.delete(element);
+			takeDown(element);
+			release(element);
+			known.set(element, "none");
+			close(element);
+		}
+	}
+
 	/** What a page can call. Each does what the markup does, so the two can be mixed. */
 	const api = {
 		site: config.site,
-		setConfig({ targeting, load, consent: said }) {
+		setConfig({ targeting, load, consent: said, ads }) {
 			Object.assign(settings.targeting, targeting);
 			if (["lazy", "now", "manual"].includes(load)) {
 				settings.load = load;
+			}
+			if (ads !== undefined) {
+				settings.ads = Boolean(ads);
 			}
 			if (said !== undefined) {
 				settings.consent = said;
@@ -1370,6 +1393,10 @@
 		},
 		/** Ask for a new ad, for some slots or all of them. */
 		request(some) {
+			if (adFree()) {
+				empty(slots(some));
+				return;
+			}
 			for (const element of slots(some)) {
 				near.unobserve(element);
 				known.set(element, signature(element));

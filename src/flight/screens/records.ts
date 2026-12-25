@@ -5,6 +5,8 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import type { Own } from "../shelf.ts";
 import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
+import { figuring } from "./figures.ts";
+import { showing } from "./showcase.ts";
 import { cameHere, telling } from "./outcomes.ts";
 import { type Act, tellActs } from "../acts.ts";
 import { asRead, insideOf, turnsOf } from "../days.ts";
@@ -1701,6 +1703,8 @@ function tabbed(
 						blocks: [
 							...(details.links ? sharing(order, details.links, server, all.version) : []),
 							...(details.teller !== undefined && order.kind !== "house" ? telling(order, details.teller, server, all.version) : []),
+							...(details.figures && order.kind !== "house" ? figuring(order, details.figures, all.version, given, day) : []),
+							...(details.showcase && order.kind !== "house" ? showing(order, details.showcase, all, server) : []),
 							...(details.papers ? agreeing(order, details.papers, all, given, day) : []),
 							...(details.proposals ? proposing("orders", id, details.proposals, all, given, server, day) : []),
 							...(letters.length > 0 ? [heading("Emails to its sponsor"), letterTable(letters)] : []),

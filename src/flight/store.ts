@@ -1727,7 +1727,9 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 			.bind(now, actor.name, actor.via, ONE[table], id),
 		...(table === "orders" ? [db.prepare("DELETE FROM checkouts WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders"
-			? ["sales", "tellers"].map((its) => db.prepare(`DELETE FROM ${its} WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)`).bind(id))
+			? ["sales", "tellers", "order_figures", "showcases"].map((its) =>
+					db.prepare(`DELETE FROM ${its} WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)`).bind(id),
+				)
 			: []),
 		...(table === "orders" ? [db.prepare("DELETE FROM letters WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM order_changes WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
@@ -1835,6 +1837,8 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 		db
 			.prepare("DELETE FROM proposals WHERE (order_id <> 0 AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)) OR lower(sponsor) = lower(?2)")
 			.bind(id, sponsor.name.trim()),
+		// The public page of their results, with the name that agreed to it.
+		db.prepare("DELETE FROM showcases WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?)").bind(id),
 		// What was accepted, for how much and when stays. Who typed their name, and how their business was named, doesn't.
 		db
 			.prepare(

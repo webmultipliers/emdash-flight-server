@@ -126,5 +126,5 @@ export async function onPage(html: string, site: object, before = "", serve: (se
 	const config = { server: "https://ads.example", site: "shop", label: "Sponsored", pages: [], placements, ...site };
 	window.eval(read("flight").replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)));
 	await rest(50);
-	return { asked, close: () => window.close() };
+	return { asked, window, close: () => window.close() };
 }

@@ -11,6 +11,7 @@ import type { Credit } from "./credits.ts";
 import { earnedLines, openMonth } from "./earned.ts";
 import { invoicesIn } from "./invoices.ts";
 import { billed } from "./load.ts";
+import { figuresOf } from "./figures.ts";
 import { outcomes } from "./outcomes.ts";
 import { COUNTS, fromUnits, KINDS, owing, STATUSES } from "./orders.ts";
 import { cell, MOST_ROWS, report } from "./report.ts";
@@ -24,6 +25,7 @@ export const FILES: Record<string, string> = {
 	results: "Results by day: served, seen and clicks of each ad",
 	links: "Posts and episodes, with their clicks",
 	outcomes: "What came of the clicks: sales sponsors report, and what your own ads led to",
+	figures: "Numbers of your own that you added to orders",
 	orders: "Orders, with what was paid and is owed",
 	payments: "Payments recorded",
 	credits: "Credit given to sponsors, used and ended",
@@ -151,7 +153,7 @@ function daysOf(file: string, asked: URLSearchParams, today: string): Days | str
 }
 
 /** The rows of one file. One more than a file holds means that there are too many. */
-async function rows(db: D1Database, file: string, { from, to }: Days, people: boolean, now: number): Promise<Told[]> {
+export async function rows(db: D1Database, file: string, { from, to }: Days, people: boolean, now: number): Promise<Told[]> {
 	const limit = MOST_ROWS + 1;
 	switch (file) {
 		case "orders":
@@ -169,6 +171,10 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 				times: one.times,
 				said_by: one.by,
 				clicks: one.clicks,
+			}));
+		case "figures":
+			return (await figuresOf(db, { from, to }, limit)).map(({ id, order_id, sponsor, name, number, starts, ends, source }) => ({
+				...{ id, order_id, sponsor, name, number, starts, ends, source },
 			}));
 		case "payments": {
 			const { results } = await db
@@ -293,6 +299,7 @@ const COLUMNS: Record<string, string[]> = {
 	results: ["day", "site", "placement", "sponsor", "ad", "served", "seen", "clicks", "seconds", "timed"],
 	links: ["day", "sponsor", "kind", "name", "address", "reached", "clicks", "automatic"],
 	outcomes: ["day", "order_id", "creative_id", "sponsor", "about", "what", "times", "said_by", "clicks"],
+	figures: ["id", "order_id", "sponsor", "name", "number", "starts", "ends", "source"],
 	orders: [
 		...["id", "name", "sponsor_id", "sponsor", "website", "contact", "site", "kind", "status", "starts", "ends", "amount", "currency", "paid", "owed"],
 		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited", "next_due", "next_owed", "invoiced", "traded", "given_free"],

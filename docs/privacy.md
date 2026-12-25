@@ -31,6 +31,8 @@ To choose an ad, the server also uses what is in this table, each only where one
 | Whether the browser asks for less data | The browser's setting | Yes or no |
 | The kind of device | The width of the window | Phone, tablet or desktop |
 
+A page can say that it has no ads, such as for a paying member. The script then asks for none, and the server isn't told: not who the member is, and not that there was such a page.
+
 One of these leaves a number behind: how often each page, topic and word of your list was asked for an ad on a day, as a total for each placement. Nothing in it says who was there, or which pages one reader saw.
 
 If your own privacy policy lists what is used to choose ads, you could write: *"Which ad you see depends on the page, and can depend on your country, region or city as your internet address suggests it, the time, the kind of device, how you came to this page (such as from a search engine) and whether your browser asks for less data. We don't keep any of this, and build no profile of you."* Leave out what your ads don't use. Some laws treat what a page reads from the browser as they treat cookies: have someone who knows yours confirm it.
@@ -55,6 +57,7 @@ A link in a sponsored post or a podcast passes through the server, which counts 
 | Email address on the waiting list, with the package and the days they wanted | The form | 90 days after you offered them the days, or after the first day they wanted, or until you remove them |
 | The name on a proposal, with your note and what you offered | You | A year after the day it held until, or until you delete it |
 | The name someone typed to accept an insertion order, when, and how you named their business in it | Their private page, and you | As long as the order. **Remove personal details** takes out both, and keeps what was agreed and when |
+| The name someone typed to agree to a public page of their results, and when. The page doesn't show it | Their private page | Until either of you takes the page down. **Remove personal details** does that too |
 | An ad they look at on your website while they still type it | Nothing is sent: it goes from one window of their browser to another | Nothing is kept. It is gone when they close the window |
 | What they want a post or an episode to be about | The form | Declined: 90 days after your answer. Booked or waiting: until you delete the request or remove the sponsor's details |
 | A picture they sent with a request | The form | Booked: it is in your media library, until you delete it there. Declined: 90 days after your answer. Deleted: within two hours. Until you book it, only you and they can open it. What a camera writes in the file, such as where and when a photo was taken, is taken out as it arrives |
@@ -99,7 +102,7 @@ The change log says who changed what, by name, for as long as the server exists.
 
 ## When someone asks to be removed
 
-1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, their address for invoices and on them, your notes, the email address, messages and what a post should be about in their requests, their place on the waiting list, a prospect of the same name or email address, the proposals from their orders or with their name on them, their notes on ads, their names on insertion orders and the emails to them, and stops their results by email. Their ads, orders and totals stay. An account that is only for this sponsor is deleted too. One that also has other sponsors loses this one: delete it under **Accounts** if the person asks.
+1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, their address for invoices and on them, your notes, the email address, messages and what a post should be about in their requests, their place on the waiting list, a prospect of the same name or email address, the proposals from their orders or with their name on them, their notes on ads, their names on insertion orders, the public pages of their results and the emails to them, and stops their results by email. Their ads, orders and totals stay. An account that is only for this sponsor is deleted too. One that also has other sponsors loses this one: delete it under **Accounts** if the person asks.
 2. If they never became a sponsor, delete them under **Prospects** if they are there. Then open their request under **Requests** and delete it. If they are on the waiting list on that screen, remove them there. If you made a proposal for them, **Deals** lists it: open what it was made from, and press **Delete it**.
 3. If you turned on contact details for a connection, remove them in that tool too.
 4. If the sponsor's name is a person's name, change the name too.

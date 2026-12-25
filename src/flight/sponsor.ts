@@ -60,6 +60,8 @@ import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, r
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
 import { draftLink, FRAGMENT, previewToken } from "./preview.ts";
 import { type Act, actsIn, redeem, tellActs } from "./acts.ts";
+import { type Figure, FIGURES_NOTE, figuresOf, sayNumber } from "./figures.ts";
+import { agreeToShow, namedOn, type Showcase, type Shown, showcaseAddress, showcaseOf, shownFor, takeDown } from "./showcase.ts";
 import { GOALS_NOTE, type Outcome, outcomes, SALES, SALES_NOTE, type Teller, tellerAddress, tellerOf } from "./outcomes.ts";
 import { type AdDid, adsDid, inView, fromHosts, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
@@ -1048,10 +1050,11 @@ async function resultsOf(db: D1Database, booked: Records, now: number, heading =
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today)) : "";
 	const came = cameBox(await outcomes(db, { order: order.id }), booked.flights.length > 0);
+	const own = figureBox(await figuresOf(db, { order: order.id }), booked.sites[0]?.name ?? "The publisher");
 	// One that isn't on the website has nothing served, and that isn't bad news.
-	if (booked.flights.length === 0 && links) return heading + links + came;
+	if (booked.flights.length === 0 && links) return heading + links + came + own;
 	const placed = (await onSite(db, booked, now)) + came + (order.shares ? await soldAndGot(db, booked, now) : "");
-	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed);
+	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed) + own;
 }
 
 /** What came of the clicks, beside them, and who says so. */
@@ -1065,6 +1068,112 @@ function cameBox(came: Outcome[], placed: boolean): string {
 	<table><tbody>${lines.map(([what, by, times]) => `<tr><th scope="row">${esc(what)}<br><span class="hint">${by}</span></th><td>${times.toLocaleString("en-US")}</td></tr>`).join("")}</tbody></table>
 	${folded("How this is counted", came[0].by === "sponsor" ? SALES_NOTE : GOALS_NOTE)}`;
 }
+
+/** What the public page of an order's results says, with its sponsor's name where that is shown. */
+function shownWords(it: Shown, name: string): string {
+	const spots = it.spots.map(
+		(one) =>
+			`<tr><th scope="row">${esc(one.spot)}</th>${[one.sold, one.part, one.got].map((each) => `<td>${esc(each)}</td>`).join("")}</tr><tr><td colspan="4" class="hint said">${esc(one.verdict)}</td></tr>`,
+	);
+	return `<header><p class="hint">${esc(it.site)}</p><h1>What an ad on ${esc(it.site)} did</h1><p>${esc(name || "A sponsor")} advertised here${it.of === 1 ? " on" : " from"} ${esc(it.days)}.</p></header>
+	<p><strong>The ad ran on ${it.ran} of ${it.of} ${it.of === 1 ? "day" : "days"}.</strong></p>
+	<div class="wide" tabindex="0" role="region" aria-label="What was sold, and what the ad got"><table><thead><tr>${["Spot", "Sold", "Its part", "It got"].map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead><tbody>${spots.join("")}</tbody></table></div>
+	${it.posts.length > 0 ? `<h2>Also part of it</h2><ul>${it.posts.map((one) => `<li>${esc(one)}</li>`).join("")}</ul>` : ""}
+	<p class="hint">Sold is the share of the views of that spot. Its part is what that came to of all the times the spot was asked for an ad, and It got is how much of them the ad had. A small difference is chance, because every view is drawn.</p>`;
+}
+
+/** Answer with the public page of an order's results. There is one only while its sponsor agrees. */
+export async function shownPage(request: Request, db: D1Database, key: string, tooMany: () => Promise<boolean>): Promise<Response> {
+	try {
+		if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET" } });
+		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		await ready(db);
+		const one = await db.prepare("SELECT * FROM showcases WHERE key = ? AND at > 0").bind(key).first<Showcase>();
+		if (!one) return say(404, "There is nothing here", "Check that you have the whole link. The page may have been taken down.");
+		const booked = await loadOrder(db, one.order_id);
+		const site = booked.orders[0] && siteOf(booked.orders[0], booked);
+		const it = JSON.parse(one.words) as Shown;
+		return page(
+			200,
+			`What an ad on ${it.site} did`,
+			`${shownWords(it, await namedOn(db, booked.orders[0]?.sponsor_id ?? 0))}
+			<p class="hint">${esc(it.site)} shows this with the sponsor’s consent, given on ${esc(date(dayIn(one.at, site?.time_zone ?? "UTC")))}. The numbers were counted by the server that shows the ads.</p>
+			${site?.selling ? `<p><a href="/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`,
+			site,
+		);
+	} catch (error) {
+		console.error("[flight]", error);
+		return say(503, "Something went wrong", "Try again in a few minutes.");
+	}
+}
+
+/** On a sponsor's private page: that such a page is asked for, or is up, and how to take it down. */
+const showBox = (its: Showcase | null, name: string, path: string, server: string): string =>
+	its === null
+		? ""
+		: its.at === 0
+			? `<div class="box" id="shown"><p><strong>${esc(name)} would like to show how your ad did.</strong> It would be a public page, without a price. Nobody can open it unless you agree.</p><p><a href="${esc(path)}?show">Read the page and decide</a></p></div>`
+			: `<div class="box" id="shown"><p><strong>How your ad did is public.</strong> ${esc(its.name)} agreed on ${moment(its.at)}. <a href="${esc(showcaseAddress(server, its))}">Open the page</a></p>${unshowing(path, "Take it down")}</div>`;
+const unshowing = (path: string, label: string): string =>
+	`<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="unshow"><button class="quiet">${label}</button></form>`;
+
+/** The public page as it would be, for its sponsor to read and agree to. */
+async function showPage(db: D1Database, booked: Records, order: Order, url: URL, now: number, wrong?: { name: string; says: string }): Promise<Response> {
+	const its = await showcaseOf(db, order.id);
+	const words = await shownFor(db, order.id, now);
+	if (!its || its.at > 0 || "why" in words)
+		return say(404, "There is nothing to agree to", "It isn’t asked for any longer, or you agreed already. The page of your booking says so.");
+	const sponsor = await namedOn(db, order.sponsor_id);
+	const site = siteOf(order, booked);
+	const name = site?.name ?? "The publisher";
+	return page(
+		wrong ? 422 : 200,
+		"A public page about your ad",
+		`<div class="box"><p><strong>This is what anyone could read.</strong> It isn’t public yet. Decide at the end.</p></div>
+		${shownWords(words, sponsor)}
+		<form method="post" action="${esc(url.pathname)}"><h2>Make it public</h2>
+		<p>${sponsor ? `It names you, because ${esc(name)} names you to readers as a sponsor. If that ends, it says “A sponsor”.` : `It says “A sponsor” and not who you are. If ${esc(name)} later names you to readers as a sponsor, it has your name too.`} You can take it down on the page of your booking at any time.</p>
+		<input type="hidden" name="do" value="show"><input type="hidden" name="mark" value="${await hashOf(JSON.stringify(words))}">
+		<div class="field"><label for="name">Your first and last name</label>${wrong ? `<p class="problem" id="name-wrong">${esc(wrong.says)}</p>` : ""}<input id="name" name="name" type="text" autocomplete="name" required maxlength="${LONGEST_NAME}" value="${esc(wrong?.name ?? "")}"${wrong ? ' aria-invalid="true" aria-describedby="name-wrong"' : ""}><p class="hint">Your name, the time and these exact words are kept until the page is taken down. Your name isn’t on it.</p></div>
+		<button>Agree and make it public</button></form>
+		<p></p>${unshowing(url.pathname, "No, don’t show it")}`,
+		site,
+	);
+}
+
+/** A sponsor's yes to it, or their no. */
+async function deciding(db: D1Database, booked: Records, order: Order, sent: URLSearchParams, url: URL, now: number): Promise<Response> {
+	const back = new Response(null, { status: 303, headers: { Location: `${url.pathname}#shown`, "Cache-Control": "no-store" } });
+	const server = await mainOf(db, url.origin);
+	if (sent.get("do") === "unshow") {
+		await takeDown(db, order.id, now, undefined, server);
+		return back;
+	}
+	const its = await showcaseOf(db, order.id);
+	// Pressed twice, it is kept once.
+	if (its && its.at > 0) return back;
+	const words = await shownFor(db, order.id, now);
+	if (!its || "why" in words) return say(409, "This can’t be agreed to now", "It isn’t asked for any longer. Go back and reload the page of your booking.");
+	if (sent.get("mark") !== (await hashOf(JSON.stringify(words))))
+		return say(
+			409,
+			"The page has changed",
+			"Its numbers changed after you opened it, so nothing was made public. Go back and reload it to read it as it is now.",
+		);
+	const name = clean(sent.get("name") ?? "");
+	const says = name === "" ? "Type your name to agree." : name.length > LONGEST_NAME ? `Use ${LONGEST_NAME} characters or fewer.` : "";
+	if (says) return showPage(db, booked, order, url, now, { name, says });
+	await agreeToShow(db, order.id, words, name, server, now);
+	return back;
+}
+
+/** What the operator adds to the results, apart from what was counted and as theirs. */
+const figureBox = (figures: Figure[], name: string): string =>
+	figures.length > 0
+		? `<h3>What ${esc(name)} says</h3>
+	<table><tbody>${figures.map((one) => `<tr><th scope="row">${esc(one.name)}<br><span class="hint">${esc(span(one.starts, one.ends))}. From: ${esc(one.source)}</span></th><td>${sayNumber(one.number)}</td></tr>`).join("")}</tbody></table>
+	<p class="hint">${esc(name)} added these numbers. ${FIGURES_NOTE}</p>`
+		: "";
 
 /** Where a sponsor's own system says what was sold. Only their private page has it. */
 const tellerBox = (teller: Teller, server: string): string => `<details class="shown" id="sales"><summary>Report your sales</summary>
@@ -1378,6 +1487,7 @@ async function bookingPage(
 		}
 		const which = url.searchParams.get("agreement");
 		if (which !== null && booked && order) return agreementPage(db, booked, order, which, url, now);
+		if (url.searchParams.has("show") && booked && order) return showPage(db, booked, order, url, now);
 		const picture = url.searchParams.get("sent");
 		if (picture !== null && order && bucket) {
 			const its = await db.prepare("SELECT img FROM order_changes WHERE id = ? AND order_id = ?").bind(picture, order.id).first<{ img: string }>();
@@ -1396,6 +1506,7 @@ async function bookingPage(
 	const sent = upload?.sent;
 	if (order && bucket && (sent?.get("do") === "keep" || sent?.get("do") === "drop")) return shelving(db, bucket, order, upload as Upload, url, now);
 	if (sent?.get("do") === "accept" && booked && order) return accepting(db, booked, order, sent, url, now);
+	if ((sent?.get("do") === "show" || sent?.get("do") === "unshow") && booked && order) return deciding(db, booked, order, sent, url, now);
 	if (sent?.get("do") === "pay" && booked && order) return startPaying(db, booked, sent, site, url, now, send);
 	if (sent && booked && order) {
 		const changed = await changeSent(db, booked, sent, upload?.pictures[0] ?? null, site?.name ?? names(booked).where, url, now, send, bucket);
@@ -1685,6 +1796,7 @@ async function standingPage(
 		${order ? await invoiceBox(db, order) : ""}
 		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${teller ? tellerBox(teller, server) : ""}
+		${order ? showBox(await showcaseOf(db, order.id), name, pathname, server) : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		${theirs ? againBox(theirs, booked?.sites ?? [], pathname, searchParams.has("kept") || (ends !== "" && ends < today)) : ""}
 		<h2>Booking</h2>
@@ -1979,6 +2091,8 @@ form > .field { margin-block-end: 2rem; }
 .field label { display: block; font-weight: 600; }
 pre { margin: 0; padding: 0.75rem 1rem; overflow-x: auto; border-radius: 0.375rem; background: light-dark(#f3f3f3, #262626); font-size: 0.875rem; }
 .hint { color: var(--quiet); font-size: 0.9375rem; }
+tr:has(+ tr > .said) > * { border: 0; padding-block-end: 0; }
+td.said { text-align: start; }
 .field .hint, .field .problem { margin: 0; }
 input:not([type=radio], [type=checkbox]), select, textarea { display: block; width: 100%; margin-block-start: 0.25rem; padding: 0.625rem; border: 1px solid var(--quiet); border-radius: 0.375rem; background: Field; color: FieldText; font: inherit; }
 input[type=date] { max-width: 14rem; }

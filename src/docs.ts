@@ -27,6 +27,7 @@ const NAMES: Record<string, string> = {
 	importing: "Importing",
 	connections: "Connections",
 	claude: "Claude",
+	"own-domain": "Your own domain",
 	privacy: "Privacy",
 	costs: "Costs and limits",
 	backup: "Backups",

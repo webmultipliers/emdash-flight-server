@@ -39,6 +39,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Bring bookings from a spreadsheet, or records from Revive Adserver | [Importing](docs/importing.md) |
 | Connect a spreadsheet, a CRM or bookkeeping | [Connections](docs/connections.md) |
 | Run it with Claude | [Claude](docs/claude.md) |
+| Give it an address of your own, before or after setup | [Your own domain](docs/own-domain.md) |
 | Write your privacy policy | [Privacy](docs/privacy.md) |
 | Know what it costs, and how much it can take | [Costs and limits](docs/costs.md) |
 | Keep a copy, or move to a new server | [Backups](docs/backup.md) |

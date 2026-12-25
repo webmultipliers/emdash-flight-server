@@ -349,7 +349,7 @@ The two private links are enough for most sponsors. Someone who comes back often
 
 **When someone loses their passkey**, make a new link on the account's screen. Be sure that it is them who asks: call them, or write to an address you already had. Once the link is used, their earlier passkeys stop working and they are signed out everywhere else. If the device was stolen, turn the account off and on first: that ends its passkeys at once. There is no other way back in, by email or otherwise. They can prevent it by adding a second passkey on another device.
 
-**When your server moves to another address**, passkeys made at the old one don't work there. Each account's screen says so. Make everyone a new link.
+**When your server moves to another address**, passkeys made at the old one don't work there. Each account's screen says so. Make everyone a new link. [Your own domain](own-domain.md#move-a-server-that-already-runs) has the rest of a move.
 
 **To take access away**, unlink one sponsor, or turn the account off. Both work from their next click. Turning it off also ends its passkeys for good, so do that at once when you think someone else got in. To let its owner back in, turn it on and make a new link. Private links, such as those for results and invoices or of a request they sent, are separate and go on working: replace those on the order.
 

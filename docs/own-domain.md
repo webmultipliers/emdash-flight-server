@@ -1,0 +1,60 @@
+# Using your own domain
+
+Your server comes with an address that ends in `workers.dev`. It works, and you can keep it. With your own domain it is something like `sponsors.example.com` instead.
+
+What that gets you:
+
+- **Sponsors see your name** on the media kit, the booking pages, their results and the links in your emails.
+- **The links are yours.** If you ever [move to a new server](backup.md#making-a-server-from-a-backup), the domain can move with you, and the scripts and links go on working.
+- **It is meant for this.** Cloudflare recommends a domain for anything that matters to you, and [describes `workers.dev`](https://developers.cloudflare.com/workers/configuration/routing/workers-dev/) as one for personal projects.
+- **Fewer readers without ads, perhaps.** Some blocking rules only stop what comes from another domain than the page. An address under your website's own domain isn't that. It is no way around ad blockers.
+
+It changes nothing about what an ad costs you.
+
+## What you need
+
+A domain that uses Cloudflare's DNS, in the same Cloudflare account as your server. If yours is somewhere else, [add it to Cloudflare](https://developers.cloudflare.com/dns/zone-setups/full-setup/setup/) first. That moves the DNS of the whole domain, its website and email too, so check that every record came along.
+
+Choose a name that ad blockers leave alone. Common lists stop every address that starts with `ads.`, `adserver.`, `adv.`, `banner.` or `promo.`. `sponsors.example.com` is a good one.
+
+## Add it
+
+1. In Cloudflare, open your Worker, then Settings, Domains & Routes, and choose **Add**, **Custom Domain**.
+2. Type the whole name, such as `sponsors.example.com`. If it already has a CNAME record, Cloudflare refuses it until you delete that record. Check first that nothing uses it.
+3. Cloudflare makes the DNS record and the certificate. Open `/_emdash/admin` at the new address: once you see your server, it is ready.
+
+**On a new server, do this first**, then enter the setup code and make your sign-in at the new address. You are done.
+
+## Move a server that already runs
+
+Nothing stops when you add a domain: the server answers at both addresses. Leave the old one on, and you can take your time with the rest.
+
+The first two steps were tried on December 24, 2026, with EmDash 1.8.0 on a computer with two addresses, not yet on Cloudflare.
+
+1. In the admin at the old address, open Settings, General. Beside **Site URL**, press **Change domain**, enter the new one and press **Check and switch**. The check can fail although the domain works, because a Worker can't always reach itself. If your server opens at the new address in your browser, press **Use … anyway**.
+2. On the same page, press **Continue on** your new address. It signs you in there once, within 5 minutes. Add a passkey: the one you have works only at the old address.
+3. From now on, open the admin only at the new address. It gives out scripts and links with the address you opened it at, and emails to sponsors link to the address where the admin was last used.
+4. Go through the list below.
+
+| What | What to do |
+| --- | --- |
+| The script on your websites | Nothing at once: it goes on working. Copy the new one when it suits you. If a page has a content security policy, add the new address to it first |
+| Links you sent to sponsors, and tracked links in newsletters | Nothing. They work for as long as the old address does |
+| Emails that already wait to be sent | They have the old address, which works too |
+| "Advertise here" ads | They lead to the old address. Change the link of each one |
+| People who help you in the admin | Each needs a passkey at the new address. With [emails](emails.md) set up, they sign in there with a link by email and add one. An administrator can also do step 2. Anyone else goes on at the old address until emails work |
+| [Sponsors who sign in](selling.md#let-a-sponsor-or-an-agency-sign-in) | Make each account a new link, at the new address |
+| [Claude](claude.md) and other apps | They go on at the old address. To move one, add it again with the new address |
+| [Spreadsheets and other tools](connections.md) that read your numbers | The same: they go on, and you can change the address in them |
+
+## Leave the old address on
+
+Emails and newsletters stay in people's mailboxes, and their links have the old address. Turned off, they lead nowhere, and a website that still has the old script shows no ads. It costs nothing to keep.
+
+Turning it off in Cloudflare doesn't last either: the next update turns it on again.
+
+**If you add the domain to `cloudflare.config.ts` instead** of in Cloudflare, write `workersDev: true` beside `domains`. Without it, the deploy turns the old address off. A domain you added in Cloudflare needs no line there, and stays through updates.
+
+## Several websites
+
+One server can have several addresses, and answers the same at each. So a website can load its script from an address under its own domain. Emails and the media kit don't know that yet: emails to every website's sponsors have one address, and the media kit shows all websites that are open to sponsors. [Giving each its own](https://github.com/webmultipliers/emdash-flight-server/issues/236) is planned.

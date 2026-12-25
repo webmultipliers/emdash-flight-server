@@ -20,6 +20,12 @@ const run = Date.now().toString(36);
 const site = `proof-${run}`;
 const origin = `https://${site}.example`;
 
+// A server that was just started takes a while to answer.
+for (let tries = 1; !(await fetch(`${SERVER}/v1/decide`, { signal: AbortSignal.timeout(60_000) }).catch(() => null)); tries++) {
+	assert.ok(tries < 60, `Nothing answers at ${SERVER}. Start it with pnpm dev.`);
+	await new Promise((resolve) => setTimeout(resolve, 1000));
+}
+
 const signedIn = await fetch(`${SERVER}/_emdash/api/setup/dev-bypass?content=0`, { method: "POST" });
 const cookie = signedIn.headers
 	.getSetCookie()

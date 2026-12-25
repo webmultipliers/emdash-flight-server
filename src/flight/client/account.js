@@ -3,6 +3,10 @@
  * The server says what to ask (signin.ts), and checks every answer.
  */
 (() => {
+	/** Its sentences in the language of the page, which brings them (SCRIPTS in words.ts). */
+	const words = JSON.parse(document.documentElement.dataset.words ?? "{}");
+	const t = (said, ...values) => (words[said] ?? said).replace(/\{(\d)\}/g, (_, at) => values[at]);
+
 	const bytes = (text) => Uint8Array.from(atob(text.replaceAll("-", "+").replaceAll("_", "/")), (one) => one.charCodeAt(0));
 	const text = (buffer) =>
 		btoa(Array.from(new Uint8Array(buffer), (one) => String.fromCharCode(one)).join(""))
@@ -12,7 +16,7 @@
 
 	async function ask(body) {
 		const response = await fetch("/account/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-		const said = await response.json().catch(() => ({ problem: "Too many tries, or the server didn’t answer. Wait a minute, then try again." }));
+		const said = await response.json().catch(() => ({ problem: t("Too many tries, or the server didn’t answer. Wait a minute, then try again.") }));
 		if (said.problem) throw new Error(said.problem);
 		return said;
 	}
@@ -40,10 +44,10 @@
 
 	/** What a browser's own refusal means, in words. */
 	const WHY = {
-		NotAllowedError: "Nothing was chosen, or it took too long. Try again.",
-		InvalidStateError: "This device has a passkey for this account already.",
-		SecurityError: "Passkeys don’t work at this address.",
-		NotSupportedError: "This device can’t make the kind of passkey this needs. Try another one.",
+		NotAllowedError: t("Nothing was chosen, or it took too long. Try again."),
+		InvalidStateError: t("This device has a passkey for this account already."),
+		SecurityError: t("Passkeys don’t work at this address."),
+		NotSupportedError: t("This device can’t make the kind of passkey this needs. Try another one."),
 	};
 
 	for (const box of document.querySelectorAll("[data-passkey]")) {
@@ -52,7 +56,7 @@
 		box.hidden = false;
 		if (!window.PublicKeyCredential) {
 			box.hidden = true;
-			wrong.textContent = "This browser can’t use passkeys. Open this page in another one.";
+			wrong.textContent = t("This browser can’t use passkeys. Open this page in another one.");
 			continue;
 		}
 		const button = box.querySelector("button");

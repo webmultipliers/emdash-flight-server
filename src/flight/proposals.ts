@@ -16,9 +16,11 @@ import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayPost } from "./req
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
+import { speak, speaking } from "./speaking.ts";
 import { esc, page, paragraphs, say, shopOf } from "./sponsor.ts";
 import { type Actor, lately, type Order, type Package, Problem, type Records, sayLately, siteOf, type Values } from "./store.ts";
 import { addDays, dayIn, isDay, span, written } from "./time.ts";
+import { t, told } from "./words.ts";
 
 /** How long one holds unless the operator says otherwise, and how long it is kept after that, in days. */
 export const HOLDS_FOR = 14;
@@ -104,24 +106,24 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 	return {
 		site,
 		lines: [
-			["Package", one.name],
-			["What it is", one.about],
+			[t`Package`, one.name],
+			[t`What it is`, one.about],
 			[
-				"Where",
+				t`Where`,
 				spots
 					.filter((spot) => ids.includes(String(spot.id)))
 					.map((spot) => spot.name)
 					.join(", "),
 			],
-			["Pages", placed && (pages.map((key) => site.pages.find((each) => each.key === key)?.name ?? key).join(", ") || "Every page")],
-			["Share", placed && part(one.voice, one.whole === 1)],
-			["Dates", placed ? span(starts, placed) : ""],
-			["Post or episode", one.post && sayPost(one.post, starts)],
-			["Kind of ad", sayKinds(formats, sizes).replace(/^./, (first) => first.toUpperCase())],
-			["Payment", one.prepaid ? "Before the ad runs" : ""],
-			["Renewing", placed && renewing(renewTime(one.days, one.renew_days))],
+			[t`Pages`, placed && (pages.map((key) => site.pages.find((each) => each.key === key)?.name ?? key).join(", ") || t`Every page`)],
+			[t`Share`, placed && part(one.voice, one.whole === 1)],
+			[t`Dates`, placed ? span(starts, placed) : ""],
+			[t`Post or episode`, one.post && sayPost(one.post, starts)],
+			[t`Kind of ad`, sayKinds(formats, sizes).replace(/^./, (first) => first.toUpperCase())],
+			[t`Payment`, one.prepaid ? t`Before the ad runs` : ""],
+			[t`Renewing`, placed && renewing(renewTime(one.days, one.renew_days))],
 		],
-		price: total === null ? UNPRICED : priceIn(total, one.currency),
+		price: total === null ? told(UNPRICED) : priceIn(total, one.currency),
 		steps: own === null && priced ? sayQuote(priced) : [],
 		past:
 			placed && past
@@ -137,7 +139,7 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 				: "",
 		holds: "",
 		// Tomorrow is the first day a sponsor could choose. Today is only the operator's to offer.
-		warns: free || starts === today ? "" : " Those days aren’t free right now: look at Availability before you send it.",
+		warns: free || starts === today ? "" : ` Those days aren’t free right now: look at Availability before you send it.`,
 	};
 }
 
@@ -161,8 +163,8 @@ async function fromOrder(db: D1Database, order: Order, all: Records, past: boole
 						flights.some((one) => one.pages !== "" || one.except_pages !== ""),
 					)
 				: "",
-		holds: order.held_until && !lapsed(order, today) ? `These days are kept for you until ${written(order.held_until)}.` : "",
-		warns: lapsed(order, today) ? " Its hold has ended, so its days are free for others." : "",
+		holds: order.held_until && !lapsed(order, today) ? t`These days are kept for you until ${written(order.held_until)}.` : "",
+		warns: lapsed(order, today) ? ` Its hold has ended, so its days are free for others.` : "",
 	};
 }
 
@@ -180,6 +182,8 @@ export async function propose(db: D1Database, view: Source, id: number, values: 
 	if (note.length > LONGEST.note) throw new Problem(`Keep the note to ${LONGEST.note.toLocaleString("en-US")} characters.`);
 	const all = await load(db, { now, sites: actor.sites, ...(view === "orders" && { whole: { orders: [id] } }) });
 	const past = values.past === true;
+	const drafted = view === "orders" ? all.orders.find((one) => one.id === id) : undefined;
+	const its = drafted ? siteOf(drafted, all) : all.sites.find((one) => one.id === all.packages.find((each) => each.id === id)?.site_id);
 	const offer = async (): Promise<Offer> => {
 		if (view === "orders") {
 			const order = all.orders.find((one) => one.id === id);
@@ -191,7 +195,7 @@ export async function propose(db: D1Database, view: Source, id: number, values: 
 		if (!one || !site) throw new Problem("That package is gone.");
 		return fromPackage(db, one, site, { starts: text("starts"), page: text("page"), price: text("price") }, past, now);
 	};
-	const { site, warns, lines, ...rest } = await offer();
+	const { site, warns, lines, ...rest } = await speaking(its, offer);
 	const today = dayIn(now, site.time_zone);
 	const ends = text("ends");
 	if (!isDay(ends) || ends < today || ends > addDays(today, AHEAD)) throw new Problem("Choose until when it holds, from today to a year from now.");
@@ -258,33 +262,34 @@ const STYLE = `
 export async function proposalPage(request: Request, db: D1Database, key: string, tooMany: () => Promise<boolean>, now: number): Promise<Response> {
 	try {
 		if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET" } });
-		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		if (await tooMany()) return say(429, t`Too many requests`, t`Wait a minute, then try again.`);
 		await ready(db);
 		const one = await db.prepare("SELECT * FROM proposals WHERE key = ?").bind(key).first<Row>();
 		const row = one && (await db.prepare("SELECT * FROM sites WHERE id = ?").bind(one.site_id).first<SiteRow>());
-		if (!one || !row) return say(404, "There is nothing here", "Check that you have the whole link. It may have been turned off.");
+		if (!one || !row) return say(404, t`There is nothing here`, t`Check that you have the whole link. It may have been turned off.`);
 		const site = toSite(row);
+		await speak(site);
 		const it = JSON.parse(one.words) as Words;
 		const over = one.ends < dayIn(now, site.time_zone);
 		const answer = it.reply_to
-			? `To say yes or to ask something, write to <a href="mailto:${esc(encodeURI(it.reply_to))}">${esc(it.reply_to)}</a>.`
-			: `To say yes or to ask something, answer ${esc(it.site)} the way this reached you.`;
+			? `${t`To say yes or to ask something, write to <a href="mailto:${esc(encodeURI(it.reply_to))}">${esc(it.reply_to)}</a>.`}`
+			: t`To say yes or to ask something, answer ${esc(it.site)} the way this reached you.`;
 		return page(
 			200,
-			`${it.site} for ${one.sponsor}`,
-			`<header><p class="hint">Proposal for ${esc(one.sponsor)}, ${esc(written(dayIn(one.at, site.time_zone)))}</p><h1>Sponsor ${esc(it.site)}</h1>${paragraphs(it.note)}</header>
-			${over ? `<p class="box"><strong>This proposal ended on ${esc(written(one.ends))}.</strong> It is shown as it was sent. Ask ${esc(it.site)} for a new one.</p>` : ""}
+			t`${it.site} for ${one.sponsor}`,
+			`<header><p class="hint">${t`Proposal for ${esc(one.sponsor)}, ${esc(written(dayIn(one.at, site.time_zone)))}`}</p><h1>${t`Sponsor ${esc(it.site)}`}</h1>${paragraphs(it.note)}</header>
+			${over ? `<p class="box">${t`<strong>This proposal ended on ${esc(written(one.ends))}.</strong> It is shown as it was sent. Ask ${esc(it.site)} for a new one.`}</p>` : ""}
 			<dl>${it.lines.map(([name, said]) => `<dt>${esc(name)}</dt><dd>${esc(said).replaceAll("\n", "<br>")}</dd>`).join("")}</dl>
-			<div class="offered"><p class="price">${esc(it.price)}</p>${it.steps.length > 0 ? `<p class="hint">${it.steps.map(esc).join("<br>")}</p>` : ""}${over ? "" : `<p>It holds until ${esc(written(one.ends))}.</p>`}</div>
-			${over ? "" : `<p>${it.holds ? esc(it.holds) : "Nothing is booked yet, and the days aren’t held for you."} ${answer}</p>`}
-			${it.past ? `<h2>What these places did</h2><p>${esc(it.past)}</p>` : ""}
-			${it.terms ? `<h2>Terms</h2>${paragraphs(it.terms)}` : ""}
-			<p class="hint shown">To keep this on paper, print the page, or save it as a PDF from your browser’s print screen.</p>`,
+			<div class="offered"><p class="price">${esc(it.price)}</p>${it.steps.length > 0 ? `<p class="hint">${it.steps.map(esc).join(`<br>`)}</p>` : ""}${over ? "" : `<p>${t`It holds until ${esc(written(one.ends))}.`}</p>`}</div>
+			${over ? "" : `<p>${it.holds ? esc(it.holds) : t`Nothing is booked yet, and the days aren’t held for you.`} ${answer}</p>`}
+			${it.past ? `<h2>${t`What these places did`}</h2><p>${esc(it.past)}</p>` : ""}
+			${it.terms ? `<h2>${t`Terms`}</h2>${paragraphs(it.terms)}` : ""}
+			<p class="hint shown">${t`To keep this on paper, print the page, or save it as a PDF from your browser’s print screen.`}</p>`,
 			site,
 			{ style: STYLE },
 		);
 	} catch (error) {
 		console.error("[flight]", error);
-		return say(503, "Something went wrong", "Try again in a few minutes.");
+		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }

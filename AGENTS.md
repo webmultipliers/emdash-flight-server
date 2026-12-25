@@ -85,6 +85,9 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/tokens.ts`        | The signed tokens a count must carry                                                            |
 | `src/flight/sites.ts`         | A site as it is read from its row, and whether a page's domain is one of its own                |
 | `src/flight/styles.ts`        | A site's own CSS on the pages sponsors see: what it can't hold, because it would load something. Pure |
+| `src/flight/words.ts`         | What sponsors read, in the language of their site: `` t`…` `` for a sentence, `asWords()` for a list of them, and the languages there are. Pure |
+| `src/flight/speaking.ts`      | Whose language it is while a page or an email is made, and loading its words. Server only       |
+| `src/flight/words/`           | The translations, one file for each language, by the English sentence                           |
 | `src/flight/time.ts`          | Days and clocks in a site's time zone                                                           |
 | `src/flight/sender.ts`        | A sender's address, shortened, for the limits                                                   |
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
@@ -410,6 +413,8 @@ By subject. Read the ones for what you change.
 - Accounts are for administrators only and have no tool, so nothing that Claude reads can lead to someone getting in. The change log names no one of them.
 - A deal's stage is never stored or set by hand: `deals()` works it out. The weekly email holds only what waits for the operator, and isn't sent when nothing does.
 - The pages sponsors see carry the site's name, logo and color, and never this product's. Both, and its own CSS (`stylesOf()` in `styles.ts`), are checked again where they are written (`look()` in `sponsor.ts`), because a backup can bring any value. That CSS loads nothing, by its own check and by the header of `page()`: a private page's address is its only key. The names `docs/selling.md` lists for it, such as `--brand` and `.box`, never change.
+- Everything Flight says to a sponsor is in the language of their site (`language`). A sentence for them is written whole, as `` t`Ends on ${day}` ``, never put together from pieces, because another language orders them another way. A list of them is in `asWords()`, and what a script of a page says is in `SCRIPTS` (`words.ts`) too. Each needs its line in every file of `words/`: `tests/words.test.ts` names the missing ones and those nothing uses any more.
+- Which language that is follows from the record: `answering()` starts a page, `speak()` names its site, `speaking()` does something for another one, and `inEnglish()` is for what the operator reads, such as alerts and the change log (`speaking.ts`). The admin and files are English. What is kept for good, such as a proposal, stays in the words it was written in.
 - A sponsor's contacts are lines of text (`contactsOf()`). The change log says that they or the notes changed, never what they say.
 - What a sponsor agreed to (`agreed`) is written once, in the words they read. Only removing personal details changes it.
 - Something new that is kept about a person needs its line in `docs/privacy.md` and its place in `forget()` (`store.ts`), and an end.

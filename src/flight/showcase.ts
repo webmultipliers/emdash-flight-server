@@ -13,8 +13,10 @@ import { daysOn } from "./engine.ts";
 import { newKey } from "./links.ts";
 import { loadOrder } from "./load.ts";
 import { ready } from "./schema.ts";
+import { speaking } from "./speaking.ts";
 import { type Actor, type Order, Problem, type Records, siteOf } from "./store.ts";
 import { addDays, dayIn, span, written } from "./time.ts";
+import { t, told } from "./words.ts";
 
 /** What such a page says. It has no price, no volume and no name: the sponsor's is added while they are also named to readers. */
 export interface Shown {
@@ -57,7 +59,7 @@ function notYet(order: Order, today: string): string {
 export function writeShown(order: Order, all: Records, audited: Audited[], served: string[], today: string): Shown | { why: string } {
 	const why = notYet(order, today);
 	if (why) return { why };
-	if (audited.length === 0) return { why: "No ad of this order ran on a website, so there is no share to show." };
+	if (audited.length === 0) return { why: t`No ad of this order ran on a website, so there is no share to show.` };
 	// The days its flights were booked for, also those on which nothing showed.
 	const booked = new Set<string>();
 	for (const one of all.flights.filter((each) => each.order_id === order.id)) {
@@ -71,15 +73,15 @@ export function writeShown(order: Order, all: Records, audited: Audited[], serve
 		ran: served.length,
 		of: new Set([...booked, ...served]).size,
 		spots: audited.map((one) => ({
-			spot: all.placements.find((each) => each.id === one.placement)?.name ?? "A spot",
+			spot: all.placements.find((each) => each.id === one.placement)?.name ?? t`A spot`,
 			sold: saySold(one),
 			part: sayDue(one),
 			got: sayGot(one),
-			verdict: VERDICTS[one.verdict],
+			verdict: told(VERDICTS[one.verdict]),
 		})),
 		posts: all.mentions
 			.filter((one) => one.order_id === order.id)
-			.map((one) => `${one.kind === "post" ? "A sponsored post" : "A sponsored podcast episode"}, ${written(one.day)}`),
+			.map((one) => `${one.kind === "post" ? t`A sponsored post` : t`A sponsored podcast episode`}, ${written(one.day)}`),
 	};
 }
 
@@ -96,7 +98,7 @@ export async function shownFor(db: D1Database, order: number, now: number, known
 		.bind(order)
 		.all<{ day: string }>();
 	const served = its.results.map((each) => each.day).filter((day) => day >= one.starts && day <= one.ends);
-	return writeShown(one, all, known ?? (await audit(db, { order }, now)).all, served, today);
+	return speaking(siteOf(one, all), async () => writeShown(one, all, known ?? (await audit(db, { order }, now)).all, served, today));
 }
 
 const noted = (db: D1Database, order: number, what: string, { name, via }: Actor, now: number) =>

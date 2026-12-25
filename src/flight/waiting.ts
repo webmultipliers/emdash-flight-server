@@ -13,6 +13,7 @@ import { listOf } from "./scope.ts";
 import type { Site } from "./sites.ts";
 import { type Actor, type Package, Problem, type Waiting } from "./store.ts";
 import { addDays, isDay, span } from "./time.ts";
+import { t } from "./words.ts";
 
 /** The most that wait for one site. */
 export const LISTED = 500;
@@ -88,10 +89,10 @@ export function readWish(
 	const at = wish.wanted.indexOf(" ");
 	const [id, page] = at < 0 ? [wish.wanted, ""] : [wish.wanted.slice(0, at), wish.wanted.slice(at + 1)];
 	const wanted = sold.find((one) => String(one.id) === id && (one.choose ? parts(one.pages).includes(page) : page === ""));
-	if (!wanted) problems.wanted = "Choose what you want.";
-	if (!isDay(wish.from) || wish.from <= today || wish.from > addDays(today, AHEAD)) problems.from = "Choose a day from tomorrow to a year from now.";
-	else if (wanted && isIn(wish.from, open(wanted, pagesOf(wanted, page)))) problems.from = "It is free from that day. Ask for it with the form above.";
-	if (!isEmail(wish.address) || wish.address.length > LONGEST.email) problems.address = "Use an email address such as name@example.com.";
+	if (!wanted) problems.wanted = t`Choose what you want.`;
+	if (!isDay(wish.from) || wish.from <= today || wish.from > addDays(today, AHEAD)) problems.from = t`Choose a day from tomorrow to a year from now.`;
+	else if (wanted && isIn(wish.from, open(wanted, pagesOf(wanted, page)))) problems.from = t`It is free from that day. Ask for it with the form above.`;
+	if (!isEmail(wish.address) || wish.address.length > LONGEST.email) problems.address = t`Use an email address such as name@example.com.`;
 	return { wish, problems, wanted, page };
 }
 

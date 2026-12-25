@@ -24,6 +24,7 @@ import { LEFT } from "../days.ts";
 import { fieldsOf, numbersOf, scatter } from "../inside.ts";
 import { named, options, pageNames } from "./shared.ts";
 import { places } from "../positions.ts";
+import { LANGUAGES } from "../words.ts";
 
 /** The part for what is the operator's alone (labels.ts). */
 const YOURS: [string, string[]] = ["Tags and fields of your own", ["labels", "facts"]];
@@ -65,7 +66,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	sites: [
 		["Ads on the site", ["label", "pages", "utm", "goals", "ceiling", "why", "timing", "stops"]],
 		["Consent", ["holds", "waits"]],
-		["Selling", ["selling", "tries", "try_page", "listing", "address", "logo", "color", "styles", "styled", "pitch", "terms"]],
+		["Selling", ["selling", "language", "tries", "try_page", "listing", "address", "logo", "color", "styles", "styled", "pitch", "terms"]],
 		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
 		["Invoices", ["business", "pay_to", "tax_label", "invoice_prefix", "invoice_first"]],
 	],
@@ -888,6 +889,11 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				),
 				picture("logo", "Logo on the pages sponsors see, from the media library (optional)", "No logo"),
 				input("color", "Color of the buttons on those pages (optional)", { placeholder: "#0a7d4b" }),
+				select(
+					"language",
+					"Language of what sponsors read: the pages, the emails and the dates in them. Your own words stay as you write them",
+					options(LANGUAGES),
+				),
 				input("styles", "Your own styles for those pages (optional), as CSS. It can load nothing from elsewhere, so there is no url() and no @import", {
 					multiline: true,
 					placeholder: "body { font-family: Georgia, serif; }",

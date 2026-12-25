@@ -40,6 +40,7 @@ import {
 	type Word,
 	wordsOf,
 } from "./approvals.ts";
+import { speak } from "./speaking.ts";
 import { story, type Talk, talkOn, theyWrote } from "./talk.ts";
 import { holds } from "./ads.ts";
 import { audit, sayDue, sayGot, saySold, tellReasons, VERDICTS } from "./audit.ts";
@@ -93,7 +94,7 @@ import {
 	saySizes,
 	termsMark,
 } from "./requests.ts";
-import { askingPrice, isMoving, isRising, POSTS, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
+import { askingPrice, isMoving, isRising, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import { COLOR, homeOf, type Site, type SiteRow, toSite } from "./sites.ts";
 import { loadOrder } from "./load.ts";
@@ -124,6 +125,7 @@ import {
 } from "./store.ts";
 import { isTaken, join, readWish, type Wish } from "./waiting.ts";
 import { addDays, dayIn, isDay, span as days, written as date } from "./time.ts";
+import { asWords, direction, language, listed, locale, scripted, t, told } from "./words.ts";
 
 /** The longest form it reads, in bytes. */
 const MOST_FORM = 20000;
@@ -145,11 +147,11 @@ export const paragraphs = (words: string): string =>
 
 /** Some days, where a sentence starts with them. */
 export const span = (starts: string, ends: string): string => {
-	const said = days(starts, ends);
-	return said.charAt(0).toUpperCase() + said.slice(1);
+	return capital(days(starts, ends));
 };
+const capital = (words: string): string => words.charAt(0).toUpperCase() + words.slice(1);
 export const price = (one: { amount: number | null; currency: string }): string =>
-	one.amount === null ? "Price on request" : priceIn(one.amount, one.currency);
+	one.amount === null ? t`Price on request` : priceIn(one.amount, one.currency);
 
 export async function sponsorPage(
 	request: Request,
@@ -172,13 +174,13 @@ export async function sponsorPage(
 ): Promise<Response> {
 	try {
 		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
-		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		if (await tooMany()) return say(429, t`Too many requests`, t`Wait a minute, then try again.`);
 		return link
 			? await status(request, db, key, link, now, bucket, send)
 			: await offers(request, db, key, sender, now, bucket, pricer, guessing, cutter, trier);
 	} catch (error) {
 		console.error("[flight]", error);
-		return say(503, "Something went wrong", "Nothing was sent. Try again in a few minutes.");
+		return say(503, t`Something went wrong`, t`Nothing was sent. Try again in a few minutes.`);
 	}
 }
 
@@ -269,6 +271,7 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 	]);
 	const site = (sites.results as SiteRow[]).map(toSite)[0];
 	if (!site) return null;
+	await speak(site);
 	const today = dayIn(now, site.time_zone);
 	const spots = placements.results as Placement[];
 	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots, today).length === 0);
@@ -294,7 +297,7 @@ async function offers(
 	trier: string,
 ): Promise<Response> {
 	const shop = await shopOf(db, key, now);
-	if (!shop?.site.enabled || !shop.site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
+	if (!shop?.site.enabled || !shop.site.selling) return say(404, t`There is no page here`, t`This site isn’t taking requests from sponsors.`);
 	const { site, spots, sold, today, open, codes } = shop;
 	const url = new URL(request.url);
 	const terms = await termsMark(site.terms);
@@ -304,7 +307,7 @@ async function offers(
 		const tired = typed !== "" && (await guessing());
 		const code = tired ? undefined : codeOf(shop, from, typed);
 		const said = quoted(shop, from, url.searchParams.get("starts") ?? "", url.searchParams.get("page") ?? "", code);
-		const problem = typed === "" || code ? "" : tired ? TIRED : NO_CODE;
+		const problem = typed === "" || code ? "" : told(tired ? TIRED : NO_CODE);
 		return Response.json(said && { quoted: markOf(from, said), lines: sayPrice(said), ...(problem && { problem }) }, {
 			headers: { "Cache-Control": "no-store" },
 		});
@@ -322,13 +325,13 @@ async function offers(
 		return Response.json(places.length > 0 ? { address: await draftLink(db, site, keys, now), places } : {}, { headers: { "Cache-Control": "no-store" } });
 	}
 	const joining = (code: number, wish: Partial<Wish>, wrong: Partial<Wish>, why = "") =>
-		page(code, `Sponsor ${site.name}`, offerForm(shop, {}, {}, newKey(), "", terms, { wish, problems: wrong, why }), site, {
+		page(code, t`Sponsor ${site.name}`, offerForm(shop, {}, {}, newKey(), "", terms, { wish, problems: wrong, why }), site, {
 			script: codes.length > 0 || sold.some(isMoving) ? pricer : "",
 		});
 	const cuts = sold.some((one) => pictured(one, spots)) ? cutter : "";
 	const tries = canTry(shop) ? trier : "";
 	const show = (code: number, filled: Partial<Answers>, problems: Partial<Answers>, form: string, wrong = "", theirs: Theirs | null = null, mine = "") =>
-		page(code, `Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms, undefined, theirs, mine), site, {
+		page(code, t`Sponsor ${site.name}`, offerForm(shop, filled, problems, form, wrong, terms, undefined, theirs, mine), site, {
 			script: (codes.length > 0 || sold.some(isMoving) ? pricer : "") + cuts + tries,
 			style: cuts && CUTTER,
 		});
@@ -336,8 +339,8 @@ async function offers(
 	if (request.method !== "POST" && url.searchParams.has("listed"))
 		return page(
 			200,
-			"You’re on the list",
-			`<h1>You’re on the list</h1><p>If your days come free and it is your turn, ${esc(site.name)} can write to you. Nothing is booked, and you pay nothing.</p><p><a href="/${site.key}/sponsor">Back to what is on offer</a></p>`,
+			t`You’re on the list`,
+			`<h1>${t`You’re on the list`}</h1><p>${t`If your days come free and it is your turn, ${esc(site.name)} can write to you. Nothing is booked, and you pay nothing.`}</p><p><a href="/${site.key}/sponsor">${t`Back to what is on offer`}</a></p>`,
 			site,
 		);
 	if (request.method !== "POST") {
@@ -352,17 +355,17 @@ async function offers(
 	if (upload === "large")
 		return say(
 			413,
-			"That is too large",
-			`Nothing was sent. Go back and choose a picture of up to ${MOST_PICTURE / 1_000_000} MB. Your answers are still there.`,
+			t`That is too large`,
+			t`Nothing was sent. Go back and choose a picture of up to ${MOST_PICTURE / 1_000_000} MB. Your answers are still there.`,
 		);
-	if (!upload) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+	if (!upload) return say(400, t`That couldn’t be sent`, t`Go back, reload the page and try again.`);
 	const { sent, pictures, original } = upload;
 	if (sent.has("wanted")) {
 		const { wish, problems, wanted, page: picked } = readWish(sent, sold, open, today);
 		if (!wanted || Object.keys(problems).length > 0) return joining(422, wish, problems);
-		if (sent.get("fax")) return joining(422, wish, {}, "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
+		if (sent.get("fax")) return joining(422, wish, {}, t`That couldn’t be sent. If your browser filled in the form for you, type your answers instead.`);
 		if (!(await join(db, site, wanted, picked, wish, await sender(), now)))
-			return joining(429, wish, {}, `The list is full, or more than ${DAILY} came from your network today. Try again tomorrow.`);
+			return joining(429, wish, {}, t`The list is full, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 		return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor?listed`, "Cache-Control": "no-store" } });
 	}
 	// One of their own pictures, chosen again. The page sends the sizes it cut from it. Without its script, it goes as it is.
@@ -376,10 +379,10 @@ async function offers(
 	answers.code = readCode(sent.get("code") ?? "").slice(0, 40);
 	const tired = answers.code !== "" && (await guessing());
 	const code = answers.code === "" || tired ? undefined : (codeOf(shop, answers.package, answers.code) ?? (await usedBy(db, shop, form, answers.code)));
-	if (answers.code !== "" && !code) problems.code = tired ? TIRED : NO_CODE;
+	if (answers.code !== "" && !code) problems.code = told(tired ? TIRED : NO_CODE);
 	if (Object.keys(problems).length > 0) return retry(422, problems, /^[a-f0-9]{32}$/.test(form) ? form : newKey());
 	// People never see this field, and programs fill in everything.
-	if (sent.get("fax")) return retry(422, {}, newKey(), "That couldn’t be sent. If your browser filled in the form for you, type your answers instead.");
+	if (sent.get("fax")) return retry(422, {}, newKey(), t`That couldn’t be sent. If your browser filled in the form for you, type your answers instead.`);
 	const chosen = sold.find((one) => String(one.id) === answers.package) as Package;
 	// Nobody asks for something at a price they haven't seen. What the form says it was is only compared with the real one.
 	const its = quoted(shop, answers.package, answers.starts, answers.page, code);
@@ -389,7 +392,7 @@ async function offers(
 			409,
 			{},
 			form,
-			`On these days it costs ${priceIn(its.total, its.currency)}. Nothing was sent yet. To ask for it at this price, send it again.`,
+			t`On these days it costs ${priceIn(its.total, its.currency)}. Nothing was sent yet. To ask for it at this price, send it again.`,
 		);
 	const focus = /^\d{1,3} \d{1,3}$/.test(sent.get("focus") ?? "") ? (sent.get("focus") as string) : "";
 	const file = used.length > 0 ? { bucket, pictures: used, original, focus } : undefined;
@@ -410,8 +413,8 @@ async function offers(
 		theirs?.sponsor.id,
 	);
 	// Someone else had the last use of the code in the meantime.
-	if (!made && code && !codeOf((await shopOf(db, key, now)) ?? shop, answers.package, answers.code)) return retry(422, { code: NO_CODE }, form);
-	if (!made) return retry(429, {}, form, `Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
+	if (!made && code && !codeOf((await shopOf(db, key, now)) ?? shop, answers.package, answers.code)) return retry(422, { code: told(NO_CODE) }, form);
+	if (!made) return retry(429, {}, form, t`Too many requests are waiting, or more than ${DAILY} came from your network today. Try again tomorrow.`);
 	return new Response(null, { status: 303, headers: { Location: `/${site.key}/sponsor/${made}`, "Cache-Control": "no-store" } });
 }
 
@@ -436,12 +439,12 @@ const freeOn = ({ left }: Shop, one: Package, picked: string, starts: string): n
 export function asking(one: Package): string {
 	const its = askingPrice(one);
 	if (one.offers_until === "") return price(its);
-	return its.amount === null ? "Make an offer" : `Offers from ${price(its)}`;
+	return its.amount === null ? t`Make an offer` : t`Offers from ${price(its)}`;
 }
 
 /** What is wrong with a code, and never why: that would tell which ones there are. */
-const NO_CODE = "This code doesn’t work.";
-const TIRED = "Too many tries. Wait a minute, then try the code again.";
+const NO_CODE = asWords("This code doesn’t work.");
+const TIRED = asWords("Too many tries. Wait a minute, then try the code again.");
 
 /** The code with that word, where it works for a package today. */
 function codeOf({ codes, sold, today }: Shop, id: string, typed: string): Code | undefined {
@@ -460,7 +463,7 @@ async function usedBy(db: D1Database, { codes }: Shop, form: string, typed: stri
 const markOf = (id: string, { total, currency }: Quote): string => `${id} ${total} ${currency}`;
 
 /** A price for some days, line by line, the price itself first. */
-const sayPrice = (one: Quote): string[] => [`On these days: ${priceIn(one.total, one.currency)}`, ...sayQuote(one)];
+const sayPrice = (one: Quote): string[] => [t`On these days: ${priceIn(one.total, one.currency)}`, ...sayQuote(one)];
 
 /** Whether a sponsor can send a picture for a package. */
 const pictured = (one: Package, spots: Placement[]): boolean => kindsOf(one, spots).formats.some((format) => format !== "text");
@@ -500,30 +503,34 @@ export function telling(
 	const offers = one.offers_until !== "";
 	const part =
 		offers && sellsShare(one)
-			? `in up to ${one.voice}% of the views, as you offer${one.whole ? ", each time with the whole page to yourself" : ""}`
+			? t`in up to ${one.voice}% of the views, as you offer${one.whole ? t`, each time with the whole page to yourself` : ""}`
 			: one.voice === 100
-				? `with no other sponsor ${one.whole ? "anywhere on the page" : "beside you"}`
-				: `${one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}${one.whole ? ", each time with the whole page to yourself" : ""}`;
-	const on = one.choose ? ", on one page you pick" : names.length > 0 ? `, on ${names.join(", ")}` : "";
-	const placed = where.length > 0 ? `${one.days === 1 ? "1 day" : `${one.days} days`} in ${where.join(", ")}${on}, ${part}` : "";
-	const posted = one.post ? `a ${POSTS[one.post].toLowerCase()} that ${site.name} makes with you` : "";
+				? t`with no other sponsor ${one.whole ? t`anywhere on the page` : t`beside you`}`
+				: `${one.voice > 0 ? t`in ${one.voice}% of the views` : t`taking turns with other sponsors`}${one.whole ? t`, each time with the whole page to yourself` : ""}`;
+	const on = one.choose ? t`, on one page you pick` : names.length > 0 ? t`, on ${names.join(", ")}` : "";
+	const placed = where.length > 0 ? t`${count(one.days)} in ${where.join(", ")}${on}, ${part}` : "";
+	const posted = one.post
+		? one.post === "episode"
+			? t`a podcast episode that ${site.name} makes with you`
+			: t`a sponsored post that ${site.name} makes with you`
+		: "";
 	const full = one.choose ? "" : when(one, parts(one.pages));
-	const free = full && offers && sellsShare(one) && one.voice > 1 ? `with ${one.voice}% of the views, ${full}. A smaller share may fit on more days` : full;
+	const free = full && offers && sellsShare(one) && one.voice > 1 ? t`with ${one.voice}% of the views, ${full}. A smaller share may fit on more days` : full;
 	const { formats, sizes } = kindsOf(one, spots);
 	return {
 		offer: offers
 			? esc(
-					`Send your offer by ${date(one.offers_until)}: your days, ${sellsShare(one) ? "your share of the views and " : ""}your price. ${site.name} chooses after that. Only they see your offer, and nobody is told about anyone else’s.`,
+					t`Send your offer by ${date(one.offers_until)}: your days, ${sellsShare(one) ? t`your share of the views and ` : ""}your price. ${site.name} chooses after that. Only they see your offer, and nobody is told about anyone else’s.`,
 				)
 			: "",
-		what: esc([placed, posted].filter(Boolean).join(", and ").replace(/^a/, "A")),
-		takes: formats.length > 0 ? esc(`Takes ${sayKinds(formats, sizes)}`) : "",
-		free: esc(free.charAt(0).toUpperCase() + free.slice(1)),
+		what: esc(capital([placed, posted].filter(Boolean).join(t`, and `))),
+		takes: formats.length > 0 ? esc(t`Takes ${sayKinds(formats, sizes)}`) : "",
+		free: esc(capital(free)),
 		rules: offers ? "" : esc(sayRules(one)),
-		pays: one.prepaid && one.amount !== null ? "You pay once your request is accepted, and your ad runs once it is paid." : "",
+		pays: one.prepaid && one.amount !== null ? t`You pay once your request is accepted, and your ad runs once it is paid.` : "",
 		renews:
 			one.placements !== "" && renewTime(one.days, one.renew_days) > 0
-				? `Near your last day you have ${count(renewTime(one.days, one.renew_days))} to renew before others are offered the days after yours.`
+				? t`Near your last day you have ${count(renewTime(one.days, one.renew_days))} to renew before others are offered the days after yours.`
 				: "",
 		about: esc(one.about).replaceAll("\n", "<br>"),
 		did: esc(pastOf(one, did, today)),
@@ -543,26 +550,26 @@ function waitingForm({ site, sold, open, today }: Shop, joining?: Joining): stri
 	const some = sold.flatMap((one) =>
 		(one.choose ? pageNames(site, parts(one.pages)) : [null])
 			.filter((page) => isTaken(one, open(one, page ? [page.key] : parts(one.pages)), today))
-			.map((page) => ({ value: `${one.id}${page ? ` ${page.key}` : ""}`, name: `${one.name}${page ? `, on ${page.name}` : ""}` })),
+			.map((page) => ({ value: `${one.id}${page ? ` ${page.key}` : ""}`, name: `${one.name}${page ? t`, on ${page.name}` : ""}` })),
 	);
 	if (some.length === 0 && !joining) return "";
 	const marks = (name: keyof Wish) => (problems[name] ? ` aria-invalid="true" aria-describedby="${name}-problem"` : "");
 	const problem = (name: keyof Wish) => (problems[name] ? `<p class="problem" id="${name}-problem">${esc(problems[name])}</p>` : "");
 	const only = some.length === 1 ? some[0].value : "";
-	return `<details class="waiting"${joining ? " open" : ""}><summary>Are the days you want taken? Join the waiting list</summary>
+	return `<details class="waiting"${joining ? " open" : ""}><summary>${t`Are the days you want taken? Join the waiting list`}</summary>
 		${why ? `<p class="problem box" role="alert">${esc(why)}</p>` : ""}
-		<p>Nothing is booked, and you don’t send an ad yet. ${esc(site.name)} can write to you if the days come free and it is your turn.</p>
+		<p>${t`Nothing is booked, and you don’t send an ad yet. ${esc(site.name)} can write to you if the days come free and it is your turn.`}</p>
 		<form method="post" action="/${site.key}/sponsor">
-			<div class="field"><label for="wanted">What you want</label>${problem("wanted")}
-				<select id="wanted" name="wanted" required${marks("wanted")}><option value="">Choose one</option>${some
+			<div class="field"><label for="wanted">${t`What you want`}</label>${problem("wanted")}
+				<select id="wanted" name="wanted" required${marks("wanted")}><option value="">${t`Choose one`}</option>${some
 					.map((one) => `<option value="${esc(one.value)}"${(wish.wanted || only) === one.value ? " selected" : ""}>${esc(one.name)}</option>`)
 					.join("")}</select></div>
-			<div class="field"><label for="from">First day</label>${problem("from")}
+			<div class="field"><label for="from">${t`First day`}</label>${problem("from")}
 				<input id="from" name="from" type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}" value="${esc(wish.from ?? "")}" required${marks("from")}></div>
-			<div class="field"><label for="address">Your email</label><p class="hint">Only ${esc(site.name)} sees it. It is deleted at the latest ${FORGET} days after that first day</p>${problem("address")}
+			<div class="field"><label for="address">${t`Your email`}</label><p class="hint">${t`Only ${esc(site.name)} sees it. It is deleted at the latest ${FORGET} days after that first day`}</p>${problem("address")}
 				<input id="address" name="address" type="email" autocomplete="email" maxlength="${LONGEST.email}" value="${esc(wish.address ?? "")}" required${marks("address")}></div>
-			<div class="unseen" aria-hidden="true"><label>Leave this empty <input name="fax" tabindex="-1" autocomplete="off"></label></div>
-			<button>Join the waiting list</button>
+			<div class="unseen" aria-hidden="true"><label>${t`Leave this empty`} <input name="fax" tabindex="-1" autocomplete="off"></label></div>
+			<button>${t`Join the waiting list`}</button>
 		</form></details>`;
 }
 
@@ -578,8 +585,8 @@ function offerForm(
 	mine = "",
 ): string {
 	const { site, spots, sold, today, when, codes } = shop;
-	const intro = `<header><h1>Sponsor ${esc(site.name)}</h1>${paragraphs(site.pitch) || `<p>Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.</p>`}</header>`;
-	if (sold.length === 0) return `${intro}<p>Nothing is on offer right now.</p>`;
+	const intro = `<header><h1>${t`Sponsor ${esc(site.name)}`}</h1>${paragraphs(site.pitch) || `<p>${t`Choose a package, write your ad and send it. ${esc(site.name)} looks at every request before anything runs.`}</p>`}</header>`;
+	if (sold.length === 0) return `${intro}<p>${t`Nothing is on offer right now.`}</p>`;
 
 	const kinds = sold.map((one) => kindsOf(one, spots));
 	const offered = Object.keys(FORMATS).filter((format) => kinds.some((one) => one.formats.includes(format)));
@@ -623,10 +630,10 @@ function offerForm(
 		const its = pageNames(site, parts(one.pages));
 		const wrong = filled.package === String(one.id) && problems.page;
 		return `<div class="field">
-				<label for="page-${one.id}">Page, for ${esc(one.name)}</label>
+				<label for="page-${one.id}">${t`Page, for ${esc(one.name)}`}</label>
 				${wrong ? problem("page") : ""}
 				<select id="page-${one.id}" name="page-${one.id}"${wrong ? ' aria-invalid="true" aria-describedby="page-problem"' : ""}>
-					<option value="">Choose a page</option>
+					<option value="">${t`Choose a page`}</option>
 					${its
 						.map(({ key, name }) => {
 							const said = when(one, [key]);
@@ -649,29 +656,29 @@ function offerForm(
 				<input id="${name}-${one.id}" name="${name}-${one.id}" type="text" inputmode="${mode}" maxlength="14" value="${esc((chosen && filled[name]) || value)}" aria-describedby="${name}-${one.id}-hint${wrong ? ` ${name}-problem" aria-invalid="true` : ""}"${only ? " required" : ""}>
 			</div>`;
 		};
-		return `${sellsShare(one) ? box("share", `Share of the views, in percent, for ${one.name}`, `From 1 to ${one.voice}`, String(one.voice), "numeric") : ""}${box("price", `Your price in ${one.currency}, for ${one.name}`, `For all of it together${amount === null ? "" : `, from ${priceIn(amount, currency)} on`}`, "", "decimal")}`;
+		return `${sellsShare(one) ? box("share", t`Share of the views, in percent, for ${one.name}`, t`From 1 to ${one.voice}`, String(one.voice), "numeric") : ""}${box("price", t`Your price in ${one.currency}, for ${one.name}`, t`For all of it together${amount === null ? "" : t`, from ${priceIn(amount, currency)} on`}`, "", "decimal")}`;
 	};
 	const uploading = (offered: string[], sizes: string[]) => `<div class="field picture">
 					${mineOf(theirs, mine)}
-					<label for="picture">Picture</label>
+					<label for="picture">${t`Picture`}</label>
 					<p class="hint" id="picture-hint"><span data-plain>${[
-						"A PNG, JPEG, GIF or WebP of up to 2 MB.",
+						t`A PNG, JPEG, GIF or WebP of up to 2 MB.`,
 						...(offered.includes("image")
 							? [
-									`<span class="for-image">For an image ad, 1200 × 628 is best: at least ${LEAST.width} × ${LEAST.height}, and what isn’t ${SHAPE} times as wide as it is high is cut off.</span>`,
+									`<span class="for-image">${t`For an image ad, 1200 × 628 is best: at least ${LEAST.width} × ${LEAST.height}, and what isn’t ${SHAPE} times as wide as it is high is cut off.`}</span>`,
 								]
 							: []),
 						...(sizes.length > 0
 							? [
-									`<span class="for-banner">For a banner, exactly ${esc(saySizes(sizes))}${sizes.length > 1 ? ", as its package says" : ""}, or twice that for sharp screens.${sizes.length > 1 ? " You can choose several files at once, one for each size." : ""}</span>`,
+									`<span class="for-banner">${t`For a banner, exactly ${esc(saySizes(sizes))}${sizes.length > 1 ? t`, as its package says` : ""}, or twice that for sharp screens.${sizes.length > 1 ? t` You can choose several files at once, one for each size.` : ""}`}</span>`,
 								]
 							: []),
 					].join(
 						" ",
-					)}</span> Only ${esc(site.name)} sees it until your request is accepted.</p>${problem("picture") || (count > 0 || wrong ? `<p class="problem">Choose your picture again. Browsers don’t keep it.</p>` : "")}
+					)}</span> ${t`Only ${esc(site.name)} sees it until your request is accepted.`}</p>${problem("picture") || (count > 0 || wrong ? `<p class="problem">${t`Choose your picture again. Browsers don’t keep it.`}</p>` : "")}
 					<input id="picture" name="picture" type="file" accept="${ACCEPTED}"${sizes.length > 0 ? " multiple" : ""}${marks("picture", "yes")}${some("picture") || theirs?.pictures.length ? "" : " required"}>
 				</div>
-				${field("alt", "What the picture shows", "For people who can’t see it. Say any words that are in it")}`;
+				${field("alt", t`What the picture shows`, t`For people who can’t see it. Say any words that are in it`)}`;
 	const count = Object.keys(problems).length;
 	const its = quoted(
 		shop,
@@ -681,12 +688,12 @@ function offerForm(
 		problems.code ? undefined : codeOf(shop, filled.package || only, filled.code ?? ""),
 	);
 	return `${intro}
-		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? "One answer needs a change. Nothing was sent yet." : `${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
+		${count > 0 || wrong ? `<p class="problem box" role="alert">${esc(wrong || (count === 1 ? t`One answer needs a change. Nothing was sent yet.` : t`${count} answers need a change. Nothing was sent yet.`))}</p>` : ""}
 		<form method="post" action="/${site.key}/sponsor"${pictures ? ' enctype="multipart/form-data"' : ""}>
 			<input type="hidden" name="form" value="${esc(form)}">${theirs ? `<input type="hidden" name="with" value="${theirs.key}">` : ""}
-			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "") + (one.offers_until ? offering(one) : "")).join("")}</fieldset>
-			${field("starts", "First day", "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
-			${codes.length > 0 || filled.code ? optional("code", "Add a discount code", field("code", "Discount code (optional)", "", 'type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"')) : ""}
+			<fieldset${marks("package", "")}><legend>${t`Package`}</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "") + (one.offers_until ? offering(one) : "")).join("")}</fieldset>
+			${field("starts", t`First day`, "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
+			${codes.length > 0 || filled.code ? optional("code", t`Add a discount code`, field("code", t`Discount code (optional)`, "", 'type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"')) : ""}
 			<p class="problem" data-code hidden></p>
 			<input type="hidden" name="quoted" value="${its ? markOf(filled.package || only, its) : ""}">
 			<p class="box quote" data-quote role="status"${its ? "" : " hidden"}>${
@@ -696,53 +703,53 @@ function offerForm(
 							.join("")
 					: ""
 			}</p>
-			${sold.some((one) => one.post) ? `<fieldset class="brief"><legend>Your post or episode</legend>${field("brief", "What it should be about", `The points you want in it, and who it is for. ${esc(site.name)} makes it with you. It comes out on the first day, unless you agree on another`)}</fieldset>` : ""}
-			<fieldset><legend>${offered.length > 0 ? '<span class="for-ad">Your ad</span><span class="for-post">Your business</span>' : "Your business"}</legend>
-				<p class="hint for-ad">Readers see it under the word “${esc(site.label)}”.</p>
+			${sold.some((one) => one.post) ? `<fieldset class="brief"><legend>${t`Your post or episode`}</legend>${field("brief", t`What it should be about`, t`The points you want in it, and who it is for. ${esc(site.name)} makes it with you. It comes out on the first day, unless you agree on another`)}</fieldset>` : ""}
+			<fieldset><legend>${offered.length > 0 ? `<span class="for-ad">${t`Your ad`}</span><span class="for-post">${t`Your business`}</span>` : t`Your business`}</legend>
+				<p class="hint for-ad">${t`Readers see it under the word “${esc(site.label)}”.`}</p>
 				${
 					offered.length > 1
-						? `<div class="field kinds" role="radiogroup" aria-label="Kind of ad"${marks("format", "")}>${problem("format")}${offered
+						? `<div class="field kinds" role="radiogroup" aria-label="${t`Kind of ad`}"${marks("format", "")}>${problem("format")}${offered
 								.map(
 									(one) =>
-										`<label class="agree"><input type="radio" name="format" value="${one}"${one === format ? " checked" : ""}> <span><b>${esc(FORMATS[one])}</b>: ${KINDS[one]}</span></label>`,
+										`<label class="agree"><input type="radio" name="format" value="${one}"${one === format ? " checked" : ""}> <span><b>${esc(told(FORMATS[one]))}</b>: ${told(KINDS[one])}</span></label>`,
 								)
 								.join("")}</div>`
 						: `<input type="hidden" name="format" value="${format}">${problem("format")}`
 				}
-				${field("sponsored", "Business name, as readers see it", `Up to ${LIMITS.sponsored} characters`, 'type="text" autocomplete="organization"')}
+				${field("sponsored", t`Business name, as readers see it`, t`Up to ${LIMITS.sponsored} characters`, 'type="text" autocomplete="organization"')}
 				${pictures ? uploading(offered, banners) : ""}
-				${offered.includes("image") ? field("title", "Headline", `Up to ${LIMITS.title} characters`) : ""}
-				${offered.some((one) => one !== "banner") ? field("desc", offered.includes("text") ? `Message${offered.includes("image") ? ' <span class="for-image">(optional)</span>' : ""}` : "Message (optional)", `Up to ${LIMITS.desc} characters`) : ""}
-				${offered.some((one) => one !== "banner") ? field("ctatext", "Link text", `Up to ${LIMITS.ctatext} characters, such as “Start a free trial”`) : ""}
-				${field("url", "Address it opens", "", 'type="url" placeholder="https://" inputmode="url"')}
-				${canTry(shop) ? SEE : ""}
+				${offered.includes("image") ? field("title", t`Headline`, t`Up to ${LIMITS.title} characters`) : ""}
+				${offered.some((one) => one !== "banner") ? field("desc", offered.includes("text") ? t`Message${offered.includes("image") ? ` <span class="for-image">${t`(optional)`}</span>` : ""}` : t`Message (optional)`, t`Up to ${LIMITS.desc} characters`) : ""}
+				${offered.some((one) => one !== "banner") ? field("ctatext", t`Link text`, t`Up to ${LIMITS.ctatext} characters, such as “Start a free trial”`) : ""}
+				${field("url", t`Address it opens`, "", 'type="url" placeholder="https://" inputmode="url"')}
+				${canTry(shop) ? see() : ""}
 			</fieldset>
-			<fieldset><legend>About you</legend>
-				<p class="hint">Only ${esc(site.name)} sees this.</p>
-				${field("website", "Your website", "", 'type="url" placeholder="https://" autocomplete="url"')}
-				${field("email", "Email", "", 'type="email" autocomplete="email"')}
-				${optional("note", "Add a note", field("note", "Anything else? (optional)"))}
+			<fieldset><legend>${t`About you`}</legend>
+				<p class="hint">${t`Only ${esc(site.name)} sees this.`}</p>
+				${field("website", t`Your website`, "", 'type="url" placeholder="https://" autocomplete="url"')}
+				${field("email", t`Email`, "", 'type="email" autocomplete="email"')}
+				${optional("note", t`Add a note`, field("note", t`Anything else? (optional)`))}
 			</fieldset>
 			${
 				site.terms
-					? `<fieldset><legend>Terms</legend>
-				<div class="box terms" tabindex="0" role="region" aria-label="Terms">${paragraphs(site.terms)}</div>
+					? `<fieldset><legend>${t`Terms`}</legend>
+				<div class="box terms" tabindex="0" role="region" aria-label="${t`Terms`}">${paragraphs(site.terms)}</div>
 				${problem("agree")}
-				<label class="agree"><input type="checkbox" name="agree" value="${terms}"${filled.agree === terms ? " checked" : ""} required${marks("agree", "")}> <span>I accept these terms for my business.</span></label>
+				<label class="agree"><input type="checkbox" name="agree" value="${terms}"${filled.agree === terms ? " checked" : ""} required${marks("agree", "")}> <span>${t`I accept these terms for my business.`}</span></label>
 			</fieldset>`
 					: ""
 			}
-			<div class="unseen" aria-hidden="true"><label>Leave this empty <input name="fax" tabindex="-1" autocomplete="off"></label></div>
-			<p>Sending this isn’t a purchase. ${esc(site.name)} will look at it, and the next page is where you see the answer.</p>
-			<button>Send request</button>
+			<div class="unseen" aria-hidden="true"><label>${t`Leave this empty`} <input name="fax" tabindex="-1" autocomplete="off"></label></div>
+			<p>${t`Sending this isn’t a purchase. ${esc(site.name)} will look at it, and the next page is where you see the answer.`}</p>
+			<button>${t`Send request`}</button>
 		</form>
 		${waitingForm(shop, joining)}`;
 }
 
 /** Shows the ad on the website before it is sent (client/try.js), which also shows these. */
-const SEE = `<div class="field for-ad" data-try hidden>
-					<p class="hint" id="try-hint">Your ad as it is now, on the website itself. Only you see it, and nothing is sent yet.</p>
-					<p><button type="button" class="quiet" data-width="full" aria-describedby="try-hint">See it on the website</button> <button type="button" class="quiet" data-width="phone" aria-describedby="try-hint">On a phone’s width</button></p>
+const see = (): string => `<div class="field for-ad" data-try hidden>
+					<p class="hint" id="try-hint">${t`Your ad as it is now, on the website itself. Only you see it, and nothing is sent yet.`}</p>
+					<p><button type="button" class="quiet" data-width="full" aria-describedby="try-hint">${t`See it on the website`}</button> <button type="button" class="quiet" data-width="phone" aria-describedby="try-hint">${t`On a phone’s width`}</button></p>
 					<p class="problem" role="status"></p>
 				</div>`;
 
@@ -750,21 +757,21 @@ const SEE = `<div class="field for-ad" data-try hidden>
 const mineOf = (theirs: Theirs | null, chosen: string): string =>
 	theirs === null || theirs.pictures.length === 0
 		? ""
-		: `<div class="mine" role="radiogroup" aria-label="Your pictures">
-					<label><input type="radio" name="mine" value=""${chosen === "" ? " checked" : ""}> <span>A new one</span></label>${theirs.pictures
+		: `<div class="mine" role="radiogroup" aria-label="${t`Your pictures`}">
+					<label><input type="radio" name="mine" value=""${chosen === "" ? " checked" : ""}> <span>${t`A new one`}</span></label>${theirs.pictures
 						.map(
 							(one) =>
-								`<label><input type="radio" name="mine" value="${one.id}"${chosen === String(one.id) ? " checked" : ""} data-src="${theirs.page}?own=${one.id}"> <span><img src="${theirs.page}?own=${one.id}" alt="${esc(one.name || `Your picture of ${one.img_width} × ${one.img_height}`)}" loading="lazy"></span></label>`,
+								`<label><input type="radio" name="mine" value="${one.id}"${chosen === String(one.id) ? " checked" : ""} data-src="${theirs.page}?own=${one.id}"> <span><img src="${theirs.page}?own=${one.id}" alt="${esc(one.name || t`Your picture of ${one.img_width} × ${one.img_height}`)}" loading="lazy"></span></label>`,
 						)
 						.join("")}
 				</div>`;
 
 /** The kinds of ad, in a sponsor's words. */
-export const KINDS: Record<string, string> = {
+export const KINDS: Record<string, string> = asWords({
 	text: "a message and a link",
 	image: "a picture with a headline, a message and a link",
 	banner: "one picture that is the whole ad",
-};
+});
 
 /** Some page keys with the names the site gave them. */
 export const pageNames = (site: Site, keys: string[]): Page[] => keys.map((key) => site.pages.find((one) => one.key === key) ?? { key, name: key });
@@ -772,6 +779,8 @@ export const pageNames = (site: Site, keys: string[]): Page[] => keys.map((key) 
 /** Where a request stands, as a heading and a sentence. */
 interface Stage {
 	is: string;
+	/** Whether nothing more comes of it. */
+	over?: boolean;
 	means: string;
 }
 
@@ -786,9 +795,10 @@ async function status(request: Request, db: D1Database, key: string, link: strin
 	const one = (requests.results as SponsorRequest[])[0];
 	const site = (sites.results as SiteRow[]).map(toSite)[0];
 	// Once it is booked, this is the order's link, which can be replaced or turned off.
+	await speak(site);
 	const replaced = (links.results as { key: string | null }[]).some((each) => each.key !== link);
 	if (!one || !site || one.site_id !== site.id || replaced)
-		return say(404, "There is no request here", "Check that you have the whole link. It may have been turned off, or the request deleted.");
+		return say(404, t`There is no request here`, t`Check that you have the whole link. It may have been turned off, or the request deleted.`);
 	if (url.searchParams.has("picture")) return showPicture(bucket, [one, ...readSizes(one.sizes)][Number(url.searchParams.get("picture"))]?.img ?? "");
 	if (url.searchParams.has("summary")) return summaryPage(one, site);
 	const booked = one.status === "booked" && one.order_id !== null ? await loadOrder(db, one.order_id) : null;
@@ -810,13 +820,13 @@ export async function orderPage(
 	try {
 		const methods = kind === "order" ? ["GET", "HEAD", "POST"] : ["GET", "HEAD"];
 		if (!methods.includes(request.method)) return new Response(null, { status: 405, headers: { Allow: methods.filter((one) => one !== "HEAD").join(", ") } });
-		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		if (await tooMany()) return say(429, t`Too many requests`, t`Wait a minute, then try again.`);
 		const order = await orderAt(db, kind, key);
-		if (order === null) return say(404, "There is nothing here", "Check that you have the whole link. It may have been turned off.");
+		if (order === null) return say(404, t`There is nothing here`, t`Check that you have the whole link. It may have been turned off.`);
 		return await showOrder(request, db, kind, order, now, send, bucket);
 	} catch (error) {
 		console.error("[flight]", error);
-		return say(503, "Something went wrong", "Try again in a few minutes.");
+		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }
 
@@ -827,7 +837,7 @@ export interface Visitor {
 }
 
 /** The way back, for someone who is signed in. */
-const homeward = (by: Visitor | undefined): string => (by ? '<p class="shown"><a href="/account">All bookings</a></p>' : "");
+const homeward = (by: Visitor | undefined): string => (by ? `<p class="shown"><a href="/account">${t`All bookings`}</a></p>` : "");
 
 /**
  * An order's page, for someone who may see it: the caller asked that. Its
@@ -848,6 +858,7 @@ export async function showOrder(
 		loadOrder(db, order),
 		db.prepare("SELECT * FROM sponsor_requests WHERE order_id = ?").bind(order).first<SponsorRequest>(),
 	]);
+	await speak(booked.sites[0]);
 	const url = new URL(request.url);
 	if (kind === "order")
 		return url.searchParams.has("summary") ? summaryPage(one, booked.sites[0]) : await bookingPage(request, db, booked, one, undefined, now, send, bucket, by);
@@ -856,11 +867,11 @@ export async function showOrder(
 	const results = await resultsOf(db, booked, now);
 	return page(
 		200,
-		`Results: ${sponsor} on ${where}`,
-		`${homeward(by)}<header><p class="hint">${esc(sponsor)} on ${esc(where)}</p><h1>Results</h1><p>${esc(stage.is)}. ${esc(span(booked.orders[0].starts, booked.orders[0].ends))}.</p></header>
-			${results || "<p>The ad hasn’t started, so there are no results yet.</p>"}
-			<h2>The ad</h2>${adsOf(booked, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")).join("")}
-			${results ? `<p class="hint shown">To keep this or send it on, print the page, or save it as a PDF from your browser’s print screen.</p><p class="hint printed">From ${esc(where)}, ${esc(date(dayIn(now, booked.sites[0]?.time_zone ?? "UTC")))}.</p>` : ""}`,
+		t`Results: ${sponsor} on ${where}`,
+		`${homeward(by)}<header><p class="hint">${t`${esc(sponsor)} on ${esc(where)}`}</p><h1>${t`Results`}</h1><p>${esc(stage.is)}. ${esc(span(booked.orders[0].starts, booked.orders[0].ends))}.</p></header>
+			${results || `<p>${t`The ad hasn’t started, so there are no results yet.`}</p>`}
+			<h2>${t`The ad`}</h2>${adsOf(booked, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")).join("")}
+			${results ? `<p class="hint shown">${t`To keep this or send it on, print the page, or save it as a PDF from your browser’s print screen.`}</p><p class="hint printed">${t`From ${esc(where)}, ${esc(date(dayIn(now, booked.sites[0]?.time_zone ?? "UTC")))}.`}</p>` : ""}`,
 		booked.sites[0],
 	);
 }
@@ -869,27 +880,28 @@ export async function showOrder(
 export async function stopPage(request: Request, db: D1Database, key: string, tooMany: () => Promise<boolean>, now: number): Promise<Response> {
 	try {
 		if (!["GET", "HEAD", "POST"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET, POST" } });
-		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		if (await tooMany()) return say(429, t`Too many requests`, t`Wait a minute, then try again.`);
 		const found = await stoppable(db, key);
-		if (!found) return say(404, "There is nothing here", "Check that you have the whole link.");
+		if (!found) return say(404, t`There is nothing here`, t`Check that you have the whole link.`);
 		const row = await db.prepare("SELECT * FROM sites WHERE id = ?").bind(found.site).first<SiteRow>();
 		const site = row ? toSite(row) : undefined;
+		await speak(site);
 		if (request.method === "POST") {
-			if (!(await ownForm(request))) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+			if (!(await ownForm(request))) return say(400, t`That couldn’t be sent`, t`Go back, reload the page and try again.`);
 			await stopReports(db, found.order, now);
 		}
 		const on = found.on && request.method !== "POST";
 		return page(
 			200,
-			on ? "Stop these emails?" : "Stopped",
+			on ? t`Stop these emails?` : t`Stopped`,
 			on
-				? `<h1>Stop these emails?</h1><p>You get the results of your ad${site ? ` on ${esc(site.name)}` : ""} by email. Your ad goes on as it is.</p><form method="post"><button>Stop the emails</button></form>`
-				: "<h1>Stopped</h1><p>You get no more results by email. Your ad goes on as it is.</p>",
+				? `<h1>${t`Stop these emails?`}</h1><p>${t`You get the results of your ad${site ? t` on ${esc(site.name)}` : ""} by email. Your ad goes on as it is.`}</p><form method="post"><button>${t`Stop the emails`}</button></form>`
+				: `<h1>${t`Stopped`}</h1><p>${t`You get no more results by email. Your ad goes on as it is.`}</p>`,
 			site,
 		);
 	} catch (error) {
 		console.error("[flight]", error);
-		return say(503, "Something went wrong", "Try again in a few minutes.");
+		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }
 
@@ -897,12 +909,12 @@ export async function stopPage(request: Request, db: D1Database, key: string, to
 export function names({ creatives, sites }: Records): { sponsor: string; where: string } {
 	const list = sites.map((site) => site.name);
 	return {
-		sponsor: creatives.find((one) => one.sponsored)?.sponsored ?? "Your ad",
-		where: list.length === 0 ? "the website" : list.length === 1 ? list[0] : `${list.slice(0, -1).join(", ")} and ${list.at(-1)}`,
+		sponsor: creatives.find((one) => one.sponsored)?.sponsored ?? t`Your ad`,
+		where: list.length === 0 ? t`the website` : listed(list),
 	};
 }
 
-const count = (days: number): string => (days === 1 ? "1 day" : `${days} days`);
+const count = (days: number): string => (days === 1 ? t`1 day` : t`${days} days`);
 
 /** Whether a draft only waits for its payment. */
 const unpaid = (order: Order): boolean => missing(order) > 0;
@@ -911,31 +923,32 @@ const unpaid = (order: Order): boolean => missing(order) > 0;
 function keeping(order: Order, booked: Records, name: string, now: number): string {
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 	if (order.followed || !canRenew(order, today)) return "";
-	return ` You can keep your place: the days after ${date(order.ends)} aren’t offered to anyone else until ${date(renewsUntil(order))}. Tell ${name} if you want to go on.`;
+	return t` You can keep your place: the days after ${date(order.ends)} aren’t offered to anyone else until ${date(renewsUntil(order))}. Tell ${name} if you want to go on.`;
 }
 
 /** Where a booking stands, in the same words as the operator's screens, without their reasons. */
 export function stageOf(booked: Records | null, name: string, now: number): Stage {
 	const order = booked?.orders[0];
-	const from = `${name.charAt(0).toUpperCase()}${name.slice(1)}`;
-	if (!booked || !order || order.status === "cancelled") return { is: "Cancelled", means: "This booking was cancelled." };
+	const from = capital(name);
+	if (!booked || !order || order.status === "cancelled") return { over: true, is: t`Cancelled`, means: t`This booking was cancelled.` };
 	if (order.status === "draft" && order.held_until) {
 		const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 		return lapsed(order, today)
 			? {
-					is: "Hold ended",
-					means: `${from} kept your days until ${date(order.held_until)}. Someone else can have them now, so ask ${name} if you still want them.`,
+					over: true,
+					is: t`Hold ended`,
+					means: t`${from} kept your days until ${date(order.held_until)}. Someone else can have them now, so ask ${name} if you still want them.`,
 				}
 			: {
-					is: "On hold for you",
-					means: `${from} is keeping your days until ${date(order.held_until)}. ${unpaid(order) ? "Your ad runs once it is paid." : "Your ad doesn’t run yet."}`,
+					is: t`On hold for you`,
+					means: t`${from} is keeping your days until ${date(order.held_until)}. ${unpaid(order) ? t`Your ad runs once it is paid.` : t`Your ad doesn’t run yet.`}`,
 				};
 	}
-	if (order.status === "draft" && unpaid(order)) return { is: "Accepted", means: "Your ad runs once it is paid." };
-	if (order.status === "draft") return { is: "Accepted", means: `${from} is getting your ad ready. It doesn’t run yet.` };
-	if (order.status === "paused") return { is: "Paused", means: `${from} has paused your ad.` };
+	if (order.status === "draft" && unpaid(order)) return { is: t`Accepted`, means: t`Your ad runs once it is paid.` };
+	if (order.status === "draft") return { is: t`Accepted`, means: t`${from} is getting your ad ready. It doesn’t run yet.` };
+	if (order.status === "paused") return { is: t`Paused`, means: t`${from} has paused your ad.` };
 	const states = booked.flights.map((flight) => standing(flight, booked, now).state);
-	if (states.some((state) => RUNNING.includes(state))) return { is: "Running", means: `Your ad is showing.${keeping(order, booked, name, now)}` };
+	if (states.some((state) => RUNNING.includes(state))) return { is: t`Running`, means: t`Your ad is showing.${keeping(order, booked, name, now)}` };
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 	if (states.includes("Scheduled")) {
 		const [goesOn] = booked.flights
@@ -943,8 +956,8 @@ export function stageOf(booked: Records | null, name: string, now: number): Stag
 			.filter((day) => day > today)
 			.sort();
 		return goesOn && states.includes("Ended")
-			? { is: "On a break", means: `Your ad goes on ${date(goesOn)}.` }
-			: { is: "Booked", means: "Your ad starts on its first day." };
+			? { is: t`On a break`, means: t`Your ad goes on ${date(goesOn)}.` }
+			: { is: t`Booked`, means: t`Your ad starts on its first day.` };
 	}
 	const [next, later] =
 		order.status === "completed"
@@ -954,12 +967,12 @@ export function stageOf(booked: Records | null, name: string, now: number): Stag
 					.filter((one) => one.day >= today)
 					.sort((a, b) => a.day.localeCompare(b.day));
 	if (next) {
-		const what = next.kind === "episode" ? "Your podcast episode is for" : "Your sponsored post is for";
-		return { is: "Booked", means: `${what} ${date(next.day)}${later ? ", with more after it" : ""}.` };
+		const what = next.kind === "episode" ? t`Your podcast episode is for` : t`Your sponsored post is for`;
+		return { is: t`Booked`, means: `${what} ${date(next.day)}${later ? t`, with more after it` : ""}.` };
 	}
 	if (order.status === "completed" || (states.length + booked.mentions.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached")))
-		return { is: "Finished", means: "Your ad has run." };
-	return { is: "Not showing right now", means: `Your booking stands, but the ad isn’t showing at the moment. Ask ${name} about it.` };
+		return { over: true, is: t`Finished`, means: t`Your ad has run.` };
+	return { is: t`Not showing right now`, means: t`Your booking stands, but the ad isn’t showing at the moment. Ask ${name} about it.` };
 }
 
 /** An HTML ad in its frame. It learns nothing about the private page it is on. */
@@ -990,7 +1003,7 @@ function box(words: (string | undefined)[], url: string, imgs: string | string[]
 	}<p>${words
 		.filter(Boolean)
 		.map((word) => esc(word as string))
-		.join("<br>")}</p><p class="hint">Opens ${esc(url)}</p></div>`;
+		.join(`<br>`)}</p><p class="hint">${t`Opens ${`<bdi>${esc(url)}</bdi>`}`}</p></div>`;
 }
 
 /** A request's own ad, with its picture from its private page until it is booked. */
@@ -1039,9 +1052,9 @@ function grouped(days: [string, Omit<Day, "day">][]): [string, [string, Omit<Day
 	const group = (start: (day: string) => string, name: (start: string) => string): [string, Omit<Day, "day">][] =>
 		[...new Set(days.map(([day]) => start(day)))].map((each) => [name(each), sum(days.filter(([day]) => start(day) === each).map(([, one]) => one))]);
 	const weeks = group(monday, (start) => span(start, addDays(start, 6)));
-	if (weeks.length <= FEW_WEEKS) return ["Week", weeks];
-	const month = (start: string) => new Date(`${start}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long" });
-	return ["Month", group((day) => `${day.slice(0, 8)}01`, month)];
+	if (weeks.length <= FEW_WEEKS) return [t`Week`, weeks];
+	const month = (start: string) => new Date(`${start}T00:00:00Z`).toLocaleDateString(locale(), { timeZone: "UTC", year: "numeric", month: "long" });
+	return [t`Month`, group((day) => `${day.slice(0, 8)}01`, month)];
 }
 
 /** What an order did. Empty while it is a draft. */
@@ -1051,23 +1064,27 @@ async function resultsOf(db: D1Database, booked: Records, now: number, heading =
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
 	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today)) : "";
 	const came = cameBox(await outcomes(db, { order: order.id }), booked.flights.length > 0);
-	const own = figureBox(await figuresOf(db, { order: order.id }), booked.sites[0]?.name ?? "The publisher");
+	const own = figureBox(await figuresOf(db, { order: order.id }), booked.sites[0]?.name ?? t`The publisher`);
 	// One that isn't on the website has nothing served, and that isn't bad news.
 	if (booked.flights.length === 0 && links) return heading + links + came + own;
 	const placed = (await onSite(db, booked, now)) + came + (order.shares ? await soldAndGot(db, booked, now) : "");
-	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed) + own;
+	return heading + (links ? `<h3>${t`On the website`}</h3>${placed}${links}` : placed) + own;
 }
 
 /** What came of the clicks, beside them, and who says so. */
 function cameBox(came: Outcome[], placed: boolean): string {
 	if (came.length === 0) return "";
 	const lines: [string, string, number][] = [
-		...(placed ? [["Clicks on the website", "Counted by the website", came[0].clicks] as [string, string, number]] : []),
-		...came.map((one): [string, string, number] => [one.what, one.by === "sponsor" ? "Reported by the sponsor" : "Said by the page behind the ad", one.times]),
+		...(placed ? [[t`Clicks on the website`, t`Counted by the website`, came[0].clicks] as [string, string, number]] : []),
+		...came.map((one): [string, string, number] => [
+			one.what,
+			one.by === "sponsor" ? t`Reported by the sponsor` : t`Said by the page behind the ad`,
+			one.times,
+		]),
 	];
-	return `<h3>What came of the clicks</h3>
-	<table><tbody>${lines.map(([what, by, times]) => `<tr><th scope="row">${esc(what)}<br><span class="hint">${by}</span></th><td>${times.toLocaleString("en-US")}</td></tr>`).join("")}</tbody></table>
-	${folded("How this is counted", came[0].by === "sponsor" ? SALES_NOTE : GOALS_NOTE)}`;
+	return `<h3>${t`What came of the clicks`}</h3>
+	<table><tbody>${lines.map(([what, by, times]) => `<tr><th scope="row">${esc(what)}<br><span class="hint">${by}</span></th><td>${times.toLocaleString(locale())}</td></tr>`).join("")}</tbody></table>
+	${folded(t`How this is counted`, came[0].by === "sponsor" ? told(SALES_NOTE) : told(GOALS_NOTE))}`;
 }
 
 /** What the public page of an order's results says, with its sponsor's name where that is shown. */
@@ -1076,35 +1093,36 @@ function shownWords(it: Shown, name: string): string {
 		(one) =>
 			`<tr><th scope="row">${esc(one.spot)}</th>${[one.sold, one.part, one.got].map((each) => `<td>${esc(each)}</td>`).join("")}</tr><tr><td colspan="4" class="hint said">${esc(one.verdict)}</td></tr>`,
 	);
-	return `<header><p class="hint">${esc(it.site)}</p><h1>What an ad on ${esc(it.site)} did</h1><p>${esc(name || "A sponsor")} advertised here${it.of === 1 ? " on" : " from"} ${esc(it.days)}.</p></header>
-	<p><strong>The ad ran on ${it.ran} of ${it.of} ${it.of === 1 ? "day" : "days"}.</strong></p>
-	<div class="wide" tabindex="0" role="region" aria-label="What was sold, and what the ad got"><table><thead><tr>${["Spot", "Sold", "Its part", "It got"].map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead><tbody>${spots.join("")}</tbody></table></div>
-	${it.posts.length > 0 ? `<h2>Also part of it</h2><ul>${it.posts.map((one) => `<li>${esc(one)}</li>`).join("")}</ul>` : ""}
-	<p class="hint">Sold is the share of the views of that spot. Its part is what that came to of all the times the spot was asked for an ad, and It got is how much of them the ad had. A small difference is chance, because every view is drawn.</p>`;
+	return `<header><p class="hint">${esc(it.site)}</p><h1>${t`What an ad on ${esc(it.site)} did`}</h1><p>${it.of === 1 ? t`${esc(name || t`A sponsor`)} advertised here on ${esc(it.days)}.` : t`${esc(name || t`A sponsor`)} advertised here from ${esc(it.days)}.`}</p></header>
+	<p><strong>${it.of === 1 ? t`The ad ran on ${it.ran} of 1 day.` : t`The ad ran on ${it.ran} of ${it.of} days.`}</strong></p>
+	<div class="wide" tabindex="0" role="region" aria-label="${t`What was sold, and what the ad got`}"><table><thead><tr>${[t`Spot`, t`Sold`, t`Its part`, t`It got`].map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead><tbody>${spots.join("")}</tbody></table></div>
+	${it.posts.length > 0 ? `<h2>${t`Also part of it`}</h2><ul>${it.posts.map((one) => `<li>${esc(one)}</li>`).join("")}</ul>` : ""}
+	<p class="hint">${t`Sold is the share of the views of that spot. Its part is what that came to of all the times the spot was asked for an ad, and It got is how much of them the ad had. A small difference is chance, because every view is drawn.`}</p>`;
 }
 
 /** Answer with the public page of an order's results. There is one only while its sponsor agrees. */
 export async function shownPage(request: Request, db: D1Database, key: string, tooMany: () => Promise<boolean>): Promise<Response> {
 	try {
 		if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET" } });
-		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		if (await tooMany()) return say(429, t`Too many requests`, t`Wait a minute, then try again.`);
 		await ready(db);
 		const one = await db.prepare("SELECT * FROM showcases WHERE key = ? AND at > 0").bind(key).first<Showcase>();
-		if (!one) return say(404, "There is nothing here", "Check that you have the whole link. The page may have been taken down.");
+		if (!one) return say(404, t`There is nothing here`, t`Check that you have the whole link. The page may have been taken down.`);
 		const booked = await loadOrder(db, one.order_id);
 		const site = booked.orders[0] && siteOf(booked.orders[0], booked);
+		await speak(site);
 		const it = JSON.parse(one.words) as Shown;
 		return page(
 			200,
-			`What an ad on ${it.site} did`,
+			t`What an ad on ${it.site} did`,
 			`${shownWords(it, await namedOn(db, booked.orders[0]?.sponsor_id ?? 0))}
-			<p class="hint">${esc(it.site)} shows this with the sponsor’s consent, given on ${esc(date(dayIn(one.at, site?.time_zone ?? "UTC")))}. The numbers were counted by the server that shows the ads.</p>
-			${site?.selling ? `<p><a href="${homeOf(site, "")}/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`,
+			<p class="hint">${t`${esc(it.site)} shows this with the sponsor’s consent, given on ${esc(date(dayIn(one.at, site?.time_zone ?? "UTC")))}. The numbers were counted by the server that shows the ads.`}</p>
+			${site?.selling ? `<p><a href="${homeOf(site, "")}/${esc(site.key)}/sponsor">${t`Sponsor ${esc(site.name)}`}</a></p>` : ""}`,
 			site,
 		);
 	} catch (error) {
 		console.error("[flight]", error);
-		return say(503, "Something went wrong", "Try again in a few minutes.");
+		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }
 
@@ -1113,8 +1131,8 @@ const showBox = (its: Showcase | null, name: string, path: string, server: strin
 	its === null
 		? ""
 		: its.at === 0
-			? `<div class="box" id="shown"><p><strong>${esc(name)} would like to show how your ad did.</strong> It would be a public page, without a price. Nobody can open it unless you agree.</p><p><a href="${esc(path)}?show">Read the page and decide</a></p></div>`
-			: `<div class="box" id="shown"><p><strong>How your ad did is public.</strong> ${esc(its.name)} agreed on ${moment(its.at)}. <a href="${esc(showcaseAddress(server, its))}">Open the page</a></p>${unshowing(path, "Take it down")}</div>`;
+			? `<div class="box" id="shown"><p>${t`<strong>${esc(name)} would like to show how your ad did.</strong> It would be a public page, without a price. Nobody can open it unless you agree.`}</p><p><a href="${esc(path)}?show">${t`Read the page and decide`}</a></p></div>`
+			: `<div class="box" id="shown"><p>${t`<strong>How your ad did is public.</strong> ${esc(its.name)} agreed on ${moment(its.at)}. <a href="${esc(showcaseAddress(server, its))}">Open the page</a>`}</p>${unshowing(path, t`Take it down`)}</div>`;
 const unshowing = (path: string, label: string): string =>
 	`<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="unshow"><button class="quiet">${label}</button></form>`;
 
@@ -1123,21 +1141,21 @@ async function showPage(db: D1Database, booked: Records, order: Order, url: URL,
 	const its = await showcaseOf(db, order.id);
 	const words = await shownFor(db, order.id, now);
 	if (!its || its.at > 0 || "why" in words)
-		return say(404, "There is nothing to agree to", "It isn’t asked for any longer, or you agreed already. The page of your booking says so.");
+		return say(404, t`There is nothing to agree to`, t`It isn’t asked for any longer, or you agreed already. The page of your booking says so.`);
 	const sponsor = await namedOn(db, order.sponsor_id);
 	const site = siteOf(order, booked);
-	const name = site?.name ?? "The publisher";
+	const name = site?.name ?? t`The publisher`;
 	return page(
 		wrong ? 422 : 200,
-		"A public page about your ad",
-		`<div class="box"><p><strong>This is what anyone could read.</strong> It isn’t public yet. Decide at the end.</p></div>
+		t`A public page about your ad`,
+		`<div class="box"><p>${t`<strong>This is what anyone could read.</strong> It isn’t public yet. Decide at the end.`}</p></div>
 		${shownWords(words, sponsor)}
-		<form method="post" action="${esc(url.pathname)}"><h2>Make it public</h2>
-		<p>${sponsor ? `It names you, because ${esc(name)} names you to readers as a sponsor. If that ends, it says “A sponsor”.` : `It says “A sponsor” and not who you are. If ${esc(name)} later names you to readers as a sponsor, it has your name too.`} You can take it down on the page of your booking at any time.</p>
+		<form method="post" action="${esc(url.pathname)}"><h2>${t`Make it public`}</h2>
+		<p>${t`${sponsor ? t`It names you, because ${esc(name)} names you to readers as a sponsor. If that ends, it says “A sponsor”.` : t`It says “A sponsor” and not who you are. If ${esc(name)} later names you to readers as a sponsor, it has your name too.`} You can take it down on the page of your booking at any time.`}</p>
 		<input type="hidden" name="do" value="show"><input type="hidden" name="mark" value="${await hashOf(JSON.stringify(words))}">
-		<div class="field"><label for="name">Your first and last name</label>${wrong ? `<p class="problem" id="name-wrong">${esc(wrong.says)}</p>` : ""}<input id="name" name="name" type="text" autocomplete="name" required maxlength="${LONGEST_NAME}" value="${esc(wrong?.name ?? "")}"${wrong ? ' aria-invalid="true" aria-describedby="name-wrong"' : ""}><p class="hint">Your name, the time and these exact words are kept until the page is taken down. Your name isn’t on it.</p></div>
-		<button>Agree and make it public</button></form>
-		<p></p>${unshowing(url.pathname, "No, don’t show it")}`,
+		<div class="field"><label for="name">${t`Your first and last name`}</label>${wrong ? `<p class="problem" id="name-wrong">${esc(wrong.says)}</p>` : ""}<input id="name" name="name" type="text" autocomplete="name" required maxlength="${LONGEST_NAME}" value="${esc(wrong?.name ?? "")}"${wrong ? ' aria-invalid="true" aria-describedby="name-wrong"' : ""}><p class="hint">${t`Your name, the time and these exact words are kept until the page is taken down. Your name isn’t on it.`}</p></div>
+		<button>${t`Agree and make it public`}</button></form>
+		<p></p>${unshowing(url.pathname, t`No, don’t show it`)}`,
 		site,
 	);
 }
@@ -1154,15 +1172,15 @@ async function deciding(db: D1Database, booked: Records, order: Order, sent: URL
 	// Pressed twice, it is kept once.
 	if (its && its.at > 0) return back;
 	const words = await shownFor(db, order.id, now);
-	if (!its || "why" in words) return say(409, "This can’t be agreed to now", "It isn’t asked for any longer. Go back and reload the page of your booking.");
+	if (!its || "why" in words) return say(409, t`This can’t be agreed to now`, t`It isn’t asked for any longer. Go back and reload the page of your booking.`);
 	if (sent.get("mark") !== (await hashOf(JSON.stringify(words))))
 		return say(
 			409,
-			"The page has changed",
-			"Its numbers changed after you opened it, so nothing was made public. Go back and reload it to read it as it is now.",
+			t`The page has changed`,
+			t`Its numbers changed after you opened it, so nothing was made public. Go back and reload it to read it as it is now.`,
 		);
 	const name = clean(sent.get("name") ?? "");
-	const says = name === "" ? "Type your name to agree." : name.length > LONGEST_NAME ? `Use ${LONGEST_NAME} characters or fewer.` : "";
+	const says = name === "" ? t`Type your name to agree.` : name.length > LONGEST_NAME ? t`Use ${LONGEST_NAME} characters or fewer.` : "";
 	if (says) return showPage(db, booked, order, url, now, { name, says });
 	await agreeToShow(db, order.id, words, name, server, now);
 	return back;
@@ -1171,39 +1189,39 @@ async function deciding(db: D1Database, booked: Records, order: Order, sent: URL
 /** What the operator adds to the results, apart from what was counted and as theirs. */
 const figureBox = (figures: Figure[], name: string): string =>
 	figures.length > 0
-		? `<h3>What ${esc(name)} says</h3>
-	<table><tbody>${figures.map((one) => `<tr><th scope="row">${esc(one.name)}<br><span class="hint">${esc(span(one.starts, one.ends))}. From: ${esc(one.source)}</span></th><td>${sayNumber(one.number)}</td></tr>`).join("")}</tbody></table>
-	<p class="hint">${esc(name)} added these numbers. ${FIGURES_NOTE}</p>`
+		? `<h3>${t`What ${esc(name)} says`}</h3>
+	<table><tbody>${figures.map((one) => `<tr><th scope="row">${esc(one.name)}<br><span class="hint">${t`${esc(span(one.starts, one.ends))}. From: ${esc(one.source)}`}</span></th><td>${sayNumber(one.number)}</td></tr>`).join("")}</tbody></table>
+	<p class="hint">${t`${esc(name)} added these numbers. ${told(FIGURES_NOTE)}`}</p>`
 		: "";
 
 /** Where a sponsor's own system says what was sold. Only their private page has it. */
-const tellerBox = (teller: Teller, server: string): string => `<details class="shown" id="sales"><summary>Report your sales</summary>
-	<p>Your own system can say here when something was sold. Your results then show it beside the clicks. Send no names or amounts: only how many are counted, for the day they come in, and the rest is dropped.</p>
-	<p>Address: <code>${esc(tellerAddress(server, teller))}</code></p><p>Secret: <code>${esc(teller.secret)}</code></p>
+const tellerBox = (teller: Teller, server: string): string => `<details class="shown" id="sales"><summary>${t`Report your sales`}</summary>
+	<p>${t`Your own system can say here when something was sold. Your results then show it beside the clicks. Send no names or amounts: only how many are counted, for the day they come in, and the rest is dropped.`}</p>
+	<p>${t`Address: <code>${esc(tellerAddress(server, teller))}</code>`}</p><p>${t`Secret: <code>${esc(teller.secret)}</code>`}</p>
 	<pre tabindex="0"><code>${esc(`curl ${tellerAddress(server, teller)} \\
   -H "Authorization: Bearer ${teller.secret}" \\
   -H "Content-Type: application/json" \\
   -d '{"what":"sale","times":1}'`)}</code></pre>
-	<p class="hint">What can be ${Object.keys(SALES).join(", ")}. Call it from your server, not from a page: whoever reads the code of a page can read the secret there, and report what they like. Each call counts, so send each sale once.</p></details>`;
+	<p class="hint">${t`What can be ${Object.keys(SALES).join(", ")}. Call it from your server, not from a page: whoever reads the code of a page can read the secret there, and report what they like. Each call counts, so send each sale once.`}</p></details>`;
 
 /** What posts and episodes did. They are counted their own way, so nothing here is added to what the website did. */
 function linked(some: Tracked[]): string {
-	const said = (many: number) => (many > 0 ? many.toLocaleString("en-US") : "Not given");
+	const said = (many: number) => (many > 0 ? many.toLocaleString(locale()) : t`Not given`);
 	const grid = (title: string, heads: string[], lines: string[][]) =>
 		lines.length === 0
 			? ""
 			: `<h3>${title}</h3><div class="wide" tabindex="0" role="region" aria-label="${title}"><table><thead><tr>${heads.map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead>
 				<tbody>${lines.map(([first, ...rest]) => `<tr><th scope="row">${first}</th>${rest.map((one) => `<td>${one}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
-	const counts = (one: Tracked) => [one.clicks.toLocaleString("en-US"), one.automatic.toLocaleString("en-US")];
+	const counts = (one: Tracked) => [one.clicks.toLocaleString(locale()), one.automatic.toLocaleString(locale())];
 	const its = (kind: string) => some.filter((one) => one.kind === kind);
 	const titled = (one: Tracked) => (isWebAddress(one.url) ? `<a href="${esc(one.url)}" rel="noreferrer">${esc(one.name)}</a>` : esc(one.name));
 	const own = (kind: string) => its(kind).map((one) => [`${titled(one)}, ${esc(date(one.day))}`, said(one.reach), ...counts(one)]);
-	const CLICKS = ["Clicks (estimate)", "Look automatic"];
+	const CLICKS = [t`Clicks (estimate)`, t`Look automatic`];
 	const all = [
-		grid("Sponsored posts", ["Post", "Read by", ...CLICKS], own("post")),
-		grid("Podcast episodes", ["Episode", "Heard by", ...CLICKS], own("episode")),
+		grid(t`Sponsored posts`, [t`Post`, t`Read by`, ...CLICKS], own("post")),
+		grid(t`Podcast episodes`, [t`Episode`, t`Heard by`, ...CLICKS], own("episode")),
 	].join("");
-	return all && all + folded("How clicks are counted", CLICKS_NOTE);
+	return all && all + folded(t`How clicks are counted`, told(CLICKS_NOTE));
 }
 
 /** Whether each of an order's flights got what it was sold, where the operator shows it. It never says who else was there. */
@@ -1211,17 +1229,17 @@ async function soldAndGot(db: D1Database, booked: Records, now: number): Promise
 	const { all } = await audit(db, { order: booked.orders[0].id }, now);
 	if (all.length === 0) return "";
 	const lines = all.map((one) => {
-		const placement = booked.placements.find((each) => each.id === one.placement)?.name ?? "A spot";
+		const placement = booked.placements.find((each) => each.id === one.placement)?.name ?? t`A spot`;
 		return `<tr><th scope="row">${esc(placement)}</th>${[saySold(one), sayDue(one), sayGot(one)].map((each) => `<td>${esc(each)}</td>`).join("")}</tr>`;
 	});
 	const said = all.map((one) => {
-		const placement = booked.placements.find((each) => each.id === one.placement)?.name ?? "A spot";
-		return `<li>${all.length > 1 ? `${esc(placement)}: ` : ""}<strong>${VERDICTS[one.verdict]}.</strong>${one.reasons.length > 0 ? ` ${esc(tellReasons(one))}.` : ""}</li>`;
+		const placement = booked.placements.find((each) => each.id === one.placement)?.name ?? t`A spot`;
+		return `<li>${all.length > 1 ? `${esc(placement)}: ` : ""}<strong>${told(VERDICTS[one.verdict])}.</strong>${one.reasons.length > 0 ? ` ${esc(tellReasons(one))}.` : ""}</li>`;
 	});
-	return `<h3>What you were sold, and what you got</h3>
-	<div class="wide" tabindex="0" role="region" aria-label="What you were sold, and what you got"><table><thead><tr>${["Spot", "Sold", "Your part", "You got"].map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead><tbody>${lines.join("")}</tbody></table></div>
+	return `<h3>${t`What you were sold, and what you got`}</h3>
+	<div class="wide" tabindex="0" role="region" aria-label="${t`What you were sold, and what you got`}"><table><thead><tr>${[t`Spot`, t`Sold`, t`Your part`, t`You got`].map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead><tbody>${lines.join("")}</tbody></table></div>
 	<ul>${said.join("")}</ul>
-	<p class="hint">Your part of the times this spot was asked for an ad, on days that are over. A small difference is chance, because every view is drawn. Where your ad is for some pages, devices, countries or hours, it is an estimate.</p>`;
+	<p class="hint">${t`Your part of the times this spot was asked for an ad, on days that are over. A small difference is chance, because every view is drawn. Where your ad is for some pages, devices, countries or hours, it is an estimate.`}</p>`;
 }
 
 /** What readers did in an ad besides opening it, such as pressing one of its cards. */
@@ -1229,7 +1247,7 @@ function didBox(ad: Creative, acts: Act[], several: boolean): string {
 	const its = tellActs(ad, acts);
 	if (!its) return "";
 	return `<h3>${esc(its.title)}${several ? `: “${esc(saying(ad))}”` : ""}</h3>
-	<table><tbody>${its.rows.map((one) => `<tr><th scope="row">${esc([one.what, one.says].filter(Boolean).join(": "))}</th><td>${one.times.toLocaleString("en-US")}</td></tr>`).join("")}</tbody></table>
+	<table><tbody>${its.rows.map((one) => `<tr><th scope="row">${esc([one.what, one.says].filter(Boolean).join(": "))}</th><td>${one.times.toLocaleString(locale())}</td></tr>`).join("")}</tbody></table>
 	<p class="hint">${esc(its.note)}</p>`;
 }
 
@@ -1263,37 +1281,37 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 	const rows = counted.results as (Day & { placement_id: number; seconds: number; timed: number; hosted: number })[];
 	const all = sum(rows);
 	const stayed = inView({ seconds: rows.reduce((so, one) => so + one.seconds, 0), timed: rows.reduce((so, one) => so + one.timed, 0) });
-	const cells = (one: Omit<Day, "day">) => [one.served, one.seen, one.clicks].map((many) => `<td>${many.toLocaleString("en-US")}</td>`).join("");
+	const cells = (one: Omit<Day, "day">) => [one.served, one.seen, one.clicks].map((many) => `<td>${many.toLocaleString(locale())}</td>`).join("");
 	const grid = (
 		what: string,
 		lines: [string, Omit<Day, "day">][],
-	) => `<div class="wide" tabindex="0" role="region" aria-label="Results by ${what.toLowerCase()}"><table><thead><tr><th scope="col">${what}</th><th scope="col">Served</th><th scope="col">Seen</th><th scope="col">Clicks</th></tr></thead>
+	) => `<div class="wide" tabindex="0" role="region" aria-label="${t`Results: ${what}`}"><table><thead><tr><th scope="col">${what}</th><th scope="col">${t`Served`}</th><th scope="col">${t`Seen`}</th><th scope="col">${t`Clicks`}</th></tr></thead>
 		<tbody>${lines.map(([name, one]) => `<tr><th scope="row">${esc(name)}</th>${cells(one)}</tr>`).join("")}</tbody></table></div>`;
 	const by = (key: "day" | "placement_id") =>
 		[...new Set(rows.map((one) => one[key]))].map((each) => [each, sum(rows.filter((one) => one[key] === each))] as const);
 	const spot = (id: number) => {
 		const placement = booked.placements.find((one) => one.id === id);
 		const site = booked.sites.length > 1 ? `${booked.sites.find((one) => one.id === placement?.site_id)?.name}: ` : "";
-		return placement ? site + placement.name : "A placement used before";
+		return placement ? site + placement.name : t`A placement used before`;
 	};
 	const spots = by("placement_id");
 	const daily = by("day").map(([day, one]) => [day as string, one] as [string, typeof one]);
 	const table = (what: string, lines: [string, Omit<Day, "day">][]) =>
-		grid(what, [["All days", all], ...lines]).replace("<tbody><tr>", '<tbody><tr class="total">');
+		grid(what, [[t`All days`, all], ...lines]).replace("<tbody><tr>", '<tbody><tr class="total">');
 	const days = table(
-		"Day",
+		t`Day`,
 		daily.map(([day, one]) => [date(day), one]),
 	);
 	// Many days would fill pages of paper, so those hold weeks or months.
 	const short = daily.length > FEW_DAYS ? table(...grouped(daily)) : "";
 	return `${
 		rows.length === 0
-			? "<p>Nothing has been counted yet.</p>"
-			: `<p>Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.${stayed ? ` Once seen, it stayed in view for ${stayed.replace(" s", " seconds")} on average, where each view counts up to 10 seconds.` : ""}</p>
+			? `<p>${t`Nothing has been counted yet.`}</p>`
+			: `<p>${t`Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.${stayed ? t` Once seen, it stayed in view for ${stayed.replace(/[^\d.]/g, "")} seconds on average, where each view counts up to 10 seconds.` : ""}`}</p>
 			${
 				spots.length > 1
 					? grid(
-							"Placement",
+							t`Placement`,
 							spots.map(([id, one]) => [spot(id as number), one]),
 						)
 					: ""
@@ -1301,10 +1319,10 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 			${
 				ads.length > 1
 					? grid(
-							"Ad",
+							t`Ad`,
 							ads.map((one) => {
 								const ad = booked.creatives.find((creative) => creative.id === one.creative_id);
-								return [(ad && saying(ad)) || "An ad used before", one];
+								return [(ad && saying(ad)) || t`An ad used before`, one];
 							}),
 						)
 					: ""
@@ -1313,9 +1331,9 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 			${short ? `<div class="shown">${days}</div><div class="printed">${short}</div>` : days}`
 	}
 	${folded(
-		"How this is counted",
+		t`How this is counted`,
 		[
-			NOTE,
+			told(NOTE),
 			leftOut(left.results as { reason: string; refused: number }[]),
 			fromHosts(
 				rows.reduce((so, one) => so + one.hosted, 0),
@@ -1345,13 +1363,13 @@ interface Paying {
 function creditBox(order: Order, lines: Credit[], name: string, today: string): string {
 	const has = usable(lines, today);
 	if (order.credited === 0 && has.length === 0) return "";
-	const used = order.credited > 0 ? `<p>${esc(priceIn(order.credited, order.currency))} of your credit is used on this booking.</p>` : "";
-	return `<div class="box" id="credit"><h2>Your credit</h2>${used}${
+	const used = order.credited > 0 ? `<p>${t`${esc(priceIn(order.credited, order.currency))} of your credit is used on this booking.`}</p>` : "";
+	return `<div class="box" id="credit"><h2>${t`Your credit`}</h2>${used}${
 		has.length === 0
 			? ""
-			: `<p>You have ${esc(sayBalance(balances(lines, today)))} to use on a booking with ${esc(name)}:</p><ul>${has
-					.map((one) => `<li>${esc(priceIn(one.rest, one.currency))}${one.ends ? `, until ${esc(date(one.ends))}` : ""}. ${esc(one.why)}</li>`)
-					.join("")}</ul><p class="hint">Tell ${esc(name)} when you want to use it. It can’t be paid out.</p>`
+			: `<p>${t`You have ${esc(sayBalance(balances(lines, today)))} to use on a booking with ${esc(name)}:`}</p><ul>${has
+					.map((one) => `<li>${esc(priceIn(one.rest, one.currency))}${one.ends ? t`, until ${esc(date(one.ends))}` : ""}. ${esc(one.why)}</li>`)
+					.join("")}</ul><p class="hint">${t`Tell ${esc(name)} when you want to use it. It can’t be paid out.`}</p>`
 	}</div>`;
 }
 
@@ -1359,10 +1377,10 @@ function creditBox(order: Order, lines: Credit[], name: string, today: string): 
 async function invoiceBox(db: D1Database, order: Order): Promise<string> {
 	const docs = (await invoicesOf(db, order.id)).filter((one) => one.key !== null);
 	if (docs.length === 0) return "";
-	return `<div class="box" id="invoices"><h2>Invoices</h2><ul>${docs
+	return `<div class="box" id="invoices"><h2>${t`Invoices`}</h2><ul>${docs
 		.map(
 			(one) =>
-				`<li><a href="/invoice/${one.key}">${one.kind === "invoice" ? "Invoice" : "Credit note"} ${esc(one.code)}</a>, ${esc(date(one.day))}: ${esc(priceIn(one.amount, one.currency))}</li>`,
+				`<li><a href="/invoice/${one.key}">${one.kind === "invoice" ? t`Invoice` : t`Credit note`} ${esc(one.code)}</a>, ${esc(date(one.day))}: ${esc(priceIn(one.amount, one.currency))}</li>`,
 		)
 		.join("")}</ul></div>`;
 }
@@ -1376,34 +1394,35 @@ async function payingOf(db: D1Database, order: Order, unsure: boolean): Promise<
 function payingBox(order: Order, name: string, today: string, path: string, { stripe, sent, unsure }: Paying): string {
 	const { owed, now, due: day, late, state } = owing(order, today);
 	const parts = schedule(order);
-	const box = (words: string) => `<div class="box" id="payment"><h2>Payment</h2>${words}</div>`;
+	const box = (words: string) => `<div class="box" id="payment"><h2>${t`Payment`}</h2>${words}</div>`;
 	if (order.kind !== "paid") return "";
-	if (sent) return box(`<p>Your payment is on its way. Your bank can take some days, and this page says so once it is there.</p>`);
-	if (unsure && owed > 0) return box("<p>Thank you. Your payment is being checked, which can take ten minutes. Don’t pay again: reload this page then.</p>");
-	if (state === "Paid") return box("<p>Paid. Thank you.</p>");
+	if (sent) return box(`<p>${t`Your payment is on its way. Your bank can take some days, and this page says so once it is there.`}</p>`);
+	if (unsure && owed > 0)
+		return box(`<p>${t`Thank you. Your payment is being checked, which can take ten minutes. Don’t pay again: reload this page then.`}</p>`);
+	if (state === "Paid") return box(`<p>${t`Paid. Thank you.`}</p>`);
 	if (state === "Refunded" || state === "Part refunded")
-		return box(`<p>${state === "Refunded" ? "Your payment was given back." : "Part of your payment was given back."}</p>`);
+		return box(`<p>${state === "Refunded" ? t`Your payment was given back.` : t`Part of your payment was given back.`}</p>`);
 	if (owed === 0 || lapsed(order, today)) return "";
 	const price = esc(priceIn(now, order.currency));
 	const needs = order.status === "draft" ? missing(order) : 0;
-	const due = `<p>${price}${day ? `, ${late && day < today ? "was due" : "due"} ${esc(date(day))}` : ""}.${needs > 0 ? ` Your ad runs once ${needs <= now ? "this" : "all of it"} is paid.` : ""}</p>${
+	const due = `<p>${price}${day ? `, ${late && day < today ? t`was due` : t`due`} ${esc(date(day))}` : ""}.${needs > 0 ? (needs <= now ? t` Your ad runs once this is paid.` : t` Your ad runs once all of it is paid.`) : ""}</p>${
 		parts.length > 1
 			? `<ul>${parts
 					.map(
 						(one) =>
-							`<li>${esc(priceIn(one.amount, order.currency))}, ${esc(date(one.day))}: ${one.owed === 0 ? "paid" : `${one.owed < one.amount ? `${esc(priceIn(one.owed, order.currency))} left` : "to pay"}${one.day < today ? ", late" : ""}`}</li>`,
+							`<li>${esc(priceIn(one.amount, order.currency))}, ${esc(date(one.day))}: ${one.owed === 0 ? t`paid` : `${one.owed < one.amount ? t`${esc(priceIn(one.owed, order.currency))} left` : t`to pay`}${one.day < today ? t`, late` : ""}`}</li>`,
 					)
 					.join("")}</ul>`
 			: ""
 	}`;
 	if (order.pay_url !== "")
 		return box(`${due}
-			<p><a class="button" href="${esc(order.pay_url)}" rel="noreferrer">Pay ${price}</a></p>
-			<p class="hint">Opens ${esc(new URL(order.pay_url).hostname)}, where you pay ${esc(name)} directly. This page says it is paid once ${esc(name)} has marked it.</p>`);
-	if (!stripe || !isPayableHere(order, today)) return needs > 0 || parts.length > 1 ? box(`${due}<p class="hint">Ask ${esc(name)} how to pay.</p>`) : "";
+			<p><a class="button" href="${esc(order.pay_url)}" rel="noreferrer">${t`Pay ${price}`}</a></p>
+			<p class="hint">${t`Opens ${esc(new URL(order.pay_url).hostname)}, where you pay ${esc(name)} directly. This page says it is paid once ${esc(name)} has marked it.`}</p>`);
+	if (!stripe || !isPayableHere(order, today)) return needs > 0 || parts.length > 1 ? box(`${due}<p class="hint">${t`Ask ${esc(name)} how to pay.`}</p>`) : "";
 	return box(`${due}
-			<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="pay"><input type="hidden" name="owed" value="${now} ${esc(order.currency)}"><p><button>Pay ${price}</button></p></form>
-			<p class="hint">${stripe.live ? "" : "This is a test: no money moves, and only Stripe’s test cards work. "}You pay ${esc(name)} on a page of Stripe, which takes the payment for them. This page says that it is paid when you come back.</p>`);
+			<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="pay"><input type="hidden" name="owed" value="${now} ${esc(order.currency)}"><p><button>${t`Pay ${price}`}</button></p></form>
+			<p class="hint">${t`${stripe.live ? "" : t`This is a test: no money moves, and only Stripe’s test cards work. `}You pay ${esc(name)} on a page of Stripe, which takes the payment for them. This page says that it is paid when you come back.`}</p>`);
 }
 
 /**
@@ -1414,8 +1433,8 @@ function payingBox(order: Order, name: string, today: string, path: string, { st
 export function onward(url: string, site: Site | undefined): Response {
 	return page(
 		200,
-		"To the payment page",
-		`<h1>To the payment page</h1><p>It opens by itself. If it doesn’t: <a href="${esc(url)}" rel="noreferrer">open it</a>.</p>`,
+		t`To the payment page`,
+		`<h1>${t`To the payment page`}</h1><p>${t`It opens by itself. If it doesn’t: <a href="${esc(url)}" rel="noreferrer">open it</a>.`}</p>`,
 		site,
 		{ head: `<meta http-equiv="refresh" content="0;url=${esc(url)}">` },
 	);
@@ -1438,8 +1457,8 @@ async function startPaying(
 	if (sent.get("owed") !== `${owed} ${order.currency}`)
 		return say(
 			409,
-			"The price has changed",
-			"It was changed after you opened the page, so nothing was paid. Go back and reload the page to see it as it is now.",
+			t`The price has changed`,
+			t`It was changed after you opened the page, so nothing was paid. Go back and reload the page to see it as it is now.`,
 		);
 	try {
 		const to = await openPayment(db, order.id, site?.name ?? names(booked).where, `${url.origin}${url.pathname}`, now, send);
@@ -1448,8 +1467,8 @@ async function startPaying(
 		if (!(error instanceof Problem)) throw error;
 		return page(
 			503,
-			"You can’t pay right now",
-			`<h1>You can’t pay right now</h1><p>${esc(error.message)}</p><p><a href="${esc(url.pathname)}">Back to your booking</a></p>`,
+			t`You can’t pay right now`,
+			`<h1>${t`You can’t pay right now`}</h1><p>${esc(error.message)}</p><p><a href="${esc(url.pathname)}">${t`Back to your booking`}</a></p>`,
 			site ?? booked.sites[0],
 		);
 	}
@@ -1503,7 +1522,7 @@ async function bookingPage(
 		return standing(undefined, true);
 	}
 	const upload = await ownUpload(request);
-	if (upload === "large") return say(413, "That picture is too large", `Nothing was kept. Go back and choose one of up to ${MOST_PICTURE / 1_000_000} MB.`);
+	if (upload === "large") return say(413, t`That picture is too large`, t`Nothing was kept. Go back and choose one of up to ${MOST_PICTURE / 1_000_000} MB.`);
 	const sent = upload?.sent;
 	if (order && bucket && (sent?.get("do") === "keep" || sent?.get("do") === "drop")) return shelving(db, bucket, order, upload as Upload, url, now);
 	if (sent?.get("do") === "accept" && booked && order) return accepting(db, booked, order, sent, url, now);
@@ -1514,9 +1533,9 @@ async function bookingPage(
 		if (changed) return changed;
 	}
 	const ad = booked?.creatives.find((each) => String(each.id) === sent?.get("ad"));
-	if (!sent || !order || !ad || !answerable(order)) return say(400, "That couldn’t be sent", "Go back, reload the page and try again.");
+	if (!sent || !order || !ad || !answerable(order)) return say(400, t`That couldn’t be sent`, t`Go back, reload the page and try again.`);
 	const back = new Response(null, { status: 303, headers: { Location: `${url.pathname}#ad-${ad.id}`, "Cache-Control": "no-store" } });
-	const enough = () => say(429, "Too many answers today", "Your earlier ones were kept. Try again tomorrow.");
+	const enough = () => say(429, t`Too many answers today`, t`Your earlier ones were kept. Try again tomorrow.`);
 	if (sent.get("do") === "write") {
 		const words = sent.get("words") ?? "";
 		try {
@@ -1532,11 +1551,15 @@ async function bookingPage(
 			return back;
 		} catch (error) {
 			if (!(error instanceof Problem)) throw error;
-			return say(422, "That isn’t a number", `Nothing was kept. ${error.message}`);
+			return say(422, t`That isn’t a number`, t`Nothing was kept. ${error.message}`);
 		}
 	}
 	if (sent.get("mark") !== (await termsMark(shownAd(ad))))
-		return say(409, "The ad has changed", "It was changed after you opened the page, so nothing was sent. Go back and reload the page to see it as it is now.");
+		return say(
+			409,
+			t`The ad has changed`,
+			t`It was changed after you opened the page, so nothing was sent. Go back and reload the page to see it as it is now.`,
+		);
 	const change = sent.get("do") === "change" ? readChange(sent, ad) : null;
 	if (change && change.problems.length > 0) return standing({ creative: ad.id, ...change });
 	// Pressed twice, it is kept once.
@@ -1561,11 +1584,11 @@ async function shelving(db: D1Database, bucket: R2Bucket, order: Order, { sent, 
 	if (!picture)
 		return say(
 			422,
-			one ? "That picture can’t be kept" : "There was no picture",
-			`Go back and choose a PNG, JPEG, GIF or WebP of up to ${MOST_PICTURE / 1_000_000} MB, and at most ${MOST_SIDE} pixels on each side.`,
+			one ? t`That picture can’t be kept` : t`There was no picture`,
+			t`Go back and choose a PNG, JPEG, GIF or WebP of up to ${MOST_PICTURE / 1_000_000} MB, and at most ${MOST_SIDE} pixels on each side.`,
 		);
 	if (await addPicture(db, bucket, order.sponsor_id, picture, clean(sent.get("name") ?? ""), now)) return back;
-	return say(409, "There is no more room", `You have ${MOST_KEPT} pictures here. Go back and remove one first.`);
+	return say(409, t`There is no more room`, t`You have ${MOST_KEPT} pictures here. Go back and remove one first.`);
 }
 
 /** What a sponsor can use again: their pictures, and the words of ads that ran. */
@@ -1574,29 +1597,29 @@ function againBox({ key, page: own, pictures, ads: every }: Theirs, sites: Site[
 	if (open.length === 0 && pictures.length === 0) return "";
 	const ads = every.filter((ad) => saying(ad) !== "");
 	const form = (site: Site, more = "") => `${homeOf(site, "")}/${site.key}/sponsor?with=${key}${more}`;
-	return `<details class="part" id="again"${wanted ? " open" : ""}><summary><h2>Use it again</h2></summary>
-		<p>Your pictures and words are kept for your next ad. Only you and the website can see them.</p>
-		${open.map((site) => `<p><a class="button" href="${form(site)}">Sponsor ${esc(site.name)} again</a></p>`).join("")}
+	return `<details class="part" id="again"${wanted ? " open" : ""}><summary><h2>${t`Use it again`}</h2></summary>
+		<p>${t`Your pictures and words are kept for your next ad. Only you and the website can see them.`}</p>
+		${open.map((site) => `<p><a class="button" href="${form(site)}">${t`Sponsor ${esc(site.name)} again`}</a></p>`).join("")}
 		${
 			pictures.length > 0
-				? `<h3>Your pictures and logos</h3><ul class="own">${pictures
+				? `<h3>${t`Your pictures and logos`}</h3><ul class="own">${pictures
 						.map(
 							(one) =>
-								`<li><img src="${own}?own=${one.id}" alt="${esc(one.name || "Your picture")}" loading="lazy"><span>${one.name ? `${esc(one.name)}, ` : ""}${one.img_width} × ${one.img_height}</span><form method="post" action="${esc(path)}"><input type="hidden" name="do" value="drop"><input type="hidden" name="picture" value="${one.id}"><button class="quiet" aria-label="Remove ${esc(one.name || `the picture of ${one.img_width} × ${one.img_height}`)}">Remove</button></form></li>`,
+								`<li><img src="${own}?own=${one.id}" alt="${esc(one.name || t`Your picture`)}" loading="lazy"><span>${one.name ? `${esc(one.name)}, ` : ""}${one.img_width} × ${one.img_height}</span><form method="post" action="${esc(path)}"><input type="hidden" name="do" value="drop"><input type="hidden" name="picture" value="${one.id}"><button class="quiet" aria-label="${t`Remove ${esc(one.name || t`the picture of ${one.img_width} × ${one.img_height}`)}`}">${t`Remove`}</button></form></li>`,
 						)
 						.join("")}</ul>`
 				: ""
 		}
-		<details><summary>Add a picture or a logo</summary><form method="post" action="${esc(path)}" enctype="multipart/form-data"><input type="hidden" name="do" value="keep">
-			<div class="field"><label for="own">Picture</label><p class="hint">A PNG, JPEG, GIF or WebP of up to ${MOST_PICTURE / 1_000_000} MB</p><input id="own" name="picture" type="file" accept="${ACCEPTED}" required></div>
-			<div class="field"><label for="own-name">What you call it (optional)</label><input id="own-name" name="name" type="text" maxlength="80"></div>
-			<button class="quiet">Keep it</button></form></details>
+		<details><summary>${t`Add a picture or a logo`}</summary><form method="post" action="${esc(path)}" enctype="multipart/form-data"><input type="hidden" name="do" value="keep">
+			<div class="field"><label for="own">${t`Picture`}</label><p class="hint">${t`A PNG, JPEG, GIF or WebP of up to ${MOST_PICTURE / 1_000_000} MB`}</p><input id="own" name="picture" type="file" accept="${ACCEPTED}" required></div>
+			<div class="field"><label for="own-name">${t`What you call it (optional)`}</label><input id="own-name" name="name" type="text" maxlength="80"></div>
+			<button class="quiet">${t`Keep it`}</button></form></details>
 		${
 			ads.length > 0 && open.length > 0
-				? `<h3>Your words</h3><ul>${ads
+				? `<h3>${t`Your words`}</h3><ul>${ads
 						.map(
 							(ad) =>
-								`<li>“${esc(saying(ad))}”: ${open.map((site) => `<a href="${form(site, `&amp;ad=${ad.id}`)}">use it again${open.length > 1 ? ` on ${esc(site.name)}` : ""}</a>`).join(", ")}</li>`,
+								`<li>“${esc(saying(ad))}”: ${open.map((site) => `<a href="${form(site, `&amp;ad=${ad.id}`)}">${t`use it again${open.length > 1 ? t` on ${esc(site.name)}` : ""}`}</a>`).join(", ")}</li>`,
 						)
 						.join("")}</ul>`
 				: ""
@@ -1607,29 +1630,29 @@ function againBox({ key, page: own, pictures, ads: every }: Theirs, sites: Site[
 function talkBox(ad: Creative, answers: Answer[], talk: Talk, name: string, path: string, unkept?: Unkept): string {
 	const lines = story(ad, answers, talk).map(
 		(one) =>
-			`<li><p class="hint">${one.side === "sponsor" ? "You" : esc(name)}, ${esc(date(new Date(one.at * 1000).toISOString().slice(0, 10)))}</p>${one.what ? `<p><strong>${esc(one.what)}</strong></p>` : ""}${paragraphs(one.words)}</li>`,
+			`<li><p class="hint">${one.side === "sponsor" ? t`You` : esc(name)}, ${esc(date(new Date(one.at * 1000).toISOString().slice(0, 10)))}</p>${one.what ? `<p><strong>${esc(one.what)}</strong></p>` : ""}${paragraphs(one.words)}</li>`,
 	);
 	const written = unkept?.words !== undefined;
 	const old = lines.length - RECENT;
 	const write = `<form method="post" action="${esc(path)}"><input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="do" value="write">
-			<div class="field"><label for="words-${ad.id}">${lines.length > 0 || written ? `Write to ${esc(name)} about this ad` : "Your message"}</label><textarea id="words-${ad.id}" name="words" rows="3" maxlength="${LONGEST.note}">${esc(unkept?.words ?? "")}</textarea></div>
-			<button class="quiet">Send</button>
+			<div class="field"><label for="words-${ad.id}">${lines.length > 0 || written ? t`Write to ${esc(name)} about this ad` : t`Your message`}</label><textarea id="words-${ad.id}" name="words" rows="3" maxlength="${LONGEST.note}">${esc(unkept?.words ?? "")}</textarea></div>
+			<button class="quiet">${t`Send`}</button>
 		</form>`;
-	if (lines.length === 0 && !written) return `<details class="talk"><summary>Write to ${esc(name)} about this ad</summary>${write}</details>`;
-	return `<div class="talk"><h3>About this ad</h3>
-		${old > 0 ? `<details><summary>${old === 1 ? "One earlier entry" : `${old} earlier entries`}</summary><ol>${lines.slice(0, old).join("")}</ol></details>` : ""}
+	if (lines.length === 0 && !written) return `<details class="talk"><summary>${t`Write to ${esc(name)} about this ad`}</summary>${write}</details>`;
+	return `<div class="talk"><h3>${t`About this ad`}</h3>
+		${old > 0 ? `<details><summary>${old === 1 ? t`One earlier entry` : t`${old} earlier entries`}</summary><ol>${lines.slice(0, old).join("")}</ol></details>` : ""}
 		${lines.length > 0 ? `<ol>${lines.slice(-RECENT).join("")}</ol>` : ""}
-		${written ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
+		${written ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join(`<br>`)}</p>` : ""}
 		${write}</div>`;
 }
 
 /** Where a sponsor types how often a coupon's code was used in their shop. */
 const redeemBox = (ad: Creative, name: string, path: string): string =>
 	ad.format === "coupon"
-		? `<details><summary>Say how often the code was redeemed</summary><form method="post" action="${esc(path)}"><input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="do" value="redeemed">
-			<div class="field"><label for="redeemed-${ad.id}">Redeemed so far, in all</label><input id="redeemed-${ad.id}" name="redeemed" inputmode="numeric" required></div>
-			<p class="hint">${esc(name)} sees it too. The results show it beside how often the code was copied, and say that it comes from you.</p>
-			<button class="quiet">Keep this number</button></form></details>`
+		? `<details><summary>${t`Say how often the code was redeemed`}</summary><form method="post" action="${esc(path)}"><input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="do" value="redeemed">
+			<div class="field"><label for="redeemed-${ad.id}">${t`Redeemed so far, in all`}</label><input id="redeemed-${ad.id}" name="redeemed" inputmode="numeric" required></div>
+			<p class="hint">${t`${esc(name)} sees it too. The results show it beside how often the code was copied, and say that it comes from you.`}</p>
+			<button class="quiet">${t`Keep this number`}</button></form></details>`
 		: "";
 
 /** One of the sponsor's ads, what they said about it, and the ways to say more. */
@@ -1657,25 +1680,27 @@ async function answering(
 		ad.preview_ends > now && isWebAddress(ad.preview_page) ? `${ad.preview_page}#${FRAGMENT}=${await previewToken(db, ad.id, ad.preview_ends)}` : "";
 	const turns = turnsOf(ad).map((day) => `<a href="${esc(`${sight}.${day}`)}" rel="noreferrer">${esc(date(day))}</a>`);
 	const place = sight
-		? `<p><a href="${esc(sight)}" rel="noreferrer">See it in place on ${esc(name)}</a>${turns.length > 0 ? `, or as it is on ${turns.join(", ")}` : ""}</p>`
+		? `<p>${t`<a href="${esc(sight)}" rel="noreferrer">See it in place on ${esc(name)}</a>${turns.length > 0 ? t`, or as it is on ${turns.join(", ")}` : ""}`}</p>`
 		: "";
-	const refused = dropped ? `<p class="box"><strong>${esc(name)} didn’t use your change.</strong>${dropped.reply ? ` ${esc(dropped.reply)}` : ""}</p>` : "";
+	const refused = dropped
+		? `<p class="box">${t`<strong>${esc(name)} didn’t use your change.</strong>${dropped.reply ? ` ${esc(dropped.reply)}` : ""}`}</p>`
+		: "";
 	const stands = change
-		? `<p class="box"><strong>${versions.length > 1 ? `Your ${versions.length} versions were sent.` : "Your change was sent."}</strong> The ad stays as it is until ${esc(name)} answers.</p>`
+		? `<p class="box">${t`<strong>${versions.length > 1 ? t`Your ${versions.length} versions were sent.` : t`Your change was sent.`}</strong> The ad stays as it is until ${esc(name)} answers.`}</p>`
 		: good
-			? `<p class="box"><strong>${good.status === "used" ? `This is the ad as you wrote it${good.version > 1 || answers.some((one) => one !== good && sentTogether(one, good)) ? ` in version ${good.version}` : ""}` : "You approved this ad"}</strong>, on ${esc(date(new Date(good.at * 1000).toISOString().slice(0, 10)))}.</p>`
+			? `<p class="box">${t`<strong>${good.status === "used" ? t`This is the ad as you wrote it${good.version > 1 || answers.some((one) => one !== good && sentTogether(one, good)) ? t` in version ${good.version}` : ""}` : t`You approved this ad`}</strong>, on ${esc(date(new Date(good.at * 1000).toISOString().slice(0, 10)))}.`}</p>`
 			: own
-				? `<p class="box"><strong>This is the ad as you sent it.</strong></p>`
+				? `<p class="box"><strong>${t`This is the ad as you sent it.`}</strong></p>`
 				: `
-				<form method="post" action="${esc(path)}">${hidden}<input type="hidden" name="do" value="approve"><button>Approve this ad</button></form>`;
+				<form method="post" action="${esc(path)}">${hidden}<input type="hidden" name="do" value="approve"><button>${t`Approve this ad`}</button></form>`;
 	const asked = unkept?.typed ?? versions.map((one) => JSON.parse(one.ad) as Wanted);
 	const field = (name: Word, version: number) => {
 		const [key, value] = [fieldOf(name, version), esc((asked[version - 1] ?? ad)[name] ?? "")];
-		return `<div class="field"><label for="${id(key)}">${esc(NAMES[name])}</label>${
+		return `<div class="field"><label for="${id(key)}">${esc(told(NAMES[name]))}</label>${
 			name === "desc"
 				? `<textarea id="${id(key)}" name="${key}" rows="3">${value}</textarea>`
 				: `<input id="${id(key)}" name="${key}" type="${name === "url" ? "url" : "text"}" value="${value}">`
-		}${value.includes(LEFT) ? `<p class="hint">${LEFT} becomes the days that are left. Keep it where they should be read.</p>` : ""}</div>`;
+		}${value.includes(LEFT) ? `<p class="hint">${t`${LEFT} becomes the days that are left. Keep it where they should be read.`}</p>` : ""}</div>`;
 	};
 	const isAsked = (version: number) => {
 		const one = asked[version - 1];
@@ -1684,36 +1709,52 @@ async function answering(
 	const more = Array.from({ length: MOST_VERSIONS - 1 }, (_, at) => at + 2)
 		.map(
 			(version) =>
-				`<details${isAsked(version) ? " open" : ""}><summary>${version === 2 ? "Add a second version" : "Add a third version"}</summary>${wordsOf(ad)
+				`<details${isAsked(version) ? " open" : ""}><summary>${version === 2 ? t`Add a second version` : t`Add a third version`}</summary>${wordsOf(ad)
 					.map((name) => field(name, version))
 					.join("")}</details>`,
 		)
 		.join("");
 	const { spots, unsure } = weakSpots(ad, ad.format === "html" ? ((await htmlOf(db, ad.code ?? ""))?.html ?? null) : null, sizes);
 	const link = (await known(db, [ad.url], now)).get(ad.url);
-	const weak = [...(link && (link.state === "broken" || link.state === "away") ? [{ about: "Link", says: link.says }] : []), ...spots];
+	const weak = [
+		...(link && (link.state === "broken" || link.state === "away")
+			? [
+					{
+						about: t`Link`,
+						// What it found is kept in English, with the details.
+						says:
+							language() === "en"
+								? link.says
+								: link.state === "broken"
+									? t`It doesn’t open. Try it, and send another address if it is wrong.`
+									: t`It leads to another website than the one it names.`,
+					},
+				]
+			: []),
+		...spots,
+	];
 	// Advice before a yes. Once it is given, there is nothing left to weigh.
 	const look =
 		good || own || change || weak.length === 0
 			? ""
-			: `<div class="box"><h3>Worth a look before you approve</h3><ul>${weak.map((one) => `<li><strong>${esc(one.about)}</strong>: ${esc(one.says)}</li>`).join("")}</ul><p class="hint">You can approve it as it is. ${unsure.map(esc).join(" ")}</p></div>`;
+			: `<div class="box"><h3>${t`Worth a look before you approve`}</h3><ul>${weak.map((one) => `<li><strong>${esc(one.about)}</strong>: ${esc(one.says)}</li>`).join("")}</ul><p class="hint">${t`You can approve it as it is. ${unsure.map(esc).join(" ")}`}</p></div>`;
 	const section = `<section id="ad-${ad.id}">${drawn}${place}${refused}${look}${stands}
-		<details${unkept?.typed ? " open" : ""}><summary>${change ? "Send a different change" : "Ask for a change"}</summary>
-			${unkept?.typed ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join("<br>")}</p>` : ""}
+		<details${unkept?.typed ? " open" : ""}><summary>${change ? t`Send a different change` : t`Ask for a change`}</summary>
+			${unkept?.typed ? `<p class="problem box" role="alert">${unkept.problems.map(esc).join(`<br>`)}</p>` : ""}
 			<form method="post" action="${esc(path)}">${hidden}<input type="hidden" name="do" value="change">
 				${wordsOf(ad)
 					.map((name) => field(name, 1))
 					.join("")}
-				<p class="hint">Can’t choose? Send up to ${MOST_VERSIONS} versions. ${esc(name)} uses one, or lets several take turns.</p>
+				<p class="hint">${t`Can’t choose? Send up to ${MOST_VERSIONS} versions. ${esc(name)} uses one, or lets several take turns.`}</p>
 				${more}
-				<button>Send the change</button>
+				<button>${t`Send the change`}</button>
 			</form>
 		</details>
 		${redeemBox(ad, name, path)}
 		${talkBox(ad, answers, talk, name, path, unkept)}</section>`;
 	// It is open as long as something about it is to be done or read.
 	const quiet = alike && (good || own) && !change && !dropped && !unkept && story(ad, answers, talk).length === 0;
-	return quiet ? `<details><summary>The same ad in ${ad.img_width} × ${ad.img_height}</summary>${section}</details>` : section;
+	return quiet ? `<details><summary>${t`The same ad in ${ad.img_width} × ${ad.img_height}`}</summary>${section}</details>` : section;
 }
 
 /** Where a request or a booking stands, for its sponsor. A booking the operator made has no request. */
@@ -1729,15 +1770,17 @@ async function standingPage(
 	by?: Visitor,
 ): Promise<Response> {
 	const order = booked?.orders[0];
-	const name = site?.name ?? (booked ? names(booked).where : "the website");
+	const name = site?.name ?? (booked ? names(booked).where : t`the website`);
 	const stage: Stage =
 		one?.status === "new"
 			? {
-					is: "Waiting for an answer",
-					means: `${name} has your ${one.offers_until ? `offer. They take offers until ${date(one.offers_until)}, and choose after that.` : "request and hasn’t answered it yet."}`,
+					is: t`Waiting for an answer`,
+					means: one.offers_until
+						? t`${name} has your offer. They take offers until ${date(one.offers_until)}, and choose after that.`
+						: t`${name} has your request and hasn’t answered it yet.`,
 				}
 			: one?.status === "declined"
-				? { is: "Declined", means: `${name} can’t run this one.` }
+				? { is: t`Declined`, means: t`${name} can’t run this one.` }
 				: stageOf(booked, name, now);
 	const ads = booked?.creatives.length ? adsOf(booked, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")) : one ? [askedAd(one, by ? undefined : site)] : [];
 	const today = dayIn(now, booked?.sites[0]?.time_zone ?? "UTC");
@@ -1778,15 +1821,15 @@ async function standingPage(
 	const pages = parts(one?.pages ?? "").map((key) => sites.flatMap((each) => each.pages).find((each) => each.key === key)?.name ?? key);
 	return page(
 		unkept ? 422 : 200,
-		`${stage.is}: your ad on ${name}`,
-		`${homeward(by)}<header><p class="hint">Your ad on ${esc(name)}</p><h1>${esc(stage.is)}</h1><p>${esc(stage.means)}</p></header>
-		${one?.reply ? `<div class="box"><h2>From ${esc(name)}</h2>${paragraphs(one.reply)}</div>` : ""}
+		t`${stage.is}: your ad on ${name}`,
+		`${homeward(by)}<header><p class="hint">${t`Your ad on ${esc(name)}`}</p><h1>${esc(stage.is)}</h1><p>${esc(stage.means)}</p></header>
+		${one?.reply ? `<div class="box"><h2>${t`From ${esc(name)}`}</h2>${paragraphs(one.reply)}</div>` : ""}
 		${
 			by && !shared
 				? ""
-				: `<p class="box">${by ? "" : "<strong>Keep this page’s address to yourself.</strong> It is your only way back, and whoever has it sees this page. "}${
+				: `<p class="box">${by ? "" : `${t`<strong>Keep this page’s address to yourself.</strong> It is your only way back, and whoever has it sees this page.`} `}${
 						shared
-							? `To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a>${by ? ", which they open without signing in" : " instead"}.`
+							? `${t`To show someone the results, send them <a href="/results/${shared}">${esc(linkAddress(server, "results", shared))}</a>${by ? t`, which they open without signing in` : t` instead`}.`}`
 							: ""
 					}</p>`
 		}
@@ -1795,22 +1838,22 @@ async function standingPage(
 		${order && booked ? payingBox(order, name, today, pathname, await payingOf(db, order, unsure)) : ""}
 		${order && booked && order.kind !== "house" ? creditBox(order, await creditsOf(db, order.sponsor_id), name, today) : ""}
 		${order ? await invoiceBox(db, order) : ""}
-		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
+		${booked && order ? await resultsOf(db, booked, now, `<h2>${t`Results`}</h2>`) : ""}
 		${teller ? tellerBox(teller, server) : ""}
 		${order ? showBox(await showcaseOf(db, order.id), name, pathname, server) : ""}
-		${order?.political && order.notice ? `<p class="box"><strong>Your ad is marked as political.</strong> Its label names who is behind it and links to <a href="/notice/${order.notice_key}">a public notice</a>. Tell ${esc(name)} at once if anything there is wrong or has changed.</p>` : ""}
-		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
+		${order?.political && order.notice ? `<p class="box">${t`<strong>Your ad is marked as political.</strong> Its label names who is behind it and links to <a href="/notice/${order.notice_key}">a public notice</a>. Tell ${esc(name)} at once if anything there is wrong or has changed.`}</p>` : ""}
+		${ads.length > 0 ? `<h2>${t`Your ad`}</h2>${ads.join("")}` : ""}
 		${theirs ? againBox(theirs, booked?.sites ?? [], pathname, searchParams.has("kept") || (ends !== "" && ends < today)) : ""}
-		<h2>Booking</h2>
-		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${(
+		<h2>${t`Booking`}</h2>
+		<dl>${one ? `<dt>${t`Package`}</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>${t`Pages`}</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>${t`Dates`}</dt><dd>${esc(span(starts, ends))}</dd>${(
 			booked?.mentions ?? []
 		)
-			.map((each) => `<dt>${each.kind === "post" ? "Post" : "Podcast"}</dt><dd>${esc(each.name)}, ${esc(date(each.day))}</dd>`)
+			.map((each) => `<dt>${each.kind === "post" ? t`Post` : t`Podcast`}</dt><dd>${esc(each.name)}, ${esc(date(each.day))}</dd>`)
 			.join(
 				"",
-			)}${one?.status === "new" ? `<dt>${one.offers_until ? "Your offer" : "Price"}</dt><dd>${[`${price(one)}${one.offers_until && one.voice > 0 && one.placements ? `, for ${one.voice}% of the views` : ""}`, ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join("<br>")}</dd>` : ""}${one?.post && !booked ? `<dt>${one.post === "post" ? "Post" : "Podcast"}</dt><dd>${esc(sayPost(one.post, one.starts))}</dd>` : ""}${one?.brief ? `<dt>What it should be about</dt><dd>${esc(one.brief).replaceAll("\n", "<br>")}</dd>` : ""}${prices.length > 0 ? `<dt>Price</dt><dd>${prices.map(([line, said]) => `${esc(line)}: ${esc(said)}`).join("<br>")}</dd>` : ""}</dl>
+			)}${one?.status === "new" ? `<dt>${one.offers_until ? t`Your offer` : t`Price`}</dt><dd>${[`${price(one)}${one.offers_until && one.voice > 0 && one.placements ? t`, for ${one.voice}% of the views` : ""}`, ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join(`<br>`)}</dd>` : ""}${one?.post && !booked ? `<dt>${one.post === "post" ? t`Post` : t`Podcast`}</dt><dd>${esc(sayPost(one.post, one.starts))}</dd>` : ""}${one?.brief ? `<dt>${t`What it should be about`}</dt><dd>${esc(one.brief).replaceAll("\n", "<br>")}</dd>` : ""}${prices.length > 0 ? `<dt>${t`Price`}</dt><dd>${prices.map(([line, said]) => `${esc(line)}: ${esc(said)}`).join(`<br>`)}</dd>` : ""}</dl>
 		${booked && order ? await changeBox(db, booked, order, name, pathname, today, now) : ""}
-		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
+		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">${t`What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? t` and agreed to` : ""}, to print or keep`}</a></p>` : ""}`,
 		sites[0],
 	);
 }
@@ -1824,12 +1867,12 @@ function needsBox(order: Order, needs: Need[], today: string): string {
 	const open = needs.some((one) => !one.done);
 	const until =
 		order.ad_due && lacking(needs).length > 0
-			? `<p>The last day for your ad ${order.ad_due < today ? "was" : "is"} <strong>${esc(date(order.ad_due))}</strong>${order.ad_due < today ? ". Nothing was cancelled, but please send what is missing" : `: ${timeLeft(order.ad_due, today)}`}.</p>`
+			? `<p>${order.ad_due < today ? t`The last day for your ad was <strong>${esc(date(order.ad_due))}</strong>. Nothing was cancelled, but please send what is missing.` : t`The last day for your ad is <strong>${esc(date(order.ad_due))}</strong>: ${timeLeft(order.ad_due, today)}.`}</p>`
 			: "";
-	return `<div class="box"><h2>${open ? "What your ad still needs" : "Your ad has everything it needs"}</h2>${until}<ul class="needs">${needs
+	return `<div class="box"><h2>${open ? t`What your ad still needs` : t`Your ad has everything it needs`}</h2>${until}<ul class="needs">${needs
 		.map(
 			(one) =>
-				`<li><strong>${one.done ? "Done" : "Missing"}</strong> <span>${one.what === "approved" ? "Your yes" : esc(one.name)}${one.says ? `. ${esc(one.says)}` : ""}</span></li>`,
+				`<li><strong>${one.done ? t`Done` : t`Missing`}</strong> <span>${one.what === "approved" ? t`Your yes` : esc(one.name)}${one.says ? `. ${esc(one.says)}` : ""}</span></li>`,
 		)
 		.join("")}</ul></div>`;
 }
@@ -1847,12 +1890,12 @@ function agreementBox(papers: Papers, booked: Records | null, name: string, toda
 	const waits = awaits(papers, order, booked, today);
 	return `${
 		waits
-			? `<p class="box"><strong>${papers.accepted.length > 0 ? "The booking changed after you accepted it" : `${esc(name)} asks you to accept an insertion order`}.</strong> <a href="${esc(path)}?agreement">Read the ${papers.accepted.length > 0 ? "new insertion order" : "insertion order"} and accept it</a></p>`
+			? `<p class="box">${papers.accepted.length > 0 ? t`<strong>The booking changed after you accepted it.</strong> <a href="${esc(path)}?agreement">Read the new insertion order and accept it</a>` : t`<strong>${esc(name)} asks you to accept an insertion order.</strong> <a href="${esc(path)}?agreement">Read the insertion order and accept it</a>`}</p>`
 			: ""
 	}${papers.accepted
 		.map(
 			(one) =>
-				`<p><a href="${esc(path)}?agreement=${one.id}">Insertion order ${esc((JSON.parse(one.words) as Words).number)}, accepted on ${esc(date(new Date(one.at * 1000).toISOString().slice(0, 10)))}</a></p>`,
+				`<p><a href="${esc(path)}?agreement=${one.id}">${t`Insertion order ${esc((JSON.parse(one.words) as Words).number)}, accepted on ${esc(date(new Date(one.at * 1000).toISOString().slice(0, 10)))}`}</a></p>`,
 		)
 		.join("")}`;
 }
@@ -1883,32 +1926,32 @@ async function agreementPage(
 	if (!old && (which !== "" || !site || !papers.ask || !awaits(papers, order, booked, today)))
 		return say(
 			404,
-			"There is no insertion order here",
-			"It may have been accepted already, or it isn’t asked for any longer. The page of your booking says where it stands.",
+			t`There is no insertion order here`,
+			t`It may have been accepted already, or it isn’t asked for any longer. The page of your booking says where it stands.`,
 		);
 	const text = old?.words ?? JSON.stringify(writeWords(order, booked, site as Site, papers.ask as Ask, papers.accepted.length));
 	const it = JSON.parse(text) as Words;
 	const party = (words: string) => esc(words).replaceAll("\n", "<br>");
 	return page(
 		wrong ? 422 : 200,
-		`Insertion order ${it.number}: ${it.site}`,
-		`<header><p class="hint">${esc(it.site)}</p><h1>Insertion order ${esc(it.number)}</h1>${old ? "" : "<p>Read it, then accept it at the end. It isn’t accepted yet.</p>"}</header>
-		<dl><dt>Publisher</dt><dd>${party(it.publisher)}</dd><dt>Sponsor</dt><dd>${party(it.sponsor)}</dd>${it.lines.map(([name, said]) => `<dt>${esc(name)}</dt><dd>${party(said)}</dd>`).join("")}<dt>Price</dt><dd><strong>${esc(it.price)}</strong></dd></dl>
-		<h2>Terms</h2>${it.terms ? paragraphs(it.terms) : "<p>There are no further terms.</p>"}
-		<h2>What this is</h2>${it.says.map((one) => `<p>${esc(one)}</p>`).join("")}
+		t`Insertion order ${it.number}: ${it.site}`,
+		`<header><p class="hint">${esc(it.site)}</p><h1>${t`Insertion order ${esc(it.number)}`}</h1>${old ? "" : `<p>${t`Read it, then accept it at the end. It isn’t accepted yet.`}</p>`}</header>
+		<dl><dt>${t`Publisher`}</dt><dd>${party(it.publisher)}</dd><dt>${t`Sponsor`}</dt><dd>${party(it.sponsor)}</dd>${it.lines.map(([name, said]) => `<dt>${esc(name)}</dt><dd>${party(said)}</dd>`).join("")}<dt>${t`Price`}</dt><dd><strong>${esc(it.price)}</strong></dd></dl>
+		<h2>${t`Terms`}</h2>${it.terms ? paragraphs(it.terms) : `<p>${t`There are no further terms.`}</p>`}
+		<h2>${t`What this is`}</h2>${it.says.map((one) => `<p>${esc(one)}</p>`).join("")}
 		${
 			old
-				? `<h2>Accepted</h2><p>${old.name ? `<strong>${esc(old.name)}</strong> typed their name and accepted this` : "This was accepted"} on ${moment(old.at)}.</p>
+				? `<h2>${t`Accepted`}</h2><p>${t`${old.name ? `${t`<strong>${esc(old.name)}</strong> typed their name and accepted this`}` : t`This was accepted`} on ${moment(old.at)}.`}</p>
 			<p class="hint">${
 				old.cleared
-					? "Personal details were taken out of it later, so its fingerprint no longer fits its words."
-					: `The fingerprint (SHA-256) of <a href="${esc(url.pathname)}?agreement=${old.id}&amp;words">its exact words</a> changes with any letter of them:`
+					? t`Personal details were taken out of it later, so its fingerprint no longer fits its words.`
+					: `${t`The fingerprint (SHA-256) of <a href="${esc(url.pathname)}?agreement=${old.id}&amp;words">its exact words</a> changes with any letter of them:`}`
 			}<br><code>${esc(old.hash)}</code></p>
-			<p class="hint shown">To keep this on paper, print the page, or save it as a PDF from your browser’s print screen. <a href="${esc(url.pathname)}">Back to your booking</a></p>`
-				: `<form class="shown" method="post" action="${esc(url.pathname)}"><h2>Accept it</h2>
+			<p class="hint shown">${t`To keep this on paper, print the page, or save it as a PDF from your browser’s print screen. <a href="${esc(url.pathname)}">Back to your booking</a>`}</p>`
+				: `<form class="shown" method="post" action="${esc(url.pathname)}"><h2>${t`Accept it`}</h2>
 			<input type="hidden" name="do" value="accept"><input type="hidden" name="mark" value="${await hashOf(text)}">
-			<div class="field"><label for="name">Your first and last name</label>${wrong ? `<p class="problem" id="name-wrong">${esc(wrong.says)}</p>` : ""}<input id="name" name="name" type="text" autocomplete="name" required maxlength="${LONGEST_NAME}" value="${esc(wrong?.name ?? "")}"${wrong ? ' aria-invalid="true" aria-describedby="name-wrong"' : ""}><p class="hint">Your name, the time and these exact words are kept with the booking.</p></div>
-			<button>Accept this insertion order</button></form>`
+			<div class="field"><label for="name">${t`Your first and last name`}</label>${wrong ? `<p class="problem" id="name-wrong">${esc(wrong.says)}</p>` : ""}<input id="name" name="name" type="text" autocomplete="name" required maxlength="${LONGEST_NAME}" value="${esc(wrong?.name ?? "")}"${wrong ? ' aria-invalid="true" aria-describedby="name-wrong"' : ""}><p class="hint">${t`Your name, the time and these exact words are kept with the booking.`}</p></div>
+			<button>${t`Accept this insertion order`}</button></form>`
 		}`,
 		site,
 	);
@@ -1923,69 +1966,71 @@ async function accepting(db: D1Database, booked: Records, order: Order, sent: UR
 	if (standsAt(papers, order, booked) === "accepted") return to(papers.accepted[0].id);
 	const today = dayIn(now, site?.time_zone ?? "UTC");
 	if (!site || !papers.ask || !awaits(papers, order, booked, today))
-		return say(409, "This can’t be accepted now", "Go back and reload the page of your booking. It says where it stands.");
+		return say(409, t`This can’t be accepted now`, t`Go back and reload the page of your booking. It says where it stands.`);
 	const words = writeWords(order, booked, site, papers.ask, papers.accepted.length);
 	if (sent.get("mark") !== (await hashOf(JSON.stringify(words))))
 		return say(
 			409,
-			"The insertion order has changed",
-			"It was changed after you opened the page, so nothing was accepted. Go back and reload the page to read it as it is now.",
+			t`The insertion order has changed`,
+			t`It was changed after you opened the page, so nothing was accepted. Go back and reload the page to read it as it is now.`,
 		);
 	const name = clean(sent.get("name") ?? "");
-	const says = name === "" ? "Type your name to accept it." : name.length > LONGEST_NAME ? `Use ${LONGEST_NAME} characters or fewer.` : "";
+	const says = name === "" ? t`Type your name to accept it.` : name.length > LONGEST_NAME ? t`Use ${LONGEST_NAME} characters or fewer.` : "";
 	if (says) return agreementPage(db, booked, order, "", url, now, { name, says });
 	const kept = await accept(db, order, booked, words, papers, name, await mainOf(db, url.origin), now);
 	const [latest] = (await papersOf(db, order.id)).accepted;
-	return kept || latest ? to(latest.id) : say(409, "This can’t be accepted now", "Go back and reload the page of your booking. It says where it stands.");
+	return kept || latest ? to(latest.id) : say(409, t`This can’t be accepted now`, t`Go back and reload the page of your booking. It says where it stands.`);
 }
 
 /** What was agreed, exactly as it was on that day, to print or keep. */
 function summaryPage(one: SponsorRequest | null, site: Site | undefined): Response {
-	if (!one?.agreed) return say(404, "There is no summary here", "This booking wasn’t made from a request, or it is from before summaries were kept.");
+	if (!one?.agreed) return say(404, t`There is no summary here`, t`This booking wasn’t made from a request, or it is from before summaries were kept.`);
 	const it = JSON.parse(one.agreed) as Agreed;
 	const lines: [string, string][] = [
-		["Website", it.site],
-		["Package", it.package],
-		["Where", it.where],
-		["Pages", it.where && (it.pages || "Every page")],
-		["Dates", span(it.starts, it.ends)],
-		["Post or episode", it.post ?? ""],
-		["What it should be about", it.brief ?? ""],
+		[t`Website`, it.site],
+		[t`Package`, it.package],
+		[t`Where`, it.where],
+		[t`Pages`, it.where && (it.pages || t`Every page`)],
+		[t`Dates`, span(it.starts, it.ends)],
+		[t`Post or episode`, it.post ?? ""],
+		[t`What it should be about`, it.brief ?? ""],
 		[
-			"Share",
-			it.where && `${it.voice > 0 ? `${it.voice}% of the views` : "Taking turns with other sponsors"}${it.whole ? ", with no other sponsor on the page" : ""}`,
+			t`Share`,
+			it.where &&
+				`${it.voice > 0 ? t`${it.voice}% of the views` : t`Taking turns with other sponsors`}${it.whole ? t`, with no other sponsor on the page` : ""}`,
 		],
-		[it.offer ? "Price they offered" : "Price", it.price],
-		["How it came about", (it.steps ?? []).join("; ")],
-		["Payment", it.prepaid ? "Before the ad runs" : ""],
-		["Renewing", it.renew_days ? `${count(it.renew_days)} to renew before others are offered the days after these` : ""],
-		["Sponsor", it.sponsored],
-		["Kind of ad", FORMATS[it.format ?? ""] ?? ""],
-		["Picture", it.picture ?? ""],
-		["Headline", it.title ?? ""],
-		["Their website", it.website],
-		["Email", it.email],
-		["Message", it.desc],
-		["Link text", it.ctatext],
-		["Opens", it.url],
-		["Picture shows", it.alt ?? ""],
-		["In the 30 days before", it.past ?? ""],
-		["They added", it.note],
+		[it.offer ? t`Price they offered` : t`Price`, it.price],
+		[t`How it came about`, (it.steps ?? []).join("; ")],
+		[t`Payment`, it.prepaid ? t`Before the ad runs` : ""],
+		[t`Renewing`, it.renew_days ? t`${count(it.renew_days)} to renew before others are offered the days after these` : ""],
+		[t`Sponsor`, it.sponsored],
+		[t`Kind of ad`, told(FORMATS[it.format ?? ""])],
+		[t`Picture`, it.picture ?? ""],
+		[t`Headline`, it.title ?? ""],
+		[t`Their website`, it.website],
+		[t`Email`, it.email],
+		[t`Message`, it.desc],
+		[t`Link text`, it.ctatext],
+		[t`Opens`, it.url],
+		[t`Picture shows`, it.alt ?? ""],
+		[t`In the 30 days before`, it.past ?? ""],
+		[t`They added`, it.note],
 	];
-	const answer = one.status === "new" ? "Not answered yet" : `${one.status === "booked" ? "Answered" : "Declined"} by ${it.site}`;
+	const answer = one.status === "new" ? t`Not answered yet` : t`${one.status === "booked" ? t`Answered` : t`Declined`} by ${it.site}`;
+	const who = `${esc(it.sponsored)}${it.email ? ` (${esc(it.email)})` : ""}`;
 	return page(
 		200,
-		`Summary: ${it.sponsored} on ${it.site}`,
-		`<header><p class="hint">${it.offer ? "Offer" : `Request ${one.id}`}</p><h1>${esc(it.sponsored)} on ${esc(it.site)}</h1>
-			<p>This is what was asked for${it.terms ? " and agreed to" : ""} on that day. It never changes, so changes made to the booking later aren’t in it.</p></header>
+		t`Summary: ${it.sponsored} on ${it.site}`,
+		`<header><p class="hint">${it.offer ? t`Offer` : t`Request ${one.id}`}</p><h1>${t`${esc(it.sponsored)} on ${esc(it.site)}`}</h1>
+			<p>${t`This is what was asked for${it.terms ? t` and agreed to` : ""} on that day. It never changes, so changes made to the booking later aren’t in it.`}</p></header>
 		<dl>${lines
 			.filter(([, said]) => said !== "")
 			.map(([name, said]) => `<dt>${name}</dt><dd>${esc(said)}</dd>`)
 			.join("")}</dl>
-		<h2>${it.terms ? "Accepted" : "Sent"}</h2>
-		<p>${esc(it.sponsored)}${it.email ? ` (${esc(it.email)})` : ""} ${it.terms ? "accepted the terms below and sent this" : "sent this"} on ${moment(it.at)}.</p>
-		<p>${esc(answer)}${one.answered ? ` on ${moment(one.answered)}` : ""}.</p>
-		${it.terms ? `<h2>Terms</h2>${paragraphs(it.terms)}` : ""}`,
+		<h2>${it.terms ? t`Accepted` : t`Sent`}</h2>
+		<p>${it.terms ? t`${who} accepted the terms below and sent this on ${moment(it.at)}.` : t`${who} sent this on ${moment(it.at)}.`}</p>
+		<p>${esc(answer)}${one.answered ? t` on ${moment(one.answered)}` : ""}.</p>
+		${it.terms ? `<h2>${t`Terms`}</h2>${paragraphs(it.terms)}` : ""}`,
 		site,
 	);
 }
@@ -2038,7 +2083,7 @@ export function page(
 	const { style, own, icon, logo } = look(site);
 	return new Response(
 		`<!doctype html>
-<html lang="en">
+<html lang="${language()}" dir="${direction()}"${script && language() !== "en" ? ` data-words="${esc(scripted())}"` : ""}>
 	<head>
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, initial-scale=1">
@@ -2057,7 +2102,7 @@ export function page(
 			headers: {
 				"Content-Type": "text/html; charset=utf-8",
 				"Cache-Control": "no-store",
-				"Content-Security-Policy": `default-src 'none'; ${script && `script-src 'nonce-${once}'; `}style-src 'unsafe-inline'; media-src 'self'; img-src 'self'${script && " blob:; connect-src 'self'"}; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+				"Content-Security-Policy": `default-src 'none'; ${script && `script-src 'nonce-${once}'; `}style-src 'unsafe-inline'; media-src 'self'; img-src 'self'${script && ` blob:; connect-src 'self'`}; frame-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
 				// A private page's address goes to no other website.
 				"Referrer-Policy": "same-origin",
 				"X-Content-Type-Options": "nosniff",
@@ -2101,6 +2146,8 @@ td.said { text-align: start; }
 .field .hint, .field .problem { margin: 0; }
 input:not([type=radio], [type=checkbox]), select, textarea { display: block; width: 100%; margin-block-start: 0.25rem; padding: 0.625rem; border: 1px solid var(--quiet); border-radius: 0.375rem; background: Field; color: FieldText; font: inherit; }
 input[type=date] { max-width: 14rem; }
+input:is([type=url], [type=email]) { direction: ltr; }
+textarea, .ad p { unicode-bidi: plaintext; }
 [aria-invalid=true] { border-color: var(--wrong) !important; }
 .package { display: flex; gap: 0.75rem; padding: 1rem; margin-block-end: 0.75rem; border: 1px solid var(--line); border-radius: 0.5rem; cursor: pointer; }
 .package:has(:checked) { border-color: CanvasText; box-shadow: inset 0 0 0 1px CanvasText; }

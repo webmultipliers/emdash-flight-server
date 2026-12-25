@@ -87,6 +87,7 @@ import { portal } from "./portal.ts";
 import { answer as answered } from "./poll.ts";
 import { proposalPage } from "./proposals.ts";
 import { report } from "./reports.ts";
+import { answering } from "./speaking.ts";
 import { orderPage, say, shownPage, sponsorPage, stopPage } from "./sponsor.ts";
 import { dayIn } from "./time.ts";
 import { hex } from "./tokens.ts";
@@ -114,7 +115,7 @@ export const isAd = (request: Request): boolean => /^\/v1\/|\/flight\.js$/.test(
 export function handleFlight(request: Request, real: FlightEnv): Promise<Response> | null {
 	// What an ad uses is known from its counts (usage.ts). Without a database this is a branch preview.
 	const isPage = !isAd(request) && Boolean(real.FLIGHT_DB);
-	const answer = route(request, isPage ? { ...real, FLIGHT_DB: metered(real.FLIGHT_DB, "pages") } : real);
+	const answer = answering(() => route(request, isPage ? { ...real, FLIGHT_DB: metered(real.FLIGHT_DB, "pages") } : real));
 	if (answer && isPage) noteRequest(real.FLIGHT_DB, "pages");
 	return answer;
 }

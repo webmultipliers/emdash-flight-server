@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.93.0
+
+- **Your sponsors read their own language.** Under a site’s **Settings**, **Selling**, choose English, Spanish or Arabic. The media kit, the request form, private pages, proposals, insertion orders, invoices, results and emails are then in it, with its dates, numbers and prices, and Arabic runs from right to left. Your own words stay as you write them, and the admin stays in English. The translations were written by an AI: have someone who speaks the language read your pages first. [What changes and what doesn’t](docs/selling.md#speak-your-sponsors-language).
+- An ad costs what it did.
+- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the language of a site.
+- **Going back:** An older version shows those pages and emails in English.
+
 ## 0.92.0
 
 - **Political ads say who is behind them.** Mark an order as political, and its ads carry the label "Political advertisement", name the sponsor and link to a public notice: who paid, how much, what it is about and how readers are chosen. The order has a form for it, which says what is missing, and its ads don't run before the notice is complete. It follows what EU law asks since October 2025, and doesn't make an ad lawful by itself. [How to sell one](docs/selling.md#sell-a-political-ad).

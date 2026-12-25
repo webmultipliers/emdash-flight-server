@@ -7,6 +7,7 @@
  */
 
 import { isWebAddress } from "./limits.ts";
+import { asWords, t } from "./words.ts";
 
 /** What the operator types, by the name it is kept under. */
 export const NOTICE = {
@@ -30,8 +31,8 @@ export type Notice = Record<NoticeField, string>;
 /** The ones without which the notice has a gap. The sponsor's name is on their record, and the others are said only where there is something to say. */
 const NEEDED: NoticeField[] = ["email", "address", "money", "origin", "method", "about", "report"];
 
-export const MONEY: Record<string, string> = { private: "Private", public: "Public", both: "Public and private" };
-export const ORIGINS: Record<string, string> = { inside: "Inside the EU", outside: "Outside the EU", both: "Inside and outside the EU" };
+export const MONEY: Record<string, string> = asWords({ private: "Private", public: "Public", both: "Public and private" });
+export const ORIGINS: Record<string, string> = asWords({ inside: "Inside the EU", outside: "Outside the EU", both: "Inside and outside the EU" });
 /** The answer when an ad is about no vote or law. */
 export const ABOUT_NONE = "None";
 
@@ -122,12 +123,12 @@ export interface NoticeLabel {
 export function labelOf(order: { notice: string; notice_key: string }, sponsor: string, aimed: boolean): NoticeLabel {
 	const its = noticeOf(order.notice);
 	const by = [
-		`Sponsored by ${its.sponsor || sponsor}${its.controller ? `, controlled by ${its.controller}` : ""}.`,
-		...(its.payer ? [`Paid for by ${its.payer}.`] : []),
-		...(its.about && !isNone(its.about) ? [`About: ${its.about}.`] : []),
-		...(aimed ? ["Shown by where readers are."] : []),
+		t`Sponsored by ${its.sponsor || sponsor}${its.controller ? t`, controlled by ${its.controller}` : ""}.`,
+		...(its.payer ? [t`Paid for by ${its.payer}.`] : []),
+		...(its.about && !isNone(its.about) ? [t`About: ${its.about}.`] : []),
+		...(aimed ? [t`Shown by where readers are.`] : []),
 	].join(" ");
-	return { words: "Political advertisement", notice: { by: by.replaceAll("..", "."), link: "Transparency notice", key: order.notice_key } };
+	return { words: t`Political advertisement`, notice: { by: by.replaceAll("..", "."), link: t`Transparency notice`, key: order.notice_key } };
 }
 export const isNone = (about: string): boolean => about.toLowerCase().replace(/\.$/, "") === ABOUT_NONE.toLowerCase();
 

@@ -13,6 +13,7 @@ import { lapsed, owing, priceIn } from "./orders.ts";
 import { readSizes } from "./pictures.ts";
 import type { Creative, Order, Records, SponsorRequest } from "./store.ts";
 import { addDays, written } from "./time.ts";
+import { listed, t } from "./words.ts";
 
 /** One thing an ad needs. */
 export interface Need {
@@ -24,6 +25,13 @@ export interface Need {
 	says: string;
 	/** Whether the next step is the sponsor's. */
 	theirs: boolean;
+}
+
+/** What is owed and by when, in a sentence. The later part of an order says that it is only the next one. */
+function sayOwed(owed: string, day: string, late: boolean, later: boolean): string {
+	if (day === "") return late ? t`${owed} was still to be paid.` : t`${owed} is still to be paid.`;
+	if (later) return t`${owed} is next, due on ${day}.`;
+	return late ? t`${owed} was due on ${day}.` : t`${owed} is due on ${day}.`;
 }
 
 /** The last days before its deadline on which a sponsor is reminded of what is missing. */
@@ -49,19 +57,19 @@ export const isOwn = (order: Order, ad: Creative, requests: SponsorRequest[]): b
 /** The words an ad has none of yet, by the names a sponsor knows them by. */
 function wordless(ad: Ad): string[] {
 	const { words, picture } = formatOf(ad.format);
-	const says = { sponsored: "the business name", title: "the headline", desc: "the message", ctatext: "the link’s text" };
+	const says = { sponsored: t`the business name`, title: t`the headline`, desc: t`the message`, ctatext: t`the link’s text` };
 	const pictured = picture !== "none";
 	return [
 		...(["sponsored", "title", "desc", "ctatext"] as const).map((name) => words[name] === "must" && ad[name] === "" && says[name]),
-		!isWebAddress(ad.url) && "the address it opens",
-		pictured && ad.alt === "" && "what it shows, for people who can’t see it",
+		!isWebAddress(ad.url) && t`the address it opens`,
+		pictured && ad.alt === "" && t`what it shows, for people who can’t see it`,
 	].filter((one): one is string => one !== false);
 }
 
 const isPictured = (ad: Ad): boolean => (ad.format === "html" ? CODE.test(ad.code ?? "") : ad.img !== "");
 
 /** Several things as a sentence lists them. */
-const list = (some: string[]): string => (some.length < 2 ? (some[0] ?? "") : `${some.slice(0, -1).join(", ")} and ${some.at(-1)}`);
+const list = (some: string[]): string => listed(some);
 
 /** Everything an order's ad needs, in the order it is done. */
 export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights" | "mentions" | "requests">, answers: Answer[], today: string): Need[] {
@@ -80,27 +88,27 @@ export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights"
 	if (!adless)
 		needs.push({
 			what: "words",
-			name: "The words",
+			name: t`The words`,
 			done: ads.length > 0 && missing.length === 0,
-			says: ads.length === 0 ? "There is no ad yet." : missing.length > 0 ? `Missing: ${list(missing)}.` : "",
+			says: ads.length === 0 ? t`There is no ad yet.` : missing.length > 0 ? t`Missing: ${list(missing)}.` : "",
 			theirs: true,
 		});
 	if (pictured.length > 0) {
 		const code = pictured.every((one) => one.format === "html");
 		needs.push({
 			what: "picture",
-			name: code ? "The file" : "The picture",
+			name: code ? t`The file` : t`The picture`,
 			done: left === 0,
-			says: left === 0 ? "" : pictured.length > 1 ? `${left} of ${pictured.length} are missing.` : code ? "The HTML is missing." : "The picture is missing.",
+			says: left === 0 ? "" : pictured.length > 1 ? t`${left} of ${pictured.length} are missing.` : code ? t`The HTML is missing.` : t`The picture is missing.`,
 			theirs: true,
 		});
 	}
 	if (!adless)
 		needs.push({
 			what: "approved",
-			name: "The sponsor’s yes",
+			name: t`The sponsor’s yes`,
 			done: agreed,
-			says: agreed ? "" : waiting ? "A change to it waits for an answer." : several ? "Not every ad is approved yet." : "The ad isn’t approved yet.",
+			says: agreed ? "" : waiting ? t`A change to it waits for an answer.` : several ? t`Not every ad is approved yet.` : t`The ad isn’t approved yet.`,
 			theirs: !waiting,
 		});
 	if (order.kind === "paid" && order.amount) {
@@ -109,12 +117,9 @@ export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights"
 		const later = owed.paid > 0 && !owed.late && owed.due > today;
 		needs.push({
 			what: "paid",
-			name: "The payment",
+			name: t`The payment`,
 			done: owed.owed === 0 || later,
-			says:
-				owed.owed === 0
-					? ""
-					: `${priceIn(owed.now, order.currency)} ${owed.late ? "was" : "is"} ${owed.due ? `${later ? "next, due" : "due"} on ${written(owed.due)}` : "still to be paid"}.`,
+			says: owed.owed === 0 ? "" : sayOwed(priceIn(owed.now, order.currency), owed.due && written(owed.due), owed.late, later),
 			theirs: true,
 		});
 	}
@@ -134,7 +139,7 @@ export const lacking = (needs: Need[]): Need[] => needs.filter((one) => !one.don
 /** How long there is until the last day for an ad, in words. */
 export function timeLeft(day: string, today: string): string {
 	const left = Math.round((Date.parse(day) - Date.parse(today)) / 86400000);
-	return left < 0 ? "that day is over" : left === 0 ? "that is today" : left === 1 ? "that is tomorrow" : `${left} days left`;
+	return left < 0 ? t`that day is over` : left === 0 ? t`that is today` : left === 1 ? t`that is tomorrow` : t`${left} days left`;
 }
 
 /** Whether a sponsor is to be reminded now. What waits for the operator is no reason. */

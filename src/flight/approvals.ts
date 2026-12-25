@@ -12,15 +12,16 @@ import { load } from "./load.ts";
 import { clean, LONGEST } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { type Actor, type Creative, type Order, Problem, remove, save, typed } from "./store.ts";
+import { asWords, t, told } from "./words.ts";
 
-export const NAMES = {
+export const NAMES = asWords({
 	sponsored: "Business name",
 	title: "Headline",
 	desc: "Message",
 	ctatext: "Link text",
 	url: "Address it opens",
 	alt: "What the image shows",
-} as const;
+} as const);
 export type Word = keyof typeof NAMES;
 /** The words of an ad a sponsor can change. The name on one with words of its own goes to their analytics. */
 export const wordsOf = ({ format }: Pick<Ad, "format">): Word[] => {
@@ -138,17 +139,17 @@ export function readChange(sent: URLSearchParams, ad: Creative): { typed: Wanted
 		if (known.has(mark) || (version > 1 && Object.values(values).every((one) => one === ""))) continue;
 		known.add(mark);
 		versions.push(values);
-		const where = version === 1 ? "" : `Version ${version}, `;
+		const where = version === 1 ? "" : t`Version ${version}, `;
 		for (const name of wordsOf(ad)) {
 			const value = values[name] ?? "";
 			const most = name in LIMITS ? LIMITS[name as keyof typeof LIMITS] : name === "alt" ? LONGEST_ALT : LONGEST.url;
-			if (value === "" && formatOf(ad.format).words[name as "desc"] !== "may") problems.push(`${where}${NAMES[name]}: fill this in.`);
-			else if ([...value].length > most) problems.push(`${where}${NAMES[name]}: use ${most} characters or fewer.`);
-			else if (name === "url" && !isWebAddress(value)) problems.push(`${where}${NAMES.url}: use a full web address, such as https://example.com/.`);
+			if (value === "" && formatOf(ad.format).words[name as "desc"] !== "may") problems.push(t`${where}${told(NAMES[name])}: fill this in.`);
+			else if ([...value].length > most) problems.push(t`${where}${told(NAMES[name])}: use ${most} characters or fewer.`);
+			else if (name === "url" && !isWebAddress(value)) problems.push(t`${where}${told(NAMES.url)}: use a full web address, such as https://example.com/.`);
 		}
 	}
 	if (versions.length === 0)
-		problems.push("Nothing is different yet. Change a word. To ask for something else, such as another picture, write it under the ad.");
+		problems.push(t`Nothing is different yet. Change a word. To ask for something else, such as another picture, write it under the ad.`);
 	return { typed, versions, problems };
 }
 

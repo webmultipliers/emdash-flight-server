@@ -45,6 +45,8 @@ export interface Site {
 	address: string;
 	/** Its own CSS on those pages, and whether they use it (styles.ts). */
 	styles: string;
+	/** The language of what its sponsors read, one of LANGUAGES (words.ts). */
+	language: string;
 	styled: boolean;
 	/** Whether its sponsors are emailed (letters.ts): empty, check or auto. And where their replies go. */
 	letters: string;

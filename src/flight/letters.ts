@@ -26,9 +26,11 @@ import { ready } from "./schema.ts";
 import { addressesIn, blankIn, type Kind, type Letter, LETTERS, MOST_PEOPLE, recipients } from "./sending.ts";
 import { homeOf, type Site } from "./sites.ts";
 import { load } from "./load.ts";
+import { speaking } from "./speaking.ts";
 import { contactsOf, homeFor, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
 import type { Note } from "./talk.ts";
 import { addDays, dayIn, hourIn, span, written } from "./time.ts";
+import { locale, t, told } from "./words.ts";
 
 /** The hour results go out, where the site is. */
 const HOUR = 8;
@@ -206,24 +208,24 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 	const name = site.name;
 	const letter = (subject: string, parts: string[]): Words => ({
 		subject,
-		text: ["Hello,", ...parts.filter(Boolean), `To answer, reply to this email.\n${name}`].join("\n\n"),
+		text: [t`Hello,`, ...parts.filter(Boolean), t`To answer, reply to this email.\n${name}`].join("\n\n"),
 	});
 	if (request) {
 		const what = `“${request.package}”, ${span(request.starts, request.ends)}`;
 		const booked = all.orders.find((each) => each.id === request.order_id);
 		const held =
-			booked?.status === "draft" ? `Your ad doesn’t run yet.${booked.held_until ? ` Your days are held until ${written(booked.held_until)}.` : ""}` : "";
+			booked?.status === "draft" ? t`Your ad doesn’t run yet.${booked.held_until ? t` Your days are held until ${written(booked.held_until)}.` : ""}` : "";
 		const pays = booked && (booked.pay_url ? owing(booked, dayIn(now, site.time_zone)).owed > 0 : stripe && isPayableHere(booked, dayIn(now, site.time_zone)));
 		const own = `${homeOf(site, server)}/${site.key}/sponsor/${request.key}`;
-		const said = request.reply ? `They wrote:\n${request.reply}` : "";
+		const said = request.reply ? t`They wrote:\n${request.reply}` : "";
 		return kind === "booked"
-			? letter(`${name} accepted your request`, [
-					`${name} accepted your request to sponsor them: ${what}.${held ? ` ${held}` : ""}`,
+			? letter(t`${name} accepted your request`, [
+					t`${name} accepted your request to sponsor them: ${what}.${held ? ` ${held}` : ""}`,
 					said,
-					pays ? `You can pay on the page below.${booked.prepaid && booked.status === "draft" ? " Your ad runs once it is paid." : ""}` : "",
-					`This page always says where your booking stands. It is for you alone, because anyone who has its address can see it:\n${own}`,
+					pays ? t`You can pay on the page below.${booked.prepaid && booked.status === "draft" ? t` Your ad runs once it is paid.` : ""}` : "",
+					t`This page always says where your booking stands. It is for you alone, because anyone who has its address can see it:\n${own}`,
 				])
-			: letter(`Your request to sponsor ${name}`, [`${name} can’t run this one: ${what}.`, said, `Your request, for as long as it is kept:\n${own}`]);
+			: letter(t`Your request to sponsor ${name}`, [t`${name} can’t run this one: ${what}.`, said, t`Your request, for as long as it is kept:\n${own}`]);
 	}
 	if (!order) return null;
 	const links = await linksOf(db, order.id);
@@ -235,65 +237,65 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 		const ad = all.creatives.find((each) => each.id === one.creative);
 		// They can only answer on their page.
 		if (!page || !ad) return null;
-		return letter(`Please look at your ad on ${name}`, [
-			`Your ad on ${name} is ready for you to look at. It is booked for ${dates}.`,
+		return letter(t`Please look at your ad on ${name}`, [
+			t`Your ad on ${name} is ready for you to look at. It is booked for ${dates}.`,
 			[...(isWorded(ad.format) ? wordsIn(ad.format).map((name) => ad[name]) : [ad.sponsored]), ad.url].filter(Boolean).join("\n"),
-			`${order.ad_due >= dayIn(now, site.time_zone) ? `Please answer by ${written(order.ad_due)}. ` : ""}Approve it, or ask for a change, on your private page:\n${page}#ad-${ad.id}`,
+			t`${order.ad_due >= dayIn(now, site.time_zone) ? t`Please answer by ${written(order.ad_due)}. ` : ""}Approve it, or ask for a change, on your private page:\n${page}#ad-${ad.id}`,
 		]);
 	}
 	if (kind === "talk") {
 		if (!page) return null;
-		return letter(`There is news about your ad on ${name}`, [
-			`${name} wrote something about your ad, or answered a change you asked for. Read it on your private page, and answer there:\n${page}#ad-${one.creative}`,
+		return letter(t`There is news about your ad on ${name}`, [
+			t`${name} wrote something about your ad, or answered a change you asked for. Read it on your private page, and answer there:\n${page}#ad-${one.creative}`,
 		]);
 	}
 	if (kind === "change") {
 		if (!page) return null;
-		return letter(`About the change to your booking on ${name}`, [
-			`There is an answer about a change to your booking on ${name}. Read it on your private page:\n${page}#change`,
+		return letter(t`About the change to your booking on ${name}`, [
+			t`There is an answer about a change to your booking on ${name}. Read it on your private page:\n${page}#change`,
 		]);
 	}
 	if (kind === "ad") {
 		const today = dayIn(now, site.time_zone);
-		return letter(`Your ad on ${name} is needed by ${written(order.ad_due)}`, [
-			`Your ad on ${name} is booked for ${dates}. The last day for it is ${written(order.ad_due)}: ${timeLeft(order.ad_due, today)}.`,
-			`What is still missing:\n${lacking(one.needs ?? [])
-				.map((need) => `- ${need.what === "approved" ? "Your yes" : need.name}. ${need.says}`)
+		return letter(t`Your ad on ${name} is needed by ${written(order.ad_due)}`, [
+			t`Your ad on ${name} is booked for ${dates}. The last day for it is ${written(order.ad_due)}: ${timeLeft(order.ad_due, today)}.`,
+			t`What is still missing:\n${lacking(one.needs ?? [])
+				.map((need) => `- ${need.what === "approved" ? t`Your yes` : need.name}. ${need.says}`)
 				.join("\n")}`,
-			page ? `Your private page shows the ad, and you can write it, change it and approve it there:\n${page}` : "",
-			"A picture can be sent as an answer to this email.",
+			page ? t`Your private page shows the ad, and you can write it, change it and approve it there:\n${page}` : "",
+			t`A picture can be sent as an answer to this email.`,
 		]);
 	}
 	if (kind === "pay" || kind === "late") {
 		const { day, owed: units } = one.part as Part;
 		const owed = priceIn(units, order.currency);
-		return letter(kind === "pay" ? `Payment for your ad on ${name}, due ${written(day)}` : `Payment for your ad on ${name} was due ${written(day)}`, [
-			`${owed} for your ad on ${name} (${dates}) ${kind === "pay" ? "is" : "was"} due on ${written(day)}.${order.reference ? ` The reference is ${order.reference}.` : ""}`,
-			page && (order.pay_url || (stripe && isPayableHere(order, dayIn(now, site.time_zone)))) ? `You can pay from your private page:\n${page}` : "",
-			kind === "late" ? "If you have paid it already, reply and say so." : "",
+		return letter(kind === "pay" ? t`Payment for your ad on ${name}, due ${written(day)}` : t`Payment for your ad on ${name} was due ${written(day)}`, [
+			`${kind === "pay" ? t`${owed} for your ad on ${name} (${dates}) is due on ${written(day)}.` : t`${owed} for your ad on ${name} (${dates}) was due on ${written(day)}.`}${order.reference ? t` The reference is ${order.reference}.` : ""}`,
+			page && (order.pay_url || (stripe && isPayableHere(order, dayIn(now, site.time_zone)))) ? t`You can pay from your private page:\n${page}` : "",
+			kind === "late" ? t`If you have paid it already, reply and say so.` : "",
 		]);
 	}
 	if (one.invoice) {
 		const { kind: what, code, key, amount, currency, due } = one.invoice;
 		const said = priceIn(amount, currency);
-		return letter(what === "invoice" ? `Invoice ${code} from ${name}` : `Credit note ${code} from ${name}`, [
+		return letter(what === "invoice" ? t`Invoice ${code} from ${name}` : t`Credit note ${code} from ${name}`, [
 			what === "invoice"
-				? `Here is invoice ${code}, for your ad on ${name} (${dates}). It comes to ${said}${due ? `, and is due on ${written(due)}` : ""}.`
-				: `Here is credit note ${code}. It takes ${said} off an invoice for your ad on ${name} (${dates}).`,
-			`Read it, print it or save it as a PDF. You can pass this link on:\n${invoiceAddress(home, key ?? "")}`,
+				? t`Here is invoice ${code}, for your ad on ${name} (${dates}). It comes to ${said}${due ? t`, and is due on ${written(due)}` : ""}.`
+				: t`Here is credit note ${code}. It takes ${said} off an invoice for your ad on ${name} (${dates}).`,
+			t`Read it, print it or save it as a PDF. You can pass this link on:\n${invoiceAddress(home, key ?? "")}`,
 		]);
 	}
 	if (kind === "live")
-		return letter(`Your ad on ${name} is live`, [
-			`Your ad is showing on ${name}: ${dates}.`,
-			results ? `How it is doing, day by day. You can pass this link on:\n${results}` : "",
-			page ? `Where your booking stands, for you alone:\n${page}` : "",
+		return letter(t`Your ad on ${name} is live`, [
+			t`Your ad is showing on ${name}: ${dates}.`,
+			results ? t`How it is doing, day by day. You can pass this link on:\n${results}` : "",
+			page ? t`Where your booking stands, for you alone:\n${page}` : "",
 		]);
 	if (kind === "renew")
-		return letter(`Keep your place on ${name}?`, [
-			`Your ad on ${name} runs until ${written(order.ends)}.`,
-			`If you want to go on, you come first: the days after it aren’t offered to anyone else until ${written(renewsUntil(order))}. Reply to this email to keep them.`,
-			results ? `How it is doing so far:\n${results}` : "",
+		return letter(t`Keep your place on ${name}?`, [
+			t`Your ad on ${name} runs until ${written(order.ends)}.`,
+			t`If you want to go on, you come first: the days after it aren’t offered to anyone else until ${written(renewsUntil(order))}. Reply to this email to keep them.`,
+			results ? t`How it is doing so far:\n${results}` : "",
 		]);
 	return report(db, one, order, all, results, home, now, letter);
 }
@@ -323,8 +325,8 @@ async function report(
 	]);
 	const say = (row: unknown) => {
 		const { served, seen, clicks } = sum([row as { served: number; seen: number; clicks: number }]);
-		const line = (label: string, many: number) => `${label}: ${many.toLocaleString("en-US")}${served > 0 ? ` (${percent(many, served)})` : ""}`;
-		return `Served: ${served.toLocaleString("en-US")}\n${line("Seen", seen)}\n${line("Clicks", clicks)}`;
+		const line = (label: string, many: number) => `${label}: ${many.toLocaleString(locale())}${served > 0 ? ` (${percent(many, served)})` : ""}`;
+		return t`Served: ${served.toLocaleString(locale())}\n${line(t`Seen`, seen)}\n${line(t`Clicks`, clicks)}`;
 	};
 	const stop = newKey();
 	const [ran] = some.results as { served: number; hosted: number }[];
@@ -333,24 +335,24 @@ async function report(
 	// They are told as a whole each time: a post is read in a day or two, and its clicks belong together.
 	const links = await tracked(db, { order: order.id }, "", dayIn(now, site.time_zone));
 	const link = (one: Tracked) => {
-		const people = [one.reach && `reached ${one.reach.toLocaleString("en-US")}`];
-		const clicks = `about ${one.clicks.toLocaleString("en-US")} ${one.clicks === 1 ? "click" : "clicks"}${one.automatic > 0 ? `, and ${one.automatic.toLocaleString("en-US")} more that look automatic` : ""}`;
+		const people = [one.reach && t`reached ${one.reach.toLocaleString(locale())}`];
+		const clicks = `${one.clicks === 1 ? t`about 1 click` : t`about ${one.clicks.toLocaleString(locale())} clicks`}${one.automatic > 0 ? t`, and ${one.automatic.toLocaleString(locale())} more that look automatic` : ""}`;
 		return `${one.name}, ${written(one.day)}: ${[...people, clicks].filter(Boolean).join(", ")}`;
 	};
-	const words = letter(`Your ad on ${site.name}: ${span(days.starts, days.ends)}`, [
-		`How your ad did on ${site.name}, ${span(days.starts, days.ends)}:`,
-		placed ? `${links.length > 0 ? "On the website\n" : ""}${say(some.results[0])}` : "",
-		first || !placed ? "" : `Since it started on ${written(order.starts)}:\n${say(whole.results[0])}`,
-		links.length > 0 ? `In posts and episodes, so far\n${links.map(link).join("\n")}` : "",
-		results ? `Day by day. You can pass this link on:\n${results}` : "",
-		placed ? [NOTE, leftOut(left.results as Report["refused"]), fromHosts(ran.hosted, ran.served)].filter(Boolean).join(" ") : "",
-		links.length > 0 ? CLICKS_NOTE : "",
+	const words = letter(t`Your ad on ${site.name}: ${span(days.starts, days.ends)}`, [
+		t`How your ad did on ${site.name}, ${span(days.starts, days.ends)}:`,
+		placed ? `${links.length > 0 ? t`On the website\n` : ""}${say(some.results[0])}` : "",
+		first || !placed ? "" : t`Since it started on ${written(order.starts)}:\n${say(whole.results[0])}`,
+		links.length > 0 ? t`In posts and episodes, so far\n${links.map(link).join("\n")}` : "",
+		results ? t`Day by day. You can pass this link on:\n${results}` : "",
+		placed ? [told(NOTE), leftOut(left.results as Report["refused"]), fromHosts(ran.hosted, ran.served)].filter(Boolean).join(" ") : "",
+		links.length > 0 ? told(CLICKS_NOTE) : "",
 	]);
 	if (order.reports === "end") return words;
 	return {
 		...words,
 		stop,
-		text: `${words.text}\n\nYou get this every ${order.reports === "weekly" ? "week" : "month"} while your ad runs. To stop it:\n${server}/stop/${stop}`,
+		text: t`${words.text}\n\nYou get this every ${order.reports === "weekly" ? t`week` : t`month`} while your ad runs. To stop it:\n${server}/stop/${stop}`,
 	};
 }
 
@@ -432,7 +434,7 @@ export async function correspond(db: D1Database, now: number, told = false): Pro
 	for (const one of list) {
 		if (keys.has(one.key) || !one.fresh) continue;
 		const past = one.kind !== "report" && (isNew(one.site) || old(one));
-		const words = past ? { subject: "", text: "" } : await compose(db, one, all, server, now, stripe);
+		const words = past ? { subject: "", text: "" } : await speaking(one.site, () => compose(db, one, all, server, now, stripe));
 		if (!words) continue;
 		const address = past ? "" : addressOf(one, all);
 		const itself = one.kind === "report" || one.site.letters === "auto";

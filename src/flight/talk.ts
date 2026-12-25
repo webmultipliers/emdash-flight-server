@@ -15,6 +15,7 @@ import { adsIn } from "./needs.ts";
 import { clean, LONGEST } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { type Actor, type Creative, type Order, Problem } from "./store.ts";
+import { t } from "./words.ts";
 
 export interface Note {
 	id: number;
@@ -75,13 +76,13 @@ export function story(ad: Creative, answers: Answer[], { notes, before }: Talk):
 	const theirs = (at: number, what: string, words = ""): number => lines.push({ at, side: "sponsor", name: "", what, words });
 	const ours = (at: number, what: string, words = "", name = ""): number => lines.push({ at, side: "us", name, what, words });
 	for (const one of its) {
-		if (one.status === "approved") theirs(one.at, "Approved the ad", one.note);
+		if (one.status === "approved") theirs(one.at, t`Approved the ad`, one.note);
 		if (one.status === "approved" || one.version > 1) continue;
 		const round = its.filter((each) => sentTogether(each, one)).sort((each, other) => each.id - other.id);
 		const several = round.length > 1;
 		theirs(
 			one.at,
-			several ? `Sent ${round.length} versions` : "Asked for a change",
+			several ? t`Sent ${round.length} versions` : t`Asked for a change`,
 			[...round.map((each) => `${several ? `${each.version}. ` : ""}${inWords(JSON.parse(each.ad) as Ad)}`), one.note].filter(Boolean).join("\n"),
 		);
 		const used = round.filter((each) => each.status === "used");
@@ -90,17 +91,17 @@ export function story(ad: Creative, answers: Answer[], { notes, before }: Talk):
 		if (used.length > 0)
 			ours(
 				one.answered || one.at,
-				several ? `Used version ${used.map((each) => each.version).join(" and ")}${used.length > 1 ? ", which take turns" : ""}` : "Used the change",
+				several ? t`Used version ${used.map((each) => each.version).join(t` and `)}${used.length > 1 ? t`, which take turns` : ""}` : t`Used the change`,
 				reply,
 			);
-		else if (one.status === "dropped" && (one.answered > 0 || reply)) ours(one.answered || one.at, `Left the ad as it was`, reply);
+		else if (one.status === "dropped" && (one.answered > 0 || reply)) ours(one.answered || one.at, t`Left the ad as it was`, reply);
 	}
 	for (const one of notes) if (one.creative_id === ad.id) lines.push({ at: one.at, side: one.side, name: one.name, what: "", words: one.words });
 	// What it said before anyone talked about it is nobody's business but ours.
 	const first = Math.min(...lines.map((one) => one.at));
 	for (const one of before) {
 		if (one.creative_id !== ad.id || one.ended < first || its.some((each) => each.status === "used" && Math.abs(each.answered - one.ended) < 5)) continue;
-		ours(one.ended, "Changed the ad", `Before: ${inWords(JSON.parse(one.ad) as Ad)}`);
+		ours(one.ended, t`Changed the ad`, t`Before: ${inWords(JSON.parse(one.ad) as Ad)}`);
 	}
 	// What happened in the same second stays in the order it was found.
 	return lines
@@ -111,8 +112,8 @@ export function story(ad: Creative, answers: Answer[], { notes, before }: Talk):
 
 const read = (words: string): string => {
 	const text = clean(words, true);
-	if (text === "") throw new Problem("Write something first.");
-	if (text.length > LONGEST.note) throw new Problem(`Keep it to ${LONGEST.note} characters.`);
+	if (text === "") throw new Problem(t`Write something first.`);
+	if (text.length > LONGEST.note) throw new Problem(t`Keep it to ${LONGEST.note} characters.`);
 	return text;
 };
 

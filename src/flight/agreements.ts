@@ -21,6 +21,7 @@ import type { Site } from "./sites.ts";
 import { type Actor, type Flight, type Mention, type Order, Problem, type Records, siteOf, type Values } from "./store.ts";
 import { dayIn, span, written } from "./time.ts";
 import type { Aims } from "./pages.ts";
+import { asWords, locale, t, told } from "./words.ts";
 
 /** The longest each party and a typed name can be, in characters. */
 export const LONGEST = { party: 500, name: 100 };
@@ -64,11 +65,11 @@ export interface Words {
 }
 
 export const part = (voice: number, whole: boolean): string =>
-	`${voice > 0 ? `${voice}% of the views` : "Taking turns with other sponsors"}${whole ? ", with no other sponsor on the page" : ""}`;
+	`${voice > 0 ? t`${voice}% of the views` : t`Taking turns with other sponsors`}${whole ? t`, with no other sponsor on the page` : ""}`;
 export const renewing = (days: number): string =>
-	days > 0 ? `${days === 1 ? "1 day" : `${days} days`} to renew before others are offered the days after these` : "";
-export const UNPRICED = "To be agreed";
-const MENTIONED: Record<string, string> = { post: "Sponsored post", episode: "Podcast episode" };
+	days > 0 ? t`${days === 1 ? t`1 day` : t`${days} days`} to renew before others are offered the days after these` : "";
+export const UNPRICED = asWords("To be agreed");
+const MENTIONED: Record<string, string> = asWords({ post: "Sponsored post", episode: "Podcast episode" });
 
 /** What is in an order: its flights that are on, and its mentions. */
 export function soldIn(order: Order, { flights, mentions }: Pick<Records, "flights" | "mentions">): { flights: Flight[]; mentions: Mention[] } {
@@ -79,18 +80,18 @@ export function soldIn(order: Order, { flights, mentions }: Pick<Records, "fligh
 export const orderPrice = (order: Order): string =>
 	order.kind === "comp"
 		? order.trade
-			? `No money. In return: ${order.trade}`
-			: "Free"
+			? t`No money. In return: ${order.trade}`
+			: t`Free`
 		: order.amount === null
-			? UNPRICED
+			? told(UNPRICED)
 			: priceIn(order.amount, order.currency);
 
 /** When an order is paid, and in which parts. */
 function paidHow(order: Order): string {
 	const parts = order.kind === "paid" ? partsOf(order) : [];
-	const before = order.prepaid ? (order.deposit && parts.length > 0 ? "The first part before the ad runs" : "Before the ad runs") : "";
-	if (parts.length > 0) return [before, ...parts.map(([day, amount]) => `${priceIn(amount, order.currency)}, due ${written(day)}`)].filter(Boolean).join("\n");
-	return [before, order.due ? `Due ${written(order.due)}` : ""].filter(Boolean).join(". ");
+	const before = order.prepaid ? (order.deposit && parts.length > 0 ? t`The first part before the ad runs` : t`Before the ad runs`) : "";
+	if (parts.length > 0) return [before, ...parts.map(([day, amount]) => t`${priceIn(amount, order.currency)}, due ${written(day)}`)].filter(Boolean).join("\n");
+	return [before, order.due ? t`Due ${written(order.due)}` : ""].filter(Boolean).join(". ");
 }
 
 /**
@@ -126,7 +127,7 @@ function linePrices(
 }
 
 /** What a line that isn't paid is instead, as its sponsor reads it. Never what it would have cost. */
-const swap = (order: Order, one: Flight | Mention): string => (isPaid(order, one) ? "" : PAID_BY[one.pays]);
+const swap = (order: Order, one: Flight | Mention): string => (isPaid(order, one) ? "" : told(PAID_BY[one.pays]));
 
 /** The prices of an order's lines for its sponsor's own page, the total last. None where it has one price. */
 export function pricesTold(order: Order, all: Records): [string, string][] {
@@ -147,7 +148,7 @@ export function pricesTold(order: Order, all: Records): [string, string][] {
 		...[...spots].map(([id, amount]): [string, string] => [placeNamed(id, flights, all), priceIn(amount, order.currency)]),
 		...swapped.values(),
 		...mentions.map((one): [string, string] => [name.mention(one), swap(order, one) || (prices?.said(one) ?? "")]).filter(([, said]) => said !== ""),
-		["Total", orderPrice(order)],
+		[t`Total`, orderPrice(order)],
 	];
 }
 
@@ -156,7 +157,7 @@ function placeNamed(id: number, flights: Flight[], all: Records): string {
 	const spot = (which: number) => all.placements.find((one) => one.id === which);
 	const several = new Set(flights.map((one) => spot(one.placement_id)?.site_id)).size > 1;
 	const its = spot(id);
-	return (several && its ? named(all).placement(its) : its?.name) ?? "A placement";
+	return (several && its ? named(all).placement(its) : its?.name) ?? t`A placement`;
 }
 
 /** What an order says to its sponsor, line by line. It holds nothing from the operator's own lists. A bill has only what is paid, and `taxed` follows each of its prices. */
@@ -174,7 +175,7 @@ export function orderLines(order: Order, all: Records, bill?: { taxed: string })
 	const name = named(all);
 	const long = order.ends === "" ? 0 : Math.round((Date.parse(order.ends) - Date.parse(order.starts)) / 86400000) + 1;
 	return [
-		["Dates", span(order.starts, order.ends)] as [string, string],
+		[t`Dates`, span(order.starts, order.ends)] as [string, string],
 		...flights.map((one): [string, string] => {
 			const [starts, ends] = [one.starts > order.starts ? one.starts : order.starts, [one.ends, order.ends].filter(Boolean).sort()[0] ?? ""];
 			return [
@@ -183,18 +184,18 @@ export function orderLines(order: Order, all: Records, bill?: { taxed: string })
 					part(voiceOf(one), order.whole === 1),
 					where(one, all, true),
 					starts === order.starts && ends === order.ends ? "" : span(starts, ends),
-					one.goal > 0 ? `Until it was served ${one.goal.toLocaleString("en-US")} times` : "",
+					one.goal > 0 ? t`Until it was served ${one.goal.toLocaleString(locale())} times` : "",
 					cost(one),
 				]
 					.filter(Boolean)
 					.join("\n"),
 			];
 		}),
-		...mentions.map((one): [string, string] => [MENTIONED[one.kind] ?? "Mention", [name.mention(one), cost(one)].filter(Boolean).join("\n")]),
-		["Label", order.political ? "Political advertisement, with a public notice that names who pays, how much and for what" : ""] as [string, string],
-		["In return", traded ? order.trade : ""] as [string, string],
-		["Payment", paidHow(order)] as [string, string],
-		["Renewing", flights.length > 0 && long > 0 ? renewing(renewTime(long, order.renew_days)) : ""] as [string, string],
+		...mentions.map((one): [string, string] => [told(MENTIONED[one.kind]) || t`Mention`, [name.mention(one), cost(one)].filter(Boolean).join("\n")]),
+		[t`Label`, order.political ? t`Political advertisement, with a public notice that names who pays, how much and for what` : ""] as [string, string],
+		[t`In return`, traded ? order.trade : ""] as [string, string],
+		[t`Payment`, paidHow(order)] as [string, string],
+		[t`Renewing`, flights.length > 0 && long > 0 ? renewing(renewTime(long, order.renew_days)) : ""] as [string, string],
 	].filter(([, said]) => said !== "");
 }
 
@@ -240,7 +241,7 @@ function unfit(order: Order, all: Records): string {
 	const { flights, mentions } = soldIn(order, all);
 	if (order.kind === "house") return "A house ad has no sponsor to accept anything.";
 	if (flights.length + mentions.length === 0) return "There is nothing in this order yet. Add a flight or a mention first.";
-	if (orderPrice(order) === UNPRICED) return "Give the order its price first.";
+	if (orderPrice(order) === told(UNPRICED)) return "Give the order its price first.";
 	return "";
 }
 
@@ -260,9 +261,9 @@ export function writeWords(order: Order, all: Records, site: Site, ask: Ask, acc
 		terms: site.terms,
 		says: [
 			// No names here: they are above, where they can be taken out.
-			`The sponsor orders this advertising from the publisher, for these days and at this price${site.terms ? ", on the terms written here" : ""}.`,
-			"It is accepted by typing a name. That isn’t a certified signature, and nobody checks who types it.",
-			"Accepting it pays nothing and starts no ad. If the booking changes later, this document stays as it is, and a new one can be asked for.",
+			t`The sponsor orders this advertising from the publisher, for these days and at this price${site.terms ? t`, on the terms written here` : ""}.`,
+			t`It is accepted by typing a name. That isn’t a certified signature, and nobody checks who types it.`,
+			t`Accepting it pays nothing and starts no ad. If the booking changes later, this document stays as it is, and a new one can be asked for.`,
 		],
 	};
 }

@@ -1,11 +1,13 @@
 /** Languages of a page, as the letters its code says, without a country: nl for nl-BE too. Pure. */
 
+import { nameOf } from "./words.ts";
+
 const known = new Intl.DisplayNames("en", { type: "language" });
 
 export const LANGUAGE = /^[a-z]{2,3}$/;
 
 /** A language's name. */
-export const languageName = (code: string): string => known.of(code) ?? code;
+export const languageName = (code: string): string => nameOf("language", code) ?? code;
 
 const letters = Array.from({ length: 26 }, (_, at) => String.fromCharCode(97 + at));
 

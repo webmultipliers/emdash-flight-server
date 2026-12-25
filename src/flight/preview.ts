@@ -114,5 +114,5 @@ export async function preview(db: D1Database, body: unknown, origin: string | nu
 	const clock = { day: found[5] && isDay(found[5]) ? found[5] : dayIn(now, row.time_zone), left: leftToday(now, row.time_zone) };
 	const filling = { site: row.key, placement: booked?.placement ?? "preview", order: booked ? campaignOf(booked) : "preview" };
 	const fields = linked(served(ad, "", clock), ad.tags ? row.utm : "", filling);
-	return { ok: true, format: ad.format, fields: { ...fields, ...(booked?.political && marked(booked.political, isAimed(booked))) } };
+	return { ok: true, format: ad.format, fields: { ...fields, ...(booked?.political && (await marked(booked.political, isAimed(booked), row))) } };
 }

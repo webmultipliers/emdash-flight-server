@@ -304,10 +304,10 @@ test("a long order's results print by week, then by month, with the same total",
 				.run(addDays(from, day), flight);
 	};
 	fill("2026-12-20", 20);
-	assert.doesNotMatch(await page(), /aria-label="Results by (week|month)"/);
+	assert.doesNotMatch(await page(), /aria-label="Results: (Week|Month)"/);
 	fill("2026-10-05", 90);
 	const weeks = await page();
-	assert.match(weeks, /<div class="printed">.*Results by week/s);
+	assert.match(weeks, /<div class="printed">.*Results: Week/s);
 	assert.match(weeks, /October 5, 2026 to October 11, 2026<\/th><td>70</);
 	assert.match(weeks, /print the page/);
 	assert.equal(weeks.match(/<tr class="total"><th scope="row">All days<\/th><td>960</g)?.length, 2, "the same total on screen and paper");

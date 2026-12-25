@@ -320,7 +320,7 @@ test("one picture comes in every size its package needs, and each place gets the
 	const page = await (await open("/shop/sponsor")).text();
 	assert.ok(page.includes("[&#34;728x90&#34;,&#34;Top&#34;]") && page.includes("[&#34;300x250&#34;,&#34;Side&#34;]"), "the page knows what to cut");
 	assert.match(await wrong(await post({}, { picture: [png(728, 90)] })), /There is no banner for Side yet\. It takes 300 × 250/);
-	assert.match(await wrong(await post({}, { picture: [png(728, 90), png(301, 250)] })), /One picture is 301 × 250/);
+	assert.match(await wrong(await post({}, { picture: [png(728, 90), png(301, 250)] })), /One of the pictures can’t be used. That picture is 301 × 250/);
 	assert.equal(files.size, 0);
 
 	const cut = [png(1456, 180), png(320, 50), png(600, 500), png(300, 250)];

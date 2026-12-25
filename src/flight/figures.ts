@@ -9,6 +9,7 @@ import { ready } from "./schema.ts";
 import { FOR_SITE } from "./scope.ts";
 import { type Actor, Problem, type Values } from "./store.ts";
 import { brief, dayIn, isDay } from "./time.ts";
+import { asWords, locale } from "./words.ts";
 
 /** One number of the operator's. */
 export interface Figure {
@@ -28,7 +29,7 @@ export interface Figure {
 export const LONGEST_FIGURE = { name: 60, source: 100 };
 const MOST = 20;
 
-export const sayNumber = (number: number): string => number.toLocaleString("en-US", { maximumFractionDigits: 2 });
+export const sayNumber = (number: number): string => number.toLocaleString(locale(), { maximumFractionDigits: 2 });
 
 /** Read one as it was typed. Pure. */
 export function readFigure(values: Values, today: string): Omit<Figure, "id" | "order_id"> {
@@ -103,4 +104,4 @@ export async function dropFigure(db: D1Database, order: number, id: number, acto
 }
 
 /** What to know to read them, for the operator and for a sponsor. */
-export const FIGURES_NOTE = "This server didn’t count these and can’t check them. They are in no total, share or price.";
+export const FIGURES_NOTE = asWords("This server didn’t count these and can’t check them. They are in no total, share or price.");

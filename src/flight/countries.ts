@@ -1,11 +1,13 @@
 /** Countries, as the two letters Cloudflare says a request comes from. Pure. */
 
+import { nameOf } from "./words.ts";
+
 const known = new Intl.DisplayNames("en", { type: "region" });
 /** Codes with a name that aren't a country. */
 const NOT_ONE = ["EU", "EZ", "QO", "UN", "XA", "XB", "ZZ"];
 
 /** A country's name. */
-export const countryName = (code: string): string => (code === "" ? "" : (known.of(code) ?? code));
+export const countryName = (code: string): string => (code === "" ? "" : (nameOf("region", code) ?? code));
 
 /** The code of a country that was typed as its two letters or its name, or null. */
 export function countryOf(typed: string): string | null {

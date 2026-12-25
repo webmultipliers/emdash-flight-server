@@ -39,6 +39,7 @@ import { sampled } from "./traffic.ts";
 import { tracedAll } from "./goals.ts";
 import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { overOn, versionOn } from "./days.ts";
+import { speaking } from "./speaking.ts";
 import { addDays, dayIn, isTimeZone, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, linked } from "./utm.ts";
@@ -119,10 +120,10 @@ function readAbout(sent: unknown): Question["about"] {
 	};
 }
 
-/** The label of a political ad. */
-export const marked = (political: string, aimed: boolean) => {
+/** The label of a political ad, in the language of its site. */
+export const marked = (political: string, aimed: boolean, site: { language: string }) => {
 	const its = JSON.parse(political) as Political;
-	return labelOf(its, its.sponsor, aimed);
+	return speaking(site, () => labelOf(its, its.sponsor, aimed));
 };
 
 interface FlightRow extends Ad, Delivery, Aims {
@@ -452,7 +453,7 @@ export async function decide(
 			fields: {
 				// The page behind an ad of the site's own can say what came of it.
 				...(winner.tier === "house" ? tracedAll(fields, site, winner.id, creative) : fields),
-				...(winner.political !== null && marked(winner.political, isAimed(winner))),
+				...(winner.political !== null && (await marked(winner.political, isAimed(winner), site))),
 			},
 		};
 	}

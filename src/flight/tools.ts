@@ -79,6 +79,7 @@ import { story, type Talk, talkOn } from "./talk.ts";
 import { LEFT } from "./days.ts";
 import { dayIn } from "./time.ts";
 import { toOffer } from "./waiting.ts";
+import { LANGUAGES } from "./words.ts";
 import { sayWorn, wornOf } from "./worn.ts";
 
 export interface Desk {
@@ -126,6 +127,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		logo: "an image's key, from the images tool, for the pages sponsors see",
 		color: "of the buttons on those pages, such as #0a7d4b",
 		address: "an address of its own on this server for its sponsors, such as sponsors.example.com, added in Cloudflare first; empty is the server's main one",
+		language: `of the pages and emails its sponsors get: ${words(LANGUAGES)}, or empty for English`,
 		styles: "its own CSS on those pages; nothing in it can load a file, so no url(), @import or @font-face",
 		styled: "true or false: whether those pages use it",
 		letters: `whether its sponsors are emailed about their request, ad and payments: ${words(SENDING)}, or empty for no`,

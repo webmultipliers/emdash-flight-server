@@ -19,6 +19,7 @@ import { within } from "./scope.ts";
 import { ready } from "./schema.ts";
 import { addDays, dayIn } from "./time.ts";
 import { campaignOf, tagged } from "./utm.ts";
+import { asWords } from "./words.ts";
 
 /** What a mention can be. */
 export const PLACES: Record<string, string> = { post: "A sponsored post", episode: "A podcast episode" };
@@ -37,8 +38,9 @@ const BURST_WITHIN = 10;
 const LONGEST_WAIT = 7200;
 const MOST_VISITS = 20000;
 
-export const CLICKS_NOTE =
-	"Clicks on these links are an estimate. Programs open links before people do, so clicks that look automatic are shown apart: they came in a burst, from a known bot. The same reader again within ten minutes counts once. What was reached is as the publisher’s own tool says.";
+export const CLICKS_NOTE = asWords(
+	"Clicks on these links are an estimate. Programs open links before people do, so clicks that look automatic are shown apart: they came in a burst, from a known bot. The same reader again within ten minutes counts once. What was reached is as the publisher’s own tool says.",
+);
 
 /** What a link's address is made from. */
 export interface Leads {

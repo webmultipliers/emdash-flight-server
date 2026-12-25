@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.63.0
+
+- **Ads after a paragraph work on more themes.** Some themes, such as Ghost's own, lay an article out on a grid so that pictures can be wider than the text. An ad for "after paragraph 3" didn't show there, and now it does, in the same column as the text. Text in real columns still gets none.
+- **A guide for Ghost, and for websites made with EmDash**: where the script goes, how to sell ads by tag, and where the ad can go. Each was tried on a new installation. [Ghost and EmDash](docs/ghost-and-emdash.md).
+- **What is different here**, and when Sponsy, Broadstreet or Revive Adserver is the better choice: [Compared with others](docs/compare.md).
+- **Going back:** An older version shows no ad after a paragraph on such a theme.
+
 ## 0.62.0
 
 - **From a first ad to a first sale.** Once your first ad has shown, the Overview goes on: make a package, open your page for sponsors with one button, and share its address. Each step says what it makes public first. You can hide the steps at any point and bring them back, and a server that has sold something or has been asked to never sees them. [How it goes](docs/start.md#5-sell-a-first-package).

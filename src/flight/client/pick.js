@@ -9,7 +9,7 @@
 (() => {
 	const { server, site, token } = document.currentScript.dataset;
 	// flight.js gives these, so that the box is where the ad will be. One kept from before has none.
-	const { paragraphsOf = () => [], spotAfter } = document.currentScript;
+	const { paragraphsOf = () => [], putAfter = (beside, element) => beside.after(element), spotAfter } = document.currentScript;
 
 	const STYLE = `
 		:host { all: initial; display: block; height: 16rem; }
@@ -176,9 +176,13 @@
 	/** Put the sample where the ad would go. */
 	function show() {
 		sample.remove();
+		sample.style.gridColumn = "";
 		if (chosen?.isConnected) {
 			if (position === "paragraph") {
-				spotAfter(article.parent, article.number)?.insertAdjacentElement("afterend", sample);
+				const beside = spotAfter(article.parent, article.number);
+				if (beside) {
+					putAfter(beside, sample);
+				}
 			} else {
 				chosen.insertAdjacentElement(position, sample);
 			}

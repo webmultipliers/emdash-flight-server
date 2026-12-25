@@ -35,6 +35,8 @@ Copy the script in step 1 and put it on your website.
 
 Leave WPCode on: without it the script is gone. To sell ads by category, or to place them with a shortcode, use [this snippet](wordpress.md) instead.
 
+**On Ghost**, paste the script under Settings, Advanced, **Code injection**. [This page](ghost-and-emdash.md) has the rest, and says where it goes on a website made with EmDash.
+
 **On another website**, look for a setting called something like "custom code" or "header code", or paste the script into the page's code before `</head>`.
 
 ## 3. Choose the ad's spot

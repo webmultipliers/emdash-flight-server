@@ -1,6 +1,10 @@
 # EmDash Flight Server
 
-An ad server for any website that sells its own sponsorships. You run it in your own Cloudflare account. It decides which sponsor shows in each spot, counts what was served, seen and clicked, and sets no cookies. The only thing a reader's browser keeps is what that reader asked for: a sponsor they chose not to see.
+**What you sold decides which ad shows, and you own both.** This is an ad server for any website that sells its own sponsorships, and the place where you sell them. A sponsor picks a package and pays you, and that booking is what puts their ad on your page.
+
+It is for publishers who sell to their own sponsors, and would rather run the program than rent it. If you use Sponsy, Broadstreet or Revive Adserver, [here is what is different, and what you would lose](docs/compare.md).
+
+You run it in your own Cloudflare account. It decides which sponsor shows in each spot, counts what was served, seen and clicked, and sets no cookies. The only thing a reader's browser keeps is what that reader asked for: a sponsor they chose not to see.
 
 ![The Overview: what is live, what ends soon and what was counted on each day](docs/overview.png)
 
@@ -19,6 +23,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 
 | To | Read |
 | --- | --- |
+| Decide between this and another product | [Compared with others](docs/compare.md) |
 | Find your way in the admin, and let others in | [The admin](docs/admin.md) |
 | Let sponsors ask by themselves | [Selling to sponsors](docs/selling.md) |
 | Take payments | [Payments with Stripe](docs/payments.md) |
@@ -26,6 +31,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Be emailed, and email sponsors | [Emails](docs/emails.md) |
 | Put ads on a website, with targeting and JavaScript | [For developers](docs/implementation.md) |
 | Put ads on WordPress | [WordPress](docs/wordpress.md) |
+| Put ads on Ghost, or a website made with EmDash | [Ghost and EmDash](docs/ghost-and-emdash.md) |
 | Bring records from another ad server | [Importing](docs/importing.md) |
 | Connect a spreadsheet, a CRM or bookkeeping | [Connections](docs/connections.md) |
 | Run it with Claude | [Claude](docs/claude.md) |

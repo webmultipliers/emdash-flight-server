@@ -23,6 +23,7 @@ const NAMES: Record<string, string> = {
 	emails: "Emails",
 	implementation: "For developers",
 	wordpress: "WordPress",
+	"ghost-and-emdash": "Ghost and EmDash",
 	importing: "Importing",
 	connections: "Connections",
 	claude: "Claude",
@@ -30,6 +31,7 @@ const NAMES: Record<string, string> = {
 	costs: "Costs and limits",
 	backup: "Backups",
 	updating: "Updating",
+	compare: "Compared with others",
 	readme: "Setting up a server",
 	changelog: "What changed",
 };

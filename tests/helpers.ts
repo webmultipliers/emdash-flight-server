@@ -183,6 +183,11 @@ export function storage() {
 	return { sqlite, library: d1(sqlite), ...r2() };
 }
 
+/** A card with everything as long as it can be. */
+const LONG = {
+	...{ title: "é".repeat(LIMITS.title), url: `https://example.com/${"a".repeat(180)}`, alt: "é".repeat(120) },
+	...{ img: `${"A".repeat(26)}.png`, dark: `${"B".repeat(26)}.png` },
+};
 /** An ad of a kind with every word as long as it can be. */
 export function longest(format: string): Ad {
 	const ad = exampleOf(format);
@@ -190,5 +195,6 @@ export function longest(format: string): Ad {
 		...ad,
 		...Object.fromEntries(Object.keys(formatOf(format).words).map((name) => [name, "é".repeat(LIMITS[name as keyof typeof LIMITS])])),
 		...{ url: `https://example.com/${"a".repeat(180)}`, alt: ad.alt && "é".repeat(120) },
+		...(ad.cards && { cards: JSON.stringify(Array(5).fill(LONG)) }),
 	};
 }

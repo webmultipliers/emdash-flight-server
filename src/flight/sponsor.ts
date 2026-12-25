@@ -46,6 +46,7 @@ import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { balances, type Credit, creditsOf, sayBalance, usable } from "./credits.ts";
 import { codeOf as htmlOf, frameAddress, hasCode, SANDBOX } from "./html.ts";
+import { insideOf } from "./inside.ts";
 import { FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, picturesOf, saying, served } from "./creative.ts";
 import { invoicesOf } from "./invoices.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
@@ -58,6 +59,7 @@ import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send
 import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, readPrivate, readSizes, showPicture } from "./pictures.ts";
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
 import { FRAGMENT, previewToken } from "./preview.ts";
+import { type Act, actsIn, tellActs } from "./acts.ts";
 import { type AdDid, adsDid, inView, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
@@ -1010,7 +1012,12 @@ export const adsOf = (booked: Records): string[] =>
 				(one) =>
 					`<figure${one.dark ? ' class="dark"' : ""}><figcaption>${esc(one.what)}</figcaption><img src="${libraryPicture(one.key)}" alt="${esc(one.alt)}"></figure>`,
 			);
-		return box([sponsored, title, desc, ctatext], url, libraryPicture(img), alt, hasCode(creative) ? framedAd(creative, url) : "") + others.join("");
+		const more = insideOf(creative).map((one) => `<li><strong>${esc(one.name)}:</strong> ${esc(one.says)}</li>`);
+		return (
+			box([sponsored, title, desc, ctatext], url, libraryPicture(img), alt, hasCode(creative) ? framedAd(creative, url) : "") +
+			(more.length > 0 ? `<ul>${more.join("")}</ul>` : "") +
+			others.join("")
+		);
 	});
 
 /** The most days, and the most weeks, a printed page lists. */
@@ -1088,6 +1095,15 @@ async function soldAndGot(db: D1Database, booked: Records, now: number): Promise
 	<p class="hint">Your part of the times this spot was asked for an ad, on days that are over. A small difference is chance, because every view is drawn. Where your ad is for some pages, devices, countries or hours, it is an estimate.</p>`;
 }
 
+/** What readers did in an ad besides opening it, such as pressing one of its cards. */
+function didBox(ad: Creative, acts: Act[], several: boolean): string {
+	const its = tellActs(ad, acts);
+	if (!its) return "";
+	return `<h3>${esc(its.title)}${several ? `: “${esc(saying(ad))}”` : ""}</h3>
+	<table><tbody>${its.rows.map((one) => `<tr><th scope="row">${esc([one.what, one.says].filter(Boolean).join(": "))}</th><td>${one.times.toLocaleString("en-US")}</td></tr>`).join("")}</tbody></table>
+	<p class="hint">${esc(its.note)}</p>`;
+}
+
 /** What an order's ads did on the website, by day, and by placement when there are more. */
 async function onSite(db: D1Database, booked: Records, now: number): Promise<string> {
 	const order = booked.orders[0];
@@ -1109,6 +1125,11 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 			.bind(order.id, addDays(order.starts, -1), addDays(dayIn(now, "UTC"), 1)),
 		adsDid(db, "order", order.id),
 	]);
+	const acts = await actsIn(
+		db,
+		booked.creatives.map((ad) => ad.id),
+		{ order: order.id },
+	);
 	const ads = each.results as AdDid[];
 	const rows = counted.results as (Day & { placement_id: number; seconds: number; timed: number })[];
 	const all = sum(rows);
@@ -1159,6 +1180,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 						)
 					: ""
 			}
+			${booked.creatives.map((ad) => didBox(ad, acts, booked.creatives.length > 1)).join("")}
 			${short ? `<div class="shown">${days}</div><div class="printed">${short}</div>` : days}`
 	}
 	${folded("How this is counted", `${NOTE} ${leftOut(left.results as { reason: string; refused: number }[])}`)}`;

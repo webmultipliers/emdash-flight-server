@@ -30,6 +30,7 @@ import { correspond, rememberServer, sendLetter, skipLetter } from "./letters.ts
 import { inspect } from "./inspect.ts";
 import { replaceKey } from "./key.ts";
 import { coded, codeOf } from "./html.ts";
+import { linksIn } from "./inside.ts";
 import { images, sized } from "./library.ts";
 import type { Shelf } from "./pictures.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
@@ -38,6 +39,7 @@ import { planIssues } from "./newsletters.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
+import { actsIn } from "./acts.ts";
 import { type AdDid, adsDid, eachDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
 import { askFor, lastParties, papersOf, stopAsking } from "./agreements.ts";
@@ -574,7 +576,7 @@ async function act(
 		}
 		case "link-again": {
 			const ad = (await load(db, { now, sites: actor.sites, ids: { creatives: [Number(value)] } })).creatives.find((one) => one.id === Number(value));
-			if (ad) await forgetLink(db, ad.url);
+			for (const one of ad ? linksIn(ad) : []) await forgetLink(db, one.url);
 			return { place: { view: "creatives", id: Number(value) } };
 		}
 		case "preview-off":
@@ -875,7 +877,10 @@ export function createPlugin() {
 					// Whoever only reads doesn't make the server open anything.
 					const opening =
 						looked && person.job !== "read" && !("archived" in looked && looked.archived) && !("status" in looked && looked.status !== "new")
-							? [looked.url, ...(said ?? []).flatMap((each) => (each.status === "new" ? [(JSON.parse(each.ad) as Ad).url] : []))]
+							? [
+									...linksIn(looked as Ad).map((each) => each.url),
+									...(said ?? []).flatMap((each) => (each.status === "new" ? [(JSON.parse(each.ad) as Ad).url] : [])),
+								]
 							: undefined;
 					const code = one?.view === "creatives" ? await codeOf(db, all.creatives.find((each) => each.id === one.id)?.code ?? "") : undefined;
 					const versions = (view === "overview" && !person.job) || view === "version";
@@ -946,6 +951,7 @@ export function createPlugin() {
 							asked,
 							said,
 							own: sponsor && !closed && person.job !== "read" ? await ownOf(db, sponsor.id, all) : undefined,
+							acts: one?.view === "creatives" ? await actsIn(db, [one.id], { sites }) : undefined,
 							talk: one?.view === "creatives" ? await talkOn(db, [one.id]) : undefined,
 							followed: opening && (await followed(db, opening, server, now)),
 							pick: spot,

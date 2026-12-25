@@ -19,6 +19,7 @@ import {
 	slotSize,
 } from "./creative.ts";
 import { NEEDS, readCompanies } from "./consent.ts";
+import { gather, isSeveral, keysIn } from "./inside.ts";
 import { daysOn, isFilling, type Spent, spentBy, STEPS, stepsOf, TIERS } from "./engine.ts";
 import { MOST_WORDS } from "./fills.ts";
 import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
@@ -1152,7 +1153,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const fits = (text(values, "other_size") || text(values, "size")).toLowerCase().replace(/\s*[x×]\s*/, "x");
 		if (fits !== "" && !SIZE.test(fits)) throw new Problem("Write the size as width and height in pixels, such as 300x250.");
 		const [img, icon, dark] = [text(values, "img"), text(values, "icon"), text(values, "dark")];
-		if ([img, icon, dark].some((one) => one !== "" && !IMAGE_KEY.test(one))) throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
+		const cards = gather("cards", values);
+		if ([img, icon, dark, ...keysIn({ cards })].some((one) => one !== "" && !IMAGE_KEY.test(one)))
+			throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
 		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
 		const size = (name: string) => (img === "" ? 0 : Math.round(Number(values[name])) || 0);
 		return {
@@ -1164,6 +1167,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			img_height: size("img_height"),
 			icon,
 			dark,
+			cards,
 			code,
 			size: fits,
 			companies,
@@ -1397,6 +1401,7 @@ const LABELS: Record<string, string> = {
 	title: "headline",
 	img: "image",
 	dark: "image for dark pages",
+	cards: "other cards",
 	size: "size",
 	alt: "image description",
 	pitch: "words for sponsors",
@@ -1482,6 +1487,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "business") return "the business on its invoices";
 				if (name === "pay_to") return "how its invoices are paid";
 				if (name === "code" && "format" in row) return row.code ? "its HTML" : "its HTML taken away";
+				if (isSeveral(name)) return row[name] ? `its ${LABELS[name]}` : `its ${LABELS[name]} taken away`;
 				if (name === "logo") return row.logo ? "the logo" : "the logo taken away";
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "listing") return `page that names its sponsors ${row.listing ? "turned on" : "turned off"}`;

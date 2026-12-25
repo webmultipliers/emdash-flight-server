@@ -371,8 +371,8 @@
 		}
 	}
 
-	/** Send everything that has happened to a showing so far. A preview counts nothing, and neither does a thank-you. */
-	function count(showing, event) {
+	/** Send everything that has happened to a showing so far, and what a reader did in it, such as pressing its second card. A preview counts nothing, and neither does a thank-you. */
+	function count(showing, event, act) {
 		if (!showing.token || showing.about.format === "thanks") {
 			return;
 		}
@@ -380,7 +380,7 @@
 		showing.owed = 0;
 		// A click before the second in view is up was still seen.
 		const events = EVENTS.slice(0, EVENTS.indexOf(event) + 1);
-		if (events.every((one) => showing.events.has(one))) {
+		if (events.every((one) => showing.events.has(one)) && (!act || showing.acts.has(act))) {
 			return;
 		}
 		// The server may refuse a click this soon after its answer, so it isn't kept as counted: what comes later is sent again.
@@ -389,12 +389,15 @@
 		const timed = showing.since && !early && !showing.events.has("seen") && events.includes("seen");
 		const time = timed ? Math.max(1, Math.floor(Math.min(MOST_TIME, Date.now() - showing.since) / 1000)) : 0;
 		(early ? ["served"] : events).forEach((one) => showing.events.add(one));
+		if (act && !early) {
+			showing.acts.add(act);
+		}
 		fetch(config.server + "/v1/count", {
 			method: "POST",
 			keepalive: true,
 			credentials: "omit",
 			referrerPolicy: "no-referrer",
-			body: JSON.stringify({ v: 1, token: showing.token, events: [...new Set([...showing.events, ...events])], ...(time && { time }) }),
+			body: JSON.stringify({ v: 1, token: showing.token, events: [...new Set([...showing.events, ...events])], ...(time && { time }), ...(act && { act }) }),
 		}).catch(() => {});
 	}
 
@@ -414,8 +417,8 @@
 	}
 
 	/** Count what happened and tell the page, the first time. A preview does neither. */
-	function happened(showing, event) {
-		count(showing, event);
+	function happened(showing, event, act) {
+		count(showing, event, act);
 		if (showing.token && !showing.told.has(event)) {
 			showing.told.add(event);
 			tell(showing.element, event, showing.about);
@@ -522,8 +525,8 @@
 		document.body.addEventListener("transitionend", ({ propertyName }) => propertyName === "background-color" && redress());
 	}
 
-	/** A picture from the server, with another one for a dark page or none. One that can't be loaded leaves the words. */
-	function picture(key, alt, onError, dark) {
+	/** A picture from the server, with another one for a dark page or none. One that can't be loaded leaves the words. One for `later` waits for its start(). */
+	function picture(key, alt, onError, dark, later) {
 		const image = document.createElement("img");
 		const show = (one) => {
 			image.shows = one;
@@ -540,7 +543,11 @@
 				show(key);
 			}
 		});
-		if (dark) {
+		const start = () => {
+			if (!dark) {
+				show(key);
+				return;
+			}
 			mind();
 			// Which one it is can only be told once it is on the page.
 			image.dress = () => {
@@ -549,8 +556,14 @@
 					show(now);
 				}
 			};
+		};
+		if (later) {
+			image.start = () => {
+				start();
+				image.dress?.();
+			};
 		} else {
-			show(key);
+			start();
 		}
 		return image;
 	}
@@ -666,23 +679,29 @@
 		};
 	}
 
-	let explaining;
-	/** Open what is behind a label. What does it is loaded when the first one is pressed (why.js). */
-	function explain(about) {
-		explaining =
-			explaining ??
+	const loading = {};
+	/** A script of the server's that few pages need, once. What it brings is on its element. One that didn't come is asked for again the next time. */
+	function load(name) {
+		loading[name] =
+			loading[name] ??
 			new Promise((loaded, failed) => {
 				const script = document.createElement("script");
-				script.src = config.server + "/v1/why.js";
-				script.addEventListener("load", () => loaded(script.open));
+				script.src = config.server + "/v1/" + name + ".js";
+				script.addEventListener("load", () => loaded(script));
 				script.addEventListener("error", failed);
 				document.head.append(script);
 			});
-		explaining.then(
-			(open) => open({ server: config.server, ...about }),
-			() => {
-				explaining = undefined;
-			},
+		loading[name].catch(() => {
+			loading[name] = undefined;
+		});
+		return loading[name];
+	}
+
+	/** Open what is behind a label. What does it is loaded when the first one is pressed (why.js). */
+	function explain(about) {
+		load("why").then(
+			({ open }) => open({ server: config.server, ...about }),
+			() => {},
 		);
 	}
 
@@ -700,7 +719,30 @@
 		return line;
 	}
 
+	/** What draws each kind of ad. The larger ones come with kinds.js, once a page gets the first of them. */
 	const DRAWN = { text: textAd, image: imageAd, banner: bannerAd, html: htmlAd, thanks: thanksOf };
+	let more = "";
+	async function learn(answer) {
+		if (answer?.placements.some(({ format }) => format && !Object.hasOwn(DRAWN, format))) {
+			try {
+				const { kinds, looks } = await load("kinds");
+				Object.assign(DRAWN, kinds);
+				more = looks;
+			} catch {
+				// Without it the slot closes, as where nothing is sold.
+			}
+		}
+		return answer;
+	}
+
+	/** A link to what an ad is for. */
+	function linkTo(words, url) {
+		const link = make("a", words);
+		link.setAttribute("part", "link");
+		link.href = url;
+		link.rel = "sponsored nofollow noopener";
+		return link;
+	}
 
 	/** Draw a message: the label first, every word as text, in styles of its own. */
 	function draw(element, { token, format, fields, sponsor: code }) {
@@ -712,16 +754,13 @@
 		try {
 			// A shared stylesheet works under a strict content security policy.
 			const sheet = new CSSStyleSheet();
-			sheet.replaceSync(STYLE);
+			sheet.replaceSync(STYLE + more);
 			root.adoptedStyleSheets = [sheet];
 		} catch {
-			root.append(make("style", STYLE));
+			root.append(make("style", STYLE + more));
 		}
 
-		const link = make("a", fields.ctatext ?? "");
-		link.href = fields.url ?? "";
-		link.setAttribute("part", "link");
-		link.rel = "sponsored nofollow noopener";
+		const link = linkTo(fields.ctatext ?? "", fields.url ?? "");
 		const box = make("div", "", "box");
 		box.classList.toggle("banner", format === "banner" || format === "html");
 		// Where the site lets readers ask why they see it, the label is what they press.
@@ -735,18 +774,38 @@
 				explain({ site: config.why, others: format === "html", label, box, token, sponsor: fields.sponsored ?? "", code, hidden: () => unwanted, keep, hide }),
 			);
 		}
-		box.append(label, DRAWN[format](fields, link));
+		const tools = {
+			make,
+			picture,
+			/** A link of the ad's, and what its press is counted as besides a click. */
+			link: (words, url, act) => Object.assign(linkTo(words, url), { act }),
+		};
+		box.append(label, DRAWN[format](fields, link, tools));
 		root.append(box);
 		if (!token) {
 			box.prepend(make("span", "Preview: only this link shows it, and nothing is counted.", "preview"));
 		}
 
 		const about = { format, sponsor: fields.sponsored ?? "", size: fields.size };
-		const showing = { token, code, message, element, about, drawn: Date.now(), events: new Set(), told: new Set(), owed: 0, due: 0, unwatch() {}, stop() {} };
+		const showing = {
+			token,
+			code,
+			message,
+			element,
+			about,
+			drawn: Date.now(),
+			events: new Set(),
+			acts: new Set(),
+			told: new Set(),
+			owed: 0,
+			due: 0,
+			unwatch() {},
+			stop() {},
+		};
 		// A click, the keyboard, or the middle button, on the words or the picture.
 		const listen = (one) => {
-			one.addEventListener("click", () => happened(showing, "click"));
-			one.addEventListener("auxclick", (event) => event.button === 1 && happened(showing, "click"));
+			one.addEventListener("click", () => happened(showing, "click", one.act));
+			one.addEventListener("auxclick", (event) => event.button === 1 && happened(showing, "click", one.act));
 		};
 		root.querySelectorAll("a").forEach(listen);
 
@@ -944,7 +1003,7 @@
 			elements.forEach((element) => waiting.delete(element));
 			const were = elements.map(signature);
 			elements.filter((element) => !showings.has(element)).forEach((element) => tell(element, "request", { targeting: keys(element), sizes: sizes(element) }));
-			const answer = await (previewing ? preview(elements) : decide(elements));
+			const answer = await learn(await (previewing ? preview(elements) : decide(elements)));
 			// One that changed while the answer came is asked about again as what it is now.
 			const same = elements.filter((element, index) => signature(element) === were[index]);
 			put(same, answer && { ...answer, placements: answer.placements.filter((_, index) => same.includes(elements[index])) });

@@ -1,6 +1,8 @@
 /** What a message holds, and what keeps a booking from running. What sets each kind of ad apart is in formats.ts. Pure. */
 
+import { IMAGE_KEY, isWebAddress, LIMITS } from "./limits.ts";
 import { formatOf, KINDS_OF_AD, type Written } from "./formats.ts";
+import { isSeveral, type Piece, piecesIn, SEVERAL, type Several } from "./inside.ts";
 
 export const FORMATS: Record<string, string> = Object.fromEntries(Object.entries(KINDS_OF_AD).map(([format, { name }]) => [format, name]));
 
@@ -9,6 +11,8 @@ export const isWorded = (format: string): boolean => Object.keys(formatOf(format
 
 /** The words a kind of ad shows, in the order they are read. */
 export const wordsIn = (format: string): Written[] => Object.keys(formatOf(format).words) as Written[];
+
+export { IMAGE_KEY, IMAGE_TYPES, isWebAddress, LIMITS } from "./limits.ts";
 
 /** Kinds of ad as a sentence lists them, such as “a text ad or an image ad”. */
 export const listKinds = (formats = Object.keys(FORMATS)): string => {
@@ -20,9 +24,6 @@ export const inWords = (format: string): string => (FORMATS[format] ?? format).r
 
 /** What a new placement takes. A banner needs a size too. */
 export const DEFAULT_FORMATS = ["text", "image"];
-
-/** In characters. Short enough for a phone. */
-export const LIMITS = { sponsored: 25, title: 90, desc: 140, ctatext: 25 };
 
 const NAMES = { sponsored: "sponsor name", title: "headline", desc: "message", ctatext: "link text" };
 
@@ -44,23 +45,12 @@ export const SIZES: Record<string, string> = {
 };
 export const SIZE = /^[1-9]\d{1,3}x[1-9]\d{1,3}$/;
 
-/** The pictures a website may be sent, by what their names end in. EmDash names an upload by one or two IDs. */
-export const IMAGE_TYPES: Record<string, string> = {
-	png: "image/png",
-	jpg: "image/jpeg",
-	jpeg: "image/jpeg",
-	gif: "image/gif",
-	webp: "image/webp",
-	avif: "image/avif",
-};
-export const IMAGE_KEY = new RegExp(`^[0-9A-Z]{26}(?:\\.[0-9A-Z]{26})?\\.(${Object.keys(IMAGE_TYPES).join("|")})$`, "i");
-
 /** What a creative names its HTML by: the bundle its files are in, or 0, and the code itself (html.ts). */
 export const CODE = /^(0|[a-f0-9]{32})\/([a-f0-9]{32})$/;
 
 /** A message, whatever its format. A text ad has no title and no pictures, and a banner is only a picture. */
 /** What only some ads have, each in a column of its own that is empty for the others. */
-export const OWN = ["dark"] as const;
+export const OWN = ["dark", "cards"] as const;
 export type Own = (typeof OWN)[number];
 
 export interface Ad extends Partial<Record<Own, string>> {
@@ -96,14 +86,18 @@ export const isSized = ({ format, size }: Pick<Ad, "format" | "size">): boolean 
 /** What a report calls a message: the words of it that say the most. */
 export const saying = (ad: Pick<Ad, "format" | "title" | "alt" | "desc">): string => String(ad[formatOf(ad.format).saying as "title"] ?? "");
 
-export type Fields = Partial<Ad>;
+export type Fields = Partial<Omit<Ad, Several>> & Partial<Record<Several, Piece[]>>;
+
+/** One of the things only some ads have, as a website is told it: a list as a list, without what is empty in it. */
+const told = (name: keyof Ad, value: Ad[keyof Ad]) =>
+	isSeveral(name) ? piecesIn(value).map((one) => Object.fromEntries(Object.entries(one).filter(([, each]) => each !== ""))) : (value ?? "");
 
 /** What a website is told about a message: only what its format shows. A banner is shown in a size. */
 export function served(ad: Ad, size = ""): Fields {
 	const { fields, picture } = formatOf(ad.format);
 	return {
 		// What it doesn't have isn't said, so that no other ad's answer grows.
-		...Object.fromEntries(fields.filter((name) => ad[name] || !OWN.includes(name as Own)).map((name) => [name, ad[name] ?? ""])),
+		...Object.fromEntries(fields.filter((name) => ad[name] || !OWN.includes(name as Own)).map((name) => [name, told(name, ad[name])])),
 		...(picture === "sized" && { size: size || bannerSize(ad, Object.keys(SIZES)) || `${ad.img_width}x${ad.img_height}` }),
 	};
 }
@@ -127,21 +121,21 @@ export function picturesOf(ad: Ad): Shown[] {
 	return [
 		...(fields.includes("img") ? [{ key: ad.img, what: "", alt: ad.alt }] : []),
 		...(fields.includes("dark") ? [{ key: ad.dark ?? "", what: "On a dark page", alt: ad.alt, dark: true }] : []),
+		...OWN.filter((name) => isSeveral(name) && fields.includes(name)).flatMap((name) =>
+			piecesIn(ad[name]).flatMap((one, at) => {
+				const { name: called, first } = SEVERAL[name as Several];
+				const its = `${called} ${first + at}`;
+				return [
+					{ key: one.img ?? "", what: its, alt: one.alt ?? "" },
+					{ key: one.dark ?? "", what: `${its} on a dark page`, alt: one.alt ?? "", dark: true },
+				];
+			}),
+		),
 	].filter((one) => IMAGE_KEY.test(one.key));
 }
 
 /** Where a sponsor pays: a web address, and only over https. */
 export const isPayLink = (value: string): boolean => value.startsWith("https://") && isWebAddress(value);
-
-export function isWebAddress(value: string): boolean {
-	if (!/^https?:\/\/[^\s"'<>\\`]+$/i.test(value)) return false;
-	try {
-		const url = new URL(value);
-		return url.hostname.includes(".") && url.username === "" && url.password === "";
-	} catch {
-		return false;
-	}
-}
 
 /** What is wrong with a message, in plain words. */
 export function creativeProblems(ad: Ad): string[] {

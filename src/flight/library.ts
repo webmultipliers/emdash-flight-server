@@ -1,6 +1,7 @@
 /** The pictures in EmDash's media library that ads can show. */
 
 import { IMAGE_KEY } from "./creative.ts";
+import { HOLDS_KEY } from "./inside.ts";
 import { ready } from "./schema.ts";
 import type { Values } from "./store.ts";
 
@@ -27,7 +28,7 @@ export async function usedBy(db: D1Database, key: string): Promise<string[]> {
 	await ready(db);
 	const { results } = await db
 		.prepare(
-			"SELECT c.id, COALESCE(NULLIF(c.name, ''), NULLIF(c.title, ''), NULLIF(c.alt, ''), c.desc) AS name, s.name AS sponsor FROM creatives c JOIN sponsors s ON s.id = c.sponsor_id WHERE ?1 IN (c.img, c.icon, c.dark) ORDER BY c.id",
+			`SELECT c.id, COALESCE(NULLIF(c.name, ''), NULLIF(c.title, ''), NULLIF(c.alt, ''), c.desc) AS name, s.name AS sponsor FROM creatives c JOIN sponsors s ON s.id = c.sponsor_id WHERE ?1 IN (c.img, c.icon, c.dark) OR ${HOLDS_KEY("c", "?1")} ORDER BY c.id`,
 		)
 		.bind(key)
 		.all<{ id: number; name: string; sponsor: string }>();

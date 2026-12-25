@@ -13,7 +13,7 @@ import { type Ad, type Fields, served } from "./creative.ts";
 import { keyOf, ours } from "./key.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { sign } from "./tokens.ts";
-import { campaignOf, tagged } from "./utm.ts";
+import { campaignOf, linked } from "./utm.ts";
 
 export const PREVIEW_DAYS = 14;
 export const FRAGMENT = "flight-preview";
@@ -70,5 +70,5 @@ export async function preview(db: D1Database, body: unknown, origin: string | nu
 	const booked = (flights.results as { placement: string; id: number; campaign: string }[])[0];
 	if (!row || !ad || !allows(toSite(row), origin)) return null;
 	const filling = { site: row.key, placement: booked?.placement ?? "preview", order: booked ? campaignOf(booked) : "preview" };
-	return { ok: true, format: ad.format, fields: { ...served(ad), url: tagged(ad.url, ad.tags ? row.utm : "", filling) } };
+	return { ok: true, format: ad.format, fields: linked(served(ad), ad.tags ? row.utm : "", filling) };
 }

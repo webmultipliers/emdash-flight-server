@@ -5,6 +5,7 @@
  */
 
 import frame from "../src/flight/client/frame.js?raw";
+import kinds from "../src/flight/client/kinds.js?raw";
 import script from "../src/flight/client/flight.js?raw";
 import { type Ad, served } from "../src/flight/creative.ts";
 import { framed } from "../src/flight/html.ts";
@@ -44,6 +45,11 @@ function pretend(inside: Window & typeof globalThis): void {
 		return real;
 	};
 	const image = swap(inside.HTMLImageElement, (element, address) => image.call(element, drawing(address.slice("/v1/image/".length))));
+	// A script put in the page as its own words runs at once, but never says that it loaded.
+	swap(inside.HTMLScriptElement, (element) => {
+		element.textContent = kinds;
+		inside.setTimeout(() => element.dispatchEvent(new inside.Event("load")));
+	});
 	swap(inside.HTMLIFrameElement, (element) => {
 		(element as HTMLIFrameElement).srcdoc = framed({ html: HTML, opens: 1 }, frame);
 	});

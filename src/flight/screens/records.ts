@@ -5,6 +5,8 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import type { Own } from "../shelf.ts";
 import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
+import { tellActs } from "../acts.ts";
+import { insideOf } from "../inside.ts";
 import { story, talkedOn } from "../talk.ts";
 import { amending } from "./amending.ts";
 import { lining } from "./prices.ts";
@@ -1434,6 +1436,7 @@ function tabbed(
 				.filter(Boolean)
 				.join(" ");
 			const mentions = all.mentions.filter((each) => each.creative_id === id);
+			const acted = tellActs(one, details.acts ?? []);
 			return {
 				// One that can't run yet has something to be filled in.
 				first: creativeProblems(one).length > 0 && !(details.said ?? []).some((each) => each.status === "new") ? "Settings" : undefined,
@@ -1446,6 +1449,22 @@ function tabbed(
 								{ type: "image", url: `${server}/v1/image/${key}`, alt } as Block,
 							]),
 							...(read ? [{ type: "fields", fields: [{ label: "How it reads", value: read }] } as Block] : []),
+							...insideOf(one).map((each): Block => ({ type: "context", text: `${each.name}: ${each.says}` })),
+							...(acted
+								? [
+										heading(acted.title),
+										table(
+											[
+												{ key: "what", label: "What" },
+												{ key: "says", label: "Says", long: true },
+												{ key: "times", label: "Times", format: "number" },
+											],
+											acted.rows.map((each) => ({ ...each })),
+											"",
+										),
+										{ type: "context", text: acted.note } as Block,
+									]
+								: []),
 							...answered(one, all, details, given, sizesFor(one, all), server),
 							...previewing(one, all, details.preview, given),
 						],

@@ -142,7 +142,7 @@ test("the scripts that are files are sent as the server itself sends them", asyn
 			.split("\n")
 			.map((line) => [line.split(":")[0].trim().toLowerCase(), line.slice(line.indexOf(":") + 1).trim()]),
 	);
-	assert.deepEqual(AS_FILES, ["why", "pick"]);
+	assert.deepEqual(AS_FILES, ["why", "pick", "kinds"]);
 	for (const name of AS_FILES) assert.deepEqual(Object.fromEntries((await ask(`/v1/${name}.js`))?.headers ?? []), said);
 });
 

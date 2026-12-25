@@ -6,6 +6,7 @@
  */
 
 import type { Ad } from "./creative.ts";
+import { cardProblems } from "./inside.ts";
 
 export type Written = "sponsored" | "title" | "desc" | "ctatext";
 
@@ -69,6 +70,12 @@ const worded = ({ img, alt, title, desc, ctatext }: Ad, more: Partial<Still> = {
 	...{ img, alt, fits: "wide", alone: false, title, says: desc, ctatext },
 	...more,
 });
+/** The cards of the made-up one: what each says and shows. */
+const CARDS = [
+	["Bread knives", "A knife cuts a loaf"],
+	["Cutting boards", "Three boards of oak"],
+	["Sharpeners", "A knife on a stone"],
+];
 const pictured = ({ img, alt }: Ad): Still => ({ img, alt, fits: "own", alone: true, title: "", says: alt, ctatext: "" });
 
 export const KINDS_OF_AD = {
@@ -105,6 +112,26 @@ export const KINDS_OF_AD = {
 		example: {
 			...{ sponsored: "Acme Tools", title: "A knife that knows bread", desc: "Sharp for years.", ctatext: "See the knives" },
 			...{ img: picture("A"), img_width: 1200, img_height: 628, alt: "A bread knife beside a loaf", icon: picture("B"), dark: picture("C") },
+		},
+	},
+	cards: {
+		name: "Cards",
+		what: "two to six pictures to go through, each with its own link",
+		words: { sponsored: "must", title: "must" },
+		picture: "shaped",
+		sized: false,
+		dark: true,
+		asked: false,
+		fields: ["sponsored", "title", "url", "img", "alt", "dark", "cards"],
+		saying: "title",
+		access: { alt: NOT_SEEN },
+		keyboard: "Each card in turn, which is one link, and the row follows. Then the two buttons that move it, where not all cards fit.",
+		lacks: cardProblems,
+		still: (ad) => worded({ ...ad, desc: "", ctatext: "" }),
+		most: { requests: 9, rows: 4, bytes: 4800 },
+		example: {
+			...{ sponsored: "Acme Tools", title: CARDS[0][0], img: picture("A"), img_width: 1200, img_height: 628, alt: CARDS[0][1] },
+			cards: JSON.stringify(CARDS.slice(1).map(([title, alt], at) => ({ title, url: `https://example.com/${at + 2}`, img: picture("GH"[at]), dark: "", alt }))),
 		},
 	},
 	banner: {

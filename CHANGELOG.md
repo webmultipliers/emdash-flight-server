@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.78.0
+
+- **A new kind of ad: cards.** Two to six pictures to go through, each with a few words and its own link. The reader moves them, by touch, with the keyboard or with two small buttons, and they never move by themselves. The results say how often each card was pressed. A newsletter gets the first one.
+- **[The kinds of ad](docs/ads.md)** is a new page: what each is good for, what it needs, and what you see of it afterwards. Tick a new kind in a placement's settings before you book it there.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can write the new kinds of ad too.
+- **Going back:** ads of the new kinds don't show in an older version.
+
 ## 0.77.0
 
 - **An ad can have another picture for dark pages.** A black logo with nothing behind it is gone on a dark page. An image ad and a banner now take a second picture, **Image for dark pages**, and the script shows it where the page behind the ad is really dark. A page that stays light keeps the first one, whatever the reader's device is set to. When your page changes from light to dark, the ad changes with it. Newsletters keep the first picture. [For developers](docs/implementation.md#dark-pages) has the details.

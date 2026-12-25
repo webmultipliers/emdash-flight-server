@@ -79,7 +79,8 @@ test("the answer about an ad is never longer than its kind may be, with every wo
 
 test("the script draws every kind", () => {
 	const script = readFileSync(new URL("../src/flight/client/flight.js", import.meta.url), "utf8");
-	const drawn = /const DRAWN = \{([^}]*)\}/.exec(script)?.[1] ?? "";
+	const more = readFileSync(new URL("../src/flight/client/kinds.js", import.meta.url), "utf8");
+	const drawn = `${/const DRAWN = \{([^}]*)\}/.exec(script)?.[1]} ${/currentScript\.kinds = \{([^}]*)\}/.exec(more)?.[1]}`;
 	for (const [name] of kinds) assert.match(drawn, new RegExp(`\\b${name}\\b`), name);
 });
 

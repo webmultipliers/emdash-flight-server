@@ -4,12 +4,16 @@
  * Each row written is billed, and a free Cloudflare plan stops at 100,000 a
  * day. A message writes two: the token's and the day's total.
  *
+ * What a reader did in the ad besides, such as pressing its second card, is a
+ * third row, and only where it was done (acts.ts).
+ *
  * A message lists every event so far for its token, and only the ones not yet
  * counted are added. The token's row and the totals change in one D1
  * transaction, so copies arriving together, or out of order, count once. They
  * all count on the day the showing was decided.
  */
 
+import { ACT, markOf } from "./acts.ts";
 import { THANKS_ID } from "./engine.ts";
 import { forgetFollowed } from "./follow.ts";
 import { dropOldKeys, prove } from "./key.ts";
@@ -44,16 +48,18 @@ export const MOST_TIME = 10;
  * What a message says happened, or null when it can't be read. A click was
  * seen, and anything seen was served, whatever the message left out. Pure.
  */
-export function read(body: unknown): { token: string; seen: boolean; click: boolean; time: number } | null {
+export function read(body: unknown): { token: string; seen: boolean; click: boolean; time: number; act: string } | null {
 	if (typeof body !== "object" || body === null) return null;
-	const { v, token, events, time } = body as Record<string, unknown>;
+	const { v, token, events, time, act = "" } = body as Record<string, unknown>;
 	if (v !== 1 || typeof token !== "string" || !Array.isArray(events) || events.length === 0 || events.length > EVENTS.length) return null;
 	if (!events.every((event) => EVENTS.includes(event as string))) return null;
+	if (typeof act !== "string" || (act !== "" && !ACT.test(act))) return null;
 	const click = events.includes("click");
-	const seen = click || events.includes("seen");
+	// Nobody does anything in an ad they don't see.
+	const seen = click || act !== "" || events.includes("seen");
 	// Whole seconds in view, for what was seen. Anything else says nothing, and the showing counts as before.
 	const timed = seen && typeof time === "number" && Number.isInteger(time) && time >= SEEN_AFTER;
-	return { token, seen, click, time: timed ? Math.min(time, MOST_TIME) : 0 };
+	return { token, seen, click, time: timed ? Math.min(time, MOST_TIME) : 0, act };
 }
 
 /** Whether this message's time counts: it comes with the showing's seen, which counts once, so its time does too. */
@@ -88,6 +94,9 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 	const click = Number(message.click && !early);
 	// Only where the site times its ads, and never longer than the showing is old.
 	const time = site.timing && seen ? Math.min(message.time, Math.floor(age)) : 0;
+	const act = early ? "" : message.act;
+	/** How a token's row says that it was done. */
+	const mark = act && `,${markOf(act)},`;
 	const values = [
 		day,
 		site.id,
@@ -101,9 +110,10 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 		showing.issued,
 		Number(age <= SERVED_WITHIN),
 		time,
+		mark,
 	] as const;
 
-	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 ceiling, ?9 creative, ?10 issued, ?11 in time to be served, ?12 seconds in view.
+	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 ceiling, ?9 creative, ?10 issued, ?11 in time to be served, ?12 seconds in view, ?13 what else was done, as its token's row says it.
 	// A token without a row has counted nothing yet. Too late to be served, it never will.
 	const before = `(SELECT 1) LEFT JOIN used_tokens u ON u.hash = ?4 LEFT JOIN totals t ON t.day = ?1 AND t.placement_id = ?7 AND t.flight_id = ?3`;
 	await db.batch([
@@ -113,14 +123,14 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 				SELECT ?1, ?2, ?3, reason, 1 FROM (
 					SELECT CASE
 						WHEN u.hash IS NULL AND NOT ?11 THEN 'expired'
-						WHEN u.seen >= ?5 AND u.clicks >= ?6 THEN 'repeat'
+						WHEN u.seen >= ?5 AND u.clicks >= ?6 AND instr(u.acts, ?13) > 0 THEN 'repeat'
 						WHEN (u.hash IS NULL AND t.served >= ?8) OR (COALESCE(u.seen, 0) < ?5 AND t.seen >= ?8) OR (COALESCE(u.clicks, 0) < ?6 AND t.clicks >= ?8) THEN 'ceiling'
 					END AS reason
 					FROM ${before}
 				) WHERE reason IS NOT NULL
 				ON CONFLICT DO UPDATE SET refused = refused + 1 WHERE refused < ${REFUSED_TALLY}`,
 			)
-			.bind(...values.slice(0, 11)),
+			.bind(...values),
 		// The day's row names the first ad the flight counted. Another one is also counted apart, so results can be told for each.
 		db
 			.prepare(
@@ -136,7 +146,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks,
 					seconds = seconds + excluded.seconds, timed = timed + excluded.timed`,
 			)
-			.bind(...values),
+			.bind(...values.slice(0, 12)),
 		db
 			.prepare(
 				`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks, seconds, timed)
@@ -151,14 +161,28 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks,
 					seconds = seconds + excluded.seconds, timed = timed + excluded.timed`,
 			)
-			.bind(...values),
+			.bind(...values.slice(0, 12)),
+		...(act
+			? [
+					db
+						.prepare(
+							`INSERT INTO acts (creative_id, flight_id, act, day, today, times)
+							SELECT ?1, ?2, ?3, ?4, 1, 1 FROM (SELECT 1) LEFT JOIN used_tokens u ON u.hash = ?5 WHERE CASE WHEN u.hash IS NULL THEN ?6 ELSE instr(u.acts, ?7) = 0 END
+							ON CONFLICT DO UPDATE SET times = times + 1, today = CASE WHEN excluded.day > day THEN 1 ELSE today + 1 END, day = MAX(day, excluded.day)
+							WHERE excluded.day > day OR today < ?8`,
+						)
+						.bind(showing.creative, showing.flight, act, day, token, Number(age <= SERVED_WITHIN), mark, site.ceiling),
+				]
+			: []),
 		db
 			.prepare(
-				`INSERT INTO used_tokens (hash, issued, served, seen, clicks)
-				SELECT ?4, ?10, 1, ?5, ?6 WHERE ?11 OR EXISTS (SELECT 1 FROM used_tokens WHERE hash = ?4)
-				ON CONFLICT DO UPDATE SET seen = MAX(seen, excluded.seen), clicks = MAX(clicks, excluded.clicks) WHERE seen < excluded.seen OR clicks < excluded.clicks`,
+				`INSERT INTO used_tokens (hash, issued, served, seen, clicks, acts)
+				SELECT ?4, ?10, 1, ?5, ?6, ?13 WHERE ?11 OR EXISTS (SELECT 1 FROM used_tokens WHERE hash = ?4)
+				ON CONFLICT DO UPDATE SET seen = MAX(seen, excluded.seen), clicks = MAX(clicks, excluded.clicks),
+					acts = CASE WHEN instr(acts, excluded.acts) > 0 THEN acts ELSE rtrim(acts, ',') || excluded.acts END
+				WHERE seen < excluded.seen OR clicks < excluded.clicks OR instr(acts, excluded.acts) = 0`,
 			)
-			.bind(...values.slice(0, 11)),
+			.bind(...values),
 	]);
 }
 

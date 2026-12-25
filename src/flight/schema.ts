@@ -847,6 +847,20 @@ export const MIGRATIONS: string[][] = [
 	],
 	// Another picture of an ad, for pages that are dark.
 	["ALTER TABLE creatives ADD COLUMN dark TEXT NOT NULL DEFAULT ''"],
+	// The other cards of a cards ad, and what readers did in an ad besides opening it (acts.ts). `today` is what the last day has of it, for the daily limit.
+	[
+		"ALTER TABLE creatives ADD COLUMN cards TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE used_tokens ADD COLUMN acts TEXT NOT NULL DEFAULT ''",
+		`CREATE TABLE IF NOT EXISTS acts (
+			creative_id INTEGER NOT NULL,
+			flight_id INTEGER NOT NULL,
+			act TEXT NOT NULL,
+			day TEXT NOT NULL,
+			today INTEGER NOT NULL DEFAULT 0,
+			times INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (creative_id, flight_id, act)
+		) WITHOUT ROWID`,
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

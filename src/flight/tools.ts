@@ -39,6 +39,7 @@ import { ENDS_SOON, fromUnits, KINDS, MOST_PARTS, owing, PAYMENTS, STATUSES } fr
 import { readSizes } from "./pictures.ts";
 import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
+import { actsIn, tellActs } from "./acts.ts";
 import { type AdDid, adsDid, leftOut, money, rates, readAsked, report } from "./report.ts";
 import { type Agreed, bookRequest, declineRequest } from "./requests.ts";
 import { CEILING, onSites } from "./sites.ts";
@@ -228,6 +229,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		img: "an image's key, from the images tool",
 		alt: "what the image or the HTML ad shows",
 		dark: "another image's key, of the same size, for an image ad or a banner on a page that is dark; empty shows the first one everywhere",
+		cards:
+			'the second to the sixth card of a cards ad, as JSON: [{"title": "", "url": "", "img": "an image\'s key", "alt": "what it shows", "dark": "another image\'s key, or empty"}]; the first card is the ad\'s own title, url, img and alt',
 		icon: "a square image's key",
 		html: "an HTML ad's own page, with its CSS in <style>. It runs in a sandboxed frame and can load from any https address, so a third-party tag works. {{click}} as a link's href is the url field; clickTag works too, and the IAB's macros GDPR, GDPR_CONSENT_123, GPP_STRING and GPP_SID, written as the IAB says, become what the reader chose",
 		companies:
@@ -618,6 +621,9 @@ export const TOOLS: Record<string, Tool> = {
 					})),
 				}),
 				...(table === "mentions" && (await linkOfMention(db, server, all, which))),
+				...(table === "creatives" && {
+					acts: tellActs(all.creatives.find((one) => one.id === which) as Creative, await actsIn(db, [which])) ?? undefined,
+				}),
 				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
 				...(table === "creatives" && {
 					sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which), await talkOn(db, [which])),

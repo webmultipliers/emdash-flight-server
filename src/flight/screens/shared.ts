@@ -3,6 +3,7 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import type { Ad } from "../creative.ts";
+import { linksIn } from "../inside.ts";
 import type { Followed } from "../follow.ts";
 import { weakSpots } from "../spots.ts";
 import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
@@ -281,9 +282,8 @@ export interface Listing extends Pick<Part, "page" | "total" | "search" | "show"
 /** What could be better about an ad and whether its link opens, for whoever approves it. It is advice, so it never looks like a problem. */
 export function looking(ad: Ad, html: string | null, sizes: string[], links?: Map<string, Followed>): Block {
 	const { spots, unsure } = weakSpots(ad, html, sizes);
-	const link = links?.get(ad.url);
 	const rows = [
-		...(link ? [["Link", link.says]] : links ? [["Link", "It wasn’t opened, because it isn’t a full web address."]] : []),
+		...(links ? linksIn(ad).map(({ name, url }) => [name, links.get(url)?.says ?? "It wasn’t opened, because it isn’t a full web address."]) : []),
 		...spots.map(({ about, says }) => [about, says]),
 		...(spots.length === 0 ? [["The rest", "Nothing else stands out."]] : []),
 		...unsure.map((one) => ["Not checked", one]),

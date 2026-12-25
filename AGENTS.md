@@ -52,6 +52,10 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/fills.ts`         | What a placement shows when nobody bought it: its steps in words, and how each is counted. Pure  |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
 | `src/flight/consent.ts`       | Whether a reader lets in the companies whose code an ad has: what the script says, what an ad needs, and the words about it. Pure |
+| `src/flight/inside.ts`        | What some ads hold several of, such as cards: as one list in a column, as fields of a form, and in words. Pure |
+| `src/flight/limits.ts`        | What an ad's words, pictures and links can be. Pure |
+| `src/flight/acts.ts`          | What readers did in an ad besides opening it, such as pressing its second card, as totals |
+| `src/flight/client/kinds.js`  | What draws the kinds of ad that are more than words and a picture. `flight.js` loads it when a page gets the first one |
 | `src/flight/formats.ts`       | What each kind of ad is, in one list: its words, what it needs so that everyone can use it, its picture for dark pages, what stands for it in a newsletter, the most it may cost, and an example. Pure |
 | `src/flight/creative.ts`      | The limits of an ad's words, what a website is told about one, and what is wrong with it         |
 | `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
@@ -164,7 +168,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `scripts/usable.mjs`          | Opens each kind of ad in the built playground, on a light page and a dark one, and checks it with axe (`pnpm usable`) |
 | `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |
 
-A new format is an entry in `KINDS_OF_AD` (`formats.ts`) and a function in `DRAWN` (`client/flight.js`); each placement says which ones it takes. Everything else about a kind is asked of its entry with `formatOf()`, never by its name. `tests/formats.test.ts` fails when a part of the entry is missing, `tests/workerd.test.ts` when a showing writes more rows than it says, and the table in `docs/costs.md` and the playground's examples are made from it.
+A new format is an entry in `KINDS_OF_AD` (`formats.ts`) and a function that draws it in `client/kinds.js`, which only the pages that get one load; each placement says which ones it takes. Everything else about a kind is asked of its entry with `formatOf()`, never by its name. `tests/formats.test.ts` fails when a part of the entry is missing, `tests/workerd.test.ts` when a showing writes more rows than it says, and the table in `docs/costs.md` and the playground's examples are made from it.
 
 A new field needs a migration in `schema.ts`, its check in `CLEAN` (`store.ts`) and its input in `fields()` (`screens/forms.ts`).
 
@@ -234,6 +238,7 @@ By subject. Read the ones for what you change.
 - A site that waits (`waits`) asks for nothing before a yes: `may()` in `client/flight.js` is the one place that says so.
 
 - What only some ads have, such as a picture for dark pages, is a column in `OWN` (`creative.ts`). `served()` leaves it out of the answer where it is empty, so the other ads cost nothing more. A reader's page is dark by what is behind the slot (`onDark()` in `client/flight.js`), never by the device's setting alone.
+- What an ad has several of is one list in a column (`SEVERAL` in `inside.ts`), and the first is the ad itself. A new list with pictures or links in it goes in `picturesOf()`, `linksIn()` and `linked()` (`utm.ts`) too, or a picture can be deleted under it, and a link has no tags.
 - What an ad needs so that everyone can use it is `lacks` in its entry (`formats.ts`), and an ad without it doesn't show. So a need that is added to a kind of ad that exists begins as advice in `spots.ts`, and becomes one only in a later release that says so: an update never stops a sold ad.
 
 ### Counting
@@ -249,6 +254,7 @@ By subject. Read the ones for what you change.
 - What has been is never said as what will be: `sayShare()` (`past.ts`) always names its days, and says nothing where a share can't be known. No forecast is made anywhere.
 - What became of every request in a placement is said by `splitOf()` (`report.ts`): sold, each step, nothing. Asked is counted with the question and served a moment later, so what doesn't add up is said, never spread over the parts. An unsold place gets no price anywhere.
 - A placement's questions are tallied up to `TALLIED` times its site's daily limit, because no spending limit of Cloudflare's covers its database. Past it nothing is written, `full` (`report.ts`) says so in Reports, and it is no silence to `takePulse()`. Anything else that a stranger's request writes needs an end too.
+- What a reader did in an ad besides opening it is one of `ACT` (`acts.ts`), counted once for a showing by the mark in its token's row, and up to the site's daily limit. There is one row for each act of an ad in a flight, without days, so it never grows with the years. The names are public and only grow.
 - What an ad did is `eachDid()` or `adsDid()` (`report.ts`), never the numbers of the flights it is in: those hold their other ads too.
 - What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
 - Clicks on tracked links are an estimate, and are never added to what is counted on a website. What looks automatic is shown beside them, never hidden (`judge()` in `clicks.ts`), and what the operator types, such as opens, is named as theirs. There is no picture that tracks opens.

@@ -34,7 +34,7 @@ import { TOTAL } from "./sums.ts";
 import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
-import { campaignOf, tagged } from "./utm.ts";
+import { campaignOf, linked } from "./utm.ts";
 
 export const MOST_PLACEMENTS = 20;
 const MOST_SHOWN = 60;
@@ -388,14 +388,11 @@ export async function decide(
 			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative, issued: now }, await keyOf(db)),
 			format: row.format,
 			...(codes.get(winner.sponsor) && { sponsor: codes.get(winner.sponsor) as string }),
-			fields: {
-				...served(row, size),
-				url: tagged(row.url, row.tags ? site.utm : "", {
-					site: site.key,
-					placement: one.id,
-					order: campaignOf({ id: winner.order, campaign: winner.campaign }),
-				}),
-			},
+			fields: linked(served(row, size), row.tags ? site.utm : "", {
+				site: site.key,
+				placement: one.id,
+				order: campaignOf({ id: winner.order, campaign: winner.campaign }),
+			}),
 		};
 	}
 

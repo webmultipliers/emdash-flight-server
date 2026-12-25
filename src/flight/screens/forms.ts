@@ -18,10 +18,12 @@ import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
 import { type Code, type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Prospect, type Records, type Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
+import { fieldsOf, numbersOf, scatter } from "../inside.ts";
 import { named, options, pageNames } from "./shared.ts";
 
 /** The parts of a long form, by its fields. A field no part names stays on top, and each part keeps the order its fields are written in below. */
 const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
+	creatives: numbersOf("cards").map((number): [string, string[]] => [`Card ${number}`, fieldsOf("cards", number).map(([field]) => field)]),
 	orders: [
 		["Days", ["starts", "ends", "whole"]],
 		["Price", ["amount", "trade", "trade_value", "currency"]],
@@ -81,7 +83,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 	const name = named(all);
 	const record = id === "new" ? undefined : (all[view] as { id: number }[]).find((one) => one.id === id);
 	// What was typed into a form that couldn't be saved comes back over the record.
-	const old = { ...record, ...given } as Record<string, unknown>;
+	const old = { ...record, ...(record && scatter(record)), ...given } as Record<string, unknown>;
 	const value = (field: string, or = "") => (old[field] === undefined || old[field] === null ? or : String(old[field]));
 	const input = (field: string, label: string, more: { placeholder?: string; multiline?: boolean; or?: string } = {}): FormField => {
 		const { or, ...rest } = more;
@@ -247,6 +249,16 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					),
 					...coded,
 				},
+				...numbersOf("cards").flatMap((number) => {
+					const names = Object.fromEntries(fieldsOf("cards", number).map(([field, part]) => [part, field]));
+					return [
+						input(names.title, `Words (${LIMITS.title} characters)`),
+						input(names.url, "Link", { placeholder: "https://" }),
+						picture(names.img, "Image: 1200 by 628, as on the first card", "No image yet"),
+						picture(names.dark, "Image for dark pages (optional)", "The same image"),
+						input(names.alt, "What the image shows, for people who can’t see it"),
+					].map((one) => ({ ...one, ...only((kind) => kind.fields.includes("cards")) }));
+				}),
 				toggle(
 					"UTM tags on its link",
 					"Adds the site’s tags, so the sponsor finds the visits in their analytics. A link with UTM tags of its own keeps those.",

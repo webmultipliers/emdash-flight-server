@@ -14,10 +14,10 @@ You run it in your own Cloudflare account. It decides which sponsor shows in eac
 - **Puts ads in your emails too.** [A newsletter](docs/email-ads.md) asks the server for a banner when it is opened, so what you sold decides there as well.
 - **Aims an ad** at [some pages, topics, countries, regions, cities, languages, devices, weekdays and hours](docs/implementation.md#who-a-flight-can-be-for), without knowing who the reader is.
 - **Fills what nobody bought**, [step by step](docs/selling.md#when-nobody-bought-a-place): your own ads, affiliate links, “Advertise here”, a thank-you to your sponsors or another company's tag.
-- **Lets sponsors do their part.** They pick a package, write their ad, see it on your website first, cut one picture into every size, send a few versions of it, approve it, pay through your own Stripe account, change a booking that runs as far as you allow and see their results, without an account here. An agency can [sign in with a passkey](docs/selling.md#let-a-sponsor-or-an-agency-sign-in).
+- **Lets sponsors do their part.** They pick a package, write their ad, see it on your website first, cut one picture into every size, send a few versions of it, approve it, pay through your own Stripe account, change a booking that runs as far as you allow and see their results, without an account here. An agency can [sign in with a passkey](docs/bookings.md#let-a-sponsor-or-an-agency-sign-in).
 - **Helps you sell.** A [media kit](docs/selling.md#the-media-kit), a calendar of what is free, [prices that depend on the days](docs/selling.md#prices-that-depend-on-the-days), discount codes, sealed offers, a waiting list, [proposals](docs/selling.md#write-a-proposal), insertion orders and a list of who to pitch.
 - **Sells sponsored posts and podcast episodes too**, with tracked links.
-- **Says whether a sponsor got what they bought.** Reports by day, [an audit of each booking's share](docs/selling.md#did-they-get-what-they-bought) with the reasons, credit for what fell short, and a results page a sponsor can pass on.
+- **Says whether a sponsor got what they bought.** Reports by day, [an audit of each booking's share](docs/bookings.md#did-they-get-what-they-bought) with the reasons, credit for what fell short, and a results page a sponsor can pass on.
 - **Does the paperwork.** [Payments through your own Stripe account](docs/payments.md), instalments, invoices, what partners are due, and [files for QuickBooks Online and Xero](docs/accounting.md).
 - **Looks after the ads.** It checks each day that pictures are there and links open, notices an ad readers stopped clicking, and [emails you](docs/emails.md) when something stops or ends soon.
 - **Respects readers.** No cookies and no profiles. It [waits for consent](docs/consent.md) where an ad has another company's code, lets readers ask why they see an ad and hide a sponsor, and labels political ads with a public notice.
@@ -45,6 +45,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Find your way in the admin, and let others in | [The admin](docs/admin.md) |
 | Choose a kind of ad, and know what each needs | [The kinds of ad](docs/ads.md) |
 | Let sponsors ask by themselves | [Selling to sponsors](docs/selling.md) |
+| Take a booking from its request to its results | [Running a booking](docs/bookings.md) |
 | Take payments | [Payments with Stripe](docs/payments.md) |
 | Send invoices, share what you earn, and keep your books | [Invoices, shares and your books](docs/accounting.md) |
 | Be emailed, and email sponsors | [Emails](docs/emails.md) |

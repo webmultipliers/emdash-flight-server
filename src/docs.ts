@@ -19,6 +19,7 @@ const NAMES: Record<string, string> = {
 	admin: "The admin",
 	ads: "The kinds of ad",
 	selling: "Selling to sponsors",
+	bookings: "Running a booking",
 	payments: "Taking payments",
 	accounting: "Invoices, shares and your books",
 	emails: "Emails",

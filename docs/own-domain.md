@@ -43,7 +43,7 @@ The first two steps were tried on December 24, 2026, with EmDash 1.8.0 on a comp
 | Emails that already wait to be sent | They keep the old address, which works too |
 | "Advertise here" ads | They lead to the old address. Change the link of each one |
 | People who help you in the admin | Each needs a passkey at the new address. With [emails](emails.md) set up, they sign in there with a link by email and add one. An administrator can also do step 2. Anyone else goes on at the old address until emails work |
-| [Sponsors who sign in](selling.md#let-a-sponsor-or-an-agency-sign-in) | Make each account a new link, at the new address |
+| [Sponsors who sign in](bookings.md#let-a-sponsor-or-an-agency-sign-in) | Make each account a new link, at the new address |
 | [Claude](claude.md) and other apps | They go on at the old address. To move one, add it again with the new address |
 | [Spreadsheets and other tools](connections.md) that read your numbers | The same: they go on, and you can change the address in them |
 
@@ -79,7 +79,7 @@ What it changes:
 - **The address itself is that website's media kit.** It has no link to your other websites or to your admin, and their pages for sponsors aren't found there.
 - **What is out already goes on working.** Private links, tracked links and scripts open at every address your server has.
 - **An order for several websites** uses the server's main address.
-- **The admin stays at the main address**, and so do [sponsors who sign in](selling.md#let-a-sponsor-or-an-agency-sign-in): a passkey works at one address only, and an agency can sponsor several of your websites. Whoever opens either at a website's address is sent to the main one. A passkey that a sponsor made at that address before it was the website's own doesn't work any more: make their account a new link.
+- **The admin stays at the main address**, and so do [sponsors who sign in](bookings.md#let-a-sponsor-or-an-agency-sign-in): a passkey works at one address only, and an agency can sponsor several of your websites. Whoever opens either at a website's address is sent to the main one. A passkey that a sponsor made at that address before it was the website's own doesn't work any more: make their account a new link.
 
 "Advertise here" ads that you made before go on leading to the old address, which works. To change one, edit its link.
 

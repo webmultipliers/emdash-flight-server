@@ -20,6 +20,7 @@ Every administrator gets an email about:
 - a sponsor who changed a running order, or asks to, or sent [another picture](selling.md#changes-while-an-ad-runs);
 - an ad that should run and doesn't, and when it is put right;
 - a website or placement that stopped asking for ads;
+- a [Cloudflare limit](costs.md#hear-about-it-before-a-limit) that is nearly used up, before the ads stop or cost more;
 - a placement that suddenly gets [far more traffic than usual](#when-traffic-jumps);
 - an ad that was needed by a day that is over, and still lacks something;
 - an order that ends within two weeks, and a sponsor whose time to [renew first](selling.md#let-a-sponsor-renew-first) is over;

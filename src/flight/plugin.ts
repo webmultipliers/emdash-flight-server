@@ -86,6 +86,7 @@ import { addDays, dayIn } from "./time.ts";
 import { run, TOOLS } from "./tools.ts";
 import { offered, unlist } from "./waiting.ts";
 import { newsOf, VERSION, versionsRun } from "./updates.ts";
+import { isPlan, metered, setPlan, usage } from "./usage.ts";
 
 const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
 const isView = (value: unknown): value is View => isTable(value) || PAGES.some((page) => page.view === value);
@@ -432,6 +433,10 @@ async function act(
 		case "steps-show":
 			await setSteps(db, action === "steps-show");
 			return { place: { view: "overview" }, done: action === "steps-show" ? undefined : "Hidden. A button at the end of this screen brings them back." };
+		case "on-plan":
+			if (!isPlan(value)) return { place: page };
+			await setPlan(db, value);
+			return { place: { view: "overview" }, done: "Noted. You get an email before its limit." };
 		case "pick-use": {
 			const { id, seen } = value as { id: number; seen: string };
 			await approvePick(db, Number(id), String(seen), actor, now);
@@ -751,7 +756,8 @@ const toolRoutes = Object.fromEntries(
 			permission: "plugins:manage" as const,
 			methods: ["POST" as const],
 			handler: async (ctx: { input: unknown; request: Request; user?: { email: string } }) => {
-				const { FLIGHT_DB: db, DB: library, MEDIA: bucket } = env as unknown as Bindings;
+				const { FLIGHT_DB, DB: library, MEDIA: bucket } = env as unknown as Bindings;
+				const db = metered(FLIGHT_DB, "admin");
 				return run(
 					name,
 					{
@@ -786,7 +792,8 @@ export function createPlugin() {
 				// Whoever can sign in gets here, and staff.ts says what they see and change.
 				permission: "content:read",
 				handler: async (ctx): Promise<BlockResponse> => {
-					const bindings = env as unknown as Bindings;
+					const real = env as unknown as Bindings;
+					const bindings = { ...real, FLIGHT_DB: metered(real.FLIGHT_DB, "admin") };
 					const db = bindings.FLIGHT_DB;
 					const interaction = ctx.input as BlockInteraction;
 					const now = Math.floor(Date.now() / 1000);
@@ -953,6 +960,7 @@ export function createPlugin() {
 							ran,
 							emails,
 							stopped: view === "overview" && !person.job ? await stuck(db, now) : undefined,
+							usage: view === "overview" && !person.job ? await usage(db, now) : undefined,
 							guide,
 							asked,
 							said,

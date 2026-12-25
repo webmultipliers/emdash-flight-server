@@ -149,17 +149,18 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 			.bind(...values.slice(0, 12)),
 		db
 			.prepare(
-				`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks, seconds, timed)
+				`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks, seconds, timed, messages)
 				SELECT ?1, ?7, ?3, ?2, ?9,
 					u.hash IS NULL AND COALESCE(t.served, 0) < ?8,
 					COALESCE(u.seen, 0) < ?5 AND COALESCE(t.seen, 0) < ?8,
 					COALESCE(u.clicks, 0) < ?6 AND COALESCE(t.clicks, 0) < ?8,
 					${TIMED("COALESCE(t.seen, 0)")} * ?12,
-					${TIMED("COALESCE(t.seen, 0)")}
+					${TIMED("COALESCE(t.seen, 0)")},
+					1
 				FROM ${before}
 				WHERE CASE WHEN u.hash IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
 				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks,
-					seconds = seconds + excluded.seconds, timed = timed + excluded.timed`,
+					seconds = seconds + excluded.seconds, timed = timed + excluded.timed, messages = messages + 1`,
 			)
 			.bind(...values.slice(0, 12)),
 		...(act

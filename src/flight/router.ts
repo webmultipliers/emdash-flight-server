@@ -81,6 +81,7 @@ import { report } from "./reports.ts";
 import { orderPage, say, sponsorPage, stopPage } from "./sponsor.ts";
 import { dayIn } from "./time.ts";
 import { hex } from "./tokens.ts";
+import { metered, noteRequest } from "./usage.ts";
 
 export interface FlightEnv {
 	FLIGHT_DB: D1Database;
@@ -96,8 +97,19 @@ export interface FlightEnv {
 /** The longest body either address reads, in bytes. */
 const MOST_BODY = 20000;
 
+/** Whether an address is a website's, for its ads, and not one that a person or another program opens. */
+export const isAd = (request: Request): boolean => /^\/v1\/|\/flight\.js$/.test(new URL(request.url).pathname);
+
 /** Answer one of Flight's addresses, or return null for anything else. */
-export function handleFlight(request: Request, env: FlightEnv): Promise<Response> | null {
+export function handleFlight(request: Request, real: FlightEnv): Promise<Response> | null {
+	// What an ad uses is known from its counts (usage.ts). Without a database this is a branch preview.
+	const isPage = !isAd(request) && Boolean(real.FLIGHT_DB);
+	const answer = route(request, isPage ? { ...real, FLIGHT_DB: metered(real.FLIGHT_DB, "pages") } : real);
+	if (answer && isPage) noteRequest(real.FLIGHT_DB, "pages");
+	return answer;
+}
+
+function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	const { pathname, origin } = new URL(request.url);
 	const site = /^\/([a-z][a-z0-9-]{0,39})\/flight\.js$/.exec(pathname);
 	if (site) return serveScript(env.FLIGHT_DB, site[1], origin);

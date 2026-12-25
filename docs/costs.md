@@ -42,6 +42,16 @@ On the $5 plan, set one, because anyone can send requests to a public address. I
 
 **To hear about the databases too, set a budget alert.** It is the only warning of Cloudflare's that covers everything you pay for by use. Open Manage Account, Billing, **Billable Usage**, choose **Create budget alert**, and enter an amount, such as $1, and who gets the email. It [counts the whole account together](https://developers.cloudflare.com/billing/manage/budget-alerts/) for each billing period, and only sends an email: nothing stops.
 
+## Hear about it before a limit
+
+The Overview shows an administrator how much of your Cloudflare plan this server used: requests, and database rows written and read, for today on the free plan and for this month on the $5 plan. Say there which plan you have. Until you do, the free one is meant.
+
+At 80% of a limit every administrator gets an email, and one more at the limit. Days that come near it one after the other are told once a week. It needs [emails turned on](emails.md).
+
+**It is an estimate.** Ads are worked out from what was counted, as if every reader's browser loaded the script and pictures for the first time, so the requests are a little high. The database itself says what the admin, your sponsors' pages and the server's own work used. Not in it: other Workers in your account, which share the limit, the few rows that sign-in and the media library use, bots that say what they are, and what comes after [the most that is counted](#how-busy-a-website-can-be). Cloudflare's own numbers are in its dashboard under the Worker's **Metrics** and the database's.
+
+Keep the spending limit and the budget alert beside it on the $5 plan: they are about the whole account.
+
 ## What uses more
 
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
@@ -49,7 +59,7 @@ On the $5 plan, set one, because anyone can send requests to a public address. I
 - **[What a place shows when nobody bought it](selling.md#when-nobody-bought-a-place)** is chosen in the request that asks for an ad, so choosing costs nothing more. A house ad or an affiliate's ad costs what any ad does. Another company's tag costs this server what an HTML ad does: whatever it loads comes from that company. A thank-you to sponsors is under 1 KB and costs what a slot without an ad does, because nothing in it is counted.
 - A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
 - Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
-- Every hour it also writes down that each thing it does by itself still works: 17 rows an hour, 408 a day. An hour with an error adds a few.
+- Every hour it also writes down that each thing it does by itself still works: 18 rows an hour, 432 a day. An hour with an error adds a few. What it used itself is about 50 rows a day more, and grows with how much the admin is used. A look at the Overview reads some 100 rows for it.
 - With Stripe connected, the server asks it for news once an hour, and every ten minutes while a sponsor is paying. That is a few requests and database rows each time.
 - An HTML ad is one more request, which reads one row, and another for each of its files. A reader's browser keeps the page for a day and the files for a year.
 - A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.

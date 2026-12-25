@@ -2,6 +2,10 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.82.0
+
+- **You hear about it before a Cloudflare limit stops your ads.** The Overview shows how much of your plan this server used, for today or this month, and what used the most. At 80% of a limit every administrator gets an email, and one more at the limit. It is an estimate, and other Workers in your account aren't in it. Say on the Overview which plan you have: until then the free one is meant. [What is in it](docs/costs.md#hear-about-it-before-a-limit). An ad costs what it did.
+
 ## 0.81.0
 
 - **Sponsors can see their ad on your website before they ask for it.** The form on your page for sponsors has a button, **See it on the website**, that opens your site with their words and picture in the place they chose, also on a phone's width. Only the browser that typed the ad can see it: what they typed goes from one window to the other and never to the server. Nothing is counted, booked or kept. [How it works](docs/selling.md#a-sponsor-sees-their-ad-on-your-website-first).

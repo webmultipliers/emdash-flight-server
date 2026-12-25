@@ -102,6 +102,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
 | `src/flight/summary.ts`       | The weekly email with what waits for the operator                                               |
+| `src/flight/usage.ts`         | How much of a Cloudflare plan the server used, as an estimate, and telling the administrators before a limit |
 | `src/flight/pulse.ts`         | Whether a website or placement went quiet, or has far more traffic than usual, against the last week |
 | `src/flight/approvals.ts`     | What a sponsor says about their ad: a yes, or a change in up to three versions that waits for the operator, and using some of them |
 | `src/flight/talk.ts`          | What a sponsor and the operator write to each other under an ad, and the one story of it both read |
@@ -272,6 +273,7 @@ By subject. Read the ones for what you change.
 ### Costs and speed
 
 - Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. One of a flight's later ads costs a fifth. `docs/costs.md` promises what that adds up to, and `README.md` repeats the sum: change it with them, and say in the pull request what a change adds.
+- What is used is known without a row for each ad (`usage.ts`): ads from what is counted anyway, and everything else from what D1 says of each query, added up in memory. So whatever asks the database outside an ad gets it through `metered()`, and a new row that an ad writes goes in `adsSoFar()`. `tests/workerd.test.ts` compares it with the real rows. It says what was used, never what will be.
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - Don't turn on Cloudflare's cache in front of the Worker (`cache` in its settings): it keeps pages that don't forbid it, and the admin's don't all say so. A started Worker keeps a site's script for a minute instead (`serveScript()`).
 - `/v1/why.js`, `pick.js`, `kinds.js`, `places.js` and `draft.js` are files, which Cloudflare sends before the Worker is asked, with the headers in `public/_headers`. The router answers them too, for `pnpm dev`, and a test holds the two together. A script that is the same everywhere goes in `AS_FILES` (`scripts/smaller.mjs`); a site's own `flight.js` can't.

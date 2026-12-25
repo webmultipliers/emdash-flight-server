@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.66.0
+
+- **You decide what a place shows when nobody bought it.** Each placement has steps, in your order: house ads, an affiliate's ad, a thank-you to sponsors, or nothing. The first that has something shows, and every sponsor keeps the part they bought. Until you change it, a placement does what it did. [How it works](docs/selling.md#when-nobody-bought-a-place).
+- **A thank-you to sponsors** is one line with the names of those who have an ad on the website now, if you name them to readers. It costs what an empty slot does.
+- **Reports say what became of every request**, for each placement: sold, your own ads, a thank-you, or nothing. Sold ads and your own are side by side, and trades and ads given free are named apart from paid ones.
+- **Test a request** shows which step fills a place, and why the others don't.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can read and set these too.
+- **Going back:** An older version shows house ads wherever nothing is sold, and no affiliate's ad or thank-you.
+
 ## 0.65.0
 
 - **Sell a post and ad space in one package.** A package can have a sponsored post or a podcast episode in it, beside its placements and a newsletter, or alone. Sponsors write what it should be about, and booking makes the post's line and its tracked link in the same draft. [How it works](docs/selling.md#sell-a-post-together-with-ad-space).

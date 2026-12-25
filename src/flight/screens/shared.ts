@@ -7,9 +7,9 @@ import type { Followed } from "../follow.ts";
 import { weakSpots } from "../spots.ts";
 import { clashes, FOREVER, rivals, type Taken } from "../availability.ts";
 import { countryName } from "../countries.ts";
-import { voiceOf } from "../engine.ts";
+import { isFilling, voiceOf } from "../engine.ts";
 import { type Listed, PAGE, type Part } from "../load.ts";
-import { KINDS, priceIn } from "../orders.ts";
+import { KINDS, priceIn, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Place } from "../screens.ts";
@@ -393,7 +393,7 @@ export const opened = (all: Records): Placement[] =>
 	all.placements.filter((one) => one.enabled && all.sites.some((site) => site.id === one.site_id && site.enabled));
 
 /** What a flight was sold, in a word or two. */
-export const sells = (one: Flight): string => (one.tier === "house" ? "House" : voiceOf(one) > 0 ? `${voiceOf(one)}%` : "Splits the rest");
+export const sells = (one: Flight): string => (isFilling(one.tier) ? TIER_NAMES[one.tier] : voiceOf(one) > 0 ? `${voiceOf(one)}%` : "Splits the rest");
 
 export type Stood = Flight & Standing;
 

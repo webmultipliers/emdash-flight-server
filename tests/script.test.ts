@@ -664,3 +664,25 @@ test("a preview's label isn't pressed: there is no showing to report", async () 
 	assert.equal(ad()?.querySelector(".label")?.tagName, "SPAN");
 	close();
 });
+
+test("a thank-you is drawn as names under its own words, and nothing about it is counted", async () => {
+	const fields = {
+		words: "Thanks to our sponsors",
+		sponsors: [
+			{ name: "<b>Northwind</b>", url: "https://northwind.example/" },
+			{ name: "Contoso", url: "" },
+		],
+	};
+	const { window, counted, told, close } = await page({ keep: false, token: "t", format: "thanks", fields }, undefined, { site: { why: "Shop" } });
+	const root = window.document.querySelector("flight-message")?.shadowRoot as ShadowRoot;
+	assert.equal(root.querySelector(".label")?.tagName, "SPAN", "there is no ad to ask about");
+	assert.equal(root.querySelector(".label")?.textContent, "Thanks to our sponsors");
+	assert.equal(root.querySelector(".names")?.textContent, "<b>Northwind</b> · Contoso");
+	const [link, ...others] = root.querySelectorAll("a");
+	assert.deepEqual([link.href, link.rel, others.length], ["https://northwind.example/", "sponsored nofollow noopener", 0]);
+	link.click();
+	await rest(1100);
+	assert.deepEqual(counted, []);
+	assert.ok(told.includes("render"));
+	close();
+});

@@ -618,6 +618,179 @@
 					"6": 50.0
 				}
 			}
+		},
+		{
+			"name": "the first step that has something fills what nobody bought",
+			"shown": [],
+			"steps": [
+				"affiliate",
+				"house"
+			],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "house",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "affiliate",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "step",
+					"2": "in"
+				},
+				"pool": [
+					2
+				],
+				"shares": {
+					"2": 100.0
+				}
+			}
+		},
+		{
+			"name": "a step with nothing leaves its turn to the next",
+			"shown": [],
+			"steps": [
+				"affiliate",
+				"house"
+			],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "house",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": "9",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "affiliate",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "in",
+					"2": "page"
+				},
+				"pool": [
+					1
+				],
+				"shares": {
+					"1": 100.0
+				}
+			}
+		},
+		{
+			"name": "an ad of a step its placement doesn't have never shows",
+			"shown": [],
+			"steps": [
+				"house"
+			],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "affiliate",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "unused"
+				},
+				"pool": [],
+				"shares": {}
+			}
+		},
+		{
+			"name": "a step only has what nobody bought",
+			"shown": [],
+			"steps": [
+				"affiliate",
+				"house"
+			],
+			"flights": [
+				{
+					"id": 1,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "paid",
+					"weight": 1,
+					"creative": 101,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				},
+				{
+					"id": 2,
+					"zone": "category-header",
+					"target": "142",
+					"from": 1799996400,
+					"to": 1800003600,
+					"tier": "affiliate",
+					"weight": 1,
+					"creative": 102,
+					"sponsor": "s",
+					"name": "S",
+					"goal": 0
+				}
+			],
+			"expect": {
+				"reasons": {
+					"1": "in",
+					"2": "house"
+				},
+				"pool": [
+					1
+				],
+				"shares": {
+					"1": 100.0
+				}
+			}
 		}
 	]
 }

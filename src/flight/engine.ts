@@ -3,8 +3,8 @@
  *
  * A request goes to the flights that may run for it, in one draw. A sponsor who
  * was sold a share of voice has that part of the traffic there is. The rest is
- * split among the other paid flights by their shares, and house flights have it
- * when there are none. Bookings are checked by the same split (availability.ts).
+ * split among the other paid flights by their shares. When there are none, what
+ * the placement shows instead has it: the first of its steps that has something. Bookings are checked by the same split (availability.ts).
  *
  * Everything here is pure. tests/fixtures/explain.json has cases for it.
  */
@@ -14,7 +14,31 @@ import { type Neighbor, parts, ruledOut, type Rules, type Visit, WEEKDAYS } from
 import { addDays, weekday } from "./time.ts";
 
 /** Exclusive is Paid with all of the voice, as it was sold before voices had a number. */
-export const TIERS = ["exclusive", "paid", "house"];
+export const TIERS = ["exclusive", "paid", "house", "affiliate"];
+/** The tiers of the site's own flights. They are never sold, and fill what nobody bought, as steps of their placement. */
+export const FILLING = ["house", "affiliate"];
+export const isFilling = (tier: string): boolean => FILLING.includes(tier);
+/** The thank-you to sponsors is a step too. No flight has it: it is one candidate, with this ID. */
+export const THANKS = "thanks";
+export const THANKS_ID = 0;
+export const thanks = (): Candidate => ({
+	...{ id: THANKS_ID, order: 0, creative: 0, tier: THANKS, voice: 0, share: 1, starts: "", ends: "" },
+	...{ rules: { pages: [], except: [], devices: [], size: "" }, spent: null, problems: [] },
+});
+
+/** What a placement says it shows when nothing is sold. An empty step shows nothing, so none comes after it. */
+export interface Fills {
+	fill_1: string;
+	fill_2: string;
+	fill_3: string;
+}
+export const STEPS = [...FILLING, THANKS];
+/** Those steps in their order, each once. */
+export function stepsOf({ fill_1, fill_2, fill_3 }: Fills): string[] {
+	const all = [fill_1, fill_2, fill_3];
+	const end = all.indexOf("");
+	return [...new Set(end < 0 ? all : all.slice(0, end))];
+}
 
 export type Spent = "goal" | "pace" | null;
 
@@ -99,13 +123,15 @@ export type Reason =
 	| "hidden"
 	| "full"
 	| "house"
+	| "step"
+	| "unused"
 	| "smaller"
 	| "shown"
 	| "in";
 
 /** Why a flight is out before the split, or null when it may run today for this visit. */
 export function outBy(flight: Candidate, today: string, visit: Visit): Reason | null {
-	if (!TIERS.includes(flight.tier) || flight.share <= 0 || flight.problems.length > 0) return "invalid";
+	if (![...TIERS, THANKS].includes(flight.tier) || flight.share <= 0 || flight.problems.length > 0) return "invalid";
 	if (flight.starts > today) return "not-started";
 	if (flight.ends !== "" && flight.ends < today) return "ended";
 	return flight.spent ?? ruledOut(flight.rules, visit) ?? apart(flight.owner, visit.beside) ?? unwanted(flight.owner, visit.hidden);
@@ -115,7 +141,7 @@ export function outBy(flight: Candidate, today: string, visit: Visit): Reason | 
 const unwanted = (owner?: Neighbor, hidden: number[] = []): Reason | null => (owner !== undefined && hidden.includes(owner.sponsor) ? "hidden" : null);
 
 /** Why a sponsor can't be on a page with the ones who are: one of them has it to themselves, or they compete. */
-function apart(owner?: Neighbor, beside: Neighbor[] = []): Reason | null {
+export function apart(owner?: Neighbor, beside: Neighbor[] = []): Reason | null {
 	const others = beside.filter((one) => owner !== undefined && one.sponsor !== owner.sponsor);
 	if (others.some((one) => one.whole || owner?.whole)) return "alone";
 	return others.some((one) => compete(one, owner)) ? "rival" : null;
@@ -171,14 +197,17 @@ export interface Explanation {
  * Every flight considered, why it is in or out, and its chance.
  *
  * Voices that add up to more than 100 are scaled down alike, so each keeps its
- * proportion. When nothing splits what is left, not even a house flight, the
- * sponsors who were sold a voice have it too: no request stays empty.
+ * proportion. When nothing splits what is left, the first step that has something
+ * has it. When none has, the sponsors who were sold a voice have it too: no
+ * request stays empty.
  *
  * Of one order's banners, only the widest there is room for counts. What splits
  * the rest steps aside while the page shows its ads and others remain; a
  * voice that was sold doesn't, or it would get less than its part.
+ *
+ * @param steps What fills the placement when nothing is sold, in order (stepsOf).
  */
-export function explain(all: Candidate[], today: string, visit: Visit, shown: number[] = []): Explanation {
+export function explain(all: Candidate[], today: string, visit: Visit, shown: number[] = [], steps: string[] = ["house"]): Explanation {
 	const reasons = new Map<number, Reason>();
 	const live = all
 		.map((flight) => met(flight, visit))
@@ -196,11 +225,14 @@ export function explain(all: Candidate[], today: string, visit: Visit, shown: nu
 
 	const sold = widest.filter((flight) => voiceOf(flight) > 0);
 	const voices = sold.reduce((sum, flight) => sum + voiceOf(flight), 0);
-	const paid = widest.filter((flight) => flight.tier !== "house" && voiceOf(flight) === 0);
-	const house = widest.filter((flight) => flight.tier === "house");
-	let rest = voices >= 100 ? [] : paid.length > 0 ? paid : house;
+	const paid = widest.filter((flight) => flight.tier !== THANKS && !isFilling(flight.tier) && voiceOf(flight) === 0);
+	const fills = widest.filter((flight) => flight.tier === THANKS || isFilling(flight.tier));
+	const step = steps.find((one) => fills.some((flight) => flight.tier === one));
+	const filled = fills.filter((flight) => flight.tier === step);
+	let rest = voices >= 100 ? [] : paid.length > 0 ? paid : filled;
 	if (rest !== paid) paid.forEach((flight) => reasons.set(flight.id, "full"));
-	if (rest !== house) house.forEach((flight) => reasons.set(flight.id, "house"));
+	for (const flight of fills)
+		if (rest !== filled || flight.tier !== step) reasons.set(flight.id, !steps.includes(flight.tier) ? "unused" : rest === filled ? "step" : "house");
 	const unseen = rest.filter((flight) => !inTurn(flight, visit, shown).every((ad) => shown.includes(ad.creative)));
 	if (unseen.length > 0) {
 		rest.filter((flight) => !unseen.includes(flight)).forEach((flight) => reasons.set(flight.id, "shown"));

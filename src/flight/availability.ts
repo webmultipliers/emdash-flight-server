@@ -12,7 +12,7 @@
  * renewal would have, until their time to answer is over.
  */
 
-import { type Candidate, compete, explain, voiceOf } from "./engine.ts";
+import { type Candidate, compete, explain, isFilling, voiceOf } from "./engine.ts";
 import { lapsed, renewsUntil, shared } from "./orders.ts";
 import { DEVICES, isAddress, keysAt, opens, parts, type Times, type Visit, WEEK } from "./pages.ts";
 import type { Records } from "./store.ts";
@@ -87,7 +87,7 @@ export interface Sold {
  */
 export function holding(sold: Sold[], today: string): Held[] {
 	const booked = sold
-		.filter((one) => one.enabled === 1 && one.tier !== "house" && HOLDS.includes(one.status) && !lapsed(one, today))
+		.filter((one) => one.enabled === 1 && !isFilling(one.tier) && HOLDS.includes(one.status) && !lapsed(one, today))
 		.map((one) => {
 			const { starts, ends } = shared(one, { starts: one.order_starts, ends: one.order_ends });
 			const order = { ...one, starts: one.order_starts, ends: one.order_ends };

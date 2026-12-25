@@ -5,6 +5,11 @@
  * website, and nothing about what they bought.
  */
 
+import { apart } from "./engine.ts";
+import { THANK_WORDS } from "./fills.ts";
+import { codeOf } from "./key.ts";
+import { SOLD } from "./orders.ts";
+import type { Neighbor } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import { esc, page, say } from "./sponsor.ts";
@@ -15,14 +20,15 @@ export const LATELY = 30;
 
 /** A sponsor as the page names them. */
 export interface Named {
+	id: number;
 	name: string;
 	website: string;
 	/** Whether an ad of theirs runs on the site today, or was in its newsletter or a post lately. */
 	now: number;
 }
 
-/** The sponsors a site's page names: the ones of now first, each by name. A house order is the site's own, so it names nobody. */
-export async function namedOn(db: D1Database, site: number, today: string): Promise<Named[]> {
+/** The sponsors a site's page names, or only the ones of now: those first, each by name. A house order is the site's own, so it names nobody. */
+export async function namedOn(db: D1Database, site: number, today: string, only = false): Promise<Named[]> {
 	const here = "f.placement_id IN (SELECT id FROM placements WHERE site_id = ?1)";
 	// A mention is on the site of its newsletter, or on its own for a post or an episode.
 	const mentioned = (days: string) =>
@@ -30,15 +36,19 @@ export async function namedOn(db: D1Database, site: number, today: string): Prom
 			WHERE o.sponsor_id = s.id AND o.kind <> 'house' AND o.status IN ('authorized', 'completed') AND COALESCE(n.site_id, m.site_id) = ?1 AND ${days.replaceAll("day", "COALESCE(i.day, m.day)")})`;
 	const { results } = await db
 		.prepare(
-			`SELECT name, website, now FROM (
-				SELECT s.name, s.website,
+			`SELECT id, name, website, now FROM (
+				SELECT s.id, s.name, s.website,
 					(EXISTS (SELECT 1 FROM flights f JOIN orders o ON o.id = f.order_id
-						WHERE o.sponsor_id = s.id AND ${here} AND f.enabled = 1 AND f.tier <> 'house' AND o.status = 'authorized'
+						WHERE o.sponsor_id = s.id AND ${here} AND f.enabled = 1 AND ${SOLD("f.tier")} AND o.status = 'authorized'
 							AND MAX(f.starts, o.starts) <= ?2 AND (f.ends = '' OR f.ends >= ?2) AND (o.ends = '' OR o.ends >= ?2))
 						OR ${mentioned("day <> '' AND day <= ?2 AND day >= ?3")}) AS now,
-					(EXISTS (SELECT 1 FROM flights f JOIN orders o ON o.id = f.order_id
-						WHERE o.sponsor_id = s.id AND ${here} AND f.tier <> 'house' AND EXISTS (SELECT 1 FROM totals t WHERE t.flight_id = f.id AND t.served > 0))
-						OR ${mentioned("day <> '' AND day < ?3")}) AS before
+					${
+						only
+							? "0 AS before"
+							: `(EXISTS (SELECT 1 FROM flights f JOIN orders o ON o.id = f.order_id
+						WHERE o.sponsor_id = s.id AND ${here} AND ${SOLD("f.tier")} AND EXISTS (SELECT 1 FROM totals t WHERE t.flight_id = f.id AND t.served > 0))
+						OR ${mentioned("day <> '' AND day < ?3")}) AS before`
+					}
 				FROM sponsors s WHERE s.listed = 1
 			) WHERE now OR before ORDER BY now DESC, name COLLATE NOCASE LIMIT 500`,
 		)
@@ -47,8 +57,46 @@ export async function namedOn(db: D1Database, site: number, today: string): Prom
 	return results;
 }
 
+/** The most a thank-you adds to an answer, in bytes. */
+const MOST_BYTES = 1000;
+
+export interface Thanked {
+	words: string;
+	sponsors: { name: string; url: string }[];
+}
+
+const size = (one: unknown): number => new TextEncoder().encode(JSON.stringify(one)).length;
+
+/**
+ * Whom a site thanks today: the sponsors its operator chose to name to readers
+ * who have an ad there now (named.ts), without the ones that can't be beside
+ * what the page shows, or that the reader hid. They come in another order each
+ * time, so that nobody is always first or always left out. Null when there is nobody.
+ */
+export async function thanked(
+	db: D1Database,
+	site: number,
+	today: string,
+	words: string,
+	{ beside, sells, hidden }: { beside: Neighbor[]; sells: Map<number, string[]>; hidden: string[] },
+	random: () => number,
+): Promise<Thanked | null> {
+	const kept: Thanked = { words: words || THANK_WORDS, sponsors: [] };
+	const names: { at: number; name: string; url: string }[] = [];
+	for (const one of await namedOn(db, site, today, true)) {
+		if (apart({ sponsor: one.id, categories: sells.get(one.id) ?? [], whole: false }, beside)) continue;
+		if (hidden.length > 0 && hidden.includes((await codeOf(db, one.id)) ?? "")) continue;
+		names.push({ at: random(), name: one.name, url: /^https?:\/\/[^\s"'<>]+$/i.test(one.website) ? one.website : "" });
+	}
+	for (const { name, url } of names.sort((a, b) => a.at - b.at)) {
+		const more = { ...kept, sponsors: [...kept.sponsors, { name, url }] };
+		if (size(more) <= MOST_BYTES) kept.sponsors = more.sponsors;
+	}
+	return kept.sponsors.length > 0 ? kept : null;
+}
+
 /** A sponsor's name, as a link to their website where they have one. The address is checked again here, because a backup can bring any. */
-function line({ name, website }: Named): string {
+function line({ name, website }: Pick<Named, "name" | "website">): string {
 	const address = /^https?:\/\/[^\s"'<>]+$/i.test(website) ? website : "";
 	return `<li>${address ? `<a href="${esc(address)}" rel="sponsored nofollow noopener">${esc(name)}</a>` : esc(name)}</li>`;
 }
@@ -56,7 +104,7 @@ function line({ name, website }: Named): string {
 /** The page's words. Pure. */
 export function namedWords(
 	site: { name: string; label: string; key: string; selling: boolean; why?: boolean },
-	sponsors: Named[],
+	sponsors: Omit<Named, "id">[],
 	{ others, links }: { others: boolean; links: boolean },
 ): string {
 	const [now, before] = [sponsors.filter((one) => one.now), sponsors.filter((one) => !one.now)];

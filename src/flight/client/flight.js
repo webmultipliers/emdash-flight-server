@@ -240,9 +240,9 @@
 		}
 	}
 
-	/** Send everything that has happened to a showing so far. A preview counts nothing. */
+	/** Send everything that has happened to a showing so far. A preview counts nothing, and neither does a thank-you. */
 	function count(showing, event) {
-		if (!showing.token) {
+		if (!showing.token || showing.about.format === "thanks") {
 			return;
 		}
 		clearTimeout(showing.owed);
@@ -475,13 +475,28 @@
 		);
 	}
 
-	const DRAWN = { text: textAd, image: imageAd, banner: bannerAd, html: htmlAd };
+	/** The names of a site's sponsors, each a link to their website. The words before them are its label. */
+	function thanksOf({ sponsors }) {
+		const line = make("div", "", "names");
+		sponsors.forEach(({ name, url }, index) => {
+			const one = make(url ? "a" : "span", name, "sponsor");
+			if (url) {
+				one.href = url;
+				one.rel = "sponsored nofollow noopener";
+			}
+			line.append(index > 0 ? " · " : "", one);
+		});
+		return line;
+	}
+
+	const DRAWN = { text: textAd, image: imageAd, banner: bannerAd, html: htmlAd, thanks: thanksOf };
 
 	/** Draw a message: the label first, every word as text, in styles of its own. */
 	function draw(element, { token, format, fields, sponsor: code }) {
 		const message = document.createElement("flight-message");
 		message.setAttribute("role", "group");
-		message.setAttribute("aria-label", config.label);
+		const says = fields.words ?? config.label;
+		message.setAttribute("aria-label", says);
 		const root = message.attachShadow({ mode: "open" });
 		try {
 			// A shared stylesheet works under a strict content security policy.
@@ -493,14 +508,15 @@
 		}
 
 		const link = make("a", fields.ctatext ?? "");
-		link.href = fields.url;
+		link.href = fields.url ?? "";
 		link.setAttribute("part", "link");
 		link.rel = "sponsored nofollow noopener";
 		const box = make("div", "", "box");
 		box.classList.toggle("banner", format === "banner" || format === "html");
 		// Where the site lets readers ask why they see it, the label is what they press.
-		const label = make(config.why && token ? "button" : "span", config.label, "label");
-		if (config.why && token) {
+		const asks = config.why && token && format !== "thanks";
+		const label = make(asks ? "button" : "span", says, "label");
+		if (asks) {
 			label.type = "button";
 			label.title = "Why am I seeing this?";
 			label.setAttribute("aria-expanded", "false");
@@ -669,7 +685,7 @@
 				return;
 			}
 			takeDown(element);
-			if (one?.fields && Object.hasOwn(DRAWN, one.format) && /^https?:\/\//i.test(one.fields.url)) {
+			if (one?.fields && Object.hasOwn(DRAWN, one.format) && (one.format === "thanks" || /^https?:\/\//i.test(one.fields.url))) {
 				draw(element, one).due = due;
 			} else {
 				close(element);

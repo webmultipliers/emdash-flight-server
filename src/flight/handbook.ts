@@ -8,7 +8,8 @@
  */
 
 import { adsOf as turnsOf } from "./ads.ts";
-import { voiceOf } from "./engine.ts";
+import { isFilling, stepsOf, THANKS, voiceOf } from "./engine.ts";
+import { saySteps } from "./fills.ts";
 import { deals } from "./deals.ts";
 import { FORMATS, saying } from "./creative.ts";
 import { linkAddress, linksOf } from "./links.ts";
@@ -303,8 +304,8 @@ function ads({ all, stood }: Now): string {
 	const placed = all.placements.map((one) => {
 		const site = all.sites.find((each) => each.id === one.site_id);
 		const live = stood.filter((flight) => flight.placement_id === one.id && RUNNING.includes(flight.state));
-		const house = live.filter((flight) => flight.tier === "house");
-		const sold = live.filter((flight) => flight.tier !== "house").sort((one, other) => voiceOf(other) - voiceOf(one));
+		const house = live.filter((flight) => isFilling(flight.tier));
+		const sold = live.filter((flight) => !isFilling(flight.tier)).sort((one, other) => voiceOf(other) - voiceOf(one));
 		const row = (flight: Stood) => {
 			const sponsor = sponsorOf(flight, all);
 			const many = turnsOf(flight).length;
@@ -317,23 +318,23 @@ function ads({ all, stood }: Now): string {
 		};
 		return `<section><h3>${all.sites.length > 1 ? `${esc(site?.name ?? "")}: ` : ""}${esc(one.name)}</h3>${
 			live.length === 0
-				? "<p>Nothing is live here, so the slot closes.</p>"
+				? `<p>Nothing is live here${stepsOf(one).includes(THANKS) ? ", so only its thank-you to sponsors can show" : ", so the slot closes"}.</p>`
 				: `<p>${
 						sold.length === 0
-							? "Nothing is sold here now, so the house ads have it."
+							? "Nothing is sold here now, so your own ads have it."
 							: house.length === 0
-								? "There is no house ad, so where nothing sold fits, the slot closes."
+								? "There is no ad of your own, so sponsors have all of it."
 								: sold.some((flight) => voiceOf(flight) === 0)
-									? "The house ads show only where no paid flight splits the traffic."
-									: "The house ads have what the shares leave."
-					}</p>${grid(`Live in ${one.name}`, ["Sponsor", "Gets", "Where", "Now"], [...sold, ...house].map(row))}`
+									? "Your own ads show only where no paid flight splits the traffic."
+									: "Your own ads have what the shares leave."
+					} When nothing is sold: ${esc(saySteps(one).replace(/^./, (first) => first.toLowerCase()))}.</p>${grid(`Live in ${one.name}`, ["Sponsor", "Gets", "Where", "Now"], [...sold, ...house].map(row))}`
 		}</section>`;
 	});
 	return `<p>Each time a page asks, the server goes through these steps, for each placement:</p>
 		<ol><li><strong>Who fits.</strong> A flight counts only if its order is authorized, today is one of its days, and the page, device, country, hour and size are ones it is for.</li>
 			<li><strong>Who was sold a share.</strong> A flight with a share of voice gets that part of the views: 25% is every fourth one.</li>
 			<li><strong>Who splits the rest.</strong> Other paid flights share what is left.</li>
-			<li><strong>House ads.</strong> They have what is left when no paid flight splits it. One that says “Advertise here” stops while the page for sponsors it leads to is off.</li></ol>
+			<li><strong>What you show instead.</strong> When no paid flight splits it, the placement’s own steps have what is left, in your order: house ads, an affiliate’s ad or a thank-you to sponsors. The first that has something shows. If none has, whoever was sold a share has it too. A house ad that says “Advertise here” stops while the page for sponsors it leads to is off.</li></ol>
 		<p>Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. A pause works at the next request.</p>
 		<h2>Your placements now</h2>${placed.join("") || "<p>There is no placement yet.</p>"}
 		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Test a request")}

@@ -1,11 +1,12 @@
 /** What an order allows, and how its money is written. Pure. */
 
+import { FILLING, isFilling } from "./engine.ts";
 import { addDays, isDay } from "./time.ts";
 
 export const KINDS: Record<string, string> = { paid: "Paid", house: "House", comp: "Comp or barter" };
 export const STATUSES: Record<string, string> = { draft: "Draft", authorized: "Authorized", paused: "Paused", completed: "Completed", cancelled: "Cancelled" };
 export const PAYMENTS: Record<string, string> = { "": "Not set", unpaid: "Unpaid", paid: "Paid", overdue: "Overdue" };
-export const TIER_NAMES: Record<string, string> = { exclusive: "Exclusive", paid: "Paid", house: "House" };
+export const TIER_NAMES: Record<string, string> = { exclusive: "Exclusive", paid: "Paid", house: "House", affiliate: "Affiliate" };
 
 /** What an order brings: money, something else, nothing, or it is the site's own. Each is told apart, and never added to another. */
 export const BRINGS = { cash: "Cash", trade: "Trades", free: "Given free", house: "House" };
@@ -14,8 +15,11 @@ export const bringing = (order: { kind: string; trade: string; trade_value: numb
 
 /** Whether a flight of this tier may run under an order of this kind. */
 export function kindFits(tier: string, kind: string): boolean {
-	return tier === "house" ? kind === "house" : kind === "paid" || kind === "comp";
+	return isFilling(tier) ? kind === "house" : kind === "paid" || kind === "comp";
 }
+
+/** The same tiers in SQL, for what was sold: a flight whose tier is none of these. */
+export const SOLD = (tier: string): string => `${tier} NOT IN (${FILLING.map((one) => `'${one}'`).join(", ")})`;
 
 /** The days a flight can run: those inside both its own dates and its order's. An empty end never ends. */
 export function shared(flight: { starts: string; ends: string }, order: { starts: string; ends: string }): { starts: string; ends: string } {

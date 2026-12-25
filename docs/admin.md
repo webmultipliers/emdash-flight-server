@@ -42,18 +42,18 @@ The menu has four folders, and Overview and Reports on their own.
   - It has two private links for its sponsor: one with only results, to pass on, and one that shows where the booking stands.
 - **Flights**: what runs where. A flight has a share of voice, such as 25% of the views, or splits what others leave. It can be for some pages, devices, countries, weekdays and hours only.
 - **Creatives**: the ads themselves. The media library, with the pictures they use, opens from here.
-- **Test a request**: ask as a page would, and see why each flight wins or loses.
+- **Test a request**: ask as a page would, and see why each flight wins or loses, and which step fills a place nobody bought.
 
 ### Inventory
 
 - **Sites**: your websites. A site's screen has the script and slots to put on it, its pages and targeting, its page for sponsors, and the UTM tags its ads' links get.
-- **Placements**: where ads can go, which kinds each takes, how often it was asked for an ad in the last 30 days, and how that compares with your usual placement.
+- **Placements**: where ads can go, which kinds each takes, [what shows when nobody bought it](selling.md#when-nobody-bought-a-place), how often it was asked for an ad in the last 30 days, and how that compares with your usual placement.
 - **Newsletters**: their issues, how many sponsors each takes, and who is in it. You send the newsletter with your own tool. This keeps what is sold, makes the ad to paste in, and counts clicks on its link. Sponsored posts and podcast episodes are on their order's screen.
 - **Availability**: a calendar of what is sold, on hold and free in each placement and newsletter, by month or quarter, and what ends before then. [How to read it](selling.md#what-is-free).
 
 ### Reports
 
-Each placement from request to click, whether each booking [got what it was sold](selling.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
+What became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](selling.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
 
 ### Server
 

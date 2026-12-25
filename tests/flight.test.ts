@@ -39,6 +39,7 @@ interface RuleCase {
 	name: string;
 	target?: string;
 	shown: number[];
+	steps?: string[];
 	out?: Record<string, string>;
 	visit?: { pages: string[]; device: string };
 	flights: {
@@ -92,7 +93,7 @@ for (const one of portable) {
 			);
 		const target = one.target ?? rules.target;
 		const visit = { keys: [...(one.visit?.pages ?? []), `term:${target}`], device: one.visit?.device ?? "", sizes: [] };
-		const { reasons, chances } = explain(flights, day(rules.now), visit, one.shown);
+		const { reasons, chances } = explain(flights, day(rules.now), visit, one.shown, one.steps);
 		// Without the ones that have hours, the others split theirs.
 		const there = Object.entries(one.expect.shares).filter(([id]) => flights.some((each) => each.id === Number(id)));
 		const whole = there.reduce((sum, [, share]) => sum + share, 0);

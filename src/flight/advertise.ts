@@ -1,6 +1,7 @@
 /** The "Advertise here" ad: a house ad that sends readers to the site's page for sponsors, in a place nobody bought. */
 
 import { LIMITS } from "./creative.ts";
+import { stepsOf } from "./engine.ts";
 import { coded } from "./html.ts";
 import { load } from "./load.ts";
 import { parts } from "./pages.ts";
@@ -59,6 +60,7 @@ export async function advertise(db: D1Database, id: number, server: string, acto
 	if (!spot || !site) throw new Problem("That placement is gone.");
 	const today = dayIn(now, site.time_zone);
 	if (!isOpen(site, all, today)) throw new Problem(`Open ${site.name}’s page for sponsors first, with a package on it. That is where this ad leads.`);
+	if (!stepsOf(spot).includes("house")) throw new Problem("This placement doesn’t show house ads when nothing is sold. Change that on its screen first.");
 	const format = offerFormat(spot);
 	if (format === "") throw new Problem("This placement takes only pictures. Make a creative with a picture of your own, and book it under a house order.");
 	const booking = `advertise-${spot.id}`;

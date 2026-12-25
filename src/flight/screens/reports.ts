@@ -3,7 +3,7 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { CLICKS_NOTE } from "../clicks.ts";
-import { inView, leftOut, money as worth, NOTE, percent, type Report, type Row, sum, trades } from "../report.ts";
+import { inView, leftOut, money as worth, NOTE, type Path, percent, RAN, type Report, type Row, splitOf, sum, trades } from "../report.ts";
 import { type Earned, MONTHS } from "../earned.ts";
 import { invoiceTable, type Listing } from "./invoices.ts";
 import { priceIn } from "../orders.ts";
@@ -15,7 +15,7 @@ import { brief, inMonth } from "../time.ts";
 import { audits } from "./audit.ts";
 import { accounting } from "./books.ts";
 import { splitting } from "./shares.ts";
-import { chart, counts, heading, open, opens, RATED, stats, table } from "./shared.ts";
+import { chart, counts, extra, heading, open, opens, RATED, stats, table } from "./shared.ts";
 
 /** Rows added up by what they share, the most served first. */
 function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) => By) {
@@ -91,6 +91,59 @@ function byMonth({ months, open: still, corrections }: Earned, all: Records): Bl
 	];
 }
 
+/** What became of every time a placement was asked for an ad, and what sold ads and the site's own did, for every sponsor. */
+function unsold(path: Path[]): Block[] {
+	const split = path.map((one) => ({ one, its: splitOf(one), name: `${one.site}: ${one.placement}` }));
+	const any = (part: "affiliate" | "thanks") => split.some(({ its }) => its[part] > 0);
+	const parts = [
+		{ key: "sold", label: "Sold" },
+		{ key: "house", label: "House ads" },
+		...(any("affiliate") ? [{ key: "affiliate", label: "Affiliate’s ads" }] : []),
+		...(any("thanks") ? [{ key: "thanks", label: "Thank-you" }] : []),
+		{ key: "nothing", label: "Nothing shown" },
+	] as { key: Exclude<keyof ReturnType<typeof splitOf>, "lost">; label: string }[];
+	return [
+		{
+			type: "context",
+			text: "What became of every time a page asked for an ad, for every sponsor. Sold is what ran in sponsors’ orders, traded and given free too.",
+		},
+		table(
+			[
+				{ key: "placement", label: "Placement" },
+				{ key: "requests", label: "Asked for", format: "number" },
+				...parts.map((part) => ({ ...part, format: "number" as const })),
+				...extra([{ key: "lost", label: "Chosen, not counted", format: "number" }]),
+			],
+			split.map(({ one, its, name }) => ({
+				placement: name,
+				requests: one.requests,
+				lost: its.lost,
+				...Object.fromEntries(
+					parts.map(({ key }) => [key, one.requests > 0 ? `${its[key].toLocaleString("en-US")} (${percent(its[key], one.requests)})` : its[key]]),
+				),
+				by: { requests: one.requests, lost: its.lost, ...Object.fromEntries(parts.map(({ key }) => [key, its[key]])) },
+			})),
+			"Nothing was asked for on these days.",
+			"asked",
+		),
+		{
+			type: "context",
+			text: "A request is counted when the page asks, and an ad when it is drawn a moment later. A reader who leaves in between is in the first number only, so the parts can miss the whole by a little: Columns has that difference.",
+		},
+		heading("What sold ads and your own did"),
+		table(
+			[{ key: "placement", label: "Placement" }, { key: "ran", label: "What ran" }, ...RATED],
+			split.flatMap(({ one, name }) =>
+				(Object.keys(RAN) as (keyof typeof RAN)[]).flatMap((kind) => {
+					const did = one.did[kind];
+					return did ? [{ placement: name, ran: RAN[kind], ...counts(did) }] : [];
+				}),
+			),
+			"Nothing was counted on these days.",
+		),
+	];
+}
+
 /** Results for some days, a file for the sponsor, and what the orders are worth. */
 export function reports(
 	all: Records,
@@ -142,25 +195,7 @@ export function reports(
 			panels: [
 				{
 					label: "Placements",
-					blocks: [
-						{ type: "context", text: "From request to click, for every sponsor." },
-						table(
-							[
-								{ key: "placement", label: "Placement" },
-								{ key: "requests", label: "Requests", format: "number" },
-								{ key: "filled", label: "Filled", format: "number" },
-								{ key: "fill_rate", label: "Fill rate", format: "number" },
-								...RATED,
-							],
-							shown.path.map((one) => ({
-								...one,
-								placement: `${one.site}: ${one.placement}`,
-								fill_rate: percent(one.filled, one.requests),
-								...counts(one),
-							})),
-							"Nothing was asked for on these days.",
-						),
-					],
+					blocks: [...unsold(shown.path)],
 				},
 				{ label: "Sold and served", blocks: audits(delivery ?? { all: [], more: false }, all) },
 				{

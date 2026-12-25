@@ -54,7 +54,7 @@ test("it names only the sponsors that were chosen, and nothing of what they boug
 		.run(placement, flight, site);
 	assert.deepEqual(
 		(await namedOn(db, site, "2027-01-10")).map((one) => ({ ...one })),
-		[{ name: "Northwind", website: "https://northwind.example/", now: 0 }],
+		[{ id: 1, name: "Northwind", website: "https://northwind.example/", now: 0 }],
 	);
 	assert.match(await (await open(db)).text(), /No sponsor is named here right now[\s\S]*<h2>Earlier sponsors<\/h2><ul><li><a [^>]+>Northwind</);
 

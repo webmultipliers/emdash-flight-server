@@ -11,8 +11,8 @@
  * Everything but audit() is pure.
  */
 
-import { type Candidate, compete, explain, spentBy, voiceOf } from "./engine.ts";
-import { kindFits, shared } from "./orders.ts";
+import { type Candidate, compete, explain, type Fills, spentBy, stepsOf, voiceOf } from "./engine.ts";
+import { kindFits, shared, SOLD } from "./orders.ts";
 import { opens, parts } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
@@ -124,7 +124,7 @@ export interface Facts {
 	from: string;
 	to: string;
 	site: { id: number; enabled: number; time_zone: string };
-	placements: { id: number; enabled: number }[];
+	placements: ({ id: number; enabled: number } & Partial<Fills>)[];
 	/** Every flight of those placements that could show on these days, and their orders, as they are now. */
 	flights: FlightThen[];
 	orders: OrderThen[];
@@ -164,6 +164,11 @@ const FLIGHT_WORDS: Partial<Record<keyof FlightThen, string>> = {
 	countries: "countries",
 	weekdays: "weekdays",
 	hours: "hours",
+};
+const PLACEMENT_WORDS: Partial<Record<keyof Fills, string>> = {
+	fill_1: "what fills it first",
+	fill_2: "what fills it second",
+	fill_3: "what fills it third",
 };
 const ORDER_WORDS: Partial<Record<keyof OrderThen, string>> = { kind: "kind", status: "status", starts: "first day", ends: "last day" };
 
@@ -207,6 +212,9 @@ function remembered<T extends object>(now: T, changes: Logged[], zone: string, w
 
 const isAimed = (one: FlightThen): boolean => [one.pages, one.except_pages, one.devices, one.countries].some((each) => each !== "");
 
+/** A placement's steps when nothing is sold: house ads, where nobody says. */
+const filled = <T extends Partial<Fills>>(one: T): T & Fills => ({ ...one, fill_1: one.fill_1 ?? "house", fill_2: one.fill_2 ?? "", fill_3: one.fill_3 ?? "" });
+
 /** What each of some flights got on each day, against what it was sold. One that was never due on these days isn't in it. */
 export function audited(facts: Facts): Audited[] {
 	const { site, from, to } = facts;
@@ -226,7 +234,7 @@ export function audited(facts: Facts): Audited[] {
 	});
 	type Known = (typeof flights)[number];
 	const open = remembered(site, logOf("site", site.id), zone, {});
-	const placements = new Map(facts.placements.map((one) => [one.id, remembered(one, logOf("placement", one.id), zone, {})]));
+	const placements = new Map(facts.placements.map((one) => [one.id, remembered(filled(one), logOf("placement", one.id), zone, PLACEMENT_WORDS)]));
 
 	const totals = new Map(facts.totals.map((one) => [`${one.day} ${one.placement_id} ${one.flight_id}`, one.served]));
 	const byDay = new Map<string, Facts["totals"]>();
@@ -289,6 +297,8 @@ export function audited(facts: Facts): Audited[] {
 				there.map((each) => candidate(each, hour, day, each === one)),
 				day,
 				visit,
+				[],
+				stepsOf(placements.get(flight.placement_id)?.at(hour) ?? filled({})),
 			).chances;
 			asking.set(key, chances);
 		}
@@ -497,7 +507,7 @@ export async function audit(db: D1Database, about: About, now: number, sites?: n
 		.prepare(
 			`SELECT f.id, f.placement_id, MAX(f.starts, o.starts) AS starts, s.id AS site, s.enabled, s.time_zone
 			FROM flights f JOIN orders o ON o.id = f.order_id JOIN placements p ON p.id = f.placement_id JOIN sites s ON s.id = p.site_id
-			WHERE ${of} AND f.tier <> 'house' AND o.status <> 'draft' ${sites ? `AND s.id IN ${listOf(sites)}` : ""} ORDER BY f.id DESC LIMIT ${MOST_AUDITED + 1}`,
+			WHERE ${of} AND ${SOLD("f.tier")} AND o.status <> 'draft' ${sites ? `AND s.id IN ${listOf(sites)}` : ""} ORDER BY f.id DESC LIMIT ${MOST_AUDITED + 1}`,
 		)
 		.bind("flight" in about ? about.flight : "order" in about ? about.order : about.sponsor, ...(period ? [period.from, period.to] : []))
 		.all<{ id: number; placement_id: number; starts: string; site: number; enabled: number; time_zone: string }>();
@@ -527,7 +537,7 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 	const ids = JSON.stringify(about);
 	const PLACES = "(SELECT id FROM placements WHERE site_id = ?1)";
 	const [placements, requests, totals, categories, ceiling, hidden] = await db.batch([
-		db.prepare("SELECT id, enabled FROM placements WHERE site_id = ?1").bind(site.id),
+		db.prepare("SELECT id, enabled, fill_1, fill_2, fill_3 FROM placements WHERE site_id = ?1").bind(site.id),
 		// Each day and placement is found by its key, so other sites' rows aren't read.
 		db
 			.prepare(

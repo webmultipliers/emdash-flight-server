@@ -21,7 +21,8 @@ import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { answerAmendment, readPrice, sayAmendment, sayPrice, waitingOn } from "./amend.ts";
 import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
 import { deals } from "./deals.ts";
-import { TIERS } from "./engine.ts";
+import { STEPS, TIERS } from "./engine.ts";
+import { MOST_WORDS, THANK_WORDS } from "./fills.ts";
 import { inspect } from "./inspect.ts";
 import { sendLetter, skipLetter } from "./letters.ts";
 import { earned, MONTHS } from "./earned.ts";
@@ -130,6 +131,10 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		formats: `a list of ${words(FORMATS)}; ${DEFAULT_FORMATS.join(" and ")} unless given`,
 		sizes: `a list of sizes for banners and HTML ads, such as ${Object.keys(SIZES)[0]}`,
 		height: "the room kept for the ad, in pixels; 0 is none",
+		fill_1: `what shows when nothing is sold: ${STEPS.join(", ")}, or empty for nothing. house and affiliate are flights of that tier; thanks names the sponsors listed for readers who have an ad there now`,
+		fill_2: "what shows when that has nothing, the same way",
+		fill_3: "and after that",
+		thanks: `the words before the names in a thank-you, ${MOST_WORDS} characters at most; empty is "${THANK_WORDS}"`,
 		enabled: "true or false",
 	},
 	packages: {
@@ -253,7 +258,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		turns: `1 to ${MOST_TURNS}: how often that creative shows against the ones in more`,
 		more: "other creatives of the same sponsor that take turns with it, each with its turns, such as 15:2,18:1; empty is none. Its share of the traffic stays the same",
 		placement_id: "",
-		tier: `${TIERS.join(", ")}. Paid is the usual one. House fills what sponsors leave. Exclusive is paid with a voice of 100`,
+		tier: `${TIERS.join(", ")}. Paid is the usual one. House and affiliate go under a house order and fill what sponsors leave, in the order their placement says. Exclusive is paid with a voice of 100`,
 		voice: "the part of the available traffic it was sold, in percent, such as 25; 0 splits what is left",
 		share: "1 to 100, its weight against the others that split what is left",
 		goal: "times served; 0 is none",
@@ -634,8 +639,9 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				reasons:
-					"in: it can show, by its chance. page, except, device, country, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. hidden: the reader asked their browser not to show this sponsor. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so house ads wait. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+					"in: it can show, by its chance. page, except, device, country, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. hidden: the reader asked their browser not to show this sponsor. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so what fills the rest waits. step: a step before it in the placement's order has it. unused: the placement doesn't show this when nothing is sold. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
 				sent: tested?.sent,
+				when_nothing_is_sold: tested && { steps: tested.steps, thank_you: tested.steps.includes("thanks") ? tested.thanks : undefined },
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
 			};
 		},
@@ -710,7 +716,11 @@ export const TOOLS: Record<string, Tool> = {
 				total,
 				rows: rows.slice(0, 500),
 				more: more || rows.length > 500,
-				...(asked.sponsor === 0 && { placements: path }),
+				...(asked.sponsor === 0 && {
+					placements: path,
+					placements_note:
+						"requests is how often each was asked for an ad, filled how often one was chosen, and thanks how often a thank-you to sponsors was the answer. The rest showed nothing. did has the counts by what ran: cash, trade and free were sold to sponsors, house and affiliate are the site's own.",
+				}),
 				newsletters_posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
 				not_counted: leftOut(refused),
 				sold_and_served: {

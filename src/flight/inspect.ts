@@ -7,7 +7,8 @@
 import { split } from "./ads.ts";
 import { countryOf } from "./countries.ts";
 import { booked } from "./decide.ts";
-import { explain, inTurn, type Reason } from "./engine.ts";
+import { explain, inTurn, type Reason, stepsOf, THANKS, THANKS_ID, thanks } from "./engine.ts";
+import { thanked } from "./named.ts";
 import { DEVICES, keysAt, parts, readKeys } from "./pages.ts";
 import { type Records, standing } from "./store.ts";
 import { dayIn, weekHourIn } from "./time.ts";
@@ -24,6 +25,9 @@ export interface Tested {
 	beside: number;
 	/** What the script would send. */
 	sent: { keys: string[]; sizes: string[] };
+	/** What the placement shows when nothing is sold, in order, and the thank-you in it: its chance, and whom it names. */
+	steps: string[];
+	thanks: { chance: number; names: string[] };
 	flights: {
 		id: number;
 		/** The chance it shows, from 0 to 1. */
@@ -56,7 +60,11 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const beside = other ? [{ sponsor: other.id, categories: parts(other.categories), whole }] : [];
 	const visit = { keys, device, country, sizes, hour: weekHourIn(now, site.time_zone), beside };
 	const candidates = await booked(db, site, placement.key, today);
-	const { reasons, chances } = explain(candidates, today, visit);
+	const steps = stepsOf(placement);
+	// Only sponsors with a category in common are kept apart, so whom it thanks is asked with those of the one beside it.
+	const sells = new Map(all.sponsors.map((one) => [one.id, parts(one.categories)]));
+	const names = steps.includes(THANKS) ? await thanked(db, site.id, today, placement.thanks, { beside, sells, hidden: [] }, () => 0) : null;
+	const { reasons, chances } = explain(names ? [...candidates, thanks()] : candidates, today, visit, [], steps);
 	return {
 		placement: placement.id,
 		page,
@@ -66,6 +74,8 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 		width,
 		beside: other?.id ?? 0,
 		sent: { keys, sizes },
+		steps,
+		thanks: { chance: chances.get(THANKS_ID) ?? 0, names: names?.sponsors.map((one) => one.name) ?? [] },
 		flights: all.flights
 			.filter((one) => one.placement_id === placement.id)
 			.map((one) => {

@@ -7,8 +7,25 @@
 
 import { adsOf, EACH_AD } from "./ads.ts";
 import { type Ad, creativeProblems, type Fields, isSized, served, slotSize } from "./creative.ts";
-import { adOf, type Candidate, type Delivery, draw, explain, inOrder, outBy, pick, spentBy, withAd } from "./engine.ts";
+import {
+	adOf,
+	type Candidate,
+	type Delivery,
+	draw,
+	explain,
+	type Fills,
+	inOrder,
+	outBy,
+	pick,
+	spentBy,
+	stepsOf,
+	THANKS,
+	THANKS_ID,
+	thanks,
+	withAd,
+} from "./engine.ts";
 import { codeOf, isCode, keyOf, prove } from "./key.ts";
+import { type Thanked, thanked } from "./named.ts";
 import { kindFits } from "./orders.ts";
 import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
 import { ready } from "./schema.ts";
@@ -36,8 +53,10 @@ interface Question {
 	hidden: string[];
 }
 
+/** What the script draws as a thank-you. It names no ad of anyone's, so nothing about it is counted. */
+type Thanks = { keep: false; token: string; format: typeof THANKS; fields: Thanked };
 /** `sponsor` is the winner's name for the reader's browser, where the site lets readers hide a sponsor. */
-type Answer = { keep: boolean } | { keep: false; token: string; format: string; fields: Fields; sponsor?: string };
+type Answer = { keep: boolean } | { keep: false; token: string; format: string; fields: Fields; sponsor?: string } | Thanks;
 
 export interface Decision {
 	ok: true;
@@ -223,7 +242,7 @@ export async function decide(
 		db.prepare(FLIGHTS(names.length)).bind(dayIn(now - 86400, "UTC"), asked.site, ...names),
 		db
 			.prepare(
-				`SELECT id, key FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) AND key IN (${names.map(() => "?").join(", ")})`,
+				`SELECT id, key, fill_1, fill_2, fill_3, thanks FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) AND key IN (${names.map(() => "?").join(", ")})`,
 			)
 			.bind(asked.site, ...names),
 		// Only a page with more than one ad can show competitors.
@@ -247,6 +266,11 @@ export async function decide(
 	const sells = sellsOf(sponsors?.results ?? []);
 	const rows = candidates(flights.results as FlightRow[], today, sells, site);
 	const beside = ((owners?.results ?? []) as { id: number; whole: number }[]).map((one) => neighbor(one.id, one.whole, sells));
+	const spots = new Map((placements.results as ({ id: number; key: string; thanks: string } & Fills)[]).map((one) => [one.key, one]));
+	const stepsIn = (key: string) => {
+		const spot = spots.get(key);
+		return spot ? stepsOf(spot) : [];
+	};
 	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
 	// Only a site that lets readers ask about an ad gives sponsors a name for their browsers, and hears which ones a reader hid.
 	const codes = new Map<number, string | null>();
@@ -266,6 +290,14 @@ export async function decide(
 	// What stays comes first, so the rest is chosen around it.
 	for (const [index, one] of asked.placements.entries()) {
 		const showing = one.token === "" ? null : await prove(db, one.token);
+		const spot = spots.get(one.id);
+		// A thank-you stays while nothing that was sold, and no step before it, has the placement.
+		if (showing?.flight === THANKS_ID) {
+			const fits = showing.placement === spot?.id && now - showing.issued <= LIFE;
+			const all = [...inPlacement(one.id), thanks()];
+			if (fits && explain(all, today, visit(one), shown, stepsIn(one.id)).chances.has(THANKS_ID)) answers[index] = { keep: true };
+			continue;
+		}
 		const flight = showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.placement === showing.placement);
 		const ad = flight?.ads.find((each) => each.creative === showing?.creative);
 		const out = flight && ad && outBy(withAd(flight, ad), today, visit(one));
@@ -293,7 +325,20 @@ export async function decide(
 		if (hidden.length > 0)
 			for (const flight of here)
 				if (flight.ads.some((ad) => outBy(withAd(flight, ad), today, visit(one)) === "hidden")) unseen.set(flight.id, (unseen.get(flight.id) ?? 0) + 1);
-		const drawn = pick(explain(here, today, visit(one), shown).chances, random);
+		const steps = stepsIn(one.id);
+		const chances = (all: Candidate[]) => explain(all, today, visit(one), shown, steps).chances;
+		let drawn = pick(chances(steps.includes(THANKS) ? [...here, thanks()] : here), random);
+		if (drawn === THANKS_ID) {
+			const spot = spots.get(one.id);
+			const fields = spot && (await thanked(db, site.id, today, spot.thanks, { beside, sells, hidden: asked.hidden }, random));
+			if (fields) {
+				const token = await issue({ site: site.id, placement: spot.id, flight: THANKS_ID, creative: 0, issued: now }, await keyOf(db));
+				answers[index] = { keep: false, token, format: THANKS, fields };
+				continue;
+			}
+			// Nobody to thank today, so the next step has it.
+			drawn = pick(chances(here), random);
+		}
 		const winner = here.find((flight) => flight.id === drawn);
 		if (!winner) {
 			answers[index] = { keep: false };
@@ -321,16 +366,26 @@ export async function decide(
 	}
 
 	// What stays wasn't a new request.
-	const requests = (placements.results as { id: number; key: string }[]).flatMap(({ id, key }) => {
+	const requests = [...spots.values()].flatMap(({ id, key }) => {
 		const fresh = answers.filter((one, index) => asked.placements[index].id === key && !one.keep);
-		return fresh.length > 0 ? [[today, id, fresh.length, fresh.filter((one) => "token" in one).length]] : [];
+		return fresh.length > 0
+			? [
+					[
+						today,
+						id,
+						fresh.length,
+						fresh.filter((one) => "token" in one && one.format !== THANKS).length,
+						fresh.filter((one) => "token" in one && one.format === THANKS).length,
+					],
+				]
+			: [];
 	});
 	if (requests.length > 0 && !bot) {
 		later(
 			db
 				.prepare(
-					`INSERT INTO requests (day, placement_id, requests, filled) VALUES ${requests.map(() => "(?, ?, ?, ?)").join(", ")}
-					ON CONFLICT DO UPDATE SET requests = requests + excluded.requests, filled = filled + excluded.filled`,
+					`INSERT INTO requests (day, placement_id, requests, filled, thanks) VALUES ${requests.map(() => "(?, ?, ?, ?, ?)").join(", ")}
+					ON CONFLICT DO UPDATE SET requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks`,
 				)
 				.bind(...requests.flat())
 				.run(),

@@ -6,6 +6,7 @@
  */
 
 import { alerting } from "./alerts.ts";
+import { THANKS_ID } from "./engine.ts";
 import { prove } from "./key.ts";
 import { ready } from "./schema.ts";
 import { allows, type SiteRow, toSite } from "./sites.ts";
@@ -42,7 +43,7 @@ export async function report(db: D1Database, body: unknown, origin: string | nul
 	await ready(db);
 	const sent = readReport(body);
 	const showing = sent && (await prove(db, sent.token));
-	if (!sent || !showing || bot || now - showing.issued > LIFE) return false;
+	if (!sent || !showing || showing.flight === THANKS_ID || bot || now - showing.issued > LIFE) return false;
 	const row = await db.prepare("SELECT * FROM sites WHERE id = ?").bind(showing.site).first<SiteRow>();
 	const site = row && toSite(row);
 	if (!site?.enabled || !site.why || !allows(site, origin)) return false;

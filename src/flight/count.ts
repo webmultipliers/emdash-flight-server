@@ -10,6 +10,7 @@
  * all count on the day the showing was decided.
  */
 
+import { THANKS_ID } from "./engine.ts";
 import { dropOldKeys, prove } from "./key.ts";
 import { forgetProposals } from "./proposals.ts";
 import { forgetProspects } from "./prospects.ts";
@@ -66,6 +67,9 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 		await refuse(db, now, null, null, message ? "bad-token" : "unreadable");
 		return;
 	}
+
+	// A thank-you names no flight, and nothing about it is counted.
+	if (showing.flight === THANKS_ID) return;
 
 	const site = await siteOf(db, showing.site, now);
 	const age = now - showing.issued;

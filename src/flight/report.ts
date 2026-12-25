@@ -68,6 +68,22 @@ export interface Path {
 	served: number;
 	seen: number;
 	clicks: number;
+	/** How often a thank-you to sponsors was the answer. It isn't in what was filled, and nothing else about it is counted. */
+	thanks: number;
+	/** The same counts by what ran: sold for money, traded, given free, and the site's own. */
+	did: Partial<Record<keyof typeof RAN, Pick<Row, "served" | "seen" | "clicks">>>;
+}
+
+/** What can run in a placement. The first three are sold space, and never one sum with the rest. */
+export const RAN = { cash: "Paid", trade: "Traded", free: "Given free", house: "House ads", affiliate: "Affiliate’s ads" };
+const OURS = ["house", "affiliate"];
+
+/** What became of every time a placement was asked for an ad: sold, the site's own, a thank-you or nothing, and what was chosen and never counted. */
+export function splitOf(one: Path): { sold: number; house: number; affiliate: number; thanks: number; nothing: number; lost: number } {
+	const sold = Object.entries(one.did).reduce((sum, [kind, did]) => sum + (OURS.includes(kind) ? 0 : did.served), 0);
+	const [house, affiliate] = [one.did.house?.served ?? 0, one.did.affiliate?.served ?? 0];
+	const nothing = Math.max(0, one.requests - one.filled - one.thanks);
+	return { sold, house, affiliate, thanks: one.thanks, nothing, lost: Math.max(0, one.requests - sold - house - affiliate - one.thanks - nothing) };
 }
 
 export const MOST_ROWS = 5000;
@@ -136,7 +152,7 @@ export const adsDid = (db: D1Database, of: "flight" | "order", id: number): D1Pr
 export async function report(db: D1Database, { sponsor, from, to }: Asked, sites?: number[]): Promise<Report> {
 	await ready(db);
 	const of = (column: string) => (sites ? `${column} IN ${listOf(sites)}` : "1 = 1");
-	const [rows, refused, path, earlier] = await db.batch([
+	const [rows, refused, path, earlier, ran] = await db.batch([
 		db
 			.prepare(
 				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc,
@@ -158,9 +174,9 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 			.bind(from, to, sponsor),
 		db
 			.prepare(
-				`SELECT s.name AS site, p.name AS placement, COALESCE(r.requests, 0) AS requests, COALESCE(r.filled, 0) AS filled, COALESCE(t.served, 0) AS served, COALESCE(t.seen, 0) AS seen, COALESCE(t.clicks, 0) AS clicks
+				`SELECT p.id, s.name AS site, p.name AS placement, COALESCE(r.thanks, 0) AS thanks, COALESCE(r.requests, 0) AS requests, COALESCE(r.filled, 0) AS filled, COALESCE(t.served, 0) AS served, COALESCE(t.seen, 0) AS seen, COALESCE(t.clicks, 0) AS clicks
 				FROM placements p JOIN sites s ON s.id = p.site_id
-				LEFT JOIN (SELECT placement_id, SUM(requests) AS requests, SUM(filled) AS filled FROM requests WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) r ON r.placement_id = p.id
+				LEFT JOIN (SELECT placement_id, SUM(requests) AS requests, SUM(filled) AS filled, SUM(thanks) AS thanks FROM requests WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) r ON r.placement_id = p.id
 				LEFT JOIN (SELECT placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) t ON t.placement_id = p.id
 				WHERE (r.requests > 0 OR t.served > 0) AND ${of("p.site_id")} ORDER BY s.name, p.name`,
 			)
@@ -171,7 +187,16 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 				"SELECT creative_id, ended, ad FROM creative_words WHERE ended >= ?1 AND (?2 = 0 OR creative_id IN (SELECT id FROM creatives WHERE sponsor_id = ?2)) ORDER BY creative_id, ended",
 			)
 			.bind(Date.parse(`${from}T00:00:00Z`) / 1000 - 14 * 3600, sponsor),
+		db
+			.prepare(
+				`SELECT t.placement_id, CASE WHEN f.tier = 'affiliate' THEN f.tier WHEN o.kind = 'house' THEN o.kind WHEN o.kind = 'paid' THEN 'cash' WHEN o.trade <> '' OR o.trade_value IS NOT NULL THEN 'trade' ELSE 'free' END AS ran,
+					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks
+				FROM totals t JOIN flights f ON f.id = t.flight_id JOIN orders o ON o.id = f.order_id
+				WHERE t.day BETWEEN ?1 AND ?2 AND ${of("t.site_id")} GROUP BY 1, 2`,
+			)
+			.bind(from, to),
 	]);
+	const did = ran.results as (Pick<Row, "served" | "seen" | "clicks"> & { placement_id: number; ran: string })[];
 	const said = wording(earlier.results as Earlier[]);
 	const all = (rows.results as Counted[]).map(({ day, site, placement, sponsor: name, served, seen, clicks, seconds, timed, ...ad }) => ({
 		day,
@@ -197,7 +222,10 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 		rows: all.slice(0, MOST_ROWS),
 		more: all.length > MOST_ROWS,
 		refused: refused.results as Report["refused"],
-		path: path.results as Path[],
+		path: (path.results as (Omit<Path, "did"> & { id: number })[]).map(({ id, ...one }) => ({
+			...one,
+			did: Object.fromEntries(did.filter((each) => each.placement_id === id).map(({ ran: kind, served, seen, clicks }) => [kind, { served, seen, clicks }])),
+		})),
 		links: await tracked(db, { sponsor, sites }, from, to),
 	};
 }

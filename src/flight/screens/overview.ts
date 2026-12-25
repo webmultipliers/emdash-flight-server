@@ -342,7 +342,8 @@ export function overview(
 		...chart([...daily.values()]),
 		booking(all, today),
 		...lists,
-		...(used ? limits(used) : []),
+		// Before the first ad there is nothing to say of it, and a first step to take.
+		...(used && all.has.served ? limits(used) : []),
 		{ type: "actions", elements: [link("How this server works", `${server}/`)] },
 		...again,
 		...(all.refused.length > 0 ? [{ type: "context", text: `Last ${LATELY} days. ${leftOut(all.refused)}` } as Block] : []),

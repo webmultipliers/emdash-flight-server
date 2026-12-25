@@ -355,15 +355,6 @@ async function report(
 	};
 }
 
-/** Where this server is, as the admin was last opened. The trigger has no address of its own. */
-export async function rememberServer(db: D1Database, server: string): Promise<void> {
-	await ready(db);
-	await db
-		.prepare("INSERT INTO meta (key, value) VALUES ('server', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value")
-		.bind(server)
-		.run();
-}
-
 /**
  * Write what should be written, and drop what no longer should be.
  *

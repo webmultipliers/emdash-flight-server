@@ -5,6 +5,7 @@
  * wait: who has the views they would like is nobody's business but the operator's.
  */
 
+import { mainOf } from "./address.ts";
 import {
 	type Amendment,
 	amend,
@@ -231,7 +232,7 @@ export async function changeSent(
 		const sizes = ad.format === "banner" ? sizesOf(booked).filter((size) => pictureFits(ad, size)) : [];
 		const wrong = pictureProblem(ad.format, picture, ad.format === "banner" && sizes.length === 0 ? [its] : sizes);
 		if (wrong) return again(wrong);
-		came = await sendPicture(db, bucket, order, ad.id, picture as Picture, url.origin, now);
+		came = await sendPicture(db, bucket, order, ad.id, picture as Picture, await mainOf(db, url.origin), now);
 	} else {
 		const wish = wishOf(sent);
 		if (!wish) return nothing();

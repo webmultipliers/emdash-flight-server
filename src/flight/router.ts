@@ -38,6 +38,7 @@
  * - /account                every booking of the sponsors their account is for
  */
 
+import { mainOf } from "./address.ts";
 import { FILM_TYPES, isFilm, SOUND_TYPES } from "./limits.ts";
 import { waitUntil } from "cloudflare:workers";
 
@@ -244,7 +245,7 @@ async function onAnswer(request: Request, env: FlightEnv, body: unknown): Promis
 async function onReport(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	await finish(async () => {
 		if (!(await tooMany(request, env, "report")))
-			await report(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), new URL(request.url).origin, bot(request));
+			await report(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), await mainOf(env.FLIGHT_DB, new URL(request.url).origin), bot(request));
 	}, "A report wasn't kept");
 	return Response.json({ ok: true });
 }

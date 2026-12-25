@@ -18,7 +18,7 @@ A site's page in the admin has both, ready to copy. The script goes on every pag
 <script async src="https://sponsors.example.com/example-magazine/flight.js"></script>
 ```
 
-Give the server an address that ad blockers don't stop by accident. Common lists stop every address that starts with `ads.`, `adserver.`, `adv.`, `banner.` or `promo.`. Some also stop a site whose key is `ads` or `ad`. `sponsors.` and `flight.` weren't on them when this was checked, on December 23, 2026. Flight doesn't work around ad blockers: a reader who blocks it sees no ads.
+Give the server an address that ad blockers don't stop by accident. Common lists stop every address that starts with `ads.`, `adserver.`, `adsrv.`, `adv.`, `advert.`, `affiliate.`, `banner.` or `promo.`, and `adverts.`, `affiliates.` and `banners.` too. Some also stop a site whose key is `ads` or `ad`. `sponsors.` and `flight.` weren't on them when this was checked, on December 23, 2026. Flight doesn't work around ad blockers: a reader who blocks it sees no ads.
 
 A slot goes where its ad does. `data-flight` is the placement's key:
 
@@ -135,7 +135,7 @@ Someone who pays you may not want to see ads. Say on the page that it has none, 
 <meta name="flight-ads" content="off">
 ```
 
-Or in JavaScript, before the script loads. This goes before the line above, and `true` turns ads on again:
+Or in JavaScript, above the line that loads the script. It wins over the meta tag, and `true` turns ads on again:
 
 ```html
 <script>
@@ -277,13 +277,13 @@ A report reaches you by email, once a day for a flight, and is on the Overview a
 
 **Hide**, with the sponsor's name, hides that sponsor from this reader on your website. The ad goes when they close the box, and the place gets another sponsor's ad, or none. Their browser remembers it in its local storage, under `flight:hidden`, and the words they press say so. The server is told which sponsors to leave out, never who asked. **Undo** takes it back, and the box behind any other ad's label offers to show them again. So that a reader who hid every sponsor can still undo it, link to something that calls `flight.unhide()` from your privacy page, and use `flight.hidden()` to say which names are hidden. An ad made without `flight.js` can't be hidden this way unless your own code does what the reference below says.
 
-Nothing more is loaded until a label is pressed. Then the script loads `/v1/why.js` from the server, about 5 KB, and a report is one request to `/v1/report`. A preview's label stays as it was.
+Nothing more is loaded until a label is pressed. Then the script loads `/v1/why.js` from the server, about 3 KB, and a report is one request to `/v1/report`. A preview's label stays as it was.
 
 **If your page has a content security policy**, `why.js` has to be allowed as well, or pressing the label does nothing. A policy that has the server's address in `script-src` already does that, and so does one with `'strict-dynamic'`. One that allows scripts by a nonce alone doesn't: add the server's address. If the policy also has `require-trusted-types-for 'script'`, the page needs a default policy that lets the server's scripts through:
 
 ```js
 trustedTypes.createPolicy( 'default', {
-	createScriptURL: ( url ) => ( url.startsWith( 'https://ads.example.com/v1/' ) ? url : null ),
+	createScriptURL: ( url ) => ( url.startsWith( 'https://sponsors.example.com/v1/' ) ? url : null ),
 } );
 ```
 
@@ -320,7 +320,7 @@ An email runs no script. A placement that is [in an email](email-ads.md) has two
 
 ## Without the script
 
-The script uses these addresses, and another client can too. Send JSON as `text/plain`, in a `POST` of at most 20,000 characters, with an `Origin` header that names one of the site's domains. A client that asks for a reader passes on the reader's `User-Agent`: a program's own name can be a known bot's, and a bot's requests aren't counted.
+The script uses these addresses, and another client can too. Send JSON as `text/plain`, in a `POST` of at most 20,000 bytes, with an `Origin` header that names one of the site's domains. A client that asks for a reader passes on the reader's `User-Agent`: a program's own name can be a known bot's, and a bot's requests aren't counted.
 
 ### Ask for ads
 
@@ -386,7 +386,7 @@ What `fields` holds depends on `format`:
 
 `cards` has `sponsored`, and the first card's `title`, `url`, `img`, `alt` and maybe `dark`. The other cards are in `cards`, a list with the same five for each.
 
-A text ad or an image ad that counts down has `countdown`, with the `days` left and the `seconds` until midnight where the site is, and `after`. Its `title` or its `desc` has `{countdown}` where the days left go. Once no day is left, `after` takes that text's place.
+A text ad, an image ad, a native ad or a coupon that counts down has `countdown`, with the `days` left and the `seconds` until midnight where the site is, and `after`. Its `title` or its `desc` has `{countdown}` where the days left go. Once no day is left, `after` takes that text's place.
 
 `coupon` has `sponsored`, `title`, maybe `desc`, `ctatext` and `url`, with the code in `coupon` and maybe its last day in `coupon_ends`, such as `2027-03-01`.
 
@@ -395,6 +395,8 @@ A text ad or an image ad that counts down has `countdown`, with the `days` left 
 `video` has `sponsored`, `title`, maybe `desc`, `ctatext` and `url`, its first picture in `img` and `alt`, and the film in `film`, at `GET /v1/film/<film>`, which also answers for a part of it (`Range`). `captions` is a list of `[from, to, words]`, in seconds, and `silent` is `yes` when nothing is said in it. Play it by itself only without sound, and not for a reader who asked for less motion.
 
 `audio` has the same without a picture, with `seconds` for its length and the words that are said in `spoken`.
+
+**A political ad**, of any kind, has two more fields. `words` is what to show in place of the label, such as “Political advertisement”. `notice` has `by`, a line that says who is behind the ad, and `link`, the words of a link to `/notice/<key>` on this server, with the `key` beside it. Show both with the ad, as the law asks for: see [Sell a political ad](selling.md#sell-a-political-ad).
 
 One more `format`, `thanks`, comes only where a placement [thanks its sponsors](selling.md#when-nobody-bought-a-place). It is no ad: `fields` has `words`, to show in place of the label, and `sponsors`, each with a `name` and a `url` that can be empty. Its `token` keeps it in place when you ask again. Send no counts for it.
 

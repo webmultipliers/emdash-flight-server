@@ -29,7 +29,7 @@ const COLORS: Record<string, [string, string, string]> = {
 /** A loaf and a knife, in the shape the ad shows it in. */
 export function drawing(key: string): string {
 	const [ground, loaf, knife] = COLORS[key[0]] ?? COLORS.A;
-	const [width, height] = key.startsWith("D") || key.startsWith("E") ? [300, 250] : key.startsWith("B") ? [100, 100] : [382, 200];
+	const [width, height] = "DEF".includes(key[0]) ? [300, 250] : key.startsWith("B") ? [100, 100] : [382, 200];
 	const across = width / 382;
 	const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><rect width="100%" height="100%" fill="${ground}"/><g transform="translate(0 ${height / 2 - 100 * across}) scale(${across})"><path d="M60 140q-20-80 60-80h120q80 0 60 80z" fill="${loaf}"/><path d="M130 62l-14 36M180 60l-14 38M230 62l-14 36" stroke="${ground}" stroke-width="6" stroke-linecap="round"/><path d="M70 164h190v10q-120 14-190-10zM266 162h70v14h-70z" fill="${knife}"/></g></svg>`;
 	return `data:image/svg+xml,${encodeURIComponent(svg)}`;

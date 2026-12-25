@@ -6,6 +6,9 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { auditOf, countDay, decided, FIRST, PACKAGES, PAGES, priceOf, type Reader, readersOf, STARTS, storyOf, YOU } from "../playground/story.ts";
+import { kindsOn, PLACES } from "../playground/kinds.ts";
+import { KINDS_OF_AD } from "../src/flight/formats.ts";
+import { isAlone, isBeside, places } from "../src/flight/positions.ts";
 import { creativeProblems } from "../src/flight/creative.ts";
 import { inspect } from "../src/flight/inspect.ts";
 import { ready } from "../src/flight/schema.ts";
@@ -84,11 +87,34 @@ test("no ad on it has a problem or a weak spot", () => {
 		}
 });
 
-test("the page may load only its own files, and says that it is made up", () => {
-	const page = readFileSync(new URL("../playground/index.html", import.meta.url), "utf8");
-	const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(page)?.[1] ?? "";
-	for (const rule of ["default-src 'none'", "connect-src 'none'", "form-action 'none'", "img-src data:"]) assert.ok(policy.includes(rule), rule);
-	assert.doesNotMatch(policy, /https?:|\*/);
-	for (const [, address] of page.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g)) assert.match(address, /^(?:\.\/|data:)/);
-	assert.match(page, /Everything here is made up/);
+test("every kind of ad and every place without a slot can be seen, each with an ad that would run", () => {
+	const kinds = kindsOn("2027-03-01");
+	for (const key of Object.keys(KINDS_OF_AD))
+		assert.ok(
+			kinds.some((one) => one.key === key && one.good !== ""),
+			key,
+		);
+	for (const { name, ad } of kinds) assert.deepEqual(creativeProblems(ad), [], name);
+	for (const position of Object.keys(places("")).filter(isAlone))
+		assert.ok(
+			PLACES.some((one) => one.position === position),
+			position,
+		);
+	for (const { position, kind } of PLACES) {
+		assert.ok(isAlone(position) || isBeside(position), position);
+		assert.ok(
+			kinds.some(({ key }) => key === kind),
+			kind,
+		);
+	}
 });
+
+for (const name of ["index", "gallery"])
+	test(`the page ${name} may load only its own files, and says that it is made up`, () => {
+		const page = readFileSync(new URL(`../playground/${name}.html`, import.meta.url), "utf8");
+		const policy = /http-equiv="Content-Security-Policy"\s+content="([^"]+)"/.exec(page)?.[1] ?? "";
+		for (const rule of ["default-src 'none'", "connect-src 'none'", "form-action 'none'", "img-src data:"]) assert.ok(policy.includes(rule), rule);
+		assert.doesNotMatch(policy, /https?:|\*/);
+		for (const [, address] of page.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g)) assert.match(address, /^(?:\.\/|data:)/);
+		assert.match(page, /Everything here is made up/);
+	});

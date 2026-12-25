@@ -8,6 +8,6 @@ export const GET = () => {
 		([name, { title }]) => `- [${title}](https://raw.githubusercontent.com/${UPSTREAM}/main/${fileOf(name)}): ${about(name)}`,
 	);
 	return new Response(
-		`# ${NAME}\n\n> ${opening().claim} A self-hosted ad server, on Cloudflare, for websites that sell their own sponsorships. Open source, MIT.\n\n## Guides\n\n${guides.join("\n")}\n\n## Try it\n\n- [Playground](${whole("playground/")}): Buy a made-up ad and watch a day of readers decide who sees it. It needs JavaScript.\n`,
+		`# ${NAME}\n\n> ${opening().claim} A self-hosted ad server, on Cloudflare, for websites that sell their own sponsorships. Open source, MIT.\n\n## Guides\n\n${guides.join("\n")}\n\n## Try it\n\n- [Playground](${whole("playground/")}): Buy a made-up ad and watch a day of readers decide who sees it. It needs JavaScript.\n- [Every kind of ad](${whole("playground/gallery")}): Each one live, on a website and in a newsletter, with what it costs and the places it can go. It needs JavaScript.\n`,
 	);
 };

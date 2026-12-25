@@ -2,7 +2,7 @@
 
 What each kind of ad is good for, what it needs, and what you see of it afterwards. You choose the kind when you add a creative. A placement shows only the kinds that are ticked under **Kinds of ad** in its settings, and a new one starts with text ads and image ads, so tick a new kind there first.
 
-The [playground](https://webmultipliers.github.io/emdash-flight-server/playground/#ads) shows every kind, on a light page and on a dark one.
+**[See all of them live, side by side](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, on a light website and on a dark one, with what a newsletter gets of each and the places they can go.
 
 | Kind | What a reader sees | In a newsletter |
 | --- | --- | --- |

@@ -1,4 +1,4 @@
-/** Builds the playground into dist-playground: a page, its script and its styles, for any place that serves files. */
+/** Builds the playground into dist-playground: two pages, their scripts and their styles, for any place that serves files. */
 
 import { fileURLToPath } from "node:url";
 
@@ -11,5 +11,11 @@ export default defineConfig({
 	// It works under any address, such as example.github.io/emdash-flight-server/.
 	base: "./",
 	plugins: [smallerScripts],
-	build: { outDir: "../dist-playground", emptyOutDir: true, assetsInlineLimit: 100_000, modulePreload: { polyfill: false } },
+	build: {
+		outDir: "../dist-playground",
+		emptyOutDir: true,
+		rollupOptions: { input: ["index", "gallery"].map((name) => fileURLToPath(new URL(`${name}.html`, import.meta.url))) },
+		assetsInlineLimit: 100_000,
+		modulePreload: { polyfill: false },
+	},
 });

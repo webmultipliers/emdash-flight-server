@@ -2,14 +2,14 @@
 
 import { sayGot, saySold, tellReasons, VERDICTS } from "../src/flight/audit.ts";
 import { creativeProblems, LIMITS } from "../src/flight/creative.ts";
-import { exampleOf, type Format, KINDS_OF_AD } from "../src/flight/formats.ts";
 import type { Reason } from "../src/flight/engine.ts";
 import { priceIn } from "../src/flight/orders.ts";
 import { sayQuote } from "../src/flight/pricing.ts";
 import { percent } from "../src/flight/report.ts";
 import { WHY } from "../src/flight/screens/test.ts";
 import { weakSpots } from "../src/flight/spots.ts";
-import { addDays, written } from "../src/flight/time.ts";
+import { written } from "../src/flight/time.ts";
+import { kindsOn } from "./kinds.ts";
 import {
 	auditOf,
 	type Booking,
@@ -312,16 +312,13 @@ function playWeek(): void {
 
 // 4. The kinds of ad.
 
-const COUNTING = {
-	...exampleOf("text"),
-	...{ desc: "20% off every bread knife. It ends {countdown}.", counts_to: addDays(new Date().toISOString().slice(0, 10), 12), after: "The sale is over." },
-};
 const shop = website(at<HTMLIFrameElement>("shop"));
-/** Each kind, and an ad that counts down, which any ad with words can. */
-const kinds = [
-	...Object.entries(KINDS_OF_AD as Record<string, Format>).map(([name, format]) => ({ ...format, ad: exampleOf(name) })),
-	{ ...KINDS_OF_AD.text, name: "Countdown", what: "a text ad that says how many days are left, and changes at midnight", ad: COUNTING },
-];
+const kinds = kindsOn(new Date().toISOString().slice(0, 10));
+/** The page with all of them links to one: /?kind=cards#ads. */
+const wanted = Math.max(
+	0,
+	kinds.findIndex(({ key }) => key === new URLSearchParams(location.search).get("kind")),
+);
 
 function showKind(): void {
 	const values = new FormData(at<HTMLFormElement>("kinds"));
@@ -387,7 +384,7 @@ choices(
 	"kind",
 	"kind",
 	kinds.map(({ name, what }) => ({ label: name, note: `${what[0].toUpperCase()}${what.slice(1)}` })),
-	0,
+	wanted,
 );
 at("kinds").addEventListener("input", showKind);
 showBooking();

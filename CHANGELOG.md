@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.84.0
+
+- **Newsletters are gone from this server.** What it had for them was an ad to paste into an issue: the same for every reader, and fixed once the issue was sent. That is no ad serving, so it is removed whole, until the server can answer an email with an ad when it is opened. Nothing replaces it yet.
+- Gone with it: the **Newsletters** page, issues and their spots, the block to paste, newsletter spots in packages, requests and orders, their rows on the calendar, and what each kind of ad would be in an email.
+- Newsletters, issues and spots you entered are no longer shown or in a backup. Nothing is kept for them.
+- **Sponsored posts and podcast episodes stay**, with their tracked links, prices and clicks.
+- The `links` file for other tools has `reached` where it had `sent` and `opened`.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating.
+
 ## 0.82.0
 
 - **You hear about it before a Cloudflare limit stops your ads.** The Overview shows how much of your plan this server used, for today or this month, and what used the most. At 80% of a limit every administrator gets an email, and one more at the limit. It is an estimate, and other Workers in your account aren't in it. Say on the Overview which plan you have: until then the free one is meant. [What is in it](docs/costs.md#hear-about-it-before-a-limit). An ad costs what it did.

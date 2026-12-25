@@ -31,8 +31,11 @@ async function admin() {
 	return { ...records, visit, press, submit };
 }
 const heading = ({ blocks }: Answer) => blocks[0].text;
+/** What is on a screen, behind each of its tabs too. */
+const flat = ({ blocks }: Answer): Answer["blocks"] =>
+	blocks.flatMap((one) => (one as { panels?: Answer[] }).panels?.flatMap((panel) => panel.blocks) ?? [one]);
 /** A record's own form on its screen. */
-const form = ({ blocks }: Answer, view: string) => blocks.find((one) => one.type === "form" && one.block_id?.startsWith(`${view}-`));
+const form = (answer: Answer, view: string) => flat(answer).find((one) => one.type === "form" && one.block_id?.startsWith(`${view}-`));
 
 test("every page of the menu opens, and an unknown one is the Overview", async () => {
 	const { visit, press } = await admin();
@@ -100,7 +103,7 @@ test("a payment, a renewal or an answer that can't be kept stays on its record, 
 			submit?: { action_id: string };
 			fields?: { action_id: string; initial_value?: unknown }[];
 		};
-		for (const box of answer.blocks as Any[]) {
+		for (const box of flat(answer) as Any[]) {
 			const found = box.blocks?.find((one) => one.submit?.action_id === action);
 			if (found) return { open: box.default_open, ...Object.fromEntries((found.fields ?? []).map((one) => [one.action_id, one.initial_value])) };
 		}
@@ -255,4 +258,38 @@ test("a change a sponsor asks for is on the overview, the deals and its order, a
 	const all = await everything(db);
 	assert.deepEqual([all.flights[0].voice, all.orders[0].amount, all.orders[0].credited], [60, 125050, 8000]);
 	assert.ok(!JSON.stringify(done).includes("asks for a change"));
+});
+
+test("a record with a lot to it is in tabs, its form under Settings, and a button can open one", async () => {
+	const { press, ids } = await admin();
+	type Tabs = { type: string; default_tab?: number; panels: { label: string; blocks: Answer["blocks"] }[] };
+	const tabs = async (view: string, id: number, tab?: string) =>
+		(await press(`go:${view}`, { view, id, tab })).blocks.find((one) => one.type === "tab") as unknown as Tabs;
+	for (const [view, id] of [
+		["orders", ids.order],
+		["sites", ids.site],
+		["placements", ids.placement],
+		["sponsors", ids.sponsor],
+		["flights", ids.flight],
+	] as [string, number][]) {
+		const { panels, default_tab } = await tabs(view, id);
+		const names = panels.map((one) => one.label);
+		assert.equal(new Set(names).size, names.length, view);
+		assert.ok(!default_tab, `${view} opens on its first tab`);
+		const its = panels.filter((one) => JSON.stringify(one.blocks).includes(`"${view}-${id}-`));
+		assert.deepEqual(
+			its.map((one) => one.label),
+			["Settings"],
+			view,
+		);
+		assert.equal(names.at(-1), "Changes");
+		assert.match(JSON.stringify(panels.at(-1)), /"delete"/);
+		assert.ok(
+			panels.every((one) => one.blocks.length > 0),
+			"no tab is empty",
+		);
+	}
+	const { panels, default_tab } = await tabs("sites", ids.site, "Settings");
+	assert.equal(panels[default_tab ?? 0].label, "Settings");
+	assert.ok(!(await tabs("sites", ids.site, "Nowhere")).default_tab);
 });

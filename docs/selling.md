@@ -5,7 +5,7 @@ A website can have a page where sponsors pick a package, write their ad and send
 ## Open the page
 
 1. Under **Sales**, **Packages**, add what you offer: which placements or newsletter issues, for how many days, at what price.
-2. Under **Inventory**, **Sites**, open your website, turn on **Page for sponsors** and save.
+2. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page for sponsors** and save.
 3. Link to the page from your website. Its address is `/<site>/sponsor`, and it is on the same screen.
 
 There you can also choose a **Logo**, a **Color** for the buttons, and the terms a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
@@ -14,7 +14,7 @@ The steps on the Overview do the same until something is sold, with one button t
 
 ## Advertise here
 
-A place nobody bought is seen by the readers most likely to buy it. Once the page is open and has a package, each placement's screen, under **Inventory**, **Placements**, has a button: **Show “Advertise here”**. It puts an ad there with your website's name, a line of words and a link to the page.
+A place nobody bought is seen by the readers most likely to buy it. Once the page is open and has a package, each placement, under **Inventory**, **Placements**, has a button under **When nothing is sold**: **Show “Advertise here”**. It puts an ad there with your website's name, a line of words and a link to the page.
 
 - **It fills only what nobody bought.** It is a house ad, so every sponsor keeps the part they were sold. If you sold one sponsor 40% of the views and nobody has the rest, they had all of them until now. From then on they have their 40%, and this ad has the rest. **Test a request**, under **Delivery**, shows who gets what.
 - **The words are yours.** Press **Open it** and change them like any ad's. It promises no price, no number of readers and no free days, so nothing in it goes out of date.
@@ -26,7 +26,7 @@ A placement that takes only pictures needs a picture of your own that says so. I
 
 ## When nobody bought a place
 
-Each placement has an order of steps for the times nobody bought. Choose them on its screen, under **When nothing is sold**. The first step that has something to show is the one that shows, and every sponsor gets the part they bought before any of them.
+Each placement has an order of steps for the times nobody bought. Choose them on its screen, under **Settings**, **When nothing is sold**. The first step that has something to show is the one that shows, and every sponsor gets the part they bought before any of them.
 
 | Step | What shows | How it is counted |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ When ads are for some pages only, a placement's number is for the page where the
 
 A website can have a page that says who sponsors it, how a sponsor's message is labeled and what is counted. It is off until you turn it on.
 
-1. Under **Inventory**, **Sites**, open your website, turn on **Page that names its sponsors** and save. Its address is on the same screen, such as `https://ads.example.com/your-site/sponsors`. Link to it from your privacy policy or your footer.
+1. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page that names its sponsors** and save. Its address is then under **For sponsors**, such as `https://ads.example.com/your-site/sponsors`. Link to it from your privacy policy or your footer.
 2. For each sponsor who agrees to be named, open them under **Sales**, **Sponsors**, turn on **Name them to readers** and save.
 
 The page lists a sponsor under **Sponsors now** while an ad of theirs runs on the website, and for 30 days after a newsletter issue, post or episode of theirs. Afterwards they are under **Earlier sponsors**, if their ad was ever shown. It has their name and a link to their website, and nothing about what they bought. A sponsor you didn't choose isn't on it, and the page says that there can be others. House ads name nobody.
@@ -97,7 +97,7 @@ Open a package that has a share of voice. Under **A price from the last 30 days*
 4. How many of the ads served there were seen.
 5. What that is worth at your rate.
 
-The rate is yours to name: under **What 1,000 seen ads are worth to you**, type an amount and save. Two numbers help you find it. An ad network's own report says what it pays you for 1,000 views, which is the least a sponsor should bring. And each order you had with a price says on its screen what it came to **per 1,000 seen**.
+The rate is yours to name: under **Settings**, **Price rules**, **What 1,000 seen ads are worth to you**, type an amount and save. Two numbers help you find it. An ad network's own report says what it pays you for 1,000 views, which is the least a sponsor should bring. And each order you had with a price says on its screen what it came to **per 1,000 seen**.
 
 The suggestion changes nothing. Type the price you want, and the screen says what it comes to for 1,000 seen, so you can compare packages. It is what happened, not a promise of what will. There is no sum for a package without a share, for some pages only, for a newsletter, or until its placements were in use for 30 days. The screen says which.
 
@@ -199,7 +199,7 @@ An insertion order is one booking on one page, for a finance department: both bu
 
 1. Write how to pay and how to cancel in the terms under **Inventory**, **Sites**, if you haven't. Everyone who accepts a document accepts those.
 2. Open the order. It needs a price, or to be complimentary, and a flight or a mention.
-3. Under **Insertion order**, open **Ask the sponsor to accept one**. Write both businesses as the document should name them, such as name, address and tax number. The next order starts with what you wrote here.
+3. Under **For the sponsor**, open **Ask the sponsor to accept one**. Write both businesses as the document should name them, such as name, address and tax number. The next order starts with what you wrote here.
 4. Press **Ask for their acceptance**, and send the sponsor the **order link**.
 
 The sponsor reads it on their booking page and types their name. You get an email, and **the exact words are kept** with the name and the time. They can print it, and you can open it on the order's screen.
@@ -334,7 +334,7 @@ Each order has two private links, also one you booked yourself. Whoever has a li
 - **The booking page** shows where it stands, the ad, what is owed and the results. The link a sponsor got with their request becomes this one.
 - **The results page** has only the numbers and the ad, so they can pass it on.
 
-Neither shows a problem or another sponsor, and neither shows a share unless you turn that on for the order, [as below](#did-they-get-what-they-bought). On the order's screen you can copy either link, replace it or turn it off.
+Neither shows a problem or another sponsor, and neither shows a share unless you turn that on for the order, [as below](#did-they-get-what-they-bought). On the order's screen, under **For the sponsor**, you can copy either link, replace it or turn it off.
 
 ## Let a sponsor or an agency sign in
 

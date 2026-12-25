@@ -171,7 +171,7 @@ export function Table({ block, send }: { block: TableBlock; send: Send }) {
 		else setOwn({ sort: next, page: 1 });
 	};
 	const all = list?.shows.find((one) => one.key === "")?.many ?? total;
-	const choosable = canChoose(columns, name, list !== undefined);
+	const choosable = canChoose(columns, name, list !== undefined, total);
 
 	return (
 		<div className="flight-list">

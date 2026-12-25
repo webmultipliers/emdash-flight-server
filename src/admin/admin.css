@@ -823,6 +823,15 @@ p.flight-more {
 .flight-group > .flight-fields {
 	clear: both;
 }
+/* A part that few people need is one line until it is opened. */
+.flight-fold {
+	padding-top: 1rem;
+	border-top: 1px solid var(--color-kumo-line);
+	min-width: 0;
+}
+.flight-fold .flight-fields {
+	padding-top: 1rem;
+}
 /* A box that isn't ticked has to be seen too. */
 .flight-screen [role="checkbox"][aria-checked="false"] {
 	--tw-ring-color: var(--text-color-kumo-subtle);

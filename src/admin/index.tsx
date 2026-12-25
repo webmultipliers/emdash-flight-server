@@ -22,7 +22,11 @@ const placeIn = (interaction: BlockInteraction): Place | undefined =>
 	interaction.type === "block_action" && interaction.action_id.startsWith("go:") ? (interaction.value as Place) : undefined;
 
 /** What tells one screen from another: a list keeps its place while it is searched, and nothing stays from another screen. */
-const titleOf = (blocks: Block[]): string => blocks.map((one) => (one.type === "header" ? one.text : "")).find(Boolean) ?? "";
+const titleOf = (blocks: Block[]): string =>
+	// A record with tabs is the same one under another name, so its tab stays open.
+	blocks.find((one) => one.type === "tab" && one.block_id?.startsWith("tabs-"))?.block_id ??
+	blocks.map((one) => (one.type === "header" ? one.text : "")).find(Boolean) ??
+	"";
 
 function Screen({ page }: { page: string }) {
 	const [blocks, setBlocks] = useState<Block[] | null>(null);

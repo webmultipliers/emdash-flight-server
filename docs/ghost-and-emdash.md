@@ -28,7 +28,7 @@ If you don't want to sell ads by tag, the last line is enough.
 **Choose where the ad goes.** Any of these works:
 
 - **By clicking.** On the Overview, press **Choose the spot** and click on your page. Nothing changes in Ghost. See [Choose the ad's spot](start.md#3-choose-the-ads-spot).
-- **In every post, after a paragraph.** On the placement's screen, enter `.gh-content` under **Element it goes next to**, and choose **Inside it, after paragraph 3** or another one. A short post gets no ad. That is the name in Ghost's own themes. Another theme can have another.
+- **In every post, after a paragraph.** On the placement's screen, under **Settings**, open **Where it goes** and enter `.gh-content` under **Element it goes next to**, and choose **Inside it, after paragraph 3** or another one. A short post gets no ad. That is the name in Ghost's own themes. Another theme can have another.
 - **In one post.** Type `/html` in the editor, choose the HTML card, and paste the slot from the placement's screen, such as `<div data-flight="in-the-article"></div>`. Set the card's visibility to the web only: a newsletter can't run the script. For ads in newsletters, there are [tracked links](selling.md).
 
 ## EmDash
@@ -62,12 +62,12 @@ If you don't want to sell ads by tag, only the script's line in step 2 is needed
 
 **Choose where the ad goes:** by clicking on your page, as with Ghost, or in one of these ways:
 
-- **In every post, after a paragraph.** On the placement's screen, enter `[data-post-content]` under **Element it goes next to**, and choose a paragraph under **Where**.
+- **In every post, after a paragraph.** On the placement's screen, under **Settings**, open **Where it goes** and enter `[data-post-content]` under **Element it goes next to**, and choose a paragraph under **Where**.
 - **Anywhere in a layout or page.** Put the slot there, such as `<div data-flight="article-sidebar"></div>`.
 
 ## Sell a tag
 
-1. In the ad server, open **Inventory**, **Sites**, then your website. Under **Pages and targeting**, add a line with `tag:` and the tag's slug, then a name: `tag:recipes Recipes`.
+1. In the ad server, open **Inventory**, **Sites**, then your website. Under **Settings**, **Ads on the site**, **Pages and targeting**, add a line with `tag:` and the tag's slug, then a name: `tag:recipes Recipes`.
 2. Open the flight under **Delivery**, **Flights**, then **Pages, devices, countries and hours**, and tick it.
 
 The ad then shows only on posts with that tag. **Test a request**, under **Delivery**, shows why an ad wins or loses on a page.

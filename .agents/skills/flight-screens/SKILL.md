@@ -39,7 +39,7 @@ A part that Kumo has is used as Kumo made it. If a block can't say what a screen
 
 - A label is a name of one to four words. What explains it comes after a period, a colon, a comma or a bracket, and `said()` puts it under the field in small print: `"Last day (leave empty for no end)"`. Check how a new label splits.
 - A placeholder is an example (`750.00`), never an instruction: it is gone once someone types.
-- More than a dozen fields get named parts in `PARTS` (`screens/forms.ts`). What most people fill in is on top, and what few need is last.
+- More than a dozen fields get named parts in `PARTS` (`screens/forms.ts`). What most people fill in is on top and open (`OPEN`), and the other parts are closed and say what is set in them.
 - A field that only matters for one choice has a `condition`, so it isn't there otherwise.
 - One main button, at the end, named for what it does ("Make the draft", never "Submit"). What deletes or stops something is `danger` and asks first.
 - A form that can't be saved stays filled in, and says what is wrong in words that name the field.
@@ -53,7 +53,8 @@ A part that Kumo has is used as Kumo made it. If a block can't say what a screen
 **A record's screen**
 
 - Its title names the record. The way back and the one or two things done most are in the top bar; everything else is beside the part it belongs to.
-- Order: what it is and its form, what belongs to it, what it did, then its history, and deleting last.
+- More than two phone screens long, it is in tabs (`tabbed()` in `screens/records.ts`): first what someone came to see or has to do, then what belongs together, its form under **Settings**, and **Changes** with deleting last. Five tabs at most, of one to four words.
+- No tab is longer than about two phone screens. The owner called longer ones "incredibly complex and long".
 - A sentence between parts is a `context` block and says one thing. If it needs three, the screen is missing a part.
 
 **Words**

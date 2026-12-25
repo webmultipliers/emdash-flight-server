@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { grouped, said } from "../src/admin/form.ts";
+import { grouped, said, sayWhat } from "../src/admin/form.ts";
 import { canChoose } from "../src/admin/table.ts";
 import { fields } from "../src/flight/screens/forms.ts";
 import type { Records } from "../src/flight/store.ts";
@@ -82,8 +82,24 @@ test("only a list, or a table that leaves a column out or has many, offers to ch
 		{ key: "open", label: "Flight" },
 		{ key: "status", label: "Status" },
 	];
-	assert.equal(canChoose(few, "flights", false), false);
-	assert.equal(canChoose(few, "flights", true), true);
-	assert.equal(canChoose([...few, { key: "note", label: "Note", off: true }], "flights", false), true);
-	assert.equal(canChoose([...few, { key: "note", label: "Note", off: true }], "", false), false);
+	assert.equal(canChoose(few, "flights", false, 9), false);
+	assert.equal(canChoose(few, "flights", true, 1), true);
+	assert.equal(canChoose([...few, { key: "note", label: "Note", off: true }], "flights", false, 9), true);
+	assert.equal(canChoose([...few, { key: "note", label: "Note", off: true }], "", false, 9), false);
+	assert.equal(canChoose([...few, { key: "note", label: "Note", off: true }], "flights", false, 2), false, "two rows are read at a glance");
+});
+
+test("a closed part of a form says what is set in it, by name", () => {
+	const part = [
+		{ action_id: "due", label: "Payment due" },
+		{ action_id: "parts", label: "Paid in parts: a day and an amount on each line" },
+		{ action_id: "link", label: "Payment link, such as one from PayPal" },
+		{ action_id: "early", label: "Goes live once it is paid" },
+	];
+	assert.equal(sayWhat(part, { due: "", parts: undefined, early: false }), "Nothing set.");
+	assert.equal(sayWhat(part, { due: "2027-01-01", parts: "x", early: 0 }), "Set: Payment due, Paid in parts.");
+	assert.equal(
+		sayWhat(part, { due: "2027-01-01", parts: "x", link: "https://pay.example", early: true }),
+		"Set: Payment due, Paid in parts, Payment link and 1 more.",
+	);
 });

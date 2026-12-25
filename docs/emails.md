@@ -40,7 +40,7 @@ You get no email about a placement that is newer than a week, or that had fewer 
 
 ## Emails to sponsors
 
-A site emails its sponsors only once you turn on **Emails to sponsors** on the site's screen, under **Inventory**, **Sites**. There you also give the address their answers go to. Without it, nothing is sent.
+A site emails its sponsors only once you turn on **Emails to sponsors** on the site's screen, under **Inventory**, **Sites**, in its **Settings**. There you also give the address their answers go to. Without it, nothing is sent.
 
 - **What they get**: their request was accepted or declined, their ad waits for a yes, you wrote something under their ad or answered a change they asked for, a [change to their booking](selling.md#changes-while-an-ad-runs) was made or answered, something is still missing three days before [the day their ad is needed](selling.md#what-an-ad-still-needs), a payment is due within a week or late, on [the days you choose](payments.md#follow-up-on-late-payments), an [invoice](accounting.md#invoices) you wrote, their ad is live, and they can renew before anyone else gets the days after theirs.
 - **Who sends it**: you, after reading each one under **Sales**, **Emails**, or the server by itself, half an hour after writing it.

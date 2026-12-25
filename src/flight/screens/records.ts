@@ -18,7 +18,7 @@ import type { Clicked } from "../clicks.ts";
 import { fitsOn } from "../credits.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { issueProblems } from "../newsletters.ts";
-import { fromUnits, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule, TIER_NAMES } from "../orders.ts";
+import { fromUnits, KINDS, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule, TIER_NAMES } from "../orders.ts";
 import { pricedLines } from "../prices.ts";
 import { renewsOn } from "../billing.ts";
 import { offerProblems, stoppedWord } from "../sites.ts";
@@ -81,6 +81,7 @@ import {
 	go,
 	heading,
 	looking,
+	money,
 	named,
 	NUMBERS,
 	RATED,
@@ -678,7 +679,7 @@ export function history(all: Records, did: Map<number, Lately> = new Map(), one?
 			type: "accordion",
 			label: `What each placement did in the last ${LATELY} days`,
 			block_id: "lately",
-			default_open: true,
+			default_open: one !== undefined,
 			blocks: [
 				table(
 					[
@@ -746,7 +747,7 @@ function pricing(one: Package, did: Map<number, Lately>, day: string): Block[] {
 				]
 			: []),
 		...(steps.length > 0 && one.rate === null
-			? [{ type: "section", text: "Say below what 1,000 seen ads are worth to you, and the price is suggested here." } as Block]
+			? [{ type: "section", text: "Say under Settings, Price rules, what 1,000 seen ads are worth to you, and the price is suggested here." } as Block]
 			: []),
 		...(comes !== null
 			? [
@@ -760,7 +761,7 @@ function pricing(one: Package, did: Map<number, Lately>, day: string): Block[] {
 			? [
 					{
 						type: "context",
-						text: `From ${period(day)}. This is what happened, not a promise. It changes no price: type the one you want below. Only you see this.`,
+						text: `From ${period(day)}. This is what happened, not a promise. It changes no price: type the one you want under Settings. Only you see this.`,
 					} as Block,
 				]
 			: []),
@@ -1128,7 +1129,7 @@ export function implementation(site: Records["sites"][number], all: Records, ser
 			? [{ type: "section", text: `${number(2)}Put each slot where its ad goes:` } as Block, code(slots.join("\n"))]
 			: added
 				? [{ type: "section", text: `${number(2)}Its placements find their own spots, so there are no slots to paste.` } as Block]
-				: [{ type: "section", text: `${number(2)}Add a placement below, and its slot is here to copy.` } as Block]),
+				: [{ type: "section", text: `${number(2)}Add a placement, and its slot is here to copy.` } as Block]),
 		...(developers ? [targeting(site, all, code)] : []),
 	];
 }
@@ -1164,7 +1165,7 @@ function needing(order: Order, needs: Need[], day: string): Block[] {
 						type: "banner",
 						variant: "alert",
 						title: `The ad was needed by ${brief(order.ad_due)}`,
-						description: "Nothing was cancelled. Ask them for what is missing, or give them another day in the form above.",
+						description: "Nothing was cancelled. Ask them for what is missing, or give them another day under Settings.",
 					} as Block,
 				]
 			: []),
@@ -1179,7 +1180,7 @@ function needing(order: Order, needs: Need[], day: string): Block[] {
 		),
 		{
 			type: "context",
-			text: `${order.ad_due === "" ? "There is no last day for the ad. Set one in the form above, under Ad needed by." : late ? "" : `The last day for the ad is ${brief(order.ad_due)}: ${timeLeft(order.ad_due, day)}.`} Its sponsor sees this list on their page.`.trim(),
+			text: `${order.ad_due === "" ? "There is no last day for the ad. Set one under Settings, Holding and deadlines." : late ? "" : `The last day for the ad is ${brief(order.ad_due)}: ${timeLeft(order.ad_due, day)}.`} Its sponsor sees this list on their page.`.trim(),
 		},
 	];
 }
@@ -1249,7 +1250,7 @@ function together(sponsor: Sponsor, all: Records, day: string): Block[] {
 					people.map((one, at) => ({ email: one.email, who: one.who, gets: getsOf(people, one, at) })),
 					"",
 				)
-			: { type: "context", text: "Nobody to write to yet. Add their contacts below." },
+			: { type: "context", text: "Nobody to write to yet. Add their contacts under Settings." },
 		...(people.some((one) => one.who.includes("["))
 			? [
 					{
@@ -1363,67 +1364,6 @@ function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
 function related(view: Table, id: number, all: Records, stood: Stood[], details: Details, server: string, given: Record<string, string>, day: string): Block[] {
 	const flights = (of: (one: Stood) => boolean, placed = true): Block => flightTable(stood.filter(of), all, "No flights yet.", day, placed);
 	switch (view) {
-		case "sponsors":
-			return [
-				heading("Orders", go("Add an order", { view: "orders", id: "new", given: { sponsor_id: String(id) } })),
-				orderTable(
-					all.orders.filter((one) => one.sponsor_id === id),
-					all,
-					day,
-				),
-				...(details.credits ? crediting(all.sponsors.find((one) => one.id === id) as Sponsor, details.credits, all, given, day) : []),
-				heading("Creatives", go("Add a creative", { view: "creatives", id: "new", given: { sponsor_id: String(id), sponsored: named(all).sponsor(id) } })),
-				without(
-					"sponsor",
-					creativeTable(
-						all.creatives.filter((one) => one.sponsor_id === id),
-						all,
-					),
-				),
-				heading("Requests, booked for them or sent from the same email address"),
-				requestTable(details.asked ?? [], all),
-			];
-		case "orders": {
-			const order = all.orders.find((one) => one.id === id) as Order;
-			const needs = details.said ? needsOf(order, all, details.said, day) : [];
-			const ready = all.placements.length > 0 && all.creatives.some((one) => one.sponsor_id === order.sponsor_id);
-			return [
-				...amending(order, details.amending ?? [], given, server, details.links?.order ? `/order/${details.links.order}` : "", all.version),
-				...(isWaiting(order, needs, day) ? needing(order, needs, day) : []),
-				heading(
-					"Flights",
-					ready
-						? go("Add a flight", { view: "flights", id: "new", given: { order_id: String(id) } })
-						: go("Add a creative first", {
-								view: "creatives",
-								id: "new",
-								given: { sponsor_id: String(order.sponsor_id), sponsored: named(all).sponsor(order.sponsor_id) },
-							}),
-				),
-				flights((one) => one.order_id === id),
-				heading("In newsletters, posts and episodes", go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } })),
-				// Without one, the table says so: a title with nothing under it looks broken.
-				mentionTable(
-					all.mentions.filter((one) => one.order_id === id),
-					all,
-					day,
-					details.clicked,
-				),
-				...lining(order, all, given),
-				...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
-				...(details.credits ? makingUp(order, details.credits, details.audit?.all ?? [], all, given, day) : []),
-				...(details.links ? sharing(order, details.links, server, all.version) : []),
-				...(details.papers ? agreeing(order, details.papers, all, given, day) : []),
-				...(details.proposals ? proposing("orders", id, details.proposals, all, given, server, day) : []),
-				...paying(order, details, all, given, day),
-				...(details.invoices ? invoicing(order, details.invoices, all, given, server) : []),
-				...renewing(order, all, given, day),
-				...(all.letters.some((one) => one.order_id === id)
-					? [heading("Emails to its sponsor"), letterTable(all.letters.filter((one) => one.order_id === id))]
-					: []),
-				...earning(order, all, day),
-			];
-		}
 		case "creatives": {
 			const one = all.creatives.find((each) => each.id === id) as Creative;
 			const words = !isWorded(one.format)
@@ -1451,72 +1391,6 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 					: []),
 			];
 		}
-		case "placements": {
-			const one = all.placements.find((each) => each.id === id) as Placement;
-			const by: Block[] =
-				one.selector === ""
-					? [
-							{ type: "section", text: "Unless you choose the spot by clicking, put this slot where the ad goes:" },
-							{ type: "code", language: "jsonc", code: slot(one) },
-						]
-					: [];
-			return [
-				...by,
-				...offerBlocks(one, all, stood, server, day, "placements"),
-				...unsold(one, stood),
-				...(stepsOf(one).includes("network")
-					? [
-							{
-								type: "context",
-								text: `Paste the tag as an HTML ad, and put it here as a flight in a house order with the tier “${TIER_NAMES.network}”. Words for your privacy policy, to finish and check:`,
-							} as Block,
-							{ type: "code", language: "jsonc", code: TAG_WORDS } as Block,
-							...tagsOff(all),
-						]
-					: []),
-				...lateness(one, all, details.lately ?? new Map(), day),
-				{ type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] },
-				heading(all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights`),
-				flights((flight) => flight.placement_id === id, false),
-			];
-		}
-		case "sites": {
-			const one = all.sites.find((each) => each.id === id) as Records["sites"][number];
-			return [
-				...implementation(one, all, server),
-				{
-					type: "section",
-					text:
-						one.enabled && one.selling
-							? "Its page for sponsors is on. Link to it from the website:"
-							: "Its page for sponsors is off. Turn it on above once it has a package.",
-					accessory: go("Add a package", { view: "packages", id: "new" }),
-				},
-				...(one.enabled && one.selling ? [{ type: "code", language: "jsonc", code: sponsorAddress(one, server) } as Block] : []),
-				...(one.enabled && one.listing
-					? [
-							{
-								type: "section",
-								text: "Its page that names its sponsors is on. It lists the sponsors whose own screen says to name them. Link to it from the website, such as from your privacy policy:",
-							} as Block,
-							{ type: "code", language: "jsonc", code: namedAddress(one, server) } as Block,
-						]
-					: []),
-				packageTable(
-					all.packages.filter((each) => each.site_id === id),
-					all,
-					day,
-				),
-				heading("Placements", go("Add a placement", { view: "placements", id: "new", given: { site_id: String(id) } })),
-				placementTable(
-					all.placements.filter((each) => each.site_id === id),
-					all,
-					details.lately ?? new Map(),
-				),
-			];
-		}
-		case "packages":
-			return details.proposals ? proposing("packages", id, details.proposals, all, given, server, day) : [];
 		case "codes":
 		case "prospects":
 			return [];
@@ -1526,47 +1400,357 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			return planning(all.newsletters.find((one) => one.id === id) as Newsletter, all, day);
 		case "issues":
 			return inside(all.issues.find((one) => one.id === id) as Issue, all, day, details.clicked);
+		default:
+			return [];
+	}
+}
+
+/** What an order comes to, before anything else about it. */
+const inShort = (order: Order, all: Records, day: string): Block => {
+	const { state, owed } = owing(order, day);
+	const price = money(order);
+	return table(
+		[
+			{ key: "what", label: "" },
+			{ key: "is", label: "" },
+		],
+		[
+			{ what: "Sponsor", is: named(all).sponsor(order.sponsor_id) },
+			{ what: "Status", is: order.status.charAt(0).toUpperCase() + order.status.slice(1) },
+			{ what: "Days", is: order.ends === "" ? `From ${brief(order.starts)}, no end` : `${brief(order.starts)} to ${brief(order.ends)}` },
+			...(order.kind === "paid"
+				? [
+						{
+							what: "Price",
+							is:
+								price === ""
+									? "None written"
+									: `${price}, ${owed === order.amount ? `not paid yet${state === "overdue" ? ", overdue" : ""}` : owed === 0 ? "nothing owed" : `${priceIn(owed, order.currency)} to come${state === "overdue" ? ", overdue" : ""}`}`,
+						},
+					]
+				: [{ what: "Kind", is: KINDS[order.kind] ?? order.kind }]),
+		],
+		"",
+	);
+};
+
+/** A part of a record's screen, behind its tab. */
+interface Panel {
+	label: string;
+	blocks: Block[];
+}
+
+/**
+ * The records with a lot to them, in tabs: what someone came to see first, then what is done now and then.
+ * The record's own form is under Settings on each. The first tab opens, unless another one is what is left to do.
+ */
+function tabbed(
+	view: Table,
+	id: number,
+	all: Records,
+	stood: Stood[],
+	details: Details,
+	server: string,
+	given: Record<string, string>,
+	day: string,
+	form: Block,
+): { panels: Panel[]; first?: string } | undefined {
+	const flights = (of: (one: Stood) => boolean, placed = true): Block => flightTable(stood.filter(of), all, "No flights yet.", day, placed);
+	switch (view) {
+		case "orders": {
+			const order = all.orders.find((one) => one.id === id) as Order;
+			const needs = details.said ? needsOf(order, all, details.said, day) : [];
+			const ready = all.placements.length > 0 && all.creatives.some((one) => one.sponsor_id === order.sponsor_id);
+			const letters = all.letters.filter((one) => one.order_id === id);
+			return {
+				panels: [
+					{
+						label: "Booking",
+						blocks: [
+							inShort(order, all, day),
+							...amending(order, details.amending ?? [], given, server, details.links?.order ? `/order/${details.links.order}` : "", all.version),
+							...(isWaiting(order, needs, day) ? needing(order, needs, day) : []),
+							heading(
+								"Flights",
+								ready
+									? go("Add a flight", { view: "flights", id: "new", given: { order_id: String(id) } })
+									: go("Add a creative first", {
+											view: "creatives",
+											id: "new",
+											given: { sponsor_id: String(order.sponsor_id), sponsored: named(all).sponsor(order.sponsor_id) },
+										}),
+							),
+							flights((one) => one.order_id === id),
+							heading(
+								"In newsletters, posts and episodes",
+								go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } }),
+							),
+							// Without one, the table says so: a title with nothing under it looks broken.
+							mentionTable(
+								all.mentions.filter((one) => one.order_id === id),
+								all,
+								day,
+								details.clicked,
+							),
+							...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
+							...renewing(order, all, given, day),
+						],
+					},
+					{
+						label: "Money",
+						blocks: [
+							...paying(order, details, all, given, day),
+							...lining(order, all, given),
+							...(details.credits ? makingUp(order, details.credits, details.audit?.all ?? [], all, given, day) : []),
+							...(details.invoices ? invoicing(order, details.invoices, all, given, server) : []),
+							...earning(order, all, day),
+						],
+					},
+					{
+						label: "For the sponsor",
+						blocks: [
+							...(details.links ? sharing(order, details.links, server, all.version) : []),
+							...(details.papers ? agreeing(order, details.papers, all, given, day) : []),
+							...(details.proposals ? proposing("orders", id, details.proposals, all, given, server, day) : []),
+							...(letters.length > 0 ? [heading("Emails to its sponsor"), letterTable(letters)] : []),
+						],
+					},
+					{ label: "Settings", blocks: [form] },
+				],
+			};
+		}
+		case "sponsors": {
+			const sponsor = all.sponsors.find((one) => one.id === id) as Sponsor;
+			return {
+				panels: [
+					{
+						label: "Orders",
+						blocks: [
+							...together(sponsor, all, day),
+							heading("Orders", go("Add an order", { view: "orders", id: "new", given: { sponsor_id: String(id) } })),
+							orderTable(
+								all.orders.filter((one) => one.sponsor_id === id),
+								all,
+								day,
+							),
+							...(details.credits ? crediting(sponsor, details.credits, all, given, day) : []),
+							heading("Requests, booked for them or sent from the same email address"),
+							requestTable(details.asked ?? [], all),
+						],
+					},
+					{
+						label: "Creatives",
+						blocks: [
+							heading(
+								"Creatives",
+								go("Add a creative", { view: "creatives", id: "new", given: { sponsor_id: String(id), sponsored: named(all).sponsor(id) } }),
+							),
+							without(
+								"sponsor",
+								creativeTable(
+									all.creatives.filter((one) => one.sponsor_id === id),
+									all,
+								),
+							),
+							...(details.own?.pictures.length ? keeping(id, details.own, all, server) : []),
+						],
+					},
+					{
+						label: "Settings",
+						blocks: [
+							form,
+							...(details.accounts
+								? [
+										heading("Who can sign in", go("Add an account", { view: "accounts", id: "new", given: { sponsor: String(id) } })),
+										accountTable(details.accounts, server, "Nobody. The private links on each order work without an account."),
+									]
+								: []),
+						],
+					},
+				],
+			};
+		}
+		case "placements": {
+			const one = all.placements.find((each) => each.id === id) as Placement;
+			const its = stood.filter((flight) => flight.placement_id === id);
+			return {
+				panels: [
+					{
+						label: "Flights",
+						blocks: [
+							heading(
+								all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights`,
+								go("Test a request", { view: "test", given: { placement: String(id) } }),
+							),
+							flights((flight) => flight.placement_id === id, false),
+							...lateness(one, all, details.lately ?? new Map(), day),
+						],
+					},
+					{
+						label: "Spot",
+						blocks: [
+							...(one.selector === ""
+								? []
+								: [
+										{
+											type: "context",
+											text: `It finds its spot by itself: ${whereTo(one.position).toLowerCase()} ${one.selector}. Choose another by clicking, or write it under Settings, Where it goes.`,
+										} as Block,
+									]),
+							...picking(one, all, details.pick, given),
+							...(one.selector === ""
+								? [{ type: "section", text: "Or put this slot where the ad goes:" } as Block, { type: "code", language: "jsonc", code: slot(one) } as Block]
+								: []),
+						],
+					},
+					{
+						label: "When nothing is sold",
+						blocks: [
+							...unsold(one, stood),
+							...(stepsOf(one).includes("network")
+								? [
+										{
+											type: "context",
+											text: `Paste the tag as an HTML ad, and put it here as a flight in a house order with the tier “${TIER_NAMES.network}”. Words for your privacy policy, to finish and check:`,
+										} as Block,
+										{ type: "code", language: "jsonc", code: TAG_WORDS } as Block,
+										...tagsOff(all),
+									]
+								: []),
+							...offerBlocks(one, all, stood, server, day, "placements"),
+						],
+					},
+					{ label: "Settings", blocks: [form] },
+				],
+				// Until it has a spot or an ad, that is what is left to do.
+				...((details.pick || (one.selector === "" && its.length === 0)) && { first: "Spot" }),
+			};
+		}
+		case "sites": {
+			const one = all.sites.find((each) => each.id === id) as Records["sites"][number];
+			return {
+				panels: [
+					{
+						label: "On the website",
+						blocks: [
+							heading("Placements", go("Add a placement", { view: "placements", id: "new", given: { site_id: String(id) } })),
+							placementTable(
+								all.placements.filter((each) => each.site_id === id),
+								all,
+								details.lately ?? new Map(),
+							),
+							heading("The code"),
+							...implementation(one, all, server),
+						],
+					},
+					{
+						label: "For sponsors",
+						blocks: [
+							heading("Packages", go("Add a package", { view: "packages", id: "new" })),
+							packageTable(
+								all.packages.filter((each) => each.site_id === id),
+								all,
+								day,
+							),
+							{
+								type: "section",
+								text:
+									one.enabled && one.selling
+										? "Its page for sponsors is on. Link to it from the website:"
+										: "Its page for sponsors is off. Once the site has a package, turn it on under Settings, Selling.",
+							},
+							...(one.enabled && one.selling ? [{ type: "code", language: "jsonc", code: sponsorAddress(one, server) } as Block] : []),
+							...(one.enabled && one.listing
+								? [
+										{
+											type: "section",
+											text: "Its page that names its sponsors is on. It lists the sponsors whose own screen says to name them. Link to it from the website, such as from your privacy policy:",
+										} as Block,
+										{ type: "code", language: "jsonc", code: namedAddress(one, server) } as Block,
+									]
+								: []),
+						],
+					},
+					{ label: "Settings", blocks: [form] },
+				],
+			};
+		}
+		case "packages": {
+			const one = all.packages.find((each) => each.id === id) as Package;
+			const did = details.lately ?? new Map();
+			return {
+				panels: [
+					{ label: "Settings", blocks: [form] },
+					{ label: "Is the price right?", blocks: [...pricing(one, did, day), ...history(all, did, one, day)] },
+					{ label: "Proposals", blocks: details.proposals ? proposing("packages", id, details.proposals, all, given, server, day) : [] },
+				],
+			};
+		}
 		case "flights": {
+			const flight = all.flights.find((one) => one.id === id) as Flight;
 			const [its] = details.audit?.all ?? [];
+			const reported = details.reported ?? [];
 			const daily = table(
 				[{ key: "day", label: "Day" }, ...RATED],
 				details.days.map((one) => ({ day: brief(one.day), by: { day: one.day }, ...counts(one) })),
 				"Nothing counted yet.",
 			);
-			return [
-				...turning(all.flights.find((one) => one.id === id) as Flight, all, details.ads ?? []),
-				{
-					type: "accordion",
-					label: `Pages, devices, countries and hours: ${where(all.flights.find((one) => one.id === id) as Flight, all)}`,
-					block_id: `rules-${id}-${all.version}`,
-					default_open: false,
-					blocks: [
-						{
-							type: "form",
-							block_id: `rules-form-${id}-${all.version}`,
-							fields: ruleFields(all, { ...all.flights.find((one) => one.id === id), ...given }),
-							submit: { label: "Save pages, devices, countries and hours", action_id: `save:flights:${id}` },
-						},
-					],
-				},
-				...(its ? auditOf(its) : []),
-				...((details.reported ?? []).length > 0
-					? [
-							heading("Reported by readers"),
+			return {
+				panels: [
+					{
+						label: "Results",
+						blocks: [
+							...(its ? auditOf(its) : []),
+							...(reported.length > 0
+								? [
+										heading("Reported by readers"),
+										{
+											type: "section",
+											text: `In the last ${REPORTED_DAYS} days, readers pressed its label and said: ${sayReported(reported)}. Each is one showing, and nothing says who it was. Nothing was changed: look at the ad and its link.`,
+										} as Block,
+									]
+								: []),
+							heading("Day by day"),
+							...chart(details.days),
+							...(details.days.length > MOST_DAYS
+								? [
+										{
+											type: "accordion",
+											label: `Each of the ${details.days.length} days`,
+											block_id: `days-${id}`,
+											default_open: false,
+											blocks: [daily],
+										} as Block,
+									]
+								: [daily]),
+						],
+					},
+					{ label: "Its ads", blocks: turning(flight, all, details.ads ?? []) },
+					{
+						label: "Settings",
+						blocks: [
+							form,
 							{
-								type: "section",
-								text: `In the last ${REPORTED_DAYS} days, readers pressed its label and said: ${sayReported(details.reported ?? [])}. Each is one showing, and nothing says who it was. Nothing was changed: look at the ad and its link.`,
-							} as Block,
-						]
-					: []),
-				heading("Day by day"),
-				...chart(details.days),
-				...(details.days.length > MOST_DAYS
-					? [{ type: "accordion", label: `Each of the ${details.days.length} days`, block_id: `days-${id}`, default_open: false, blocks: [daily] } as Block]
-					: [daily]),
-			];
+								type: "accordion",
+								label: `Pages, devices, countries and hours: ${where(flight, all)}`,
+								block_id: `rules-${id}-${all.version}`,
+								default_open: false,
+								blocks: [
+									{
+										type: "form",
+										block_id: `rules-form-${id}-${all.version}`,
+										fields: ruleFields(all, { ...flight, ...given }),
+										submit: { label: "Save pages, devices, countries and hours", action_id: `save:flights:${id}` },
+									},
+								],
+							},
+						],
+					},
+				],
+			};
 		}
 	}
+	return undefined;
 }
 
 /** What is wrong with an "Advertise here" ad where it is booked now. */
@@ -1586,6 +1770,7 @@ export function record(
 	server: string,
 	day: string,
 	now: number,
+	tab?: string,
 ): Block[] {
 	const name = named(all);
 	const flight = view === "flights" ? stood.find((one) => one.id === id) : undefined;
@@ -1624,87 +1809,14 @@ export function record(
 	const put = isArchivable(view)
 		? { view, on: (all[view] as { id: number; archived: number }[]).some((one) => one.id === id && one.archived === 1) }
 		: undefined;
-	const problems = flight?.problems ?? (creative ? [...creativeProblems(creative), ...leadsNowhere(creative, all)] : []);
-	return [
-		{ type: "header", text: title ?? "" },
-		{ type: "actions", elements: buttons },
-		...(put?.on
-			? [
-					{
-						type: "banner",
-						variant: "default",
-						title: "It is archived",
-						description: "It is out of the lists and stays in the reports. Bring it back to change it.",
-					} as Block,
-					{ type: "actions", elements: [{ type: "button", action_id: "bring-back", label: "Bring it back", style: "primary", value: { view, id } }] } as Block,
-				]
-			: []),
-		...(problems.length > 0
-			? [{ type: "banner", variant: "alert", title: flight?.some ? "Not every ad shows" : "It doesn’t run", description: problems.join(" ") } as Block]
-			: []),
-		...(view === "orders" || view === "flights"
-			? doubled(
-					all.flights.filter((one) => (view === "orders" ? one.order_id : one.id) === id),
-					all,
-					now,
-				)
-			: []),
-		...(view === "orders" && order ? besideWhole(order, all) : []),
-		...(view === "orders" && order && lapsed(order, day)
-			? [
-					{
-						type: "banner",
-						variant: "alert",
-						title: "Its hold has ended",
-						description: `It held its days until ${brief(order.held_until)}, so they are free for others. Choose a later day to hold them again, or authorize it.`,
-					} as Block,
-				]
-			: []),
-		...(crowded.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at this issue again", description: crowded.join(" ") } as Block] : []),
-		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
-		...(missing.length > 0 ? [{ type: "banner", variant: "default", title: "What this ad loads", description: missing.join(" ") } as Block] : []),
-		...(creative?.format === "html" && !put?.on ? made(creative, details.code, server) : []),
-		...(flight
-			? [
-					stats([
-						{ label: "Now", value: flight.state },
-						{ label: "Served", value: flight.served, ...(flight.goal > 0 && { description: `of ${flight.goal.toLocaleString("en-US")}` }) },
-						{ label: "Seen", value: flight.seen },
-						{ label: "Clicks", value: flight.clicks },
-					]),
-				]
-			: []),
-		...(view === "sponsors" ? together(all.sponsors.find((one) => one.id === id) as Sponsor, all, day) : []),
-		...(view === "sponsors" && details.accounts
-			? [
-					heading("Who can sign in", go("Add an account", { view: "accounts", id: "new", given: { sponsor: String(id) } })),
-					accountTable(details.accounts, server, "Nobody. The private links on each order work without an account."),
-				]
-			: []),
-		...(view === "sponsors" && id !== undefined && details.own?.pictures.length ? keeping(id, details.own, all, server) : []),
-		...(creative ? answered(creative, all, details, given, sizesFor(creative, all), server) : []),
-		...(view === "prospects" ? pitching(all.prospects.find((one) => one.id === id) as Prospect, all, given, day) : []),
-		...(view === "codes" ? coding(all.codes.find((one) => one.id === id) as Discount, all, day, server) : []),
-		...(view === "packages" ? pricing(all.packages.find((one) => one.id === id) as Package, details.lately ?? new Map(), day) : []),
-		...(view === "packages"
-			? history(
-					all,
-					details.lately,
-					all.packages.find((one) => one.id === id),
-					day,
-				)
-			: []),
-		// Above the long form, where someone who doesn't write selectors finds it.
-		...(view === "placements" ? picking(all.placements.find((one) => one.id === id) as Placement, all, details.pick, given) : []),
-		{
-			type: "form",
-			block_id: `${view}-${id}-${all.version}`,
-			fields: fields(view, all, id, { ...(details.code && { html: details.code.html }), ...given }, day, details.images),
-			submit: { label: "Save", action_id: `save:${view}:${id}` },
-		},
-		...related(view, id, all, stood, details, server, given, day),
-		...(creative ? talking(creative, all, details, given) : []),
-		heading("Changes"),
+	const form: Block = {
+		type: "form",
+		block_id: `${view}-${id}-${all.version}`,
+		fields: fields(view, all, id, { ...(details.code && { html: details.code.html }), ...given }, day, details.images),
+		submit: { label: "Save", action_id: `save:${view}:${id}` },
+	};
+	// What was changed, and the ways to put it away: at the end, because they are rarely what someone came for.
+	const past: Block[] = [
 		table(
 			[
 				{ key: "at", label: "When", format: "relative_time" },
@@ -1758,5 +1870,71 @@ export function record(
 				},
 			],
 		},
+	];
+	const its = tabbed(view, id, all, stood, details, server, given, day, form);
+	const panels = its && [...its.panels, { label: "Changes", blocks: past }].filter((one) => one.blocks.length > 0);
+	const first = panels?.findIndex((one) => one.label === (tab ?? its?.first)) ?? -1;
+	const tabs = panels && ({ type: "tab", block_id: `tabs-${view}-${id}`, panels, ...(first > 0 && { default_tab: first }) } as Block);
+	const problems = flight?.problems ?? (creative ? [...creativeProblems(creative), ...leadsNowhere(creative, all)] : []);
+	return [
+		{ type: "header", text: title ?? "" },
+		{ type: "actions", elements: buttons },
+		...(put?.on
+			? [
+					{
+						type: "banner",
+						variant: "default",
+						title: "It is archived",
+						description: "It is out of the lists and stays in the reports. Bring it back to change it.",
+					} as Block,
+					{ type: "actions", elements: [{ type: "button", action_id: "bring-back", label: "Bring it back", style: "primary", value: { view, id } }] } as Block,
+				]
+			: []),
+		...(problems.length > 0
+			? [{ type: "banner", variant: "alert", title: flight?.some ? "Not every ad shows" : "It doesn’t run", description: problems.join(" ") } as Block]
+			: []),
+		...(view === "orders" || view === "flights"
+			? doubled(
+					all.flights.filter((one) => (view === "orders" ? one.order_id : one.id) === id),
+					all,
+					now,
+				)
+			: []),
+		...(view === "orders" && order ? besideWhole(order, all) : []),
+		...(view === "orders" && order && lapsed(order, day)
+			? [
+					{
+						type: "banner",
+						variant: "alert",
+						title: "Its hold has ended",
+						description: `It held its days until ${brief(order.held_until)}, so they are free for others. Choose a later day to hold them again, or authorize it.`,
+					} as Block,
+				]
+			: []),
+		...(crowded.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at this issue again", description: crowded.join(" ") } as Block] : []),
+		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
+		...(missing.length > 0 ? [{ type: "banner", variant: "default", title: "What this ad loads", description: missing.join(" ") } as Block] : []),
+		...(creative?.format === "html" && !put?.on ? made(creative, details.code, server) : []),
+		...(flight
+			? [
+					stats([
+						{ label: "Now", value: flight.state },
+						{ label: "Served", value: flight.served, ...(flight.goal > 0 && { description: `of ${flight.goal.toLocaleString("en-US")}` }) },
+						{ label: "Seen", value: flight.seen },
+						{ label: "Clicks", value: flight.clicks },
+					]),
+				]
+			: []),
+		...(creative ? answered(creative, all, details, given, sizesFor(creative, all), server) : []),
+		...(view === "prospects" ? pitching(all.prospects.find((one) => one.id === id) as Prospect, all, given, day) : []),
+		...(view === "codes" ? coding(all.codes.find((one) => one.id === id) as Discount, all, day, server) : []),
+		...(tabs
+			? [tabs]
+			: [
+					form,
+					...related(view, id, all, stood, details, server, given, day),
+					...(creative ? talking(creative, all, details, given) : []),
+					{ type: "accordion", label: "Changes, and deleting it", block_id: `past-${view}-${id}`, default_open: false, blocks: past } as Block,
+				]),
 	];
 }

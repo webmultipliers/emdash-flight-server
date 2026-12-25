@@ -135,7 +135,7 @@ Whoever has the link can read the price. **Replace its link** or **Turn its link
 
 ## Have a sponsor accept an insertion order
 
-An insertion order is one booking on one page, for a finance department: both businesses, the places, the share, the days, the price, when to pay and your terms.
+An insertion order is one booking on one page, for a finance department: both businesses, the places, the share, the days, the price, when to pay and your terms. If you wrote [what each line costs](payments.md#what-each-line-costs), it says that too.
 
 1. Write how to pay and how to cancel in the terms under **Inventory**, **Sites**, if you haven't. Everyone who accepts a document accepts those.
 2. Open the order. It needs a price, or to be complimentary, and a flight or a mention.
@@ -144,7 +144,7 @@ An insertion order is one booking on one page, for a finance department: both bu
 
 The sponsor reads it on their booking page and types their name. You get an email, and **the exact words are kept** with the name and the time. They can print it, and you can open it on the order's screen.
 
-**If you change the order's days, places, share or price**, or when it is paid, the page asks the sponsor to accept a new one. It has the next number, such as 12-2, and the old one stays as it was. Send them the link again, because nobody is emailed by itself. Another ad, a new name for a placement or a pause asks for nothing.
+**If you change the order's days, places, share or price**, what each line costs, or when it is paid, the page asks the sponsor to accept a new one. It has the next number, such as 12-2, and the old one stays as it was. Send them the link again, because nobody is emailed by itself. Another ad, a new name for a placement or a pause asks for nothing.
 
 A missing acceptance stops nothing: the ad runs when you authorize the order. It is a record of what was agreed, not a certified signature, and nobody checks who types the name. If you need more than that, ask someone who knows the law where you are.
 
@@ -238,7 +238,7 @@ Good to know:
 - Less of the views never lowers the price of the order. The credit pays what is still open on it first, and the rest is theirs for another booking.
 - What you add without a payment is due with the next part, or two weeks later.
 - A break makes two flights out of one: before it and after it. Renewing the order copies the break too, and the price as it is then, so look at both on the draft.
-- An [insertion order](#have-a-sponsor-accept-an-insertion-order) that was accepted asks for a yes again when the price, the days or the share changed.
+- An [insertion order](#have-a-sponsor-accept-an-insertion-order) that was accepted asks for a yes again when the price, what each line costs, the days or the share changed.
 - One change waits at a time, a new one takes its place, and a sponsor can ask ten times a day.
 
 ## When the days are taken

@@ -8,7 +8,19 @@
  * the operator's records.
  */
 
-import { acceptable, accept, type Ask, hashOf, LONGEST as LONGEST_IN, type Papers, papersOf, standsAt, type Words, writeWords } from "./agreements.ts";
+import {
+	acceptable,
+	accept,
+	type Ask,
+	hashOf,
+	LONGEST as LONGEST_IN,
+	type Papers,
+	papersOf,
+	pricesTold,
+	standsAt,
+	type Words,
+	writeWords,
+} from "./agreements.ts";
 import { type Held, holding, HOLDS, type Sold, type Span } from "./availability.ts";
 import {
 	type Answer,
@@ -1549,6 +1561,7 @@ async function standingPage(
 	// The names a page has are its own site's.
 	const sites = site ? [site] : (booked?.sites ?? []);
 	const issues = booked ? sayIssues(booked.issues, booked.newsletters) : one?.agreed ? ((JSON.parse(one.agreed) as Agreed).issues ?? "") : "";
+	const prices = order && booked ? pricesTold(order, booked) : [];
 	const pages = parts(one?.pages ?? "").map((key) => sites.flatMap((each) => each.pages).find((each) => each.key === key)?.name ?? key);
 	return page(
 		unkept ? 422 : 200,
@@ -1580,7 +1593,7 @@ async function standingPage(
 			.map((each) => `<dt>${each.kind === "post" ? "Post" : "Podcast"}</dt><dd>${esc(each.name)}, ${esc(date(each.day))}</dd>`)
 			.join(
 				"",
-			)}${one?.status === "new" ? `<dt>${one.offers_until ? "Your offer" : "Price"}</dt><dd>${[`${price(one)}${one.offers_until && one.voice > 0 && one.placements ? `, for ${one.voice}% of the views` : ""}`, ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join("<br>")}</dd>` : ""}</dl>
+			)}${one?.status === "new" ? `<dt>${one.offers_until ? "Your offer" : "Price"}</dt><dd>${[`${price(one)}${one.offers_until && one.voice > 0 && one.placements ? `, for ${one.voice}% of the views` : ""}`, ...((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || [])].map(esc).join("<br>")}</dd>` : ""}${prices.length > 0 ? `<dt>Price</dt><dd>${prices.map(([line, said]) => `${esc(line)}: ${esc(said)}`).join("<br>")}</dd>` : ""}</dl>
 		${booked && order ? await changeBox(db, booked, order, name, pathname, today, now) : ""}
 		${one?.agreed ? `<p><a href="${esc(pathname)}?summary">What you asked for${(JSON.parse(one.agreed) as Agreed).terms ? " and agreed to" : ""}, to print or keep</a></p>` : ""}`,
 		sites[0],

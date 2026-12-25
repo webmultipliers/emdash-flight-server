@@ -66,7 +66,7 @@ export function lining(order: Order, all: Records, given: Record<string, string>
 				},
 				{
 					type: "context",
-					text: "A flight’s price is earned over its days, and a newsletter’s, a post’s or an episode’s on its day. Suggested credit, shares and effective rates go by them too. The sponsor still sees one price.",
+					text: "A flight’s price is earned over its days, and a newsletter’s, a post’s or an episode’s on its day. Suggested credit, shares and effective rates go by them too. Once they add up, the sponsor reads them too, on their page and on new papers. Whoever accepted an insertion order is asked to accept a new one.",
 				},
 			],
 		} as Block,

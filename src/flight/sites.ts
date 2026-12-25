@@ -21,6 +21,8 @@ export interface Site {
 	why: boolean;
 	/** Whether its ads are timed: how long each stayed in view once it was seen, up to a few seconds (count.ts). */
 	timing: boolean;
+	/** Whether an ad is paused here while its link is dead (found.ts). */
+	stops: boolean;
 	/** Whether an ad with another company's code waits until the reader lets that company in (consent.ts). */
 	holds: boolean;
 	/** Whether nobody has said so yet, because the site is from before there was a choice. Its ads don't wait then. */
@@ -57,7 +59,10 @@ export interface Site {
 	ceiling: number;
 }
 
-export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "listing" | "why" | "timing" | "holds" | "unasked" | "waits" | "tries"> & {
+export type SiteRow = Omit<
+	Site,
+	"domains" | "enabled" | "pages" | "selling" | "listing" | "why" | "timing" | "stops" | "holds" | "unasked" | "waits" | "tries"
+> & {
 	domains: string;
 	enabled: number;
 	pages: string;
@@ -65,6 +70,7 @@ export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "
 	listing: number;
 	why: number;
 	timing: number;
+	stops: number;
 	tries: number;
 	holds: number;
 	waits: number;
@@ -92,6 +98,7 @@ export function toSite(row: SiteRow): Site {
 		listing: row.listing === 1,
 		why: row.why === 1,
 		timing: row.timing === 1,
+		stops: row.stops === 1,
 		tries: row.tries === 1,
 		holds: row.holds === 1,
 		unasked: row.holds === 2,

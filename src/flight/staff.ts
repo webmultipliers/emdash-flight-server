@@ -57,6 +57,7 @@ const TAKES: Record<string, Job> = {
 		preview: "sell",
 		"preview-off": "sell",
 		"link-again": "sell",
+		"link-works": "sell",
 		change: "sell",
 		amend: "sell",
 		"change-use": "sell",
@@ -164,6 +165,7 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "letters", id: id(value) };
 		case "preview-off":
 		case "link-again":
+		case "link-works":
 			return { verb, table: "creatives", id: id(value) };
 		case "pick-use":
 			return { verb, table: "placements", id: id(about.id) };

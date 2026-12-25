@@ -27,7 +27,9 @@ import { advertise, openPage, setSteps } from "./advertise.ts";
 import { audit } from "./audit.ts";
 import { type Ad, LIMITS } from "./creative.ts";
 import { followed, forgetLink } from "./follow.ts";
+import { trustLinks } from "./look.ts";
 import { correspond, sendLetter, skipLetter } from "./letters.ts";
+import { wornOf } from "./worn.ts";
 import { inspect } from "./inspect.ts";
 import { replaceKey } from "./key.ts";
 import { coded, codeOf } from "./html.ts";
@@ -583,6 +585,9 @@ async function act(
 			for (const one of ad ? linksIn(ad) : []) await forgetLink(db, one.url);
 			return { place: { view: "creatives", id: Number(value) } };
 		}
+		case "link-works":
+			await trustLinks(db, Number(value), actor, now);
+			return { place: { view: "creatives", id: Number(value) }, done: "The ad can show. The server opens that link again in 30 days." };
 		case "preview-off":
 			await setPreview(db, Number(value), 0, actor, now);
 			return { place: { view: "creatives", id: Number(value) }, done: "The preview link no longer works." };
@@ -718,7 +723,7 @@ function same(interaction: BlockInteraction): Place {
 		return { view: "placements", id: Number((interaction.value as { id: number }).id) };
 	if (interaction.type === "block_action" && interaction.action_id === "change-use")
 		return { view: "creatives", id: Number((interaction.value as { id: number }).id) };
-	if (interaction.type === "block_action" && (interaction.action_id === "preview-off" || interaction.action_id === "link-again"))
+	if (interaction.type === "block_action" && (interaction.action_id === "preview-off" || ["link-again", "link-works"].includes(interaction.action_id)))
 		return { view: "creatives", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "pick-drop") return { view: "placements", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id === "offered") return { view: "requests" };
@@ -955,6 +960,7 @@ export function createPlugin() {
 							said,
 							own: sponsor && !closed && person.job !== "read" ? await ownOf(db, sponsor.id, all) : undefined,
 							acts: one?.view === "creatives" ? await actsIn(db, [one.id], { sites }) : undefined,
+							worn: one?.view === "creatives" ? await wornOf(db, one.id, now, sites) : undefined,
 							talk: one?.view === "creatives" ? await talkOn(db, [one.id]) : undefined,
 							followed: opening && (await followed(db, opening, server, now)),
 							pick: spot,

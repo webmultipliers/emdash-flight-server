@@ -1,18 +1,21 @@
 /**
- * Five checks, once an hour: an ad that should run but doesn't, a website that
- * stopped asking for ads, a placement asked for far more than usual, an order
- * that ends soon, and an ad that was needed by now and isn't there. Each is one
- * email when it starts, and the first two are one more when they are put right.
+ * The checks of every hour: an ad that should run but doesn't, or lost a
+ * picture or its page, a website that stopped asking for ads, a placement asked
+ * for far more than usual or whose ads nobody sees any more, an order that ends
+ * soon, and an ad that was needed by now and isn't there. Each is one email when
+ * it starts, and what can be put right is one more when it is.
  */
 
-import { ADS_OF } from "./ads.ts";
+import { ADS_OF, adsOf } from "./ads.ts";
 import { alerting, type Alert } from "./alerts.ts";
 import { answersFor } from "./approvals.ts";
+import { deadIn, goneNotes, isStopped } from "./found.ts";
 import { load } from "./load.ts";
 import { adsIn, lacking, missed, needsOf } from "./needs.ts";
 import { canRenew, endsSoon, renewed, renewsUntil } from "./orders.ts";
 import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
+import { takeSight, type Unseen } from "./sight.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
 import { type Creative, type Flight, type Order, type Placement, type Records, type Mention, RUNNING, siteOf, type Sponsor, standing } from "./store.ts";
 import { addDays, dayIn, written } from "./time.ts";
@@ -71,6 +74,19 @@ Nothing was paused or left out of the counts. If these aren’t readers, pause t
 	};
 }
 
+/** What the operator is told about a placement whose ads are served and hardly seen. */
+function hardlySeen(placement: Placement, site: Site, { since, was, now }: Unseen): Alert {
+	const percent = (part: number) => `${Math.round(part * 100)}%`;
+	return {
+		subject: `Readers hardly see the ads in ${placement.name} on ${site.name} any more`,
+		text: `Since ${written(since)}, ${percent(now)} of the ads served there were seen. In the weeks before it was ${percent(was)}.
+
+There are two usual reasons. The website may have changed, so that the slot is far down the page, hidden or covered: open a page that has it, on a phone too. Or programs that call themselves browsers ask for the ads: then far more were served than before, and Reports says how many came from hosting companies.
+
+Nothing was paused. You get one more email when the ads are seen again.`,
+	};
+}
+
 /**
  * What is wrong now, by a key that stays the same while it is.
  *
@@ -80,6 +96,7 @@ async function problems(
 	db: D1Database,
 	all: Records,
 	pulse: Pulse,
+	sight: Map<number, Unseen>,
 	before: Set<string>,
 	now: number,
 ): Promise<{ found: Map<string, Alert>; live: Set<string> }> {
@@ -111,6 +128,9 @@ async function problems(
 		}
 		live.add(whole);
 		for (const one of its) {
+			const unseen = sight.get(one.id);
+			if (unseen) found.set(`seen:${one.id}`, hardlySeen(one, site, unseen));
+			live.add(`seen:${one.id}`);
 			const rush = `rush:${one.id}`;
 			const much = before.has(rush) ? pulse.rushing(one.id) : pulse.rush(one.id);
 			if (much) found.set(rush, much === true ? { subject: "", text: "" } : rushed(one, site, much, now));
@@ -135,7 +155,35 @@ async function problems(
 		const starts = flight.starts > order.starts ? flight.starts : order.starts;
 		const where = `${placement.name} on ${site.name}`;
 		if (RUNNING.includes(state)) live.add(`flight:${flight.id}`);
-		if (starts <= today && ["Not running", "Site off", "Placement off"].includes(state)) {
+		for (const { creative: id } of adsOf(flight)) {
+			const ad = all.creatives.find((one) => one.id === id);
+			if (isUp(state)) live.add(`gone:${id}`);
+			if (ad && isTold(ad, state, site)) live.add(`dead:${id}`);
+		}
+		for (const { creative: id } of adsOf(flight)) {
+			const ad = all.creatives.find((one) => one.id === id);
+			if (!ad) continue;
+			const [dead] = deadIn(ad);
+			if (dead && isTold(ad, state, site)) {
+				const stopped = isStopped(ad, site);
+				found.set(`dead:${ad.id}`, {
+					subject: `${sponsor(order)}’s ad leads to a dead page`,
+					text: `${dead.says} It was so on every try for a day.\n\nThe link is ${dead.name === "Link" ? "the one" : "one of the cards"} of creative #${ad.id}, which is booked in ${where}. ${
+						stopped
+							? "The ad is paused there, and its order isn’t. It shows again when the page answers or its link is changed, or as soon as you say on the creative’s screen that the link works."
+							: "Nothing was paused. Ask the sponsor for another link, or say on the creative’s screen that it works. In the site’s settings you can have such ads paused."
+					} You get one more email when this is over.`,
+				});
+			}
+			if (!isUp(state) || goneNotes(ad).length === 0) continue;
+			found.set(`gone:${ad.id}`, {
+				subject: `Something of ${sponsor(order)}’s ad is gone`,
+				text: `${goneNotes(ad).join(" ")}\n\nIt is creative #${ad.id}, and it runs in ${where}. Nothing was paused. You get one more email when nothing is missing.`,
+			});
+		}
+		// An ad that is paused for its link has an email of its own.
+		const resting = state === "Not running" && adsOf(flight).every((ad) => all.creatives.some((one) => one.id === ad.creative && isStopped(one, site)));
+		if (starts <= today && !resting && ["Not running", "Site off", "Placement off"].includes(state)) {
 			const reason = state === "Site off" ? "The site is turned off." : state === "Placement off" ? "The placement is turned off." : why.join(" ");
 			found.set(`flight:${flight.id}`, {
 				subject: `${sponsor(order)}’s ad isn’t running`,
@@ -204,14 +252,29 @@ async function lateAds(db: D1Database, now: number): Promise<Map<string, Alert>>
 	return found;
 }
 
+/** Whether a flight shows, or will by itself: then something wrong with its ad is worth an email. */
+const isUp = (state: string): boolean => RUNNING.includes(state) || state === "Scheduled";
+
+/** The same for a dead link, which can be why the flight doesn't show. */
+const isTold = (ad: Creative, state: string, site: Site): boolean => isUp(state) || (state === "Not running" && isStopped(ad, site));
+
+/** What the second email says, by what the first was about. */
+const OVER: Record<string, string> = {
+	flight: "This is over. The ad can show again.",
+	dead: "The page answers again, or the ad has another link, or someone said that its link works.",
+	seen: "Its ads are seen about as often as before.",
+	gone: "Nothing of the ad is missing any more.",
+};
+
 /** Look at everything once, and add an alert for what is new and for what was put right. */
 export async function watch(db: D1Database, now: number): Promise<void> {
 	await ready(db);
 	// The first day that isn't over somewhere.
 	const all = await running(db, addDays(new Date(now * 1000).toISOString().slice(0, 10), -1));
 	const pulse = await takePulse(db, now);
+	const sight = await takeSight(db, now);
 	const { results: before } = await db.prepare("SELECT key, subject FROM watched").all<{ key: string; subject: string }>();
-	const { found, live } = await problems(db, all, pulse, new Set(before.map((one) => one.key)), now);
+	const { found, live } = await problems(db, all, pulse, sight, new Set(before.map((one) => one.key)), now);
 	for (const [key, alert] of await lateAds(db, now)) found.set(key, alert);
 	const steps = [
 		// One that is there already changes nothing, so it adds no email.
@@ -232,7 +295,7 @@ export async function watch(db: D1Database, now: number): Promise<void> {
 								db,
 								{
 									subject: `Fixed: ${subject}`,
-									text: key.startsWith("flight:") ? "This is over. The ad can show again." : "This is over. Pages ask for ads again.",
+									text: OVER[key.split(":")[0]] ?? "This is over. Pages ask for ads again.",
 								},
 								now,
 							),

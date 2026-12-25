@@ -193,7 +193,11 @@ export function overview(
 			? some("attention", "Needs attention", attention, (rows) =>
 					table(
 						[opens("Flight"), { key: "placement", label: "Placement" }, { key: "problems", label: "Problem", long: true }],
-						rows.map((one) => ({ open: open("flights", one.id, sponsor(one)), placement: placement(one), problems: one.problems.join(" ") })),
+						rows.map((one) => ({
+							open: open("flights", one.id, sponsor(one)),
+							placement: placement(one),
+							problems: [...one.problems, ...one.notes].join(" "),
+						})),
 						"",
 					),
 				)

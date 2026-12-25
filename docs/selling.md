@@ -262,6 +262,25 @@ An ad's screen and a new request have a part called **Worth a look**. It is advi
 
 What wasn't looked at is said too, such as the words inside a picture. The sponsor sees the weak spots above the button that approves the ad.
 
+### What the server looks at each day
+
+An ad can break while it runs. So once a day the server looks at each ad that runs, or begins tomorrow:
+
+- **Are its pictures, films and files still there?** One that is gone is named on the flight, on the ad's own screen and on the Overview under **Needs attention**. Upload it again, or choose another.
+- **Do its links still open?** A page that is gone, a website that nothing answers at, and one that shows an error count as a failed try. After the first one the server tries again every half day. After three in a row, so after a day, the link is called dead. A website that turns robots away or is slow never is, because nobody can tell from here. Then the flight says nothing, and you still have to [look yourself](#weak-spots-and-whether-the-link-works).
+
+If the page is there after all, press **The link works** on the ad's screen. The server then leaves that link alone for 30 days.
+
+**An ad with a dead link goes on**, because the server could be wrong about what a sponsor paid for. To have it paused instead, turn on **Pause an ad while its link is dead** in the site's settings, under **Ads on the site**. Then only that ad stops: its order goes on, and so do the other ads of its flight, which take its turns. It comes back by itself when the page answers or the link is changed, and at once when you press **The link works**. A card that leads nowhere pauses nothing.
+
+Every administrator gets [one email](emails.md#what-administrators-get) when something is found, and one more when it is put right.
+
+### When readers stop clicking an ad
+
+An ad that ran for weeks is often seen past. Its screen says so when readers click it far less than in its own first two weeks: it names both numbers, and has a button to add another ad. Several ads of one flight take turns, so the sponsor gets as much as before.
+
+The server compares the last two weeks with the first two, from the day the ad's words or picture were last changed, and only in places that had the ad both times. It says nothing about an ad that was clicked fewer than 40 times in its first two weeks, or where the difference could be chance. Most ads are clicked too seldom to tell. Nothing is changed, and nobody is emailed.
+
 ## One picture in every size
 
 A package can have placements of different sizes, such as a wide banner over the page and a tall one beside it. For that, turn on **Let sponsors send a picture** on the package.

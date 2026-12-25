@@ -169,6 +169,7 @@ export function r2() {
 					}
 				: null;
 		},
+		head: async (key: string) => (files.has(key) ? { key } : null),
 		put: async (key: string, data: Uint8Array | ArrayBuffer) => void files.set(key, { data: new Uint8Array(data).slice(), at: NOW }),
 		delete: async (keys: string | string[]) => [keys].flat().forEach((key) => files.delete(key)),
 		// Two to a page, so that there is a next one.

@@ -33,6 +33,7 @@ import { allows, offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./
 import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { divide, PAYS } from "./prices.ts";
 import { overOn } from "./days.ts";
+import { deadProblems, notesOn } from "./found.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
@@ -825,7 +826,13 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("enabled" in record) values.enabled = Boolean(record.enabled);
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
 	if (table === "sites")
-		Object.assign(values, { selling: (record as Site).selling, listing: (record as Site).listing, why: (record as Site).why, timing: (record as Site).timing });
+		Object.assign(values, {
+			selling: (record as Site).selling,
+			listing: (record as Site).listing,
+			why: (record as Site).why,
+			timing: (record as Site).timing,
+			stops: (record as Site).stops,
+		});
 	if (table === "sites")
 		Object.assign(values, {
 			holds: (record as Site).unasked ? undefined : (record as Site).holds,
@@ -923,6 +930,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			listing: values.listing === true ? 1 : 0,
 			why: values.why === true ? 1 : 0,
 			timing: values.timing === true ? 1 : 0,
+			stops: values.stops === true ? 1 : 0,
 			// A site made from now on waits. One from before does what it did, until someone says.
 			holds: values.holds === undefined && old?.unasked ? 2 : (values.holds ?? !old) === true ? 1 : 0,
 			waits: values.waits === true ? 1 : 0,
@@ -1452,6 +1460,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "selling") return `page for sponsors ${row.selling ? "turned on" : "turned off"}`;
 				if (name === "listing") return `page that names its sponsors ${row.listing ? "turned on" : "turned off"}`;
 				if (name === "why") return row.why ? "readers can ask why they see an ad" : "readers can no longer ask why they see an ad";
+				if (name === "stops") return row.stops ? "an ad whose link is dead is paused" : "an ad whose link is dead goes on";
 				if (name === "timing") return row.timing ? "time in view is counted" : "time in view is no longer counted";
 				if (name === "tries")
 					return row.tries ? "sponsors can see an ad in place while they type it" : "sponsors can no longer see an ad in place while they type it";
@@ -1554,6 +1563,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 					listing: Number((old as unknown as Site).listing),
 					why: Number((old as unknown as Site).why),
 					timing: Number((old as unknown as Site).timing),
+					stops: Number((old as unknown as Site).stops),
 					holds: (old as unknown as Site).unasked ? 2 : Number((old as unknown as Site).holds),
 					waits: Number((old as unknown as Site).waits),
 					tries: Number((old as unknown as Site).tries),
@@ -2102,6 +2112,8 @@ export interface Standing {
 	problems: string[];
 	/** Whether those problems keep out only some of its ads, while the others show. */
 	some: boolean;
+	/** What to know about its ads that keeps none of them out, such as a picture that is gone. */
+	notes: string[];
 	/** The last day it can run, or empty. */
 	ends: string;
 	/** Whether its goal, or today's part of it, has been served. */
@@ -2133,7 +2145,7 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
 	const site = all.sites.find((one) => one.id === placement?.site_id);
 	if (!order || !placement || !site || ads.includes(undefined))
-		return { state: "Not running", problems: ["One of its records is missing."], some: false, ends: flight.ends, spent: null };
+		return { state: "Not running", problems: ["One of its records is missing."], some: false, notes: [], ends: flight.ends, spent: null };
 
 	const today = dayIn(now, site.time_zone);
 	const days = shared(flight, order);
@@ -2151,10 +2163,13 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	// One ad that can't show leaves its turns to the others. When none can, the flight doesn't run.
 	const each = (ads as Creative[]).map((one) => ({
 		id: one.id,
-		problems: [...adProblems(one, placement), ...overOn(one, today), ...offerProblems(one.url, flight.tier, site)],
+		problems: [...adProblems(one, placement), ...overOn(one, today), ...offerProblems(one.url, flight.tier, site), ...deadProblems(one, site)],
 	}));
 	const some = problems.length === 0 && each.some((one) => one.problems.length > 0) && each.some((one) => one.problems.length === 0);
-	problems.push(...each.flatMap((one) => (one.problems.length > 0 && each.length > 1 ? [`Ad #${one.id}: ${one.problems.join(" ")}`] : one.problems)));
+	const byAd = (its: { id: number; says: string[] }[]) =>
+		its.flatMap(({ id, says }) => (says.length > 0 && its.length > 1 ? [`Ad #${id}: ${says.join(" ")}`] : says));
+	problems.push(...byAd(each.map((one) => ({ id: one.id, says: one.problems }))));
+	const notes = byAd((ads as Creative[]).map((one) => ({ id: one.id, says: notesOn(one, site) })));
 
 	let state = "Live";
 	if (order.status !== "authorized") state = order.status === "paused" ? "Paused" : `Order ${STATUSES[order.status]?.toLowerCase()}`;
@@ -2167,22 +2182,22 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	else if (spent === "goal") state = "Goal reached";
 	else if (!opens(flight, weekHourIn(now, site.time_zone))) state = "Waits for its hours";
 	else if (spent) state = "Done for today";
-	return { state, problems, some, ends: days.ends, spent };
+	return { state, problems, some, notes, ends: days.ends, spent };
 }
 
 /** Whether someone has to look at a flight: it should run and doesn't, or it runs with something wrong, such as one of its ads. */
-export const needsAttention = ({ state, problems }: Pick<Standing, "state" | "problems">): boolean =>
-	state === "Not running" || (problems.length > 0 && RUNNING.includes(state));
+export const needsAttention = ({ state, problems, notes }: Pick<Standing, "state" | "problems" | "notes">): boolean =>
+	state === "Not running" || (problems.length + notes.length > 0 && RUNNING.includes(state));
 
 /** Which of the flights that still matter are in each view of their list, by what they do now. */
 export function viewsOf(all: Records, now: number): Record<string, number[]> {
 	const views: Record<string, number[]> = { attention: [], live: [], coming: [], drafts: [], paused: [], ended: [] };
 	for (const flight of all.flights) {
-		const { state, problems, ends } = standing(flight, all, now);
+		const { state, problems, notes, ends } = standing(flight, all, now);
 		const placement = all.placements.find((one) => one.id === flight.placement_id);
 		const today = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
 		if (ends !== "" && ends < today) continue;
-		if (needsAttention({ state, problems })) views.attention.push(flight.id);
+		if (needsAttention({ state, problems, notes })) views.attention.push(flight.id);
 		if (RUNNING.includes(state)) views.live.push(flight.id);
 		else if (state === "Scheduled") views.coming.push(flight.id);
 		else if (state === "Goal reached") views.ended.push(flight.id);

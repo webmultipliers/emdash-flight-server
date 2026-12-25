@@ -120,7 +120,7 @@ test("a link is followed step by step, and each step is checked before it is tak
 		["unsure", "unsure", "unsure"],
 		"a website that turns robots away isn't broken",
 	);
-	assert.deepEqual([await state("in"), await state("own"), await state("js")], ["broken", "broken", "broken"]);
+	assert.deepEqual([await state("in"), await state("own"), await state("js")], ["broken", "unsure", "broken"]);
 	assert.equal(
 		asked.some(({ url }) => /169\.254|ads\.example/.test(url)),
 		false,

@@ -75,6 +75,7 @@ import { story, type Talk, talkOn } from "./talk.ts";
 import { LEFT } from "./days.ts";
 import { dayIn } from "./time.ts";
 import { toOffer } from "./waiting.ts";
+import { sayWorn, wornOf } from "./worn.ts";
 
 export interface Desk {
 	db: D1Database;
@@ -108,6 +109,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		selling: "true or false: whether it has a public page where sponsors ask for its packages",
 		listing: "true or false: whether it has a public page that tells readers who sponsors it; only sponsors with listed are on it",
 		timing: "true or false: whether its ads are timed, so reports say how many seconds an ad stayed in view on average once it was seen, up to 10",
+		stops: "true or false: whether an ad is paused there while its link is dead: its page was gone on every try for a day. The operator is emailed either way",
 		why: "true or false: whether readers can press an ad's label to learn why they see it, to report it, and to stop seeing its sponsor, which their own browser remembers",
 		holds:
 			"true or false: whether an ad with another company's code waits until the site's consent tool says that the reader let that company in; true for a new site",
@@ -388,7 +390,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 	}
 	if (table !== "flights") return { kind: table, id, archived, fields };
 	const flight = record as Flight;
-	const { state, problems } = standing(flight, all, now);
+	const { state, problems, notes } = standing(flight, all, now);
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
 	const order = all.orders.find((one) => one.id === flight.order_id);
 	const day = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
@@ -407,7 +409,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 		placement: placement?.name,
 		site: all.sites.find((one) => one.id === placement?.site_id)?.name,
 		state,
-		problems,
+		problems: [...problems, ...notes],
 		booked_over: doubled.length > 0 ? spans(doubled, all) : undefined,
 		never_beside: never.length > 0 ? never : undefined,
 		served: flight.served,
@@ -582,6 +584,7 @@ export const TOOLS: Record<string, Tool> = {
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
 			const all = await load(db, wantOf({ view: table, id: which }, now));
+			const worn = table === "creatives" ? await wornOf(db, which, now) : null;
 			return {
 				note: UNTRUSTED,
 				record: told(table, which, all, now),
@@ -602,6 +605,7 @@ export const TOOLS: Record<string, Tool> = {
 				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
 				...(table === "creatives" && {
 					sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which), await talkOn(db, [which])),
+					clicked_less: worn ? sayWorn(worn) : undefined,
 				}),
 				...(table === "placements" && (await latelyOf(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),
 				...(table === "packages" && (await suggestedFor(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),

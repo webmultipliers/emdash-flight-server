@@ -19,9 +19,12 @@ Every administrator gets an email about:
 - a new request, a sponsor's answer about their ad, and that they wrote something [under it](selling.md#versions-of-an-ad-and-the-talk-about-it);
 - a sponsor who changed a running order, or asks to, or sent [another picture](selling.md#changes-while-an-ad-runs);
 - an ad that should run and doesn't, and when it is put right;
+- an ad that runs and has lost [a picture or a file](selling.md#what-the-server-looks-at-each-day), and when nothing is missing any more;
+- an ad whose link leads to [a dead page](selling.md#what-the-server-looks-at-each-day), and when that is over;
 - a website or placement that stopped asking for ads;
 - a [Cloudflare limit](costs.md#hear-about-it-before-a-limit) that is nearly used up, before the ads stop or cost more;
 - a placement that suddenly gets [far more traffic than usual](#when-traffic-jumps);
+- a placement whose ads are served and [hardly seen any more](#when-ads-are-no-longer-seen), and when they are again;
 - an ad that was needed by a day that is over, and still lacks something;
 - an order that ends within two weeks, and a sponsor whose time to [renew first](selling.md#let-a-sponsor-renew-first) is over;
 - a payment through Stripe, a dispute, or Stripe refusing your key;
@@ -39,6 +42,14 @@ Once an hour the server compares how often each placement was asked for with the
 The reason can be a popular article, or a program that calls itself a browser. The server can't tell, so it pauses nothing and counts everything. Look at **Reports**: where many ads are served and hardly any are seen or clicked, they were probably no readers. Then pause the orders there until it is over.
 
 You get no email about a placement that is newer than a week, or that had fewer than 20 requests on one of those days: nothing says what is usual there.
+
+### When ads are no longer seen
+
+A new theme can push a slot far down the page, hide it or cover it. Its ads are still served, and nobody sees them. So once a day the server looks at what part of a placement's ads was seen, and compares it with the same placement's last four weeks. When it falls to under half of that, such as from 60% to 4%, you get one email with both numbers and the day it began. You get one more when it is right again.
+
+Programs that call themselves browsers can look the same: they ask for many ads and see none. The email names both reasons, because the server can't tell them apart. Open a page with that slot first, on a phone too.
+
+You get no email about a placement that served fewer than 200 ads in the last three days, or that hasn't been in use for a week: then a few readers more or less change the number by themselves. Nothing is paused.
 
 ## Emails to sponsors
 

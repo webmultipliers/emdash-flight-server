@@ -10,6 +10,7 @@ import { tidyCode } from "./html.ts";
 import { tidyImports } from "./import.ts";
 import { attempt, type Job, tellStuck } from "./jobs.ts";
 import { correspond, tellLate } from "./letters.ts";
+import { lookAtAds } from "./look.ts";
 import { lookForPayments } from "./pay.ts";
 import { tidyPictures } from "./pictures.ts";
 import { sumUp } from "./sums.ts";
@@ -40,6 +41,7 @@ const HOURLY: Partial<Record<Job, Work>> = {
 	letters: (db, _, now) => correspond(db, now),
 	sums: (db, _, now) => sumUp(db, now),
 	usage: (db, _, now) => takeUsage(db, now),
+	look: lookAtAds,
 };
 
 /** The minute of the hour of each hourly job, by its place among them. Every tenth minute is left to the clicks and payments. */

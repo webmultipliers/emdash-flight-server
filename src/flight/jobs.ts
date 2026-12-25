@@ -26,6 +26,7 @@ export const JOBS = {
 	credits: "Credit that ran out isn’t ended.",
 	letters: "Emails to sponsors aren’t written.",
 	sums: "Results of days that are over aren’t added up, so screens read more of your database. The numbers stay right.",
+	look: "Nobody looks whether the pictures and files of your ads are still there, and whether their links open.",
 	usage: "Nobody looks how much of Cloudflare’s limits this server uses.",
 	connections: "Other tools you connected aren’t told about changes.",
 	emails: "Emails to you and to sponsors aren’t sent.",

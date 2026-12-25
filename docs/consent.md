@@ -19,7 +19,7 @@ Some laws, such as those of Europe on what is read from a device, may ask for co
 
 ## Ads with another company's code wait
 
-On a site's screen, under **Consent**, there is **Ads with another company's code wait for consent**. It is on for a site you add now. A site from before version 0.67.0 goes on as it was until you turn it on, and the Overview tells you when such ads are live there.
+On a site's screen, under **Settings**, **Consent**, there is **Ads with another company's code wait for consent**. It is on for a site you add now. A site from before version 0.67.0 goes on as it was until you turn it on, and the Overview tells you when such ads are live there.
 
 When it is on:
 

@@ -2,6 +2,12 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.69.0
+
+- **Long screens are in tabs.** An order was one page of up to six phone screens. Now it opens on its flights and what its ad still needs, with **Money**, **For the sponsor**, **Settings** and **Changes** beside it. A website, a placement, a package, a sponsor and a flight work the same way.
+- **Forms show what most people fill in.** The other parts are closed, and each says what is set in it. Everything that was there still is, and what you type stays while you look at another tab.
+- **Archiving and deleting are under Changes**, last on every record, away from what you use each day.
+
 ## 0.68.0
 
 - **One order can be part paid and part traded.** A sponsor pays $100 for the ad and mentions you in return for the post: that is one order now, with one page for them. Open the order, and under **What each line costs** say for each line whether it is paid, traded or given free. What a traded line would have cost is yours to state, and is never a part of the order's price. [How it works](docs/payments.md#pay-for-one-part-and-trade-for-another).

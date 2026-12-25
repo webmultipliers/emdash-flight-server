@@ -203,7 +203,7 @@ export function sell(all: Records, stood: Stood[], server: string, today: string
 					{
 						type: "actions",
 						elements: [
-							go("Your logo and color", { view: "sites", id: site.id }),
+							go("Your logo and color", { view: "sites", id: site.id, tab: "Settings" }),
 							go("Get paid with Stripe", { view: "connections" }),
 							link("Emails", `${LATER}/emails.md`),
 							link("Prices that change", `${LATER}/selling.md#prices-that-depend-on-the-days`),

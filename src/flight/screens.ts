@@ -67,6 +67,8 @@ export interface Place {
 	view: View;
 	id?: number | "new";
 	given?: Record<string, string>;
+	/** Which tab of a record's screen opens, by its name. */
+	tab?: string;
 }
 
 /** What only one record's screen reads. */
@@ -150,7 +152,7 @@ export interface Details {
 	imports?: Importing;
 }
 
-export function screen({ view, id, given = {} }: Place, all: Records, details: Details, server: string, now: number): Block[] {
+export function screen({ view, id, given = {}, tab }: Place, all: Records, details: Details, server: string, now: number): Block[] {
 	// It says nothing of what each flight does, which takes long to tell of thousands.
 	if (view === "availability") return availability(all, given, now);
 	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
@@ -211,6 +213,6 @@ export function screen({ view, id, given = {} }: Place, all: Records, details: D
 			},
 		];
 	}
-	if (id !== undefined && all[view].some((one) => one.id === id)) return record(view, id, all, stood, details, given, server, today, now);
+	if (id !== undefined && all[view].some((one) => one.id === id)) return record(view, id, all, stood, details, given, server, today, now, tab);
 	return list(view, all, stood, server, today, details.lately ?? new Map(), details.clicked);
 }

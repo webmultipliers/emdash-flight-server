@@ -78,7 +78,7 @@ A spot with nothing booked closes, and isn't in your feed.
 
 ## Sell a category
 
-1. In the ad server, open **Inventory**, **Sites**, then your website. Under **Pages and targeting**, add a line with `category:` and the category's slug, then a name: `category:recipes Recipes`. For a tag it is `tag:`. The slug is on the category's screen in WordPress.
+1. In the ad server, open **Inventory**, **Sites**, then your website. Under **Settings**, **Ads on the site**, **Pages and targeting**, add a line with `category:` and the category's slug, then a name: `category:recipes Recipes`. For a tag it is `tag:`. The slug is on the category's screen in WordPress.
 2. Open the flight under **Delivery**, **Flights**, then **Pages, devices, countries and hours**, and tick it.
 
 The ad then shows only on that category's own page and on the posts in it, wherever its placement has a spot there. A post in a subcategory counts only for the categories it is in. A slug with letters outside `a` to `z`, such as Japanese ones, is left out: give that category a slug in plain letters to sell it. If you change a slug later, add a line for the new one and tick it on the flights.

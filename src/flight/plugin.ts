@@ -96,11 +96,11 @@ async function ownOf(db: D1Database, sponsor: number, all: Records): Promise<{ p
 
 /** A place named by a button, or by the page's address. The dashboard's widget is the overview. */
 function toPlace(value: unknown): Place {
-	const { view, id, given } = (value ?? {}) as Record<string, unknown>;
+	const { view, id, given, tab } = (value ?? {}) as Record<string, unknown>;
 	if (!isView(view)) return { view: "overview" };
 	const known = id === "new" || Number.isInteger(id) ? (id as Place["id"]) : undefined;
 	const text = Object.entries(typeof given === "object" && given !== null ? given : {}).filter((one): one is [string, string] => typeof one[1] === "string");
-	return { view, id: known, given: Object.fromEntries(text) };
+	return { view, id: known, given: Object.fromEntries(text), ...(typeof tab === "string" && { tab }) };
 }
 
 type Bindings = FlightEnv & { /** EmDash's own database, where the media library is. */ DB: D1Database };
@@ -359,7 +359,7 @@ async function act(
 		if (table === "placements" && [values.fill_1, values.fill_2, values.fill_3].includes("network"))
 			return {
 				place: { view: table, id },
-				done: "Saved. The company behind the tag learns the IP address and browser of readers who get it. Words for your privacy policy are below.",
+				done: "Saved. The company behind the tag learns the IP address and browser of readers who get it. Words for your privacy policy are under “When nothing is sold”.",
 			};
 		// What the steps on the Overview asked for leads back to them.
 		if (which === "new" && about === "overview") return { place: { view: "overview" }, done: "Added. Here is the next step." };

@@ -69,7 +69,7 @@ Late parts never stop an ad.
 
 ## Follow up on late payments
 
-On a site's screen, under **Emails to sponsors**:
+On a site's screen, under **Settings**, **Emails to sponsors**:
 
 - **Late payments** is the days after a payment was due on which its sponsor is emailed, such as `1, 7, 14`. Left empty, they get one, on the next day. It needs [emails to sponsors](emails.md) on, and you can still read each one first.
 - **Tell me after so many days** emails the administrators that a payment is late. It works without emails to sponsors too.
@@ -82,7 +82,7 @@ A late payment never stops an ad. To stop one, pause its order.
 
 One order can be for things that aren't worth the same, such as a sponsored post for $400 and ad space for $100. Say so, and credit, months and shares go by it.
 
-1. Open the order. Under **What each line costs**, write a price for each flight and for each newsletter, post or episode. Leave one empty if it comes with the others.
+1. Open the order. Under **Money**, **What each line costs**, write a price for each flight and for each newsletter, post or episode. Leave one empty if it comes with the others.
 2. Press **Save the prices**. They count once they add up to the order's price. Until then the screen says how much is missing or too much, and the order has one price as before.
 
 - These are what the lines cost, not when the order is paid. For that, see [paid in parts](#paid-in-parts).
@@ -96,7 +96,7 @@ One order can be for things that aren't worth the same, such as a sponsored post
 A sponsor can pay for the ad and give you something else for the post, in one order.
 
 1. Give the order the price of what is paid, such as $100.
-2. Open **What each line costs**. For the post, choose **Traded** under how it is paid, or **Given free** if you get nothing for it. If only one line is left that is paid, it needs no price of its own.
+2. Under **Money**, open **What each line costs**. For the post, choose **Traded** under how it is paid, or **Given free** if you get nothing for it. If only one line is left that is paid, it needs no price of its own.
 3. Next to a traded line you can write what it would have cost. That is the value you state, for your reports. It is never a part of the order's price.
 4. Write **What you got for what is traded**, such as "Two mentions in their newsletter", and what that is worth to you. Press **Save the prices**.
 
@@ -110,7 +110,7 @@ A sponsor can pay for the ad and give you something else for the post, in one or
 
 When a booking got fewer views than it was sold, you can owe the sponsor a part of its price instead of money or a free renewal.
 
-1. On the order, under **Did it get what it was sold?**, open **Give credit**. Where the order fell short, it suggests an amount: the part of the price for the views it didn't get, on the days that are over. Change it as you like. Where the order has [a price for each line](#what-each-line-costs), only the ad's own price counts. An order that is also for a post, a newsletter or an episode gets no suggestion without them. You can also give credit on the sponsor's own screen, for no order.
+1. On the order, under **Money**, open **Give credit for a problem**. Where the order fell short, it suggests an amount: the part of the price for the views it didn't get, on the days that are over. Change it as you like. Where the order has [a price for each line](#what-each-line-costs), only the ad's own price counts. An order that is also for a post, a newsletter or an episode gets no suggestion without them. You can also give credit on the sponsor's own screen, for no order.
 2. Say why, and the last day to use it if there is one. The sponsor reads both on the page of each of their bookings.
 3. On a renewal or any other paid order of theirs, open **Payments** and use it. The order then owes that much less, and one that [goes live once it is paid](#goes-live-once-it-is-paid) does so when credit and money cover all of it.
 

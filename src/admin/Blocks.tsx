@@ -14,18 +14,31 @@ import { wordsOf } from "./table.ts";
 const addressOf = (target: LinkTarget): string | null => (target.kind === "external" && /^https?:\/\//.test(target.url) ? target.url : null);
 
 function Panels({ block, send }: { block: TabBlock; send: Send }) {
-	const [at, setAt] = useState("0");
-	const panel = block.panels[Number(at)] ?? block.panels[0];
+	// By its name, because a tab can come or go while another one is open.
+	const [named, setNamed] = useState((block.panels[block.default_tab ?? 0] ?? block.panels[0])?.label);
+	const at = block.panels.some((one) => one.label === named) ? named : block.panels[0]?.label;
+	// A record's tabs stay as they were left, so that what was typed in one is there after a look at another.
+	const [seen, setSeen] = useState<(string | undefined)[]>([at]);
+	const stays = block.block_id?.startsWith("tabs-");
 	return (
 		<div className="flight-screen">
 			<Tabs
 				variant="underline"
 				className="flight-views"
 				value={at}
-				onValueChange={setAt}
-				tabs={block.panels.map(({ label }, index) => ({ value: String(index), label }))}
+				onValueChange={(now) => {
+					setNamed(now);
+					setSeen((old) => (old.includes(now) ? old : [...old, now]));
+				}}
+				tabs={block.panels.map(({ label }) => ({ value: label, label }))}
 			/>
-			{panel && <Blocks key={at} blocks={panel.blocks} send={send} />}
+			{block.panels
+				.filter((one) => one.label === at || (stays && seen.includes(one.label)))
+				.map((one) => (
+					<div key={one.label} hidden={one.label !== at}>
+						<Blocks blocks={one.blocks} send={send} />
+					</div>
+				))}
 		</div>
 	);
 }

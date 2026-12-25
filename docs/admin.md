@@ -55,6 +55,13 @@ The menu has four folders, and Overview and Reports on their own.
 
 What became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](selling.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
 
+### A record's screen
+
+A website, a placement, a package, a sponsor, an order and a flight open in tabs. The first has what you most often come for: an order's flights and what its ad still needs, or a flight's results. A placement without a spot opens where you choose one.
+
+- **Settings** has the form. The parts few people need are closed, and each says what is set in it. What you type stays while you look at another tab, and is saved when you press **Save**.
+- **Changes** has who changed what, and the buttons that archive or delete it.
+
 ### Server
 
 - **People**: who else can sign in, and what each can do.

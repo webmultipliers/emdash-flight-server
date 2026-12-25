@@ -1,15 +1,16 @@
 /** Draws a form from Kumo's own fields: a short name over each, what explains it under it, and long forms in named groups. */
 
-import { Button, Checkbox, Input, InputArea, Select, Switch } from "@cloudflare/kumo";
+import { Button, Checkbox, Collapsible, Input, InputArea, Select, Switch } from "@cloudflare/kumo";
 import { type FormBlock, type FormField, renderElement } from "@emdash-cms/blocks";
 import { type KeyboardEvent, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 
-import { grouped, said } from "./form.ts";
+import { grouped, said, sayWhat } from "./form.ts";
 import type { Send } from "./Table.tsx";
 
 type Values = Record<string, unknown>;
 /** A field as Flight's screens send it: the group it stands in, and what a toggle explains. */
-type Field = FormField & { group?: string; description?: string };
+type Field = FormField & { group?: string; folds?: boolean; description?: string };
 
 /** Kinds of input where Enter sends the form. */
 const SENDS = ["text", "number", "email", "url", "password", "search", "tel", "date"];
@@ -140,6 +141,7 @@ const wide = (field: Field): boolean => field.type === "checkbox" || field.type 
 export function Form({ block, send, main }: { block: FormBlock; send: Send; main: boolean }) {
 	const all = block.fields as Field[];
 	const within = useRef<HTMLDivElement>(null);
+	const [opened, setOpened] = useState<Record<string, boolean>>({});
 	const [values, setValues] = useState<Values>(() =>
 		Object.fromEntries(
 			all
@@ -149,7 +151,14 @@ export function Form({ block, send, main }: { block: FormBlock; send: Send; main
 	);
 
 	// The browser says what is wrong with a number or a day, at the field.
-	const fits = () => [...(within.current?.querySelectorAll<HTMLInputElement>("input, select, textarea") ?? [])].every((one) => one.reportValidity());
+	const fits = () => {
+		const wrong = [...(within.current?.querySelectorAll<HTMLInputElement>("input, select, textarea") ?? [])].find((one) => !one.checkValidity());
+		// It can't say so in a part that is closed.
+		const part = wrong?.closest<HTMLElement>("[data-part]")?.dataset.part;
+		if (part) flushSync(() => setOpened((old) => ({ ...old, [part]: true })));
+		wrong?.reportValidity();
+		return !wrong;
+	};
 	const save = () => {
 		if (fits()) send({ type: "form_submit", action_id: block.submit.action_id, block_id: block.block_id, values });
 	};
@@ -174,6 +183,25 @@ export function Form({ block, send, main }: { block: FormBlock; send: Send; main
 						<One field={field} send={send} set={(value) => setValues((old) => ({ ...old, [field.action_id]: value }))} />
 					</div>
 				));
+				if (group.title && group.fields.some((one) => one.folds)) {
+					const open = opened[group.title] ?? false;
+					return (
+						<Collapsible.Root
+							key={group.title}
+							className="flight-fold"
+							data-part={group.title}
+							open={open}
+							onOpenChange={(now) => setOpened((old) => ({ ...old, [group.title]: now }))}
+						>
+							<Collapsible.DefaultTrigger>{group.title}</Collapsible.DefaultTrigger>
+							{!open && <p className="flight-hint">{sayWhat(group.fields, values)}</p>}
+							{/* What was typed in it stays, and is saved, while it is closed. */}
+							<Collapsible.Panel keepMounted>
+								<div className="flight-fields">{fields}</div>
+							</Collapsible.Panel>
+						</Collapsible.Root>
+					);
+				}
 				return group.title ? (
 					<fieldset key={group.title} className="flight-group">
 						<legend>{group.title}</legend>

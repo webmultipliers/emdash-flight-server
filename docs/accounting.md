@@ -8,9 +8,9 @@ To be paid, see [payments.md](payments.md). What you earned in each month is [th
 
 Some sponsors can't pay without one.
 
-1. On your site's form, under **Invoices**, write your business as it should be named, with its address and any tax number, and how to pay you. Numbers start with your site's key, such as `BLOG-`, or what you choose. If you sent invoices before, set the next number, so that they go on from there.
+1. On your site's screen, under **Settings**, **Invoices**, write your business as it should be named, with its address and any tax number, and how to pay you. Numbers start with your site's key, such as `BLOG-`, or what you choose. If you sent invoices before, set the next number, so that they go on from there.
 2. On the sponsor's form, write their business under **Invoices to**. Without it, an invoice has only their name.
-3. On the order, under **Invoices**, open **Write an invoice**. It is for the whole price, or for the next part of an order [paid in parts](payments.md#paid-in-parts).
+3. On the order, under **Money**, open **Write an invoice**. It is for the whole price, or for the next part of an order [paid in parts](payments.md#paid-in-parts).
 4. Send them the link, or open it and print it or save it as a PDF. The sponsor's private page has it too, and a site with [emails to sponsors](emails.md) on emails it.
 
 - **An invoice never changes and can't be deleted**, so your numbers have no gaps. What is on it stays as it was, whatever you change on the order later.

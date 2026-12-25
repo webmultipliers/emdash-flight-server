@@ -23,15 +23,23 @@ import { named, options, pageNames } from "./shared.ts";
 /** The parts of a long form, by its fields. A field no part names stays on top, and each part keeps the order its fields are written in below. */
 const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	orders: [
-		["Days and pages", ["starts", "ends", "held_until", "ad_due", "renew_days", "whole"]],
+		["Days", ["starts", "ends", "whole"]],
 		["Price", ["amount", "trade", "trade_value", "currency"]],
+		["Holding and deadlines", ["held_until", "ad_due", "renew_days"]],
 		["Payment", ["payment", "due", "parts", "pay_url", "reference", "prepaid", "deposit"]],
 		["For the sponsor", ["reports", "shares", "campaign"]],
 	],
-	placements: [["When nothing is sold", ["fill_1", "fill_2", "fill_3", "consent", "thanks"]]],
+	placements: [
+		["Kinds of ad", ["formats", "sizes", "other_sizes", "height"]],
+		["Where it goes", ["selector", "position"]],
+		["When nothing is sold", ["fill_1", "fill_2", "fill_3", "consent", "thanks"]],
+	],
 	packages: [
-		["What it sells", ["placements", "pages", "choose", "whole", "voice", "newsletter_id", "issues", "days", "post", "site_id"]],
-		["Price", ["amount", "currency", "post_price", "issues_price", "offers_until", "prepaid"]],
+		["What it sells", ["placements", "voice", "days"]],
+		["Price", ["amount", "currency"]],
+		["With a newsletter, a post or an episode", ["newsletter_id", "issues", "issues_price", "post", "post_price", "site_id"]],
+		["Pages", ["pages", "choose", "whole"]],
+		["Offers and payment", ["offers_until", "prepaid"]],
 		["Price rules", ["rate", "seasons", "rises", "early_percent", "early_days", "bundle"]],
 		["For sponsors", ["renew_days", "pictures", "history"]],
 		["Changes while it runs", ["changing", "voice_least", "voice_most", "pause_most"]],
@@ -45,8 +53,11 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	],
 };
 
-/** A field with the part of its form it stands in, which the admin draws as a group. */
-export type Placed = FormField & { group?: string };
+/** The parts that are always open: what nearly everyone fills in. The others are closed, and say what is set in them. */
+const OPEN = ["Days", "Price", "What it sells", "Kinds of ad"];
+
+/** A field with the part of its form it stands in, which the admin draws as a group, and whether that starts closed. */
+export type Placed = FormField & { group?: string; folds?: boolean };
 
 /** The fields of a record's form, filled in from the record or from what a new one was given, with a long form in its parts. */
 export function fields(view: Table, all: Records, id: number | "new", given: Record<string, string>, today: string, images: Image[]): Placed[] {
@@ -56,7 +67,11 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 	const where = (field: FormField) => parts.findIndex(([, names]) => names.includes(field.action_id));
 	return [
 		...listed.filter((one) => where(one) < 0),
-		...parts.flatMap(([group, names]) => names.flatMap((name) => listed.filter((one) => one.action_id === name).map((one): Placed => ({ ...one, group })))),
+		...parts.flatMap(([group, names]) =>
+			names.flatMap((name) =>
+				listed.filter((one) => one.action_id === name).map((one): Placed => ({ ...one, group, ...(!OPEN.includes(group) && { folds: true }) })),
+			),
+		),
 	];
 }
 
@@ -592,6 +607,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 								min: 1,
 								max: 52,
 								initial_value: Number(value("issues", "1")) || 1,
+								condition: { field: "newsletter_id", neq: "" },
 							} as FormField,
 						]
 					: []),
@@ -615,7 +631,12 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"What the post or episode costs of that price (optional). With it, price rules and discount codes change only the price of the ad space, and an order booked from it starts with each price",
 				),
 				...(all.newsletters.length > 0
-					? [part("issues_price", "What its spots in the newsletter cost of that price, all of them together. Needed when it has placements too")]
+					? [
+							{
+								...part("issues_price", "What its spots in the newsletter cost of that price, all of them together. Needed when it has placements too"),
+								condition: { field: "newsletter_id", neq: "" },
+							},
+						]
 					: []),
 				date(
 					"offers_until",

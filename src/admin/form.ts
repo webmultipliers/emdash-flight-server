@@ -36,3 +36,14 @@ export function grouped<T extends { group?: string }>(fields: T[]): { title: str
 	}
 	return groups;
 }
+
+/** Whether a field says anything: 0, no and nothing are how most of them start. */
+const isSet = (value: unknown): boolean => ![undefined, null, "", 0, "0", false].includes(value as string) && !(Array.isArray(value) && value.length === 0);
+
+/** What is set in a part of a form that is closed, by the fields' names. */
+export function sayWhat(fields: { action_id: string; label: string }[], values: Record<string, unknown>): string {
+	const names = fields.filter((one) => isSet(values[one.action_id])).map((one) => said(one.label).label);
+	if (names.length === 0) return "Nothing set.";
+	const rest = names.length - 3;
+	return `Set: ${names.slice(0, 3).join(", ")}${rest > 0 ? ` and ${rest} more` : ""}.`;
+}

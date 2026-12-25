@@ -398,7 +398,7 @@ test("every list, form and record can be drawn", async () => {
 			const blocks = screen({ view, id }, all, { changes: [], days: [], images: [], report: shown, tested }, "https://flight.example", NOW);
 			assert.equal(blocks[0].type, "header");
 			assert.equal(
-				blocks.some((block) => block.type === "form"),
+				blocks.some((block) => block.type === "form" || (block.block_id?.startsWith("tabs-") && JSON.stringify(block).includes(`"save:${view}:${id}"`))),
 				// The Overview has the guide's own form until an ad was served.
 				view === "overview" || view === "reports" || view === "test" || ((!only || view === "accounts") && id !== undefined),
 				`${view} ${id}`,

@@ -299,8 +299,11 @@ export function fitting(blocks: Block[], person: Person, closed: boolean): Block
 				}
 				case "columns":
 					return [{ ...block, columns: block.columns.map(some) }];
-				case "tab":
-					return [{ ...block, panels: block.panels.map((panel) => ({ ...panel, blocks: some(panel.blocks) })) }];
+				case "tab": {
+					const panels = block.panels.map((panel) => ({ ...panel, blocks: some(panel.blocks) })).filter((panel) => panel.blocks.length > 0);
+					const first = panels.findIndex((one) => one.label === block.panels[block.default_tab ?? 0]?.label);
+					return panels.length > 0 ? [{ ...block, panels, default_tab: Math.max(first, 0) }] : [];
+				}
 				default:
 					return [block];
 			}

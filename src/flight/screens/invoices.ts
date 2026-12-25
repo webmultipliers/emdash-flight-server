@@ -86,7 +86,7 @@ export function invoicing(order: Order, docs: Invoice[], all: Records, given: Re
 	const over = order.amount !== null ? order.invoiced - order.amount : 0;
 	const sponsor = all.sponsors.find((one) => one.id === order.sponsor_id);
 	return [
-		heading("Invoices", site ? go("Your business and numbers", { view: "sites", id: site.id }) : undefined),
+		heading("Invoices", site ? go("Your business and numbers", { view: "sites", id: site.id, tab: "Settings" }) : undefined),
 		{
 			type: "context",
 			text: "Numbered documents for the sponsor’s finance department. One never changes once it is written, and a credit note corrects it. They don’t change what the order owes.",
@@ -129,7 +129,7 @@ export function invoicing(order: Order, docs: Invoice[], all: Records, given: Re
 				? [
 						{
 							type: "actions",
-							elements: [go("Write your business first", { view: "sites", id: site.id })],
+							elements: [go("Write your business first", { view: "sites", id: site.id, tab: "Settings" })],
 						} as Block,
 					]
 				: [

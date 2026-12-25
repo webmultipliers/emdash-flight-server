@@ -12,10 +12,12 @@ export const shownOf = (columns: Column[], chosen: Chosen): Column[] => columns.
 
 /** How many columns a table can have before someone may want fewer. */
 const FEW = 6;
+/** How many rows are read at a glance, so that nobody has to choose what they say. */
+const GLANCE = 5;
 
-/** Whether a table gets the Columns button: a list of records does, and a small table only when it leaves a column out or has many. */
-export const canChoose = (columns: Column[], name: string, list: boolean): boolean =>
-	list || (name !== "" && (columns.length > FEW || columns.some((one, at) => at > 0 && one.off)));
+/** Whether a table gets the Columns button: a list of records does, and a table on a record only when it is long, and leaves a column out or has many. */
+export const canChoose = (columns: Column[], name: string, list: boolean, rows: number): boolean =>
+	list || (name !== "" && rows > GLANCE && (columns.length > FEW || columns.some((one, at) => at > 0 && one.off)));
 
 /** What a stored choice says, or nothing where it can't be read. */
 export function readChosen(stored: string | null): Chosen {

@@ -1216,10 +1216,10 @@ function topical(site: Site, all: Records, given: Record<string, string>, { tags
 			? [
 					table(
 						[
-							{ key: "name", label: "Page, topic or word" },
-							{ key: "key", label: "Written as" },
-							{ key: "part", label: "Part of its requests", format: "number" },
+							{ key: "name", label: "About" },
 							{ key: "state", label: "State", format: "badge" },
+							{ key: "part", label: "Part of requests", format: "number" },
+							{ key: "key", label: "Written as" },
 						],
 						site.pages.map((one) => {
 							const some = all.placements.filter((each) => each.site_id === site.id).flatMap((each) => did?.get(each.id)?.pages?.get(one.key) ?? []);

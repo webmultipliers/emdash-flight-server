@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.86.0
+
+- **A flight can be for pages with a word on them.** Put `word:sourdough` on your site's list, and choose it on a flight. The reader's browser looks for the word in the page's title and text. The server hears only which words of your list were found. [How words are found](docs/implementation.md#targeting).
+- **Your pages' own tags are topics now.** Most websites already say what an article is about, for search engines. List `topic:cooking`, and every page with the tag "Cooking" has it, with nothing to add to the page. The site's screen reads the tags of a page you name and offers them. A topic the page sets itself still wins.
+- **A flight can be for more kinds of readers:** the language of the page, how the reader came (a search engine, a social network, another website, another of your pages), a region or city, hours on the reader's own clock, and readers whose browser asks for less data, or never them. [Who a flight can be for](docs/implementation.md#who-a-flight-can-be-for). Each is in **Test a request**, and nothing about a reader is kept. A city is often wrong, so prefer regions.
+- **Reports say what your pages are read for.** Under **What the pages were about** is the part of each placement's traffic that each page, topic and word of your list had. A package for one of them can say what its share of the last 30 days came to. It is an estimate, from the day after you list it, and costs about a tenth of a database row for an ad on a busy website. [How it is counted](docs/selling.md#what-your-pages-are-read-for).
+- What is used to choose an ad is in [one table of the privacy guide](docs/privacy.md), with words for your own policy.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating.
+- **Going back:** An older version doesn't know these limits, so a flight that has one shows to everyone.
+
 ## 0.85.0
 
 - **You hear about an ad whose picture or files are gone.** Once a day the server looks whether the pictures, films and files of the ads that run are still there. A missing one is named on the flight, on the ad and under **Needs attention**, and every administrator gets one email, and one more when it is put right. Nothing is paused. [What is looked at](docs/selling.md#what-the-server-looks-at-each-day). An ad costs what it did: the look reads each running ad once a day and asks the storage once for each of its files.

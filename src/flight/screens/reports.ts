@@ -189,9 +189,9 @@ function abouts(pages: Report["pages"]): Block[] {
 			blocks: [
 				table(
 					[
-						{ key: "page", label: "Page, topic or word" },
+						{ key: "page", label: "About" },
+						{ key: "said", label: "Part of requests", format: "number" },
 						{ key: "placement", label: "Placement" },
-						{ key: "said", label: "Part of its requests", format: "number" },
 						{ key: "times", label: "Asked for, about", format: "number" },
 						{ key: "since", label: "Counted since" },
 					],

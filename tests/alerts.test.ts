@@ -249,3 +249,41 @@ test("a script that is removed is told the same day, and a quiet night or a smal
 	await add(db, "placements", { enabled: false }, side);
 	assert.deepEqual(await pass(24 * 28 + 9, 24 * 28 + 12, () => [30, 0]), [], "turned off, it isn’t put right");
 });
+
+test("a rush is told once with both numbers, and a busy day, a new placement or a missed hour is not", async () => {
+	const { db, sqlite, placement, sent, send } = await office();
+	const asks = sqlite.prepare(
+		"INSERT INTO requests (placement_id, day, requests, filled) VALUES (?, ?, ?, 0) ON CONFLICT DO UPDATE SET requests = requests + excluded.requests",
+	);
+	const start = Math.floor(NOW / 86400) * 86400;
+	asks.run(placement, "2027-01-09", 5);
+	const pass = async (from: number, to: number, many: (hour: number) => number, looks = (_hour: number) => true) => {
+		const told: [number, string, string][] = [];
+		for (let hour = from; hour < to; hour++) {
+			const now = start + hour * 3600;
+			asks.run(placement, new Date(now * 1000 - 1000).toISOString().slice(0, 10), many(hour % 24));
+			if (!looks(hour)) continue;
+			await watch(db, now);
+			await send(now);
+			told.push(...sent.splice(0).map((one): [number, string, string] => [hour, one.subject, one.text]));
+		}
+		return told.filter(([, subject]) => !subject.includes("order ends"));
+	};
+	const usual = (hour: number) => (hour >= 8 && hour < 22 ? 200 : 10);
+	const day = 24;
+	assert.deepEqual(await pass(1, day * 3, (hour) => (hour === 12 ? 9000 : usual(hour))), [], "too new to say what is usual");
+	assert.deepEqual(await pass(day * 3, day * 11, usual), []);
+	assert.deepEqual(await pass(day * 11, day * 12, (hour) => usual(hour) * 4), [], "a very good day");
+	await pass(day * 12, day * 20, usual);
+	assert.deepEqual(await pass(day * 20, day * 20 + 4, (hour) => usual(hour) * 40), [], "many times a few is still few");
+	const [first, ...more] = await pass(day * 20 + 4, day * 20 + 20, () => 4812);
+	assert.equal(more.length, 0, "it goes on, and is told once");
+	assert.deepEqual(first.slice(0, 2), [day * 20 + 4, "Far more requests than usual for Top on Shop"]);
+	assert.match(first[2], /4,812 times between 10:00 PM and 11:00 PM/);
+	assert.match(first[2], /popular article/);
+	assert.deepEqual(await pass(day * 20 + 20, day * 21 + 10, usual), [], "it ends without an email");
+	await pass(day * 21 + 10, day * 30, usual);
+	assert.deepEqual(await pass(day * 30, day * 30 + 14, usual, (hour) => hour === day * 30 + 13), [], "hours without a look aren’t one busy hour");
+	await pass(day * 30 + 14, day * 38 + 12, usual);
+	assert.equal((await pass(day * 38 + 12, day * 38 + 13, () => 5000)).length, 1, "another one is news again");
+});

@@ -80,7 +80,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
 | `src/flight/summary.ts`       | The weekly email with what waits for the operator                                               |
-| `src/flight/pulse.ts`         | Whether a website or placement went quiet, against the same hours of the last week              |
+| `src/flight/pulse.ts`         | Whether a website or placement went quiet, or has far more traffic than usual, against the last week |
 | `src/flight/approvals.ts`     | What a sponsor says about their ad: a yes, or a change in up to three versions that waits for the operator, and using some of them |
 | `src/flight/talk.ts`          | What a sponsor and the operator write to each other under an ad, and the one story of it both read |
 | `src/flight/amend.ts`         | What a sponsor changes in a running order: its price, whether it takes a part from anyone, making it all or not at all, and the operator's answer |
@@ -312,7 +312,7 @@ By subject. Read the ones for what you change.
 
 - Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
 - Who at a sponsor gets an email is chosen by `recipients()` (`sending.ts`), from the words in brackets behind each contact. A new kind of email needs its role in `FOR`, or it goes to whoever has none.
-- `watch.ts` emails once when something starts and once when it is put right, never each hour.
+- `watch.ts` emails once when something starts and once when it is put right, never each hour. A rush of traffic (`rushIn()` in `pulse.ts`) is told once and never put right, and pauses or uncounts nothing by itself.
 - `wanted()` (`letters.ts`) works out every email to a sponsor from the records, and its key keeps it from being written twice. When a site turns emails on, what already happened is skipped. Only results, chosen on an order, go out from a site that hasn't turned them on, and nothing does without an address for replies.
 - `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.
 - The page behind the link that stops results stops them only when its button is pressed: mail services open links by themselves.
@@ -350,7 +350,7 @@ By subject. Read the ones for what you change.
 
 ## Checks
 
-`pnpm lint` (`pnpm format` lays out the code), `pnpm test` (the rules, tokens, limits, records, screens and the script), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions. `.github/workflows/checks.yml` runs the first three and the build on every pull request.
+`pnpm lint` (`pnpm format` lays out the code), `pnpm test` (the rules, tokens, limits, records, screens and the script), `pnpm typecheck`, and `pnpm proof` against a running dev server, which counts 1,000 showings, pauses an order during traffic and times decisions. `.github/workflows/checks.yml` runs all four and the build on every pull request, the proof as a job of its own with an empty database. A wrong count or a late pause fails it, and a slow decision doesn't.
 
 ## Skills
 

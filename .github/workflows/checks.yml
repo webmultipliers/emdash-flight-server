@@ -29,3 +29,23 @@ jobs:
       - run: pnpm test
       - run: pnpm typecheck
       - run: pnpm exec cf build
+
+  # Counts 1,000 showings and pauses an order during traffic, against a server
+  # with an empty database. The times it prints fail nothing.
+  proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v6
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: |
+          pnpm dev > "$RUNNER_TEMP/server.log" 2>&1 &
+          pnpm proof
+      - name: What the server said
+        if: failure()
+        run: cat "$RUNNER_TEMP/server.log"

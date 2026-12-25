@@ -20,6 +20,7 @@ Every administrator gets an email about:
 - a sponsor who changed a running order, or asks to, or sent [another picture](selling.md#changes-while-an-ad-runs);
 - an ad that should run and doesn't, and when it is put right;
 - a website or placement that stopped asking for ads;
+- a placement that suddenly gets [far more traffic than usual](#when-traffic-jumps);
 - an ad that was needed by a day that is over, and still lacks something;
 - an order that ends within two weeks, and a sponsor whose time to [renew first](selling.md#let-a-sponsor-renew-first) is over;
 - a payment through Stripe, a dispute, or Stripe refusing your key;
@@ -28,6 +29,14 @@ Every administrator gets an email about:
 - an update that installed by itself.
 
 On Mondays comes a summary of what waits for you, if anything does. It names the prospects to follow up with that week.
+
+### When traffic jumps
+
+Once an hour the server compares how often each placement was asked for with the last seven days. When it was at least 500 times, and five times as much as an hour like that has had, you get one email with both numbers. It comes once, however long the rush lasts, and again only after a whole day without one.
+
+The reason can be a popular article, or a program that calls itself a browser. The server can't tell, so it pauses nothing and counts everything. Look at **Reports**: where many ads are served and hardly any are seen or clicked, they were probably no readers. Then pause the orders there until it is over.
+
+You get no email about a placement that is newer than a week, or that had fewer than 20 requests on one of those days: nothing says what is usual there.
 
 ## Emails to sponsors
 

@@ -38,7 +38,7 @@ pnpm typecheck
 
 Two more need `pnpm dev` running in another terminal:
 
-- `pnpm proof`, if you changed how ads are chosen or counted. It counts 1,000 showings, pauses an order during traffic and times decisions.
+- `pnpm proof`, if you changed how ads are chosen or counted. It counts 1,000 showings, pauses an order during traffic and times decisions. Every pull request runs it too.
 - `pnpm load`, if you changed what a request for an ad does. It measures how many readers a server keeps up with.
 
 - Keep it to one change, and add a test for it.

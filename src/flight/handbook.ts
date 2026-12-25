@@ -509,7 +509,7 @@ async function running({ all, db, person, emails }: Now): Promise<string> {
 	const writes = all.sites.filter((one) => one.letters);
 	return `<h2 id="emails">Emails</h2><p>${
 		emails
-			? "This server can send emails. It tells administrators about a new request, an ad that stopped, a website that went quiet and an order that ends soon."
+			? "This server can send emails. It tells administrators about a new request, an ad that stopped, a website that went quiet, a placement with far more traffic than usual and an order that ends soon."
 			: 'Emails are off, so only the admin says when something needs you. <a href="/guide/docs/emails">How to turn them on</a>'
 	} ${writes.length > 0 ? `Sponsors of ${esc(list(writes.map((one) => one.name)))} are written to.` : "Sponsors aren’t written to."} ${to("letters", "Emails to sponsors")}</p>
 		<h2 id="people">People</h2><p>${staff === 0 ? "Only administrators work here." : `${count(staff, "person has a job", "people have a job").replace(/^./, (first) => first.toUpperCase())} here besides the administrators.`} You can let others in to read, to sell and book, or to manage placements too, on every website or some. ${to("staff", "People")}, <a href="/guide/docs/admin#letting-others-in">what each job can do</a></p>

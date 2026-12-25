@@ -72,3 +72,18 @@ test("a page can hear that a slot stays empty, once", async () => {
 	assert.equal(look().length, 1);
 	close();
 });
+
+test("nothing is put at the window's edge, between a list's items or over the page either", async () => {
+	const spots = ["edge:bottom", "every:3", "leaving"].map((position, at) => ({
+		...{ id: `spot-${at}`, selector: "main", position, sizes: [], onlyBanners: false, height: 0 },
+	}));
+	// These need another script of the server, which a page without ads doesn't load.
+	const loads = async (html: string) => {
+		const { window, asked, close } = await onPage(html, { placements: spots });
+		const scripts = [...window.document.querySelectorAll("script")].map((one) => one.src);
+		close();
+		return { scripts, asked };
+	};
+	assert.deepEqual((await loads("<main></main>")).scripts, ["https://ads.example/v1/places.js"]);
+	assert.deepEqual(await loads(`${OFF}<main></main>`), { scripts: [], asked: [] });
+});

@@ -284,9 +284,9 @@ test("what opens an order used on two sites is not one site's program's to have"
 	const { program, mine, sqlite, sponsor, theirs, order, creative, site, put, flightValues } = await served();
 	const { call } = await program("manage", { ...mine, people: true });
 	const told = async (name: string, sent: unknown = {}) => (await call(name, sent)).told as Record<string, unknown>;
-	const link = "https://ads.example/order/0123456789abcdef0123456789abcdef";
+	const link = "/order/0123456789abcdef0123456789abcdef";
 	sqlite.exec(`
-		INSERT INTO letters (key, kind, order_id, site_id, at, address, subject, text, status, next) VALUES ('m', 'live', ${order}, ${site}, 1, 'a@b.example', 'x', 'See ${link}', 'sent', 0);
+		INSERT INTO letters (key, kind, order_id, site_id, at, address, subject, text, status, next) VALUES ('m', 'live', ${order}, ${site}, 1, 'a@b.example', 'x', 'See https://ads.example${link}', 'sent', 0);
 		INSERT INTO credits (sponsor_id, order_id, kind, amount, currency, day, at, why) VALUES (${sponsor}, 0, 'given', 7700, 'USD', '2026-01-01', 1, 'ELSEWHERE'), (${sponsor}, ${order}, 'given', 1100, 'USD', '2026-01-01', 1, 'HERE');
 	`);
 	const look = { do: "look", order_id: order };

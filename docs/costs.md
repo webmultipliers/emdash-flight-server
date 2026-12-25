@@ -25,6 +25,7 @@ For one showing that a reader sees, with everything it loads for the first time.
 | --- | --- | --- | --- |
 | Text ad | 3 | 4 | 1.2 KB |
 | Image ad | 5 | 4 | 1.7 KB |
+| Native ad | 6 | 4 | 1.6 KB |
 | Cards | 9 | 4 | 4.8 KB |
 | Coupon | 4 | 4 | 1.6 KB |
 | Poll | 4 | 4 | 1.6 KB |

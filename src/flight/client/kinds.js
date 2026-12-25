@@ -8,6 +8,12 @@
 	const { currentScript } = document;
 
 	currentScript.looks = `
+		.box:has(.native) { padding: 0; border: 0; background: none; line-height: inherit; }
+		.box:has(.native) .label { display: block !important; visibility: visible !important; opacity: 1 !important; }
+		.native { display: flex; gap: 0.75em; }
+		.native .picture { flex: 0 0 auto; width: var(--flight-image-width, 7em); }
+		.native .picture img { aspect-ratio: var(--flight-image-shape, 1.91); }
+		.native .title, .native .sponsor { font-weight: inherit; }
 		.cards { display: flex; gap: 0.75em; margin: 0.5em 0 0; padding: 0; list-style: none; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
 		.cards::-webkit-scrollbar { display: none; }
 		.card { flex: 0 0 min(80%, 15em); scroll-snap-align: start; }
@@ -32,6 +38,26 @@
 		.result { margin: 0.5em 0; }
 		.ends { font-size: 0.9em; }
 	`;
+
+	/** An item for a list of articles, without a look of its own. Its label is the one thing a page can't take away. */
+	function native({ sponsored, title, desc, img, alt, dark, url }, _link, { make, link, picture }) {
+		const ad = make("div", "", "native");
+		const frame = make("div", "", "picture");
+		const over = link("", url);
+		over.removeAttribute("part");
+		over.tabIndex = -1;
+		over.setAttribute("aria-hidden", "true");
+		frame.append(
+			picture(img, alt, () => frame.remove(), dark),
+			over,
+		);
+		const words = make("div", "", "words");
+		const its = link("", url);
+		its.append(make("span", title, "title"));
+		words.append(its, ...(desc ? [make("span", desc, "desc")] : []), make("span", sponsored, "sponsor"));
+		ad.append(frame, words);
+		return ad;
+	}
 
 	/** Several cards in a row, which only the reader moves: by touch, with the keyboard, or with two buttons where not all fit. */
 	function cards({ sponsored, title, url, img, alt, dark, cards: others = [] }, _link, { make, link, picture }) {
@@ -187,5 +213,5 @@
 		return ad;
 	}
 
-	currentScript.kinds = { cards, coupon, poll };
+	currentScript.kinds = { native, cards, coupon, poll };
 })();

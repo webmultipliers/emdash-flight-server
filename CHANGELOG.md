@@ -6,6 +6,7 @@ What each version changes for someone who runs a server, and anything to do afte
 
 - **A new kind of ad: cards.** Two to six pictures to go through, each with a few words and its own link. The reader moves them, by touch, with the keyboard or with two small buttons, and they never move by themselves. The results say how often each card was pressed. A newsletter gets the first one.
 - **Coupons.** An offer with a code to copy, and the day it ends, after which the ad stops by itself. Copies are counted. What was redeemed is typed by the sponsor or by you, and the results say who typed it.
+- **Native ads.** A sponsored item for a list of articles that takes on the look of your page. It can’t lose its label.
 - **Polls and quizzes.** One question, two to five answers, and then how others answered. Readers can only choose, and only totals are kept.
 - **An ad can say something else from a day on, and count down to one.** Text ads and image ads take up to five changes, each with its day. Write `{countdown}` in the words and readers see "in 12 days", "tomorrow", "today", and after that the words you chose for it. The preview shows any day, and the report says what the ad said on each.
 - **[The kinds of ad](docs/ads.md)** is a new page: what each is good for, what it needs, and what you see of it afterwards. Tick a new kind in a placement's settings before you book it there.

@@ -8,6 +8,7 @@ The [playground](https://webmultipliers.github.io/emdash-flight-server/playgroun
 | --- | --- | --- |
 | **Text ad** | The sponsor's name, a message and a link | The same |
 | **Image ad** | A picture beside a headline, a message and a link | The same, with the picture on top |
+| **Native ad** | A picture, a headline and one line that look like the rest of your page | The same, with the picture on top |
 | **Cards** | Two to six pictures to go through, each with its own link | The first card |
 | **Coupon** | An offer, its code with a button to copy it, and the day it ends | The offer with its code |
 | **Poll** | A question with two to five answers, and then how others answered | The question, its answers and the link |
@@ -24,7 +25,7 @@ None of them sets a cookie. What each one costs in requests and database rows is
 
 ## Words for set days, and a countdown
 
-A text ad and an image ad can say something else from a day on, without anyone awake at midnight.
+A text ad, an image ad and a native ad can say something else from a day on, without anyone awake at midnight.
 
 - **Change 1** to **Change 5** in the creative's form each have a day, and the words and image from that day on. What you leave empty stays as it was. The days are days in the website's time zone.
 - **Countdown** needs three things. Write `{countdown}` in the headline or the message, such as "The sale ends {countdown}". Choose the last day. Then write what that text says once the day is over. Readers see "in 12 days", "tomorrow" and "today", in the language of the page.
@@ -34,6 +35,12 @@ Every change is checked before the ad runs, as the ad itself is, and the sponsor
 A page that stays open past midnight counts on by itself. The report says what the ad said on each day. A newsletter names the day itself, "on Mar 10, 2027", because nobody knows when an email is read.
 
 For a banner, make a creative for each stretch of days, and a flight for each with those days.
+
+## Native ad
+
+A sponsored item in a list of articles. It brings no box, no type and no colors, so it takes on those of the page around it. A few lines of CSS make it match the items beside it: [an example to copy](implementation.md#an-ad-in-a-list-of-articles).
+
+It always says that it is sponsored. The label is the one part that a page's styles can't hide, and a screen reader says it before the ad. The more an ad looks like an article, the more readers depend on that. So do rules on advertising in many countries.
 
 ## Cards
 

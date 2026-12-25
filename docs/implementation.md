@@ -101,13 +101,38 @@ In an app that changes pages in place, do nothing: the script sees slots come an
 
 ## Looks
 
-An ad has styles of its own that the page can't break. Change them with CSS variables (`--flight-font`, `--flight-color`, `--flight-background`, `--flight-border`, `--flight-padding`, `--flight-label-color`, `--flight-link-color`, `--flight-image-width`) or by part:
+An ad has styles of its own that the page can't break. Change them with CSS variables (`--flight-font`, `--flight-color`, `--flight-background`, `--flight-border`, `--flight-padding`, `--flight-label-color`, `--flight-link-color`, `--flight-image-width`, and `--flight-image-shape` in a native ad) or by part:
 
 ```css
 flight-message::part(box) { border-radius: 8px; }
 ```
 
 The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`, and in a cards ad `cards` for the row, `card` for each one, `shape` for the box around its picture, and `moves` for the line with its two buttons, each a `move`. A coupon has `coupon` for the line with its `code`, the button `copy` and the word `copied`, and `ends` for its last day. A poll has `answers` for the list, `answer` for each one, with `says` and `percent` in it once the reader chose, and `result` for what is said then. An HTML ad looks as its own code says: from outside you can only style its `frame`.
+
+### An ad in a list of articles
+
+A native ad has no box and no type of its own. Put its slot where one more item of your list would be:
+
+```html
+<ul class="articles">
+  <li><a href="/crust"><img src="crust.jpg" alt=""><h3>A crust that sings</h3></a><p>Steam, and patience.</p></li>
+  <li data-flight="in-the-list"></li>
+</ul>
+```
+
+Then give its parts what your items have. For a list with pictures of 8rem on the left and bold serif titles:
+
+```css
+.articles [data-flight] {
+  --flight-image-width: 8rem;
+  --flight-image-shape: 4 / 3;
+}
+.articles flight-message::part(link) { color: inherit; text-decoration: none; }
+.articles flight-message::part(title) { font: bold 1.15rem/1.3 Georgia, serif; }
+.articles flight-message::part(desc) { color: #555; }
+```
+
+The picture is cut to the shape you say, and 1.91 to 1 without one. The label stays: `display`, `visibility` and `opacity` do nothing to it. Give it a color that reads well on your page.
 
 ### Dark pages
 
@@ -266,6 +291,8 @@ What `fields` holds depends on `format`:
 | `icon` | | yes | | | The sponsor's square icon, at `/v1/image/<icon>`, or empty |
 | `size` | | | yes | yes | The size to show it in, such as `300x250`. A banner's picture may be twice as large. Empty for an HTML ad that is as wide as its slot |
 | `code` | | | | yes | The ad's page, at `/v1/html/<code>#?clickTag=<url, encoded>`. For a tag that asks for the reader's choice, add `&gdpr=`, `&gdpr_consent=`, `&gpp=` and `&gpp_sid=` behind it |
+
+`native` has `sponsored`, `title`, maybe `desc`, `url`, `img`, `alt` and maybe `dark`. Its headline is the link.
 
 `cards` has `sponsored`, and the first card's `title`, `url`, `img`, `alt` and maybe `dark`. The other cards are in `cards`, a list with the same five for each.
 

@@ -49,7 +49,7 @@ import { dropFigure, figuresOf, keepFigure } from "./figures.ts";
 import { gapsIn, type Marked, writeNotice } from "./political.ts";
 import { askToShow, showcaseOf, shownFor, takeDown } from "./showcase.ts";
 import { outcomes, setTeller, tellerOf } from "./outcomes.ts";
-import { type AdDid, adsDid, eachDid, readAsked, report } from "./report.ts";
+import { type AdDid, adsDid, eachDid, type MailDid, mailDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
 import { askFor, lastParties, papersOf, stopAsking } from "./agreements.ts";
 import { enlist, touch } from "./prospects.ts";
@@ -1174,6 +1174,11 @@ export function createPlugin() {
 							said,
 							own: sponsor && !closed && person.job !== "read" ? await ownOf(db, sponsor.id, all) : undefined,
 							acts: one?.view === "creatives" ? await actsIn(db, [one.id], { sites }) : undefined,
+							mail:
+								one?.view === "orders" || one?.view === "flights" || one?.view === "placements"
+									? ((await mailDid(db, one.view === "orders" ? "order" : one.view === "flights" ? "flight" : "placement", one.id).first<MailDid>()) ??
+										undefined)
+									: undefined,
 							worn: one?.view === "creatives" ? await wornOf(db, one.id, now, sites) : undefined,
 							talk: one?.view === "creatives" ? await talkOn(db, [one.id]) : undefined,
 							followed:

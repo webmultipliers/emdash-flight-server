@@ -42,7 +42,7 @@ import { type Beside, compared, period, sayShare } from "../past.ts";
 import { parts } from "../pages.ts";
 import { ENOUGH, inAll, sayPart } from "../traffic.ts";
 import { isTopic } from "../topics.ts";
-import { type AdDid, percent, rates } from "../report.ts";
+import { type AdDid, percent, rates, sayMail } from "../report.ts";
 import { REPORTED_DAYS, sayReported } from "../reports.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
@@ -2205,6 +2205,7 @@ export function record(
 					]),
 				]
 			: []),
+		...(sayMail(details.mail) ? [{ type: "banner", variant: "default", title: "In emails", description: sayMail(details.mail) } as Block] : []),
 		...(view === "prospects" ? pitching(all.prospects.find((one) => one.id === id) as Prospect, all, given, day) : []),
 		...(view === "codes" ? coding(all.codes.find((one) => one.id === id) as Discount, all, day, server) : []),
 		...(tabs

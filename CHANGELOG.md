@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.97.0
+
+- **Results for ads in emails, in the right words.** An order's, a flight's and an email placement's screen now say under **In emails** how often the picture was loaded, how many of those loads came from a mail program that fetches pictures whether or not an email is read, how many had no reader's code, and how many clicks looked automatic.
+- A sponsor's results page says the same for their order, and no longer works out a part that was "seen" from pictures in emails, which are never counted as seen. For an order that only runs in emails it says how often its picture was clicked.
+- The button that shows an ad on your website while a sponsor types it leaves out placements in emails, which have no page.
+- An ad costs what it did.
+
 ## 0.96.0
 
 - **Ads in your emails.** A placement can now be **In an email**: a newsletter, or any email you send with a service. You paste one tag into your template, a link around a picture, and each time an email is opened this server answers with the ad that is due, by the same bookings, shares and days as on your website. Nothing is pasted that stays as it was. The placement's screen has the tag for Mailchimp, Buttondown, beehiiv and Ghost. [Ads in your emails](docs/email-ads.md) says how, and what it can't do. Kit and Substack don't work yet.

@@ -47,7 +47,7 @@ import type { Someone } from "./staff.ts";
 import type { Invoice } from "./invoices.ts";
 import type { Proposal } from "./proposals.ts";
 import type { Listing } from "./screens/invoices.ts";
-import type { AdDid, Report } from "./report.ts";
+import type { AdDid, MailDid, Report } from "./report.ts";
 import type { Reported } from "./reports.ts";
 import { accounts } from "./screens/accounts.ts";
 import { availability } from "./screens/availability.ts";
@@ -170,6 +170,8 @@ export interface Details {
 	said?: Answer[];
 	/** On a creative's screen: what was written about it, and how it read before. */
 	talk?: Talk;
+	/** What an order's, a flight's or a placement's ads did in emails. */
+	mail?: MailDid;
 	/** That readers click an ad far less than at first (worn.ts). */
 	worn?: Awaited<ReturnType<typeof wornOf>>;
 	/** What readers did in one ad besides opening it (acts.ts). */

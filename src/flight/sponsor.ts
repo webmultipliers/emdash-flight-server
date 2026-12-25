@@ -65,7 +65,8 @@ import { type Figure, FIGURES_NOTE, figuresOf, sayNumber } from "./figures.ts";
 import { stylesOf } from "./styles.ts";
 import { agreeToShow, namedOn, type Showcase, type Shown, showcaseAddress, showcaseOf, shownFor, takeDown } from "./showcase.ts";
 import { GOALS_NOTE, type Outcome, outcomes, SALES, SALES_NOTE, type Teller, tellerAddress, tellerOf } from "./outcomes.ts";
-import { type AdDid, adsDid, inView, fromHosts, leftOut, NOTE, percent, sum } from "./report.ts";
+import { isEmail as inLetter } from "./positions.ts";
+import { type AdDid, adsDid, inView, fromHosts, leftOut, type MailDid, mailDid, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
 	type Agreed,
@@ -318,7 +319,8 @@ async function offers(
 		const one = sold.find((each) => String(each.id) === tried);
 		if (!site.tries || !one) return Response.json({}, { status: 404, headers: { "Cache-Control": "no-store" } });
 		const places = spots
-			.filter((spot) => parts(one.placements).includes(String(spot.id)))
+			// An email has no page to show it on.
+			.filter((spot) => parts(one.placements).includes(String(spot.id)) && !inLetter(spot.position))
 			.map((spot) => ({ key: spot.key, formats: parts(spot.formats), sizes: parts(spot.sizes) }));
 		const picked = url.searchParams.get("page") ?? "";
 		const keys = parts(one.pages).filter((page) => !one.choose || page === picked || picked === "");
@@ -1255,7 +1257,7 @@ function didBox(ad: Creative, acts: Act[], several: boolean): string {
 async function onSite(db: D1Database, booked: Records, now: number): Promise<string> {
 	const order = booked.orders[0];
 	const its = "flight_id IN (SELECT id FROM flights WHERE order_id = ?1)";
-	const [counted, left, each] = await db.batch([
+	const [counted, left, each, mailed] = await db.batch([
 		db
 			.prepare(
 				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks, SUM(seconds) AS seconds, SUM(timed) AS timed, SUM(hosted) AS hosted FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
@@ -1271,6 +1273,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 			)
 			.bind(order.id, addDays(order.starts, -1), addDays(dayIn(now, "UTC"), 1)),
 		adsDid(db, "order", order.id),
+		mailDid(db, "order", order.id),
 	]);
 	const acts = await actsIn(
 		db,
@@ -1280,6 +1283,17 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 	const ads = each.results as AdDid[];
 	const rows = counted.results as (Day & { placement_id: number; seconds: number; timed: number; hosted: number })[];
 	const all = sum(rows);
+	// A picture that an email loads is served and never seen, so the part that was seen is of the website's showings alone.
+	const letters = new Set(booked.placements.filter((one) => inLetter(one.position)).map((one) => one.id));
+	const web = sum(rows.filter((one) => !letters.has(one.placement_id)));
+	const mail = mailed.results[0] as MailDid | undefined;
+	const many = (count: number) => count.toLocaleString(locale());
+	const inEmails =
+		mail && mail.loads + mail.clicks + mail.automatic > 0
+			? `<p>${t`In emails, its picture was loaded ${many(mail.loads)} times. A load is not a reader: some mail programs load pictures whether or not an email is read, so nothing in an email is counted as seen.`}${
+					mail.ahead > 0 ? t` About ${many(mail.ahead)} of the loads came from such a program.` : ""
+				}${mail.automatic > 0 ? t` ${many(mail.automatic)} more clicks looked automatic, and aren’t among the clicks.` : ""}</p>`
+			: "";
 	const stayed = inView({ seconds: rows.reduce((so, one) => so + one.seconds, 0), timed: rows.reduce((so, one) => so + one.timed, 0) });
 	const cells = (one: Omit<Day, "day">) => [one.served, one.seen, one.clicks].map((many) => `<td>${many.toLocaleString(locale())}</td>`).join("");
 	const grid = (
@@ -1307,7 +1321,11 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 	return `${
 		rows.length === 0
 			? `<p>${t`Nothing has been counted yet.`}</p>`
-			: `<p>${t`Seen ${percent(all.seen, all.served)} of the times it was served, and clicked ${percent(all.clicks, all.served)}.${stayed ? t` Once seen, it stayed in view for ${stayed.replace(/[^\d.]/g, "")} seconds on average, where each view counts up to 10 seconds.` : ""}`}</p>
+			: `${
+					web.served === 0 && inEmails
+						? `<p>${t`Clicked ${percent(all.clicks, all.served)} of the times its picture was loaded.`}</p>`
+						: `<p>${t`Seen ${percent(web.seen, web.served)} of the times it was served, and clicked ${percent(web.clicks, web.served)}.${stayed ? t` Once seen, it stayed in view for ${stayed.replace(/[^\d.]/g, "")} seconds on average, where each view counts up to 10 seconds.` : ""}`}</p>`
+				}${inEmails}
 			${
 				spots.length > 1
 					? grid(

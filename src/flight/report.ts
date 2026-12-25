@@ -458,3 +458,40 @@ export function rates(order: Order, today: string, all: Lines): Rates | null {
 	const each = (count: number, by = 1) => (count > 0 ? Math.round((earned / count) * by) : null);
 	return { earned: Math.round(earned), day: Math.round(day), served: each(counts.served, 1000), seen: each(counts.seen, 1000), click: each(counts.clicks) };
 }
+
+/** What the pictures and links of ads in emails did (mail.ts). */
+export interface MailDid {
+	loads: number;
+	/** Loads by a mail program that fetches pictures whether or not an email is read. */
+	ahead: number;
+	/** Loads without a reader's code. */
+	unnamed: number;
+	clicks: number;
+	/** Clicks of bots, link checkers and hosting networks, which aren't among the clicks. */
+	automatic: number;
+}
+
+/** That, for an order, a flight or a placement. */
+export const mailDid = (db: D1Database, of: "order" | "flight" | "placement", id: number): D1PreparedStatement =>
+	db
+		.prepare(
+			`SELECT COALESCE(SUM(loads), 0) AS loads, COALESCE(SUM(ahead), 0) AS ahead, COALESCE(SUM(unnamed), 0) AS unnamed, COALESCE(SUM(clicks), 0) AS clicks,
+				COALESCE(SUM(automatic), 0) AS automatic FROM email_totals
+			WHERE ${of === "order" ? "flight_id IN (SELECT id FROM flights WHERE order_id = ?)" : of === "flight" ? "flight_id = ?" : "placement_id = ?"}`,
+		)
+		.bind(id);
+
+/** That in words, for whoever works here. Nothing where no email asked for anything. */
+export function sayMail(did: MailDid | undefined): string {
+	if (!did || did.loads + did.clicks + did.automatic === 0) return "";
+	const many = (count: number) => count.toLocaleString("en-US");
+	return [
+		`In emails, its picture was loaded ${many(did.loads)} times and its link opened ${many(did.clicks)} times.`,
+		"A load is counted as served and never as seen: it is not a reader.",
+		did.ahead > 0 ? `About ${many(did.ahead)} loads came from a mail program that fetches pictures whether or not an email is read, such as Apple Mail.` : "",
+		did.unnamed > 0 ? `${many(did.unnamed)} came without a reader’s code, so those readers all got the same ad.` : "",
+		did.automatic > 0 ? `${many(did.automatic)} more clicks looked automatic, and aren’t among the clicks.` : "",
+	]
+		.filter(Boolean)
+		.join(" ");
+}

@@ -45,11 +45,18 @@ export async function showcaseOf(db: D1Database, order: number): Promise<Showcas
 	return db.prepare("SELECT * FROM showcases WHERE order_id = ?").bind(order).first<Showcase>();
 }
 
+/** Why an order can't have a page by its kind and days alone, or nothing. */
+function notYet(order: Order, today: string): string {
+	if (order.kind === "house") return "A house order has no sponsor who could agree.";
+	if (order.status === "draft" || order.status === "cancelled" || order.ends === "" || order.ends >= today)
+		return "An order can have one once its last day is over.";
+	return order.starts < addDays(today, -MOST_BACK) ? "This order began more than a year ago, and what each day was like is known for a year." : "";
+}
+
 /** What the page of an order would say, or why it can't have one, with the days it served an ad on. Pure. */
 export function writeShown(order: Order, all: Records, audited: Audited[], served: string[], today: string): Shown | { why: string } {
-	if (order.status === "draft" || order.status === "cancelled" || order.ends === "" || order.ends >= today)
-		return { why: "An order can have one once its last day is over." };
-	if (order.starts < addDays(today, -MOST_BACK)) return { why: "This order began more than a year ago, and what each day was like is known for a year." };
+	const why = notYet(order, today);
+	if (why) return { why };
 	if (audited.length === 0) return { why: "No ad of this order ran on a website, so there is no share to show." };
 	// The days its flights were booked for, also those on which nothing showed.
 	const booked = new Set<string>();
@@ -76,18 +83,20 @@ export function writeShown(order: Order, all: Records, audited: Audited[], serve
 	};
 }
 
-/** The same, read from the database. */
-export async function shownFor(db: D1Database, order: number, now: number): Promise<Shown | { why: string }> {
+/** The same, read from the database, but for an audit someone has already. One reads many rows, so it is made only for an order that is over. */
+export async function shownFor(db: D1Database, order: number, now: number, known?: Audited[]): Promise<Shown | { why: string }> {
 	const all = await loadOrder(db, order);
 	const [one] = all.orders;
 	if (!one) return { why: "That order is gone." };
-	if (one.kind === "house") return { why: "A house order has no sponsor who could agree." };
+	const today = dayIn(now, siteOf(one, all)?.time_zone ?? "UTC");
+	const why = notYet(one, today);
+	if (why) return { why };
 	const its = await db
 		.prepare("SELECT DISTINCT day FROM totals WHERE served > 0 AND flight_id IN (SELECT id FROM flights WHERE order_id = ?)")
 		.bind(order)
 		.all<{ day: string }>();
 	const served = its.results.map((each) => each.day).filter((day) => day >= one.starts && day <= one.ends);
-	return writeShown(one, all, (await audit(db, { order }, now)).all, served, dayIn(now, siteOf(one, all)?.time_zone ?? "UTC"));
+	return writeShown(one, all, known ?? (await audit(db, { order }, now)).all, served, today);
 }
 
 const noted = (db: D1Database, order: number, what: string, { name, via }: Actor, now: number) =>

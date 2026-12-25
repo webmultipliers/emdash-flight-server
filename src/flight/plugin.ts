@@ -963,7 +963,7 @@ export function createPlugin() {
 								? await outcomes(db, { ...asking, sites })
 								: undefined;
 					const figures = links && one ? await figuresOf(db, { order: one.id }) : undefined;
-					const showcase = links && one ? { its: await showcaseOf(db, one.id), words: await shownFor(db, one.id, now) } : undefined;
+					const showcase = links && one ? { its: await showcaseOf(db, one.id), words: await shownFor(db, one.id, now, audits?.all) } : undefined;
 					const invoices = links && one ? await invoicesOf(db, one.id) : undefined;
 					const written = view === "reports" ? await invoicesIn(db, asking, sites) : undefined;
 					const booked = links && all.orders.find((each) => each.id === one?.id);

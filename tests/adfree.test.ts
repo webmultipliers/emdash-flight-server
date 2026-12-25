@@ -19,7 +19,7 @@ async function read(html: string, before = "") {
 		sent.push(one);
 		return null;
 	});
-	const look = () => JSON.parse(page.window.eval("JSON.stringify(look())")) as [string, boolean, string][];
+	const look = () => JSON.parse(String(page.window.eval("JSON.stringify(look())"))) as [string, boolean, string][];
 	/** Do something on the page, and wait until it came to rest. */
 	const run = async (code: string) => {
 		const its = page.window.eval(code);

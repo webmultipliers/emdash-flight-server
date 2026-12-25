@@ -10,7 +10,7 @@ import { FORMATS, LIMITS, SHAPE } from "./creative.ts";
 import { parts } from "./pages.ts";
 import { MOST_PICTURE } from "./pictures.ts";
 import { NOTE } from "./report.ts";
-import { kindsOf, LEAST, saySizes } from "./requests.ts";
+import { isPost, kindsOf, LEAST, saySizes } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { asking, esc, KINDS, page, pageNames, paragraphs, type Shop, shopOf, telling } from "./sponsor.ts";
@@ -70,7 +70,7 @@ function kit(shop: Shop): string {
 			<p class="hint">Media kit${domain ? ` for <a href="https://${esc(domain)}/">${esc(domain)}</a>` : ""}</p>
 			<h1>Sponsor ${esc(site.name)}</h1>
 			${paragraphs(site.pitch) || `<p>Put your message in front of the readers of ${esc(site.name)}. See what is on offer, try your ad, and ask for the days you want.</p>`}
-			${sold.length > 0 ? `<p class="buttons"><a class="button" href="#try">Try your ad</a> <a class="button plain" href="#packages">See packages and prices</a></p>` : ""}
+			${sold.length > 0 ? `<p class="buttons">${sold.every(isPost) ? `<a class="button" href="#packages">` : `<a class="button" href="#try">Try your ad</a> <a class="button plain" href="#packages">`}See packages and prices</a></p>` : ""}
 		</header>`;
 	if (sold.length === 0) return `${head}<p>Nothing is on offer right now.</p>`;
 	return `${head}${numbers(shop)}${trying(shop)}
@@ -116,7 +116,10 @@ function numbers({ sold, did, today }: Shop): string {
 }
 
 /** Write an ad and see it in place. The button takes the words along to the request form, where nothing is sent before the sponsor says so. */
-function trying({ site, spots, sold }: Shop): string {
+function trying({ site, spots, sold: all }: Shop): string {
+	// A post alone has no ad to try.
+	const sold = all.filter((one) => !isPost(one));
+	if (sold.length === 0) return "";
 	const kinds = new Map(sold.map((one) => [one.id, kindsOf(one, spots)]));
 	const offered = Object.keys(FORMATS).filter((format) => [...kinds.values()].some((one) => one.formats.includes(format)));
 	const pictures = offered.some((format) => format !== "text");
@@ -211,10 +214,14 @@ function knowing({ site, spots, sold }: Shop): string {
 		image: `The same, with a headline up to ${LIMITS.title} characters and a picture: 1200 × 628 is best, at least ${LEAST.width} × ${LEAST.height}, ${SHAPE} times as wide as it is high. ${file}.`,
 		banner: `One good picture, which you cut into each size in the form: ${saySizes(sizes)}. Or a finished file of exactly each size, or twice that for sharp screens. ${file}.`,
 	};
-	return `<section id="needs"><h2>What your ad needs</h2><dl class="needs">${Object.keys(needs)
-		.filter(takes)
-		.map((format) => `<dt>${esc(FORMATS[format])}</dt><dd>${esc(needs[format])}</dd>`)
-		.join("")}</dl></section>
+	return `${
+		kinds.every((one) => one.formats.length === 0)
+			? ""
+			: `<section id="needs"><h2>What your ad needs</h2><dl class="needs">${Object.keys(needs)
+					.filter(takes)
+					.map((format) => `<dt>${esc(FORMATS[format])}</dt><dd>${esc(needs[format])}</dd>`)
+					.join("")}</dl></section>`
+	}
 		<section id="how"><h2>How it goes</h2><ol>
 			<li><strong>You ask.</strong> Choose a package and a first day, and write your ad. You need no account, and asking isn’t a purchase.</li>
 			<li><strong>${esc(site.name)} answers.</strong> Someone reads every request before anything runs.</li>

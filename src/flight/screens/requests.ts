@@ -10,7 +10,7 @@ import { filled, takers } from "../newsletters.ts";
 import { priceIn } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { ASKED_KEY, type Cut, readSizes } from "../pictures.ts";
-import { type Agreed, FORGET, HOLD, nameKey, rivalsOf } from "../requests.ts";
+import { type Agreed, FORGET, HOLD, isPost, nameKey, rivalsOf, sayPost } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
 import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
 import { addDays, brief, dayIn } from "../time.ts";
@@ -379,10 +379,12 @@ export function requests(
 				["Dates", when(one.starts, one.ends)],
 				["On the website until", one.placed_until],
 				["In newsletters", issues.map(named(all).issue).reverse().join("; ")],
+				["Post or episode", one.post && sayPost(one.post, one.starts)],
+				["What it should be about", one.brief],
 				["Share of the views", one.offers_until && one.placements !== "" && one.voice > 0 ? `${one.voice}%` : ""],
 				[one.offers_until ? "Price they offer" : "Price", one.amount === null ? "On request" : priceIn(one.amount, one.currency)],
 				["How it came about", ((one.agreed && (JSON.parse(one.agreed) as Agreed).steps) || []).join("; ")],
-				["Kind of ad", FORMATS[one.format]],
+				["Kind of ad", isPost({ ...one, newsletter_id: one.issues === "" ? 0 : 1 }) ? "" : FORMATS[one.format]],
 				["Headline", one.title],
 				["Message", one.desc],
 				["Link text", one.ctatext],
@@ -425,7 +427,7 @@ export function requests(
 					} as Block,
 				]
 			: []),
-		...(one.status === "new" && one.format !== ""
+		...(one.status === "new" && one.format !== "" && !isPost({ ...one, newsletter_id: one.issues === "" ? 0 : 1 })
 			? [
 					heading("Worth a look before you book it"),
 					looking(

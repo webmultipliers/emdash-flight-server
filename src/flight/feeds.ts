@@ -107,6 +107,8 @@ async function requests(db: D1Database, which: string, values: (string | number)
 		ends: one.ends,
 		amount: amount(one.amount, one.currency),
 		currency: one.currency,
+		post: one.post,
+		...(people && { brief: one.brief }),
 	}));
 }
 
@@ -269,10 +271,28 @@ const COLUMNS: Record<string, string[]> = {
 	invoices: ["id", "number", "kind", "corrects", "day", "due", "order_id", "order", "sponsor_id", "sponsor", "amount", "tax", "tax_name", "currency"],
 	payments: ["id", "day", "order_id", "order", "sponsor", "amount", "currency", "reference", "service", "service_id"],
 	requests: [
-		...["id", "received", "status", "answered", "order_id", "sponsor", "website", "email", "note", "site", "package", "starts", "ends", "amount", "currency"],
+		...[
+			"id",
+			"received",
+			"status",
+			"answered",
+			"order_id",
+			"sponsor",
+			"website",
+			"email",
+			"note",
+			"site",
+			"package",
+			"starts",
+			"ends",
+			"amount",
+			"currency",
+			"post",
+			"brief",
+		],
 	],
 };
-const PERSONAL = ["contact", "email", "note"];
+const PERSONAL = ["contact", "email", "note", "brief"];
 
 /** How often a read is written down, in seconds. */
 const NOTED = 3600;

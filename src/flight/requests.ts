@@ -17,7 +17,7 @@ import { parts } from "./pages.ts";
 import { type Cut, fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, readSizes, samePicture, type Shelf, toLibrary } from "./pictures.ts";
 import { picturesOf, shelve } from "./shelf.ts";
 import { MOST_ADS } from "./ads.ts";
-import { askingPrice, quote, sayQuote } from "./pricing.ts";
+import { askingPrice, POSTS, quote, sayQuote } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
@@ -54,7 +54,7 @@ export const HOLD = 14;
 export const AHEAD = 365;
 
 /** The longest each answer may be, in characters. The message's own limits are the ad's. */
-export const LONGEST = { ...LIMITS, website: 300, email: 254, url: 1000, alt: 200, note: 1000 };
+export const LONGEST = { ...LIMITS, website: 300, email: 254, url: 1000, alt: 200, note: 1000, brief: 2000 };
 
 /** The smallest picture an image ad can have, in pixels. */
 export const LEAST = { width: 600, height: 314 };
@@ -66,7 +66,7 @@ export const FORGET = 90;
 
 /** What a sponsor fills in. */
 export type Answers = Record<"package" | "page" | "starts" | "sponsored" | "website" | "email" | "desc" | "ctatext" | "url" | "note" | "agree", string> &
-	Partial<Record<"format" | "title" | "alt" | "picture" | "code" | "price" | "share", string>>;
+	Partial<Record<"format" | "title" | "alt" | "picture" | "code" | "price" | "share" | "brief", string>>;
 
 /** The most pictures read from one form. */
 export const MOST_FILES = 24;
@@ -77,8 +77,13 @@ export interface Wants {
 	sizes: string[];
 }
 
+/** Whether a package is a post or an episode and nothing else, which needs no ad. */
+export const isPost = (one: Pick<Package, "post" | "placements" | "newsletter_id">): boolean =>
+	one.post !== "" && one.placements === "" && one.newsletter_id === 0;
+
 /** The kinds of ad a sponsor can send for a package: what all of its placements take. A banner comes in the sizes they have, one of them at least for each. */
 export function kindsOf(one: Package, placements: Placement[]): { formats: string[]; sizes: string[]; wants: Wants[] } {
+	if (isPost(one)) return { formats: [], sizes: [], wants: [] };
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
 	const wants = its.map((placement) => ({ name: placement.name, sizes: parts(placement.sizes) }));
 	const sizes = [...new Set(wants.flatMap((each) => each.sizes))];
@@ -114,7 +119,7 @@ export function packageProblems(one: Package, placements: Placement[], newslette
 	const problems = [...its, ...(newsletter ? [newsletter] : [])].filter((each) => !each.enabled).map((each) => `${each.name} is off.`);
 	if (one.offers_until !== "" && one.offers_until < today)
 		problems.push(`Offers for it ended on ${written(one.offers_until)}. Choose one under Requests. To sell it again, change that day or empty it.`);
-	if (kindsOf(one, placements).formats.length > 0) return problems;
+	if (isPost(one) || kindsOf(one, placements).formats.length > 0) return problems;
 	if (kindsOf({ ...one, pictures: 1 }, placements).formats.length > 0)
 		return [...problems, "Its placements don’t all take text ads. Turn on “Let sponsors send a picture”, or choose others."];
 	return [
@@ -191,8 +196,8 @@ export function readAnswers(
 	/** The pictures that came with it, each as its file when it isn't one. */
 	pictures: (Picture | Uint8Array)[] = [],
 ): { answers: Answers; problems: Partial<Answers>; used: Picture[] } {
-	const names = ["package", "starts", "sponsored", "website", "email", "title", "desc", "ctatext", "url", "alt", "note", "agree"] as const;
-	const answers = Object.fromEntries(names.map((name) => [name, clean(sent.get(name) ?? "", name === "note")])) as Answers;
+	const names = ["package", "starts", "sponsored", "website", "email", "title", "desc", "ctatext", "url", "alt", "brief", "note", "agree"] as const;
+	const answers = Object.fromEntries(names.map((name) => [name, clean(sent.get(name) ?? "", name === "note" || name === "brief")])) as Answers;
 	answers.sponsored = clean(answers.sponsored.replace(UNSEEN, ""));
 	const chosen = packages.find((one) => String(one.id) === answers.package);
 	// Each package that lets a sponsor pick a page has a list of its own.
@@ -207,27 +212,32 @@ export function readAnswers(
 	let used: Picture[] = [];
 	// Where there is only one kind, the form doesn't ask.
 	const asked = sent.get("format") ?? "";
-	const format = asked || (formats.length === 1 ? formats[0] : "text");
+	// A post alone has no ad, whatever kind another package on the form asked for.
+	const adless = chosen !== undefined && isPost(chosen);
+	const format = adless ? "text" : asked || (formats.length === 1 ? formats[0] : "text");
+	const asks = adless ? [] : (ASKS[format] ?? []);
 	answers.format = format;
+	if (!chosen?.post) answers.brief = "";
 	const problems: Partial<Answers> = {};
 	// What an ad of this kind doesn't show isn't kept.
-	for (const name of ["title", "desc", "ctatext", "alt"] as const) if (!ASKS[format]?.includes(name)) answers[name] = "";
+	for (const name of ["title", "desc", "ctatext", "alt"] as const) if (!asks.includes(name)) answers[name] = "";
 	const empty: Partial<Answers> = {
 		sponsored: "Enter your business’s name.",
 		email: "Enter your email address.",
-		url: "Enter the address your ad opens.",
+		url: adless ? "Enter the address it links to." : "Enter the address your ad opens.",
 		website: "Enter your website’s address.",
-		...(ASKS[format]?.includes("title") && { title: "Write your headline." }),
+		...(chosen?.post && { brief: `Write what the ${chosen.post} should be about.` }),
+		...(asks.includes("title") && { title: "Write your headline." }),
 		// An image ad says the most in its picture and headline.
-		...(format === "text" && { desc: "Write your message." }),
-		...(ASKS[format]?.includes("ctatext") && { ctatext: "Write your link’s text." }),
-		...(ASKS[format]?.includes("alt") && { alt: "Describe the picture for people who can’t see it." }),
+		...(format === "text" && !adless && { desc: "Write your message." }),
+		...(asks.includes("ctatext") && { ctatext: "Write your link’s text." }),
+		...(asks.includes("alt") && { alt: "Describe the picture for people who can’t see it." }),
 	};
 	for (const [name, problem] of Object.entries(empty) as [keyof Answers, string][]) if (answers[name] === "") problems[name] = problem;
 	for (const [name, most] of Object.entries(LONGEST) as [keyof typeof LONGEST, number][]) {
 		if ([...(answers[name] ?? "")].length > most) problems[name] = `Use ${most} characters or fewer.`;
 	}
-	if (chosen && !formats.includes(format)) problems.format = `${chosen.name} takes ${sayKinds(formats, sizes)}. Choose one of those.`;
+	if (chosen && !adless && !formats.includes(format)) problems.format = `${chosen.name} takes ${sayKinds(formats, sizes)}. Choose one of those.`;
 	else if (format !== "text") {
 		const read = usedOf(format, pictures, wants);
 		if (typeof read === "string") problems.picture = read;
@@ -332,6 +342,10 @@ const KEPT = [
 	"ends",
 	"issues",
 	"placed_until",
+	"post",
+	"brief",
+	"post_price",
+	"issues_price",
 	"amount",
 	"currency",
 	"sponsored",
@@ -368,6 +382,9 @@ export interface Agreed {
 	issues?: string;
 	/** The last day on the website, when an issue comes after it. */
 	placed_until?: string;
+	/** Its post or episode with the day it is out, and what that should be about. Requests from before 0.65.0, and those without one, don't say. */
+	post?: string;
+	brief?: string;
 	price: string;
 	/** How that price came about, rule by rule, in the words they read. Requests from before 0.43.0, and those without a rule, don't say. */
 	steps?: string[];
@@ -398,9 +415,13 @@ export interface Agreed {
 	at: number;
 }
 
-/** Every day a package runs from a first one on, or the days of its issues when that is all it has. */
+/** Every day a package runs from a first one on, or the days of its issues, or of its post, when that is all it has. */
 export const daysOf = (one: Package, starts: string, issues: Issue[]): string[] =>
-	one.placements === "" ? issues.map((issue) => issue.day) : Array.from({ length: one.days }, (_, at) => addDays(starts, at));
+	one.placements === ""
+		? one.newsletter_id === 0
+			? [starts]
+			: issues.map((issue) => issue.day)
+		: Array.from({ length: one.days }, (_, at) => addDays(starts, at));
 
 /** How much of each day a package runs from a first one on (daysOf()) is still free, in percent, in the placement or issue where the least is. */
 export function leftOf(
@@ -421,6 +442,9 @@ export function leftOf(
 		.map((placement) => leftOn({ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice, pages, except: [], devices: [] }, bookings, days));
 	return days.map((_, at) => Math.min(...each.map((left) => left[at])));
 }
+
+/** A post or an episode and the day it is out, in words. */
+export const sayPost = (kind: string, day: string): string => `${POSTS[kind] ?? kind}, out on ${written(day)}`;
 
 /** Which terms a form was opened with, so nobody accepts words they weren't shown. */
 export async function termsMark(terms: string): Promise<string> {
@@ -455,7 +479,7 @@ export async function ask(
 	sentBy = 0,
 ): Promise<string | null> {
 	await ready(db);
-	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", note } = answers;
+	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", brief = "", note } = answers;
 	const issues = issuesFrom(chosen, answers.starts, letters.open);
 	const last = issues.at(-1)?.day ?? "";
 	// One for issues alone lasts from the first to the last of them.
@@ -478,9 +502,15 @@ export async function ask(
 		offers_until: chosen.offers_until,
 		offer_for: offer ? chosen.id : 0,
 		starts,
-		ends: last > placed ? last : placed,
+		// A post alone is over on its day.
+		ends: (last > placed ? last : placed) || starts,
 		issues: issues.map((one) => one.id).join(","),
 		placed_until: placed && last > placed ? placed : "",
+		post: chosen.post,
+		brief: chosen.post ? brief : "",
+		// An offer is one price for all of it.
+		post_price: chosen.post && priced?.shares ? priced.shares.post : null,
+		issues_price: issues.length > 0 && priced?.shares ? priced.shares.issues : null,
 		amount: offer ? toUnits(answers.price ?? "", chosen.currency) : (priced?.total ?? null),
 		currency: chosen.currency,
 		sponsored,
@@ -516,12 +546,13 @@ export async function ask(
 			...(renewTime(chosen.days, row.renew_days) > 0 && { renew_days: renewTime(chosen.days, row.renew_days) }),
 		},
 		...(issues.length > 0 && { issues: sayIssues(issues, letters.newsletters), ...(row.placed_until && { placed_until: row.placed_until }) }),
+		...(chosen.post && { post: sayPost(chosen.post, starts), brief }),
 		where: placements
 			.filter((one) => parts(chosen.placements).includes(String(one.id)))
 			.map((one) => one.name)
 			.join(", "),
 		price: row.amount === null ? "Price on request" : priceIn(row.amount, row.currency),
-		...(priced && priced.steps.length > 0 && { steps: sayQuote(priced) }),
+		...(priced && sayQuote(priced).length > 0 && { steps: sayQuote(priced) }),
 		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
 		...(past && { past }),
 		...(sent && { format, title, alt, picture: sent.pictures.map((one) => `${one.width} × ${one.height}`).join(", ") }),
@@ -665,6 +696,7 @@ export async function bookRequest(
 	if (ids.some((placement) => !all.placements.some((other) => other.id === placement)))
 		throw new Problem("One of its placements was deleted, so book it by hand.");
 	const issues = parts(one.issues).map(Number);
+	const [site] = all.sites.filter((each) => each.id === one.site_id);
 	if (issues.some((issue) => !all.issues.some((other) => other.id === issue))) throw new Problem("One of its issues was deleted, so book it by hand.");
 	const { sponsored, website, format, title, desc, ctatext, url, alt, img_width, img_height, starts, ends, currency } = one;
 	const said = reply(words);
@@ -724,7 +756,15 @@ export async function bookRequest(
 				logged(db, other, "Declined", actor, now, "WHERE changes() > 0"),
 			]),
 		];
-		const { id: order, again } = await book(db, values, actor, now, "draft", steps, sizes);
+		const { post, post_price, issues_price, amount } = one;
+		const extra = {
+			...(post && { post: { kind: post, site: site.id, name: POSTS[post], day: starts, link: url } }),
+			...(amount !== null &&
+				(post_price !== null || issues_price !== null) && {
+					prices: { ads: amount - (post_price ?? 0) - (issues_price ?? 0), issues: issues_price ?? 0, post: post_price ?? 0 },
+				}),
+		};
+		const { id: order, again } = await book(db, values, actor, now, "draft", steps, sizes, extra);
 		kept = !again;
 		return order;
 	} finally {

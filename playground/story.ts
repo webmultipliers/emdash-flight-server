@@ -31,7 +31,21 @@ export interface Pack {
 	price: Priced;
 }
 const priced = (amount: number): Priced => ({
-	...{ amount, currency: "USD", days: LONG, placements: "1", newsletter_id: 0, bundle: 0, seasons: "", rises: "", early_days: 21, early_percent: 10 },
+	...{
+		amount,
+		currency: "USD",
+		days: LONG,
+		placements: "1",
+		newsletter_id: 0,
+		post: "",
+		post_price: null,
+		issues_price: null,
+		bundle: 0,
+		seasons: "",
+		rises: "",
+		early_days: 21,
+		early_percent: 10,
+	},
 });
 export const PACKAGES: Pack[] = [
 	{ name: "A slice", voice: 10, price: priced(7000) },

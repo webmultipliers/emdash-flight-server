@@ -82,11 +82,29 @@ A package has one price, and can have rules that change it:
 - **Months that cost more or less**, such as `December +25%, July -20%`. They count for the days in that month: a package with 10 of its 30 days in December costs a third of those 25% more. For a package with only newsletter issues, the days of its issues count.
 - **Days with little left**, such as `last 50% +10%, last 25% +20%`: a day with half or less still free costs 10% more, and one with a quarter or less 20% more. Each day counts for the smallest part it fits in. How much is free is what your bookings leave on the package's own pages, in the placement with the least. Drafts count as taken while they hold their days. For a package with only newsletter issues, it is the part of an issue's spots that is free. A package that sells all the views never costs more this way, because its days are free or taken.
 - **Percent off for asking early**, when the first day is as many days ahead as you say.
-- **Percent off for taking all of it together**, for a package with more than one placement, or with a newsletter too. Its price is then what the parts cost one by one.
+- **Percent off for taking all of it together**, for a package with more than one placement, or with a newsletter or a post too. Its price is then what the parts cost one by one.
 
 The page for sponsors says these rules with the package. Once a sponsor chooses a first day, it shows the price for their days with each step, such as "December, 25% more for 10 of 30 days: +$25.00". Nobody can send a request at a price they haven't seen: if it is another one, the form shows it and asks them to send again.
 
 The price and its steps are kept with the request, on the sponsor's private page and in their summary. Changing a package later, or booking more on those days, changes only what new requests are quoted.
+
+## Sell a post together with ad space
+
+A package can have a sponsored post or a podcast episode in it, beside its placements and a newsletter, or alone.
+
+1. Open the package and choose **Post or episode in it**. For a post alone, tick no placement and choose the site.
+2. In the form, sponsors write what it should be about. You make it with them, on your own website.
+3. When you book the request, the draft has the post as a line of its own, with a tracked link to put in it. Its day is the first day of the booking, and you can change it.
+
+Clicks on that link are an estimate. The sponsor's results show them beside what the ad did, and never add the two.
+
+### What each part costs
+
+A post takes work and ad space doesn't, so a discount on both can cost you more than you meant. Write what the post costs, and the ad space is the rest of the price. If there is a newsletter too, write what its spots cost as well. Sponsors see each part's price.
+
+Then every price rule and every discount code changes only the ad space. With a post for $400 and ad space for $100, a code of 10% takes off $10. The booking has the post at $400 and the ad at $90, so [credit, months and shares](payments.md#what-each-line-costs) are right from the start. Ad space in several placements, or spots in several issues, is divided evenly between them. You can change that on the order.
+
+A package with one price works as before: rules and codes change all of it.
 
 ## Give someone a discount code
 
@@ -98,6 +116,8 @@ A code gives a partner a better price without a package of their own.
 4. Tick packages if it isn't for all of them, and set a last day or a number of times if it should stop by itself.
 
 The form for sponsors has a field for a code while the site has one that is on. The price for their days changes before they send, with the code as the last step. It isn't taken off a package whose price you agree on.
+
+Where a package [says what each part costs](#what-each-part-costs), the code is for the ad space only, and an amount never takes off more than that costs. Turn on **Take it from posts and newsletters too** for a code that is for everything.
 
 **It is used once a request is sent.** If you decline the request, or delete it without an answer, that use is free again. A booked one counts for good, also after you delete its request. Turn a code off to stop it at once: requests already sent keep their price.
 

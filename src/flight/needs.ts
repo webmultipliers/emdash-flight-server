@@ -66,6 +66,13 @@ const list = (some: string[]): string => (some.length < 2 ? (some[0] ?? "") : `$
 /** Everything an order's ad needs, in the order it is done. */
 export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights" | "mentions" | "requests">, answers: Answer[], today: string): Need[] {
 	const ads = adsIn(order, all);
+	// A post or an episode is written by the publisher, so it only needs somewhere to lead.
+	const own = all.mentions.filter((one) => one.order_id === order.id);
+	const adless =
+		ads.length === 0 &&
+		own.length > 0 &&
+		own.every((one) => one.kind !== "issue" && isWebAddress(one.link)) &&
+		!all.flights.some((one) => one.order_id === order.id);
 	const several = ads.length > 1;
 	const missing = [...new Set(ads.flatMap(wordless))];
 	const pictured = ads.filter((one) => one.format !== "text");
@@ -73,15 +80,15 @@ export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights"
 	const stands = ads.map((ad) => ({ ...saidOf(ad, answers), own: isOwn(order, ad, all.requests) }));
 	const waiting = stands.some((one) => one.change);
 	const agreed = ads.length > 0 && !waiting && stands.every((one) => one.good || one.own);
-	const needs: Need[] = [
-		{
+	const needs: Need[] = [];
+	if (!adless)
+		needs.push({
 			what: "words",
 			name: "The words",
 			done: ads.length > 0 && missing.length === 0,
 			says: ads.length === 0 ? "There is no ad yet." : missing.length > 0 ? `Missing: ${list(missing)}.` : "",
 			theirs: true,
-		},
-	];
+		});
 	if (pictured.length > 0) {
 		const code = pictured.every((one) => one.format === "html");
 		needs.push({
@@ -92,13 +99,14 @@ export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights"
 			theirs: true,
 		});
 	}
-	needs.push({
-		what: "approved",
-		name: "The sponsor’s yes",
-		done: agreed,
-		says: agreed ? "" : waiting ? "A change to it waits for an answer." : several ? "Not every ad is approved yet." : "The ad isn’t approved yet.",
-		theirs: !waiting,
-	});
+	if (!adless)
+		needs.push({
+			what: "approved",
+			name: "The sponsor’s yes",
+			done: agreed,
+			says: agreed ? "" : waiting ? "A change to it waits for an answer." : several ? "Not every ad is approved yet." : "The ad isn’t approved yet.",
+			theirs: !waiting,
+		});
 	if (order.kind === "paid" && order.amount) {
 		const owed = owing(order, today);
 		// In parts, what is due later isn't missing yet.
@@ -119,7 +127,7 @@ export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights"
 
 /** Whether the list still says something: until the ad shows, and as long as there is nothing to show. */
 export function isWaiting(order: Order, needs: Need[], today: string): boolean {
-	if (order.kind === "house" || !["draft", "authorized", "paused"].includes(order.status) || lapsed(order, today)) return false;
+	if (needs.length === 0 || order.kind === "house" || !["draft", "authorized", "paused"].includes(order.status) || lapsed(order, today)) return false;
 	if (order.ends !== "" && order.ends < today) return false;
 	return order.status === "draft" || order.starts > today || needs.some((one) => !one.done && (one.what === "words" || one.what === "picture"));
 }

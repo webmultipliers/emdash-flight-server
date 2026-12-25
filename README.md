@@ -50,6 +50,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Send invoices, share what you earn, and keep your books | [Invoices, shares and your books](docs/accounting.md) |
 | Be emailed, and email sponsors | [Emails](docs/emails.md) |
 | Put ads on a website, with targeting and JavaScript | [For developers](docs/implementation.md) |
+| Ask for ads from an app or a client of your own | [Ads without the script](docs/client.md) |
 | Put ads on WordPress | [WordPress](docs/wordpress.md) |
 | Put ads on Ghost, or a website made with EmDash | [Ghost and EmDash](docs/ghost-and-emdash.md) |
 | Put ads in a newsletter or another email | [Ads in your emails](docs/email-ads.md) |

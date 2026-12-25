@@ -35,6 +35,7 @@ import type { Place } from "./regions.ts";
 import { ready } from "./schema.ts";
 import { TOTAL } from "./sums.ts";
 import { sampled } from "./traffic.ts";
+import { tracedAll } from "./goals.ts";
 import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { overOn, versionOn } from "./days.ts";
 import { addDays, dayIn, isTimeZone, leftThisHour, leftToday, weekHourIn } from "./time.ts";
@@ -423,16 +424,18 @@ export async function decide(
 		shown.push(creative);
 		beside.push(winner.owner);
 		until(winner, row);
+		const fields = linked(served(row, size, { day: today, left: leftToday(now, site.time_zone) }), row.tags ? site.utm : "", {
+			site: site.key,
+			placement: one.id,
+			order: campaignOf({ id: winner.order, campaign: winner.campaign }),
+		});
 		answers[index] = {
 			keep: false,
 			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative, issued: now }, await keyOf(db)),
 			format: row.format,
 			...(codes.get(winner.sponsor) && { sponsor: codes.get(winner.sponsor) as string }),
-			fields: linked(served(row, size, { day: today, left: leftToday(now, site.time_zone) }), row.tags ? site.utm : "", {
-				site: site.key,
-				placement: one.id,
-				order: campaignOf({ id: winner.order, campaign: winner.campaign }),
-			}),
+			// The page behind an ad of the site's own can say what came of it.
+			fields: winner.tier === "house" ? tracedAll(fields, site, winner.id, creative) : fields,
 		};
 	}
 

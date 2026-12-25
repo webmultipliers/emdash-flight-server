@@ -116,7 +116,8 @@ export async function onPage(html: string, site: object, before = "", serve: (se
 		fetch: async (url: string, { body }: { body: string }) => {
 			const sent = JSON.parse(body);
 			if (url.endsWith("/v1/decide")) asked.push(sent);
-			return { json: async () => (await serve(sent)) ?? { ok: true, again: 300, placements: sent.placements?.map(() => ({ keep: false })) } };
+			const answer = await serve(sent);
+			return { json: async () => answer ?? { ok: true, again: 300, placements: sent.placements?.map(() => ({ keep: false })) } };
 		},
 	});
 	Object.defineProperty(window.document, "visibilityState", { value: "visible", configurable: true });

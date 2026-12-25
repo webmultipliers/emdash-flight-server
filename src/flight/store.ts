@@ -39,6 +39,7 @@ import { overOn } from "./days.ts";
 import { deadProblems, notesOn } from "./found.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
+import { readGoals } from "./goals.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
 import { HOUSE_ONLY, isAlone, isBeside, takesHouseOnly } from "./positions.ts";
 
@@ -915,6 +916,11 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const tryPage = text(values, "try_page").split("#")[0];
 		if (tryPage && !(isWebAddress(tryPage) && allows({ domains }, new URL(tryPage).origin)))
 			throw new Problem("The page where sponsors see their ad has to be on one of the site’s own domains, such as https://example.com/an-article.");
+		const { goals, bad: wrong } = readGoals(text(values, "goals"));
+		if (wrong)
+			throw new Problem(
+				`“${wrong}” can’t be a result of your own ads. Write up to ten, each once: a name for the code in small letters, then what to call it, such as signup Sign-ups.`,
+			);
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
 		return {
@@ -938,6 +944,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			try_page: tryPage,
 			pitch: text(values, "pitch"),
 			utm: tags,
+			goals,
 			terms,
 			logo,
 			color,
@@ -1405,6 +1412,7 @@ const LABELS: Record<string, string> = {
 	try_page: "page where sponsors see their ad in place",
 	about: "description",
 	utm: "UTM tags",
+	goals: "results of your own ads",
 	ceiling: "daily limit",
 	campaign: "campaign in its links",
 	held_until: "last day of its hold",
@@ -1718,6 +1726,9 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, 'Deleted' WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, ONE[table], id),
 		...(table === "orders" ? [db.prepare("DELETE FROM checkouts WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
+		...(table === "orders"
+			? ["sales", "tellers"].map((its) => db.prepare(`DELETE FROM ${its} WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)`).bind(id))
+			: []),
 		...(table === "orders" ? [db.prepare("DELETE FROM letters WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM order_changes WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders" ? [db.prepare("DELETE FROM agreement_asks WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),

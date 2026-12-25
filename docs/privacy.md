@@ -12,6 +12,8 @@ Where ads wait for consent, the script reads what your website's consent tool sa
 
 Where you count how long ads stay in view, the script adds a whole number of seconds, up to 10, to the message that says an ad was seen. The server adds it to the day's total for that ad, and keeps nothing else of it.
 
+Where you listed [results of your own ads](implementation.md#say-what-your-own-ads-led-to), the link of such an ad says which ad it was, such as `flight-from=12-34`: the same for every reader. When the page it opens says that a result was reached, the script sends those two numbers and the result's name, and the server adds one to the day's total. Nothing about the reader is sent or kept, no page after that one knows of it, and nothing is stored on their device.
+
 An answer to a poll, a copied coupon code, a press on one of several cards and a film that was played are totals too. The server keeps how many chose each answer, and not who.
 
 To count each ad once, it keeps a random code for it, with the time and what was counted, and deletes it within about two days. The code isn't linked to the reader.
@@ -66,6 +68,7 @@ A link in a sponsored post or a podcast passes through the server, which counts 
 | The start of the IP address that sent a request or joined the waiting list, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
 | An account to sign in with: the name you gave it, its sponsors, when it was last used, and its passkeys, each with the server's address it is for and when it was made and used. A passkey's secret stays on their device | You, and their device | You delete it, or **Remove personal details** of the only sponsor it is for, or a year after it was last used |
 | Being signed in to it: a scrambled code, and since when | Their browser | They sign out, or 30 days |
+| Sales their own system reports: how many of a kind on a day | Their system | As long as the order. Whatever else is in the message, such as a name or an amount, is dropped, and no sale is matched to a reader |
 | Payments: amount, day and a reference. For one through Stripe, Stripe's number for it and whether it was disputed | You, or your Stripe account | You remove the payment. One through Stripe stays as long as the order |
 | Credit: how much, when, and why in words the sponsor reads | You | As long as the sponsor. Write nothing personal in the reason |
 | Their business and address for invoices | You | You press **Remove personal details** |

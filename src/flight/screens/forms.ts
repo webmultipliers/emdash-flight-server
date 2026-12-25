@@ -56,7 +56,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	],
 	codes: [["Where and how often it works", ["packages", "wide", "ends", "uses"]]],
 	sites: [
-		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing", "stops"]],
+		["Ads on the site", ["label", "pages", "utm", "goals", "ceiling", "why", "timing", "stops"]],
 		["Consent", ["holds", "waits"]],
 		["Selling", ["selling", "tries", "try_page", "listing", "logo", "color", "pitch", "terms"]],
 		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
@@ -805,6 +805,15 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"0",
 				),
 				input("utm", "UTM tags for its ads’ links. {site}, {placement} and {order} are filled in (leave empty for none)", { or: record ? "" : TAGS }),
+				{
+					type: "text_input",
+					action_id: "goals",
+					label:
+						"Results of your own ads (optional), one on a line: a name for the code on the page they lead to, then what to call it. Nothing is counted until that page says so",
+					placeholder: "signup Sign-ups",
+					multiline: true,
+					initial_value: given.goals ?? site?.goals ?? "",
+				},
 				select(
 					"letters",
 					"Emails to sponsors, about their request, ad and payment. Cloudflare needs its $5 plan to write to them; another mail service may not",

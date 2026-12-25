@@ -34,6 +34,8 @@ export interface Site {
 	try_page: string;
 	/** The UTM tags its ads' links get, or empty. */
 	utm: string;
+	/** What its own ads can lead to, one on a line, for the page behind them to say (outcomes.ts), or empty. */
+	goals: string;
 	/** What a sponsor accepts with a request, or empty. */
 	terms: string;
 	/** What its pages for sponsors show: a picture's key and a color, or empty. */

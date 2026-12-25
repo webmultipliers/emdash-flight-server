@@ -11,6 +11,7 @@ import type { Credit } from "./credits.ts";
 import { earnedLines, openMonth } from "./earned.ts";
 import { invoicesIn } from "./invoices.ts";
 import { billed } from "./load.ts";
+import { outcomes } from "./outcomes.ts";
 import { COUNTS, fromUnits, KINDS, owing, STATUSES } from "./orders.ts";
 import { cell, MOST_ROWS, report } from "./report.ts";
 import { ready } from "./schema.ts";
@@ -22,6 +23,7 @@ import { addDays, dayIn, isDay } from "./time.ts";
 export const FILES: Record<string, string> = {
 	results: "Results by day: served, seen and clicks of each ad",
 	links: "Posts and episodes, with their clicks",
+	outcomes: "What came of the clicks: sales sponsors report, and what your own ads led to",
 	orders: "Orders, with what was paid and is owed",
 	payments: "Payments recorded",
 	credits: "Credit given to sponsors, used and ended",
@@ -144,7 +146,7 @@ function daysOf(file: string, asked: URLSearchParams, today: string): Days | str
 	if ([from, to].some((day) => day !== "" && !isDay(day))) return "Write from and to as days, such as 2027-01-31.";
 	if (last !== "" && !/^[1-9]\d{0,3}$/.test(last)) return "Write days as a number, such as 90.";
 	const end = to || (file === "orders" && last === "" ? "9999-12-31" : today);
-	const start = from || addDays(end < today ? end : today, 1 - (Number(last) || (["results", "links"].includes(file) ? 30 : 365)));
+	const start = from || addDays(end < today ? end : today, 1 - (Number(last) || (["results", "links", "outcomes"].includes(file) ? 30 : 365)));
 	return start > end ? "The first day is after the last." : { from: start, to: end };
 }
 
@@ -156,6 +158,18 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 			return orders(db, `WHERE o.starts <= ?2 AND (o.ends = '' OR o.ends >= ?1) ORDER BY o.id LIMIT ${limit}`, [from, to], people, now);
 		case "requests":
 			return requests(db, `WHERE r.at >= ?1 AND r.at < ?2 ORDER BY r.id LIMIT ${limit}`, [Date.parse(from) / 1000, Date.parse(addDays(to, 1)) / 1000], people);
+		case "outcomes":
+			return (await outcomes(db, { from, to }, { daily: true, limit })).reverse().map((one) => ({
+				day: one.day,
+				order_id: one.order_id,
+				creative_id: one.creative_id || "",
+				sponsor: one.sponsor,
+				about: one.about,
+				what: one.what,
+				times: one.times,
+				said_by: one.by,
+				clicks: one.clicks,
+			}));
 		case "payments": {
 			const { results } = await db
 				.prepare(
@@ -277,7 +291,8 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 /** The columns of each file, so that an empty one still has its first line. */
 const COLUMNS: Record<string, string[]> = {
 	results: ["day", "site", "placement", "sponsor", "ad", "served", "seen", "clicks", "seconds", "timed"],
-	links: ["day", "sponsor", "kind", "name", "address", "sent", "opened", "clicks", "automatic"],
+	links: ["day", "sponsor", "kind", "name", "address", "reached", "clicks", "automatic"],
+	outcomes: ["day", "order_id", "creative_id", "sponsor", "about", "what", "times", "said_by", "clicks"],
 	orders: [
 		...["id", "name", "sponsor_id", "sponsor", "website", "contact", "site", "kind", "status", "starts", "ends", "amount", "currency", "paid", "owed"],
 		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited", "next_due", "next_owed", "invoiced", "traded", "given_free"],

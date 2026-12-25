@@ -38,7 +38,16 @@ const TAKES: Record<string, Job> = {
 	...{ go: "read", report: "read", test: "read" },
 	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", credit: "sell", "credit-use": "sell", split: "sell", prices: "sell" },
 	...{ invoice: "sell", "invoice-note": "sell", "invoice-new": "sell", "invoice-off": "sell" },
-	...{ "credit-back": "sell", "credit-end": "sell", pause: "sell", resume: "sell", "link-new": "sell", "link-off": "sell" },
+	...{
+		"credit-back": "sell",
+		"credit-end": "sell",
+		pause: "sell",
+		resume: "sell",
+		"link-new": "sell",
+		"link-off": "sell",
+		"teller-new": "sell",
+		"teller-off": "sell",
+	},
 	...{
 		answer: "sell",
 		offered: "sell",
@@ -156,6 +165,8 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "orders", id: id(value) };
 		case "link-new":
 		case "link-off":
+		case "teller-new":
+		case "teller-off":
 		case "payment-off":
 		case "credit-back":
 		case "invoice-new":

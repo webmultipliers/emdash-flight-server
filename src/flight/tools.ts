@@ -41,6 +41,7 @@ import { readSizes } from "./pictures.ts";
 import { DEVICES, SOURCES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, tellActs } from "./acts.ts";
+import { GOALS_NOTE, type Outcome, outcomes, SALES_NOTE } from "./outcomes.ts";
 import { type AdDid, adsDid, fromHosts, leftOut, money, rates, readAsked, report } from "./report.ts";
 import { type Agreed, bookRequest, declineRequest } from "./requests.ts";
 import { CEILING, onSites } from "./sites.ts";
@@ -132,6 +133,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		invoice_prefix: "what its invoice numbers start with; empty is its key",
 		invoice_first: "the least the next invoice number can be",
 		ceiling: `the most of one kind an ad counts in one placement in a day, to stop a flood: ${CEILING.usual} unless changed`,
+		goals: "what the site's own ads can lead to, one on a line: a name for the page's code, then what to call it, such as signup Sign-ups",
 		utm: "the UTM tags its ads' links get, such as utm_source={site}&utm_campaign={order}&utm_content={placement}; empty is none",
 	},
 	placements: {
@@ -434,6 +436,19 @@ const spans = (days: Taken[], all: Records) =>
 		sponsors: by.map((one) => all.sponsors.find((each) => each.id === one)?.name ?? `Sponsor ${one}`),
 	}));
 
+/** What came of the clicks, with who says so. */
+const came = (some: Outcome[]) =>
+	some.length > 0
+		? {
+				note: [some.some((one) => one.by === "sponsor") && SALES_NOTE, some.some((one) => one.by === "page") && GOALS_NOTE].filter(Boolean).join(" "),
+				rows: some.map(({ by, day, creative_id, ...one }) => ({
+					...one,
+					...(creative_id && { creative_id }),
+					said_by: by === "sponsor" ? "the sponsor" : "the page behind the ad",
+				})),
+			}
+		: undefined;
+
 /** An order's private links, as the sponsor is sent them. */
 const shared = (server: string, { results, order }: Links) => ({
 	results: results ? linkAddress(server, "results", results) : "off",
@@ -600,6 +615,7 @@ export const TOOLS: Record<string, Tool> = {
 					flights: flightsOf(all, now, (order) => order === which),
 					mentions: mentionsOf(all, now, which),
 					links: shared(server, await linksOf(db, which)),
+					came_of_clicks: came(await outcomes(db, { order: which })),
 					sponsor_asks: (await waitingOn(db, which, now)).map((one) => ({
 						...{ change_id: one.id, asked: new Date(one.at * 1000).toISOString(), what: sayAmendment(one), price: sayPrice(one), paid: one.paid === 1 },
 						...(one.crowded && { note: "Another booking is in the way: if it is made, one of them gets less than it was sold." }),
@@ -607,6 +623,7 @@ export const TOOLS: Record<string, Tool> = {
 				}),
 				...(table === "mentions" && (await linkOfMention(db, server, all, which))),
 				...(table === "creatives" && {
+					came_of_clicks: came(await outcomes(db, { creative: which })),
 					acts: tellActs(all.creatives.find((one) => one.id === which) as Creative, await actsIn(db, [which])) ?? undefined,
 				}),
 				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
@@ -736,6 +753,7 @@ export const TOOLS: Record<string, Tool> = {
 						"requests is how often each was asked for an ad, filled how often one was chosen, and thanks how often a thank-you to sponsors was the answer. The rest showed nothing. did has the counts by what ran: cash, trade and free were sold to sponsors, house, affiliate and network (another company's tag) are the site's own.",
 				}),
 				posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
+				came_of_clicks: came(await outcomes(db, asked)),
 				not_counted: leftOut(refused),
 				from_hosting_companies: fromHosts(hosted, total.served) || undefined,
 				sold_and_served: {

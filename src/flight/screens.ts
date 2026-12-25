@@ -33,6 +33,7 @@ import type { Code } from "./html.ts";
 import type { Importing } from "./import.ts";
 import type { Tested } from "./inspect.ts";
 import type { Image } from "./library.ts";
+import type { Outcome, Teller } from "./outcomes.ts";
 import type { Links } from "./links.ts";
 import type { Attempt, PayAccount } from "./pay.ts";
 import type { Pick } from "./pick.ts";
@@ -121,6 +122,10 @@ export interface Details {
 	ran?: Ran[];
 	/** On an order's screen: its private links. */
 	links?: Links;
+	/** On an order's screen: where its sponsor reports sales, or null while that is off. */
+	teller?: Teller | null;
+	/** On an order's, an ad's and the Reports screen: what came of the clicks. */
+	came?: Outcome[];
 	/** On a package's and an order's screen: the proposals made from it. On the Deals screen, all of them, without their links. */
 	proposals?: Proposal[];
 	/** On an order's screen: its invoices and credit notes. On the Reports screen: those of the days it shows. */
@@ -214,6 +219,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 					details.earned,
 					details.written,
 					details.sharing && { ...details.sharing, given, books: details.books },
+					details.came,
 				)
 			: [];
 	if (id === "new") {

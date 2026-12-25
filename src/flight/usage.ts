@@ -136,7 +136,7 @@ type SoFar = Record<string, Used>;
 async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 	// A day in any time zone is over within two days, and an ad counts for one more.
 	const since = addDays(utcDay(now), -3);
-	const [asked, counted, others, acts, refused, hidden, pages] = await db.batch([
+	const [asked, counted, others, acts, refused, hidden, pages, reached] = await db.batch([
 		db.prepare("SELECT day, SUM(trips) AS trips, SUM(looked) AS looked, SUM(requests) AS requests FROM requests WHERE day >= ? GROUP BY day").bind(since),
 		db
 			.prepare(
@@ -148,6 +148,7 @@ async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 		db.prepare("SELECT day, SUM(refused) AS many FROM refused WHERE day >= ? GROUP BY day").bind(since),
 		db.prepare("SELECT day, SUM(times) AS many FROM hidden_totals WHERE day >= ? GROUP BY day").bind(since),
 		db.prepare(PAGE_ROWS).bind(since),
+		db.prepare("SELECT day, SUM(times) AS many FROM reached WHERE day >= ? GROUP BY day").bind(since),
 	]);
 	const so: SoFar = {};
 	const add = (day: string, used: Partial<Used>) => (so[day] = plus(so[day] ?? none(), { ...none(), ...used }));
@@ -167,6 +168,7 @@ async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 	for (const one of rows<Many>(refused)) add(one.day, { requests: one.many, written: one.many, read: one.many });
 	for (const one of rows<Many>(hidden)) add(one.day, { written: one.many, read: one.many });
 	for (const one of rows<Many>(pages)) add(one.day, { written: one.many, read: one.many });
+	for (const one of rows<Many>(reached)) add(one.day, { requests: one.many, written: one.many, read: one.many * 6 });
 	return so;
 }
 

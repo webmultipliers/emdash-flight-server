@@ -120,11 +120,30 @@ Targeting that is set again replaces the same key and leaves the others. So an a
 | `flight.defineSlot( { placement, element, sizes, targeting } )` | Makes an element, or the first that fits a selector, a slot. Returns the element, or `null` when it or the placement isn't there |
 | `flight.request( slots )` | Asks for a new ad, for one slot, a list, or all of them |
 | `flight.destroySlots( slots )` | Empties slots and stops using them |
+| `flight.reached( name )` | Says that [your own ad led to a result](#say-what-your-own-ads-led-to), such as a sign-up. Returns whether one of your ads opened this page |
 | `flight.hidden()` | The names of the sponsors this reader asked not to see on your website, as they saw them |
 | `flight.unhide()` | Shows them again, and forgets the list |
 | `flight.on( step, listener )` | Calls the listener at each step. Returns a function that stops it |
 
 `request()` counts a new request and a new showing each time. Call it when the page has really changed, not on a timer.
+
+### Say what your own ads led to
+
+An ad of your own, such as one for your membership, can show what came of its clicks.
+
+1. In the site's settings, list what your ads can lead to under **Results of your own ads**, one on a line: a name for the code, then what reports call it, such as `signup Sign-ups`.
+2. Have the ad lead to a page of this website that has the script. When someone signs up there, call:
+
+   ```js
+   window.flight = window.flight || { cmd: [] };
+   flight.cmd.push( () => flight.reached( 'signup' ) );
+   ```
+
+The ad's screen and **Reports**, **What came of it** then show sign-ups beside clicks. The link of the ad says which ad it was, as `flight-from` in the address, the same for every reader, and the script sends that with the result's name. Nothing about the reader is sent, and nothing is kept on their device.
+
+**It counts only on the page the link opened**, once for each time that page is loaded. Someone who first goes on to another page, or comes back tomorrow, isn't in it, so put the form on the page itself, or pass `flight-from` on in the address of the next one. The real number is at least what is shown. Anyone can call it, as with any count in a browser, so a day's total stops at the site's daily limit.
+
+This is for house orders on the site's own domains. A sponsor's sales come [from their own system](connections.md#hear-from-a-sponsor-what-was-sold).
 
 ### Steps
 
@@ -391,6 +410,15 @@ Send `served` once the ad is really drawn, within five minutes of the answer. Ea
 Each counts once for a showing, and only what is in this table counts.
 
 Where the site turned on **Count how long ads stay in view**, add `"time"` to the first message that has `seen`: the whole seconds the ad has been in view, from 1 to 10. The script waits with that message until the ad leaves view, 10 seconds have passed, its link is clicked or the page goes. The page's own `seen` event still comes after one second. A message without `time` counts as seen as before, and a time that comes after an ad was counted as seen isn't added. Everything counts on the day of the answer, in the site's time zone, so an ad served before midnight and clicked after it is one day's.
+
+### Say that a result was reached
+
+```json
+POST /v1/reached
+{ "v": 1, "site": "my-site", "from": "12-34", "goal": "signup" }
+```
+
+`from` is what the page's address has as `flight-from`. The answer is always `{ "ok": true }`, whether it counted or not.
 
 ### Answers to a poll
 

@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.87.0
+
+- **A sponsor's own system can say what was sold.** Turn it on for an order under **For the sponsor**. The sponsor's page then has an address, a secret and an example for their shop. Results show the sales beside the clicks, on your screens and theirs, and say that the sponsor reported them. Only a total for each day is kept, nothing about who bought, and no sale is matched to a reader. [How it works](docs/connections.md#hear-from-a-sponsor-what-was-sold).
+- **See what your own ads led to.** List results such as sign-ups in the site's settings, and call `flight.reached( 'signup' )` on the page your house ad opens. The ad then shows sign-ups beside its clicks. It counts only on the page the link opened, and nothing about the reader is sent. [How to say so](docs/implementation.md#say-what-your-own-ads-led-to).
+- Connected tools can read both, in the new file `outcomes`. An ad costs what it did.
+- The CSV file `links` has its column `reached` again, which was missing since 0.84.0.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating.
+- **Going back:** An older version doesn't show these numbers and doesn't take new ones. Those already counted stay.
+
 ## 0.86.0
 
 - **A flight can be for pages with a word on them.** Put `word:sourdough` on your site's list, and choose it on a flight. The reader's browser looks for the word in the page's title and text. The server hears only which words of your list were found. [How words are found](docs/implementation.md#targeting).

@@ -14,7 +14,7 @@ import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 import { askedIn, isNewer, marked, notesIn, UPSTREAM } from "../src/flight/updates.ts";
-import { git, github, list, prepare, releasesOf, say, settings, Stop, withSettings } from "./update.mjs";
+import { git, github, list, prepare, releasesOf, say, settings, Stop, withdrawn, withSettings } from "./update.mjs";
 
 /** How often and how long the checks are waited for, in seconds. */
 const LOOK = 15;
@@ -89,8 +89,8 @@ export async function answer(issue, { repository, token, onto, source, api, site
 	async function run(to) {
 		const current = JSON.parse(git("show", "HEAD:package.json")).version;
 		if (to === current) return end(`This server's code is at ${to} already. If the server says another version, look at its last deploy in Cloudflare.`, true);
-		const withdrawn = (await releasesOf({ token, api })).some((one) => one.tag_name === `v${to}` && one.prerelease);
-		if (withdrawn) throw new Stop(`Version ${to} was withdrawn because something is wrong with it. Choose another one.`);
+		if (withdrawn(await releasesOf({ token, api })).includes(to))
+			throw new Stop(`Version ${to} was withdrawn because something is wrong with it. Choose another one.`);
 		const update = prepare({ source, keepWorkflows: true, to });
 		const { isBack, stay, conflicts, workflows, notes } = update;
 

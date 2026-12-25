@@ -426,6 +426,8 @@ export interface Order {
 	/** What was recorded as paid and given back (billing.ts), in the currency's smallest unit. */
 	received: number;
 	refunded: number;
+	/** What was paid for changes that aren't made, less what went back of it. It is in neither of those. */
+	apart: number;
 	/** What its sponsor's credit covers of it (credits.ts). */
 	credited: number;
 	/** What its invoices bill, less its credit notes (invoices.ts). */

@@ -12,6 +12,7 @@
 import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
 import { FILE_KEY } from "./html.ts";
 import { privateKeys } from "./pictures.ts";
+import { tieToChanges } from "./billing.ts";
 import { weighAll } from "./html.ts";
 import { MIGRATIONS, NEW_KEY, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
@@ -314,5 +315,7 @@ export async function restore(
 	await db.batch(steps);
 	// One from before 0.67.0 doesn't say what its HTML ads need.
 	await weighAll(db);
+	// And one from before 0.72.0 not which payments were for a change.
+	await tieToChanges(db);
 	return { records: tables.reduce((sum, [, rows]) => sum + rows.length, 0), pictures: pictures.length + asked.length - missing, missing };
 }

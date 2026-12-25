@@ -52,6 +52,8 @@ export interface News {
 	checkouts: Checkout[];
 	refunds: Return[];
 	disputes: Return[];
+	/** Where it stopped reading, when there was more than one look reads: what happened before that moment isn't in it. 0 when all of it is. */
+	missed: number;
 }
 
 /** Why Stripe didn't do something. */
@@ -214,16 +216,22 @@ const REFUNDS = ["refund.created", "refund.updated", "refund.failed"];
 const DISPUTES = ["charge.dispute.created", "charge.dispute.updated", "charge.dispute.closed"];
 
 /**
- * What happened since a moment. Stripe lists the newest first and keeps 30
+ * What happened between two moments. Stripe lists the newest first and keeps 30
  * days. Of several events about one thing only the last counts, so reading the
  * same hour twice comes to the same.
  */
-export async function newsSince(key: string, since: number, send: Send): Promise<News> {
+export async function newsSince(key: string, since: number, until: number, send: Send): Promise<News> {
 	const types = [...CHECKOUTS, ...REFUNDS, ...DISPUTES].map((one) => `types[]=${one}`).join("&");
 	const last = new Map<string, { type: string; one: Row; at: number }>();
 	let after = "";
+	let missed = 0;
 	for (let page = 0; page < PAGES; page++) {
-		const { data, has_more: more } = await ask(key, `events?limit=100&created[gte]=${since}&${types}${after && `&starting_after=${after}`}`, null, send);
+		const { data, has_more: more } = await ask(
+			key,
+			`events?limit=100&created[gte]=${since}&created[lte]=${until}&${types}${after && `&starting_after=${after}`}`,
+			null,
+			send,
+		);
 		const events = (Array.isArray(data) ? data : []) as Row[];
 		for (const event of events) {
 			const one = ((event.data ?? {}) as Row).object as Row | undefined;
@@ -231,7 +239,7 @@ export async function newsSince(key: string, since: number, send: Send): Promise
 		}
 		after = word(events.at(-1)?.id);
 		if (!more || !after) break;
-		if (page === PAGES - 1) console.error("[flight] Stripe had more news than one look reads.");
+		if (page === PAGES - 1) missed = Number(events.at(-1)?.created);
 	}
 	const all = [...last.values()].reverse();
 	const of = (types: string[]) => all.filter((each) => types.includes(each.type));
@@ -244,6 +252,7 @@ export async function newsSince(key: string, since: number, send: Send): Promise
 		at,
 	});
 	return {
+		missed,
 		checkouts: of(CHECKOUTS).map(({ type, one, at }) => toCheckout(one, at, type.endsWith("payment_failed"))),
 		refunds: of(REFUNDS).map((each) => back(each, each.one.status === "failed" || each.one.status === "canceled" ? "off" : "gone")),
 		disputes: of(DISPUTES).map((each) =>

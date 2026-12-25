@@ -11,7 +11,7 @@
 import type { Audited } from "./audit.ts";
 import { authorizing } from "./billing.ts";
 import { load } from "./load.ts";
-import { CREDITED, decimals, fromUnits, owing, partOf, priceIn, toUnits } from "./orders.ts";
+import { CREDITED, decimals, fromUnits, owing, partOf, priceIn, RECEIVED, toUnits } from "./orders.ts";
 import { isPaid, type Lines, pricedLines } from "./prices.ts";
 import { closePages } from "./pay.ts";
 import { ready } from "./schema.ts";
@@ -219,7 +219,7 @@ export async function useCredit(db: D1Database, id: number, typed: string, actor
 				SELECT ?1, ?4, id, 'used', -MIN(rest, ?5 - before), ?2, ?6, ?3, ?7, ?8 FROM lined
 				WHERE whole >= ?5 AND before < ?5 AND ${UNCHANGED("order", "?4", "?9")}
 				AND EXISTS (SELECT 1 FROM orders o WHERE o.id = ?4 AND o.sponsor_id = ?1 AND o.currency = ?2 AND o.kind = 'paid' AND o.status <> 'cancelled' AND o.payment <> 'paid'
-					AND o.amount - (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) - ${CREDITED("o.id")} >= ?5)`,
+					AND o.amount - ${RECEIVED("o.id")} - ${CREDITED("o.id")} >= ?5)`,
 			)
 			.bind(order.sponsor_id, order.currency, today, id, amount, `Used on order #${id}`, now, actor.name, Math.min(seen ?? all.version, all.version)),
 		logged(db, "order", id, `Credit used: ${fromUnits(amount, order.currency)} ${order.currency}`, actor, now),

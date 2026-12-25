@@ -14,7 +14,7 @@
 
 import { alerting } from "./alerts.ts";
 import { finishPaid, paidFor } from "./amend.ts";
-import { authorizing } from "./billing.ts";
+import { authorizing, disputesOf } from "./billing.ts";
 import { newKey } from "./links.ts";
 import { loadOrder } from "./load.ts";
 import { decimals, fromUnits, lapsed, missing, owing, priceIn } from "./orders.ts";
@@ -75,6 +75,8 @@ interface Kept {
 	looked: number;
 	tries: number;
 	error: string;
+	/** While it catches up: how many seconds of news one look reads. 0 is all there is. */
+	reach: number;
 }
 
 /** How long a sponsor has to pay once the page is open, in seconds. Stripe takes 30 minutes to a day. */
@@ -89,6 +91,8 @@ const ON_ITS_WAY = 14;
 const TRIES = 6;
 /** The most pages asked about one by one in a look. A Worker on the free plan can make 50 requests at a time. */
 const FEW = 5;
+/** The least news one look reads while it catches up, in seconds. */
+const LEAST = 60;
 
 const STRIPE: Actor = { name: "Stripe", via: "payment" };
 
@@ -133,6 +137,11 @@ const onOrder = (db: D1Database, order: number, what: string, now: number) =>
 		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE changes() > 0")
 		.bind(now, STRIPE.name, STRIPE.via, order, what);
 
+/** Where it is kept how far a key of this kind had looked, once another one is in its place. */
+const LOOKED = (live: number): string => `looked-${live ? "live" : "test"}`;
+const leaving = (db: D1Database, { live, looked }: Kept) =>
+	db.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(LOOKED(live), String(looked));
+
 /** Connect an account, or give it another key. The key is tried first, and kept only when it can do what is needed. */
 export async function connectPay(db: D1Database, values: Values, actor: Actor, now: number, send: Send = fetch): Promise<string> {
 	const key = typeof values.key === "string" ? values.key.trim() : "";
@@ -149,18 +158,19 @@ export async function connectPay(db: D1Database, values: Values, actor: Actor, n
 		throw new Problem(
 			`Nothing was saved. The key still needs ${missing.length === 1 ? "this permission" : "these permissions"} in Stripe: ${missing.join("; ")}.`,
 		);
-	await ready(db);
+	const before = await kept(db);
 	const live = isLive(key) ? 1 : 0;
 	await db.batch([
 		db
 			.prepare(
-				// Another key of the same kind goes on from where the last one stopped, so nothing in between is missed.
-				`INSERT INTO pay_accounts (id, secret, live, at, looked) VALUES (1, ?1, ?2, ?3, ?3)
-				ON CONFLICT (id) DO UPDATE SET secret = ?1, live = ?2, at = ?3, looked = CASE WHEN live = ?2 THEN looked ELSE ?3 END, tries = 0, error = ''`,
+				// Another key of the same kind goes on from where the last one stopped, also after Stripe was disconnected, so nothing in between is missed.
+				`INSERT INTO pay_accounts (id, secret, live, at, looked) VALUES (1, ?1, ?2, ?3, COALESCE((SELECT CAST(value AS INTEGER) FROM meta WHERE key = ?4), ?3))
+				ON CONFLICT (id) DO UPDATE SET secret = ?1, live = ?2, at = ?3, looked = CASE WHEN live = ?2 THEN looked ELSE excluded.looked END, tries = 0, error = ''`,
 			)
-			.bind(key, live, now),
+			.bind(key, live, now, LOOKED(live)),
 		logged(db, `Stripe connected${live ? "" : ", in a sandbox"}`, actor, now),
 	]);
+	if (before && before.live !== live) await leaving(db, before).run();
 	return live ? "Connected. Sponsors can pay from their private page." : "Connected to a sandbox. Payments are only tests, and no money moves.";
 }
 
@@ -171,7 +181,7 @@ export async function disconnectPay(db: D1Database, actor: Actor, now: number, s
 	const { results } = await db.prepare("SELECT * FROM checkouts WHERE status = 'open' ORDER BY at DESC LIMIT 20").all<Attempt>();
 	// A key that no longer works can't close them. They end by themselves within two hours.
 	for (const one of results) await close(db, account, one, now, send).catch((error) => console.error("[flight] A payment page wasn't closed:", String(error)));
-	await db.batch([db.prepare("DELETE FROM pay_accounts WHERE id = 1"), logged(db, "Stripe disconnected", actor, now)]);
+	await db.batch([leaving(db, account), db.prepare("DELETE FROM pay_accounts WHERE id = 1"), logged(db, "Stripe disconnected", actor, now)]);
 	return "Disconnected. What was paid stays on its orders. Delete the key in Stripe too.";
 }
 
@@ -203,6 +213,41 @@ export async function closePages(db: D1Database, order: number, now: number, sen
 		return false;
 	}
 	return (await db.prepare("SELECT 1 FROM checkouts WHERE order_id = ? AND status = 'sent'").bind(order).first()) === null;
+}
+
+/**
+ * Whether a page asks for what isn't owed any more.
+ *
+ * @param exactly Whether also one that asks for less than is owed now is. By itself a part that becomes due makes more owed, and closes nobody's page.
+ */
+async function isStale(db: D1Database, one: Attempt, now: number, exactly: boolean): Promise<boolean> {
+	const booked = await loadOrder(db, one.order_id);
+	const order = booked.orders[0];
+	if (order?.kind !== "paid" || order.status === "cancelled" || order.currency !== one.currency) return true;
+	if (one.change_id) return (await db.prepare("SELECT 1 FROM order_changes WHERE id = ? AND status = 'pay'").bind(one.change_id).first()) === null;
+	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
+	const { owed, now: next } = owing(order, today);
+	return exactly ? next !== one.amount || !isPayableHere(order, today) : owed < one.amount;
+}
+
+/**
+ * Close the pages that ask for an amount that isn't owed any more, after
+ * anything was saved. What was saved stays, also when Stripe can't be asked:
+ * the trigger tries again, and tells nobody.
+ */
+export async function closeStale(db: D1Database, now: number, send: Send = fetch, exactly = true): Promise<void> {
+	try {
+		await ready(db);
+		const { results } = await db
+			.prepare("SELECT * FROM checkouts WHERE status = 'open' AND session <> '' AND ends > ? ORDER BY at DESC LIMIT ?")
+			.bind(now, FEW)
+			.all<Attempt>();
+		if (results.length === 0) return;
+		const account = await kept(db);
+		for (const one of account ? results : []) if (await isStale(db, one, now, exactly)) await close(db, account as Kept, one, now, send);
+	} catch (error) {
+		console.error("[flight] A payment page wasn't closed:", error instanceof Refused ? error.message : error);
+	}
 }
 
 /** Write down that Stripe didn't answer as it should, and tell the operator once. */
@@ -267,7 +312,15 @@ export async function openPayment(
 			{ ref, amount: toStripe(owed, order.currency), currency: order.currency, what, note: `Order #${id}: ad on ${name}`, back, ends },
 			send,
 		);
-		await db.prepare("UPDATE checkouts SET session = ? WHERE ref = ?").bind(made.session, ref).run();
+		const [, { results: opened }] = await db.batch<Attempt>([
+			db.prepare("UPDATE checkouts SET session = ? WHERE ref = ?").bind(made.session, ref),
+			db.prepare("SELECT * FROM checkouts WHERE ref = ?").bind(ref),
+		]);
+		// What is owed can change while Stripe answers. Then nobody gets to see this page.
+		if (opened[0]?.status !== "open" || (await isStale(db, opened[0], now, true))) {
+			await settle(db, await closePage(account.secret, made.session, now, send), now);
+			return null;
+		}
 		if (!made.url.startsWith("https://")) throw new Refused("wrong", "Stripe gave no address to pay at.");
 		return made.url;
 	} catch (error) {
@@ -321,10 +374,10 @@ async function settle(db: D1Database, { ref, state, payment, amount, currency, a
 		await db.batch([
 			db.prepare("UPDATE checkouts SET status = 'sent' WHERE ref = ? AND status IN ('open', 'expired')").bind(ref),
 			onOrder(db, id, `${said} is on its way through Stripe`, now),
-			// The sponsor did their part, so nobody else gets their days while the bank does its own.
+			// The sponsor did their part, so nobody else gets their days while the bank does its own. A hold that ended stays ended: the days may be someone else's.
 			db
-				.prepare("UPDATE orders SET held_until = ?1 WHERE changes() > 0 AND id = ?2 AND status = 'draft' AND held_until <> '' AND held_until < ?1")
-				.bind(addDays(today, ON_ITS_WAY), id),
+				.prepare("UPDATE orders SET held_until = ?1 WHERE changes() > 0 AND id = ?2 AND status = 'draft' AND held_until >= ?3 AND held_until < ?1")
+				.bind(addDays(today, ON_ITS_WAY), id, today),
 		]);
 		return;
 	}
@@ -350,8 +403,10 @@ async function settle(db: D1Database, { ref, state, payment, amount, currency, a
 		...(fits
 			? [
 					db
-						.prepare("INSERT INTO payments (order_id, day, amount, source, external) SELECT ?, ?, ?, ?, ? WHERE changes() > 0 ON CONFLICT DO NOTHING")
-						.bind(id, dayIn(at, booked.sites[0]?.time_zone ?? "UTC"), units, one.live ? "stripe" : "stripe-test", payment || one.session),
+						.prepare(
+							"INSERT INTO payments (order_id, day, amount, source, external, change_id) SELECT ?, ?, ?, ?, ?, ? WHERE changes() > 0 ON CONFLICT DO NOTHING",
+						)
+						.bind(id, dayIn(at, booked.sites[0]?.time_zone ?? "UTC"), units, one.live ? "stripe" : "stripe-test", payment || one.session, one.change_id),
 				]
 			: []),
 		onOrder(db, id, `Paid through Stripe: ${fromUnits(units, currency)} ${currency}${one.live ? "" : ", as a test"}`, now),
@@ -359,7 +414,8 @@ async function settle(db: D1Database, { ref, state, payment, amount, currency, a
 		...(fits && one.change_id
 			? []
 			: [alerting(db, { subject: `Order #${id} was paid: ${said}`, text: `${whatNow(order, units, currency, today)}${test}` }, now)]),
-		...(fits ? authorizing(db, id, today, STRIPE, now) : []),
+		// It never makes up for what the order itself still owes.
+		...(fits && !one.change_id ? authorizing(db, id, today, STRIPE, now) : []),
 	]);
 	if (fits && one.change_id) await paidFor(db, one.change_id, STRIPE, now);
 }
@@ -383,22 +439,32 @@ function whatNow(order: Order | undefined, units: number, currency: string, toda
 		: `The order is paid in full, so it is authorized now and runs on its days.${more}`;
 }
 
+interface Paid {
+	id: number;
+	order_id: number;
+	source: string;
+	/** The change it was for, which what goes back of it is for too. */
+	change_id: number;
+	disputed: string;
+	currency: string;
+}
+
 /** The payment on an order that something went back from. */
 const paidWith = (db: D1Database, payment: string) =>
 	payment === ""
 		? null
 		: db
 				.prepare(
-					"SELECT p.id, p.order_id, p.source, o.currency FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.external = ? AND p.source <> '' AND p.amount > 0",
+					"SELECT p.id, p.order_id, p.source, p.change_id, p.disputed, o.currency FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.external = ? AND p.source <> '' AND p.amount > 0",
 				)
 				.bind(payment)
-				.first<{ id: number; order_id: number; source: string; currency: string }>();
+				.first<Paid>();
 
 /** Money went back for a payment. Below 0 is how payments say it. */
-const goneBack = (db: D1Database, order: number, back: Return, source: string, zone: string) =>
+const goneBack = (db: D1Database, from: Paid, back: Return, zone: string) =>
 	db
-		.prepare("INSERT INTO payments (order_id, day, amount, source, external) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
-		.bind(order, dayIn(back.at, zone), -fromStripe(back.amount, back.currency), source, back.id);
+		.prepare("INSERT INTO payments (order_id, day, amount, source, external, change_id) VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
+		.bind(from.order_id, dayIn(back.at, zone), -fromStripe(back.amount, back.currency), from.source, back.id, from.change_id);
 
 const zoneOf = async (db: D1Database, order: number): Promise<string> => (await loadOrder(db, order)).sites[0]?.time_zone ?? "UTC";
 
@@ -407,10 +473,7 @@ async function refunded(db: D1Database, back: Return, now: number): Promise<void
 	if (!from || from.currency !== back.currency) return;
 	const said = priceIn(fromStripe(back.amount, back.currency), back.currency);
 	if (back.state === "gone") {
-		await db.batch([
-			goneBack(db, from.order_id, back, from.source, await zoneOf(db, from.order_id)),
-			onOrder(db, from.order_id, `Refunded through Stripe: ${said}`, now),
-		]);
+		await db.batch([goneBack(db, from, back, await zoneOf(db, from.order_id)), onOrder(db, from.order_id, `Refunded through Stripe: ${said}`, now)]);
 		return;
 	}
 	await db.batch([
@@ -434,11 +497,19 @@ async function disputed(db: D1Database, dispute: Return, now: number): Promise<v
 		gone: ["lost", `Dispute lost: ${said}`, "The bank gave the money back to the sponsor. The ad goes on until you pause its order."],
 		off: ["won", `Dispute over: ${said} stays yours`, "There is nothing more to do."],
 	}[dispute.state];
+	const all = disputesOf(from.disputed);
+	if (all.get(dispute.id) === state) return;
+	const written = [...all.set(dispute.id, state)].map((one) => one.join(":")).join(",");
 	await db.batch([
-		db.prepare("UPDATE payments SET disputed = ?1 WHERE id = ?2 AND disputed <> ?1").bind(`${dispute.id}:${state}`, from.id),
+		// Each dispute of a payment stands for itself. Two looks at once tell it once.
+		db.prepare("UPDATE payments SET disputed = ?1 WHERE id = ?2 AND disputed = ?3").bind(written, from.id, from.disputed),
 		onOrder(db, order, what, now),
 		alerting(db, { subject: `Order #${order}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`, text }, now),
-		...(dispute.state === "gone" && from.currency === dispute.currency ? [goneBack(db, order, dispute, from.source, await zoneOf(db, order))] : []),
+		...(dispute.state !== "gone"
+			? [db.prepare("DELETE FROM payments WHERE external = ? AND amount < 0").bind(dispute.id)]
+			: from.currency === dispute.currency
+				? [goneBack(db, from, dispute, await zoneOf(db, order))]
+				: []),
 	]);
 }
 
@@ -451,28 +522,51 @@ export async function lookForPayments(db: D1Database, now: number, hourly: boole
 	const account = await kept(db);
 	if (!account) return;
 	const waiting = await db.prepare("SELECT 1 FROM checkouts WHERE status IN ('open', 'sent') LIMIT 1").first();
-	if (!hourly && !waiting) return;
+	// While it catches up it doesn't wait for the hour.
+	if (!hourly && !waiting && account.reach === 0) return;
 	try {
-		const news = await newsSince(account.secret, Math.max(account.looked - AGAIN, now - MONTH), send);
+		const since = Math.max(account.looked - AGAIN, now - MONTH);
+		const until = account.reach > 0 ? Math.min(now, since + AGAIN + account.reach) : now;
+		const news = await newsSince(account.secret, since, until, send);
+		// Stripe tells the newest first. Read from there, a refund would come before its payment and what is older would be lost, so the next look reads less.
+		if (news.missed > 0 && (account.reach === 0 || account.reach > LEAST)) {
+			const reach = Math.max(LEAST, Math.floor(Math.min(until - news.missed, until - since - AGAIN) / 2));
+			await db.prepare("UPDATE pay_accounts SET reach = ?, tries = 0, error = '' WHERE id = 1 AND secret = ?").bind(reach, account.secret).run();
+			return;
+		}
 		let all = true;
-		// Payments first, so that what went back finds its own.
-		const steps = [
-			...news.checkouts.map((one) => () => settle(db, one, now)),
-			...news.refunds.map((one) => () => refunded(db, one, now)),
-			...news.disputes.map((one) => () => disputed(db, one, now)),
-		];
-		for (const step of steps)
-			await step().catch((error) => {
+		const keep = async (step: () => Promise<void>) =>
+			step().catch((error) => {
 				all = false;
+				if (error instanceof Refused) throw error;
 				console.error("[flight] A payment wasn't kept:", error);
 			});
-		if (waiting) await lookAtOld(db, account, now, send);
+		// Payments first, also those nobody heard of, so that what went back finds its own.
+		for (const one of news.checkouts) await keep(() => settle(db, one, now));
+		if (waiting) await keep(() => lookAtOld(db, account, now, send));
+		const unsure =
+			waiting &&
+			(await db
+				.prepare("SELECT 1 FROM checkouts WHERE status = 'open' AND ends < ? LIMIT 1")
+				.bind(now - AGAIN)
+				.first());
+		if (unsure) all = false;
+		else {
+			for (const one of news.refunds) await keep(() => refunded(db, one, now));
+			for (const one of news.disputes) await keep(() => disputed(db, one, now));
+		}
 		await finishPaid(db, STRIPE, now);
+		await closeStale(db, now, send, false);
 		// What couldn't be kept is asked for again next time.
-		await db
-			.prepare("UPDATE pay_accounts SET looked = CASE WHEN ?1 THEN ?2 ELSE looked END, tries = 0, error = '' WHERE id = 1 AND secret = ?3")
-			.bind(all ? 1 : 0, now, account.secret)
-			.run();
+		const lost = news.missed > 0 ? [since, news.missed] : account.looked < now - MONTH ? [account.looked, since] : null;
+		await db.batch([
+			db
+				.prepare(
+					"UPDATE pay_accounts SET looked = CASE WHEN ?1 THEN ?2 ELSE looked END, reach = CASE WHEN ?1 THEN ?4 ELSE reach END, tries = 0, error = '' WHERE id = 1 AND secret = ?3",
+				)
+				.bind(all ? 1 : 0, until, account.secret, until < now ? account.reach * 2 : 0),
+			...(all && lost && (await db.prepare("SELECT 1 FROM payments WHERE source <> '' LIMIT 1").first()) ? [alerting(db, gap(lost[0], lost[1]), now)] : []),
+		]);
 	} catch (error) {
 		if (!(error instanceof Refused)) throw error;
 		await failed(db, account, error, now);
@@ -484,10 +578,19 @@ export async function lookForPayments(db: D1Database, now: number, hourly: boole
 			.run();
 }
 
+/** For the operator, when nobody can say any more what happened between two moments. */
+function gap(from: number, to: number): { subject: string; text: string } {
+	const [first, last] = [from, to].map((one) => `${new Date(one * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`);
+	return {
+		subject: "Look at your refunds and disputes in Stripe",
+		text: `This server couldn’t read what happened in Stripe from ${first} to ${last}. Stripe keeps that for 30 days. Payments and refunds from those days can be missing on their orders, and so can disputes. Compare them in Stripe, and record what is missing on the order’s screen.`,
+	};
+}
+
 /** Pages that should be over by now and weren't heard of again, such as after the key was gone for a while. */
 async function lookAtOld(db: D1Database, account: Kept, now: number, send: Send): Promise<void> {
 	const { results } = await db
-		.prepare("SELECT * FROM checkouts WHERE (status = 'open' AND ends < ?1) OR (status = 'sent' AND at < ?2) ORDER BY at LIMIT ?3")
+		.prepare("SELECT * FROM checkouts WHERE (status = 'open' AND ends < ?1) OR (status = 'sent' AND at < ?2) ORDER BY status, at LIMIT ?3")
 		.bind(now - AGAIN, now - ON_ITS_WAY * 86400, FEW)
 		.all<Attempt>();
 	const over = (one: Attempt) => db.prepare("UPDATE checkouts SET status = 'expired' WHERE ref = ? AND status <> 'paid'").bind(one.ref).run();

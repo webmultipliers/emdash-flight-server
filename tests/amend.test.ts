@@ -17,10 +17,13 @@ import {
 	type Wish,
 	type Weighed,
 } from "../src/flight/amend.ts";
-import { payments, recordPayment } from "../src/flight/billing.ts";
+import { payments, recordPayment, tieToChanges } from "../src/flight/billing.ts";
+import { journalOf } from "../src/flight/books.ts";
+import { earned } from "../src/flight/earned.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { backup, restore } from "../src/flight/backup.ts";
 import { correspond, rememberServer } from "../src/flight/letters.ts";
+import { owing } from "../src/flight/orders.ts";
 import { closePages, connectPay, lookForPayments, openPayment } from "../src/flight/pay.ts";
 import { readPicture, tidyPictures } from "../src/flight/pictures.ts";
 import { ready } from "../src/flight/schema.ts";
@@ -209,7 +212,7 @@ test("a share that was sold while they paid is left for the operator, with the m
 	await other(55);
 	service.pays();
 	await look();
-	assert.deepEqual([await flights(), (await its()).amount, (await its()).received], [[[40, "2027-01-01", ""]], 125050, 42356]);
+	assert.deepEqual([await flights(), (await its()).amount, (await its()).received, (await its()).apart], [[[40, "2027-01-01", ""]], 125050, 0, 42356]);
 	const waiting = await asked();
 	assert.deepEqual([waiting.status, waiting.paid], ["new", 1]);
 	assert.match(alerts().at(-1) ?? "", /can’t be made by itself any more/);
@@ -219,7 +222,64 @@ test("a share that was sold while they paid is left for the operator, with the m
 	await assert.rejects(answerAmendment(db, order, waiting.id, { use: true, reply: "", price: 5 }, ACTOR, NOW), /paid for already/);
 	assert.match(await answerAmendment(db, order, waiting.id, { use: true, reply: "All yours." }, ACTOR, NOW), /changed/);
 	assert.deepEqual([await flights(), (await its()).amount], [[[60, "2027-01-01", ""]], 167406]);
+	assert.deepEqual([(await its()).received, (await its()).apart], [42356, 0], "made, it counts");
 	await assert.rejects(answerAmendment(db, order, waiting.id, { use: true, reply: "" }, ACTOR, NOW), /was answered/);
+});
+
+test("what was paid for a change that isn't made never touches what the order owes", async () => {
+	const { ask, service, look, other, its, asked, db, order, paid } = await changing();
+	const owed = async () => {
+		const one = await its();
+		return [owing(one, "2027-01-10").owed, owing(one, "2027-01-10").state, one.apart];
+	};
+	const month = async () => {
+		const [one] = (await earned(db, { sponsor: 0, to: "2027-01-31" }, NOW)).months;
+		const journal = await journalOf(db, "2027-01", "USD", true, NOW);
+		assert.equal(
+			journal.reduce((sum, line) => sum + line.amount, 0),
+			0,
+		);
+		const received = journal.filter((line) => line.account === "received");
+		return [one.came, one.back, one.apart, received.map((line) => line.what)];
+	};
+	assert.deepEqual(await owed(), [125050, "Not set", 0]);
+	await ask(share(60));
+	await other(55);
+	const page = service.pays();
+	await look();
+	assert.deepEqual(await owed(), [125050, "Not set", 42356]);
+	assert.deepEqual(await month(), [42356, 0, 42356, ["Payments for changes that aren’t made"]]);
+	assert.equal((await paid())[0].apart, 1);
+	await assert.rejects(recordPayment(db, order, { amount: "1", day: "2027-01-10", back: true }, ACTOR, NOW), /more than was paid/);
+
+	assert.match(await answerAmendment(db, order, (await asked()).id, { use: false, reply: "" }, ACTOR, NOW), /never counted for the order/);
+	assert.deepEqual(await owed(), [125050, "Not set", 42356]);
+	service.happened("refund.created", { id: "re_1", payment_intent: page.payment_intent, amount: 42356, currency: "usd", status: "succeeded" });
+	await look(NOW + 60);
+	await look(NOW + 120);
+	assert.deepEqual(await owed(), [125050, "Not set", 0]);
+	assert.deepEqual(await month(), [42356, -42356, 0, ["Payments for changes that aren’t made", "Given back for changes that aren’t made"]]);
+
+	// An older version didn't say what each payment was for.
+	await db.prepare("UPDATE payments SET change_id = 0").run();
+	assert.equal((await owed())[0], 82694);
+	await tieToChanges(db);
+	assert.deepEqual(await owed(), [125050, "Not set", 0]);
+	// Two payments of the same amount can't be told apart.
+	await db.prepare("UPDATE payments SET change_id = 0").run();
+	await db.prepare("INSERT INTO payments (order_id, day, amount, source, external) VALUES (?, '2027-01-09', 42356, 'stripe', 'pi_other')").bind(order).run();
+	await tieToChanges(db);
+	assert.ok((await paid()).every((one) => one.apart === 0));
+});
+
+test("money for a change never starts an order that goes live once it is paid", async () => {
+	const { ask, service, look, other, its, sqlite, order } = await changing();
+	await ask(share(60));
+	await other(55);
+	sqlite.prepare("UPDATE orders SET status = 'draft', prepaid = 1, amount = 40000 WHERE id = ?").run(order);
+	service.pays();
+	await look();
+	assert.deepEqual([(await its()).status, (await its()).apart], ["draft", 42356]);
 });
 
 test("two sponsors who paid for the last of a placement at once can't both have it", async () => {

@@ -792,7 +792,9 @@ export async function answerAmendment(
 			onOrder(db, order, `Not changed as its sponsor asked: ${sayAmendment(one)}`, actor, now),
 		]);
 		if (left.meta.changes === 0) throw new Problem(gone);
-		return one.paid ? "It stays as it is. Refund their payment in Stripe: the order counts that by itself." : "It stays as it is.";
+		return one.paid
+			? "It stays as it is. Refund their payment in Stripe. It never counted for the order, so what the order owes is what it was."
+			: "It stays as it is.";
 	}
 	if (one.kind === "picture") return usePicture(db, one, reply, actor, now, shelf);
 	const { price } = say;

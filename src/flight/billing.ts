@@ -1,6 +1,6 @@
 /** What the operator does with an order there already: renew it, and record its payments. What a payment service says goes the same way (pay.ts). */
 
-import { CREDITED, fromUnits, MOST_PARTS, splitPrice, toUnits, writeParts } from "./orders.ts";
+import { COUNTS, CREDITED, fromUnits, MOST_PARTS, RECEIVED, splitPrice, toUnits, writeParts } from "./orders.ts";
 import { openIssues, takers } from "./newsletters.ts";
 import { NEW_KEY } from "./schema.ts";
 import { PRICED } from "./earned.ts";
@@ -132,14 +132,22 @@ export interface Payment {
 	source: string;
 	/** What that service calls it. */
 	external: string;
-	/** A dispute with its bank, as its name there and how it stands, such as "dp_1:open", or empty. */
+	/** Its disputes at the sponsor's bank, as their names there and how they stand, such as "dp_1:open,dp_2:won", or empty. */
 	disputed: string;
+	/** 1 when it was for a change that isn't made, so it doesn't count for the order. */
+	apart: number;
 }
+
+/** The disputes of a payment, each with how it stands: open, won or lost. */
+export const disputesOf = (disputed: string): Map<string, string> =>
+	new Map(disputed.split(",").flatMap((one) => (one.includes(":") ? [one.split(":") as [string, string]] : [])));
 
 /** What was recorded for an order, the latest day first. */
 export async function payments(db: D1Database, order: number): Promise<Payment[]> {
 	const { results } = await db
-		.prepare("SELECT id, day, amount, reference, source, external, disputed FROM payments WHERE order_id = ? ORDER BY day DESC, id DESC LIMIT 100")
+		.prepare(
+			`SELECT id, day, amount, reference, source, external, disputed, NOT ${COUNTS()} AS apart FROM payments WHERE order_id = ? ORDER BY day DESC, id DESC LIMIT 100`,
+		)
 		.bind(order)
 		.all<Payment>();
 	return results;
@@ -155,7 +163,7 @@ export const authorizing = (db: D1Database, id: number, today: string, actor: Ac
 	db
 		.prepare(
 			`UPDATE orders SET status = 'authorized' WHERE changes() > 0 AND id = ?1 AND status = 'draft' AND prepaid = 1 AND kind = 'paid' AND (held_until = '' OR held_until >= ?2)
-			AND CASE WHEN deposit = 1 AND parts <> '' THEN json_extract(parts, '$[0][1]') ELSE amount END <= (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = ?1 AND amount > 0) + ${CREDITED("?1")}`,
+			AND CASE WHEN deposit = 1 AND parts <> '' THEN json_extract(parts, '$[0][1]') ELSE amount END <= ${RECEIVED("?1")} + ${CREDITED("?1")}`,
 		)
 		.bind(id, today),
 	db
@@ -243,13 +251,26 @@ export async function setPrices(db: D1Database, id: number, typed: Record<string
 	if (results[changed.length + 1].meta.changes === 0) throw new Outdated("This order was changed since you opened it, so nothing was saved. Look at it again.");
 }
 
-/** Record that money came in for an order, or was given back. */
+/** How long the same payment from a tool is taken for one that was sent twice, in seconds. */
+const TWICE = 600;
+/** In SQL: whether a payment is one of those. ?6 is whether a tool sent it, and ?7 is how the log says it. */
+const REPEATED = `(?6 AND EXISTS (SELECT 1 FROM payments WHERE order_id = ?1 AND day = ?2 AND amount = ?3 AND reference = ?4 AND source = '')
+	AND EXISTS (SELECT 1 FROM changes WHERE record = 'order' AND record_id = ?1 AND what = ?7 AND at > ?8))`;
+
+/**
+ * Record that money came in for an order, or was given back. Pressed twice, it
+ * is recorded once: the second one didn't see the first. A tool has no form
+ * that says what it saw, so there the same payment within minutes is refused.
+ *
+ * @param seen The newest change there was when the form was drawn.
+ */
 export async function recordPayment(
 	db: D1Database,
 	id: number,
 	{ amount: typed, day, back = false, reference = "" }: { amount: string; day: string; back?: boolean; reference?: string },
 	actor: Actor,
 	now: number,
+	seen?: number,
 ): Promise<void> {
 	const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] } });
 	const order = all.orders.find((one) => one.id === id);
@@ -260,21 +281,58 @@ export async function recordPayment(
 	if (!isDay(day)) throw new Problem("Choose the day.");
 	if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as a receipt number, not a link.");
 	const said = `${fromUnits(amount, order.currency)} ${order.currency}`;
+	const what = back ? `Refund recorded: ${said}` : `Payment recorded: ${said}`;
+	const sent = [id, day, back ? -amount : amount, reference.trim(), seen ?? Number.MAX_SAFE_INTEGER, Number(actor.via === "mcp"), what, now - TWICE];
 	const [kept] = await db.batch([
 		// Checked as it is written, so two at once can't give back more than came in.
 		db
 			.prepare(
-				`INSERT INTO payments (order_id, day, amount, reference) SELECT ?1, ?2, ?3, ?4 WHERE ?3 > 0 OR
+				`INSERT INTO payments (order_id, day, amount, reference) SELECT ?1, ?2, ?3, ?4 WHERE (?3 > 0 OR
 				(SELECT COALESCE(SUM(p.amount), 0) + CASE WHEN o.payment = 'paid' THEN MAX(0, COALESCE(o.amount, 0) - ${CREDITED("o.id")} - COALESCE(SUM(CASE WHEN p.amount > 0 THEN p.amount END), 0)) ELSE 0 END
-					FROM orders o LEFT JOIN payments p ON p.order_id = o.id WHERE o.id = ?1) + ?3 >= 0`,
+					FROM orders o LEFT JOIN payments p ON p.order_id = o.id AND ${COUNTS("p")} WHERE o.id = ?1) + ?3 >= 0)
+				AND NOT EXISTS (SELECT 1 FROM changes WHERE record = 'order' AND record_id = ?1 AND id > ?5)
+				AND NOT ${REPEATED}`,
 			)
-			.bind(id, day, back ? -amount : amount, reference.trim()),
+			.bind(...sent),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE changes() > 0")
-			.bind(now, actor.name, actor.via, id, back ? `Refund recorded: ${said}` : `Payment recorded: ${said}`),
+			.bind(now, actor.name, actor.via, id, what),
 		...(back ? [] : authorizing(db, id, dayIn(now, siteOf(order, all)?.time_zone ?? "UTC"), actor, now)),
 	]);
-	if (kept.meta.changes === 0) throw new Problem("That is more than was paid.");
+	if (kept.meta.changes > 0) return;
+	if (seen !== undefined && (await db.prepare(`SELECT 1 FROM changes WHERE record = 'order' AND record_id = ? AND id > ?`).bind(id, seen).first()))
+		throw new Outdated("This order was changed since you opened it, so nothing was recorded. Look under Payments whether this one is there already.");
+	const again = await db
+		.prepare(`SELECT ${REPEATED} AS yes`)
+		.bind(...sent)
+		.first<{ yes: number }>();
+	throw new Problem(
+		again?.yes
+			? `${said} for ${day} was recorded a moment ago, so it wasn’t recorded again. If this is another payment, give it a reference of its own.`
+			: "That is more than was paid.",
+	);
+}
+
+/**
+ * Say which change of its order an earlier payment was for: before 0.72.0 that
+ * was only kept with the page it was paid on. It is said where one payment and
+ * one page fit each other, and for what went back of it in full. Any other
+ * stays as it was.
+ */
+export async function tieToChanges(db: D1Database): Promise<void> {
+	const alike = (amount: string) => `(SELECT COUNT(*) FROM payments q WHERE q.order_id = payments.order_id AND q.source <> '' AND q.amount = ${amount})`;
+	const pages = "FROM checkouts k WHERE k.order_id = payments.order_id AND k.amount = payments.amount AND k.status = 'paid'";
+	const its = "FROM payments q WHERE q.order_id = payments.order_id AND q.amount = -payments.amount AND q.change_id > 0 AND q.id < payments.id";
+	await db.batch([
+		db.prepare(
+			`UPDATE payments SET change_id = (SELECT k.change_id ${pages}) WHERE change_id = 0 AND source <> '' AND amount > 0
+			AND EXISTS (SELECT 1 ${pages} AND k.change_id > 0) AND (SELECT COUNT(*) ${pages}) = 1 AND ${alike("payments.amount")} = 1`,
+		),
+		db.prepare(
+			`UPDATE payments SET change_id = (SELECT q.change_id ${its}) WHERE change_id = 0 AND source <> '' AND amount < 0
+			AND EXISTS (SELECT 1 ${its}) AND ${alike("payments.amount")} = 1 AND ${alike("-payments.amount")} = 1`,
+		),
+	]);
 }
 
 /** Take back a payment that was recorded by mistake. */

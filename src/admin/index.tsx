@@ -38,6 +38,8 @@ function Screen({ page }: { page: string }) {
 	const top = useRef<HTMLDivElement>(null);
 	/** Which answer is waited for: an older one that comes late is dropped. */
 	const asked = useRef(0);
+	/** What was sent and isn't answered yet. The same thing again is a button that was pressed twice. */
+	const under = useRef(new Set<string>());
 	/** How each list was left, so that going back to it from a record finds it that way. */
 	const lists = useRef(new Map<string, Record<string, string>>());
 
@@ -48,6 +50,9 @@ function Screen({ page }: { page: string }) {
 
 	const send = useCallback(
 		async (interaction: BlockInteraction) => {
+			const what = JSON.stringify(interaction);
+			if (interaction.type === "form_submit" && under.current.has(what)) return;
+			under.current.add(what);
 			const mine = ++asked.current;
 			const place = placeIn(interaction);
 			let body: object = interaction.type === "page_load" ? interaction : { ...interaction, page };
@@ -77,6 +82,7 @@ function Screen({ page }: { page: string }) {
 			} catch (problem) {
 				if (mine === asked.current) setError(problem instanceof Error ? problem.message : String(problem));
 			} finally {
+				under.current.delete(what);
 				if (mine === asked.current) setPending(false);
 			}
 		},

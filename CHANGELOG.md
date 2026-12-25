@@ -2,6 +2,17 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.72.0
+
+- **Money for a change that isn't made stays apart from the order.** When a sponsor paid to change a running ad and you left it as it was, the refund made the order owe less than its price. Now such a payment counts for nothing until its change is made: a $1,250 order owes $1,250 before, during and after. The order, **Earned by month** and the files for your accounting program say where that money is. Earlier payments are put right too, where one payment and one change fit each other.
+- **A payment you record twice counts once.** Two quick presses recorded two, and could set an order that goes live once it is paid to live at half its price. The second is refused now, with what you typed still there.
+- **A hold that ended stays ended.** A payment from a bank account, sent before the hold ended and heard of later, brought it back for two weeks, and the ad ran on days that may have been sold again. Now the order stays a draft and you get an email.
+- **No refund or dispute from Stripe is passed over.** One could get lost when the server heard of it before its payment, or when a lot happened in Stripe at once. A dispute you lost and then won gives its money back to the order. Two disputes about one payment are told apart, with one email for each turn. If the server couldn't ask Stripe for a month, you get an email with the days to compare.
+- **An open page to pay closes when what is owed changes**, such as when you record a payment, use credit or cancel the order. It could be paid for up to two hours before.
+- **Two competitors with equal shares both show in apps that change pages in place.** The script still named the ads of pages that were gone, so whichever came first kept the other away. Nothing changes on your website.
+- **Payments for other tools have one more column**, `apart`: whether it was paid for a change that isn't made.
+- **Going back:** a server can't go back to a version before this one, because an older one would count money for a change that isn't made toward the order.
+
 ## 0.71.0
 
 - **By hand:** If your updates install by themselves, merge this one yourself. An older version can't always install it while releases come every day. The ones after it install by themselves again.

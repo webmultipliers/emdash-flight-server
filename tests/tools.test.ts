@@ -75,6 +75,18 @@ test("two bookings asked for at once make one order", async () => {
 	assert.equal((await everything(db)).orders.length, 2);
 });
 
+test("a payment a tool sends again within minutes isn't recorded again, unless it has a reference of its own", async () => {
+	const { db, ids } = await setUp();
+	const call = caller(db);
+	const payment = { order_id: ids.order, amount: "50", day: "2027-01-10" };
+	const [one, two] = await Promise.all([call("record_payment", payment), call("record_payment", payment)]);
+	assert.deepEqual([one, two].map((each) => each.order?.payment.paid ?? "").sort(), ["", "50.00"]);
+	assert.match(one.error ?? two.error, /recorded a moment ago.*reference of its own/);
+	assert.equal((await call("record_payment", { ...payment, reference: "r-2" })).order.payment.paid, "100.00");
+	assert.equal((await call("record_payment", { ...payment, refund: true })).order.payment.paid, "50.00");
+	assert.match((await call("record_payment", { ...payment, amount: "900", refund: true })).error, /more than was paid/);
+});
+
 test("pausing a sponsor stops all it has, and says what stopped", async () => {
 	const { db, ids } = await setUp();
 	const call = caller(db);

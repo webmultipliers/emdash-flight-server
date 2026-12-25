@@ -308,3 +308,22 @@ test("the Deals screen opens on what waits, where not everything does", async ()
 	);
 	assert.deepEqual((await labels()).slice(0, 2), ["Waits for you: 1", "Open: 2"]);
 });
+
+test("a payment that is sent twice at once is recorded once, and what was typed stays", async () => {
+	const { db, order, press, submit, orderValues } = await admin();
+	await save(db, "orders", order, { ...orderValues, status: "draft", prepaid: true, amount: "100" }, { name: "Ada", via: "screen" }, 1);
+	const all = (answer: Answer): Answer["blocks"] => flat(answer).flatMap((one) => [one, ...all({ blocks: (one as Partial<Answer>).blocks ?? [] })]);
+	const box = (answer: Answer) => all(answer).find((one) => one.type === "form" && one.block_id?.startsWith("payment-"));
+	const drawn = box(await press("go:orders", { view: "orders", id: order }))?.block_id;
+	const values = { amount: "50", day: "2027-01-10", reference: "" };
+	const answers = await Promise.all([1, 2].map(() => submit(`payment:orders:${order}`, values, drawn)));
+	const now = async () => (await everything(db)).orders[0];
+	assert.deepEqual([(await now()).received, (await now()).status], [5000, "draft"]);
+	assert.deepEqual(answers.map((one) => one.toast?.type).sort(), ["error", "success"]);
+	const late = answers.find((one) => one.toast?.type === "error") as Answer;
+	assert.match(late.toast?.message ?? "", /changed since you opened it.*Look under Payments/);
+	assert.equal(box(late)?.fields?.find((one) => one.action_id === "amount")?.initial_value, "50");
+	// Another one like it, from the form as it is now, is a second payment.
+	assert.equal((await submit(`payment:orders:${order}`, values, box(late)?.block_id)).toast?.message, "Recorded.");
+	assert.deepEqual([(await now()).received, (await now()).status], [10000, "authorized"]);
+});

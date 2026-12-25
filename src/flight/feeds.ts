@@ -11,7 +11,7 @@ import type { Credit } from "./credits.ts";
 import { earnedLines, openMonth } from "./earned.ts";
 import { invoicesIn } from "./invoices.ts";
 import { billed } from "./load.ts";
-import { fromUnits, KINDS, owing, STATUSES } from "./orders.ts";
+import { COUNTS, fromUnits, KINDS, owing, STATUSES } from "./orders.ts";
 import { cell, MOST_ROWS, report } from "./report.ts";
 import { ready } from "./schema.ts";
 import { FOR_SITE } from "./scope.ts";
@@ -159,7 +159,7 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 		case "payments": {
 			const { results } = await db
 				.prepare(
-					`SELECT p.id, p.day, p.order_id, p.amount, p.reference, p.source, p.external, o.currency, o.name, s.name AS sponsor FROM payments p JOIN orders o ON o.id = p.order_id JOIN sponsors s ON s.id = o.sponsor_id
+					`SELECT p.id, p.day, p.order_id, p.amount, p.reference, p.source, p.external, NOT ${COUNTS("p")} AS apart, o.currency, o.name, s.name AS sponsor FROM payments p JOIN orders o ON o.id = p.order_id JOIN sponsors s ON s.id = o.sponsor_id
 					WHERE p.day BETWEEN ?1 AND ?2 ORDER BY p.day, p.id LIMIT ${limit}`,
 				)
 				.bind(from, to)
@@ -171,6 +171,7 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 					reference: string;
 					source: string;
 					external: string;
+					apart: number;
 					currency: string;
 					name: string;
 					sponsor: string;
@@ -187,6 +188,8 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 				reference: one.reference,
 				service: one.source,
 				service_id: one.external,
+				// Paid for a change of the order that isn't made, so it isn't in what the order's own row says is paid.
+				apart: one.apart ? "yes" : "no",
 			}));
 		}
 		case "credits": {
@@ -283,7 +286,7 @@ const COLUMNS: Record<string, string[]> = {
 	credits: ["id", "day", "what", "credit_id", "sponsor_id", "sponsor", "order_id", "amount", "currency", "why", "until"],
 	earned: ["month", "order_id", "order", "sponsor", "amount", "currency", "of_month", "why", "closed"],
 	invoices: ["id", "number", "kind", "corrects", "day", "due", "order_id", "order", "sponsor_id", "sponsor", "amount", "tax", "tax_name", "currency"],
-	payments: ["id", "day", "order_id", "order", "sponsor", "amount", "currency", "reference", "service", "service_id"],
+	payments: ["id", "day", "order_id", "order", "sponsor", "amount", "currency", "reference", "service", "service_id", "apart"],
 	requests: [
 		...[
 			"id",

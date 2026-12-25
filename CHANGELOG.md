@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.1
+
+Three fixes, and the guides were checked against the code. An ad costs what it did.
+
+- **Your sponsors in the guide opens again.** That page of your server's own guide answered that there was no such page. Because the guide is at `/guide`, a website can no longer get the key `guide`.
+- **An email's code is no longer kept as it came.** A placement in an email remembered each email by the code your email service writes. It now keeps a scrambled name made from it, as the guides said, and scrambles the ones it had when it updates.
+- **Wide tables stay on the page** when you read the guide on a phone. The page moved sideways with them.
+- **The guides are corrected and filled in.** Among them: only banners show in an email, not image ads, and [The admin](docs/admin.md#book-an-ad-yourself) now says how to book an ad yourself.
+- **Going back:** An older version starts each email that is already sent anew, so some of its readers can get another sponsor's ad.
+
 ## 0.99.0
 
 Bookings come from Google Ad Manager too, and yours can go to Revive. An ad costs what it did.

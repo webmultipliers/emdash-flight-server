@@ -190,3 +190,10 @@ test("a tracked link sends a reader on, also when they aren't counted", async ()
 	limit();
 	assert.equal((await go("/go/acme")).status, 302);
 });
+
+test("the guide's page about sponsors is left to the guide, and no site can take its place", async () => {
+	const { ask, db } = await server();
+	assert.equal(ask("/guide/sponsors"), null);
+	assert.equal(ask("/guide/sponsors/"), null);
+	await assert.rejects(add(db, "sites", { name: "Guide", key: "guide", domains: "guide.example", time_zone: "UTC" }), /guide is at \/guide/);
+});

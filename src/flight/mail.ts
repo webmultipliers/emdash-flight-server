@@ -186,8 +186,9 @@ const sents = new WeakMap<D1Database, Map<string, { at: number; sent: Promise<Se
  * another one today. Past that, or without a code, there is none: its readers
  * get the split of the moment, and nothing is written.
  */
-function sentOf(db: D1Database, state: State, code: string, now: number, make: boolean): Promise<Sent | null> {
-	if (code === "") return Promise.resolve(null);
+async function sentOf(db: D1Database, state: State, email: string, now: number, make: boolean): Promise<Sent | null> {
+	if (email === "") return null;
+	const code = await nameOf(db, state.placement.id, email);
 	const kept = sents.get(db) ?? new Map<string, { at: number; sent: Promise<Sent | null> }>();
 	sents.set(db, kept);
 	const which = `${state.placement.id} ${code}`;
@@ -217,6 +218,33 @@ function sentOf(db: D1Database, state: State, code: string, now: number, make: b
 	kept.set(which, { at: now, sent });
 	sent.catch(() => kept.get(which)?.sent === sent && kept.delete(which));
 	return sent;
+}
+
+/**
+ * The name an email is kept under: its code, scrambled with the key that is
+ * never replaced, so that the code itself is stored nowhere. No code has a "~".
+ */
+const nameOf = async (db: D1Database, placement: number, email: string): Promise<string> =>
+	`~${(await sign(`email.${placement}.${email}`, await lastingKey(db))).slice(0, 32)}`;
+
+/**
+ * Scrambles the codes that a version before 0.99.1 kept as they came, or that
+ * one wrote after going back to it. An email that has both keeps the scrambled one.
+ */
+export async function hideCodes(db: D1Database): Promise<void> {
+	for (let turn = 0; turn < 20; turn++) {
+		const { results } = await db
+			.prepare("SELECT id, placement_id, code FROM emails WHERE substr(code, 1, 1) <> '~' LIMIT 500")
+			.all<{ id: number; placement_id: number; code: string }>();
+		if (results.length === 0) return;
+		const named = JSON.stringify(await Promise.all(results.map(async (one) => [one.id, await nameOf(db, one.placement_id, one.code)])));
+		const THESE = "(SELECT value ->> 0 FROM json_each(?1))";
+		await db.batch([
+			db.prepare(`UPDATE OR IGNORE emails SET code = (SELECT value ->> 1 FROM json_each(?1) WHERE value ->> 0 = emails.id) WHERE id IN ${THESE}`).bind(named),
+			db.prepare(`DELETE FROM email_marks WHERE email_id IN (SELECT id FROM emails WHERE id IN ${THESE} AND substr(code, 1, 1) <> '~')`).bind(named),
+			db.prepare(`DELETE FROM emails WHERE id IN ${THESE} AND substr(code, 1, 1) <> '~'`).bind(named),
+		]);
+	}
 }
 
 /** A reader's draw and their scrambled name, from the codes and a key that is never replaced. The codes themselves go no further. */

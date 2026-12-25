@@ -15,6 +15,7 @@ import { FILE_KEY } from "./html.ts";
 import { privateKeys } from "./pictures.ts";
 import { tieToChanges } from "./billing.ts";
 import { weighAll } from "./html.ts";
+import { hideCodes } from "./mail.ts";
 import { CHANNELS_AS_POSTS, MIGRATIONS, NEW_KEY, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { type Entry, unzip, zip } from "./zip.ts";
@@ -388,6 +389,8 @@ export async function restore(
 	await db.batch(steps);
 	// One from before 0.67.0 doesn't say what its HTML ads need.
 	await weighAll(db);
+	// And one from before 0.99.1 has the codes of emails as they came.
+	await hideCodes(db);
 	// And one from before 0.72.0 not which payments were for a change.
 	await tieToChanges(db);
 	return { records: tables.reduce((sum, [, rows]) => sum + rows.length, 0), pictures: pictures.length + asked.length - missing, missing };

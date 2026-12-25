@@ -82,7 +82,7 @@ To make the page look like yours, press **Your logo and color**, then choose a *
 ![The page for sponsors, with a package, its price and the form](start/sponsor-page.png)
 
 2. It waits under **Sales**, **Requests**. Read it, then press **Make it a draft booking**.
-3. To be paid, [connect your Stripe account](payments.md): the sponsor finds a **Pay** button on their private page, and the order says by itself that it is paid. If you use another service, such as PayPal, paste its link into the order's **Payment link**, under **Settings**, **Payment**, instead. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page. For a sponsor you book by hand, copy the **Results link** from the order's screen and send it to them.
+3. To be paid, [connect your Stripe account](payments.md): the sponsor finds a **Pay** button on their private page, and the order says by itself that it is paid. If you use another service, such as PayPal, paste its link into the order's **Payment link**, under **Settings**, **Payment**, instead. Then set the order's status to **Authorized** and save. The ad runs on its days, and the sponsor sees its results on their private page. For a sponsor you [book by hand](admin.md#book-an-ad-yourself), copy the **Results link** from the order's screen and send it to them.
 4. To have sponsors emailed about all this, [set up emails](emails.md), then choose **Emails to sponsors** on your website's screen under **Sites**, in its **Settings**. You can read each one before it goes.
 
 ## What next

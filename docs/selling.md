@@ -1,6 +1,6 @@
 # Selling to sponsors
 
-A website can have a page where sponsors pick a package, write their ad and send it to you. They need no account, though you can [give them one](#let-a-sponsor-or-an-agency-sign-in), and nothing runs until you say so. It is off until you turn it on.
+A website can have a page where sponsors pick a package, write their ad and send it to you. They need no account, though you can [give them one](#let-a-sponsor-or-an-agency-sign-in), and nothing runs until you say so. It is off until you turn it on. For a sponsor you agreed with some other way, [book the ad yourself](admin.md#book-an-ad-yourself).
 
 ## Open the page
 
@@ -81,7 +81,6 @@ Until you change it, a placement shows house ads and then nothing, as it always 
 - **When no step has anything**, sponsors with a share have the whole place, as before.
 - **A house ad in a placement without that step doesn't show**, and its flight says so.
 - **An affiliate's ad is an ad**, so it has your label like every other one. Many programs and countries also want you to say that you earn from it: put that in its words.
-
 - **Another company's tag changes something for your readers.** That company learns the IP address and browser of whoever gets it. So it is off until you choose it in a placement, and the placement's screen says what it means, with words for your privacy policy. It waits until your site's consent tool says that the reader let the company in, and never loads for a browser that sends Global Privacy Control. Until then the next step has its turn. [Consent](consent.md) says how that works.
 - **One press turns such tags off everywhere:** **Turn off other companies' tags everywhere**, on the Placements screen while any placement has one. Only an administrator can.
 
@@ -113,7 +112,7 @@ When ads are for some pages only, a placement's number is for the page where the
 
 A website can have a page that says who sponsors it, how a sponsor's message is labeled and what is counted. It is off until you turn it on.
 
-1. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page that names its sponsors** and save. Its address is then under **For sponsors**, such as `https://ads.example.com/your-site/sponsors`. Link to it from your privacy policy or your footer.
+1. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page that names its sponsors** and save. Its address is then under **For sponsors**, such as `https://sponsors.example.com/your-site/sponsors`. Link to it from your privacy policy or your footer.
 2. For each sponsor who agrees to be named, open them under **Sales**, **Sponsors**, turn on **Name them to readers** and save.
 
 The page lists a sponsor under **Sponsors now** while an ad of theirs runs on the website, and for 30 days after a post or episode of theirs. Afterwards they are under **Earlier sponsors**, if their ad was ever shown. It has their name and a link to their website, and nothing about what they bought. A sponsor you didn't choose isn't on it, and the page says that there can be others. House ads name nobody.
@@ -199,7 +198,7 @@ A package with one price works as before: rules and codes change all of it.
 A code gives a partner a better price without a package of their own.
 
 1. Under **Sales**, **Discount codes**, press **Add a discount code**.
-2. Choose the site, and write the code as a sponsor types it, such as `SPRING10`. Capitals and spaces don't matter. **Who it is for** is a note that only you see.
+2. Choose the site, and write the code as a sponsor types it, such as `SPRING10`: 4 to 24 letters, digits and dashes. Capitals and spaces don't matter. **Who it is for** is a note that only you see.
 3. Say what it takes off: a percentage, or an amount. An amount works for packages in the same currency.
 4. Tick packages if it isn't for all of them, and set a last day or a number of times if it should stop by itself.
 
@@ -492,7 +491,7 @@ Each says who reported it. Neither is matched to a reader or a click, and neithe
 
 You know things the server can't count, such as how many people read the article an ad was in. On the order, under **For the sponsor**, open **Numbers of your own** and say what the number is, for which days, and where it is from, such as "Page views of the article, from our analytics".
 
-The sponsor's results show it under **What (your website) says**, apart from what the server counted. It is in no total, share, price or credit, and in **Did they get what they bought?** neither. It says what has been, so days to come aren't taken. The order's **Changes** say when one was added, changed or removed.
+The sponsor's results show it under **What (your website) says**, apart from what the server counted. It is in no total, share, price or credit, and not in **Did it get what it was sold?** either. It says what has been, so days to come aren't taken. The order's **Changes** say when one was added, changed or removed.
 
 ## Show others how an ad did
 

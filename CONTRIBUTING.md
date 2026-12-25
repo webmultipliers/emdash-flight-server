@@ -40,10 +40,14 @@ pnpm typecheck
 
 `pnpm playground` builds the public playground (`playground/`) into `dist-playground`. To work on it, run `pnpm exec vite --config playground/vite.config.mjs`.
 
+`pnpm usable` opens each kind of ad in the built playground, on a light page and a dark one, and checks it for accessibility. Run it after `pnpm playground` if you changed how an ad looks. It needs Chrome or Chromium. Where it isn't found, say where it is in `CHROME`.
+
 Two more need `pnpm dev` running in another terminal:
 
 - `pnpm proof`, if you changed how ads are chosen or counted. It counts 1,000 showings, pauses an order during traffic and times decisions. Every pull request runs it too.
 - `pnpm load`, if you changed what a request for an ad does. It measures how many readers a server keeps up with.
+
+And for the pull request itself:
 
 - Keep it to one change, and add a test for it.
 - Change the [documents](README.md#documentation) that describe what you changed. They are also in every server's own guide.

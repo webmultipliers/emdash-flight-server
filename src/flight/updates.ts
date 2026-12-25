@@ -6,6 +6,7 @@ import { alerting } from "./alerts.ts";
 import { tieToChanges } from "./billing.ts";
 import { weighAll } from "./html.ts";
 import { startAgain } from "./jobs.ts";
+import { hideCodes } from "./mail.ts";
 import { CHANNELS_AS_POSTS, NEW_KEY, ready } from "./schema.ts";
 import { sinceNow } from "./traffic.ts";
 
@@ -171,6 +172,7 @@ export async function noteVersion(db: D1Database, now: number, version = VERSION
 		);
 	await db.batch(steps);
 	await weighAll(db);
+	await hideCodes(db);
 	await tieToChanges(db);
 }
 

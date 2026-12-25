@@ -9,7 +9,7 @@ Nothing is pasted that stays as it was. You paste one tag into your template onc
 ## Set it up
 
 1. In the admin, open **Placements** and add one. Under where it goes, choose **In an email**, and give it the one size of picture it takes, such as 600 × 200.
-2. Book image ads into it like into any placement. Only image ads show, in that size.
+2. Add a creative of the kind **Banner**, with a picture of that size or twice as large, and [book it](admin.md#book-an-ad-yourself) into this placement like into any other. Only banners show in an email: the kind called **Image ad** has words beside its picture, and doesn't.
 3. Open the placement. Under **In your email** is the tag for your service. Paste it where the ad should be.
 
 The tag is a link around a picture:
@@ -69,7 +69,7 @@ A goal counts loads. A mail service's server asks for the picture, not the reade
 
 ## What it can't do
 
-- Only pictures: no text ad, native ad, HTML ad or film. A political ad doesn't show in an email, because its label and notice can't be shown there, and another company's tag doesn't either.
+- Only banners: no text ad, image ad, native ad, HTML ad or film. A political ad doesn't show in an email, because its label and notice can't be shown there, and another company's tag doesn't either.
 - The picture is your sponsor's file as it is. Keep it under about 200 KB, and twice as wide as it shows at most.
 - Dark mode can't be answered: an email says nothing about it. Pictures with a see-through edge look right on both.
 - A stranger who knows the tag can ask for pictures. So only ten new emails a day are remembered for a placement, and more than 20,000 requests a minute from one network for a placement aren't counted. They are still answered.

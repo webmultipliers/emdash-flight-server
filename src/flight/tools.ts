@@ -429,7 +429,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 	}
 	if (table !== "flights") return { kind: table, id, archived, fields };
 	const flight = record as Flight;
-	const { state, problems } = standing(flight, all, now);
+	const { state, problems, notes } = standing(flight, all, now);
 	const placement = all.placements.find((one) => one.id === flight.placement_id);
 	const order = all.orders.find((one) => one.id === flight.order_id);
 	const day = dayIn(now, all.sites.find((one) => one.id === placement?.site_id)?.time_zone ?? "UTC");
@@ -448,7 +448,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 		placement: placement?.name,
 		site: all.sites.find((one) => one.id === placement?.site_id)?.name,
 		state,
-		problems,
+		problems: [...problems, ...notes],
 		booked_over: doubled.length > 0 ? spans(doubled, all) : undefined,
 		never_beside: never.length > 0 ? never : undefined,
 		served: flight.served,

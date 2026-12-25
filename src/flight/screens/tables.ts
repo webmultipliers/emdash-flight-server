@@ -70,7 +70,7 @@ export function flightTable(flights: Stood[], all: Records, empty: string, day: 
 				placement: placement?.name ?? "",
 				...timing(days.starts, days.ends, day),
 				progress: progress({ ...days, goal: one.goal, served: one.served }, day),
-				problems: one.problems.join(" "),
+				problems: [...one.problems, ...one.notes].join(" "),
 				order: order ? name.order(order) : "",
 				site: all.sites.find((each) => each.id === placement?.site_id)?.name ?? "",
 				where: where(one, all),

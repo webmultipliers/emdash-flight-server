@@ -426,7 +426,7 @@ async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
 								to("flights", all.placements.find((each) => each.id === one.placement_id)?.name ?? "A placement", one.id),
 								esc(sells(one)),
 								esc(where(one, all)),
-								esc([one.state, ...one.problems].join(". ")),
+								esc([one.state, ...one.problems, ...one.notes].join(". ")),
 								...[one.served, one.seen, one.clicks].map(said),
 							]),
 						)

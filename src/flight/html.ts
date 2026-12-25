@@ -20,6 +20,8 @@ import { unzip } from "./zip.ts";
 
 /** Where its files are in MEDIA: ads/<bundle>/<name>. */
 const SHELF = "ads/";
+/** The most lost files that are named one by one. */
+const MOST_LOST = 3;
 export const FILE_KEY = /^ads\/[a-f0-9]{32}\/[^/\\]+(?:\/[^/\\]+)*$/;
 /** The bundle of an ad without files. */
 const NONE = "0";
@@ -202,6 +204,24 @@ export async function codeOf(db: D1Database, code: string): Promise<Code | null>
 	if (!key) return null;
 	await ready(db);
 	return db.prepare("SELECT * FROM ad_code WHERE key = ? AND bundle = ?").bind(key, bundle).first<Code>();
+}
+
+/** What an ad's code lost since it was kept, in words: the code itself, or some of its files. */
+export async function goneFiles(db: D1Database, bucket: R2Bucket, code: string): Promise<string[]> {
+	const its = await codeOf(db, code);
+	if (!its) return ["HTML"];
+	const names = (JSON.parse(its.files) as [string, number][]).map(([name]) => name);
+	if (names.length === 0) return [];
+	const there = new Set<string>();
+	const prefix = `${SHELF}${its.bundle}/`;
+	let cursor: string | undefined;
+	do {
+		const found = await bucket.list({ prefix, cursor });
+		for (const { key } of found.objects) there.add(key.slice(prefix.length));
+		cursor = found.truncated ? found.cursor : undefined;
+	} while (cursor);
+	const lost = names.filter((name) => !there.has(name));
+	return lost.length > MOST_LOST ? [`${lost.length} files`] : lost.map((name) => `file ${name}`);
 }
 
 /** Keep the files of an uploaded ad and its page, and return what its creative has then. */

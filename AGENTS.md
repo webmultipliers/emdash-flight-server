@@ -102,6 +102,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/stripe.ts`        | What is asked of Stripe's API, and its answers in our words. Nothing else talks to Stripe        |
 | `src/flight/deals.ts`         | Where each deal stands, from its request or order, and what waits for the operator. Pure        |
 | `src/flight/watch.ts`         | The hourly look for ads that stopped and orders that end soon                                   |
+| `src/flight/look.ts`          | The daily look at each ad that runs: whether its pictures and files are still there, a few ads an hour |
+| `src/flight/found.ts`         | What that look found, by the key of each thing, and the words about it. Pure                    |
 | `src/flight/summary.ts`       | The weekly email with what waits for the operator                                               |
 | `src/flight/address.ts`       | The server's main address, which is EmDash's Site URL, and saying in the admin that this isn't it |
 | `src/flight/usage.ts`         | How much of a Cloudflare plan the server used, as an estimate, and telling the administrators before a limit |
@@ -381,6 +383,7 @@ By subject. Read the ones for what you change.
 - Who at a sponsor gets an email is chosen by `recipients()` (`sending.ts`), from the words in brackets behind each contact. A new kind of email needs its role in `FOR`, or it goes to whoever has none.
 - A new job of the trigger goes in `JOBS` (`jobs.ts`), in words for what stops with it, and in `trigger.ts`. It throws when something in it fails, after doing the rest: what it only logs, nobody hears of. Each step of `purge()` runs by itself. Each hourly job has a minute of its own, by its place in `HOURLY`, because the free plan stops a run that takes long.
 - `watch.ts` emails once when something starts and once when it is put right, never each hour. A rush of traffic (`rushIn()` in `pulse.ts`) is told once and never put right, and pauses or uncounts nothing by itself.
+- What the daily look finds (`look.ts`) is kept with the ad and named by its key (`found.ts`), so it is gone as soon as the ad has something else there. It is a note (`notes` of `standing()`), never a problem that stops the ad. `watch.ts` sends its emails.
 - `wanted()` (`letters.ts`) works out every email to a sponsor from the records, and its key keeps it from being written twice. When a site turns emails on, what already happened is skipped. Only results, chosen on an order, go out from a site that hasn't turned them on, and nothing does without an address for replies.
 - The queue that tells which emails came back is there only where `EMAIL_QUEUE` names one, because a deploy can't make it: a new server has to install without. What it brings is untrusted (`returned.ts`), and the other mail server's own words are never shown.
 - `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.

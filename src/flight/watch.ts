@@ -5,9 +5,10 @@
  * email when it starts, and the first two are one more when they are put right.
  */
 
-import { ADS_OF } from "./ads.ts";
+import { ADS_OF, adsOf } from "./ads.ts";
 import { alerting, type Alert } from "./alerts.ts";
 import { answersFor } from "./approvals.ts";
+import { goneFrom, notesOn } from "./found.ts";
 import { load } from "./load.ts";
 import { adsIn, lacking, missed, needsOf } from "./needs.ts";
 import { canRenew, endsSoon, renewed, renewsUntil } from "./orders.ts";
@@ -152,6 +153,15 @@ async function problems(
 		const starts = flight.starts > order.starts ? flight.starts : order.starts;
 		const where = `${placement.name} on ${site.name}`;
 		if (RUNNING.includes(state)) live.add(`flight:${flight.id}`);
+		if (isUp(state)) for (const one of adsOf(flight)) live.add(`gone:${one.creative}`);
+		for (const { creative: id } of adsOf(flight)) {
+			const ad = all.creatives.find((one) => one.id === id);
+			if (!ad || !isUp(state) || goneFrom(ad).length === 0) continue;
+			found.set(`gone:${ad.id}`, {
+				subject: `Something of ${sponsor(order)}’s ad is gone`,
+				text: `${notesOn(ad).join(" ")}\n\nIt is creative #${ad.id}, and it runs in ${where}. Nothing was paused. You get one more email when nothing is missing.`,
+			});
+		}
 		if (starts <= today && ["Not running", "Site off", "Placement off"].includes(state)) {
 			const reason = state === "Site off" ? "The site is turned off." : state === "Placement off" ? "The placement is turned off." : why.join(" ");
 			found.set(`flight:${flight.id}`, {
@@ -221,6 +231,15 @@ async function lateAds(db: D1Database, now: number): Promise<Map<string, Alert>>
 	return found;
 }
 
+/** Whether a flight shows, or will by itself: then something wrong with its ad is worth an email. */
+const isUp = (state: string): boolean => RUNNING.includes(state) || state === "Scheduled";
+
+/** What the second email says, by what the first was about. */
+const OVER: Record<string, string> = {
+	flight: "This is over. The ad can show again.",
+	gone: "Nothing of the ad is missing any more.",
+};
+
 /** Look at everything once, and add an alert for what is new and for what was put right. */
 export async function watch(db: D1Database, now: number): Promise<void> {
 	await ready(db);
@@ -249,7 +268,7 @@ export async function watch(db: D1Database, now: number): Promise<void> {
 								db,
 								{
 									subject: `Fixed: ${subject}`,
-									text: key.startsWith("flight:") ? "This is over. The ad can show again." : "This is over. Pages ask for ads again.",
+									text: OVER[key.split(":")[0]] ?? "This is over. Pages ask for ads again.",
 								},
 								now,
 							),

@@ -262,6 +262,14 @@ An ad's screen and a new request have a part called **Worth a look**. It is advi
 
 What wasn't looked at is said too, such as the words inside a picture. The sponsor sees the weak spots above the button that approves the ad.
 
+### What the server looks at each day
+
+An ad can break while it runs. So once a day the server looks at each ad that runs, or begins tomorrow:
+
+- **Are its pictures, films and files still there?** One that is gone is named on the flight, on the ad's own screen and on the Overview under **Needs attention**. Upload it again, or choose another.
+
+Every administrator gets [one email](emails.md#what-administrators-get) when something is found, and one more when it is put right. The ad goes on.
+
 ## One picture in every size
 
 A package can have placements of different sizes, such as a wide banner over the page and a tall one beside it. For that, turn on **Let sponsors send a picture** on the package.

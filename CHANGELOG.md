@@ -2,6 +2,10 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.85.0
+
+- **You hear about an ad whose picture or files are gone.** Once a day the server looks whether the pictures, films and files of the ads that run are still there. A missing one is named on the flight, on the ad and under **Needs attention**, and every administrator gets one email, and one more when it is put right. Nothing is paused. [What is looked at](docs/selling.md#what-the-server-looks-at-each-day). An ad costs what it did: the look reads each running ad once a day and asks the storage once for each of its files.
+
 ## 0.83.0
 
 - **You hear about an email to a sponsor that comes back.** The **Emails** screen shows it as **Came back** with the reason, such as an address that doesn't exist, the administrators are told once, and you can send it again to another address. It takes a queue in Cloudflare that you add once: [how to add it](docs/emails.md#hear-about-an-email-that-comes-back). Without one everything works as before.

@@ -78,6 +78,8 @@ export interface Ad extends Partial<Record<Own, string>> {
 	/** An HTML ad's code, by its name, and its size, such as 300x250. Empty is as wide as its slot and as tall as it needs. */
 	code?: string;
 	size?: string;
+	/** What the daily look found (found.ts). It is never told to a website. */
+	found?: string;
 }
 
 /** Which of some sizes a banner is, or empty. A picture twice as large, for sharp screens, counts too. */

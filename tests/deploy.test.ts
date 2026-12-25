@@ -51,3 +51,9 @@ test("a workflow names each action by its commit, because its owner can move a t
 	for (const name of readdirSync(new URL(`../${folder}`, import.meta.url)))
 		for (const [, action] of read(folder + name).matchAll(/uses:\s*(.+)/g)) assert.match(action, /^[\w/-]+@[a-f0-9]{40} # v\d+\.\d+\.\d+$/, name);
 });
+
+test("the commands that the workflows of copies run keep their names, because an update can't change a workflow", () => {
+	for (const name of ["lint", "test", "typecheck"]) assert.ok(pack.scripts[name], name);
+	const workflow = read(".github/workflows/checks.yml");
+	for (const [, name] of workflow.matchAll(/run: pnpm (?!install|exec)(\S+)/g)) assert.ok(pack.scripts[name], name);
+});

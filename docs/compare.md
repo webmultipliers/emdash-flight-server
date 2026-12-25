@@ -39,7 +39,7 @@ We looked at their own pages on **December 24, 2026**, and each claim about them
 
 - **Better at:** what an ad server for every purpose does. It can [limit how often one visitor sees an ad](https://www.revive-adserver.com/?p=126), which needs a cookie, and [shows ads in apps and video players](https://limswiki.org/index.php/Revive_Adserver). It runs on any server with [PHP and MySQL or PostgreSQL](https://www.revive-adserver.com/?p=126), so not only on Cloudflare. Many people know it.
 - **What you would miss there:** the sale. We found nothing about packages, sponsors' requests, prices or payments. You would sell somewhere else, and type in what you sold.
-- **Choose it when** you show ads from networks, need those limits, or don't want to depend on Cloudflare. If you have one and want to change, this server [reads its records](importing.md).
+- **Choose it when** you show ads from networks, need those limits, or don't want to depend on Cloudflare. If you have one and want to change, this server [reads its records](importing.md), and can [write yours for it](importing.md#leaving-for-revive-adserver).
 
 ## This server
 

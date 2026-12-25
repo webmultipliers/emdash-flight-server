@@ -15,7 +15,7 @@ import { heading, money, when } from "./shared.ts";
 /** Where the middleware answers. */
 export const IMPORT = "/_emdash/admin/flight-import";
 export const EXAMPLE = `${IMPORT}-example.csv`;
-const GUIDE = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/importing.md";
+export const GUIDE = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/importing.md";
 
 /** The most rows of one kind that are shown. */
 const SHOWN = 100;
@@ -48,13 +48,14 @@ const remarks = (id: string, label: string, some: Remark[], shown = false): Bloc
 	label: `${label}: ${some.length.toLocaleString("en-US")}`,
 	default_open: shown,
 	blocks: [
+		// Without heads it is drawn as a list, where no words are cut off: why something doesn’t come has to be read whole.
 		{
 			type: "table",
 			block_id: `${id}-table`,
 			page_action_id: "none",
 			columns: [
-				{ key: "what", label: "What", format: "text" },
-				{ key: "why", label: "Why", format: "text" },
+				{ key: "what", label: "", format: "text" },
+				{ key: "why", label: "", format: "text" },
 			],
 			rows: some.slice(0, SHOWN * 5).map(({ what, why }) => ({ what, why })),
 		},
@@ -161,6 +162,31 @@ function sheetFields(sheet: Sheet, { columns, ...choices }: SheetChoices, asks: 
 	return columns.sponsor === undefined || columns.starts === undefined ? [...which, ...questions] : [...questions, ...which];
 }
 
+/** What is asked about the placements of a file that names no website. */
+function placeFields(asks: { name: string; is: string }[], chosen: number, sites: Site[], placements: Placement[]): FormField[] {
+	const site = sites.find((one) => one.id === chosen) ?? sites[0];
+	const siteName = (id: number) => (sites.length > 1 ? ` on ${sites.find((one) => one.id === id)?.name}` : "");
+	return [
+		...(sites.length > 1
+			? [
+					{
+						...{ type: "select" as const, action_id: "site", label: "Website its ad units are on", initial_value: String(site.id) },
+						options: sites.map((one) => ({ label: one.name, value: String(one.id) })),
+					},
+				]
+			: []),
+		...asks.map(({ name, is }) => ({
+			...{ type: "select" as const, action_id: `place:${placeKey(name)}`, initial_value: is },
+			label: name ? `Ad unit “${name}”` : "Placement of the line items without an ad unit",
+			options: [
+				...(name ? [{ label: `Make this placement${siteName(site.id)}`, value: "new" }] : []),
+				...placements.map((one) => ({ label: `${one.name}${siteName(one.site_id)}`, value: String(one.id) })),
+				{ label: "Leave its bookings out", value: "none" },
+			],
+		})),
+	];
+}
+
 /** The file that waits, above everything else on the screen. */
 export function waiting({ waiting: one }: Importing): Block[] {
 	if (!one) return [];
@@ -173,7 +199,8 @@ export function waiting({ waiting: one }: Importing): Block[] {
 	const lacks = choices.sheet && (["sponsor", "starts"] as const).filter((field) => choices.sheet?.columns[field] === undefined).length > 0;
 	const fields: FormField[] = [
 		...(sheet && choices.sheet && asks.sheet ? sheetFields(sheet, choices.sheet, asks.sheet, sites, placements) : []),
-		...(sheet
+		...(asks.places && choices.where ? placeFields(asks.places, choices.where.site, sites, placements) : []),
+		...(sheet || origin === "google" || origin === "paved"
 			? []
 			: [
 					{
@@ -212,9 +239,12 @@ export function waiting({ waiting: one }: Importing): Block[] {
 		},
 		{
 			type: "context",
-			text: sheet
-				? "Nothing goes live by itself. Every booking comes as a draft that holds its days, and nobody is emailed."
-				: "Nothing goes live by itself. Orders that were running come as drafts, so you decide when each one starts. Your old server isn’t touched, and what it counted stays there.",
+			text:
+				origin === "google" || origin === "paved"
+					? "Nothing goes live by itself. Orders come as drafts that hold their days, nobody is emailed, and what was counted stays there."
+					: sheet
+						? "Nothing goes live by itself. Every booking comes as a draft that holds its days, and nobody is emailed."
+						: "Nothing goes live by itself. Orders that were running come as drafts, so you decide when each one starts. Your old server isn’t touched, and what it counted stays there.",
 		},
 		...(needs || lacks
 			? [
@@ -233,7 +263,9 @@ export function waiting({ waiting: one }: Importing): Block[] {
 						} as Block,
 					]
 				: []),
-		{ type: "form", block_id: `import-${id}`, fields, submit: { label: "Show it with these", action_id: `import:${id}` } },
+		...(fields.length > 0
+			? [{ type: "form", block_id: `import-${id}`, fields, submit: { label: "Show it with these", action_id: `import:${id}` } } as Block]
+			: []),
 		...(left.length > 0 ? [remarks(`import-left-${id}`, "What doesn’t come, or comes changed", left, true)] : []),
 		...(used.length > 0 ? [remarks(`import-used-${id}`, "What you have already", used, true)] : []),
 		...MADE.filter((table) => rows[table].length > 0).map(
@@ -311,7 +343,7 @@ export function bringing({ finished: done }: Importing, server: string): Block[]
 		heading("Bring your bookings here"),
 		{
 			type: "context",
-			text: "From a spreadsheet with a row for each booking, saved as CSV, or from Revive Adserver. You see what would come before anything does.",
+			text: "From a spreadsheet with a row for each booking, a report of Google Ad Manager, Paved’s list of sponsorships or Revive Adserver. You see what would come before anything does.",
 		},
 		{
 			type: "actions",

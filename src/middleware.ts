@@ -22,11 +22,13 @@ import { frameAddress, hasCode, MOST_ZIP, SANDBOX, upload } from "./flight/html.
 import { MOST_FILE as MOST_TEMPLATES, readTemplates, templateFile } from "./flight/templates.ts";
 import { TEMPLATES } from "./flight/screens/templates.ts";
 import { exampleFile, MOST_IMPORT, readImport } from "./flight/import.ts";
+import { settleAddress } from "./flight/address.ts";
+import { fileOf, leaving } from "./flight/leave.ts";
 import { keeps } from "./flight/library.ts";
 import { csv, readAsked, report } from "./flight/report.ts";
 import type { FlightEnv } from "./flight/router.ts";
-import { EXPORT, RESTORE } from "./flight/screens/backup.ts";
-import { EXAMPLE, IMPORT } from "./flight/screens/import.ts";
+import { EXPORT, LEAVE, RESTORE } from "./flight/screens/backup.ts";
+import { EXAMPLE, GUIDE, IMPORT } from "./flight/screens/import.ts";
 import { HTML_PAGE } from "./flight/screens/records.ts";
 import { answersOn } from "./flight/approvals.ts";
 import { FRAGMENT, LOOK_DAYS, lookToken } from "./flight/preview.ts";
@@ -151,7 +153,7 @@ const restorePage = (empty: boolean): string =>
 const importPage = (): string =>
 	filePage({
 		title: "Import your bookings",
-		before: `<p>Choose a spreadsheet with a row for each booking, saved as CSV (.csv), or a copy of Revive Adserver’s database as SQL (.sql). It takes a file of up to ${MOST_IMPORT / 1_000_000} MB.</p><p>Your columns can have any names and order. <a href="${EXAMPLE}">An example to fill in</a> needs no choosing afterwards.</p>`,
+		before: `<p>Choose a spreadsheet with a row for each booking, saved as CSV (.csv), or a report of Google Ad Manager, Paved’s list of sponsorships, or a copy of Revive Adserver’s database as SQL (.sql). It takes a file of up to ${MOST_IMPORT / 1_000_000} MB.</p><p>The columns of your own spreadsheet can have any names and order. <a href="${EXAMPLE}">An example to fill in</a> needs no choosing afterwards.</p>`,
 		after: "<p>Nothing is imported yet. You see first what the file would become.</p>",
 		label: "The file",
 		accept: ".csv,.tsv,.txt,.sql,text/csv,application/sql",
@@ -187,6 +189,28 @@ async function reading(request: Request, url: URL, user: { email: string }): Pro
 		console.error("[flight] A file to import couldn't be read:", error);
 		return say(500, "Something went wrong, and nothing was kept. Try again.");
 	}
+}
+
+/** What a new Revive would get, and what it wouldn't, or the file itself. */
+async function forLeaving(url: URL, whole: boolean): Promise<Response> {
+	const now = Math.floor(Date.now() / 1000);
+	const { FLIGHT_DB: db, DB: library } = env as unknown as Bindings;
+	const { sql, made, left } = await leaving(db, await settleAddress(db, library, url.origin), now);
+	if (whole)
+		return new Response(sql, {
+			headers: { ...PRIVATE, "Content-Type": "application/sql; charset=utf-8", "Content-Disposition": `attachment; filename="${fileOf(now)}"` },
+		});
+	return page(
+		filePage(
+			{
+				title: "Move to Revive Adserver",
+				before: `<p>A file for the database of a new, empty Revive: ${made.map(({ what, many }) => `${what.toLowerCase()} ${many.toLocaleString("en-US")}`).join(", ")}. Nothing changes here, and every campaign in it is paused or over.</p><p><a href="${LEAVE}.sql" download>Download the file</a></p><p>It has your sponsors’ contact details in it, so keep it to yourself. <a href="${GUIDE}#leaving-for-revive-adserver">How to load it into Revive</a></p><h2>What doesn’t go along, or goes along changed</h2><p>The file has this list too.</p><ul>${left.map(({ what, why }) => `<li><strong>${esc(what)}</strong>: ${esc(why)}</li>`).join("")}</ul>`,
+				...{ after: "", label: "", accept: "", button: "", busy: "", failed: "", most: 0 },
+				back: `${ADMIN}/plugins/flight/backup`,
+			},
+			false,
+		),
+	);
 }
 
 const templatesPage = (): string =>
@@ -410,6 +434,8 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 			: new Response(null, { status: 403 });
 	if (path === IMPORT && ["GET", "POST"].includes(request.method) && emdash && user)
 		return user.role >= ADMINISTRATOR ? reading(request, url, user) : new Response(null, { status: 403 });
+	if ((path === LEAVE || path === `${LEAVE}.sql`) && request.method === "GET" && emdash && user)
+		return user.role >= ADMINISTRATOR ? forLeaving(url, path !== LEAVE) : new Response(null, { status: 403 });
 	if (path === TEMPLATES && ["GET", "POST"].includes(request.method) && emdash && user) return templating(request, url, user);
 	if (path === HTML_PAGE && ["GET", "POST"].includes(request.method) && emdash && user) return htmlAd(request, url, user);
 	if (path === VERSIONS_PAGE && request.method === "GET" && emdash && user) return versions(url, user);

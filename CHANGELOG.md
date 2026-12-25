@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.0
+
+Bookings come from Google Ad Manager too, and yours can go to Revive. An ad costs what it did.
+
+- **Bring your bookings from Google Ad Manager.** Export a report as CSV and choose it under **Server**, **Backup**. Its advertisers, orders, line items and creatives become sponsors, orders, flights and ads, and you say which placement each ad unit is. Pictures and targeting aren't in a report, so they don't come. No real account's export was tried yet.
+- **Bring your sponsors from Paved**, from its list of sponsorships in a spreadsheet. The bookings are places in newsletters, so they stay out, and each is named.
+- **Leave for Revive Adserver.** The same screen makes a file for the database of a new Revive, with your sites, placements, sponsors, orders, and ads that are text or a picture. You read first what doesn't go along. Every campaign in it is paused or over.
+- **Why something doesn’t come** is there to read whole, on a phone too. Long reasons were cut off.
+- As before, nothing goes live by an import, and it can be undone. [The guide](docs/importing.md) has the steps for each.
+
 ## 0.98.0
 
 - **Let your own programs work here.** A program of yours can now look up what is free, book an ad as a draft and read its results: a booking form, a script for a whole season, a report your team gets each morning. Under **Server**, **Connections**, **Let a program work here** gives it a key. You choose what the key may do, from reading only to selling, on which websites, and how many calls a day it has. It gets no contact details unless you turn them on. A key can be replaced or taken back at once, and the log of changes names it. Your server describes its own calls, with your websites and placements in it. [How to write one](docs/api.md).

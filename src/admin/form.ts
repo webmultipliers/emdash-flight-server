@@ -15,7 +15,8 @@ const ENDS = /\. |: |, | \(/;
  * The name stays over the field, and the rest goes under it in small print, so that fields side by side stay in line.
  */
 export function said(label: string, more = ""): Said {
-	const found = ENDS.exec(label);
+	// A name in quotes is one somebody gave, with whatever is in it.
+	const found = ENDS.exec(label.replace(/“[^”]*”/g, (name) => "_".repeat(name.length)));
 	if (!found) return { label, hint: closed(more) };
 	const name = label.slice(0, found.index);
 	let rest = label.slice(found.index + found[0].length);

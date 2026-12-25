@@ -7,6 +7,9 @@
 
 import { inserts } from "./backup.ts";
 import { type Choices, type Fetching, MADE, type Made, type Plan, plan } from "./imports/plan.ts";
+import { readGoogle } from "./imports/google.ts";
+import { readPaved } from "./imports/paved.ts";
+import { type PlaceChoices, settle } from "./imports/places.ts";
 import { readRevive } from "./imports/revive.ts";
 import { example, FIELD_NAMES, firstChoices, fromSheet, readSheet, readText, type Sheet, type SheetChoices } from "./imports/sheet.ts";
 import { emptySource, type Remark, type Source } from "./imports/source.ts";
@@ -33,7 +36,7 @@ const TIME_LIMIT = 10_000;
 const LATEST = 5;
 
 /** What the servers that can be read are called. */
-const ORIGINS: Record<Source["from"], string> = { revive: "Revive Adserver", sheet: "a spreadsheet" };
+const ORIGINS: Record<Source["from"], string> = { revive: "Revive Adserver", google: "Google Ad Manager", paved: "Paved", sheet: "a spreadsheet" };
 /** What the server a file came from is called. One kept by an older version can be from a server that isn’t read any more. */
 export const originOf = (origin: string): string => (Object.hasOwn(ORIGINS, origin) ? ORIGINS[origin as Source["from"]] : "another ad server");
 
@@ -81,17 +84,30 @@ export async function readImport(db: D1Database, file: Uint8Array, actor: Actor,
 		);
 	}
 	const text = readText(file);
-	const sheet = /^\s*(INSERT INTO|CREATE TABLE)\b/im.test(text) ? null : readSheet(text);
+	const sql = /^\s*(INSERT INTO|CREATE TABLE)\b/im.test(text);
+	const table = sql ? null : readSheet(text);
+	// A program's own table comes first, because it is a spreadsheet too.
+	const its = sql ? readRevive(text) : (readGoogle(text) ?? (table && readPaved(table)));
+	const sheet = its ? null : table;
 	// A version before 0.64.0 reads what waits as a source with nothing in it.
-	const source: Waiting | null = sheet ? { ...emptySource("sheet"), sheet } : readRevive(text);
+	const source: Waiting | null = sheet ? { ...emptySource("sheet"), sheet } : its;
 	if (!source)
-		throw new Problem("That file isn’t one this can read. It takes a spreadsheet saved as CSV (.csv), or a copy of Revive’s database as SQL (.sql).");
+		throw new Problem(
+			"That file isn’t one this can read. It takes a spreadsheet or a report of Google Ad Manager saved as CSV (.csv), or a copy of Revive’s database as SQL (.sql).",
+		);
 	const kept = JSON.stringify(source);
 	if (new TextEncoder().encode(kept).length > MOST_KEPT) throw new Problem("That file has more records than can be imported at once.");
 	const { sites } = await load(db, { now });
-	if (sheet && sites.length === 0) throw new Problem("Add your website under Sites first, so that this file’s bookings have a place to go.");
+	if ((sheet || source.from === "google") && sites.length === 0)
+		throw new Problem("Add your website under Sites first, so that this file’s bookings have a place to go.");
 	const same = sites.find((one) => source.sites.some((site) => site.domains.some((domain) => one.domains.includes(domain))));
-	const choices: Choices = { time_zone: (same ?? sites[0])?.time_zone ?? "UTC", currency: "USD", pictures: "", ...(sheet && { sheet: firstChoices(sheet) }) };
+	const choices: Choices = {
+		time_zone: (same ?? sites[0])?.time_zone ?? "UTC",
+		currency: "USD",
+		pictures: "",
+		...(sheet && { sheet: firstChoices(sheet) }),
+		...(source.from === "google" && { where: { site: sites[0].id, places: {} } }),
+	};
 	await db.batch([
 		db.prepare("DELETE FROM imports WHERE done = 0"),
 		db
@@ -113,6 +129,7 @@ async function planned(db: D1Database, one: Stored, now: number): Promise<{ plan
 	const [kept, choices] = [JSON.parse(one.source) as Waiting, JSON.parse(one.choices) as Choices];
 	const { sites, placements } = await load(db, { now });
 	const { source, asks } = kept.sheet && choices.sheet ? fromSheet(kept.sheet, choices.sheet, { sites, placements }) : { source: kept, asks: undefined };
+	const placed = choices.where && sites.length > 0 ? settle(source, choices.where, { sites, placements }) : undefined;
 	const [given, named] = await Promise.all([
 		db.prepare("SELECT name, seq FROM sqlite_sequence").all<{ name: string; seq: number }>(),
 		db
@@ -121,8 +138,13 @@ async function planned(db: D1Database, one: Stored, now: number): Promise<{ plan
 			.all<Sponsor>(),
 	]);
 	const highest = Object.fromEntries(given.results.map(({ name, seq }) => [name, seq]));
-	const its = plan(source, choices, { sites, placements, sponsors: named.results }, highest, now);
-	return { plan: asks ? { ...its, asks: { ...its.asks, sheet: asks } } : its, sheet: kept.sheet, sites, placements };
+	const its = plan(placed?.source ?? source, choices, { sites, placements, sponsors: named.results }, highest, now);
+	return {
+		plan: { ...its, asks: { ...its.asks, ...(asks && { sheet: asks }), ...(placed && { places: placed.asks }) } },
+		sheet: kept.sheet,
+		sites,
+		placements,
+	};
 }
 
 /** What the screen shows. */
@@ -152,6 +174,15 @@ function chosenFor(old: SheetChoices, values: Values): SheetChoices {
 	return { columns, order: order === "day" || order === "month" ? order : "", year, days, voice, places };
 }
 
+/** What the form says about placements, over what was said before. */
+function chosenPlaces(old: PlaceChoices, values: Values): PlaceChoices {
+	const places = { ...old.places };
+	for (const [name, value] of Object.entries(values)) if (name.startsWith("place:") && typeof value === "string") places[name.slice(6)] = value;
+	const site = Number(values.site ?? old.site);
+	// On another site, what was found or chosen on the first one means nothing.
+	return site === old.site ? { site, places } : { site, places: {} };
+}
+
 /** The spreadsheet to fill in, with this server's own placements in it. */
 export async function exampleFile(db: D1Database, now: number): Promise<string> {
 	const { sites, placements } = await load(db, { now });
@@ -168,7 +199,12 @@ export async function chooseFor(db: D1Database, id: number, values: Values): Pro
 	if (!one) throw new Problem(GONE);
 	const old = JSON.parse(one.choices) as Choices;
 	// The days in a spreadsheet are days, and need no time zone.
-	const choices = { ...old, ...(old.sheet ? { sheet: chosenFor(old.sheet, values) } : { time_zone: said("time_zone") }) };
+	const choices = {
+		...old,
+		...(old.sheet && { sheet: chosenFor(old.sheet, values) }),
+		...(old.where && { where: chosenPlaces(old.where, values) }),
+		...("time_zone" in values && { time_zone: said("time_zone") }),
+	};
 	if (!isTimeZone(choices.time_zone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
 	if ("currency" in values) choices.currency = said("currency").toUpperCase();
 	if (toUnits("1", choices.currency) === null) throw new Problem("Write the currency as its three letters, such as USD.");

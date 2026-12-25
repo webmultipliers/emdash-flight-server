@@ -10,6 +10,7 @@ import { writePages } from "../pages.ts";
 import { clean, type Order, type Placement, Problem, type Records, type Row, type Sponsor, type Table, type Values } from "../store.ts";
 import { type SiteRow, toSite } from "../sites.ts";
 import { dayIn, isDay } from "../time.ts";
+import type { PlaceChoices } from "./places.ts";
 import type { SheetAsks, SheetChoices } from "./sheet.ts";
 import { asKey, type Remark, type Source } from "./source.ts";
 
@@ -26,6 +27,8 @@ export interface Choices {
 	pictures: string;
 	/** What is said about a spreadsheet. */
 	sheet?: SheetChoices;
+	/** What is said about the placements of a file that names no website. */
+	where?: PlaceChoices;
 }
 
 /** A picture to fetch once its ad is here. */
@@ -42,7 +45,7 @@ export interface Plan {
 	left: Remark[];
 	pictures: Fetching[];
 	/** Which of what is asked matters for this file. */
-	asks: { currency: boolean; pictures: boolean; sheet?: SheetAsks };
+	asks: { currency: boolean; pictures: boolean; sheet?: SheetAsks; places?: { name: string; is: string }[] };
 }
 
 export const NEEDS_PAGE = "for pages that your website has to name, such as category:news";

@@ -95,7 +95,7 @@ Each is also a DOM event on the slot, `flight:render` and so on, that bubbles. E
 | `seen` | Half of the ad's area was in view for one second | as `render` |
 | `click` | The ad's link was used | as `render` |
 
-In an app that changes pages in place, do nothing: the script sees slots come and go, and asks again when a slot's address or targeting changes.
+In an app that changes pages in place, do nothing: the script sees slots come and go, and asks again when a slot's address or targeting changes. An ad in a slot that was taken out of the page no longer keeps a competitor away from the next one.
 
 ## Looks
 

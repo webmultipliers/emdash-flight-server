@@ -102,7 +102,7 @@ test("money and credit have numbers of their own", async () => {
 	await giveCredit(db, { sponsor }, { amount: "50", currency: "USD", why: "x" }, ACTOR, NOW);
 	await useCredit(db, id, "50", ACTOR, NOW);
 	const [month] = (await earned(db, { sponsor, to: "2027-01-31" }, NOW)).months;
-	assert.deepEqual(month, { month: "2027-01", currency: "USD", own: 31000, changed: 0, came: 50000, back: -10000, credit: 5000 });
+	assert.deepEqual(month, { month: "2027-01", currency: "USD", own: 31000, changed: 0, came: 50000, back: -10000, apart: 0, credit: 5000 });
 	assert.deepEqual((await earned(db, { sponsor: sponsor + 99, to: "2027-01-31" }, NOW)).months, []);
 	assert.deepEqual((await earned(db, { sponsor: 0, to: "2027-01-31" }, NOW, [site + 99])).months, []);
 });

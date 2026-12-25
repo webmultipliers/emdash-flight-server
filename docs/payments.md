@@ -33,7 +33,7 @@ Once you made a booking of their request, their private page has a **Pay** butto
 
 The button isn't there when the order is cancelled, has no price or is paid, when the hold on its days ended, or when the order has a **Payment link** of its own. The link is shown then.
 
-A sponsor can also pay here for [more of the views](selling.md#changes-while-an-ad-runs) while their ad runs, where the package allows it. That is a payment of its own, and the change is made once it arrived.
+A sponsor can also pay here for [more of the views](selling.md#changes-while-an-ad-runs) while their ad runs, where the package allows it. That is a payment of its own, and the change is made once it arrived. Until then it is kept apart: it covers nothing of what the order owes, and refunding it changes nothing there. The order's payments say which one it is.
 
 A payment from a bank account can take some days. The page says that it is on its way, and a draft keeps its days in the meantime.
 
@@ -41,14 +41,14 @@ A payment from a bank account can take some days. The page says that it is on it
 
 A package and an order have this choice. A draft booking with it is set to **Authorized** by itself once all of it is paid, through Stripe or recorded by you, and its ad runs on its days. Read the ad before you make the booking, because nothing waits for you after that.
 
-If the hold on its days ended before the payment came, the order stays a draft and you get an email. Look whether the days are still free.
+If the hold on its days ended before the sponsor paid, or before a bank payment was sent, the order stays a draft and you get an email. Look whether the days are still free.
 
 Without this choice, you authorize every order yourself, as before.
 
 ## Refunds and disputes
 
 - **Give money back in Stripe.** It shows on the order within the hour. The ad goes on until you pause the order.
-- **A dispute** emails you, and shows on the order. Answer it in Stripe before its deadline. If it is lost, the money that went back shows on the order.
+- **A dispute** emails you, and shows on the order. Answer it in Stripe before its deadline. If it is lost, the money that went back shows on the order, and it goes again if you win after all.
 
 A payment that came through Stripe can't be removed from its order. One you recorded by hand can.
 
@@ -125,7 +125,7 @@ Credit is also given by itself, when a sponsor [gives up a part of the views](se
 Under **Reports**, **Earned by month** shows twelve months, up to the last day you chose.
 
 - **Earned** spreads the price of each paid order evenly over its days, whatever day it was paid. With [a price for each line](#what-each-line-costs), each flight's is spread over its own days, and a post, an episode or a newsletter is earned on its day. The parts of an order add up to its price.
-- **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. Credit is no money.
+- **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. Credit is no money. What was paid for [a change that isn't made](#what-a-sponsor-sees) is in the first two, and a line under the table says how much that is.
 - A month closes when it is over in every time zone, and what was earned in it never changes after that. When one of its orders changes later, the difference goes into the month that is open then, as a correction that says which order and what changed.
 - An order that was cancelled earned the days before that. If you agreed on less, change its price, and the rest comes back as a correction.
 - An order that never ends, or has no price, isn't in it. Trades and free ads are under **Money**. An order from an [import](importing.md) counts from the month you imported it.
@@ -136,7 +136,7 @@ The months before you updated to 0.53.0 were closed that day, as the orders were
 
 ## When something is wrong
 
-- **Sponsors can't pay right now** on the Connections screen means that Stripe refused the key or couldn't be reached. You get one email about it. Give the server another key, and it catches up on what it missed. Stripe keeps that for 30 days.
+- **Sponsors can't pay right now** on the Connections screen means that Stripe refused the key or couldn't be reached. You get one email about it. Give the server another key, and it catches up on what it missed. Stripe keeps that for 30 days. If it was longer, you get an email with the days to compare yourself.
 - **Stripe can't take this amount** on an order: it has a least amount for each currency, and takes whole tens of the smallest unit in a few, such as Kuwaiti dinars.
 
 ## What it doesn't do

@@ -290,7 +290,7 @@ A sponsor who wants more of the views, or a week off, doesn't have to write to y
 
 The page shows the price or the new days before anything happens. Someone with 40% of the views for 31 days at $1,250.50 who wants 60% with 21 days left pays $423.56: the price of half as much again, for 21 of 31 days.
 
-**Nobody loses a part of what they were sold.** The server asks the same rules that choose each ad whether there is room, and asks again at the moment it makes the change. If there isn't, the change waits for you, and the sponsor only reads that you will answer. When the room goes while they pay, nothing is made. You get an email that says so. Make it anyway, or leave it and refund that payment in Stripe.
+**Nobody loses a part of what they were sold.** The server asks the same rules that choose each ad whether there is room, and asks again at the moment it makes the change. If there isn't, the change waits for you, and the sponsor only reads that you will answer. When the room goes while they pay, nothing is made. You get an email that says so. Make it anyway, or leave it and refund that payment in Stripe. Until you make it, that money doesn't count toward the order.
 
 Everything else waits for you: more or less than you allow, an order without a price or a last day, one that is also for a newsletter, a post or an episode unless you said [what each line costs](payments.md#what-each-line-costs), or one with a payment link of its own. You get an email, and it is on the Overview and under **Deals**. On the order's screen you see what it adds to the price, can type another amount, and are told if another booking is in the way. Your answer and your note are on their page.
 

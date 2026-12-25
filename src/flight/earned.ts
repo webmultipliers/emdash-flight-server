@@ -10,7 +10,7 @@
  * line that names the change. So a total that was read once is there again.
  */
 
-import { partOf } from "./orders.ts";
+import { COUNTS, partOf } from "./orders.ts";
 import { addsUp, earnedBy, flightDays, mentionDay, type Piece } from "./prices.ts";
 import { ready } from "./schema.ts";
 import { FOR_SITE, within } from "./scope.ts";
@@ -265,6 +265,8 @@ export interface Month {
 	/** Money that came in during it, and what was given back. */
 	came: number;
 	back: number;
+	/** How much of both together is for changes of orders that aren't made. */
+	apart: number;
 	/** Credit used on orders during it, which is no money. */
 	credit: number;
 }
@@ -322,7 +324,7 @@ export async function earned(db: D1Database, { sponsor, to }: { sponsor: number;
 	const [money, credit, owners] = await db.batch([
 		db
 			.prepare(
-				`SELECT substr(p.day, 1, 7) AS month, o.currency, SUM(MAX(p.amount, 0)) AS came, SUM(MIN(p.amount, 0)) AS back FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.day BETWEEN ?1 AND ?2 ${which} GROUP BY 1, 2`,
+				`SELECT substr(p.day, 1, 7) AS month, o.currency, SUM(MAX(p.amount, 0)) AS came, SUM(MIN(p.amount, 0)) AS back, SUM(CASE WHEN ${COUNTS("p")} THEN 0 ELSE p.amount END) AS apart FROM payments p JOIN orders o ON o.id = p.order_id WHERE p.day BETWEEN ?1 AND ?2 ${which} GROUP BY 1, 2`,
 			)
 			.bind(...days),
 		db
@@ -338,13 +340,13 @@ export async function earned(db: D1Database, { sponsor, to }: { sponsor: number;
 	const months = new Map<string, Month>();
 	const at = (month: string, currency: string): Month => {
 		const key = `${month} ${currency}`;
-		const found = months.get(key) ?? { month, currency, own: 0, changed: 0, came: 0, back: 0, credit: 0 };
+		const found = months.get(key) ?? { month, currency, own: 0, changed: 0, came: 0, back: 0, apart: 0, credit: 0 };
 		months.set(key, found);
 		return found;
 	};
 	const its = lines.filter((one) => sponsor === 0 || whose.get(one.order_id)?.sponsor_id === sponsor);
 	for (const one of its) if (one.amount !== 0) at(one.month, one.currency)[one.of === one.month ? "own" : "changed"] += one.amount;
-	for (const one of money.results as Month[]) Object.assign(at(one.month, one.currency), { came: one.came, back: one.back });
+	for (const one of money.results as Month[]) Object.assign(at(one.month, one.currency), { came: one.came, back: one.back, apart: one.apart });
 	for (const one of credit.results as Month[]) at(one.month, one.currency).credit = one.credit;
 	return {
 		dues: await duesIn(db, its, first, last, open),

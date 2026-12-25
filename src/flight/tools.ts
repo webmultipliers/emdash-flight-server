@@ -30,6 +30,7 @@ import { billable, billedSoFar, invoiceAddress, invoicesOf, writeInvoice, writeN
 import { LETTERS, MOST_STEPS, REPORTS, ROLES, SENDING } from "./sending.ts";
 import { coded, codeOf } from "./html.ts";
 import { images, sized } from "./library.ts";
+import { closeStale } from "./pay.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { balances, creditsOf, endCredit, giveCredit, returnCredit, shortfall, useCredit } from "./credits.ts";
 import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
@@ -369,6 +370,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 				next: owed.now > 0 ? { amount: price(owed.now), due: owed.due || undefined, late: owed.late } : undefined,
 				invoiced: order.invoiced !== 0 ? price(order.invoiced) : undefined,
 				credit_used: order.credited > 0 ? price(order.credited) : undefined,
+				paid_for_changes_not_made: order.apart !== 0 ? price(order.apart) : undefined,
 			},
 			effective_rates: come
 				? { per_day: price(come.day), per_1000_served: price(come.served), per_1000_seen: price(come.seen), per_click: price(come.click) }
@@ -751,7 +753,7 @@ export const TOOLS: Record<string, Tool> = {
 				},
 				money: money(all, asked),
 				earned_by_month: {
-					note: `The ${MONTHS} months up to the last day. Each paid order's price is spread evenly over its days. earned holds corrections, which are what later changes to orders moved in months that were closed. came_in and given_back are money by the day it moved. credit_used is no money. A month never changes once it is closed.`,
+					note: `The ${MONTHS} months up to the last day. Each paid order's price is spread evenly over its days. earned holds corrections, which are what later changes to orders moved in months that were closed. came_in and given_back are money by the day it moved. credit_used is no money. for_changes_not_made is the part of both together that sponsors paid for changes that aren't made, which counts for no order. A month never changes once it is closed.`,
 					open_month: byMonth.open,
 					months: byMonth.months.map((one) => ({
 						...{
@@ -761,6 +763,7 @@ export const TOOLS: Record<string, Tool> = {
 							corrections: fromUnits(one.changed, one.currency),
 						},
 						...{ came_in: fromUnits(one.came, one.currency), given_back: fromUnits(-one.back, one.currency), credit_used: fromUnits(one.credit, one.currency) },
+						...(one.apart !== 0 && { for_changes_not_made: fromUnits(one.apart, one.currency) }),
 					})),
 					corrections: byMonth.corrections.slice(0, 100).map((one) => ({
 						order_id: one.order_id,
@@ -1175,7 +1178,10 @@ export async function run(name: string, desk: Desk, sent: unknown): Promise<obje
 	const read = TOOLS[name].input.safeParse(sent ?? {});
 	if (!read.success) return { error: read.error.issues.map((one) => `${one.path.join(".")}: ${one.message}`).join(" ") };
 	try {
-		return await TOOLS[name].run(desk, read.data);
+		const answer = await TOOLS[name].run(desk, read.data);
+		// What an order owes may have changed, and with it what a page that is open to pay may ask.
+		await closeStale(desk.db, desk.now);
+		return answer;
 	} catch (error) {
 		if (error instanceof Problem) return { error: error.message };
 		throw error;

@@ -9,7 +9,7 @@
  */
 
 import { earnedLines, openMonth } from "./earned.ts";
-import { fromUnits } from "./orders.ts";
+import { COUNTS, fromUnits } from "./orders.ts";
 import { cell } from "./report.ts";
 import { ready } from "./schema.ts";
 import { Problem, type Values } from "./store.ts";
@@ -91,8 +91,8 @@ export async function journalOf(db: D1Database, month: string, currency: string,
 	const [money, credit, owners] = await db.batch([
 		db
 			.prepare(
-				`SELECT p.order_id AS "order", s.name AS sponsor, SUM(MAX(p.amount, 0)) AS came, SUM(MIN(p.amount, 0)) AS back FROM payments p JOIN orders o ON o.id = p.order_id JOIN sponsors s ON s.id = o.sponsor_id
-				WHERE p.day BETWEEN ?1 AND ?2 AND o.currency = ?3 GROUP BY 1 ORDER BY 1`,
+				`SELECT p.order_id AS "order", s.name AS sponsor, SUM(MAX(p.amount, 0)) AS came, SUM(MIN(p.amount, 0)) AS back, NOT ${COUNTS("p")} AS apart FROM payments p JOIN orders o ON o.id = p.order_id JOIN sponsors s ON s.id = o.sponsor_id
+				WHERE p.day BETWEEN ?1 AND ?2 AND o.currency = ?3 GROUP BY 1, apart ORDER BY 1, apart`,
 			)
 			.bind(...days),
 		db
@@ -115,9 +115,9 @@ export async function journalOf(db: D1Database, month: string, currency: string,
 				];
 	return [
 		...(withPayments
-			? (money.results as { order: number; sponsor: string; came: number; back: number }[]).flatMap(({ came, back, ...its }) => [
-					...both("received", "balances", came, { what: "Payments", ...its }),
-					...both("received", "balances", back, { what: "Given back", ...its }),
+			? (money.results as { order: number; sponsor: string; came: number; back: number; apart: number }[]).flatMap(({ came, back, apart, ...its }) => [
+					...both("received", "balances", came, { what: apart ? "Payments for changes that aren’t made" : "Payments", ...its }),
+					...both("received", "balances", back, { what: apart ? "Given back for changes that aren’t made" : "Given back", ...its }),
 				])
 			: []),
 		...(credit.results as { order: number; sponsor: string; amount: number }[]).flatMap(({ amount, ...its }) =>

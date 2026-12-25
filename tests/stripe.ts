@@ -20,6 +20,8 @@ export function stripe() {
 		down: false,
 		unknown: false,
 		small: false,
+		/** What happens here while it answers, by the path that was asked. */
+		meanwhile: null as ((path: string) => Promise<unknown> | undefined) | null,
 		happened: (type: string, object: Row, created = NOW) => void events.unshift({ id: `evt_${events.length}`, type, created, data: { object: { ...object } } }),
 		/** The sponsor pays on the page that was opened last. */
 		pays: (more: Row = {}, type = "checkout.session.completed", created = NOW) => {
@@ -34,6 +36,7 @@ export function stripe() {
 			const body = Object.fromEntries(new URLSearchParams(String(init.body ?? "")));
 			calls.push({ method: String(init.method), path, body, headers: init.headers as Record<string, string> });
 			const wrong = (status: number, code = "") => Response.json({ error: { code, message: "No." } }, { status });
+			await it.meanwhile?.(path);
 			if (it.down) throw new TypeError("fetch failed");
 			if (it.unknown) return wrong(401);
 			if (it.denied.some((one) => path.startsWith(one))) return wrong(403);
@@ -59,7 +62,8 @@ export function stripe() {
 				return Response.json(session);
 			}
 			if (path === "events") {
-				const list = events.filter((one) => Number(one.created) >= Number(searchParams.get("created[gte]") ?? 0));
+				const [first, last] = ["gte", "lte"].map((one) => searchParams.get(`created[${one}]`));
+				const list = events.filter((one) => Number(one.created) >= Number(first ?? 0) && Number(one.created) <= Number(last ?? Infinity));
 				const from = searchParams.get("starting_after") ? list.findIndex((one) => one.id === searchParams.get("starting_after")) + 1 : 0;
 				const size = Math.min(2, Number(searchParams.get("limit")));
 				return Response.json({ data: list.slice(from, from + size), has_more: list.length > from + size });

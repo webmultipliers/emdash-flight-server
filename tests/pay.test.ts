@@ -7,7 +7,7 @@ import { payments, dropPayment, recordPayment, renew } from "../src/flight/billi
 import { giveCredit, useCredit } from "../src/flight/credits.ts";
 import { deals } from "../src/flight/deals.ts";
 import { linksOf } from "../src/flight/links.ts";
-import { attemptsOf, connectPay, disconnectPay, lookForPayments, payAccount } from "../src/flight/pay.ts";
+import { attemptsOf, closeStale, connectPay, disconnectPay, lookForPayments, payAccount } from "../src/flight/pay.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
 import { history, remove, save, type Values } from "../src/flight/store.ts";
@@ -17,6 +17,7 @@ import { KEY, stripe } from "./stripe.ts";
 
 const SERVER = "https://ads.example";
 const TEST_KEY = `rk_test_${"b".repeat(24)}`;
+const account = async (db: D1Database) => (await db.prepare("SELECT looked, reach FROM pay_accounts").first()) as { looked: number; reach: number };
 
 /** An order that can be paid, and its sponsor's page. */
 async function paying(more: Values = {}, key = KEY) {
@@ -303,6 +304,149 @@ test("a dispute emails the operator once for each turn it takes, and never stops
 	await look(NOW + 300);
 	assert.deepEqual([alerts().length, (await its()).refunded, (await its()).status], [3, 125050, "authorized"]);
 	assert.ok((await shows())?.token);
+});
+
+test("two disputes of one payment tell the operator once each, and one that is won after all gives its money back", async () => {
+	const { service, press, look, paid, its, alerts } = await paying();
+	await press();
+	service.pays();
+	await look();
+	const dispute = (id: string, status: string, amount: number) => ({ id, payment_intent: "pi_1", amount, currency: "usd", status });
+	service.happened("charge.dispute.created", dispute("dp_1", "needs_response", 10000));
+	service.happened("charge.dispute.created", dispute("dp_2", "needs_response", 20000));
+	for (const later of [60, 120, 180]) await look(NOW + later);
+	assert.equal(alerts().length, 3, "the payment, and each dispute");
+	service.happened("charge.dispute.closed", dispute("dp_1", "lost", 10000), NOW + 240);
+	await look(NOW + 300);
+	assert.deepEqual([(await its()).refunded, (await paid()).at(-1)?.disputed], [10000, "dp_1:lost,dp_2:open"]);
+	service.happened("charge.dispute.closed", dispute("dp_2", "won", 20000), NOW + 360);
+	service.happened("charge.dispute.closed", dispute("dp_1", "won", 10000), NOW + 361);
+	await look(NOW + 420);
+	await look(NOW + 480);
+	assert.deepEqual([(await its()).refunded, (await paid()).length, alerts().length], [0, 1, 6]);
+});
+
+test("a refund heard of before its payment waits for it", async () => {
+	const { service, press, look, its, paid, db } = await paying();
+	await press();
+	// The payment itself is never listed, only what went back of it.
+	service.pays();
+	service.events.length = 0;
+	const day = 86400;
+	service.happened("refund.created", { id: "re_1", payment_intent: "pi_1", amount: 25050, currency: "usd", status: "succeeded" }, NOW + day);
+	await look(NOW + day + 60);
+	assert.deepEqual([(await its()).received, (await its()).refunded, (await paid()).length], [125050, 25050, 2]);
+	// While old pages are left to ask about, nothing that went back is passed over.
+	await db.batch(
+		[1, 2, 3, 4, 5, 6, 7].map((one) =>
+			db
+				.prepare("INSERT INTO checkouts (ref, order_id, session, amount, currency, live, status, at, ends) VALUES (?, 0, ?, 1, 'USD', 1, 'open', 1, 2)")
+				.bind(`x${one}`, `cs_none_${one}`),
+		),
+	);
+	service.happened("refund.created", { id: "re_2", payment_intent: "pi_1", amount: 100, currency: "usd", status: "succeeded" }, NOW + day + 100);
+	await look(NOW + day + 120);
+	assert.equal((await its()).refunded, 25050);
+	await look(NOW + 2 * day);
+	assert.equal((await its()).refunded, 25150);
+});
+
+test("more news than one look reads is read piece by piece, the oldest first, and nothing is lost", async () => {
+	const { service, press, look, its, alerts, db } = await paying();
+	await press();
+	service.pays();
+	service.happened("refund.created", { id: "re_1", payment_intent: "pi_1", amount: 25050, currency: "usd", status: "succeeded" }, NOW + 1);
+	// The stand-in lists 2 on a page, so a look reads 40: here are 200, over most of a day.
+	for (let one = 0; one < 200; one++)
+		service.happened("refund.created", { id: `re_shop_${one}`, payment_intent: "pi_shop", amount: 1, currency: "usd", status: "succeeded" }, NOW + one * 300);
+	const reach = async () => (await account(db)).reach;
+	let now = NOW + 200 * 300;
+	await look(now);
+	assert.ok((await reach()) > 0);
+	assert.equal((await its()).received, 0, "nothing is read from the middle");
+	let looks = 0;
+	for (; (await reach()) > 0 && looks < 40; looks++) {
+		now += 600;
+		await look(now, false);
+	}
+	assert.deepEqual([(await its()).received, (await its()).refunded, (await account(db)).looked], [125050, 25050, now]);
+	assert.ok(looks < 20, `${looks} looks`);
+	assert.equal(alerts().filter((one) => one.includes("Look at your refunds")).length, 0);
+});
+
+test("what Stripe doesn't keep any more is said to the operator once, also when it was disconnected for that long", async () => {
+	const { service, press, look, alerts, db } = await paying();
+	await press();
+	service.pays();
+	await look();
+	const said = () => alerts().filter((one) => one.includes("Look at your refunds"));
+	await disconnectPay(db, ACTOR, NOW + 60, service.send);
+	const later = NOW + 35 * 86400;
+	service.happened("refund.created", { id: "re_1", payment_intent: "pi_1", amount: 100, currency: "usd", status: "succeeded" }, NOW + 20 * 86400);
+	await connectPay(db, { key: KEY }, ACTOR, later, service.send);
+	await look(later + 60);
+	await look(later + 660);
+	assert.equal(said().length, 1);
+	assert.match(said()[0], /from 2027-01-10 17:00 UTC to 2027-01-16/);
+	assert.equal((await everything(db)).orders[0].refunded, 100, "what it still keeps is read");
+});
+
+test("a bank payment that comes after the hold ended doesn't bring the hold back", async () => {
+	const { service, press, look, its, alerts } = await paying({ status: "draft", prepaid: true, held_until: "2027-01-10", starts: "2027-01-20" });
+	await press();
+	service.pays({ payment_status: "unpaid" });
+	await look(NOW + 2 * 86400);
+	assert.equal((await its()).held_until, "2027-01-10");
+	service.pays({}, "checkout.session.async_payment_succeeded", NOW + 4 * 86400);
+	await look(NOW + 4 * 86400);
+	await look(NOW + 4 * 86400 + 600);
+	assert.deepEqual([(await its()).status, (await its()).received], ["draft", 125050]);
+	assert.equal(alerts().filter((one) => /hold on its days had ended/.test(one)).length, 1);
+});
+
+test("a page that asks for what isn't owed any more is closed, also one that opens in that moment", async () => {
+	const { service, press, open, words, its, db, order, look } = await paying();
+	const states = () => [...service.sessions.values()].map((one) => one.status);
+	service.meanwhile = (path) => {
+		service.meanwhile = null;
+		return path === "checkout/sessions" ? recordPayment(db, order, { amount: "1000", day: "2027-01-10" }, ACTOR, NOW) : undefined;
+	};
+	const first = await press();
+	assert.deepEqual([first.status, states()], [303, ["expired"]], "nobody is sent to it");
+	assert.match(await words(), /Pay \$250\.50/);
+	await press();
+	assert.deepEqual(states(), ["expired", "open"]);
+	await closeStale(db, NOW, service.send);
+	assert.deepEqual(states(), ["expired", "open"], "it asks for what is owed");
+
+	// Whatever changes it, the page goes. When Stripe can't be asked, what was saved stays and the next look closes it.
+	service.down = true;
+	await recordPayment(db, order, { amount: "200", day: "2027-01-10" }, ACTOR, NOW);
+	await closeStale(db, NOW, service.send);
+	assert.deepEqual([(await its()).received, states()[1]], [120000, "open"]);
+	service.down = false;
+	await look(NOW + 60);
+	assert.equal(states()[1], "expired");
+	await press();
+	await add(db, "orders", { status: "cancelled" }, order);
+	await closeStale(db, NOW, service.send);
+	assert.deepEqual(states(), ["expired", "expired", "expired"]);
+	assert.equal((await open()).status, 200);
+});
+
+test("credit that is used while the page is opened isn't asked for as money", async () => {
+	const { service, press, db, order, sponsor, words } = await paying();
+	await giveCredit(db, { sponsor }, { amount: "1000", currency: "USD", why: "Fell short." }, ACTOR, NOW);
+	service.meanwhile = (path) => {
+		service.meanwhile = null;
+		return path === "checkout/sessions" ? useCredit(db, order, "1000", ACTOR, NOW, undefined, service.send as typeof fetch) : undefined;
+	};
+	assert.equal((await press()).status, 303);
+	assert.deepEqual(
+		[...service.sessions.values()].map((one) => one.status),
+		["expired"],
+	);
+	assert.match(await words(), /Pay \$250\.50/);
 });
 
 test("when Stripe can't be asked, the sponsor is told to wait, and the operator once", async () => {

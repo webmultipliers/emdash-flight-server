@@ -101,6 +101,19 @@ export const INVOICED = (id: string): string =>
 /** The same way, what an order has of its sponsor's credit (credits.ts). */
 export const CREDITED = (id: string): string => `(SELECT COALESCE(-SUM(amount), 0) FROM credits WHERE order_id = ${id} AND kind IN ('used', 'back'))`;
 
+/**
+ * In SQL: whether a payment is for its order. One for a change that isn't made
+ * is kept apart, and so is what went back of it, so that what the order owes
+ * never moves for a change that may not come (amend.ts).
+ *
+ * @param table What the payments are called in the statement.
+ */
+export const COUNTS = (table = "payments"): string =>
+	`(${table}.change_id = 0 OR NOT EXISTS (SELECT 1 FROM order_changes WHERE order_changes.id = ${table}.change_id AND order_changes.status <> 'done'))`;
+
+/** In SQL: what came in for an order, whatever went back later. */
+export const RECEIVED = (id: string): string => `(SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = ${id} AND amount > 0 AND ${COUNTS()})`;
+
 /** How many decimals a currency has, or null when it isn't one. */
 export function decimals(currency: string): number | null {
 	if (!/^[A-Z]{3}$/.test(currency)) return null;

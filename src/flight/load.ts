@@ -5,7 +5,7 @@
  */
 
 import { ADS_OF, adsOf, HOLDS, holds, readMore } from "./ads.ts";
-import { CREDITED, FOLLOWED, INVOICED } from "./orders.ts";
+import { COUNTS, CREDITED, FOLLOWED, INVOICED, RECEIVED } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { listOf, within } from "./scope.ts";
@@ -130,8 +130,9 @@ const counted = (
 	GROUP BY f.id ORDER BY f.id DESC`;
 
 /** Orders with what was recorded for them. */
-export const billed = (which: string) => `SELECT o.*, (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) AS received,
-	(SELECT COALESCE(-SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount < 0) AS refunded,
+export const billed = (which: string) => `SELECT o.*, ${RECEIVED("o.id")} AS received,
+	(SELECT COALESCE(-SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount < 0 AND ${COUNTS()}) AS refunded,
+	(SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND NOT ${COUNTS()}) AS apart,
 	${CREDITED("o.id")} AS credited,
 	${INVOICED("o.id")} AS invoiced,
 	${FOLLOWED} AS followed FROM orders o ${which}`;
@@ -159,8 +160,8 @@ export const ARCHIVED: Listed[] = ["sponsors", "creatives", "orders"];
 /** In SQL: an order that still matters. ?1 is some weeks ago. */
 const CURRENT = `(archived = 0 AND CASE status WHEN 'cancelled' THEN 0 WHEN 'completed' THEN ends >= ?1 WHEN 'draft' THEN (ends = '' OR ends >= ?1) AND (held_until = '' OR held_until >= ?1) ELSE ends = '' OR ends >= ?1 END)`;
 /** In SQL: an order, as o, that was billed and isn't paid. */
-export const OWED = `(o.kind = 'paid' AND o.status <> 'cancelled' AND o.payment <> 'paid' AND o.amount > (SELECT COALESCE(SUM(amount), 0) FROM payments WHERE order_id = o.id AND amount > 0) + ${CREDITED("o.id")}
-	AND (o.payment <> '' OR o.due <> '' OR EXISTS (SELECT 1 FROM payments WHERE order_id = o.id)))`;
+export const OWED = `(o.kind = 'paid' AND o.status <> 'cancelled' AND o.payment <> 'paid' AND o.amount > ${RECEIVED("o.id")} + ${CREDITED("o.id")}
+	AND (o.payment <> '' OR o.due <> '' OR EXISTS (SELECT 1 FROM payments WHERE order_id = o.id AND ${COUNTS()})))`;
 /** In SQL: a flight that holds days from ?1 on. */
 const BOOKED = `f.enabled = 1 AND (f.ends = '' OR f.ends >= ?1) AND f.order_id IN (SELECT id FROM orders WHERE status IN ('draft', 'authorized', 'paused') AND (ends = '' OR ends >= ?1))`;
 

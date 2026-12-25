@@ -20,7 +20,7 @@ import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts"
 import { issueProblems } from "../newsletters.ts";
 import { fromUnits, KINDS, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule, TIER_NAMES } from "../orders.ts";
 import { pricedLines } from "../prices.ts";
-import { renewsOn } from "../billing.ts";
+import { disputesOf, renewsOn } from "../billing.ts";
 import { offerProblems, stoppedWord } from "../sites.ts";
 import { isWaiting, lacking, type Need, needsOf, timeLeft } from "../needs.ts";
 import { isPayableHere } from "../pay.ts";
@@ -404,7 +404,8 @@ function paying(
 	);
 	const sent = attempts.find((one) => one.status === "sent");
 	const failed = attempts[0]?.status === "failed" ? attempts[0] : undefined;
-	const [, dispute] = recorded.map((one) => one.disputed.split(":")).find((one) => one.length === 2 && one[1] !== "won") ?? [];
+	const disputes = recorded.flatMap((one) => [...disputesOf(one.disputed).values()]);
+	const dispute = ["open", "lost"].find((one) => disputes.includes(one));
 	// Where the sponsor pays, or why they can't.
 	const where = !stripe
 		? "Sponsors can pay from their private page once Stripe is connected, under Connections."
@@ -461,7 +462,7 @@ function paying(
 				...recorded.map(
 					(one): Block => ({
 						type: "section",
-						text: `${brief(one.day)}: ${one.amount < 0 ? `${said(-one.amount)} given back` : `${said(one.amount)} paid`}${one.reference ? ` (${one.reference})` : ""}${one.source ? `, through Stripe${one.source === "stripe" ? "" : " as a test"}` : ""}`,
+						text: `${brief(one.day)}: ${one.amount < 0 ? `${said(-one.amount)} given back` : `${said(one.amount)} paid`}${one.reference ? ` (${one.reference})` : ""}${one.source ? `, through Stripe${one.source === "stripe" ? "" : " as a test"}` : ""}${one.apart ? ". It is for a change that isn’t made, so it doesn’t count for this order" : ""}`,
 						accessory:
 							one.source === "stripe"
 								? {

@@ -27,6 +27,7 @@ function grouped<By extends Record<string, string>>(rows: Row[], by: (row: Row) 
 /** What was earned in each month, beside the money that came in, and what changed afterwards. */
 function byMonth({ months, open: still, corrections }: Earned, all: Records): Block[] {
 	const said = (units: number, currency: string) => (units === 0 ? "" : priceIn(units, currency));
+	const apart = months.filter((one) => one.apart !== 0);
 	return [
 		{
 			type: "context",
@@ -56,6 +57,14 @@ function byMonth({ months, open: still, corrections }: Earned, all: Records): Bl
 			type: "context",
 			text: "A month is closed when it is over, and what was earned in it never changes after that. If one of its orders changes later, the difference is a correction in the month that is open then. Money is told by the day it came in. Credit is no money, and the orders that used it are earned in full.",
 		},
+		...(apart.length > 0
+			? [
+					{
+						type: "context",
+						text: `Money that came in, less what was given back, also has what sponsors paid for changes that aren’t made: ${apart.map((one) => `${priceIn(one.apart, one.currency)} in ${inMonth(one.month)}`).join(", ")}. It counts for no order until its change is made.`,
+					} as Block,
+				]
+			: []),
 		...(corrections.length > 0
 			? [
 					heading("Corrections"),

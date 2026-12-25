@@ -825,6 +825,9 @@ export const MIGRATIONS: string[][] = [
 	],
 	// 0.68.0: a line of a paid order that is traded or given free (prices.ts). Empty is paid.
 	["ALTER TABLE flights ADD COLUMN pays TEXT NOT NULL DEFAULT ''", "ALTER TABLE mentions ADD COLUMN pays TEXT NOT NULL DEFAULT ''"],
+	// 0.72.0: the change of an order a payment was for, and a refund of one (amend.ts). 0 is for the order itself.
+	// And how many seconds of Stripe's news one look reads, while it catches up on more than it can read at once (pay.ts). 0 is all of it.
+	["ALTER TABLE payments ADD COLUMN change_id INTEGER NOT NULL DEFAULT 0", "ALTER TABLE pay_accounts ADD COLUMN reach INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

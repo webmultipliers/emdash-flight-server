@@ -68,6 +68,7 @@ Never do both for the same payment.
 | --- | --- |
 | Money that came in | Debit money received, credit sponsor balances |
 | Given back | Debit sponsor balances, credit money received |
+| Either one for a change of an order that isn't made | The same accounts, on a line of its own that says so |
 | Earned, and corrections to earlier months | Debit sponsor balances, credit advertising income |
 | Credit used | Debit credits given, credit sponsor balances |
 

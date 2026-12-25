@@ -35,7 +35,7 @@ import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { dropPayment, payments, recordPayment, renew, setPrices, splitOrder } from "./billing.ts";
 import { planIssues } from "./newsletters.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
-import { attemptsOf, connectPay, disconnectPay, payAccount } from "./pay.ts";
+import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { type AdDid, adsDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
@@ -217,7 +217,7 @@ async function act(
 		}
 		if (verb === "payment") {
 			const { amount = "", day = "", reference = "" } = typedText(interaction.values);
-			await recordPayment(db, Number(which), { amount, day, reference, back: interaction.values.back === true }, actor, now);
+			await recordPayment(db, Number(which), { amount, day, reference, back: interaction.values.back === true }, actor, now, drawnAt(interaction.block_id));
 			return { place: { view: "orders", id: Number(which) }, done: "Recorded." };
 		}
 		if (verb === "credit") {
@@ -807,12 +807,15 @@ export function createPlugin() {
 						if (outcome.done) toast = { type: "success", message: outcome.done };
 						await rememberServer(db, new URL(ctx.request.url).origin);
 						// What was just answered or booked can be told to its sponsor right away.
+						if (outcome.done) await closeStale(db, now);
 						if (outcome.done) await correspond(db, now, true).catch((error) => console.error("[flight] Emails to sponsors failed:", error));
 					} catch (error) {
 						if (!(error instanceof Problem)) throw error;
 						place = same(interaction);
 						// What was typed goes: saved again, it would undo the change it missed.
-						if (error instanceof Outdated && place.view !== "availability") place = { view: place.view, id: place.id };
+						// A payment undoes nothing, so its form stays filled in.
+						const undoes = place.view !== "availability" && !("action_id" in interaction && interaction.action_id.startsWith("payment:"));
+						if (error instanceof Outdated && undoes) place = { view: place.view, id: place.id };
 						toast = { type: "error", message: error.message };
 					}
 

@@ -3,6 +3,7 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import type { Ad } from "../creative.ts";
+import { SHORT } from "../channels.ts";
 import { linksIn } from "../inside.ts";
 import type { Followed } from "../follow.ts";
 import { weakSpots } from "../spots.ts";
@@ -115,7 +116,7 @@ export function named(all: Records) {
 		(one.alt && `${one.alt}${one.format === "banner" && one.img_width ? ` (${one.img_width} × ${one.img_height})` : ""}`) ||
 		t`Creative ${one.id}`;
 	const placement = (one: Placement) => `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
-	const mention = (one: Mention) => `${one.kind === "episode" ? t`Episode` : t`Post`} ${brief(one.day)}: ${one.name}`;
+	const mention = (one: Mention) => `${told(SHORT[one.kind])} ${brief(one.day)}: ${one.name}`;
 	return { sponsor, order, creative, placement, mention };
 }
 

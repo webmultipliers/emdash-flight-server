@@ -9,6 +9,22 @@
 
 import { alerting } from "./alerts.ts";
 import { type Held, leftOn, openings, type Span, taken } from "./availability.ts";
+import {
+	type Channel,
+	type Dated,
+	dateOpenings,
+	dateProblem,
+	datesFor,
+	datesOf,
+	CHANNEL_KINDS,
+	meeting,
+	NO_DATES,
+	readCounts,
+	readTaking,
+	sayTaking,
+	type Taking,
+	writeTaking,
+} from "./channels.ts";
 import { bannerSize, FORMATS, isWebAddress, LIMITS } from "./creative.ts";
 import { formatOf } from "./formats.ts";
 import { newKey } from "./links.ts";
@@ -17,7 +33,7 @@ import { parts } from "./pages.ts";
 import { type Cut, fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, readSizes, samePicture, type Shelf, toLibrary } from "./pictures.ts";
 import { picturesOf, shelve } from "./shelf.ts";
 import { MOST_ADS } from "./ads.ts";
-import { askingPrice, POSTS, quote, sayQuote } from "./pricing.ts";
+import { askingPrice, quote, sayQuote } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
@@ -66,8 +82,10 @@ export interface Wants {
 	sizes: string[];
 }
 
-/** Whether a package is a post or an episode and nothing else, which needs no ad. */
-export const isPost = (one: Pick<Package, "post" | "placements">): boolean => one.post !== "" && one.placements === "";
+/** Whether a package shows no ad on the website: only a post, an episode or dates in channels. */
+export const isPost = (one: Pick<Package, "placements">): boolean => one.placements === "";
+/** Whether something is made with its sponsor, so that they say what it should be about. */
+export const isBriefed = (one: Pick<Package, "post" | "channels">): boolean => one.post !== "" || one.channels !== "";
 
 /** The kinds of ad a sponsor can send for a package: what all of its placements take. A banner comes in the sizes they have, one of them at least for each. */
 export function kindsOf(one: Package, placements: Placement[]): { formats: string[]; sizes: string[]; wants: Wants[] } {
@@ -101,10 +119,16 @@ export function cutsOf(one: Package, placements: Placement[]): Record<"image" | 
 }
 
 /** What keeps a package off its site's page, today. */
-export function packageProblems(one: Package, placements: Placement[], today: string): string[] {
+export function packageProblems(one: Package, placements: Placement[], today: string, channels: Channel[] = []): string[] {
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
 	const problems = its.filter((each) => !each.enabled).map((each) => `${each.name} is off.`);
-	if (its.length === 0 && one.post === "") problems.push("It has no placement and no post or episode, so there is nothing to sell.");
+	if (its.length === 0 && !isBriefed(one)) problems.push("It has no placement, no post and no date in a channel, so there is nothing to sell.");
+	for (const { channel, dates } of readCounts(one.channels)) {
+		const found = channels.find((each) => each.id === channel);
+		if (!found?.enabled) problems.push(`${found?.name ?? "One of its channels"} is off.`);
+		else if (datesOf(found, addDays(today, 1), addDays(today, AHEAD + one.days)).length < dates)
+			problems.push(`${found.name} has too few dates ahead for it. Add some, or choose the weekdays it is out on.`);
+	}
 	problems.push(...its.filter(({ position }) => takesHouseOnly(position)).map(({ name }) => `${name} shows as a reader leaves, which is for house ads only.`));
 	if (one.offers_until !== "" && one.offers_until < today)
 		problems.push(`Offers for it ended on ${written(one.offers_until)}. Choose one under Requests. To sell it again, change that day or empty it.`);
@@ -117,20 +141,22 @@ export function packageProblems(one: Package, placements: Placement[], today: st
 	];
 }
 
-/** The first days a package can start, on the pages it would be for. */
-export function packageOpenings(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string): Span[] {
+/** The first days a package can start, on the pages it would be for: its ad space is free, and its channels have enough free dates. */
+export function packageOpenings(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string, dated: Dated = NO_DATES): Span[] {
 	const busy = placements
 		.filter((placement) => parts(one.placements).includes(String(placement.id)))
 		.flatMap((placement) => taken({ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice, pages, except: [], devices: [] }, bookings));
-	return openings(busy, one.days, { starts: addDays(today, 1), ends: addDays(today, AHEAD) });
+	const all = { starts: addDays(today, 1), ends: addDays(today, AHEAD) };
+	const free = openings(busy, one.days, all);
+	return one.channels === "" ? free : meeting(free, dateOpenings(one, dated, all, today));
 }
 
 /**
  * The day after which a package could start on more days than now, because a
  * booking someone is still deciding about is only held until then. Or empty.
  */
-export function heldUntil(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string): string {
-	const open = (some: Held[]) => JSON.stringify(packageOpenings(one, pages, placements, some, today));
+export function heldUntil(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string, dated: Dated = NO_DATES): string {
+	const open = (some: Held[]) => JSON.stringify(packageOpenings(one, pages, placements, some, today, dated));
 	const now = open(bookings);
 	const ends = [...new Set(bookings.map((each) => each.until).filter(Boolean))].sort();
 	return ends.find((end) => open(bookings.filter((each) => each.until === "" || each.until > end)) !== now) ?? "";
@@ -203,7 +229,7 @@ export function readAnswers(
 	const format = adless ? "text" : asked || (formats.length === 1 ? formats[0] : "text");
 	const asks = adless ? [] : (ASKS[format] ?? []);
 	answers.format = format;
-	if (!chosen?.post) answers.brief = "";
+	if (!chosen || !isBriefed(chosen)) answers.brief = "";
 	const problems: Partial<Answers> = {};
 	// What an ad of this kind doesn't show isn't kept.
 	for (const name of ["title", "desc", "ctatext", "alt"] as const) if (!asks.includes(name)) answers[name] = "";
@@ -212,7 +238,7 @@ export function readAnswers(
 		email: t`Enter your email address.`,
 		url: adless ? t`Enter the address it links to.` : t`Enter the address your ad opens.`,
 		website: t`Enter your website’s address.`,
-		...(chosen?.post && { brief: chosen.post === "episode" ? t`Write what the episode should be about.` : t`Write what the post should be about.` }),
+		...(chosen && isBriefed(chosen) && { brief: t`Write what it should be about.` }),
 		...(asks.includes("title") && { title: t`Write your headline.` }),
 		// An image ad says the most in its picture and headline.
 		...(format === "text" && !adless && { desc: t`Write your message.` }),
@@ -338,6 +364,7 @@ const KEPT = [
 	"post",
 	"brief",
 	"post_price",
+	"dates",
 	"amount",
 	"currency",
 	"sponsored",
@@ -370,7 +397,7 @@ export interface Agreed {
 	voice: number;
 	/** Whether it is the whole page. Requests from before 0.19.0 don't say. */
 	whole?: boolean;
-	/** Its post or episode with the day it is out, and what that should be about. Requests from before 0.65.0, and those without one, don't say. */
+	/** Its post or episode with the day it is out, its dates in channels, and what they should be about. Requests from before 0.65.0, and those without one, don't say. */
 	post?: string;
 	brief?: string;
 	price: string;
@@ -403,11 +430,11 @@ export interface Agreed {
 	at: number;
 }
 
-/** Every day a package runs from a first one on, or the day of its post when that is all it has. */
+/** Every day a package runs from a first one on, or that one alone where it has no ad on the website. */
 export const daysOf = (one: Package, starts: string): string[] =>
 	one.placements === "" ? [starts] : Array.from({ length: one.days }, (_, at) => addDays(starts, at));
 
-/** How much of each day a package runs from a first one on (daysOf()) is still free, in percent, in the placement where the least is. A post alone is always free. */
+/** How much of each day a package runs from a first one on (daysOf()) is still free, in percent, in the placement where the least is. Without an ad on the website, nothing of it gets scarce by the percent. */
 export function leftOf(one: Package, pages: string[], starts: string, placements: Placement[], bookings: Held[]): number[] {
 	const days = daysOf(one, starts);
 	if (one.placements === "") return days.map(() => 100);
@@ -418,7 +445,11 @@ export function leftOf(one: Package, pages: string[], starts: string, placements
 }
 
 /** A post or an episode and the day it is out, in words. */
-export const sayPost = (kind: string, day: string): string => t`${told(POSTS[kind]) || kind}, out on ${written(day)}`;
+export const sayPost = (kind: string, day: string): string => t`${told(CHANNEL_KINDS[kind]) || kind}, out on ${written(day)}`;
+
+/** All that is made with a sponsor, in words: a post on its day, and the dates in each channel. */
+export const sayMade = (post: string, starts: string, dates: Taking[], channels: Channel[]): string =>
+	[...(post ? [sayPost(post, starts)] : []), ...sayTaking(dates, channels)].join("; ");
 
 /** Which terms a form was opened with, so nobody accepts words they weren't shown. */
 export async function termsMark(terms: string): Promise<string> {
@@ -450,12 +481,15 @@ export async function ask(
 	left: number[] = [],
 	/** The sponsor whose private page it was sent from, or 0. */
 	sentBy = 0,
+	dated: Dated = NO_DATES,
 ): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", brief = "", note } = answers;
 	const placed = chosen.placements === "" ? "" : addDays(answers.starts, chosen.days - 1);
 	const { starts } = answers;
 	const today = dayIn(now, site.time_zone);
+	const dates = datesFor(chosen, starts, dated, today) ?? [];
+	const last = [placed || starts, ...dates.map((one) => one.day)].sort().at(-1) as string;
 	// Worked out here again. What the form said is never asked.
 	const offer = chosen.offers_until !== "";
 	const priced = offer ? null : quote(chosen, daysOf(chosen, starts), today, code, left);
@@ -472,13 +506,14 @@ export async function ask(
 		offers_until: chosen.offers_until,
 		offer_for: offer ? chosen.id : 0,
 		starts,
-		// A post alone is over on its day.
-		ends: placed || starts,
+		// Without an ad, it is over with the last of its dates.
+		ends: last,
 		placed_until: "",
 		post: chosen.post,
-		brief: chosen.post ? brief : "",
+		brief: isBriefed(chosen) ? brief : "",
 		// An offer is one price for all of it.
-		post_price: chosen.post && priced?.shares ? priced.shares.post : null,
+		post_price: priced?.shares ? priced.shares.post : null,
+		dates: writeTaking(dates),
 		amount: offer ? toUnits(answers.price ?? "", chosen.currency) : (priced?.total ?? null),
 		currency: chosen.currency,
 		sponsored,
@@ -513,7 +548,7 @@ export async function ask(
 			...(offer && { offer: true }),
 			...(renewTime(chosen.days, row.renew_days) > 0 && { renew_days: renewTime(chosen.days, row.renew_days) }),
 		},
-		...(chosen.post && { post: sayPost(chosen.post, starts), brief }),
+		...(isBriefed(chosen) && { post: sayMade(chosen.post, starts, dates, dated.channels), brief }),
 		where: placements
 			.filter((one) => parts(chosen.placements).includes(String(one.id)))
 			.map((one) => one.name)
@@ -662,6 +697,8 @@ export async function bookRequest(
 	const ids = parts(one.placements).map(Number);
 	if (ids.some((placement) => !all.placements.some((other) => other.id === placement)))
 		throw new Problem("One of its placements was deleted, so book it by hand.");
+	if (readTaking(one.dates).some(({ channel }) => !all.channels.some((each) => each.id === channel)))
+		throw new Problem("One of its channels was deleted, so book it by hand.");
 	const [site] = all.sites.filter((each) => each.id === one.site_id);
 	const { sponsored, website, format, title, desc, ctatext, url, alt, img_width, img_height, starts, ends, currency } = one;
 	const said = reply(words);
@@ -722,7 +759,13 @@ export async function bookRequest(
 		];
 		const { post, post_price, amount } = one;
 		const extra = {
-			...(post && { post: { kind: post, site: site.id, name: POSTS[post], day: starts, link: url } }),
+			posts: [
+				...(post ? [{ kind: post, site: site.id, channel: 0, name: CHANNEL_KINDS[post], day: starts, link: url }] : []),
+				...readTaking(one.dates).map(({ channel, day }) => {
+					const its = all.channels.find((each) => each.id === channel) as Channel;
+					return { kind: its.kind, site: site.id, channel, name: its.name, day, link: url };
+				}),
+			],
 			...(amount !== null &&
 				post_price !== null && {
 					prices: { ads: amount - post_price, post: post_price },
@@ -790,3 +833,12 @@ export async function deleteRequest(db: D1Database, id: number, actor: Actor, no
 		db.prepare("DELETE FROM letters WHERE request_id = ?").bind(id),
 	]);
 }
+
+/** What is wrong by now with the dates a request takes, for the operator. */
+export const datesProblems = (one: SponsorRequest, { channels, spots }: Dated, today: string): string[] =>
+	readTaking(one.dates).flatMap(({ channel, day }) => {
+		const its = channels.find((each) => each.id === channel);
+		// With it, as if it were booked.
+		const booked = [...spots, { id: 0, channel_id: channel, day, status: "draft", held_until: "" }];
+		return its ? [dateProblem(its, day, booked, today)].filter(Boolean) : ["One of its channels was deleted."];
+	});

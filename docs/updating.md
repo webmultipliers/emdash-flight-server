@@ -88,7 +88,7 @@ pnpm run update
 
 This makes a branch with the newest version and your changes, and leaves the rest to you. It needs Git 2.40 or later. It also brings changes to the workflows, which GitHub doesn't let a workflow do. So a copy keeps the workflows it was made with. Those from before December 25, 2026 name the actions they use by a version, which its owner can move, and newer ones by an exact commit. Both work.
 
-`pnpm run update 0.72.0` does the same with one version, newer or older than yours. Your server then stays on it, unless it is the newest.
+`pnpm run update 0.94.0` does the same with one version, newer or older than yours. Your server then stays on it, unless it is the newest.
 
 ## Going back
 
@@ -96,13 +96,13 @@ An update never removes stored data, so an earlier version still runs with it. G
 
 On the **Version** screen, press **Go back to** beside a version. It says first when that version has a security problem, or lacks something you may use. If Claude or another app works with your server, switch **Agent access** off and on again afterwards.
 
-The oldest version the buttons go back to is 0.72.0, or a later one if a release says so. A version that was withdrawn can't be chosen.
+The oldest version the buttons go back to is 0.94.0, or a later one if a release says so. A version that was withdrawn can't be chosen.
 
 ### By hand
 
 When the admin doesn't open, or for an older version: in Cloudflare, open the Worker, then Deployments, and roll back to the deployment before the update. That takes a minute. Then revert the merge in GitHub, or the next deploy brings it back. A version you reverted isn't offered or installed again, whether a pull request or the Version screen brought it, and neither is one before it. The next one is.
 
-If only the admin doesn't open, you can also open an issue in your repository yourself, with the title `Flight: run version 0.72.0` and the version you want.
+If only the admin doesn't open, you can also open an issue in your repository yourself, with the title `Flight: run version 0.94.0` and the version you want.
 
 ### The data
 

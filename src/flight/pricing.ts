@@ -8,13 +8,14 @@
  * counted, and changes nothing.
  */
 
+import { CHANNEL_KINDS } from "./channels.ts";
 import { priceIn } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { about } from "./past.ts";
 import { divide } from "./prices.ts";
 import { LATELY, type Code, type Lately, type Package } from "./store.ts";
 import { addDays, monthName, written } from "./time.ts";
-import { asWords, locale, t, told } from "./words.ts";
+import { locale, t, told } from "./words.ts";
 
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 
@@ -68,28 +69,25 @@ const change = (percent: number): string => `${Math.abs(percent)}% ${percent > 0
 
 export type Priced = Pick<
 	Package,
-	"amount" | "currency" | "days" | "placements" | "post" | "post_price" | "bundle" | "seasons" | "rises" | "early_days" | "early_percent"
+	"amount" | "currency" | "days" | "placements" | "post" | "channels" | "post_price" | "bundle" | "seasons" | "rises" | "early_days" | "early_percent"
 >;
 
 /** What the price is for taking all of it together, or 0: one thing alone is no bundle. */
-const bundled = (one: Priced): number => (parts(one.placements).length + (one.post ? 1 : 0) > 1 ? one.bundle : 0);
+const bundled = (one: Priced): number => (parts(one.placements).length + parts(one.channels).length + (one.post ? 1 : 0) > 1 ? one.bundle : 0);
 
-/** What each part of a package costs, in the currency's smallest unit: its ad space, and its post or episode. */
+/** What each part of a package costs, in the currency's smallest unit: its ad space, and its post, episode or dates in channels. */
 export type Share = Record<"ads" | "post", number>;
 
 /** The same, or null where the package has one price for everything. What nobody typed is the rest. */
-export function pricesOf(one: Pick<Priced, "amount" | "placements" | "post" | "post_price">): Share | null {
-	if (one.amount === null || one.placements === "" || one.post === "" || one.post_price === null) return null;
+export function pricesOf(one: Pick<Priced, "amount" | "placements" | "post" | "channels" | "post_price">): Share | null {
+	if (one.amount === null || one.placements === "" || (one.post === "" && one.channels === "") || one.post_price === null) return null;
 	const ads = one.amount - one.post_price;
 	return ads < 0 ? null : { ads, post: one.post_price };
 }
 
-/** What a post or an episode is called to sponsors. */
-export const POSTS: Record<string, string> = asWords({ post: "Sponsored post", episode: "Podcast episode" });
-
 /** The parts of a price in words, each with its amount. */
-const sayShares = ({ ads, post }: Share, one: Pick<Priced, "placements" | "post">): [string, number][] => [
-	...(one.post ? [[told(POSTS[one.post]), post] as [string, number]] : []),
+const sayShares = ({ ads, post }: Share, one: Pick<Priced, "placements" | "post" | "channels">): [string, number][] => [
+	[one.channels ? (one.post ? t`Post and other dates` : t`Dates in other channels`) : told(CHANNEL_KINDS[one.post]), post],
 	...(one.placements ? [[t`Ad space`, ads] as [string, number]] : []),
 ];
 

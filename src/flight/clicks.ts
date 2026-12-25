@@ -1,5 +1,5 @@
 /**
- * Tracked links: for a sponsored post or a podcast episode, where Flight draws
+ * Tracked links: for a sponsored post, a podcast episode or anything else that is sold by the date, where Flight draws
  * nothing and can only count who comes.
  *
  * Programs open links before people do, and often look like a browser. No one
@@ -20,9 +20,6 @@ import { ready } from "./schema.ts";
 import { addDays, dayIn } from "./time.ts";
 import { campaignOf, tagged } from "./utm.ts";
 import { asWords } from "./words.ts";
-
-/** What a mention can be. */
-export const PLACES: Record<string, string> = { post: "A sponsored post", episode: "A podcast episode" };
 
 /** The last part of a tracked link: made by the server, or a word someone can say in a podcast. */
 export const LINK_KEY = /^(?!sponsor$)[a-z0-9][a-z0-9-]{2,39}$/;

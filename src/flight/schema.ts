@@ -1026,6 +1026,24 @@ export const MIGRATIONS: string[][] = [
 	],
 	// 0.93.0: the language of a site's pages and emails for sponsors (words.ts).
 	["ALTER TABLE sites ADD COLUMN language TEXT NOT NULL DEFAULT 'en'"],
+	// 0.94.0: what a site sells by the date, such as a podcast (channels.ts), the channel a mention is on, or 0,
+	// how many dates of which a package has, as "3:4,5:1", and the ones a request takes, as "3@2027-03-01".
+	[
+		`CREATE TABLE IF NOT EXISTS channels (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL,
+			name TEXT NOT NULL,
+			kind TEXT NOT NULL,
+			weekdays TEXT NOT NULL DEFAULT '',
+			dates TEXT NOT NULL DEFAULT '',
+			spots INTEGER NOT NULL DEFAULT 1,
+			enabled INTEGER NOT NULL DEFAULT 1
+		)`,
+		"ALTER TABLE mentions ADD COLUMN channel_id INTEGER NOT NULL DEFAULT 0",
+		"CREATE INDEX IF NOT EXISTS mentions_channel ON mentions (channel_id, day) WHERE channel_id <> 0",
+		"ALTER TABLE packages ADD COLUMN channels TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE sponsor_requests ADD COLUMN dates TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

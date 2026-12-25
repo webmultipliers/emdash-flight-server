@@ -12,7 +12,8 @@ import { lapsed, priceIn, renewTime, toUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { pagesFor, sayShare } from "./past.ts";
 import { isRising, quote, sayQuote } from "./pricing.ts";
-import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayPost } from "./requests.ts";
+import { datesFor } from "./channels.ts";
+import { AHEAD, clean, daysOf, kindsOf, pagesOf, sayKinds, sayMade } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
@@ -87,7 +88,7 @@ type Offer = Pick<Words, "lines" | "price" | "steps" | "past" | "holds"> & { sit
 async function fromPackage(db: D1Database, one: Package, site: Site, given: Record<string, string>, past: boolean, now: number): Promise<Offer> {
 	const shop = await shopOf(db, site.key, now);
 	if (!shop) throw new Problem("Its site is gone.");
-	const { today, spots, open, left } = shop;
+	const { today, spots, open, left, dated } = shop;
 	const { starts = "", page: picked = "", price: typed = "" } = given;
 	if (!isDay(starts) || starts < today || starts > addDays(today, AHEAD)) throw new Problem("Choose a first day from today to a year from now.");
 	if (one.choose && !parts(one.pages).includes(picked)) throw new Problem("Choose the page it is for.");
@@ -96,6 +97,8 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 
 	const pages = pagesOf(one, picked);
 	const its = isRising(one) ? left(one, pages, starts) : [];
+	const dates = datesFor(one, starts, dated, today);
+	if (!dates) throw new Problem("Its channels don’t have enough free dates from that day on. Choose another first day, or add dates.");
 	const priced = quote(one, daysOf(one, starts), today, undefined, its);
 	const total = own ?? priced?.total ?? null;
 	const placed = one.placements === "" ? "" : addDays(starts, one.days - 1);
@@ -118,7 +121,7 @@ async function fromPackage(db: D1Database, one: Package, site: Site, given: Reco
 			[t`Pages`, placed && (pages.map((key) => site.pages.find((each) => each.key === key)?.name ?? key).join(", ") || t`Every page`)],
 			[t`Share`, placed && part(one.voice, one.whole === 1)],
 			[t`Dates`, placed ? span(starts, placed) : ""],
-			[t`Post or episode`, one.post && sayPost(one.post, starts)],
+			[t`Posts, episodes and other dates`, sayMade(one.post, starts, dates, dated.channels)],
 			[t`Kind of ad`, sayKinds(formats, sizes).replace(/^./, (first) => first.toUpperCase())],
 			[t`Payment`, one.prepaid ? t`Before the ad runs` : ""],
 			[t`Renewing`, placed && renewing(renewTime(one.days, one.renew_days))],

@@ -72,7 +72,7 @@ test("a long form comes in its parts, and loses no field for it", () => {
 		assert.equal(grouped(all).length, titles.length, view);
 		assert.equal(new Set(all.map((one) => `${one.action_id}:${JSON.stringify(one.condition ?? "")}`)).size, all.length, view);
 	}
-	assert.ok(fields("sponsors", EMPTY, "new", {}, "2027-01-01", []).every((one) => one.group === undefined));
+	assert.ok(fields("mentions", EMPTY, "new", {}, "2027-01-01", []).every((one) => one.group === undefined));
 });
 
 test("only a list, or a table that leaves a column out or has many, offers to choose its columns", () => {

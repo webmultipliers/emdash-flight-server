@@ -40,6 +40,7 @@ import type { Links } from "./links.ts";
 import type { Attempt, PayAccount } from "./pay.ts";
 import type { Pick } from "./pick.ts";
 import type { Stuck } from "./jobs.ts";
+import { isChangeable } from "./many.ts";
 import type { Invoice } from "./invoices.ts";
 import type { Proposal } from "./proposals.ts";
 import type { Listing } from "./screens/invoices.ts";
@@ -54,6 +55,7 @@ import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
 import { letters } from "./screens/letters.ts";
+import { changing, type Many } from "./screens/many.ts";
 import { overview, update, updated } from "./screens/overview.ts";
 import { history, library, list, record } from "./screens/records.ts";
 import { reports } from "./screens/reports.ts";
@@ -71,10 +73,10 @@ import { dayIn } from "./time.ts";
 
 export { adminPages, PAGES, type View } from "./places.ts";
 
-/** What a screen shows: a page, one record on it, or a new one with some fields filled in. */
+/** What a screen shows: a page, one record on it, a new one with some fields filled in, or a change to several (many.ts), whose IDs are in `given`. */
 export interface Place {
 	view: View;
-	id?: number | "new";
+	id?: number | "new" | "many";
 	given?: Record<string, string>;
 	/** Which tab of a record's screen opens, by its name. */
 	tab?: string;
@@ -169,6 +171,8 @@ export interface Details {
 	followed?: Map<string, Followed>;
 	/** On a sponsor's screen: what they asked for. */
 	asked?: SponsorRequest[];
+	/** On the screen that changes several records at once. */
+	many?: Many;
 	/** On the Overview, until the first ad was served. */
 	guide?: Guide;
 	/** On the Accounts screen, and for administrators on a sponsor's: who can sign in. */
@@ -205,6 +209,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 		);
 		return [heading, ...(details.news?.length ? update(details.news) : updated(details.ran ?? [], now)), ...rest];
 	}
+	if (id === "many") return isChangeable(view) ? changing(view, all, given, details.many ?? {}) : [];
 	if (view === "deals") return dealing(all, today, details.proposals);
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "backup") return backups(all, server, details.imports, details.size);

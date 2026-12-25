@@ -32,6 +32,8 @@ import {
 	timing,
 	total,
 	where,
+	yours,
+	yoursIn,
 } from "./shared.ts";
 import { placeOf } from "../positions.ts";
 
@@ -113,6 +115,7 @@ export function orderTable(orders: Order[], all: Records, day: string, list?: Li
 				...more,
 				{ key: "come", label: "Per 1,000 served", format: "number" },
 			]),
+			...yours(orders),
 		],
 		orders.map((one) => {
 			const flights = all.flights.filter((flight) => flight.order_id === one.id);
@@ -135,6 +138,7 @@ export function orderTable(orders: Order[], all: Records, day: string, list?: Li
 				due: due ? brief(due) : "",
 				...counts(sums),
 				come: come?.served ? priceIn(come.served, one.currency) : "",
+				...yoursIn(one),
 				by: { ...by, amount: one.amount ?? 0, owed: units, due: due || "9", held: one.held_until, come: come?.served ?? 0 },
 			};
 		}),
@@ -166,6 +170,7 @@ export function creativeTable(creatives: Creative[], all: Records, did: Map<numb
 			served,
 			{ key: "problems", label: "Problem", long: true },
 			...extra([{ key: "link", label: "Link", long: true }, ...rates]),
+			...yours(creatives),
 		],
 		creatives.map((one) => ({
 			open: open("creatives", one.id, name.creative(one)),
@@ -175,6 +180,7 @@ export function creativeTable(creatives: Creative[], all: Records, did: Map<numb
 			flights: all.flights.filter((flight) => holds(flight, one.id)).length,
 			...counts(did.get(one.id) ?? { served: 0, seen: 0, clicks: 0 }),
 			problems: creativeProblems(one).join(" "),
+			...yoursIn(one),
 		})),
 		"No creatives yet.",
 		"creatives",

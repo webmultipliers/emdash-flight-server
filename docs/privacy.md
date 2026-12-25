@@ -92,7 +92,7 @@ The server never sees a card or bank detail. If you connect Stripe, a sponsor wh
 
 ## The people who run it
 
-The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under **Server**, **People**, **Open Users**. What someone can do in Flight is kept under People, until you set it to Nothing or the server is gone.
+The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under **Server**, **People**, **Open Users**. What someone can do in Flight is kept under People, until you set it to Nothing or the server is gone. So are the views they saved for themselves, which hold the words they searched for.
 
 ## Copies
 
@@ -102,7 +102,7 @@ The change log says who changed what, by name, for as long as the server exists.
 
 ## When someone asks to be removed
 
-1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, their address for invoices and on them, your notes, the email address, messages and what a post should be about in their requests, their place on the waiting list, a prospect of the same name or email address, the proposals from their orders or with their name on them, their notes on ads, their names on insertion orders, the public pages of their results and the emails to them, and stops their results by email. Their ads, orders and totals stay. An account that is only for this sponsor is deleted too. One that also has other sponsors loses this one: delete it under **Accounts** if the person asks.
+1. Under **Sponsors**, open them and press **Remove personal details**. It clears their contacts, their address for invoices and on them, your notes, the email address, messages and what a post should be about in their requests, their place on the waiting list, a prospect of the same name or email address, the proposals from their orders or with their name on them, their notes on ads, what you wrote in fields of your own on them, their orders and their creatives, their names on insertion orders, the public pages of their results and the emails to them, and stops their results by email. Their ads, orders and totals stay. An account that is only for this sponsor is deleted too. One that also has other sponsors loses this one: delete it under **Accounts** if the person asks.
 2. If they never became a sponsor, delete them under **Prospects** if they are there. Then open their request under **Requests** and delete it. If they are on the waiting list on that screen, remove them there. If you made a proposal for them, **Deals** lists it: open what it was made from, and press **Delete it**.
 3. If you turned on contact details for a connection, remove them in that tool too.
 4. If the sponsor's name is a person's name, change the name too.

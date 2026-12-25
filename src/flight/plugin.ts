@@ -61,8 +61,11 @@ import { toLibrary } from "./pictures.ts";
 import { type Own, picturesOf } from "./shelf.ts";
 import { talkOn, weWrote } from "./talk.ts";
 import { stuck } from "./jobs.ts";
-import { canSee, fitting, jobLog, people, permit, reaches, setJob, whoIs } from "./staff.ts";
-import { load, isListed, type Want, wantOf } from "./load.ts";
+import { canSee, fitting, jobLog, people, type Person, permit, may, reaches, setJob, whoIs, works } from "./staff.ts";
+import { firstOf, idsIn, load, isListed, search, type Want, wantOf } from "./load.ts";
+import { changeMany, closedTo, isChangeable, MOST, plan, type Planned, readChange, wantMany, warned } from "./many.ts";
+import type { Many } from "./screens/many.ts";
+import { commands, finding, type Found } from "./screens/find.ts";
 import {
 	type Actor,
 	book,
@@ -94,6 +97,7 @@ import { run, TOOLS } from "./tools.ts";
 import { offered, unlist } from "./waiting.ts";
 import { newsOf, VERSION, versionsRun } from "./updates.ts";
 import { isPlan, metered, setPlan, usage } from "./usage.ts";
+import { dropView, type Looks, saveView, viewsFor } from "./views.ts";
 
 const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
 const isView = (value: unknown): value is View => isTable(value) || PAGES.some((page) => page.view === value);
@@ -110,7 +114,7 @@ async function ownOf(db: D1Database, sponsor: number, all: Records): Promise<{ p
 function toPlace(value: unknown): Place {
 	const { view, id, given, tab } = (value ?? {}) as Record<string, unknown>;
 	if (!isView(view)) return { view: "overview" };
-	const known = id === "new" || Number.isInteger(id) ? (id as Place["id"]) : undefined;
+	const known = id === "new" || id === "many" || Number.isInteger(id) ? (id as Place["id"]) : undefined;
 	const text = Object.entries(typeof given === "object" && given !== null ? given : {}).filter((one): one is [string, string] => typeof one[1] === "string");
 	return { view, id: known, given: Object.fromEntries(text), ...(typeof tab === "string" && { tab }) };
 }
@@ -150,6 +154,8 @@ function readTurns(flight: Flight, values: Values): Values {
 interface Outcome {
 	place: Place;
 	done?: string;
+	/** What a change to several records did. */
+	many?: Many["done"];
 	/** A link to make a passkey with. It is in no place, because a place can come from an address. */
 	key?: string;
 }
@@ -172,6 +178,7 @@ async function act(
 	actor: Actor,
 	now: number,
 	server: string,
+	who: Looks,
 ): Promise<Outcome> {
 	const page: Place = toPlace({ view: interaction.page?.split("/").filter(Boolean).at(-1) });
 	if (interaction.type === "page_load") return { place: page };
@@ -184,6 +191,13 @@ async function act(
 		if (action.startsWith("staff:")) return { place: { view: "staff" }, done: await setJob(db, library, action.slice(6), interaction.values, actor, now) };
 		if (action === "check") return { place: { view: "overview", given: typedText(interaction.values) } };
 		const [verb, table, which, about] = action.split(":");
+		if (verb === "many") {
+			// Nothing is written yet: this only says what would be.
+			const place = toPlace({ view: table, id: "many", given: { ...typedBack(interaction.values), ids: which } });
+			const asked = isChangeable(table) ? readChange(table, place.given ?? {}) : "Choose the records again.";
+			if (typeof asked === "string") throw new Problem(asked);
+			return { place };
+		}
 		if (verb === "import") {
 			await chooseFor(db, Number(table), interaction.values);
 			return { place: { view: "backup" }, done: "This is what comes now." };
@@ -397,6 +411,22 @@ async function act(
 	const { value } = interaction;
 	if (action.startsWith("go:")) return { place: toPlace(value) };
 	switch (action) {
+		case "many-do": {
+			const { view: table, given, seen } = (value ?? {}) as { view?: unknown; given?: Record<string, string>; seen?: unknown };
+			if (!isChangeable(table) || !given) throw new Problem("Choose the records again.");
+			const asked = readChange(table, given);
+			if (typeof asked === "string") throw new Problem(asked);
+			// Without what was seen, it could undo a change that nobody who presses this knows of.
+			if (!Number.isInteger(seen)) throw new Problem("Nothing was changed. Look at what changes again.");
+			const many = await changeMany(db, table, idsIn(given.ids), asked, actor, now, Number(seen));
+			return { place: { view: table, id: "many", given }, many, ...(many.done.length > 0 && { done: `Changed: ${many.done.length}.` }) };
+		}
+		case "view-save": {
+			const { list, given } = await saveView(db, who, (value ?? {}) as Record<string, unknown>, now);
+			return { place: { view: list, given }, done: "Saved. It is under Views." };
+		}
+		case "view-drop":
+			return { place: { view: await dropView(db, who, Number((value as { id?: unknown } | null)?.id)) }, done: "The view is gone. The records in it stay." };
 		case "tags-off": {
 			const many = await dropTags(db, actor, now);
 			return {
@@ -683,6 +713,7 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 		const want = wantOf({ view, given }, now);
 		return { ...want, list: { table: view, ...want.list, among: viewsOf(await load(db, { now, sites, current: true }), now) } };
 	}
+	if (id === "many") return isChangeable(view) ? wantMany(db, view, idsIn(given.ids), now) : { now };
 	if (isListed(view)) return wantOf({ view, id, given }, now);
 	const sponsor = (name: string) => [Number(given[name]) || 0];
 	if (view === "overview" || view === "deals") return { now, current: true, refused: view === "overview" };
@@ -716,6 +747,29 @@ async function look(db: D1Database, all: Records, page: string | undefined, serv
 const currencyOf = async (db: D1Database, order: number): Promise<string> =>
 	(await db.prepare("SELECT currency FROM orders WHERE id = ?").bind(order).first<{ currency: string }>())?.currency ?? "";
 
+/** What the search of the whole admin answers: records with these words, or without any what there is to do. */
+async function find(db: D1Database, value: unknown, person: Person, now: number): Promise<Found[]> {
+	const words = String((value as { words?: unknown } | null)?.words ?? "").trim();
+	if (words === "") return commands().filter(({ place }) => canSee(person, place.view) && may(person, `go:${place.view}`, place));
+	const { sites } = person;
+	const ids = await search(db, words, sites);
+	return finding(await load(db, { now, sites, ids }), ids);
+}
+
+/** The IDs on a screen that changes several, where someone ticked a whole list. */
+async function ticked(db: D1Database, { view, given = {} }: Place, now: number, sites?: number[]): Promise<string> {
+	const { all, ids = "", ...where } = given;
+	const some = all === "1" ? await firstOf(db, { ...(await wanting(db, { view, given: where }, now, sites)), sites }, MOST) : idsIn(ids).slice(0, MOST);
+	return some.join(",");
+}
+
+/** What a change to several would do to each, once it was said what to change. */
+async function planning(db: D1Database, { view, given = {} }: Place, all: Records, now: number, sites?: number[]): Promise<Planned[] | undefined> {
+	if (!isChangeable(view) || !given.do) return undefined;
+	const asked = readChange(view, given);
+	return typeof asked === "string" ? undefined : warned(plan(all, view, idsIn(given.ids), asked, now, await closedTo(db, sites, all)), all, now);
+}
+
 /** Whether "Advertise here" was pressed on a placement's own screen. */
 const isOnPlacement = ({ action_id: action, value }: { action_id: string; value?: unknown }): boolean =>
 	action === "advertise" && (value as { from?: unknown } | undefined)?.from === "placements";
@@ -739,6 +793,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "propose") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
+		if (verb === "many") return toPlace({ view, id: "many", given: { ...typedBack(interaction.values), ids: id } });
 		if (verb === "take") return { view: "sponsors", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "talk" || verb === "redeemed") return { view: "creatives", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "change" || verb === "choose") return { view: "creatives", id: Number(on), given: typedIn(interaction.action_id, interaction.values) };
@@ -757,6 +812,11 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "ads") return { view: "flights", id: Number(id) };
 		if (verb === "unlist") return { view: "requests" };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedBack(interaction.values) };
+	}
+	if (interaction.type === "block_action" && interaction.action_id === "many-do") return toPlace({ ...(interaction.value as object), id: "many" });
+	if (interaction.type === "block_action" && interaction.action_id.startsWith("view-")) {
+		const { list, given } = (interaction.value ?? {}) as { list?: unknown; given?: unknown };
+		return toPlace({ view: list, given });
 	}
 	if (interaction.type === "block_action" && ["delete", "archive", "bring-back"].includes(interaction.action_id)) return toPlace(interaction.value);
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("proposal-")) return toPlace(interaction.value);
@@ -853,14 +913,19 @@ export function createPlugin() {
 					const server = await settleAddress(db, bindings.DB, opened);
 					const { sites } = person;
 					const read = async (where: Place) => load(db, { ...(await wanting(db, where, now, sites)), sites });
+					const who = { id: ctx.user?.id ?? "", name: ctx.user?.email ?? "unknown", administrator: person.job === undefined, shares: works(person) };
 					let place: Place;
 					let toast: BlockResponse["toast"];
 					let key: string | undefined;
+					let changed: Outcome["many"];
 					try {
 						await permit(db, person, interaction, now);
-						const outcome = await act(bindings, interaction, { name: ctx.user?.email ?? "unknown", via: "screen", sites }, now, server);
+						if (interaction.type === "block_action" && interaction.action_id === "find")
+							return { blocks: [], found: await find(db, interaction.value, person, now) } as BlockResponse;
+						const outcome = await act(bindings, interaction, { name: who.name, via: "screen", sites }, now, server, who);
 						place = outcome.place;
 						key = outcome.key;
+						changed = outcome.many;
 						if (outcome.done) toast = { type: "success", message: outcome.done };
 						// What was just answered or booked can be told to its sponsor right away.
 						if (outcome.done) await closeStale(db, now);
@@ -876,6 +941,9 @@ export function createPlugin() {
 					}
 
 					if (!canSee(person, place.view)) place = { view: "overview" };
+					if (place.id === "many") place = { ...place, given: { ...place.given, all: "", ids: await ticked(db, place, now, sites) } };
+					// Nobody chose anything, or it is of a kind that is changed one at a time.
+					if (place.id === "many" && (!isChangeable(place.view) || !place.given?.ids)) place = { view: place.view };
 					let all = await read(place);
 					const lost = isListed(place.view) && typeof place.id === "number" && !all[place.view].some((one) => one.id === place.id);
 					// A record that is gone leaves the list it was in.
@@ -883,6 +951,8 @@ export function createPlugin() {
 						place = { view: place.view };
 						all = await read(place);
 					}
+					if (all.part && isChangeable(all.part.table)) all.part.ticks = may(person, `many:${all.part.table}`);
+					if (all.part && all.part.sorts.length > 0) Object.assign(all.part, { saved: await viewsFor(db, all.part.table, who), shares: who.shares });
 					// Getting the first ad to show, and the first one sold, is an administrator's work.
 					if (person.job) Object.assign(all.has, { served: 1, sold: 1 });
 					const { view, id } = place;
@@ -1021,6 +1091,7 @@ export function createPlugin() {
 							stopped: view === "overview" && !person.job ? await stuck(db, now) : undefined,
 							usage: view === "overview" && !person.job ? await usage(db, now) : undefined,
 							guide,
+							many: place.id === "many" ? { done: changed, ...(!changed && { planned: await planning(db, place, all, now, sites) }) } : undefined,
 							asked,
 							said,
 							own: sponsor && !closed && person.job !== "read" ? await ownOf(db, sponsor.id, all) : undefined,

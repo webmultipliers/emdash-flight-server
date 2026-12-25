@@ -11,6 +11,7 @@ import { countryName } from "../countries.ts";
 import { languageName } from "../languages.ts";
 import { placesIn, sayPlace } from "../regions.ts";
 import { isFilling, voiceOf } from "../engine.ts";
+import { factsOf, type Labeled, labelsOf } from "../labels.ts";
 import { type Listed, PAGE, type Part } from "../load.ts";
 import { KINDS, priceIn, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
@@ -289,7 +290,7 @@ export interface Column {
 }
 
 /** A page of a list: what it is part of, and what there is to choose from. */
-export interface Listing extends Pick<Part, "page" | "total" | "search" | "show" | "sort" | "sorts" | "site"> {
+export interface Listing extends Pick<Part, "page" | "total" | "search" | "show" | "sort" | "sorts" | "site" | "saved" | "shares" | "tag" | "tags" | "ticks"> {
 	view: Place["view"];
 	size: number;
 	/** The views of the list, with how many are in each. */
@@ -392,12 +393,12 @@ const VIEWS: Partial<Record<Listed, [key: string, label: string, rare?: true][]>
 export function listing(all: Records): Listing | undefined {
 	const { part } = all;
 	if (!part) return undefined;
-	const { table: view, page, total: many, search, show, sort, sorts, site, shows } = part;
+	const { table: view, page, total: many, search, show, sort, sorts, site, shows, saved, shares, tag, tags, ticks } = part;
 	const others = (VIEWS[view] ?? [])
 		.filter(([key, , rare]) => !rare || shows[key] > 0 || show === key)
 		.map(([key, label]) => ({ key, label, many: shows[key] ?? 0 }));
 	return {
-		...{ view, page, total: many, search, show, sort, sorts, site, size: PAGE },
+		...{ view, page, total: many, search, show, sort, sorts, site, size: PAGE, saved, shares, tag, tags, ticks },
 		shows: others.length > 0 ? [{ key: "", label: "All", many: shows.all }, ...others] : [],
 		sites: view !== "sites" && all.sites.length > 1 ? all.sites.map(({ id, name }) => ({ id, name })) : [],
 	};
@@ -411,6 +412,17 @@ export const opened = (all: Records): Placement[] =>
 export const sells = (one: Flight): string => (isFilling(one.tier) ? TIER_NAMES[one.tier] : voiceOf(one) > 0 ? `${voiceOf(one)}%` : "Splits the rest");
 
 export type Stood = Flight & Standing;
+
+/** The columns for tags and for each of the operator's own fields, for a list of what has them. */
+export function yours(some: Labeled[]): Column[] {
+	const names = [...new Set(some.flatMap((one) => factsOf(one.facts).map(([name]) => name)))];
+	return extra([{ key: "labels", label: "Tags", long: true }, ...names.map((name) => ({ key: `fact:${name}`, label: name, long: true as const }))]);
+}
+/** What a record says in them. */
+export const yoursIn = ({ labels, facts }: Labeled): Record<string, string> => ({
+	labels: labelsOf(labels).join(", "),
+	...Object.fromEntries(factsOf(facts).map(([name, value]) => [`fact:${name}`, value])),
+});
 
 /** What was typed in one of a record's smaller forms, when it couldn't be saved. Null when nothing was. */
 export const typed = (given: Record<string, string>, action: string, name: string): string | null => given[`${action}.${name}`] ?? null;

@@ -125,7 +125,7 @@ test("someone without a job sees and changes nothing", async () => {
 });
 
 test("nobody sees anything of a site they don't work on", async () => {
-	const { sam, ada, job, theirs, ids } = await two();
+	const { sam, ada, job, theirs, ids, db } = await two();
 	assert.match(JSON.stringify((await ada.visit("orders")).blocks), /SECRET/);
 	for (const name of ["read", "sell", "manage"]) {
 		await job(name);
@@ -140,6 +140,15 @@ test("nobody sees anything of a site they don't work on", async () => {
 		}
 		for (const [view, id] of [...Object.entries(theirs), ["requests", 1], ["letters", 1]] as [string, number][])
 			assert.doesNotMatch(JSON.stringify(await sam.visit(view, id)), /SECRET|secret\.example/, `${name}: ${view} ${id}`);
+		assert.doesNotMatch(JSON.stringify(await sam.press("find", { words: "secret" })), /SECRET|secret\.example/, `${name}: find`);
+		for (const [table, id] of Object.entries(theirs).filter(([view]) => ["orders", "flights", "creatives", "sponsors"].includes(view)) as [string, number][]) {
+			const given = { ids: String(id), all: "1", do: table === "flights" ? "off" : "tag", label: "x" };
+			const before = await stored(db);
+			assert.doesNotMatch(JSON.stringify(await sam.visit(table, "many" as "new", given)), /SECRET|secret\.example/, `${name}: many ${table}`);
+			await sam.submit(`many:${table}:${id}`, given);
+			await sam.press("many-do", { view: table, given, seen: 1e9 });
+			assert.equal(await stored(db), before, `${name}: many ${table}`);
+		}
 		for (const view of MINE) assert.match(JSON.stringify(await sam.visit(view, ids[view.slice(0, -1) as keyof typeof ids])), /Shop|Northwind/, view);
 		for (const view of ["backup", "connections", "claude", "staff", "accounts", "version"]) assert.equal((await sam.visit(view)).blocks[0].text, "Overview");
 	}

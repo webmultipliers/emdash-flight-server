@@ -965,6 +965,25 @@ export const MIGRATIONS: string[][] = [
 			at INTEGER NOT NULL DEFAULT 0
 		)`,
 	],
+	// 0.89.0: how someone left a list, under a name (views.ts). `person` is EmDash's ID of whose it is, or empty for everyone's.
+	[
+		`CREATE TABLE IF NOT EXISTS views (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			list TEXT NOT NULL,
+			name TEXT NOT NULL,
+			person TEXT NOT NULL DEFAULT '',
+			made_by TEXT NOT NULL,
+			given TEXT NOT NULL,
+			columns TEXT NOT NULL,
+			at INTEGER NOT NULL
+		)`,
+	],
+	// 0.89.0: tags, and fields of the operator's own (labels.ts). The tags in use are found without reading every record.
+	["sponsors", "orders", "creatives"].flatMap((table) => [
+		`ALTER TABLE ${table} ADD COLUMN labels TEXT NOT NULL DEFAULT ''`,
+		`ALTER TABLE ${table} ADD COLUMN facts TEXT NOT NULL DEFAULT ''`,
+		`CREATE INDEX IF NOT EXISTS ${table}_labels ON ${table} (labels) WHERE labels <> ''`,
+	]),
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

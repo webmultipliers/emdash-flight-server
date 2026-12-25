@@ -25,12 +25,17 @@ import { fieldsOf, numbersOf, scatter } from "../inside.ts";
 import { named, options, pageNames } from "./shared.ts";
 import { places } from "../positions.ts";
 
+/** The part for what is the operator's alone (labels.ts). */
+const YOURS: [string, string[]] = ["Tags and fields of your own", ["labels", "facts"]];
+
 /** The parts of a long form, by its fields. A field no part names stays on top, and each part keeps the order its fields are written in below. */
 const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
+	sponsors: [YOURS],
 	creatives: [
 		...numbersOf("cards").map((number): [string, string[]] => [`Card ${number}`, fieldsOf("cards", number).map(([field]) => field)]),
 		["Countdown", ["counts_to", "after"]],
 		...numbersOf("stretches").map((number): [string, string[]] => [`Change ${number}, on a set day`, fieldsOf("stretches", number).map(([field]) => field)]),
+		YOURS,
 	],
 	orders: [
 		["Days", ["starts", "ends", "whole"]],
@@ -38,6 +43,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		["Holding and deadlines", ["held_until", "ad_due", "renew_days"]],
 		["Payment", ["payment", "due", "parts", "pay_url", "reference", "prepaid", "deposit"]],
 		["For the sponsor", ["reports", "shares", "campaign"]],
+		YOURS,
 	],
 	placements: [
 		["Kinds of ad", ["formats", "sizes", "other_sizes", "height", "autoplay"]],
@@ -192,6 +198,11 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"listed",
 					"0",
 				),
+				input("labels", "Tags, with commas between, for you only. Lists can show one tag", { placeholder: "spring, q2" }),
+				input("facts", "Fields of your own, one on a line: a name, a colon and a value. Lists can show them as columns, and only you see them", {
+					multiline: true,
+					placeholder: "Account manager: Ada",
+				}),
 			];
 		}
 		case "creatives": {
@@ -335,6 +346,11 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"Adds the site’s tags, so the sponsor finds the visits in their analytics. A link with UTM tags of its own keeps those.",
 					"tags",
 				),
+				input("labels", "Tags, with commas between, for you only. Lists can show one tag", { placeholder: "spring, q2" }),
+				input("facts", "Fields of your own, one on a line: a name, a colon and a value. Lists can show them as columns, and only you see them", {
+					multiline: true,
+					placeholder: "Account manager: Ada",
+				}),
 			];
 		}
 		case "orders":
@@ -402,6 +418,11 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"shares",
 					"0",
 				),
+				input("labels", "Tags, with commas between, for you only. Lists can show one tag", { placeholder: "spring, q2" }),
+				input("facts", "Fields of your own, one on a line: a name, a colon and a value. Lists can show them as columns, and only you see them", {
+					multiline: true,
+					placeholder: "Account manager: Ada",
+				}),
 			];
 		case "flights": {
 			const sponsored = <T extends { sponsor_id: number }>(one: T, said: string) => `${name.sponsor(one.sponsor_id)}: ${said}`;

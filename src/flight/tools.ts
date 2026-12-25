@@ -220,6 +220,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		notes: "for the operator only",
 		categories: "what they sell, with commas between, such as web hosting, email; two sponsors with one in common never show on a page together",
 		listed: "true or false: whether a site's public page that names its sponsors may name them",
+		labels: "its tags, for the operator only, with commas between, such as spring, q2; the list tool can filter by one",
+		facts: "the operator's own fields, one on a line as a name, a colon and a value, such as Account manager: Ada",
 	},
 	creatives: {
 		sponsor_id: "",
@@ -251,6 +253,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 			"of an HTML ad: each website its code loads from and that company's number on the IAB's vendor list, or none when it needs no consent, such as ads.example 755, fonts.example none. One without a number shows only to readers who allow everyone",
 		size: "an HTML ad's size, such as 300x250; empty is as wide as its slot and as tall as it needs",
 		tags: "true or false: whether its link gets the site's UTM tags",
+		labels: "its tags, for the operator only, with commas between, such as spring, q2; the list tool can filter by one",
+		facts: "the operator's own fields, one on a line as a name, a colon and a value, such as Account manager: Ada",
 	},
 	orders: {
 		sponsor_id: "",
@@ -279,6 +283,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		reports: `emails the sponsor their results: ${words(REPORTS)}, or empty for no`,
 		whole: "true or false: whether it has the whole page, so that no other sponsor shows in any placement of a page with its ad. It needs a flight in each",
 		shares: "true or false: whether its sponsor sees, with their results, the part of the views they were sold and got",
+		labels: "its tags, for the operator only, with commas between, such as spring, q2; the list tool can filter by one",
+		facts: "the operator's own fields, one on a line as a name, a colon and a value, such as Account manager: Ada",
 	},
 	flights: {
 		order_id: "",
@@ -599,6 +605,7 @@ export const TOOLS: Record<string, Tool> = {
 			kind,
 			sponsor_id: id.optional().describe("Only this sponsor's orders, creatives, flights or mentions"),
 			search: z.string().default("").describe("Words in its name, its sponsor's name or its link, or its ID"),
+			tag: z.string().default("").describe("Only what has this tag: sponsors, creatives and orders, and flights and mentions by their order's"),
 			archived: z.boolean().default(false).describe("The archived ones instead, for sponsors, creatives and orders"),
 			page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`),
 		}),

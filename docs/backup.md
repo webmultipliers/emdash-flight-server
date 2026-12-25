@@ -36,7 +36,7 @@ Restore only a file you downloaded yourself. It decides what your websites show.
 
 ## Limits
 
-A new server takes a file of up to 50 MB, because Cloudflare gives it little memory. A year of ads is usually a few MB, and pictures are most of the rest. The Backup screen says how big the last file was that you downloaded, or before the first one, what the pictures and files come to. It warns you when a file is too big to make a server from. Such a file is still whole, and any program opens it.
+A new server takes a file of up to 50 MB, of which up to 20 MB are records, because Cloudflare gives it little memory and records need more of it than pictures. A year of ads is usually a few MB, and pictures are most of the rest. The Backup screen says how big the last file was that you downloaded, or before the first one, what the pictures and files come to. It warns you when a file is too big to make a server from. Such a file is still whole, and any program opens it.
 
 If yours is too big, delete pictures no ad uses from the media library and download it again. If it is still too large, [open an issue](https://github.com/webmultipliers/emdash-flight-server/issues).
 

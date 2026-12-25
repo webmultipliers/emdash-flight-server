@@ -8,7 +8,7 @@ import { purge } from "../src/flight/count.ts";
 import { attempt, JOBS, type Job, startAgain, stuck, tellStuck } from "../src/flight/jobs.ts";
 import { ready } from "../src/flight/schema.ts";
 import { halted } from "../src/flight/screens/overview.ts";
-import { trigger } from "../src/flight/trigger.ts";
+import { TELLS, trigger } from "../src/flight/trigger.ts";
 import { d1, NOW, setUp } from "./helpers.ts";
 
 const HOUR = 3600;
@@ -49,8 +49,7 @@ test("a job that fails stops no other, shows on the Overview after two hours, an
 	};
 	const minute = (at: number) => Promise.all(trigger(db, bucket, MIDNIGHT + at, async () => {}, hourly));
 	const hour = async (at: number) => {
-		await minute(at * HOUR);
-		await minute(at * HOUR + 600);
+		for (const each of [0, 1, 2, TELLS]) await minute(at * HOUR + each * 60);
 	};
 	await quietly(async () => {
 		await hour(0);
@@ -66,11 +65,11 @@ test("a job that fails stops no other, shows on the Overview after two hours, an
 			await others();
 			await hour(at);
 		}
-		assert.equal(rows().letters.worked, MIDNIGHT + 2 * HOUR, "the others go on");
-		const stopped = await stuck(db, MIDNIGHT + 2 * HOUR + 1);
-		assert.deepEqual({ ...stopped[0] }, { name: "watch", worked: MIDNIGHT, error: "no such column: x" });
+		assert.equal(rows().letters.worked, MIDNIGHT + 2 * HOUR + 120, "the others go on");
+		const stopped = await stuck(db, MIDNIGHT + 2 * HOUR + 61);
+		assert.deepEqual({ ...stopped[0] }, { name: "watch", worked: MIDNIGHT + 60, error: "no such column: x" });
 		assert.equal(stopped.length, 1);
-		assert.match(JSON.stringify(halted(stopped, MIDNIGHT + 2 * HOUR + 1)), /ads that stopped.*2 hours ago.*no such column/);
+		assert.match(JSON.stringify(halted(stopped, MIDNIGHT + 2 * HOUR + 61)), /ads that stopped.*2 hours ago.*no such column/);
 		for (const at of [3, 4]) {
 			await others();
 			await hour(at);
@@ -89,6 +88,24 @@ test("a job that fails stops no other, shows on the Overview after two hours, an
 	assert.match(alerts()[1].subject, /^Fixed/);
 	assert.deepEqual(await stuck(db, MIDNIGHT + 6 * HOUR), []);
 	assert.equal(rows().watch.error, "");
+});
+
+test("each job of the hour has a minute of its own, before what stopped is told", async () => {
+	const { db } = await setUp();
+	const bucket = { list: async () => ({ objects: [], truncated: false }) } as unknown as R2Bucket;
+	const seen = new Map<string, number>();
+	const every = ["clicks", "payments", "connections", "emails"];
+	for (let minute = 0; minute < 60; minute++) {
+		await Promise.all(trigger(db, bucket, MIDNIGHT + minute * 60, async () => {}));
+		const { results } = await db
+			.prepare("SELECT name FROM jobs WHERE worked = ?")
+			.bind(MIDNIGHT + minute * 60)
+			.all<{ name: string }>();
+		const its = results.map((one) => one.name).filter((name) => !every.includes(name));
+		if (minute === TELLS) assert.deepEqual([...seen.keys(), ...every].sort(), Object.keys(JOBS).sort());
+		else assert.ok(its.length <= (minute % 10 ? 1 : 0), `${its} in minute ${minute}`);
+		for (const name of its) if (!seen.has(name)) seen.set(name, minute);
+	}
 });
 
 test("what runs every minute writes once an hour, and an error that stays is written once", async () => {

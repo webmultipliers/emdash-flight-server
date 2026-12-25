@@ -57,6 +57,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
 | `src/flight/inspect.ts`       | Test a request: why each flight wins or loses, by the rules a real one runs                     |
 | `src/flight/count.ts`         | Checks a count and adds it to the day's totals                                                  |
+| `src/flight/sums.ts`          | What each ad did in all, added up once a day, so that nothing reads a row for each day           |
 | `src/flight/body.ts`          | Reads what a stranger sent, and stops where it is too long                                      |
 | `src/flight/bots.ts`          | Which bots say what they are, so they aren't counted. Pure                                      |
 | `src/flight/links.ts`         | An order's two private links: results only, and where the booking stands                        |
@@ -145,7 +146,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `scripts/version.mjs`         | Does what the Version screen asks for, from an issue in the copy's repository: a version, newer or older, or what happens with new ones |
 | `updates.json`                | Whether a copy installs updates by itself (`automatic`) or stays on its version (`stay`). Both off here, and always |
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, sent without its comments and spaces      |
-| `scripts/smaller.mjs`         | Takes those out when the server is built. The tests run what it makes                           |
+| `scripts/smaller.mjs`         | Takes those out when the server is built, and puts out `why.js` and `pick.js` as files. The tests run what it makes |
 | `scripts/menu.mjs`            | Puts Flight's pages first in the admin's menu, by changing EmDash's code as the server is built |
 | `src/flight/places.ts`        | The admin's pages (`PAGES`) and the shape of a place. Pure, because the admin in the browser reads it too |
 | `src/admin/index.tsx`         | Flight's pages in the admin, in React: gets a screen's blocks from the server, sends what is pressed, and remembers how a list was left |
@@ -234,9 +235,10 @@ By subject. Read the ones for what you change.
 - A banner counts once its picture has loaded. A `seen` or `click` within a second of the answer isn't counted (`count.ts`).
 - `flight.js` sends `served` with `seen`, or alone when the page or the ad goes, or after 30 seconds. On a page nobody can see, such as one loaded ahead or in a background tab (`open()`), it asks for nothing and counts nothing as served.
 - Where a site turned on `timing`, `seen` waits until the ad leaves view, a click, the page going or `MOST_TIME`, and carries the whole seconds in view. `count.ts` adds them where that `seen` counts (`TIMED`), so once for a showing, in the row written anyway: `seconds`, and `timed` for how many showings they are of, because a message without a time still counts as seen. The average is `inView()` (`report.ts`) everywhere. A later `seen` can be lost with its page, so it stays a switch, off by default.
-- `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
+- `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`sums.ts`), and nothing else needs it.
+- What an ad or flight did in all is `TOTAL()` or `DID()` (`sums.ts`), never a sum over `totals`: a row for each day it ran is billed at every look. `sums` holds the days up to `summed` in `meta`, and the later ones are read as they are. It only repeats what `totals` says, so no backup has it, and a day goes in only when nothing can be added to it any more.
 - Reports show what an ad said on each day. `save()` keeps the old words in `creative_words` with every change, and `report()` reads them.
-- Whether a booking got what it was sold is said by `audited()` (`audit.ts`) everywhere. It asks `explain()` how each day was split, and knows how a flight and an order were then from the words of the change log (`undone()`). So a field's name in `LABELS` (`store.ts`) that changes, and anything else that changes an order's status, is added there: old lines keep their words. It looks back, and never forecasts.
+- Whether a booking got what it was sold is said by `audited()` (`audit.ts`) everywhere. It asks `explain()` how each day was split, and knows how a flight and an order were then from the words of the change log (`undone()`). So a field's name in `LABELS` (`store.ts`) that changes, and anything else that changes an order's status, is added there: old lines keep their words. It looks back, and never forecasts. `factsOf()` reads the counts of the audited placements, and of the rest of the website only for who can keep an ad away: rivals and whole-page orders. A new reason that depends on anyone else has to read them there.
 - What has been is never said as what will be: `sayShare()` (`past.ts`) always names its days, and says nothing where a share can't be known. No forecast is made anywhere.
 - What became of every request in a placement is said by `splitOf()` (`report.ts`): sold, each step, nothing. Asked is counted with the question and served a moment later, so what doesn't add up is said, never spread over the parts. An unsold place gets no price anywhere.
 - A placement's questions are tallied up to `TALLIED` times its site's daily limit, because no spending limit of Cloudflare's covers its database. Past it nothing is written, `full` (`report.ts`) says so in Reports, and it is no silence to `takePulse()`. Anything else that a stranger's request writes needs an end too.
@@ -251,6 +253,8 @@ By subject. Read the ones for what you change.
 - Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. One of a flight's later ads costs a fifth. `docs/costs.md` promises what that adds up to, and `README.md` repeats the sum: change it with them, and say in the pull request what a change adds.
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - Don't turn on Cloudflare's cache in front of the Worker (`cache` in its settings): it keeps pages that don't forbid it, and the admin's don't all say so. A started Worker keeps a site's script for a minute instead (`serveScript()`).
+- `/v1/why.js` and `/v1/pick.js` are files, which Cloudflare sends before the Worker is asked, with the headers in `public/_headers`. The router answers them too, for `pnpm dev`, and a test holds the two together. A script that is the same everywhere goes in `AS_FILES` (`scripts/smaller.mjs`); a site's own `flight.js` can't.
+- The first ad of a Worker that just started waits for two trips to the database: `ready()`, which reads all of `meta`, and the decision. What else a start needs is read from what `ready()` returns, never with a trip of its own.
 
 ### On the website
 
@@ -342,7 +346,7 @@ By subject. Read the ones for what you change.
 
 - Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
 - Who at a sponsor gets an email is chosen by `recipients()` (`sending.ts`), from the words in brackets behind each contact. A new kind of email needs its role in `FOR`, or it goes to whoever has none.
-- A new job of the trigger goes in `JOBS` (`jobs.ts`), in words for what stops with it, and in `trigger.ts`. It throws when something in it fails, after doing the rest: what it only logs, nobody hears of. Each step of `purge()` runs by itself.
+- A new job of the trigger goes in `JOBS` (`jobs.ts`), in words for what stops with it, and in `trigger.ts`. It throws when something in it fails, after doing the rest: what it only logs, nobody hears of. Each step of `purge()` runs by itself. Each hourly job has a minute of its own, by its place in `HOURLY`, because the free plan stops a run that takes long.
 - `watch.ts` emails once when something starts and once when it is put right, never each hour. A rush of traffic (`rushIn()` in `pulse.ts`) is told once and never put right, and pauses or uncounts nothing by itself.
 - `wanted()` (`letters.ts`) works out every email to a sponsor from the records, and its key keeps it from being written twice. When a site turns emails on, what already happened is skipped. Only results, chosen on an order, go out from a site that hasn't turned them on, and nothing does without an address for replies.
 - `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.

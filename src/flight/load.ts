@@ -9,6 +9,7 @@ import { COUNTS, CREDITED, FOLLOWED, INVOICED, RECEIVED } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { listOf, within } from "./scope.ts";
+import { TOTAL } from "./sums.ts";
 import type { Letter } from "./sending.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import type {
@@ -126,10 +127,10 @@ export const onPage = <T extends { id: number }>(some: T[], part?: Part): T[] =>
 /** Flights with all they have counted. */
 const counted = (
 	which: string,
-) => `SELECT f.*, COALESCE(SUM(t.served), 0) AS served, COALESCE(SUM(t.seen), 0) AS seen, COALESCE(SUM(t.clicks), 0) AS clicks, COALESCE(MAX(t.day), '') AS last_day,
+) => `SELECT f.*, ${TOTAL("served", "= f.id")} AS served, ${TOTAL("seen", "= f.id")} AS seen, ${TOTAL("clicks", "= f.id")} AS clicks,
+	(SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) AS last_day,
 	(SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) AS last_served
-	FROM flights f LEFT JOIN totals t ON t.flight_id = f.id ${which}
-	GROUP BY f.id ORDER BY f.id DESC`;
+	FROM flights f ${which} ORDER BY f.id DESC`;
 
 /** Orders with what was recorded for them. */
 export const billed = (which: string) => `SELECT o.*, ${RECEIVED("o.id")} AS received,
@@ -184,8 +185,7 @@ const RUNS = "status = 'authorized' AND (ends = '' OR ends >= ?2)";
 const ENDED = "(status IN ('completed', 'cancelled') OR (ends <> '' AND ends < ?2))";
 const PUT_AWAY = "archived = 1";
 /** In SQL: all that was counted of some flights. */
-const COUNTED = (flights: string) =>
-	Object.fromEntries(["served", "seen", "clicks"].map((what) => [what, `(SELECT COALESCE(SUM(${what}), 0) FROM totals WHERE flight_id IN (${flights}))`]));
+const COUNTED = (flights: string) => Object.fromEntries((["served", "seen", "clicks"] as const).map((what) => [what, TOTAL(what, `IN (${flights})`)]));
 const NAME = (what: string) => `${what} COLLATE NOCASE`;
 /** A day's month as people write it: March 2027. */
 const MONTH = (day: string) =>

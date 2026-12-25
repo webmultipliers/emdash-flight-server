@@ -12,13 +12,18 @@ import { attempt, type Job, tellStuck } from "./jobs.ts";
 import { correspond, tellLate } from "./letters.ts";
 import { lookForPayments } from "./pay.ts";
 import { tidyPictures } from "./pictures.ts";
+import { sumUp } from "./sums.ts";
 import { summarize } from "./summary.ts";
 import { checkForUpdate, noteVersion } from "./updates.ts";
 import { watch, watchWaiting } from "./watch.ts";
 
 type Work = (db: D1Database, bucket: R2Bucket, now: number) => Promise<unknown>;
 
-/** Once an hour: what is old is deleted, the ads are checked, and what someone should hear of is written. */
+/**
+ * Once an hour: what is old is deleted, the ads are checked, and what someone
+ * should hear of is written. Each has a minute of its own, in this order from
+ * the first one on, so that no run is long: the free plan stops one that is.
+ */
 const HOURLY: Partial<Record<Job, Work>> = {
 	purge: (db, _, now) => purge(db, now),
 	pictures: tidyPictures,
@@ -32,10 +37,14 @@ const HOURLY: Partial<Record<Job, Work>> = {
 	months: (db, _, now) => closeMonths(db, now),
 	credits: (db, _, now) => endCredits(db, now),
 	letters: (db, _, now) => correspond(db, now),
+	sums: (db, _, now) => sumUp(db, now),
 };
 
+/** The minute of the hour of each hourly job, by its place among them. Every tenth minute is left to the clicks and payments. */
+const minuteOf = (at: number): number => at + 1 + Math.floor(at / 9);
+
 /** The minute of the hour in which what stopped is told: after the jobs of that hour. */
-const TELLS = 10;
+export const TELLS = 20;
 
 /**
  * Everything that is due in this minute. Each job runs by itself, so one that
@@ -47,12 +56,12 @@ export function trigger(db: D1Database, bucket: R2Bucket, now: number, send: () 
 	const time = new Date(now * 1000);
 	const minute = time.getUTCMinutes();
 	const onTheHour = minute === 0;
-	const run = (name: Job, work: Work) => attempt(db, name, now, onTheHour, () => work(db, bucket, now));
+	const run = (name: Job, work: Work, keep = onTheHour) => attempt(db, name, now, keep, () => work(db, bucket, now));
 	const log = (what: string) => (error: unknown) => console.error(`[flight] ${what}:`, error);
 	return [
 		// Stripe is asked every ten minutes while a sponsor is paying, and once an hour for refunds and disputes.
 		...(minute % 10 === 0 ? [run("clicks", () => settle(db, now)), run("payments", () => lookForPayments(db, now, onTheHour))] : []),
-		...(onTheHour ? (Object.entries(hourly) as [Job, Work][]).map(([name, work]) => run(name, work)) : []),
+		...(Object.entries(hourly) as [Job, Work][]).filter((_, at) => minute === minuteOf(at)).map(([name, work]) => run(name, work, true)),
 		...(minute === TELLS ? [tellStuck(db, now).catch(log("What stopped wasn't told"))] : []),
 		noteVersion(db, now).catch(log("The version wasn't noted")),
 		...(time.getUTCHours() === 9 && minute === 30 ? [checkForUpdate(db).catch((error) => console.warn("Couldn't look for a newer version.", error))] : []),

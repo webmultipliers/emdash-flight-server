@@ -17,9 +17,15 @@ import { importing, importNow, readImport, undoImport } from "../src/flight/impo
 import { codeOf } from "../src/flight/key.ts";
 import { load, wantOf } from "../src/flight/load.ts";
 import { DECIMALS, decimals, priceIn, toUnits } from "../src/flight/orders.ts";
+import { sumUp } from "../src/flight/sums.ts";
+import { addDays } from "../src/flight/time.ts";
 import { TALLIED } from "../src/flight/sites.ts";
 import { remove, type Table } from "../src/flight/store.ts";
-import { ACTOR, add, fill, NOW, storage } from "./helpers.ts";
+import { ACTOR, add, everything, fill, NOW, storage } from "./helpers.ts";
+import { env } from "./platform.ts";
+
+const { createPlugin } = await import("../src/flight/plugin.ts");
+const { showOrder } = await import("../src/flight/sponsor.ts");
 
 const server = createTestHarness({ workers: [{ configPath: fileURLToPath(new URL("./workerd/wrangler.json", import.meta.url)) }] });
 let db: D1Database;
@@ -114,6 +120,88 @@ test("an import can be undone, and what is in use is named", async () => {
 	await db.prepare("DELETE FROM payments WHERE order_id = ?").bind(order.id).run();
 	await undoImport(db, storage(), id, ACTOR, NOW);
 	assert.deepEqual(await all("SELECT COUNT(*) AS n FROM flights"), before);
+});
+
+/** The same database as a Worker that just started finds it, with how often it is asked and how many rows that reads. */
+function counting(real: D1Database) {
+	const did = { trips: 0, rows: 0 };
+	const trip = async <T>(asking: Promise<T>): Promise<T> => {
+		did.trips++;
+		const answer = await asking;
+		for (const one of [answer].flat() as D1Result[]) did.rows += one.meta.rows_read;
+		return answer;
+	};
+	const wrap = (statement: D1PreparedStatement): object => ({
+		statement,
+		bind: (...values: unknown[]) => wrap(statement.bind(...values)),
+		all: () => trip(statement.all()),
+		run: () => trip(statement.run()),
+		first: async () => (await trip(statement.all())).results[0] ?? null,
+	});
+	const watched = {
+		prepare: (text: string) => wrap(real.prepare(text)),
+		batch: (all: { statement: D1PreparedStatement }[]) => trip(real.batch(all.map((one) => one.statement))),
+	} as unknown as D1Database;
+	return { db: watched, did };
+}
+
+test("the first ad of a Worker that just started waits for two trips to the database, and the next for one", async () => {
+	const { db: cold, did } = counting(db);
+	// How many trips there were when the answer was ready: what is counted goes to the database after it.
+	const waited = async () => {
+		const [before, after] = [did.trips, [] as Promise<unknown>[]];
+		const answer = await decide(cold, { v: 1, site: "shop", placements: [{ id: "top" }] }, "https://shop.example", NOW, (work) => after.push(work));
+		assert.ok(answer?.placements[0]);
+		await Promise.all(after);
+		return did.trips - before - after.length;
+	};
+	assert.equal(await waited(), 2);
+	assert.equal(await waited(), 1);
+});
+
+test("with a year of counts for 60 flights, an order's screen and a results page read a few of them", async () => {
+	const now = Math.floor(Date.now() / 1000);
+	const [today, began] = [addDays(new Date().toISOString().slice(0, 10), 0), addDays(new Date().toISOString().slice(0, 10), -364)];
+	const site = await add(db, "sites", { name: "Busy", key: "busy", domains: "busy.example", time_zone: "UTC" });
+	for (let one = 1; one <= 20; one++) await add(db, "placements", { site_id: String(site), name: `Busy ${one}`, key: `busy-${one}` });
+	const n = "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 60)";
+	const days = `WITH RECURSIVE d(day) AS (SELECT '${began}' UNION ALL SELECT date(day, '+1 day') FROM d WHERE day < '${today}')`;
+	const spot = `(SELECT id FROM placements WHERE key = 'busy-' || (1 + i % 20))`;
+	for (const text of [
+		`${n} INSERT INTO sponsors (id, name) SELECT 1000 + i, 'Busy ' || i FROM n`,
+		`${n} INSERT INTO creatives (id, sponsor_id, format, sponsored, "desc", ctatext, url) SELECT 1000 + i, 1000 + i, 'text', 'S', 'M', 'Go', 'https://example.com/' FROM n`,
+		`${n} INSERT INTO orders (id, sponsor_id, name, kind, status, starts, ends) SELECT 1000 + i, 1000 + i, 'C', 'paid', 'authorized', '${began}', '' FROM n`,
+		`${n} INSERT INTO flights (id, order_id, creative_id, placement_id, tier, starts, ends) SELECT 1000 + i, 1000 + i, 1000 + i, ${spot}, 'paid', '${began}', '' FROM n`,
+		`${days} INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks) SELECT day, placement_id, id, ${site}, creative_id, 100, 60, 1 FROM d, flights WHERE id > 1000`,
+		`${days} INSERT INTO requests (day, placement_id, requests, filled) SELECT day, id, 300, 300 FROM d, placements WHERE site_id = ${site}`,
+		`${days} INSERT INTO refused (day, site_id, flight_id, reason, refused) SELECT day, ${site}, id, 'bot', 3 FROM d, flights WHERE id > 1000`,
+	])
+		await db.prepare(text).run();
+	const { db: watched, did } = counting(db);
+	const shelf = storage();
+	Object.assign(env, { FLIGHT_DB: watched, DB: shelf.library, MEDIA: shelf.bucket });
+	const route = createPlugin().routes?.admin as unknown as { handler: (ctx: object) => Promise<{ blocks: object[] }> };
+	const visit = async (view: string, id?: number) =>
+		JSON.stringify(
+			await route.handler({
+				input: { type: "block_action", action_id: `go:${view}`, value: { view, id } },
+				user: { id: "ada", role: 50, email: "ada@example.com" },
+				request: { url: "https://ads.example/" },
+			}),
+		);
+	const results = async () => (await showOrder(new Request("https://ads.example/results/x"), watched, "results", 1005, now, async () => new Response())).text();
+	const reads = async <T>(look: () => Promise<T>): Promise<[T, number]> => {
+		did.rows = 0;
+		return [await look(), did.rows];
+	};
+
+	const before = [await visit("orders", 1005), await visit("flights", 1005), await results(), (await everything(db)).flights];
+	await sumUp(db, now);
+	const [order, many] = await reads(() => visit("orders", 1005));
+	const [page, few] = await reads(results);
+	assert.ok(many < 10_000 && few < 10_000, `${many} and ${few} rows`);
+	assert.match(page, /36,500/);
+	assert.deepEqual([order, await visit("flights", 1005), page, (await everything(db)).flights], before, "and say what they said before");
 });
 
 test("no currency has other decimals than Cloudflare's runtime says", async () => {

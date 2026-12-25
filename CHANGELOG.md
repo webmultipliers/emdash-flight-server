@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.76.0
+
+- **The screens of orders, flights and sponsors read far less.** With 60 flights that ran for a year, a look at one order read 120,000 rows of the database, so 40 looks used up a day of Cloudflare's free plan. Now it reads about 8,000, and a sponsor's results page 6,000 instead of 25,000. Every number stays the same. The server adds up each day that is over, once, and the first time it does so for all of them.
+- **A flight with a goal no longer costs more the longer it runs.** Each question for an ad read a row for every day the flight had run.
+- **The first ad after a quiet time comes sooner.** A server that just started asked its database four times before it answered. Now it asks twice.
+- **The hourly work is spread over the hour.** Everything began in the same minute, which Cloudflare's free plan can stop when it takes long. Each job now has a minute of its own.
+- **The small print of an ad loads without a request.** The words behind an ad's label, and the script that chooses a spot, are now files that Cloudflare sends for free.
+
 ## 0.75.0
 
 - **A flood of requests can write only so much.** Cloudflare's spending limit covers requests, not databases, and each question for an ad wrote a row without end. Now a placement's questions are counted up to five times the site's daily limit, so 100,000 a day unless you changed it. After that ads still show, and Reports says which numbers are too low. A page that asks for 20 ads at once also counts as 20 against the limit for each sender. If you have the $5 plan, read [the new advice on the spending limit](docs/costs.md#set-a-spending-limit).

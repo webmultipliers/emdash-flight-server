@@ -1029,7 +1029,7 @@ async function resultsOf(db: D1Database, booked: Records, now: number, heading =
 	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today), booked) : "";
 	// One that isn't on the website has nothing served, and that isn't bad news.
 	if (booked.flights.length === 0 && links) return heading + links;
-	const placed = (await onSite(db, booked)) + (order.shares ? await soldAndGot(db, booked, now) : "");
+	const placed = (await onSite(db, booked, now)) + (order.shares ? await soldAndGot(db, booked, now) : "");
 	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed);
 }
 
@@ -1082,7 +1082,7 @@ async function soldAndGot(db: D1Database, booked: Records, now: number): Promise
 }
 
 /** What an order's ads did on the website, by day, and by placement when there are more. */
-async function onSite(db: D1Database, booked: Records): Promise<string> {
+async function onSite(db: D1Database, booked: Records, now: number): Promise<string> {
 	const order = booked.orders[0];
 	const its = "flight_id IN (SELECT id FROM flights WHERE order_id = ?1)";
 	const [counted, left, each] = await db.batch([
@@ -1093,8 +1093,13 @@ async function onSite(db: D1Database, booked: Records): Promise<string> {
 			.bind(order.id),
 		// Nothing is refused before an order starts. A day's slack covers every time zone.
 		db
-			.prepare(`SELECT reason, SUM(refused) AS refused FROM refused WHERE day >= ?2 AND ${its} GROUP BY reason ORDER BY refused DESC`)
-			.bind(order.id, addDays(order.starts, -1)),
+			.prepare(
+				// Each day of each of its flights is found by its key: a site has rows for all of its ads.
+				`WITH RECURSIVE days (day) AS (SELECT ?2 UNION ALL SELECT date(day, '+1 day') FROM days WHERE day < ?3)
+				SELECT r.reason, SUM(r.refused) AS refused FROM days d CROSS JOIN sites s CROSS JOIN flights f CROSS JOIN refused r ON r.day = d.day AND r.site_id = s.id AND r.flight_id = f.id
+				WHERE f.order_id = ?1 GROUP BY r.reason ORDER BY refused DESC`,
+			)
+			.bind(order.id, addDays(order.starts, -1), addDays(dayIn(now, "UTC"), 1)),
 		adsDid(db, "order", order.id),
 	]);
 	const ads = each.results as AdDid[];

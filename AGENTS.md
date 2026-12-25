@@ -206,7 +206,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/admin/Calendar.tsx`      | Draws that calendar, for `Blocks.tsx`                                                            |
 | `src/admin/Form.tsx`          | Every form, made of Kumo's fields. `form.ts` holds its rules, pure                              |
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
-| `scripts/tour.mjs`            | Takes the pictures of `docs/tour.md`: types a made-up booking into an empty dev server and opens six of its screens. Run it again when one of them changes |
+| `scripts/tour.mjs`            | Takes the pictures of `docs/tour.md`: types a made-up sponsor into an empty dev server, from prospect to renewal, opens eleven of its screens and draws the map of the records. Run it again when one of them changes |
 | `scripts/proof.mjs`           | Counts 1,000 showings, pauses an order during traffic and times decisions, against a dev server (`pnpm proof`) |
 | `scripts/preview-output.mjs`  | Puts a branch's build where Cloudflare's preview finds it. Never on main                       |
 | `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `drawings.ts` its pictures, `main.ts` the page. `gallery.ts` is a second one, with every kind of ad side by side and the places they can go, and `kinds.ts` is what both show (pure). They are pages of the website |
@@ -489,6 +489,7 @@ By subject. Read the ones for what you change.
 - Each document in `docs/` is about one job, for whoever runs a server. `README.md` is the way in: it says what this is and links to them. A new one goes in its table too, and `tests/docs.test.ts` checks that and every link.
 - The playground (`playground/`) runs `src/flight/` as it is, in a browser: its reasons, prices, audit and script are the server's, never copies, and `tests/playground.test.ts` compares its decisions with a real database. So what it imports can't need a server. It asks no address for anything (its content security policy forbids it), and everything in it says that it is made up.
 - The project's website (`website/`) says nothing of its own: its words are `README.md`, `CHANGELOG.md` and `docs/`, read by `readDocs()` (`src/docs.ts`). The home page takes parts of the README by their titles, and its build stops when one is gone. It has no script, and loads nothing from anyone else. Nothing of it is in a server.
+- `docs/never.md` quotes tests by their names. A test it names that is renamed or removed changes its line too.
 - `docs/start.md` is for people who don't write code. Its pictures and button names follow the screens: change them together.
 
 ## Checks

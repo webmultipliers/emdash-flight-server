@@ -21,6 +21,8 @@ export { parts, plain };
 export interface Page {
 	key: string;
 	name: string;
+	/** The day it was listed, from which its traffic is counted (traffic.ts). */
+	since?: string;
 }
 
 const TARGET = /^[a-z][a-z0-9-]{0,19}:[a-z0-9][a-z0-9_-]{0,79}$/;

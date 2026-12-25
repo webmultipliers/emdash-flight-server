@@ -7,6 +7,7 @@
 import { parts } from "./pages.ts";
 import { LATELY, type Lately, type Package, type Placement } from "./store.ts";
 import { addDays, span } from "./time.ts";
+import { ENOUGH as ENOUGH_ASKED, inAll } from "./traffic.ts";
 
 /** How many placements a site needs before one of them can be called usual. */
 const ENOUGH = 3;
@@ -65,24 +66,38 @@ export const about = (many: number): string => {
 	return (Math.round(many / step) * step).toLocaleString("en-US");
 };
 
+type Shared = Pick<Package, "voice" | "pages" | "choose" | "placements" | "days">;
+
+/** The one page, topic or word a package is for. For several, what they had together can't be told from each, because a page can fit more than one. */
+const onlyPage = (one: Pick<Package, "pages" | "choose">): string | undefined => (one.choose || parts(one.pages).length !== 1 ? undefined : one.pages);
+/** The pages of some packages that sayShare() needs, for lately(). */
+export const pagesFor = (some: Pick<Package, "pages" | "choose">[]): string[] => [...new Set(some.flatMap((one) => onlyPage(one) ?? []))];
+
+/** A page's traffic is an estimate, so it takes a week and this many requests before a share of it is said. */
+const FEW_DAYS = 7;
+
 /**
  * What a package's share of the last 30 days came to, in one sentence with those
- * days. Empty where it can't be known: without a share of its own, for some pages
- * only, because requests are counted by placement, or without 30 days to look at.
+ * days. Empty where it can't be known: without a share of its own, for several
+ * pages, or without enough days to look at.
  */
-export function sayShare(
-	one: Pick<Package, "voice" | "pages" | "choose" | "placements" | "days">,
-	did: Map<number, Lately>,
-	today: string,
-	only?: number,
-): string {
+export function sayShare(one: Shared, did: Map<number, Lately>, today: string, only?: number): string {
 	const ids = only === undefined ? parts(one.placements).map(Number) : [only];
 	const some = ids.map((id) => did.get(id));
-	if (one.voice <= 0 || one.pages !== "" || one.choose || some.length === 0 || some.some((each) => !each?.whole)) return "";
+	if (one.voice <= 0 || some.length === 0) return "";
+	const forDays = (days: number) => (one.days === days ? "" : ` That is for all ${days} days, and this package has ${one.days}.`);
+	const page = onlyPage(one);
+	if (page !== undefined) {
+		const each = some.flatMap((its) => its?.pages?.get(page) ?? []);
+		const { times, asked, since } = inAll(each);
+		const days = (Date.parse(today) - Date.parse(since)) / 86_400_000 + 1;
+		const part = Math.round((times * one.voice) / 100);
+		if (each.length < some.length || days < FEW_DAYS || asked < ENOUGH_ASKED || part === 0) return "";
+		return `From ${span(since, today)}, the pages it is for asked for an ad about ${about(times)} times, and ${one.voice}% of that would have been about ${about(part)}. This is an estimate.${forDays(days)}`;
+	}
+	if (one.pages !== "" || one.choose || some.some((each) => !each?.whole)) return "";
 	const asked = some.reduce((so, each) => so + (each?.requests ?? 0), 0);
 	const part = Math.round((asked * one.voice) / 100);
 	if (part === 0) return "";
-	return `From ${period(today)}, ${one.voice}% would have been about ${about(part)} of the ${asked.toLocaleString("en-US")} times a page asked for an ad.${
-		one.days === LATELY ? "" : ` That is for all ${LATELY} days, and this package has ${one.days}.`
-	}`;
+	return `From ${period(today)}, ${one.voice}% would have been about ${about(part)} of the ${asked.toLocaleString("en-US")} times a page asked for an ad.${forDays(LATELY)}`;
 }

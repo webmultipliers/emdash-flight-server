@@ -34,7 +34,7 @@ import { FRAGMENT, PREVIEW_DAYS } from "../preview.ts";
 import { suggested } from "../pricing.ts";
 import { type Beside, compared, period, sayShare } from "../past.ts";
 import { parts } from "../pages.ts";
-import type { Tagged } from "../check.ts";
+import { ENOUGH, inAll, sayPart } from "../traffic.ts";
 import { isTopic } from "../topics.ts";
 import { type AdDid, percent, rates } from "../report.ts";
 import { REPORTED_DAYS, sayReported } from "../reports.ts";
@@ -77,7 +77,7 @@ import { stepsOf, THANKS } from "../engine.ts";
 import { STEP_COUNTS, STEP_NAMES } from "../fills.ts";
 import { offerBlocks } from "./advertise.ts";
 import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
-import { brief } from "../time.ts";
+import { addDays, brief } from "../time.ts";
 import {
 	besideWhole,
 	chart,
@@ -1194,8 +1194,12 @@ flight.cmd.push(() => {
 	};
 }
 
+/** How many days a listed page can have no traffic before that is said. */
+const MISSED = 14;
+
 /** The topics of a site's pages: where they come from, and those a page already has. */
-function topical(site: Records["sites"][number], version: number, given: Record<string, string>, tags: Tagged | undefined): Block[] {
+function topical(site: Site, all: Records, given: Record<string, string>, { tags, lately: did }: Details, day: string): Block[] {
+	const { version } = all;
 	const listed = site.pages.filter((one) => isTopic(one.key));
 	const others = (tags?.topics ?? []).filter((one) => !listed.some((each) => each.key === one.key));
 	const known = (tags?.topics.length ?? 0) - others.length;
@@ -1208,6 +1212,36 @@ function topical(site: Records["sites"][number], version: number, given: Record<
 					? `Its flights can be for ${listed.length === 1 ? "one topic" : `${listed.length} topics`}. A page has a topic when it is among the tags the page has for search engines, or when the page sets it.`
 					: "Most pages have tags for search engines. Look at one, and pick those your flights can be for.",
 		},
+		...(site.pages.length > 0
+			? [
+					table(
+						[
+							{ key: "name", label: "Page, topic or word" },
+							{ key: "key", label: "Written as" },
+							{ key: "part", label: "Part of its requests", format: "number" },
+							{ key: "state", label: "State", format: "badge" },
+						],
+						site.pages.map((one) => {
+							const some = all.placements.filter((each) => each.site_id === site.id).flatMap((each) => did?.get(each.id)?.pages?.get(one.key) ?? []);
+							const part = inAll(some);
+							const missing = part.asked >= ENOUGH && part.times === 0 && part.since <= addDays(day, -MISSED);
+							return {
+								name: one.name,
+								key: one.key,
+								part: part.times > 0 ? sayPart(part) : "",
+								state: part.times > 0 ? "Found" : missing ? "Not found" : "Too soon to say",
+								by: { part: part.asked > 0 ? part.times / part.asked : -1 },
+							};
+						}),
+						"",
+						"topics",
+					),
+					{
+						type: "context",
+						text: `From the last ${LATELY} days, as an estimate. Not found means that no page with an ad had it for ${MISSED} days or more: its tag may have another name now, and a flight for it shows nowhere.`,
+					} as Block,
+				]
+			: []),
 		...(tags?.problem ? [{ type: "banner", variant: "alert", title: "The page couldn’t be read", description: tags.problem } as Block] : []),
 		...(tags && !tags.problem && others.length === 0
 			? [
@@ -1795,7 +1829,7 @@ function tabbed(
 								details.lately ?? new Map(),
 							),
 							heading("What its pages are about"),
-							...topical(one, all.version, given, details.tags),
+							...topical(one, all, given, details, day),
 							heading("The code"),
 							...implementation(one, all, server),
 						],

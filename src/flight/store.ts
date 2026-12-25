@@ -30,6 +30,7 @@ import { readPlaces } from "./regions.ts";
 import { readLanguages } from "./languages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
+import { dated, type Part as PagePart, partsOn } from "./traffic.ts";
 import { NEW_KEY, ready } from "./schema.ts";
 import { allows, offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
@@ -589,14 +590,17 @@ export interface Lately {
 	whole: boolean;
 	/** Each of those days with anything on it, in no order. */
 	days: { day: string; served: number; seen: number }[];
+	/** What each listed page, topic or word had of the requests, where that was asked for. */
+	pages?: Map<string, PagePart>;
 }
 
 export const LATELY = 30;
 
 /** What each placement did in the last 30 days, today included. One without an entry has done nothing. */
-export async function lately(db: D1Database, today: string, site = 0): Promise<Map<number, Lately>> {
+export async function lately(db: D1Database, today: string, site = 0, pages?: string[]): Promise<Map<number, Lately>> {
 	await ready(db);
 	const first = addDays(today, 1 - LATELY);
+	const parted = pages && pages.length > 0 ? partsOn(db, { from: first, to: today }, { site, pages }) : undefined;
 	const [days, before] = await db.batch([
 		db
 			.prepare(
@@ -623,6 +627,7 @@ export async function lately(db: D1Database, today: string, site = 0): Promise<M
 			days: [...one.days, { day, served, seen }],
 		});
 	}
+	for (const [id, its] of (await parted) ?? []) Object.assign(did.get(id) ?? {}, { pages: its });
 	return did;
 }
 
@@ -1568,6 +1573,8 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 	);
 	if (id === null && actor.sites && isShared(table)) row.made_for = actor.sites[0];
 	if (id === null && table === "prospects") row.at = now;
+	if (table === "sites")
+		row.pages = JSON.stringify(dated(JSON.parse(String(row.pages)), (old as unknown as Site | undefined)?.pages ?? [], dayIn(now, String(row.time_zone))));
 	const columns = Object.keys(row);
 
 	const before =

@@ -18,7 +18,7 @@ To count each ad once, it keeps a random code for it, with the time and what was
 
 A reader's IP address and browser name come with every request, as on any website. The server uses them for a moment, to limit floods and leave out known bots, and doesn't store them. It says which network the request comes from too, such as a phone company's. The server only looks whether that is one of a list of hosting companies, and adds to the day's total of such showings. Which network it was is stored nowhere. Cloudflare, which runs the server for you, handles them as [its own policy](https://www.cloudflare.com/privacypolicy/) says.
 
-To choose an ad, the server also uses what is in this table, each only where one of your ads is for some of them. All of it is used while the question is answered, and **none of it is kept**, logged, sent back or told to a sponsor.
+To choose an ad, the server also uses what is in this table, each only where one of your ads is for some of them. All of it is used while the question is answered, and **none of it is kept with a reader**, logged, sent back or told to a sponsor.
 
 | What | Where from | What the server is told |
 | --- | --- | --- |
@@ -28,6 +28,8 @@ To choose an ad, the server also uses what is in this table, each only where one
 | How the reader came | The browser | One of five words: a search engine, a social network, another website, another page of yours, or not known. Never the address they came from, or what they searched for |
 | Whether the browser asks for less data | The browser's setting | Yes or no |
 | The kind of device | The width of the window | Phone, tablet or desktop |
+
+One of these leaves a number behind: how often each page, topic and word of your list was asked for an ad on a day, as a total for each placement. Nothing in it says who was there, or which pages one reader saw.
 
 If your own privacy policy lists what is used to choose ads, you could write: *"Which ad you see depends on the page, and can depend on your country, region or city as your internet address suggests it, the time, the kind of device, how you came to this page (such as from a search engine) and whether your browser asks for less data. We don't keep any of this, and build no profile of you."* Leave out what your ads don't use. Some laws treat what a page reads from the browser as they treat cookies: have someone who knows yours confirm it.
 

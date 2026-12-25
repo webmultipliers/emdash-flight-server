@@ -34,6 +34,7 @@ import { LANGUAGE } from "./languages.ts";
 import type { Place } from "./regions.ts";
 import { ready } from "./schema.ts";
 import { TOTAL } from "./sums.ts";
+import { sampled } from "./traffic.ts";
 import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { overOn, versionOn } from "./days.ts";
 import { addDays, dayIn, isTimeZone, leftThisHour, leftToday, weekHourIn } from "./time.ts";
@@ -258,7 +259,7 @@ export async function booked(db: D1Database, site: Site, placement: string, toda
 const MOST_VALUES = 100;
 
 /** Add rows to a table's totals, in as many statements as D1 needs and all of them or none. */
-function insertAll(db: D1Database, into: string, rows: (string | number)[][], change: string): Promise<unknown> {
+function insertAll(db: D1Database, into: string, rows: (string | number)[][], change: string): Promise<D1Result[]> {
 	const many = Math.floor(MOST_VALUES / rows[0].length);
 	const some = Array.from({ length: Math.ceil(rows.length / many) }, (_, at) => rows.slice(at * many, (at + 1) * many));
 	return db.batch(
@@ -460,14 +461,31 @@ export async function decide(
 			1,
 			found.reduce((so, one) => so + (one.meta.rows_read ?? 0), 0),
 		);
+		const listed = new Set(site.pages.map((page) => page.key));
+		const pages = (id: number) =>
+			answers.flatMap((one, index) => (spots.get(asked.placements[index].id)?.id === id && !one.keep ? [asked.placements[index].keys] : []));
+		const some = requests.some(([, id]) => pages(id as number).some((keys) => keys.some((key) => listed.has(key))));
 		later(
 			insertAll(
 				db,
 				"requests (day, placement_id, requests, filled, thanks, trips, looked)",
 				requests,
 				// Nothing but this stops a flood from being written, because Cloudflare's spending limit doesn't cover its databases.
-				`requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks, trips = trips + excluded.trips, looked = looked + excluded.looked WHERE requests < ${site.ceiling * TALLIED}`,
-			),
+				`requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks, trips = trips + excluded.trips, looked = looked + excluded.looked WHERE requests < ${site.ceiling * TALLIED}${some ? " RETURNING placement_id, requests" : ""}`,
+			).then(async (done) => {
+				// What came past that end isn't among these, so its pages aren't counted either.
+				const tallied = done.flatMap((one) => one.results as { placement_id: number; requests: number }[]);
+				const rows = some
+					? sampled(
+							tallied.map((one) => ({ placement: one.placement_id, so: one.requests, pages: pages(one.placement_id) })),
+							listed,
+							random,
+						)
+					: [];
+				if (rows.length === 0) return done;
+				const added = rows.map(([placement, page, times]) => [placement, page, today, times]);
+				return [...done, ...(await insertAll(db, "page_totals (placement_id, page, day, times)", added, "times = times + excluded.times"))];
+			}),
 		);
 	}
 	if (unseen.size > 0 && !bot) {

@@ -15,6 +15,8 @@ import { brief, inMonth } from "../time.ts";
 import { audits } from "./audit.ts";
 import { accounting } from "./books.ts";
 import { splitting } from "./shares.ts";
+import { about } from "../past.ts";
+import { ENOUGH, ONE_IN, sayPart } from "../traffic.ts";
 import { chart, counts, extra, heading, open, opens, RATED, stats, table } from "./shared.ts";
 
 /** Rows added up by what they share, the most served first. */
@@ -175,6 +177,44 @@ function unsold(path: Path[]): Block[] {
 	];
 }
 
+/** What part of each placement's requests came from each listed page, topic and word. */
+function abouts(pages: Report["pages"]): Block[] {
+	if (pages.length === 0) return [];
+	return [
+		{
+			type: "accordion",
+			label: "What the pages were about",
+			block_id: "report-abouts",
+			default_open: false,
+			blocks: [
+				table(
+					[
+						{ key: "page", label: "Page, topic or word" },
+						{ key: "placement", label: "Placement" },
+						{ key: "said", label: "Part of its requests", format: "number" },
+						{ key: "times", label: "Asked for, about", format: "number" },
+						{ key: "since", label: "Counted since" },
+					],
+					pages.map(({ site, placement, page, part }) => ({
+						page,
+						placement: `${site}: ${placement}`,
+						said: sayPart(part) || "Too few to say",
+						times: part.asked < ENOUGH || part.times === 0 ? "" : about(part.times),
+						since: brief(part.since),
+						by: { said: part.times / part.asked, times: part.times, since: part.since },
+					})),
+					"",
+					"abouts",
+				),
+				{
+					type: "context",
+					text: `An estimate, from every request while a placement has few on a day and one in ${ONE_IN} after that. A page can fit several of them, so they don’t add up. It is what happened, not a promise.`,
+				},
+			],
+		},
+	];
+}
+
 /** Results for some days, a file for the sponsor, and what the orders are worth. */
 export function reports(
 	all: Records,
@@ -243,7 +283,7 @@ export function reports(
 			panels: [
 				{
 					label: "Placements",
-					blocks: [...unsold(shown.path)],
+					blocks: [...unsold(shown.path), ...abouts(shown.pages)],
 				},
 				{ label: "Sold and served", blocks: audits(delivery ?? { all: [], more: false }, all) },
 				{

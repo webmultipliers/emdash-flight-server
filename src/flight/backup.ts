@@ -30,6 +30,7 @@ export const KEPT: Record<string, string[]> = {
 	hidden_totals: ["day", "site_id", "flight_id"],
 	reader_reports: ["day", "flight_id", "creative_id", "placement_id", "reason"],
 	requests: ["day", "placement_id"],
+	page_totals: ["placement_id", "page", "day"],
 	changes: ["id"],
 	creative_words: ["creative_id", "ended"],
 	payments: ["id"],

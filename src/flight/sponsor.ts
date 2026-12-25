@@ -54,7 +54,7 @@ import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts
 import { stoppable, stopReports } from "./letters.ts";
 import { canRenew, FOLLOWED, lapsed, missing, owing, priceIn, renewsUntil, renewTime, schedule, shared as sharedDays, SOLD } from "./orders.ts";
 import { AIMS, type Page, parts } from "./pages.ts";
-import { sayShare } from "./past.ts";
+import { pagesFor, sayShare } from "./past.ts";
 import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send } from "./pay.ts";
 import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, readPrivate, readSizes, showPicture } from "./pictures.ts";
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
@@ -272,7 +272,8 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today);
 	const when = (one: Package, pages: string[]) => sayOpenings(open(one, pages), today, heldUntil(one, pages, spots, bookings, today));
 	const left = (one: Package, pages: string[], starts: string) => leftOf(one, pages, starts, spots, bookings);
-	const did = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
+	const told = sold.filter((one) => one.history);
+	const did = told.length > 0 ? await lately(db, today, site.id, pagesFor(told)) : new Map<number, Lately>();
 	return { site, spots, sold, today, open, when, left, did, codes: coded.results as Code[] };
 }
 

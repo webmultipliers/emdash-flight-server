@@ -13,6 +13,7 @@ import { answerChange, answersFor, answersOn } from "./approvals.ts";
 import { orderDays } from "./calendar.ts";
 import { asksOf } from "./places.ts";
 import { writePages } from "./pages.ts";
+import { pagesFor } from "./past.ts";
 import { clash, named, typed, when } from "./screens/shared.ts";
 import { check, tagsOf } from "./check.ts";
 import { creditsOf, endCredit, giveCredit, returnCredit, useCredit } from "./credits.ts";
@@ -939,7 +940,16 @@ export function createPlugin() {
 					const amending = links && one ? await waitingOn(db, one.id, now, sites) : undefined;
 					const attempts = one?.view === "orders" ? await attemptsOf(db, one.id) : undefined;
 					const stripe = one?.view === "orders" || view === "connections" ? await payAccount(db) : undefined;
-					const did = ["placements", "packages", "sites", "overview"].includes(view) ? await lately(db, today) : undefined;
+					const did = ["placements", "packages", "sites", "overview"].includes(view)
+						? await lately(
+								db,
+								today,
+								0,
+								one?.view === "sites"
+									? all.sites.filter((each) => each.id === one.id).flatMap((each) => each.pages.map((page) => page.key))
+									: pagesFor(all.packages),
+							)
+						: undefined;
 					for (const id of did?.keys() ?? []) if (!all.placements.some((each) => each.id === id)) did?.delete(id);
 					const clicked = ["orders", "creatives", "mentions"].includes(view)
 						? await clicksSoFar(

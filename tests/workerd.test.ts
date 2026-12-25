@@ -222,7 +222,7 @@ test("showings that are told twice, some of them at once, count once, and write 
 
 test("a day of traffic is estimated within a tenth of the rows the database says", async () => {
 	const { db: watched, did } = counting(db);
-	const site = await add(db, "sites", { name: "Day", key: "day", domains: "day.example", time_zone: "UTC" });
+	const site = await add(db, "sites", { name: "Day", key: "day", domains: "day.example", time_zone: "UTC", pages: "/a A\n/b B" });
 	const order = String(await add(db, "orders", its.orderValues));
 	for (const [key, flights] of [
 		["one", 1],
@@ -242,7 +242,13 @@ test("a day of traffic is estimated within a tenth of the rows the database says
 		const at = now + reader * 60;
 		const work: Promise<unknown>[] = [];
 		const page = reader % 5 === 0 ? ["one", "three", "none"] : [reader % 3 === 0 ? "one" : reader % 3 === 1 ? "three" : "none"];
-		const answer = await decide(watched, { v: 1, site: "day", placements: page.map((id) => ({ id })) }, origin, at, (one) => work.push(one));
+		const answer = await decide(
+			watched,
+			{ v: 1, site: "day", keys: reader % 2 === 0 ? ["/a", "/b"] : ["/c"], placements: page.map((id) => ({ id })) },
+			origin,
+			at,
+			(one) => work.push(one),
+		);
 		requests += 2;
 		await Promise.all(work);
 		for (const { token } of (answer?.placements ?? []) as { token?: string }[]) {

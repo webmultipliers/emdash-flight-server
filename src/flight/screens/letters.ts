@@ -3,9 +3,10 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { onPage } from "../load.ts";
-import { HEARS_BACK, type Letter, LETTERS, MOST_PEOPLE } from "../sending.ts";
+import { HEARS_BACK, type Letter, LETTERS, MOST_PEOPLE, WORDED } from "../sending.ts";
 import type { Details, Place } from "../screens.ts";
 import type { Records } from "../store.ts";
+import { asTemplate, starting } from "./templates.ts";
 import { EMAILS, go, type Listing, listing, open, opens, table } from "./shared.ts";
 
 const STATES: Record<Letter["status"], string> = { draft: "Waits for you", waiting: "In line", sent: "Sent", failed: "Not sent", skipped: "Left out" };
@@ -40,7 +41,7 @@ export function letterTable(list: Letter[], its?: Listing): Block {
 
 const NONE = "Emails can’t be sent yet.";
 
-export function letters(id: Place["id"], all: Records, { emails }: Details, given: Record<string, string>): Block[] {
+export function letters(id: Place["id"], all: Records, { emails, templates }: Details, given: Record<string, string>): Block[] {
 	const one = all.letters.find((each) => each.id === id);
 	const off: Block[] = emails?.on ? [] : [{ type: "banner", variant: "alert", title: "No mail service", description: NONE }, EMAILS];
 	if (!one) {
@@ -106,13 +107,15 @@ export function letters(id: Place["id"], all: Records, { emails }: Details, give
 	const back = one.status === "sent" && one.returned !== "";
 	const form = {
 		type: "form",
-		block_id: `letter-${one.id}-${one.at}-${one.status}`,
+		block_id: `letter-${one.id}-${one.at}-${one.status}-${templates?.filled?.which ?? ""}`,
 		fields: [said(`To (up to ${MOST_PEOPLE} addresses, with commas between)`, "address"), said("Subject", "subject"), said("Email", "text", true)],
 		submit: { label: back ? "Send it again" : "Send it", action_id: `letter:send:${one.id}` },
 	} as Block;
+	const words = one.text !== "" && WORDED.includes(one.kind);
 	return [
 		{ type: "header", text: LETTERS[one.kind] ?? "Email" },
 		{ type: "actions", elements: buttons },
+		...(words && templates && (one.status !== "sent" || back) ? starting("letters", one.id, templates, one.kind) : []),
 		...(one.status === "sent"
 			? [
 					{
@@ -152,5 +155,6 @@ export function letters(id: Place["id"], all: Records, { emails }: Details, give
 						elements: [{ type: "button", action_id: "letter-skip", label: "Don’t send it", value: one.id, style: "danger" }],
 					} as Block,
 				]),
+		...(words ? asTemplate("letters", one.id, all) : []),
 	];
 }

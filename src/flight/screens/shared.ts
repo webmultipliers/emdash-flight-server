@@ -426,3 +426,14 @@ export const yoursIn = ({ labels, facts }: Labeled): Record<string, string> => (
 
 /** What was typed in one of a record's smaller forms, when it couldn't be saved. Null when nothing was. */
 export const typed = (given: Record<string, string>, action: string, name: string): string | null => given[`${action}.${name}`] ?? null;
+
+/** A form as words, for someone who can't change what it holds. */
+export function said(form: Extract<Block, { type: "form" }>): Block {
+	const words = (field: (typeof form.fields)[number]): string => {
+		const { initial_value: value } = field as { initial_value?: unknown };
+		const names = new Map("options" in field ? (field.options as { value: string; label: string }[]).map((one) => [one.value, one.label]) : []);
+		if (typeof value === "boolean") return value ? "Yes" : "No";
+		return (Array.isArray(value) ? value : [value ?? ""]).map((one) => names.get(String(one)) ?? String(one)).join(", ");
+	};
+	return { type: "fields", fields: form.fields.map((field) => ({ label: field.label, value: words(field) })).filter((one) => one.value !== "") };
+}

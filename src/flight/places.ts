@@ -7,6 +7,7 @@ export type View =
 	| "connections"
 	| "deals"
 	| "letters"
+	| "templates"
 	| "overview"
 	| "availability"
 	| "requests"
@@ -44,6 +45,7 @@ export const PAGES: MenuPage[] = [
 		{ view: "packages", label: "Packages", icon: "tag" },
 		{ view: "codes", label: "Discount codes", icon: "tag" },
 		{ view: "letters", label: "Emails", icon: "envelope" },
+		{ view: "templates", label: "Templates", icon: "copy" },
 	]),
 	...folder("Delivery", [
 		{ view: "orders", label: "Orders", icon: "megaphone" },

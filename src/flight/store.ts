@@ -670,7 +670,7 @@ export type Values = Record<string, unknown>;
 export type Row = Record<string, string | number | null>;
 
 /** The longest terms a site can have, in characters. Every request keeps a copy. */
-const MOST_TERMS = 20000;
+export const MOST_TERMS = 20000;
 
 const text = (values: Values, name: string): string => (typeof values[name] === "string" ? values[name].trim() : "");
 

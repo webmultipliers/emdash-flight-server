@@ -58,6 +58,7 @@ import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
 import { letters } from "./screens/letters.ts";
+import { starting, templates, type Templating } from "./screens/templates.ts";
 import { NONE, activity, waiting } from "./screens/activity.ts";
 import { changing, type Many } from "./screens/many.ts";
 import { overview, update, updated } from "./screens/overview.ts";
@@ -182,6 +183,8 @@ export interface Details {
 	/** On a record's screen: its notes, who one can be for, and who looks. On the Overview, the ones for whoever looks, and what they are on. */
 	notes?: { its: Note[]; readers: Someone[]; me: string };
 	waits?: { notes: Note[]; names: Records };
+	/** On the Templates screen, and beside a form that can start from one. */
+	templates?: Templating;
 	/** On the screen that changes several records at once. */
 	many?: Many;
 	/** On the Overview, until the first ad was served. */
@@ -235,6 +238,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 	if (view === "connections") return connections(all, details.connections ?? [], details.stripe ?? null, server);
 	if (view === "accounts") return accounts(id, all, details.accounts ?? [], given, server, details.invite);
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);
+	if (view === "templates") return templates(id, all, details.templates ?? { list: [] }, given, server);
 	if (view === "letters") return letters(id, all, details, given);
 	if (view === "requests") return requests(id, all, details, given, server, now);
 	if (view === "reports")
@@ -260,10 +264,11 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 					...(view === "creatives" || view === "sites" ? [library(server)] : []),
 				],
 			},
+			...(details.templates ? starting(view, id, details.templates) : []),
 			...(view === "packages" ? history(all, details.lately) : []),
 			{
 				type: "form",
-				block_id: `${view}-new-${all.version}`,
+				block_id: `${view}-new-${details.templates?.filled?.which ?? ""}-${all.version}`,
 				fields: fields(view, all, id, given, today, details.images),
 				submit: { label: `Add ${ONE[view]}`, action_id: `save:${view}:new${given.back === "overview" ? ":overview" : ""}` },
 			},

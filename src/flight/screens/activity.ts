@@ -44,6 +44,7 @@ const PLACES: Record<string, [label: string, view: View]> = {
 	staff: ["People", "staff"],
 	account: ["Accounts", "accounts"],
 	waiting: ["Waiting list", "requests"],
+	template: ["Templates", "templates"],
 	server: ["The server", "connections"],
 	screen: ["The server", "version"],
 };

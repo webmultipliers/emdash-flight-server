@@ -15,6 +15,7 @@
  */
 
 import { tidyNotes } from "./notes.ts";
+import { tidyTemplates } from "./templates.ts";
 import { ACT, markOf } from "./acts.ts";
 import { THANKS_ID } from "./engine.ts";
 import { forgetFollowed } from "./follow.ts";
@@ -253,6 +254,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 		"emails about deleted requests": () =>
 			db.prepare("DELETE FROM letters WHERE request_id <> 0 AND request_id NOT IN (SELECT id FROM sponsor_requests)").run(),
 		notes: () => tidyNotes(db),
+		templates: () => tidyTemplates(db, now),
 		"checked links": () => forgetFollowed(db, now),
 		// Keys from before 0.7.0. A day after the update there are none, and this reads nothing.
 		"tokens from before 0.7.0": () =>

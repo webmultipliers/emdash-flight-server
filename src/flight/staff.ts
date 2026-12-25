@@ -11,6 +11,7 @@ import { type Listed, load, naming } from "./load.ts";
 import { ready } from "./schema.ts";
 import { beyond, isShared, listOf } from "./scope.ts";
 import type { View } from "./screens.ts";
+import { said } from "./screens/shared.ts";
 import { type Actor, Problem, type Values } from "./store.ts";
 
 /** Each job includes the ones before it. */
@@ -84,6 +85,7 @@ const TAKES: Record<string, Job> = {
 	advertise: "sell",
 	...{ note: "sell", "note-done": "read", "note-drop": "sell" },
 	...{ many: "sell", "many-do": "sell" },
+	...{ "template-keep": "sell", template: "sell", "template-drop": "sell" },
 };
 /** The least that a change to each kind of record takes. A site is an administrator's. */
 const CHANGES: Partial<Record<Listed, Job>> = {
@@ -92,12 +94,14 @@ const CHANGES: Partial<Record<Listed, Job>> = {
 };
 /** The screens everyone with a job opens. Any other is about the server itself, and takes an administrator. */
 const OPEN: View[] = [
-	...(["overview", "requests", "deals", "letters", "availability", "test", "reports", "activity"] as const),
+	...(["overview", "requests", "deals", "letters", "templates", "availability", "test", "reports", "activity"] as const),
 	...(["orders", "flights", "creatives", "sponsors", "mentions", "placements", "packages", "codes", "prospects", "sites"] as const),
 ];
 
 const enough = (job: Job, least: Job | undefined): boolean => least !== undefined && RANK.indexOf(job) >= RANK.indexOf(least);
-export const canSee = ({ job }: Person, view: View): boolean => job === undefined || OPEN.includes(view);
+/** Templates have no site, and hold what one asks and writes. So they are for whoever works on all of them. */
+const apart = (sites: number[] | undefined, what: unknown): boolean => sites !== undefined && String(what).startsWith("template");
+export const canSee = ({ job, sites }: Person, view: View): boolean => job === undefined || (OPEN.includes(view) && !apart(sites, view));
 
 /** A press or a form: what it does, and the record it is about, if there is one. */
 interface Asked {
@@ -211,9 +215,10 @@ function read(action: string, value?: unknown): Asked {
 }
 
 /** Whether a job takes this, whatever the record. */
-export function may({ job }: Person, action: string, value?: unknown): boolean {
+export function may({ job, sites }: Person, action: string, value?: unknown): boolean {
 	if (job === undefined) return true;
 	const { verb, table, uses } = read(action, value);
+	if (apart(sites, verb) || apart(sites, (value as { view?: unknown } | undefined)?.view)) return false;
 	if (!enough(job, TAKES[verb])) return false;
 	if (verb === "go") {
 		const { view, id } = (value ?? {}) as { view?: View; id?: unknown };
@@ -295,17 +300,6 @@ export async function permit(db: D1Database, person: Person, interaction: BlockI
 	for (const [table, ids] of Object.entries(named) as [Listed, number[]][])
 		if (ids.some((id) => !(seen[table] as { id: number }[]).some((one) => one.id === id)))
 			throw new Problem("Something in this form is gone, or belongs to a site you don’t work on.");
-}
-
-/** A form as words, for someone who can't change what it holds. */
-function said(form: Extract<Block, { type: "form" }>): Block {
-	const words = (field: (typeof form.fields)[number]): string => {
-		const { initial_value: value } = field as { initial_value?: unknown };
-		const names = new Map("options" in field ? (field.options as { value: string; label: string }[]).map((one) => [one.value, one.label]) : []);
-		if (typeof value === "boolean") return value ? "Yes" : "No";
-		return (Array.isArray(value) ? value : [value ?? ""]).map((one) => names.get(String(one)) ?? String(one)).join(", ");
-	};
-	return { type: "fields", fields: form.fields.map((field) => ({ label: field.label, value: words(field) })).filter((one) => one.value !== "") };
 }
 
 /**

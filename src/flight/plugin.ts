@@ -98,6 +98,7 @@ import { offered, unlist } from "./waiting.ts";
 import { newsOf, VERSION, versionsRun } from "./updates.ts";
 import { isPlan, metered, setPlan, usage } from "./usage.ts";
 import { activity, namedIn, readLooking } from "./activity.ts";
+import { dropTemplate, fill, FROM, keepTemplate, saveTemplate, takeTemplate, templatesOf } from "./templates.ts";
 import { addNote, closeNote, isNoted, notesOf, readersOf, waitingFor } from "./notes.ts";
 import { dropView, type Looks, saveView, viewsFor } from "./views.ts";
 
@@ -198,6 +199,10 @@ async function act(
 			const { text, person } = interaction.values;
 			const done = await addNote(db, library, { table, id: Number(which), text, person }, { ...actor, id: who.id }, now, server);
 			return { place: { view: table, id: Number(which), tab: NOTES }, done };
+		}
+		if (verb === "template") {
+			await saveTemplate(db, Number(table), interaction.values, actor, now);
+			return { place: { view: "templates", id: Number(table) }, done: "Saved." };
 		}
 		if (verb === "many") {
 			// Nothing is written yet: this only says what would be.
@@ -433,6 +438,21 @@ async function act(
 			const { list, given } = await saveView(db, who, (value ?? {}) as Record<string, unknown>, now);
 			return { place: { view: list, given }, done: "Saved. It is under Views." };
 		}
+		case "template-keep": {
+			const { view: from, id } = (value ?? {}) as { view?: unknown; id?: unknown };
+			if (typeof from !== "string" || !isListed(from) || !Object.hasOwn(FROM, from)) throw new Problem("That is gone.");
+			const all = await load(db, { now, ids: { [from]: [Number(id)] } });
+			return {
+				place: { view: "templates", id: await keepTemplate(db, from, Number(id), all, actor, now) },
+				done: "Kept as a template. This is what it holds.",
+			};
+		}
+		case "template-take":
+			await takeTemplate(db, Number(value), actor, now);
+			return { place: { view: "templates", id: Number(value) }, done: "Kept. You can start from it now." };
+		case "template-drop":
+			await dropTemplate(db, Number(value), actor, now);
+			return { place: { view: "templates" }, done: "Deleted. What was made from it stays." };
 		case "note-done":
 		case "note-drop": {
 			const { id, view: on, on: which } = (value ?? {}) as { id?: unknown; view?: unknown; on?: unknown };
@@ -810,6 +830,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "propose") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
 		if (verb === "many") return toPlace({ view, id: "many", given: { ...typedBack(interaction.values), ids: id } });
 		if (verb === "note") return toPlace({ view, id: Number(id), tab: NOTES, given: typedIn(interaction.action_id, interaction.values) });
+		if (verb === "template") return { view: "templates", id: Number(view), given: typedText(interaction.values) };
 		if (verb === "take") return { view: "sponsors", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "talk" || verb === "redeemed") return { view: "creatives", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "change" || verb === "choose") return { view: "creatives", id: Number(on), given: typedIn(interaction.action_id, interaction.values) };
@@ -860,6 +881,8 @@ function same(interaction: BlockInteraction): Place {
 		(interaction.action_id.startsWith("link-") || ["payment-off", "credit-back", "invoice-new", "invoice-off"].includes(interaction.action_id))
 	)
 		return { view: "orders", id: Number((interaction.value as { id: number }).id) };
+	if (interaction.type === "block_action" && interaction.action_id === "template-keep") return toPlace(interaction.value);
+	if (interaction.type === "block_action" && interaction.action_id.startsWith("template-")) return { view: "templates", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("import-")) return { view: "backup" };
 	if (interaction.type === "block_action" && (interaction.action_id.startsWith("connect-") || interaction.action_id === "stripe-off"))
 		return { view: "connections" };
@@ -972,6 +995,11 @@ export function createPlugin() {
 					if (all.part && all.part.sorts.length > 0) Object.assign(all.part, { saved: await viewsFor(db, all.part.table, who), shares: who.shares });
 					// Getting the first ad to show, and the first one sold, is an administrator's work.
 					if (person.job) Object.assign(all.has, { served: 1, sold: 1 });
+					const { template = "", ...given } = place.given ?? {};
+					const offers = !sites && (place.view === "templates" || (place.view in FROM && place.id !== undefined && place.id !== "many"));
+					const templates = offers ? await templatesOf(db, Number(template) || Number(place.id) || 0) : undefined;
+					const filled = templates && template ? fill(template, place.view, Number(place.id) || undefined, templates, all) : null;
+					if (filled) place = { ...place, given: { ...filled.given, ...given } };
 					const { view, id } = place;
 					const one = (isTable(view) || view === "requests") && typeof id === "number" ? { view, id } : null;
 					const [changes, counted, pictures, ads] = await Promise.all([
@@ -1110,6 +1138,7 @@ export function createPlugin() {
 							usage: view === "overview" && !person.job ? await usage(db, now) : undefined,
 							guide,
 							activity: team,
+							templates: templates && { list: templates, takes: person.job === undefined, ...(filled && { filled }) },
 							limited: person.job !== undefined,
 							notes: one ? { its: await notesOf(db, one.view, one.id), readers: await readersOf(db, bindings.DB, one.view, one.id), me: who.id } : undefined,
 							waits: mine && { notes: mine, names: await namedIn(db, mine, now, sites) },

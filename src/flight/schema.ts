@@ -1002,6 +1002,18 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE alerts ADD COLUMN person TEXT NOT NULL DEFAULT ''",
 		"CREATE INDEX IF NOT EXISTS changes_actor ON changes (actor)",
 	],
+	// 0.90.0: what the next package, ad, terms or email starts from (templates.ts).
+	[
+		`CREATE TABLE IF NOT EXISTS templates (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			kind TEXT NOT NULL,
+			name TEXT NOT NULL,
+			words TEXT NOT NULL,
+			at INTEGER NOT NULL,
+			actor TEXT NOT NULL,
+			waits INTEGER NOT NULL DEFAULT 0
+		)`,
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

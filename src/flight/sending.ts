@@ -16,6 +16,12 @@ export const LETTERS: Record<Kind, string> = {
 	invoice: "Invoice",
 };
 
+/** The emails whose words can be a template. The others are about numbers that are never the same twice. */
+export const WORDED: Kind[] = ["booked", "declined", "approve", "talk", "change", "ad", "live", "renew"];
+/** What stands in a template for what is different in each email. */
+const BLANK = /\{(link|sponsor|website|days|last day)\}/;
+export const blankIn = (text: string): string | null => BLANK.exec(text)?.[0] ?? null;
+
 /** What someone at a sponsor can look after. It is written behind their address in brackets, such as [billing, ads]. */
 export type Role = "billing" | "ads" | "results";
 export const ROLES: Record<Role, string> = { billing: "payments and invoices", ads: "the ad and its deadlines", results: "results" };

@@ -26,6 +26,7 @@ The menu has four folders, and Overview, Reports and Activity on their own.
 - **Accounts**: one [sign-in](selling.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
 - **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
+- **Templates**: what the next package, ad, terms or email can [start from](#templates).
 
 ### Delivery
 
@@ -109,6 +110,22 @@ A list then has a choice of tags beside its sites, and **Columns** offers **Tags
 Every record has **Notes** under **Notes and changes**. Write what a colleague should know, such as "Ada promised them the second week". Notes stay until someone deletes them, and no sponsor sees them.
 
 A note can be for one person. They get an email that a note waits, with a link and without its words, and the note is on their **Overview** until they press **Done**. You can only choose people who can open that record. The email needs a [mail service](emails.md).
+
+## Templates
+
+Keep what worked, and start the next one from it. Press **Save as a template**:
+
+- **A package or an ad**: on its screen, under **Settings**. A new one then offers it under **Start from**, above the form.
+- **A site's terms**: under its **Settings**, once they are saved. Another site's Settings offer them.
+- **An email's words**: on the email, under **Emails**. The next email of that kind offers them. The sponsor's name, your website, the days and the link are kept as `{sponsor}`, `{website}`, `{days}`, `{last day}` and `{link}`, and become the ones of the new email. An email that still has one of these in it isn't sent. Emails about payments and results have no templates, because their numbers are never the same twice.
+
+A template only fills in a form. Read it, change it, and nothing exists until you save. It never holds the sponsor, the days an offer ends, your tags or your own fields. A package's placements are ticked where a site has ones with the same keys. An ad made from a zip file can't be a template, because its files belong to it.
+
+While you have no package template, a new package offers three common ones: a share of one placement for 30 days, the whole page for a week, and a sponsored post with a share of the sidebar. They leave the price empty, because only you know what your site is worth.
+
+**Take them to another server.** Under **Templates**, download one or all of them, and choose **Bring some from a file** on the other server. Each waits there until an administrator has read it, with its links and, for an HTML ad, its code and the websites it loads from. It is then kept or deleted, and what nobody answers goes after a week. Pictures don't come along.
+
+Templates have no site, so only people who work on every site see them.
 
 ## Find anything, without the mouse
 

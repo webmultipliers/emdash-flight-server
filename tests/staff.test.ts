@@ -102,6 +102,7 @@ const VIEWS = [
 	"test",
 	"reports",
 	"activity",
+	"templates",
 	"backup",
 	"connections",
 	"claude",
@@ -543,4 +544,22 @@ test("the list of what everyone did leaves out what isn't someone's to see", asy
 	assert.doesNotMatch(wide, /Read only|every site/, "who has which job is for administrators");
 	assert.match(await drawn(ada.submit("activity", { who: "ada@example.com", kind: "flights" })), /"kind":"Flight"/);
 	assert.doesNotMatch(await drawn(ada.submit("activity", { who: "ada@example.com", kind: "flights" })), /"kind":"Order"/);
+});
+
+test("templates are for whoever works on every site, and a file of them for administrators", async () => {
+	const { ada, sam, job, order, theirs } = await two();
+	const drawn = async (some: Promise<Answer>) => JSON.stringify((await some).blocks);
+	await ada.press("template-keep", { view: "packages", id: theirs.packages });
+	await job("sell");
+	assert.doesNotMatch(await drawn(sam.visit("templates")), /SECRET|"text":"Templates"/);
+	assert.doesNotMatch(await drawn(sam.visit("packages", "new", { template: "1" })), /SECRET/);
+	assert.match((await sam.press("template-keep", { view: "orders", id: order })).toast?.message ?? "", /doesn’t include that/);
+	assert.match((await sam.press("template-drop", 1)).toast?.message ?? "", /doesn’t include that/);
+	await job("sell", "all");
+	const all = await drawn(sam.visit("templates"));
+	assert.match(all, /SECRET package/);
+	assert.doesNotMatch(all, /Bring some from a file/);
+	assert.match((await sam.press("template-take", 1)).toast?.message ?? "", /doesn’t include that/);
+	await job("read", "all");
+	assert.doesNotMatch(await drawn(sam.visit("templates", 1)), /template-drop|"template:1"/);
 });

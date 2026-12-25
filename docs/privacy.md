@@ -96,6 +96,8 @@ The change log says who changed what, by name, for as long as the server exists.
 
 A note one of you leaves on a record has its words, who wrote it, who it is for and when it was done. It stays until one of you deletes it, or its record is gone. **Remove personal details** deletes the notes on that sponsor, their orders and their ads.
 
+A template has who kept it and what it fills in, until you delete it. Write nothing personal in one: **Remove personal details** doesn’t look there.
+
 ## Copies
 
 - Cloudflare keeps every change to your databases for 30 days on the Workers Paid plan and 7 days on the free plan, so something you removed can still be brought back in that time.

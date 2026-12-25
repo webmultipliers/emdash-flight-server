@@ -383,6 +383,7 @@ test("every list, form and record can be drawn", async () => {
 			view === "overview" ||
 			view === "deals" ||
 			view === "letters" ||
+			view === "templates" ||
 			view === "availability" ||
 			view === "backup" ||
 			view === "requests" ||

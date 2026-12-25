@@ -75,6 +75,7 @@ export const KEPT: Record<string, string[]> = {
 	sites: ["id"],
 	views: ["id"],
 	notes: ["id"],
+	templates: ["id"],
 	imports: ["id"],
 };
 

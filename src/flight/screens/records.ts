@@ -82,6 +82,7 @@ import { STEP_COUNTS, STEP_NAMES } from "../fills.ts";
 import { offerBlocks } from "./advertise.ts";
 import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
 import { addDays, brief } from "../time.ts";
+import { asTemplate, starting } from "./templates.ts";
 import {
 	besideWhole,
 	chart,
@@ -2014,7 +2015,7 @@ export function record(
 		: undefined;
 	const form: Block = {
 		type: "form",
-		block_id: `${view}-${id}-${all.version}`,
+		block_id: `${view}-${id}-${details.templates?.filled?.which ?? ""}-${all.version}`,
 		fields: fields(view, all, id, { ...(details.code && { html: details.code.html }), ...given }, day, details.images),
 		submit: { label: "Save", action_id: `save:${view}:${id}` },
 	};
@@ -2076,6 +2077,9 @@ export function record(
 		},
 	];
 	const its = tabbed(view, id, all, stood, details, server, given, day, form);
+	const kept = view === "packages" || view === "creatives" || view === "sites" ? asTemplate(view, id, all) : [];
+	const offered = view === "sites" && details.templates ? starting(view, id, details.templates) : [];
+	for (const panel of its?.panels ?? []) if (panel.label === "Settings") panel.blocks = [...offered, ...panel.blocks, ...kept];
 	const panels = its && [...its.panels, { label: NOTES, blocks: past }].filter((one) => one.blocks.length > 0);
 	const first = panels?.findIndex((one) => one.label === (tab ?? its?.first)) ?? -1;
 	const tabs = panels && ({ type: "tab", block_id: `tabs-${view}-${id}`, panels, ...(first > 0 && { default_tab: first }) } as Block);

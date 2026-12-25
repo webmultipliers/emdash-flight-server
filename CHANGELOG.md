@@ -6,7 +6,10 @@ What each version changes for someone who runs a server, and anything to do afte
 
 - **See what everyone changed, in one place.** The new page **Activity** lists every change to a record: who, when, and what it was before and after. Choose a person or a kind of record, and open a record from its line. [How to use it](docs/admin.md#who-did-what-and-notes-to-a-colleague).
 - **Leave a note for a colleague.** Every record has notes under **Notes and changes**, which no sponsor sees. A note can be for one person: they get an email that it waits, and it is on their **Overview** until they press **Done**. The email has a link and not the note's words. [How notes work](docs/admin.md#who-did-what-and-notes-to-a-colleague).
-- **Going back:** An older version shows no notes. They are there again when you update.
+- **Start from what worked before.** Save a package, an ad, a site's terms or an email's words as a template, and start the next one from it. It fills in the form, and nothing exists until you save. A new package also offers three common ones while you have none of your own, with the price left to you. [How templates work](docs/admin.md#templates).
+- **Take templates to another server.** Download one or all of them as a file. On the other server, each waits until an administrator has read what it says, where it leads and what its code loads.
+- An ad costs what it did.
+- **Going back:** An older version shows no notes and no templates. They are there again when you update.
 
 ## 0.89.0
 

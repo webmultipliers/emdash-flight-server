@@ -11,7 +11,7 @@
  */
 
 import { ADS_OF } from "./ads.ts";
-import { follow, type Followed } from "./follow.ts";
+import { follow, forgetLink, type Followed } from "./follow.ts";
 import { deadIn, type Found, filesOf, readFound, TRIES } from "./found.ts";
 import { goneFiles } from "./html.ts";
 import { linksIn } from "./inside.ts";
@@ -47,7 +47,7 @@ async function due(db: D1Database, now: number): Promise<Creative[]> {
 }
 
 /** What is known of an ad's links after one more try. */
-async function links(ad: Creative, now: number, open: (url: string) => Promise<Followed | null>): Promise<Found> {
+async function links(db: D1Database, ad: Creative, now: number, open: (url: string) => Promise<Followed | null>): Promise<Found> {
 	const { dead: before = {}, works: trusted = {} } = readFound(ad.found);
 	const dead: NonNullable<Found["dead"]> = {};
 	const works: NonNullable<Found["works"]> = {};
@@ -58,7 +58,11 @@ async function links(ad: Creative, now: number, open: (url: string) => Promise<F
 		}
 		const is = await open(url);
 		const [tries, says] = before[url] ?? [0, ""];
-		if (is?.state === "broken") dead[url] = [tries + 1, is.says];
+		if (is?.state === "broken") {
+			dead[url] = [tries + 1, is.says];
+			// What was found out when someone last opened the ad's screen is no longer so.
+			if (tries === 0) await forgetLink(db, url);
+		}
 		// Nobody can tell this time. A link that was told as dead stays that, and any other starts again.
 		else if (is?.state === "unsure" && tries >= TRIES) dead[url] = [tries, says];
 	}
@@ -97,7 +101,7 @@ export async function lookAtAds(db: D1Database, bucket: R2Bucket, now: number, g
 			files++;
 		}
 		files += its.length;
-		const found: Found = { ...(gone.length > 0 && { gone }), ...(await links(ad, now, open)) };
+		const found: Found = { ...(gone.length > 0 && { gone }), ...(await links(db, ad, now, open)) };
 		await db
 			.prepare("UPDATE creatives SET found = ?, look_next = ? WHERE id = ?")
 			.bind(Object.keys(found).length > 0 ? JSON.stringify(found) : "", now + (found.dead ? SOON : DAILY), ad.id)

@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { rememberServer } from "../src/flight/address.ts";
 import type { Ad } from "../src/flight/creative.ts";
 import { goneFrom, isStopped, notesOn } from "../src/flight/found.ts";
+import { known } from "../src/flight/follow.ts";
 import { coded, upload } from "../src/flight/html.ts";
 import { lookAtAds, trustLinks } from "../src/flight/look.ts";
 import { needsAttention, type Values } from "../src/flight/store.ts";
@@ -143,7 +144,13 @@ test("a storage that doesn’t answer says nothing about an ad", async () => {
 test("a page that is gone is told once within two days, and pauses the ad only where the site says so", async () => {
 	const { db, site, order, pass, state, shows, creative, ad } = await office();
 	assert.deepEqual(await pass(NOW, 1), []);
+	const url = "https://northwind-hosting.com/";
+	await db
+		.prepare("INSERT INTO followed (url, at, state, says) VALUES (?, ?, 'ok', 'Its link opens.')")
+		.bind(url, NOW + DAY)
+		.run();
 	const emails = await pass(NOW + DAY, 2, answer(404));
+	assert.equal((await known(db, [url], NOW + 2 * DAY)).size, 0, "its screen doesn’t say that the link opens");
 	assert.deepEqual(
 		emails.map((one) => one.subject),
 		["Northwind’s ad leads to a dead page"],

@@ -17,7 +17,7 @@ You need:
    [![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server)
 
 2. Where it asks for `SETUP_CODE`, make up a password of 16 characters or more. Keep it: you need it once, in a minute.
-3. When it is done, decide on the server's address. Cloudflare gives it one that ends in `workers.dev`, which works. To use your own, open the Worker in Cloudflare, then Settings, Domains & Routes, and add one such as `sponsors.example.com`. Decide now: your sign-in works only at the address where you make it. Avoid addresses that start with `ads.`, because ad blockers stop those.
+3. When it is done, decide on the server's address. Cloudflare gives it one that ends in `workers.dev`, which works. To use your own, open the Worker in Cloudflare, then Settings, Domains & Routes, and add one such as `sponsors.example.com`. [Your own domain](own-domain.md) says what you need for that and what it gets you. It is easiest now, because your sign-in works only at the address where you make it, but you can also move later. Avoid addresses that start with `ads.`, because ad blockers stop those.
 4. Open `/_emdash/admin` at that address. Enter the setup code and make your sign-in.
 
 ## 2. Connect your website

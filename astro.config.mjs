@@ -67,7 +67,12 @@ export default defineConfig({
 	],
 	vite: {
 		plugins: [smallerScripts, flightFirst],
-		define: { __FLIGHT_REPOSITORY__: JSON.stringify(repository), __FLIGHT_ASKS__: JSON.stringify(asks), __FLIGHT_NOTES__: JSON.stringify(notes) },
+		define: {
+			__FLIGHT_QUEUE__: JSON.stringify(Boolean(process.env.EMAIL_QUEUE)),
+			__FLIGHT_REPOSITORY__: JSON.stringify(repository),
+			__FLIGHT_ASKS__: JSON.stringify(asks),
+			__FLIGHT_NOTES__: JSON.stringify(notes),
+		},
 	},
 	devToolbar: { enabled: false },
 });

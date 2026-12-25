@@ -105,7 +105,8 @@ test("the thank-you names who chose to be named, is no ad, and costs an answer u
 	assert.deepEqual(asked(), { requests: 2, filled: 1, thanks: 1 }, "one row, as for any request");
 
 	await count(db, { v: 1, token: answer.token, events: ["served", "seen", "click"] }, ORIGIN, NOW + 5);
-	for (const table of ["totals", "used_tokens", "refused"]) assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n, 0, table);
+	for (const table of ["totals", "used_tokens", "used_together", "refused"])
+		assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n, 0, table);
 
 	assert.deepEqual(await ask({ token: answer.token }), { keep: true });
 	assert.equal(asked().requests, 2, "what stays is no new request");

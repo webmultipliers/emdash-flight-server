@@ -4,15 +4,17 @@ The software is free. Cloudflare bills your account for what it uses.
 
 ## What an ad uses
 
-Measured with version 0.7.0. Later versions added nothing to an ordinary ad.
+Measured with version 0.7.0, and the rows written with 0.83.0. The versions between them added nothing to an ordinary ad.
 
 | One text ad, shown and seen | Uses | Free plan holds | $5 plan includes |
 | --- | --- | --- | --- |
 | Requests: the script, the decision and the count | 3 | 100,000 a day: 33,000 ads | 10 million a month: 3.3 million ads |
-| Database rows written | 4 | 100,000 a day: 25,000 ads | 50 million a month: 12.5 million ads |
+| Database rows written | About 3.3 | 100,000 a day: 30,000 ads | 50 million a month: 15 million ads |
 | Database rows read | About 25 with 3 flights in the placement | 5 million a day | 25 billion a month |
 
-So the free plan runs out at about 25,000 ads a day, and the $5 plan's included use at about 3.3 million a month. These are [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) of December 2026, and every Worker in your account shares them. After that:
+Three of those rows are written for every ad: one as it is chosen, and two as it is counted. The rest is what it takes to forget a day later that it was counted. That is kept for up to 25 ads in one row, so it is 3.04 rows an ad on a busy website, and up to 4 where only a few ads an hour show, which is far from any limit.
+
+So the free plan runs out at about 30,000 ads a day, and the $5 plan's included use at about 3.3 million a month. These are [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) of December 2026, and every Worker in your account shares them. After that:
 
 - **On the free plan**, Cloudflare refuses more until midnight UTC. No ad shows or counts until then, and slots stay closed.
 - **On the $5 plan**, another million requests cost $0.30, so another million ads cost about $0.90.
@@ -23,16 +25,16 @@ For one showing that a reader sees, with everything it loads for the first time.
 
 | Kind of ad | Requests, at most | Rows written | Answer, at most |
 | --- | --- | --- | --- |
-| Text ad | 3 | 4 | 1.2 KB |
-| Image ad | 5 | 4 | 1.7 KB |
-| Native ad | 5 | 4 | 1.6 KB |
-| Cards | 9 | 4 | 4.8 KB |
-| Coupon | 4 | 4 | 1.6 KB |
-| Poll | 4 | 4 | 1.6 KB |
-| Video | 8 | 4 | 7.0 KB |
-| Audio | 4 | 4 | 4.0 KB |
-| Banner | 4 | 4 | 0.8 KB |
-| HTML ad | 4 | 4 | 0.8 KB |
+| Text ad | 3 | 3 | 1.2 KB |
+| Image ad | 5 | 3 | 1.7 KB |
+| Native ad | 5 | 3 | 1.6 KB |
+| Cards | 9 | 3 | 4.8 KB |
+| Coupon | 4 | 3 | 1.6 KB |
+| Poll | 4 | 3 | 1.6 KB |
+| Video | 8 | 3 | 7.0 KB |
+| Audio | 4 | 3 | 4.0 KB |
+| Banner | 4 | 3 | 0.8 KB |
+| HTML ad | 4 | 3 | 0.8 KB |
 
 The requests are the script, the question and the count, and the ad’s files. A browser keeps those, so a returning reader costs fewer. A click is one more request and writes 2 rows. One on a card of a cards ad writes 1 more, for that card. Copying a coupon's code, answering a poll or playing a film is one request and writes 2 rows. A cards ad loads a picture only when its card comes into view, so most readers load two or three. A film is fetched in one to three requests, and only where it plays. A recording is one or two, once a reader presses play. [What a film weighs](ads.md#video) is the reader's cost more than yours.
 
@@ -55,7 +57,7 @@ Keep the spending limit and the budget alert beside it on the $5 plan: they are 
 ## What uses more
 
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
-- **An ad that says “Advertise here”** costs what any ad does: 3 requests and 4 rows written each time it is shown and seen. A slot nobody bought is closed without it and writes less, so on a website with few sponsors this ad is most of what the server uses.
+- **An ad that says “Advertise here”** costs what any ad does: 3 requests and a little over 3 rows written each time it is shown and seen. A slot nobody bought is closed without it and writes less, so on a website with few sponsors this ad is most of what the server uses.
 - **[What a place shows when nobody bought it](selling.md#when-nobody-bought-a-place)** is chosen in the request that asks for an ad, so choosing costs nothing more. A house ad or an affiliate's ad costs what any ad does. Another company's tag costs this server what an HTML ad does: whatever it loads comes from that company. A thank-you to sponsors is under 1 KB and costs what a slot without an ad does, because nothing in it is counted.
 - A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
 - Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
@@ -69,6 +71,7 @@ Keep the spending limit and the budget alert beside it on the $5 plan: they are 
 - A look at a site's page that names its sponsors is one request, and reads a few rows for each sponsor you chose to name.
 - Counting how long ads stay in view adds nothing: the seconds come with the message that says an ad was seen, and go in the row that is written anyway.
 - A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
+- An email that comes back, where you [connected the queue for it](emails.md#hear-about-an-email-that-comes-back), is three queue operations and a few rows.
 - A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
 - A flight with a goal reads at least two rows more at each request, and up to about seven: what it did in all, and its last few days.
 - Once a day the server adds up what each ad did on the day that is settled, so that a screen reads one row for it and not one for each day it ran. That reads the rows of that day and writes one for each ad. The first time after updating to 0.76.0 it does so for every day there is.

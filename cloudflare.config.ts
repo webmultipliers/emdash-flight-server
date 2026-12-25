@@ -27,6 +27,9 @@ export default defineConfig(({ isPreview }) => ({
 					triggers.scheduled({
 						schedule: "* * * * *",
 					}),
+					// Tells which emails came back. The operator makes the queue first, because a deploy can't, and
+					// names it here (docs/emails.md). Without a name there is none, so a new server needs nothing.
+					...(process.env.EMAIL_QUEUE ? [triggers.queue({ name: process.env.EMAIL_QUEUE })] : []),
 				],
 		env: {
 			// A preview deploy never creates a database or bucket, and the live ones

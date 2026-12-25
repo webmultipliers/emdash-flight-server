@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { count, purge } from "../src/flight/count.ts";
+import { keyOf } from "../src/flight/key.ts";
+import { hash, issue, rowOf, sign } from "../src/flight/tokens.ts";
 import { decide } from "../src/flight/decide.ts";
 import { csv, inView, report } from "../src/flight/report.ts";
 import { add, NOW, setUp } from "./helpers.ts";
@@ -130,11 +132,45 @@ test("a token is remembered for as long as it can count, then forgotten, whateve
 	await send(["served"]);
 	// As a version before 0.7.0 kept them.
 	sqlite.prepare("INSERT INTO used_tokens (hash, issued, served) VALUES ('0a', ?, 1), ('ff', ?, 1)").run(NOW - 100000, NOW);
-	const kept = () => (sqlite.prepare("SELECT COUNT(*) AS n FROM used_tokens").get() as { n: number }).n;
+	const kept = () => (sqlite.prepare("SELECT (SELECT COUNT(*) FROM used_tokens) + (SELECT COUNT(*) FROM used_together) AS n").get() as { n: number }).n;
 	await purge(db, NOW + 86400);
 	assert.equal(kept(), 2);
-	await purge(db, NOW + 86400 + 3601);
+	// A row takes tokens for an hour, so the last of them is an hour younger than its name.
+	await purge(db, NOW + 86400 + 7201);
 	assert.equal(kept(), 0);
+});
+
+test("tokens share a row, up to 25, for an hour at most", async () => {
+	const { db, sqlite, shows, totals } = await counting();
+	const rows = () => (sqlite.prepare("SELECT COUNT(*) AS n FROM used_together").get() as { n: number }).n;
+	const names = new Set<string>();
+	for (let at = 0; at < 60; at++) {
+		const { token } = (await shows()) as { token: string };
+		names.add(rowOf(token, NOW)?.row ?? "");
+		const tell = (events: string[]) => count(db, { v: 1, token, events }, ORIGIN, NOW + 2);
+		await Promise.all([tell(["served"]), tell(["served", "seen", "click"]), tell(["served", "seen"])]);
+	}
+	assert.deepEqual(totals(), { served: 60, seen: 60, clicks: 60 });
+	assert.ok(rows() <= 4 && rows() === names.size, `${rows()} rows`);
+	const showing = { site: 1, placement: 1, flight: 1, creative: 1 };
+	const [one, later] = [await issue({ ...showing, issued: NOW }, "secret"), await issue({ ...showing, issued: NOW + 3601 }, "secret")];
+	assert.notEqual(rowOf(one, NOW)?.row, rowOf(later, NOW + 3601)?.row);
+});
+
+test("a token from before tokens shared rows counts once, also when it was counted before the update", async () => {
+	const { db, sqlite, totals } = await counting();
+	const { site_id: site, id: placement } = sqlite.prepare("SELECT id, site_id FROM placements").get() as { id: number; site_id: number };
+	const { id: flight, creative_id: creative } = sqlite.prepare("SELECT id, creative_id FROM flights").get() as { id: number; creative_id: number };
+	const old = async (number: string) => {
+		const body = [site, placement, flight, creative, NOW, number].join(".");
+		return `${body}.${await sign(body, await keyOf(db))}`;
+	};
+	const [fresh, counted] = [await old("f".repeat(32)), await old("0".repeat(32))];
+	sqlite
+		.prepare("INSERT INTO used_tokens (hash, issued, served, seen) VALUES (?, ?, 1, 1)")
+		.run(`t${String(NOW).padStart(12, "0")}.${await hash(counted)}`, NOW);
+	for (const token of [fresh, counted, fresh, counted]) await count(db, { v: 1, token, events: ["served", "seen", "click"] }, ORIGIN, NOW + 2);
+	assert.deepEqual(totals(), { served: 1, seen: 1, clicks: 2 });
 });
 
 test("a flight that ended is no longer read for a request, and one that ends today is", async () => {

@@ -78,6 +78,7 @@ export const LEFT_OUT = [
 	"meta",
 	"sums",
 	"used_tokens",
+	"used_together",
 	"reported_tokens",
 	"link_visits",
 	"request_senders",

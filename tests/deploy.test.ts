@@ -57,3 +57,22 @@ test("the commands that the workflows of copies run keep their names, because an
 	const workflow = read(".github/workflows/checks.yml");
 	for (const [, name] of workflow.matchAll(/run: pnpm (?!install|exec)(\S+)/g)) assert.ok(pack.scripts[name], name);
 });
+
+test("a new server has no queue, and one that names its queue listens to it", async () => {
+	const { default: made } = (await import("../cloudflare.config.ts")) as { default: unknown };
+	const listens = (isPreview: boolean) => {
+		const { worker } = (made as (context: object) => { worker: { triggers?: { type: string; name?: string }[] } })({ isPreview });
+		return (worker.triggers ?? []).filter((one) => one.type === "queue").map((one) => one.name);
+	};
+	const before = process.env.EMAIL_QUEUE;
+	try {
+		delete process.env.EMAIL_QUEUE;
+		assert.deepEqual(listens(false), []);
+		process.env.EMAIL_QUEUE = "ad-server-emails";
+		assert.deepEqual(listens(false), ["ad-server-emails"]);
+		assert.deepEqual(listens(true), []);
+	} finally {
+		if (before === undefined) delete process.env.EMAIL_QUEUE;
+		else process.env.EMAIL_QUEUE = before;
+	}
+});

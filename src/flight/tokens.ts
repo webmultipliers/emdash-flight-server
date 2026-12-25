@@ -41,8 +41,32 @@ export async function signed(text: string, signature: string, secret: string): P
 	return crypto.subtle.verify("HMAC", await key(secret), bytes, encoder.encode(text));
 }
 
+/** How many tokens are remembered in one row, and the longest a row takes new ones, in seconds. Forgetting a row is billed as one, however many are in it. */
+const TOGETHER = 25;
+export const OPEN = 3600;
+
+/** The row this Worker's next tokens go in: when it began and a random number, which every token names in the first half of its own. */
+let row = { name: "", began: 0, left: 0 };
+
+function rowFor(now: number): string {
+	if (row.left === 0 || now < row.began || now - row.began > OPEN)
+		row = { name: now.toString(16).padStart(8, "0") + hex(crypto.getRandomValues(new Uint8Array(4))), began: now, left: TOGETHER };
+	row.left--;
+	return row.name;
+}
+
+/**
+ * Where a token is remembered: its row, and its own mark there. Null for one
+ * from before 0.83.0, whose number names no row: it has a row of its own.
+ */
+export function rowOf(token: string, issued: number): { row: string; mark: string } | null {
+	const number = token.split(".")[5] ?? "";
+	const age = issued - parseInt(number.slice(0, 8), 16);
+	return age >= 0 && age <= OPEN ? { row: number.slice(0, 16), mark: number.slice(16) } : null;
+}
+
 export async function issue(showing: Showing, secret: string): Promise<string> {
-	const nonce = hex(crypto.getRandomValues(new Uint8Array(16)));
+	const nonce = rowFor(showing.issued) + hex(crypto.getRandomValues(new Uint8Array(8)));
 	const body = [showing.site, showing.placement, showing.flight, showing.creative, showing.issued, nonce].join(".");
 	return `${body}.${await sign(body, secret)}`;
 }

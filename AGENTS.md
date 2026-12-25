@@ -112,6 +112,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/changing.ts`      | The page where they do, and what the page of their booking says about it                        |
 | `src/flight/versions.ts`      | The page that shows those versions side by side on the website, on a phone and a computer. Pure |
 | `src/flight/letters.ts`       | Emails to sponsors: which there should be, their words, and sending them                        |
+| `src/flight/returned.ts`      | Emails to sponsors that came back later, as Cloudflare's queue tells it                         |
 | `src/flight/sending.ts`       | The kinds of those emails and the choices for them, for `store.ts` and the screens              |
 | `src/flight/connections.ts`   | Other tools: messages to them about requests and orders, signed, and who can read what          |
 | `src/flight/feeds.ts`         | Orders, requests, payments and results as flat rows, for those messages and for the read-only addresses |
@@ -275,7 +276,7 @@ By subject. Read the ones for what you change.
 
 ### Costs and speed
 
-- Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and 4 rows written: 1 to decide, 2 to count, 1 to forget its token. One of a flight's later ads costs a fifth. `docs/costs.md` promises what that adds up to, and `README.md` repeats the sum: change it with them, and say in the pull request what a change adds.
+- Each request and each database row read or written is billed, index rows too. A seen text ad costs 3 requests, with the script, and a little over 3 rows written: 1 to decide, 2 to count, and a part of 1 to forget its token, which shares a row with up to 24 others (`rowOf()` in `tokens.ts`). One of a flight's later ads costs one more. A token names its row itself, so the check that a showing counts once stays in the statement that counts it. `docs/costs.md` promises what that adds up to, and `README.md` repeats the sum: change it with them, and say in the pull request what a change adds.
 - What is used is known without a row for each ad (`usage.ts`): ads from what is counted anyway, and everything else from what D1 says of each query, added up in memory. So whatever asks the database outside an ad gets it through `metered()`, and a new row that an ad writes goes in `adsSoFar()`. `tests/workerd.test.ts` compares it with the real rows. It says what was used, never what will be.
 - Decisions read D1 every time, so a pause works at once. Don't add a cache in front of them.
 - Don't turn on Cloudflare's cache in front of the Worker (`cache` in its settings): it keeps pages that don't forbid it, and the admin's don't all say so. A started Worker keeps a site's script for a minute instead (`serveScript()`).
@@ -381,6 +382,7 @@ By subject. Read the ones for what you change.
 - A new job of the trigger goes in `JOBS` (`jobs.ts`), in words for what stops with it, and in `trigger.ts`. It throws when something in it fails, after doing the rest: what it only logs, nobody hears of. Each step of `purge()` runs by itself. Each hourly job has a minute of its own, by its place in `HOURLY`, because the free plan stops a run that takes long.
 - `watch.ts` emails once when something starts and once when it is put right, never each hour. A rush of traffic (`rushIn()` in `pulse.ts`) is told once and never put right, and pauses or uncounts nothing by itself.
 - `wanted()` (`letters.ts`) works out every email to a sponsor from the records, and its key keeps it from being written twice. When a site turns emails on, what already happened is skipped. Only results, chosen on an order, go out from a site that hasn't turned them on, and nothing does without an address for replies.
+- The queue that tells which emails came back is there only where `EMAIL_QUEUE` names one, because a deploy can't make it: a new server has to install without. What it brings is untrusted (`returned.ts`), and the other mail server's own words are never shown.
 - `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.
 - The page behind the link that stops results stops them only when its button is pressed: mail services open links by themselves.
 

@@ -325,9 +325,11 @@ function showKind(): void {
 	const { ad, what, keyboard, most } = kinds[Number(values.get("kind"))];
 	shop.draw(ad, values.get("dark") !== null);
 	at("costs").replaceChildren(
-		...[`It is ${what}.`, `With the keyboard: ${keyboard}`, `One showing is at most ${most.requests} requests and ${most.rows} rows in the database.`].map(
-			(one) => make("p", one),
-		),
+		...[
+			`It is ${what}.`,
+			`With the keyboard: ${keyboard}`,
+			`One showing is at most ${most.requests} requests and about ${most.rows} rows in the database.`,
+		].map((one) => make("p", one)),
 	);
 }
 

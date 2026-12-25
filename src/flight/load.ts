@@ -151,7 +151,7 @@ const READ: Record<Many, (which: string) => string> = {
 	requests: (which) => `SELECT * FROM sponsor_requests ${which}`,
 	// The key of the link that stops them stays out.
 	prospects: (which) => `SELECT * FROM prospects ${which}`,
-	letters: (which) => `SELECT id, kind, order_id, request_id, site_id, at, address, subject, text, status, next, error, sent FROM letters ${which}`,
+	letters: (which) => `SELECT id, kind, order_id, request_id, site_id, at, address, subject, text, status, next, error, sent, returned FROM letters ${which}`,
 };
 const TABLE = (table: Listed): string => (table === "requests" ? "sponsor_requests" : table);
 /** How a kind is read, given which ones: of these sites only, if there are any. */
@@ -311,7 +311,7 @@ const LISTS: Record<Listed, List> = {
 		search: ["address", "subject", ORDER("s.name")],
 		by: "status IN ('draft', 'failed') DESC, id DESC",
 		sorts: { open: NAME("subject"), status: "status", kind: "kind", address: NAME("address"), at: "CASE WHEN sent > 0 THEN sent ELSE at END" },
-		shows: { yours: "status IN ('draft', 'failed')", waiting: "status = 'waiting'", sent: "status = 'sent'" },
+		shows: { yours: "status IN ('draft', 'failed')", waiting: "status = 'waiting'", sent: "status = 'sent'", back: "returned <> ''" },
 	},
 };
 const OWNED: Partial<Record<Listed, string>> = {

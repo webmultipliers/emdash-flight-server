@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.77.0
+
+- **An ad can have another picture for dark pages.** A black logo with nothing behind it is gone on a dark page. An image ad and a banner now take a second picture, **Image for dark pages**, and the script shows it where the page behind the ad is really dark. A page that stays light keeps the first one, whatever the reader's device is set to. When your page changes from light to dark, the ad changes with it. Newsletters keep the first picture. [For developers](docs/implementation.md#dark-pages) has the details.
+- **Every kind of ad says what it uses.** [Costs and limits](docs/costs.md#what-each-kind-of-ad-uses) has a table with the requests, rows and bytes of each.
+- **The playground shows every kind of ad**, on a light page and on a dark one, with the way it looks in a newsletter.
+- **Every kind of ad is checked for people who use a keyboard or a screen reader**, on a light page and on a dark one, before each release.
+- **If you use Claude with this server,** switch Flight's **Agent access** off and on again under Plugins. A tool changed, which turns them all off.
+- **Going back:** an older version shows an ad's first picture on dark pages too.
+
 ## 0.76.1
 
 - **A picture an ad uses stays, whatever EmDash changes.** Flight looks through EmDash's own function before a picture is deleted. If a newer EmDash no longer had that function, any picture could have been deleted without a word. Now none can be until Flight is brought in line, and a message says so. Nothing changes for you today.

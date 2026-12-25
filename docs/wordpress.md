@@ -47,7 +47,7 @@ add_action( 'wp_head', function () {
 	if ( $about ) {
 		printf( '<meta name="flight-targeting" content="%s">' . "\n", esc_attr( implode( ' ', $about ) ) );
 	}
-	printf( '<script async src="%s"></script>' . "\n", esc_url( FLIGHT_SCRIPT ) );
+	printf( '<script async referrerpolicy="no-referrer" src="%s"></script>' . "\n", esc_url( FLIGHT_SCRIPT ) );
 } );
 
 // [flight placement="article-sidebar"] is a spot for an ad.

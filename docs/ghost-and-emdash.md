@@ -20,7 +20,7 @@ Tried on December 24, 2026, with Ghost 6.85.1 and its default theme, Source 1.7.
 		flight.setConfig( { targeting: { tag: tags.map( ( one ) => one.slice( 4 ) ) } } );
 	} );
 </script>
-<script async src="https://sponsors.example.com/example-magazine/flight.js"></script>
+<script async referrerpolicy="no-referrer" src="https://sponsors.example.com/example-magazine/flight.js"></script>
 ```
 
 If you don't want to sell ads by tag, the last line is enough.
@@ -56,7 +56,7 @@ Tried on December 24, 2026, with EmDash 1.8.0 and its blog template, on a fresh 
 
 ```astro
 {tags.length > 0 && <meta name="flight-targeting" content={tags.map((slug) => `tag:${slug}`).join(" ")} />}
-<script is:inline async src="https://sponsors.example.com/example-magazine/flight.js"></script>
+<script is:inline async referrerpolicy="no-referrer" src="https://sponsors.example.com/example-magazine/flight.js"></script>
 ```
 
 3. In `src/pages/posts/[slug].astro`, give the layout the tags. That page has them already:

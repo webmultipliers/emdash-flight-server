@@ -2,6 +2,31 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.3
+
+Fixes from a second check of everything, end to end. An ad costs what it did.
+
+- **Security:** What people with a job in the admin and programs with a key can read is held to what [the guide](docs/admin.md) says. Nobody outside could use the gaps. Update if either works on your server.
+- **One ad that fails stops only itself.** On a page with several ads, one that couldn't be drawn kept the others from ever being asked for. A countdown in a link's text or a business name did it, and works now.
+- **A late no takes an ad away.** Where a consent tool answered after another company's ad was there already, the ad stayed. [What counts as a yes](docs/consent.md) says when a tool should answer.
+- **Ads are counted and asked for more exactly.** A slot that left the page before its ad arrived counts nothing. A page whose text keeps changing asks once for a word, and not at each change.
+- **Pages never send their full address**, whatever your website's own rule is. The script to paste says so too. If you paste it anew, you have both, but you don't need to.
+- **The box behind an ad's label** says that the ad was chosen without a profile of the reader. "Chosen for this page" wasn't true of an ad for a city or an hour.
+- **An amount such as 12,50 is read as twelve and a half**, and no longer as 1,250. One that can be read two ways isn't taken.
+- **Payments aren't lost when you connect another Stripe account** or make a server from a backup: what was paid on a page of the account before is found, or you are told. A prepaid order doesn't start by itself while a part of its deposit went back. When a partner's share of a package ends, the shares of its placements count again.
+- **Claude and other programs can't do the same thing twice.** Credit and invoices are refused when the same is sent again within ten minutes, as payments were.
+- **Removing personal details finds more of them:** what a mail service said about an email, and the sponsor's earlier names on invoices and agreements.
+- **Emails keep their reason while they wait**, however long ago it was, and one message to another tool that can't be written no longer holds up the rest.
+- **A whole-page ad and a competitor's thank-you** no longer show on one page.
+- **What strangers can make the server write in a day has an end** for counts, emails and tracked links too.
+- **Saving is quick with many orders.** With 600 that run, each save took four seconds longer than it had to.
+- **A save always says what became of it**, also when you pressed something else meanwhile.
+- **What an update has to fill in is tried again** until it is done.
+- **The Backup screen counts films**, and says how much of a file can be records.
+- **Dates on sponsors' pages are your website's**, and no longer a day off far from Greenwich. One button is translated now.
+- **Updates install by themselves again** where only Claude's tools changed, and for a copy that has another name.
+- **Going back:** The buttons go back to 0.92.0 at the oldest. Versions before that show a political ad without its label, and an ad for one language to everyone.
+
 ## 0.99.2
 
 The two longest guides are two pages each now. Nothing else changes, and an ad costs what it did.
@@ -64,7 +89,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - **Sell your podcast, videos and social posts by the date.** The new page **Channels**, under **Inventory**, takes whatever you sell by the date: a podcast, a video show, posts on a social account, a community, events or print. Say when it is out and how many sponsors one date has room for. A package can have some of its dates beside ad space, a sponsor gets the next free ones and reads which before asking, and one order and one results page cover all of it. The calendar shows which dates are free, and a date with too many sponsors says so.
 - An ad costs what it did.
 - If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know channels.
-- **Going back:** The Version screen doesn't go back to before this version, because an older one would sell such a package without its dates.
+- **Going back:** An older version would sell such a package without its dates.
 
 ## 0.93.0
 

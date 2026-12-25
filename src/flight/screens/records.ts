@@ -1202,7 +1202,7 @@ export function implementation(site: Records["sites"][number], all: Records, ser
 	return [
 		...stopped(homeOf(site, server)),
 		{ type: "section", text: `${number(1)}Put this script on every page that shows ads:` },
-		code(`<script async src="${homeOf(site, server)}/${site.key}/flight.js"></script>`),
+		code(`<script async referrerpolicy="no-referrer" src="${homeOf(site, server)}/${site.key}/flight.js"></script>`),
 		...(slots.length > 0
 			? [{ type: "section", text: `${number(2)}Put each slot where its ad goes:` } as Block, code(slots.join("\n"))]
 			: added

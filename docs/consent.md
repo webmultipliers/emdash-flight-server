@@ -24,7 +24,7 @@ On a site's screen, under **Settings**, **Consent**, there is **Ads with another
 When it is on:
 
 - Such an ad shows only to a reader who let its companies in. For anyone else the next ad has its turn. **No reader waits for an ad**, and no request is added.
-- When a reader says yes later, the ads asked for from then on can be such ads. When they take a yes back, those that are on the page go.
+- When a reader says yes later, the ads asked for from then on can be such ads. When they say no, or take a yes back, those that are on the page go.
 - A sponsor who booked such an ad gets less than their share where many readers say no. [Their report and yours](bookings.md#did-they-get-what-they-bought) name that as the reason.
 
 What counts as a yes:
@@ -36,6 +36,8 @@ What counts as a yes:
 | The browser sends [Global Privacy Control](https://globalprivacycontrol.org/) | Waits, whatever the tool says |
 | There is no consent tool, and the reader is in the European Economic Area, the United Kingdom or Switzerland, or nobody knows where | Waits |
 | There is no consent tool, and the reader is somewhere else | Shows |
+
+A consent tool that hasn't loaded yet looks like none. Outside Europe such an ad can therefore show for a moment before the tool says no and takes it away. To have none before that, put the tool's own line above the script, or turn on [No ad before the reader agrees](#ask-for-no-ad-at-all-before-a-yes).
 
 ### Say whose code it is
 

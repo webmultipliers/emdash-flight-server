@@ -1,63 +1,206 @@
 ---
+import { KINDS_OF_AD } from "../../src/flight/formats.ts";
+import { booking, DAY, result, rows } from "../day.ts";
 import Page from "../Page.astro";
-import { BASE, DEPLOY, NAME, opening, part } from "../site.ts";
+import { BASE, costs, documents, missing, NAME, opening } from "../site.ts";
 
-const { claim, lead, more, picture, does } = opening();
-/** Lines of a page, as wide as they are here, with the ad between them. */
-const LINES = [
-	[26, 19, 42, 13],
-	[12, 38, 24, 23],
-	[22, 14, 39, 25],
-	[37, 20, 15, 28],
-	[14, 33, 27, 20],
-];
+const { claim, picture } = opening();
+const { free, paid, more } = costs();
+const guide = (to: string) => `${BASE}docs/${to}`;
+/** Drawn as each is on a website. Every kind is in the gallery. */
+const SHOWN = ["image", "coupon", "poll", "cards", "video", "html"] as const;
+const FIRST = 411;
+const most = Math.max(...result.days.map(({ served }) => served));
+const count = Object.keys(KINDS_OF_AD).length;
 ---
 
-<Page title={`${NAME}: an ad server for any website`} description={`${claim} A self-hosted ad server for websites that sell their own sponsorships.`} path="">
-	<section class="hero">
-		<div class="lines" aria-hidden="true">{LINES.slice(0, 2).map((line) => <p>{line.map((width) => <i style={`flex-grow:${width}`} />)}</p>)}</div>
-		<div class="band">
-			<div>
-				<h1>{claim}</h1>
-				<p class="lead" set:html={lead} />
-				<p class="actions">
-					<a class="main" href={`${BASE}playground/`}>Try it in your browser</a>
-					<a href={DEPLOY}>Deploy to Cloudflare</a>
+<Page title={`${NAME}: sell your own ads`} description={`${claim} A self-hosted ad server for websites that sell their own sponsorships.`} path="" live>
+	<noscript><style is:inline set:html="#squares, .bar, .saw, .one, #kinds-part { display: none !important; }" /></noscript>
+	<div>
+		<section class="band hero" aria-labelledby="claim">
+			<div class="claim">
+				<h1 id="claim">The ad server for websites that sell their own ads</h1>
+				<p class="lead">
+					Sponsors book a share of your page and pay you directly. The server picks an ad for every reader, counts it, and shows each sponsor what they got. It runs in your
+					own Cloudflare account.
 				</p>
+				<p class="actions">
+					<a class="main" href={`${BASE}playground/`}>Buy a made-up ad</a>
+					<a href={guide("start")}>Set up your own</a>
+				</p>
+				<p class="small">Free and open source. No cookies.</p>
 			</div>
-		</div>
-		<div class="lines" aria-hidden="true">{LINES.slice(2).map((line) => <p>{line.map((width) => <i style={`flex-grow:${width}`} />)}</p>)}</div>
-	</section>
+			<div class="squares">
+				<div class="bar">
+					<p><strong>1,000 readers, one place for an ad.</strong> Each square is one reader, in the color of the sponsor they saw.</p>
+					<p class="switch" role="group" aria-label="Order of the squares">
+						<button type="button" id="came" aria-pressed="false">As they came</button>
+						<button type="button" id="sort" aria-pressed="true">By sponsor</button>
+					</p>
+				</div>
+				<canvas id="squares" role="img" aria-label="A thousand squares in five colors. Sorted, each color is as wide as the share that sponsor got.">
+				</canvas>
+				<p class="saw">Reader <span id="whose">{FIRST}</span> saw <strong id="saw"></strong>. <a href="#one">See why</a>, or press another square.</p>
+				<table class="key">
+					<thead><tr><th>Sponsor</th><th>Bought</th><th>Got</th></tr></thead>
+					<tbody>
+						{rows.map(({ id, name, bought, got }) => <tr class={`tone-${id}`}><th scope="row">{name}</th><td>{bought}</td><td>{got}</td></tr>)}
+					</tbody>
+				</table>
+			</div>
+		</section>
 
-	<div class="wide">
-		<section class="intro" set:html={more} />
-		<section aria-labelledby="does">
-			<h2 id="does">What it does</h2>
-			<div class="does" set:html={does} />
-		</section>
-		<figure class="shot"><Fragment set:html={picture} /><figcaption>The Overview, with made-up sponsors.</figcaption></figure>
-		<section aria-labelledby="try">
-			<h2 id="try">Try it first</h2>
-			<Fragment set:html={part("try-it-first")} />
-		</section>
-		<section aria-labelledby="costs">
-			<h2 id="costs">What it costs</h2>
-			<Fragment set:html={part("what-it-costs")} />
-		</section>
-		<div class="two">
-			<section aria-labelledby="not">
-				<h2 id="not">What it doesn’t do</h2>
-				<Fragment set:html={part("what-it-doesnt-do")} />
-			</section>
-			<section aria-labelledby="unproven">
-				<h2 id="unproven">What hasn’t been proven yet</h2>
-				<Fragment set:html={part("what-hasnt-been-proven-yet")} />
-			</section>
-		</div>
-		<section aria-labelledby="own">
-			<h2 id="own">Set up your own</h2>
-			<p>The guide goes from nothing to a sold ad. It has pictures and needs no code.</p>
-			<p class="actions"><a class="main" href={`${BASE}docs/start`}>From nothing to a sold ad</a> <a href={`${BASE}docs`}>All guides</a></p>
+		<section class="band one" aria-labelledby="one">
+			<div>
+				<h2 id="one">Press any square to see why</h2>
+				<p>
+					The server looks at who bought this page, at this hour, on this device. Then it draws, by the shares they paid for. These readers are made up. The decisions
+					aren’t: they were made by the server’s own code.
+				</p>
+				<label class="slide"><span id="reader">One reader of the day</span><input type="range" id="which" min="1" max="1000" value={FIRST} aria-label="Reader of the day" /></label>
+				<p><a href={`${BASE}playground/`}>Run a day yourself in the playground</a></p>
+			</div>
+			<div class="paper">
+				<p class="masthead">The Daily Loaf</p>
+				<h3 id="title">A crust that sings</h3>
+				<i></i><i></i>
+				<div id="ad" class="ad tone-1">
+					<small>Sponsored</small>
+					<p><strong id="sponsor">{booking.words.sponsored}</strong> <span id="desc">{booking.words.desc}</span> <u id="cta">{booking.words.ctatext}</u></p>
+				</div>
+				<i></i><i></i><i></i>
+			</div>
+			<div>
+				<p id="said" class="said" role="status"></p>
+				<ul id="chances" class="chances">
+					{rows.map(({ id, name }) => <li class={`tone-${id}`}><span>{name}</span><b></b><span class="line"><i></i></span><small></small></li>)}
+				</ul>
+			</div>
 		</section>
 	</div>
+	<script is:inline type="application/json" id="data" set:html={JSON.stringify(DAY)} />
+
+	<section class="band sell" aria-labelledby="sell">
+		<div>
+			<h2 id="sell">Sponsors buy it themselves</h2>
+			<p>
+				You make the packages. They pick one, choose their days, write the ad and see it on your website before they send it. You say yes, they pay through your own Stripe
+				account, and the ad starts.
+			</p>
+			<ul class="links">
+				<li><a href={guide("selling#the-media-kit")}>A media kit</a> made from what you sell</li>
+				<li><a href={guide("selling#prices-that-depend-on-the-days")}>Prices that depend on the days</a>, codes and sealed offers</li>
+				<li><a href={guide("selling#write-a-proposal")}>Proposals</a> and insertion orders</li>
+				<li><a href={guide("payments")}>Payments</a>, <a href={guide("accounting")}>invoices and files for your books</a></li>
+			</ul>
+		</div>
+		<div class="order tone-1" role="img" aria-label={`A made-up booking: a quarter of the views for a week, for ${booking.total}`}>
+			<p class="of">Sponsor The Daily Loaf</p>
+			{
+				booking.packs.map(({ name, voice, price, chosen }) => (
+					<p class:list={["pack", { chosen }]}>
+						<strong>{name}</strong> <span>{voice}% of the views</span> <b>{price}</b>
+					</p>
+				))
+			}
+			<p class="field"><span>First day</span> {booking.days}</p>
+			<p class="field"><span>Your ad</span> <strong>{booking.words.sponsored}</strong> {booking.words.desc} <u>{booking.words.ctatext}</u></p>
+			<p class="total">{booking.total}</p>
+		</div>
+	</section>
+
+	<section class="band proof" aria-labelledby="proof">
+		<div>
+			<h2 id="proof">Then they see what they got</h2>
+			<p>
+				{booking.words.sponsored} bought {result.sold} of the views for a week. The website had {result.asked}, and they got {result.got}. The server checks every booking like
+				this, gives the reason when one falls short, and works out what you owe.
+			</p>
+			<p><a href={guide("bookings#did-they-get-what-they-bought")}>How a booking is checked</a></p>
+		</div>
+		<div>
+			<p class="verdict">{result.verdict}</p>
+			<dl>
+				<div><dt>Served</dt><dd>{result.served}</dd></div>
+				<div><dt>Seen</dt><dd>{result.seen}</dd></div>
+				<div><dt>Clicks</dt><dd>{result.clicks}</dd></div>
+			</dl>
+			<ol class="week" aria-label="Served on each day">
+				{result.days.map(({ day, served, seen }) => <li><b>{served}</b><span style={`height:${(served / most) * 9}rem`}><i style={`height:${(seen / served) * 100}%`} /></span>{day}</li>)}
+			</ol>
+			<p class="small">Each bar is what was served. The dark part was seen: half of the ad, for a second.</p>
+		</div>
+	</section>
+
+	<section id="kinds-part" class="band" aria-labelledby="kinds">
+		<div class="head">
+			<h2 id="kinds">{count} kinds of ad, all live here</h2>
+			<p>These are running now, drawn by the script your website would load. Answer the poll, turn the cards, play the film. <a href={`${BASE}playground/gallery`}>See every kind, and every place one can go</a></p>
+		</div>
+		<div id="ads" class="wall" tabindex="0" role="group" aria-labelledby="kinds">
+			{
+				SHOWN.map((key) => (
+					<figure>
+						<iframe data-kind={key} title={`${KINDS_OF_AD[key].name} on a made-up website`} sandbox="allow-same-origin allow-scripts" />
+						<figcaption>{KINDS_OF_AD[key].name}</figcaption>
+					</figure>
+				))
+			}
+		</div>
+	</section>
+
+	<section class="band run" aria-labelledby="run">
+		<div class="head">
+			<h2 id="run">You run it from one place</h2>
+			<p>What is live, what ends soon, what needs you. It emails you when an ad stops or a link breaks, so you don’t have to look every day.</p>
+		</div>
+		<img src={picture} width="2040" height="1422" loading="lazy" alt="The Overview: what is live, what ends soon and what was counted on each day, with made-up sponsors" />
+		<ul class="links three">
+			<li><strong>Works on any website.</strong> One script, and you click the place for the ad on your own page. <a href={guide("wordpress")}>WordPress</a>, <a href={guide("ghost-and-emdash")}>Ghost</a>, <a href={guide("implementation")}>anything else</a></li>
+			<li><strong>Works in newsletters.</strong> The ad is chosen when the email is opened. <a href={guide("email-ads")}>Ads in your emails</a></li>
+			<li><strong>Aims without tracking.</strong> By page, topic, country, device and hour, never by who the reader is. <a href={guide("implementation#who-a-flight-can-be-for")}>Who an ad can be for</a></li>
+			<li><strong>Fills what nobody bought</strong> with your own ads, “Advertise here” or another company’s tag. <a href={guide("selling#when-nobody-bought-a-place")}>What fills it</a></li>
+			<li><strong>Works for a team, and for Claude.</strong> <a href={guide("admin#letting-others-in")}>Jobs with their own rights</a>, <a href={guide("api")}>an API</a> and <a href={guide("claude")}>tools for Claude</a></li>
+			<li><strong>Lets you leave.</strong> Bring bookings from a spreadsheet, Google Ad Manager or Revive, and <a href={guide("importing")}>take them with you again</a></li>
+		</ul>
+	</section>
+
+	<section class="band costs" aria-labelledby="costs">
+		<div class="head">
+			<h2 id="costs">What it costs to run</h2>
+			<p>The software is free. Cloudflare bills you for what it uses. <a href={guide("costs")}>Costs and limits</a></p>
+		</div>
+		<dl>
+			<div><dt>Free plan</dt><dd>$0</dd><dd>about {free} ads a day</dd></div>
+			<div><dt>Paid plan</dt><dd>$5</dd><dd>a month, with about {paid} ads in it</dd></div>
+			<div><dt>After that</dt><dd>{more}</dd><dd>for another million ads</dd></div>
+		</dl>
+	</section>
+
+	<section class="band honest" aria-labelledby="honest">
+		<h2 id="honest">What it won’t do for you</h2>
+		<div>
+			<ul>{missing().map((one) => <li>{one}</li>)}</ul>
+			<p><a href={guide("readme#what-it-doesnt-do")}>Each of these, explained</a></p>
+		</div>
+		<div>
+			<p>It is a young project: the first release was in December 2026. It runs ads on a live website, and some parts haven’t been tried for real yet.</p>
+			<p><a href={guide("readme#what-hasnt-been-proven-yet")}>What hasn’t been proven</a>, and <a href={guide("compare")}>how it compares</a> with Sponsy, Broadstreet and Revive</p>
+		</div>
+	</section>
+
+	<section class="band own" aria-labelledby="own">
+		<h2 id="own">Put a sold ad on your website</h2>
+		<div>
+			<p>You need a Cloudflare account, a GitHub account and one line to paste into your website. The guide has pictures, and needs no code.</p>
+			<p class="actions">
+				<a class="main" href={guide("start")}>From nothing to a sold ad</a>
+				{"tour" in documents && <a href={guide("tour")}>Take the tour first</a>}
+				<a href={`${BASE}playground/`}>Try the playground</a>
+			</p>
+		</div>
+	</section>
 </Page>
+<script>
+	import "../home.ts";
+</script>

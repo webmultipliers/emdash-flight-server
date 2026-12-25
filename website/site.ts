@@ -38,12 +38,43 @@ export function part(slug: string): string {
 	return found;
 }
 
-/** What the README says before its first title: its claim, what this is, its picture and what it does. */
+/** What the README says before its first title: its claim, and its picture. */
 export function opening() {
 	const html = documents.readme.html.split("<h2 ")[0];
-	const claim = /^\s*<p><strong>(.*?)<\/strong>(.*?)<\/p>/s.exec(html);
-	const picture = /<p><img src="([^"]+)"[^>]*?alt="([^"]*)"/.exec(html) ?? /<p><img [^>]*?alt="([^"]*)"[^>]*?src="([^"]+)"/.exec(html);
-	const does = /<ul>.*?<\/ul>/s.exec(html);
-	if (!claim || !picture || !does) throw new Error("README.md doesn't open with a claim, a picture and a list any more, and the website shows them.");
-	return { claim: plain(claim[1]), lead: claim[2], more: html.slice(claim[0].length, picture.index), picture: picture[0].replace("<p>", ""), does: does[0] };
+	const claim = /^\s*<p><strong>(.*?)<\/strong>/s.exec(html);
+	const picture = /<img src="([^"]+)"/.exec(html) ?? /<img [^>]*?src="([^"]+)"/.exec(html);
+	if (!claim || !picture) throw new Error("README.md doesn't open with a claim and a picture any more, and the website shows them.");
+	return { claim: plain(claim[1]), picture: picture[1] };
 }
+
+/** The numbers of a part of the README, so that the home page never says older ones. */
+export function costs() {
+	const said = plain(part("what-it-costs"));
+	const find = (what: RegExp) => {
+		const found = what.exec(said)?.[1];
+		if (!found) throw new Error(`README.md doesn't say ${what} under "What it costs" any more, and the website shows it.`);
+		return found;
+	};
+	return { free: find(/about ([\d,]+) ads a day/), paid: find(/about ([\d.]+ million) ads a month/), more: find(/another million cost about (\$[\d.]+\d)/) };
+}
+
+/** What the README says it doesn't do, each in its first words. */
+export const missing = (): string[] =>
+	[...part("what-it-doesnt-do").matchAll(/<li>\s*(?:<p>)?<strong>(.*?)<\/strong>/gs)].map(([, said]) => plain(said).replace(/\.$/, ""));
+
+/** The guides by what someone came to do. One that no group names is in the last. */
+const GROUPS: [string, string[]][] = [
+	["Start", ["start", "tour", "readme", "compare", "costs"]],
+	["Sell", ["selling", "bookings", "payments", "accounting", "emails"]],
+	["Put ads on your website", ["ads", "wordpress", "ghost-and-emdash", "implementation", "client", "email-ads"]],
+	["Look after your readers", ["consent", "privacy"]],
+	["Connect other programs", ["importing", "connections", "api", "claude"]],
+	["Run your server", ["admin", "own-domain", "backup", "updating", "changelog"]],
+];
+export const groups = GROUPS.map(([title, names], at) => ({
+	title,
+	names: [
+		...names.filter((name) => name in documents),
+		...(at === GROUPS.length - 1 ? Object.keys(documents).filter((name) => !GROUPS.some(([, some]) => some.includes(name))) : []),
+	],
+}));

@@ -1,0 +1,7 @@
+/* Schibsted Grotesk, drawn for a newspaper publisher. The file is here because no page of this website asks anyone else for anything. */
+@font-face {
+	font-family: "Schibsted Grotesk";
+	src: url("./schibsted-grotesk.woff2") format("woff2");
+	font-weight: 400 900;
+	font-display: swap;
+}

@@ -1,11 +1,26 @@
 ---
 import Page from "../../Page.astro";
-import { NAME, part } from "../../site.ts";
+import { about, BASE, documents, groups, NAME } from "../../site.ts";
 ---
 
 <Page title={`Guides: ${NAME}`} description="How to set up an ad server of your own, sell sponsorships with it, take payments and put ads on any website." path="docs">
-	<article class="wide text">
+	<div class="band guides">
 		<h1>Guides</h1>
-		<Fragment set:html={part("documentation")} />
-	</article>
+		<p class="lead">New here? <a href={`${BASE}docs/start`}>From nothing to a sold ad</a> has pictures and needs no code.</p>
+		{
+			groups.map(({ title, names }) => (
+				<section>
+					<h2>{title}</h2>
+					<ul>
+						{names.map((name) => (
+							<li>
+								<a href={`${BASE}docs/${name}`}>{documents[name].title}</a>
+								<p>{about(name)}</p>
+							</li>
+						))}
+					</ul>
+				</section>
+			))
+		}
+	</div>
 </Page>

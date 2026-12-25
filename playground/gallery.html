@@ -6,7 +6,7 @@
 		<!-- Nothing here can ask another address for anything, and nothing typed here can leave. -->
 		<meta
 			http-equiv="Content-Security-Policy"
-			content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data:; media-src data:; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+			content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src data:; media-src data:; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
 		/>
 		<title>Every kind of ad: EmDash Flight Server</title>
 		<meta name="description" content="Every kind of ad that EmDash Flight Server shows, live and side by side on a website, in the light and in the dark." />
@@ -18,21 +18,33 @@
 		<meta property="og:image" content="https://webmultipliers.github.io/emdash-flight-server/share.png" />
 		<meta property="og:image:alt" content="EmDash Flight Server: an ad server for any website" />
 		<meta name="twitter:card" content="summary_large_image" />
-		<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='3' fill='none' stroke='%23c2410c' stroke-width='2'/%3E%3Cpath d='M4 8h8' stroke='%23c2410c' stroke-width='2'/%3E%3C/svg%3E" />
+		<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%23111'/%3E%3Cpath d='M0 6h16v4H0z' fill='%23ff4a1c'/%3E%3C/svg%3E" />
 		<link rel="stylesheet" href="./play.css" />
 	</head>
 	<body>
-		<header>
-			<p class="home"><a href="../">EmDash Flight Server</a> <a href="../docs">Guides</a></p>
-			<p class="made-up"><strong>Everything here is made up:</strong> the website, the sponsors and their ads. Nothing you press here is sent anywhere.</p>
-			<h1>Every kind of ad, side by side</h1>
-			<p class="lead">
-				Each one is live, drawn by the same script that websites load.
-			</p>
-			<p>None of them sets a cookie. Each works with a keyboard, and with a screen reader.</p>
-			<noscript><p class="note">The ads are drawn in your browser, so this page needs JavaScript.</p></noscript>
+		<header class="top">
+			<a class="name" href="../">EmDash Flight Server</a>
+			<details class="pages">
+				<summary>Menu</summary>
+				<nav aria-label="Website">
+					<a href="./">Playground</a>
+					<a href="./gallery" aria-current="page">Every ad</a>
+					<a href="../docs">Guides</a>
+					<a href="../docs/compare">Compare</a>
+					<a href="https://github.com/webmultipliers/emdash-flight-server">GitHub</a>
+				</nav>
+			</details>
 		</header>
 		<main>
+			<div class="intro">
+				<h1>Every kind of ad, side by side</h1>
+				<p class="lead">
+					Each one is live, drawn by the same script that websites load.
+				</p>
+				<p>None of them sets a cookie. Each works with a keyboard, and with a screen reader.</p>
+				<noscript><p class="note">The ads are drawn in your browser, so this page needs JavaScript.</p></noscript>
+				<p class="made-up"><strong>Everything here is made up:</strong> the website, the sponsors and their ads. Nothing you press here is sent anywhere.</p>
+			</div>
 			<form id="looks" class="looks" aria-label="How the website looks">
 				<fieldset>
 					<legend>Website</legend>
@@ -64,6 +76,7 @@
 				</p>
 			</section>
 		</main>
+		<footer class="foot"><a href="../">What this is</a> <a href="../docs/start">Set up your own</a> <a href="../docs/changelog">What changed</a> <a href="https://github.com/webmultipliers/emdash-flight-server/issues">Ask or report something</a></footer>
 		<script type="module" src="./gallery.ts"></script>
 	</body>
 </html>

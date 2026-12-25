@@ -7,6 +7,7 @@
 
 import { type Ad, bannerSize, isWorded, SHAPE, shapeNote, SIZES, wordsIn } from "./creative.ts";
 import { formatOf } from "./formats.ts";
+import { t } from "./words.ts";
 
 /** One thing that could be better. */
 export interface Spot {
@@ -84,13 +85,13 @@ function pale(html: string): { spots: string[]; unsure: string[] } {
 		const far = Math.max(...all.map((one) => contrast(text, rgb(one) as number[])));
 		if (far < CONTRAST && (behind !== "" || grounds.length === known.length))
 			spots.add(
-				`Text in ${color} is hard to read on ${all.length === 1 ? all[0] : "any of its backgrounds"}. Its contrast is ${far.toFixed(1)}, and ${CONTRAST} is enough.`,
+				t`Text in ${color} is hard to read on ${all.length === 1 ? all[0] : t`any of its backgrounds`}. Its contrast is ${far.toFixed(1)}, and ${CONTRAST} is enough.`,
 			);
 	}
 	return {
 		spots: [...spots].slice(0, 3),
 		unsure: [
-			`Colors were only compared with the backgrounds in the ad’s own code, or with white where it has none.${odd ? " Some of them couldn’t be read." : ""}`,
+			t`Colors were only compared with the backgrounds in the ad’s own code, or with white where it has none.${odd ? t` Some of them couldn’t be read.` : ""}`,
 		],
 	};
 }
@@ -109,52 +110,52 @@ export function weakSpots(ad: Ad, html: string | null = null, sizes: string[] = 
 	const pictured = picture !== "none";
 	if (isWorded(ad.format)) {
 		const words = [
-			["Message", ad.desc],
-			...(wordsIn(ad.format).includes("title") ? [["Headline", ad.title]] : []),
-			["Link text", ad.ctatext],
-			["Business name", ad.sponsored],
+			[t`Message`, ad.desc],
+			...(wordsIn(ad.format).includes("title") ? [[t`Headline`, ad.title]] : []),
+			[t`Link text`, ad.ctatext],
+			[t`Business name`, ad.sponsored],
 		];
 		for (const [name, text] of words) {
 			const long = text.split(/[\s-]+/).find((one) => [...one].length > LONG_WORD);
-			if (long) add(name, `The word “${long}” is so long that it can be cut off on a phone.`);
-			if (/[!?]{2,}|\.{4,}/.test(text)) add(name, "Its punctuation is repeated. Once is enough.");
-			if (/\s{2,}|\s[,.!?;:]/.test(text)) add(name, "It has a space too many.");
+			if (long) add(name, t`The word “${long}” is so long that it can be cut off on a phone.`);
+			if (/[!?]{2,}|\.{4,}/.test(text)) add(name, t`Its punctuation is repeated. Once is enough.`);
+			if (/\s{2,}|\s[,.!?;:]/.test(text)) add(name, t`It has a space too many.`);
 			const shouted = text.match(/\b\p{Lu}{4,}\b/gu) ?? [];
-			if (name !== "Business name" && shouted.length >= 2) add(name, "Several words are in capitals, which are harder to read.");
+			if (name !== t`Business name` && shouted.length >= 2) add(name, t`Several words are in capitals, which are harder to read.`);
 		}
-		if (VAGUE.test(ad.ctatext)) add("Link text", `“${ad.ctatext}” doesn’t say what opens. “See the plans” does.`);
+		if (VAGUE.test(ad.ctatext)) add(t`Link text`, t`“${ad.ctatext}” doesn’t say what opens. “See the plans” does.`);
 	}
-	if (/^http:/i.test(ad.url)) add("Link", "It starts with http://, so browsers can warn before they open it. Try the same address with https://.");
+	if (/^http:/i.test(ad.url)) add(t`Link`, t`It starts with http://, so browsers can warn before they open it. Try the same address with https://.`);
 	if (pictured) {
-		if (ad.alt === "") add("What it shows", "Nothing says it, for people who can’t see it.");
+		if (ad.alt === "") add(t`What it shows`, t`Nothing says it, for people who can’t see it.`);
 		else if (EMPTY_WORDS.test(ad.alt.trim()) || FILE_NAME.test(ad.alt.trim()))
-			add("What it shows", `“${ad.alt}” doesn’t say it. Write what someone would see.`);
+			add(t`What it shows`, t`“${ad.alt}” doesn’t say it. Write what someone would see.`);
 	}
 	if (picture === "shaped" && ad.img !== "") {
 		const cut = shapeNote(ad);
-		if (cut) add("Picture", cut);
+		if (cut) add(t`Picture`, cut);
 		if (ad.img_width > 0 && ad.img_width < SHARP)
-			add("Picture", `It is ${ad.img_width} pixels wide, so it can look soft. ${SHARP * 2} by ${Math.round((SHARP * 2) / SHAPE)} is sharp everywhere.`);
+			add(t`Picture`, t`It is ${ad.img_width} pixels wide, so it can look soft. ${SHARP * 2} by ${Math.round((SHARP * 2) / SHAPE)} is sharp everywhere.`);
 	}
 	if (picture === "sized" && ad.img !== "" && ad.img_width > 0) {
 		const known = sizes.length > 0 ? sizes : Object.keys(SIZES);
 		if (bannerSize(ad, known) === "")
 			add(
-				"Picture",
-				`The banner is ${ad.img_width} by ${ad.img_height}, which ${sizes.length > 0 ? "none of its placements has room for" : "is no usual size"}.`,
+				t`Picture`,
+				t`The banner is ${ad.img_width} by ${ad.img_height}, which ${sizes.length > 0 ? t`none of its placements has room for` : t`is no usual size`}.`,
 			);
 	}
 	if (picture === "shaped" || picture === "sized" || picture === "poster")
 		unsure.push(
 			ad.img !== "" && ad.img_width === 0
-				? "The picture’s size isn’t known, and nobody looked at the words in it."
-				: "Words inside the picture weren’t looked at. Check that they are easy to read on a phone.",
+				? t`The picture’s size isn’t known, and nobody looked at the words in it.`
+				: t`Words inside the picture weren’t looked at. Check that they are easy to read on a phone.`,
 		);
 	if (ad.format === "html") {
-		if (html === null) unsure.push("Its code couldn’t be read, so its colors weren’t looked at.");
+		if (html === null) unsure.push(t`Its code couldn’t be read, so its colors weren’t looked at.`);
 		else {
 			const { spots: colors, unsure: rest } = pale(html);
-			spots.push(...colors.map((says) => ({ about: "Colors", says })));
+			spots.push(...colors.map((says) => ({ about: t`Colors`, says })));
 			unsure.push(...rest);
 		}
 	}

@@ -26,12 +26,14 @@ import {
 import { formatOf } from "./formats.ts";
 import { attemptsOf } from "./pay.ts";
 import { parts } from "./pages.ts";
+import { priceIn } from "./orders.ts";
 import { ACCEPTED, MOST_PICTURE, type Picture } from "./pictures.ts";
 import { pictureProblem } from "./requests.ts";
 import { esc, onward, page, paragraphs, say } from "./sponsor.ts";
 import { type Creative, type Order, type Package, Problem, type Records } from "./store.ts";
 import type { Send } from "./stripe.ts";
 import { addDays, dayIn, span, written as date } from "./time.ts";
+import { t } from "./words.ts";
 
 /** How long an answer stays on the page of the booking, in days. */
 const SHOWN = 14;
@@ -56,7 +58,7 @@ export async function changeable(db: D1Database, booked: Records | null, today: 
 }
 
 const nothing = (): Response =>
-	say(404, "This booking can’t be changed here", "It may have ended, or been paused or cancelled. The page of your booking says where it stands.");
+	say(404, t`This booking can’t be changed here`, t`It may have ended, or been paused or cancelled. The page of your booking says where it stands.`);
 
 /** What a sponsor can change, with what they typed and what was wrong with it. */
 function menuPage(booked: Records, pack: Package, name: string, path: string, today: string, typed: URLSearchParams, wrong = ""): Response {
@@ -66,12 +68,12 @@ function menuPage(booked: Records, pack: Package, name: string, path: string, to
 	const at = typed.get("change") ?? "";
 	const value = (kind: string, field: string) => (at === kind ? esc(typed.get(field) ?? "") : "");
 	const problem = (kind: string) => (wrong && at === kind ? `<p class="problem box" role="alert">${esc(wrong)}</p>` : "");
-	const free = `${name} answers anything else.`;
+	const free = t`${name} answers anything else.`;
 	const bounds = [pack.voice_least > 0 && pack.voice_least < share ? pack.voice_least : 0, pack.voice_most > share ? pack.voice_most : 0];
 	const alone =
 		bounds[0] || bounds[1]
-			? `${bounds[0] && bounds[1] ? `From ${bounds[0]}% to ${bounds[1]}%` : bounds[0] ? `Down to ${bounds[0]}%` : `Up to ${bounds[1]}%`} needs no answer when the views are free. ${free}`
-			: `${name} answers this.`;
+			? t`${bounds[0] && bounds[1] ? t`From ${bounds[0]}% to ${bounds[1]}%` : bounds[0] ? t`Down to ${bounds[0]}%` : t`Up to ${bounds[1]}%`} needs no answer when the views are free. ${free}`
+			: t`${name} answers this.`;
 	const get = (kind: string, fields: string, button: string) =>
 		`${problem(kind)}<form method="get" action="${esc(path)}"><input type="hidden" name="change" value="${kind}">${fields}<button class="quiet">${button}</button></form>`;
 	const field = (id: string, label: string, hint: string, input: string) =>
@@ -79,15 +81,15 @@ function menuPage(booked: Records, pack: Package, name: string, path: string, to
 	const ads = pictured(booked);
 	return page(
 		wrong ? 422 : 200,
-		`Change your booking on ${name}`,
-		`<header><p class="hint">Your ad on ${esc(name)}</p><h1>Change your booking</h1><p>You see what a change costs before anything happens. <a href="${esc(path)}">Back to your booking</a></p></header>
+		t`Change your booking on ${name}`,
+		`<header><p class="hint">${t`Your ad on ${esc(name)}`}</p><h1>${t`Change your booking`}</h1><p>${t`You see what a change costs before anything happens. <a href="${esc(path)}">Back to your booking</a>`}</p></header>
 		${
 			share > 0
-				? `<section><h2>More or less of the views</h2><p>Your ad has ${share}% of the views${order.ends ? ` until ${esc(date(order.ends))}` : ""}.</p>${get(
+				? `<section><h2>${t`More or less of the views`}</h2><p>${t`Your ad has ${share}% of the views${order.ends ? t` until ${esc(date(order.ends))}` : ""}.`}</p>${get(
 						"share",
 						field(
 							"voice",
-							"New share, in percent",
+							t`New share, in percent`,
 							alone,
 							`name="voice" type="number" inputmode="numeric" min="1" max="100" value="${value("share", "voice")}"`,
 						),
@@ -97,30 +99,32 @@ function menuPage(booked: Records, pack: Package, name: string, path: string, to
 		}
 		${
 			unpausable(order, booked, today) === "" && order.ends > today
-				? `<section><h2>Take a break</h2><p>Your ad stops for some days, and gets as many days more at the end. It costs nothing.</p>${get(
+				? `<section><h2>${t`Take a break`}</h2><p>${t`Your ad stops for some days, and gets as many days more at the end. It costs nothing.`}</p>${get(
 						"pause",
-						`${field("starts", "First day off", "Tomorrow or later", `name="starts" type="date" min="${tomorrow > order.starts ? tomorrow : addDays(order.starts, 1)}" max="${order.ends}" value="${value("pause", "starts")}"`)}${field(
+						`${field("starts", t`First day off`, t`Tomorrow or later`, `name="starts" type="date" min="${tomorrow > order.starts ? tomorrow : addDays(order.starts, 1)}" max="${order.ends}" value="${value("pause", "starts")}"`)}${field(
 							"days",
-							"Days off",
+							t`Days off`,
 							pack.pause_most > 0
-								? `Up to ${pack.pause_most} in all ${pack.pause_most === 1 ? "needs" : "need"} no answer when the days at the end are free. ${free}`
-								: `${name} answers this.`,
+								? pack.pause_most === 1
+									? t`One day in all needs no answer when the day at the end is free. ${free}`
+									: t`Up to ${pack.pause_most} in all need no answer when the days at the end are free. ${free}`
+								: t`${name} answers this.`,
 							`name="days" type="number" inputmode="numeric" min="1" max="${LONGEST_PAUSE}" value="${value("pause", "days")}"`,
 						)}`,
-						"See the new days",
+						t`See the new days`,
 					)}</section>`
 				: ""
 		}
 		${
 			ads.length > 0
-				? `<section><h2>Another picture</h2><p>Your ad stays as it is until ${esc(name)} has looked at the new one.</p>${problem("picture")}<form method="post" action="${esc(path)}" enctype="multipart/form-data"><input type="hidden" name="do" value="picture">${
+				? `<section><h2>${t`Another picture`}</h2><p>${t`Your ad stays as it is until ${esc(name)} has looked at the new one.`}</p>${problem("picture")}<form method="post" action="${esc(path)}" enctype="multipart/form-data"><input type="hidden" name="do" value="picture">${
 						ads.length === 1
 							? `<input type="hidden" name="ad" value="${ads[0].id}">`
-							: `<div class="field"><label for="ad">Which ad</label><select id="ad" name="ad">${ads.map((ad) => `<option value="${ad.id}"${typed.get("ad") === String(ad.id) ? " selected" : ""}>${ad.img_width} × ${ad.img_height}: ${esc(ad.alt || ad.title || ad.sponsored)}</option>`).join("")}</select></div>`
-					}${field("picture", "Picture", `A PNG, JPEG, GIF or WebP of up to ${MOST_PICTURE / 1_000_000} MB, in the size of the one it replaces`, `name="picture" type="file" accept="${ACCEPTED}"`)}<button class="quiet">Send the picture</button></form></section>`
+							: `<div class="field"><label for="ad">${t`Which ad`}</label><select id="ad" name="ad">${ads.map((ad) => `<option value="${ad.id}"${typed.get("ad") === String(ad.id) ? " selected" : ""}>${ad.img_width} × ${ad.img_height}: ${esc(ad.alt || ad.title || ad.sponsored)}</option>`).join("")}</select></div>`
+					}${field("picture", t`Picture`, t`A PNG, JPEG, GIF or WebP of up to ${MOST_PICTURE / 1_000_000} MB, in the size of the one it replaces`, `name="picture" type="file" accept="${ACCEPTED}"`)}<button class="quiet">${t`Send the picture`}</button></form></section>`
 				: ""
 		}
-		<h2>Other words</h2><p>Ask for them <a href="${esc(path)}${booked.creatives[0] ? `#ad-${booked.creatives[0].id}` : ""}">under your ad</a>. For everything else, write to ${esc(name)} there.</p>`,
+		<h2>${t`Other words`}</h2><p>${t`Ask for them <a href="${esc(path)}${booked.creatives[0] ? `#ad-${booked.creatives[0].id}` : ""}">under your ad</a>. For everything else, write to ${esc(name)} there.`}</p>`,
 		booked.sites[0],
 	);
 }
@@ -132,35 +136,39 @@ function quotePage(found: Weighed, wish: Wish, booked: Records, name: string, pa
 	const [title, lines]: [string, [string, string][]] =
 		wish.kind === "share"
 			? [
-					`${wish.voice}% of the views`,
+					t`${wish.voice}% of the views`,
 					[
-						["Now", `${was}% of the views`],
-						["New", `${wish.voice}%, from ${way === "ask" ? "the day it is agreed" : "today"}${ends ? ` until ${date(ends)}` : ""}`],
+						[t`Now`, t`${was}% of the views`],
+						[t`New`, t`${wish.voice}%, from ${way === "ask" ? t`the day it is agreed` : t`today`}${ends ? t` until ${date(ends)}` : ""}`],
 						[
-							"Price",
+							t`Price`,
 							price === null
-								? `${name} tells you`
-								: `${sayPrice(costs)}${price === 0 ? "" : `, for the ${left === 1 ? "one day" : `${left} days`} after today`}`,
+								? t`${name} tells you`
+								: price === 0
+									? sayPrice(costs)
+									: left === 1
+										? t`${sayPrice(costs)}, for the one day after today`
+										: t`${sayPrice(costs)}, for the ${left} days after today`,
 						],
 					],
 				]
 			: [
-					`A break of ${wish.days === 1 ? "one day" : `${wish.days} days`}`,
+					wish.days === 1 ? t`A break of one day` : t`A break of ${wish.days} days`,
 					[
-						["Days off", span(wish.starts, addDays(wish.starts, wish.days - 1))],
-						["Last day", `${date(ends)} instead of ${date(order.ends)}`],
-						["Price", sayPrice(costs)],
+						[t`Days off`, span(wish.starts, addDays(wish.starts, wish.days - 1))],
+						[t`Last day`, t`${date(ends)} instead of ${date(order.ends)}`],
+						[t`Price`, sayPrice(costs)],
 					],
 				];
 	const what = {
 		now:
 			wish.kind === "pause"
-				? "It is made as soon as you press the button."
-				: "It is made as soon as you press the button. What you get back pays what is still open on this booking first. The rest is kept for your next one.",
-		pay: `It is made as soon as your payment is there. You pay ${name} on a page of Stripe.`,
-		ask: `${name} looks at this one and answers here. Your ad runs as it is until then.`,
+				? t`It is made as soon as you press the button.`
+				: t`It is made as soon as you press the button. What you get back pays what is still open on this booking first. The rest is kept for your next one.`,
+		pay: t`It is made as soon as your payment is there. You pay ${name} on a page of Stripe.`,
+		ask: t`${name} looks at this one and answers here. Your ad runs as it is until then.`,
 	}[way];
-	const button = { now: "Make this change", pay: `Pay ${price === null ? "" : sayPrice(costs).replace(/ more$/, "")}`, ask: `Ask ${name}` }[way];
+	const button = { now: t`Make this change`, pay: t`Pay ${priceIn(price ?? 0, costs.currency)}`, ask: t`Ask ${name}` }[way];
 	const kept =
 		wish.kind === "share"
 			? [["voice", wish.voice]]
@@ -170,15 +178,15 @@ function quotePage(found: Weighed, wish: Wish, booked: Records, name: string, pa
 				];
 	return page(
 		note ? 409 : 200,
-		`${title}: your ad on ${name}`,
-		`<header><p class="hint">Change your booking on ${esc(name)}</p><h1>${esc(title)}</h1></header>
+		t`${title}: your ad on ${name}`,
+		`<header><p class="hint">${t`Change your booking on ${esc(name)}`}</p><h1>${esc(title)}</h1></header>
 		${note ? `<p class="problem box" role="alert">${esc(note)}</p>` : ""}
 		<dl>${lines.map(([label, words]) => `<dt>${label}</dt><dd>${esc(words)}</dd>`).join("")}</dl>
 		<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="amend"><input type="hidden" name="change" value="${wish.kind}">${kept
 			.map(([key, value]) => `<input type="hidden" name="${key}" value="${esc(value)}">`)
 			.join("")}<input type="hidden" name="seen" value="${esc(mark)}">
 		<p class="after">${esc(what)}</p><p><button>${esc(button)}</button></p></form>
-		<p><a href="${esc(path)}?change">Choose something else</a></p>`,
+		<p><a href="${esc(path)}?change">${t`Choose something else`}</a></p>`,
 		booked.sites[0],
 		{ style: ".after { margin-block: 1.5rem 1rem; }" },
 	);
@@ -246,10 +254,10 @@ export async function changeSent(
 			const found = await quoting(db, order.id, wish, now);
 			return typeof found === "string"
 				? again(found)
-				: quotePage(found, wish, booked, name, url.pathname, "Something changed after you opened the page, so nothing was done. This is how it is now.");
+				: quotePage(found, wish, booked, name, url.pathname, t`Something changed after you opened the page, so nothing was done. This is how it is now.`);
 		}
 	}
-	if (came.did === "enough") return say(429, "Too many changes today", "What you asked for before was kept. Try again tomorrow.");
+	if (came.did === "enough") return say(429, t`Too many changes today`, t`What you asked for before was kept. Try again tomorrow.`);
 	return came.did === "pay" ? onward(came.to, booked.sites[0]) : home;
 }
 
@@ -267,20 +275,21 @@ export async function changeBox(db: D1Database, booked: Records, order: Order, n
 	const seen = asked.filter((one) =>
 		one.status === "new" ? true : one.status === "pay" ? sent.some((each) => each.change_id === one.id) : one.answered > now - SHOWN * 86400,
 	);
-	const costs = (one: Amendment) => (one.kind === "share" ? ` Price: ${sayPrice(one)}.` : "");
+	const costs = (one: Amendment) => (one.kind === "share" ? t` Price: ${sayPrice(one)}.` : "");
 	const drawn = seen.map((one) => {
 		const what = sayAmendment(one);
 		const reply = one.reply ? paragraphs(`${name}: ${one.reply}`) : "";
 		const on = date(dayIn(one.answered || one.at, booked.sites[0]?.time_zone ?? "UTC"));
-		if (one.status === "done") return `<p><strong>Changed on ${esc(on)}.</strong> ${esc(`${what}.${costs(one)}`)}</p>${reply}`;
-		if (one.status === "dropped") return `<p><strong>${esc(name)} left it as it is.</strong> You asked for this: ${esc(what)}.</p>${reply}`;
-		if (one.status === "pay") return `<p><strong>Made once your payment is there.</strong> ${esc(what)}.</p>`;
-		if (one.paid) return `<p><strong>${esc(name)} has to look at this first.</strong> You paid for this: ${esc(`${what}.${costs(one)}`)} They answer here.</p>`;
-		return `<p><strong>${esc(name)} hasn’t answered yet.</strong> You asked for this: ${esc(`${what}.${costs(one)}`)}</p>
-			<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="undo"><input type="hidden" name="id" value="${one.id}"><button class="quiet">Take it back</button></form>`;
+		if (one.status === "done") return `<p>${t`<strong>Changed on ${esc(on)}.</strong> ${esc(`${what}.${costs(one)}`)}`}</p>${reply}`;
+		if (one.status === "dropped") return `<p>${t`<strong>${esc(name)} left it as it is.</strong> You asked for this: ${esc(what)}.`}</p>${reply}`;
+		if (one.status === "pay") return `<p>${t`<strong>Made once your payment is there.</strong> ${esc(what)}.`}</p>`;
+		if (one.paid)
+			return `<p>${t`<strong>${esc(name)} has to look at this first.</strong> You paid for this: ${esc(`${what}.${costs(one)}`)} They answer here.`}</p>`;
+		return `<p>${t`<strong>${esc(name)} hasn’t answered yet.</strong> You asked for this: ${esc(`${what}.${costs(one)}`)}`}</p>
+			<form method="post" action="${esc(path)}"><input type="hidden" name="do" value="undo"><input type="hidden" name="id" value="${one.id}"><button class="quiet">${t`Take it back`}</button></form>`;
 	});
 	if (!pack && drawn.length === 0) return "";
-	return `<div id="change">${drawn.length > 0 ? `<h3>What you asked to change</h3>${drawn.map((one) => `<div class="box">${one}</div>`).join("")}` : ""}${
-		pack ? `<p><a class="button quiet" href="${esc(path)}?change">Change this booking</a></p>` : ""
+	return `<div id="change">${drawn.length > 0 ? `<h3>${t`What you asked to change`}</h3>${drawn.map((one) => `<div class="box">${one}</div>`).join("")}` : ""}${
+		pack ? `<p><a class="button quiet" href="${esc(path)}?change">${t`Change this booking`}</a></p>` : ""
 	}</div>`;
 }

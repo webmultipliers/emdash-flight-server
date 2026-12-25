@@ -10,6 +10,7 @@ import { cuesOf, minutes } from "./film.ts";
 import { answersOf, cardsOf, type Piece, piecesIn } from "./inside.ts";
 import { LIMITS } from "./limits.ts";
 import { addDays, isDay, written } from "./time.ts";
+import { t } from "./words.ts";
 
 /** What stands in an ad's words for the days that are left. */
 export const LEFT = "{countdown}";
@@ -91,29 +92,29 @@ export function dayProblems(ad: Daily): string[] {
 /** What an ad holds besides its own words and first picture, in words for whoever looks at it. */
 export function insideOf(ad: Ad): { name: string; says: string }[] {
 	if (ad.format === "coupon" && ad.coupon)
-		return [{ name: "Code", says: `${ad.coupon}${ad.coupon_ends ? `, until ${written(ad.coupon_ends)}` : ""}` }, ...laterIn(ad)];
+		return [{ name: t`Code`, says: `${ad.coupon}${ad.coupon_ends ? t`, until ${written(ad.coupon_ends)}` : ""}` }, ...laterIn(ad)];
 	if (ad.format === "video") {
 		const says = cuesOf(ad.captions)
 			.map(([, , one]) => one)
 			.join(" ");
-		return [{ name: "Said in it", says: says || "Nothing" }];
+		return [{ name: t`Said in it`, says: says || t`Nothing` }];
 	}
-	if (ad.format === "audio") return [{ name: `Said in it${Number(ad.seconds) > 0 ? ` (${minutes(Number(ad.seconds))})` : ""}`, says: ad.spoken ?? "" }];
-	if (ad.format === "poll") return answersOf(ad).map((one, at) => ({ name: `Answer ${at + 1}`, says: `${one.says}${one.right ? " (the right one)" : ""}` }));
+	if (ad.format === "audio") return [{ name: t`Said in it${Number(ad.seconds) > 0 ? ` (${minutes(Number(ad.seconds))})` : ""}`, says: ad.spoken ?? "" }];
+	if (ad.format === "poll") return answersOf(ad).map((one, at) => ({ name: t`Answer ${at + 1}`, says: `${one.says}${one.right ? t` (the right one)` : ""}` }));
 	return ad.format === "cards"
 		? cardsOf(ad)
 				.slice(1)
-				.map((one, at) => ({ name: `Card ${at + 2}`, says: [one.title, one.url].filter(Boolean).join(", opens ") }))
+				.map((one, at) => ({ name: t`Card ${at + 2}`, says: [one.title, one.url].filter(Boolean).join(t`, opens `) }))
 		: laterIn(ad);
 }
 
 /** What it says later, and what it counts down to. */
 const laterIn = (ad: Ad): { name: string; says: string }[] => [
 	...changes(ad).map((one) => ({
-		name: `From ${written(one.from)}`,
-		says: [one.title, one.desc, one.ctatext, one.img && "another image"].filter(Boolean).join(" · "),
+		name: t`From ${written(one.from)}`,
+		says: [one.title, one.desc, one.ctatext, one.img && t`another image`].filter(Boolean).join(" · "),
 	})),
-	...(isDay(ad.counts_to ?? "") ? [{ name: "Countdown", says: `to ${written(ad.counts_to as string)}, and then “${ad.after ?? ""}”` }] : []),
+	...(isDay(ad.counts_to ?? "") ? [{ name: t`Countdown`, says: t`to ${written(ad.counts_to as string)}, and then “${ad.after ?? ""}”` }] : []),
 ];
 
 /** What keeps an ad from showing on a day, though nothing is wrong with it: a code that no longer works. */

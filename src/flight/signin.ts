@@ -20,6 +20,7 @@ import { keyOf, ours } from "./key.ts";
 import { ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { hash, hex, sign } from "./tokens.ts";
+import { asWords, t, told } from "./words.ts";
 
 /** How long a session lasts, in seconds, whatever is done in it. */
 export const SESSION = 30 * 86400;
@@ -125,7 +126,7 @@ const asked = (db: D1Database, purpose: Purpose, now: number): ChallengeStore =>
 const challengeIn = (response: { response: { clientDataJSON: string } }): string =>
 	String((JSON.parse(fromBase64url(response.response.clientDataJSON)) as { challenge?: unknown }).challenge);
 
-const REFUSED = "That didn’t work. Try again.";
+const REFUSED = asWords("That didn’t work. Try again.");
 
 /** Whether something looks like what a browser sends, before the package reads it. */
 function isResponse(value: unknown, names: string[]): boolean {
@@ -162,14 +163,14 @@ const opening = (db: D1Database, key: string, passkey: string, now: number) =>
 
 /** Sign someone in who answered with their passkey. Returns the key of their session. */
 export async function enter(db: D1Database, url: URL, response: unknown, now: number): Promise<string> {
-	if (!isResponse(response, ["clientDataJSON", "authenticatorData", "signature"])) throw new Problem(REFUSED);
+	if (!isResponse(response, ["clientDataJSON", "authenticatorData", "signature"])) throw new Problem(told(REFUSED));
 	const answer = response as AuthenticationResponse;
 	await ready(db);
 	const passkey = await db
 		.prepare("SELECT p.* FROM account_passkeys p JOIN accounts a ON a.id = p.account_id WHERE p.id = ? AND a.enabled = 1")
 		.bind(answer.id)
 		.first<Passkey>();
-	if (!passkey) throw new Problem("That passkey opens nothing here. Choose another one, or ask for a new link.");
+	if (!passkey) throw new Problem(t`That passkey opens nothing here. Choose another one, or ask for a new link.`);
 	const { verifyAuthenticationResponse } = await import("@emdash-cms/auth/passkey");
 	let counter: number;
 	try {
@@ -177,7 +178,7 @@ export async function enter(db: D1Database, url: URL, response: unknown, now: nu
 		counter = (await verifyAuthenticationResponse(config(url), answer, known, asked(db, "in", now))).newCounter;
 	} catch (error) {
 		console.warn("[flight] A sign-in was refused:", error instanceof Error ? error.message : error);
-		throw new Problem(REFUSED);
+		throw new Problem(told(REFUSED));
 	}
 	const key = newSecret();
 	try {
@@ -188,10 +189,10 @@ export async function enter(db: D1Database, url: URL, response: unknown, now: nu
 			opening(db, await hash(key), passkey.id, now),
 			db.prepare("UPDATE accounts SET used = ?1 WHERE id = ?2").bind(now, passkey.account_id),
 		]);
-		if (opened.meta.changes === 0) throw new Problem(REFUSED);
+		if (opened.meta.changes === 0) throw new Problem(told(REFUSED));
 	} catch (error) {
 		if (error instanceof Problem || !String(error).includes("UNIQUE")) throw error;
-		throw new Problem(REFUSED);
+		throw new Problem(told(REFUSED));
 	}
 	return key;
 }
@@ -227,7 +228,7 @@ export async function askToMake(db: D1Database, url: URL, by: Maker, now: number
  * told, in case it wasn't who they gave it to.
  */
 export async function make(db: D1Database, url: URL, by: Maker, response: unknown, now: number): Promise<string | null> {
-	if (!isResponse(response, ["clientDataJSON", "attestationObject"])) throw new Problem(REFUSED);
+	if (!isResponse(response, ["clientDataJSON", "attestationObject"])) throw new Problem(told(REFUSED));
 	const answer = response as RegistrationResponse;
 	const { verifyRegistrationResponse } = await import("@emdash-cms/auth/passkey");
 	let made: { credentialId: string; publicKey: Uint8Array; algorithm: number; counter: number };
@@ -235,7 +236,7 @@ export async function make(db: D1Database, url: URL, by: Maker, response: unknow
 		made = await verifyRegistrationResponse(config(url), answer, asked(db, purposeOf(by), now));
 	} catch (error) {
 		console.warn("[flight] A passkey was refused:", error instanceof Error ? error.message : error);
-		throw new Problem(REFUSED);
+		throw new Problem(told(REFUSED));
 	}
 	const { id: account, name } = accountOf(by);
 	const kept = [made.credentialId, account, hex(made.publicKey), made.algorithm, made.counter, url.hostname, now];
@@ -262,7 +263,7 @@ export async function make(db: D1Database, url: URL, by: Maker, response: unknow
 				now,
 			),
 		]);
-		if (added.meta.changes === 0) throw new Problem(`It wasn’t kept. Sign in again and try once more. An account has ${MOST_PASSKEYS} passkeys at most.`);
+		if (added.meta.changes === 0) throw new Problem(t`It wasn’t kept. Sign in again and try once more. An account has ${MOST_PASSKEYS} passkeys at most.`);
 		return null;
 	}
 	const { hash: link } = by.invite;
@@ -289,7 +290,7 @@ export async function make(db: D1Database, url: URL, by: Maker, response: unknow
 		db.prepare("UPDATE accounts SET used = ?1 WHERE id = ?2 AND changes() > 0").bind(now, account),
 		db.prepare(`DELETE FROM account_invites WHERE hash = ?1 AND ${counts}`).bind(link, made.credentialId),
 	]);
-	if (results[4].meta.changes === 0) throw new Problem("This link was used already, or is too old. Ask for a new one.");
+	if (results[4].meta.changes === 0) throw new Problem(t`This link was used already, or is too old. Ask for a new one.`);
 	return key;
 }
 
@@ -313,8 +314,8 @@ export async function passkeysOf(db: D1Database, account: number): Promise<{ id:
 
 /** Forget a passkey, and sign out whoever came in with it. The one someone is signed in with stays, so that they can come back. */
 export async function dropPasskey(db: D1Database, session: Session, id: string, now: number): Promise<void> {
-	if (session.at <= now - LATELY) throw new Problem("Sign out and in again first. It shows that it is you.");
-	if (id === session.passkey) throw new Problem("You are signed in with that one. Sign in with another to remove it.");
+	if (session.at <= now - LATELY) throw new Problem(t`Sign out and in again first. It shows that it is you.`);
+	if (id === session.passkey) throw new Problem(t`You are signed in with that one. Sign in with another to remove it.`);
 	await db.batch([
 		db.prepare("DELETE FROM account_passkeys WHERE id = ? AND account_id = ?").bind(id, session.account.id),
 		db.prepare("DELETE FROM account_sessions WHERE passkey = ? AND account_id = ?").bind(id, session.account.id),

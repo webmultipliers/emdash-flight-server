@@ -18,6 +18,7 @@ import { AIMS, type Aims, opens, parts, rulesOf, someone } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
 import { addDays, dayIn, hourIn, leftThisHour, weekday } from "./time.ts";
+import { asWords, t, told } from "./words.ts";
 
 /** Why a day went as it did. */
 export type Why =
@@ -452,66 +453,85 @@ export function audited(facts: Facts): Audited[] {
 	});
 }
 
-/** Each reason, for the operator and for the sponsor, who never learns who else there was. */
-const SAYS: Record<Why, [string, string]> = {
-	paused: ["Its order was paused", "Your booking was paused"],
-	draft: ["Its order was still a draft", "Your booking wasn’t confirmed yet"],
-	off: ["It was turned off", "Your ad was turned off"],
-	"site-off": ["The website was turned off in Flight", "The website showed no ads"],
-	"placement-off": ["Its placement was turned off", "This spot was turned off"],
-	quiet: ["No page of the website asked for an ad", "No visit to a page with this spot was recorded"],
-	missing: ["Its placement asked for nothing, and others on the website did", "No visit to a page with this spot was recorded"],
-	goal: ["Its goal was reached", "You had all the times served that you booked"],
-	pace: ["It had that day’s part of its goal", "You had that day’s part of what you booked"],
-	ceiling: ["It reached the most one ad counts in a day, and what came after isn’t counted", "It reached the most that is counted in a day"],
-	crowd: ["More than 100% was sold, so everyone got less", "The spot was shared with more advertisers than it had room for"],
-	aimed: ["Bookings for some pages, devices or countries only were sold on top", "The spot was shared with more advertisers on some pages"],
-	full: ["All of it was sold to others, so nothing was left to split", "Nothing was left to share"],
-	rival: ["A sponsor it is never beside was on the website", "An advertiser yours is never shown beside was on the website"],
-	consent: [
-		"It waits for readers to agree to another company’s code, and not all of them did",
-		"Your ad loads files from another company, and not every reader agreed to that",
-	],
-	hidden: ["Readers had asked their browser not to show this sponsor", "Some readers chose not to see your ads"],
-	own: ["Another flight of its order showed there", "Another of your ads showed there"],
-	spare: ["Nobody else took the rest", "Part of the spot wasn’t sold, and you had it too"],
-	unknown: ["Nothing that was kept says why. Test a request to see what happens now", "The website can tell you more"],
+/** Each reason, for the operator. */
+const SAYS: Record<Why, string> = {
+	paused: "Its order was paused",
+	draft: "Its order was still a draft",
+	off: "It was turned off",
+	"site-off": "The website was turned off in Flight",
+	"placement-off": "Its placement was turned off",
+	quiet: "No page of the website asked for an ad",
+	missing: "Its placement asked for nothing, and others on the website did",
+	goal: "Its goal was reached",
+	pace: "It had that day’s part of its goal",
+	ceiling: "It reached the most one ad counts in a day, and what came after isn’t counted",
+	crowd: "More than 100% was sold, so everyone got less",
+	aimed: "Bookings for some pages, devices or countries only were sold on top",
+	full: "All of it was sold to others, so nothing was left to split",
+	rival: "A sponsor it is never beside was on the website",
+	consent: "It waits for readers to agree to another company’s code, and not all of them did",
+	hidden: "Readers had asked their browser not to show this sponsor",
+	own: "Another flight of its order showed there",
+	spare: "Nobody else took the rest",
+	unknown: "Nothing that was kept says why. Test a request to see what happens now",
 };
+/** The same for the sponsor, who never learns who else there was. */
+const TELLS: Record<Why, string> = asWords({
+	paused: "Your booking was paused",
+	draft: "Your booking wasn’t confirmed yet",
+	off: "Your ad was turned off",
+	"site-off": "The website showed no ads",
+	"placement-off": "This spot was turned off",
+	quiet: "No visit to a page with this spot was recorded",
+	missing: "No visit to a page with this spot was recorded",
+	goal: "You had all the times served that you booked",
+	pace: "You had that day’s part of what you booked",
+	ceiling: "It reached the most that is counted in a day",
+	crowd: "The spot was shared with more advertisers than it had room for",
+	aimed: "The spot was shared with more advertisers on some pages",
+	full: "Nothing was left to share",
+	rival: "An advertiser yours is never shown beside was on the website",
+	consent: "Your ad loads files from another company, and not every reader agreed to that",
+	hidden: "Some readers chose not to see your ads",
+	own: "Another of your ads showed there",
+	spare: "Part of the spot wasn’t sold, and you had it too",
+	unknown: "The website can tell you more",
+});
 
 /** The words for a reason. The operator is told which sponsors were in it. */
 export function sayWhy(why: Why, names: string[] = []): string {
 	return names.length > 0
 		? `${names.join(", ")} ${names.length > 1 ? "were on the website, and are" : "was on the website, and is"} never beside it`
-		: SAYS[why][0];
+		: SAYS[why];
 }
-const sayDays = (days: number): string => `${days} ${days === 1 ? "day" : "days"}`;
+const sayDays = (days: number): string => (days === 1 ? t`1 day` : t`${days} days`);
 
 /** All of a booking's reasons in a line. */
 export const sayReasons = ({ reasons }: Audited): string =>
 	reasons.map(({ why, days, sponsors }) => `${sayWhy(why, sponsors)}${why === "unknown" ? "" : ` (${sayDays(days)})`}`).join(". ");
 /** The same for its sponsor. */
 export const tellReasons = ({ reasons }: Audited): string =>
-	reasons.map(({ why, days }) => `${SAYS[why][1]}${why === "unknown" ? "" : ` (${sayDays(days)})`}`).join(". ");
+	reasons.map(({ why, days }) => `${told(TELLS[why])}${why === "unknown" ? "" : ` (${sayDays(days)})`}`).join(". ");
 
-export const VERDICTS: Record<Verdict, string> = {
+export const VERDICTS: Record<Verdict, string> = asWords({
 	as: "As sold",
 	more: "More than sold",
 	less: "Less than sold",
 	early: "Too few views yet",
 	loose: "Can’t be told",
-};
+});
 
 const share = (part: number): string => `${Math.round(part * 1000) / 10}%`;
 
 /** What a booking was sold, in a few words. */
 export function saySold({ sold, aimed, timed }: Audited): string {
-	if (!sold) return "Splits the rest";
-	const voice = sold[0] === sold[1] ? `${sold[0]}%` : `${sold[0]}% to ${sold[1]}%`;
-	return aimed ? `${voice}, where it is for` : timed ? `${voice} in its hours` : voice;
+	if (!sold) return t`Splits the rest`;
+	const voice = sold[0] === sold[1] ? `${sold[0]}%` : t`${sold[0]}% to ${sold[1]}%`;
+	return aimed ? t`${voice}, where it is for` : timed ? t`${voice} in its hours` : voice;
 }
 /** The part that comes to of everything asked for, and the part it got. */
 export const sayDue = (one: Pick<Audited, "due" | "aimed" | "timed" | "asked">): string =>
-	one.asked === 0 ? "" : one.aimed ? `${share(one.due)} at most` : `${share(one.due)}${one.timed ? " (estimate)" : ""}`;
+	one.asked === 0 ? "" : one.aimed ? t`${share(one.due)} at most` : `${share(one.due)}${one.timed ? t` (estimate)` : ""}`;
 export const sayGot = (one: Pick<Audited, "got" | "asked">): string => (one.asked === 0 ? "" : share(one.got));
 
 export const AUDIT_NOTE =

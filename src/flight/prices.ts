@@ -8,13 +8,14 @@
 
 import { partOf, priceIn, shared } from "./orders.ts";
 import type { Order, Records } from "./store.ts";
+import { asWords } from "./words.ts";
 
 /** How a line of a paid order is paid. In any other order it says nothing. */
 export const PAYS: Record<string, string> = { "": "Paid", trade: "Traded", free: "Given free" };
 /** What a form sends for a line that is paid, because a choice without a value looks like none was made. */
 export const PAID = "paid";
 /** The same as its sponsor reads it. */
-export const PAID_BY: Record<string, string> = { trade: "For a trade", free: "Free" };
+export const PAID_BY: Record<string, string> = asWords({ trade: "For a trade", free: "Free" });
 
 /** Whether a line of an order is paid for as the order is, and not traded or given free beside it. */
 export const isPaid = (order: Pick<Order, "kind">, line: { pays: string }): boolean => order.kind !== "paid" || line.pays === "";

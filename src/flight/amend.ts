@@ -25,10 +25,12 @@ import { fromLibrary, keepPicture, type Picture, type Shelf, toLibrary } from ".
 import { divide, isPaid, piecesOf, pricedLines, sumOf } from "./prices.ts";
 import { clean, LONGEST } from "./requests.ts";
 import { ready } from "./schema.ts";
+import { inEnglish, speaking } from "./speaking.ts";
 import { type Actor, type Flight, type Order, type Package, Problem, type Records, save, sayChange, siteOf } from "./store.ts";
 import { isPayable, type Send } from "./stripe.ts";
 import { addDays, brief, dayIn, isDay } from "./time.ts";
 import { AIMS } from "./pages.ts";
+import { asWords, t, told } from "./words.ts";
 
 export interface Amendment {
 	id: number;
@@ -101,18 +103,24 @@ const LATER = 14;
 const DAY = 86400;
 const SPONSOR: Actor = { name: "The sponsor", via: "link" };
 
-const count = (days: number): string => (days === 1 ? "1 day" : `${days} days`);
+const count = (days: number): string => (days === 1 ? t`1 day` : t`${days} days`);
 
 /** A change in words for both sides. */
 export function sayAmendment(one: Pick<Amendment, "kind" | "voice" | "was" | "starts" | "days">): string {
-	if (one.kind === "share") return `${one.voice}% of the views instead of ${one.was}%`;
-	if (one.kind === "pause") return `A break of ${count(one.days)} from ${brief(one.starts)}, and as many days more at the end`;
-	return "Another picture";
+	if (one.kind === "share") return t`${one.voice}% of the views instead of ${one.was}%`;
+	if (one.kind === "pause") return t`A break of ${count(one.days)} from ${brief(one.starts)}, and as many days more at the end`;
+	return t`Another picture`;
 }
 
 /** What it does to the price, in words. */
 export const sayPrice = ({ price, currency }: Pick<Amendment, "price" | "currency">): string =>
-	price === null ? "To be agreed" : price === 0 ? "Nothing" : price > 0 ? `${priceIn(price, currency)} more` : `${priceIn(-price, currency)} back, as credit`;
+	price === null
+		? t`To be agreed`
+		: price === 0
+			? t`Nothing`
+			: price > 0
+				? t`${priceIn(price, currency)} more`
+				: t`${priceIn(-price, currency)} back, as credit`;
 
 /** An order's flights that still have days to come. */
 const running = (order: Order, all: Records, today: string): Flight[] =>
@@ -155,9 +163,9 @@ export function packOf(order: Order | undefined, packages: Package[], today: str
 /** Why an order can't have a pause its sponsor asks for, or empty. */
 export function unpausable(order: Order, all: Records, today: string): string {
 	const flights = running(order, all, today);
-	if (flights.length === 0) return "Nothing of this booking runs on days of its own.";
-	if (order.ends === "") return "This booking has no last day.";
-	return flights.some((one) => one.goal > 0) ? "This booking runs until it was shown a number of times." : "";
+	if (flights.length === 0) return t`Nothing of this booking runs on days of its own.`;
+	if (order.ends === "") return t`This booking has no last day.`;
+	return flights.some((one) => one.goal > 0) ? t`This booking runs until it was shown a number of times.` : "";
 }
 
 /** What a pause does to each flight: the days it has then, and a second flight for what comes after the break. */
@@ -261,7 +269,7 @@ function basisOf({ all, order, before }: Read, voice: number): Weighed["basis"] 
 export function weigh(read: Read, wish: Wish): Weighed | string {
 	const { all, order, today, before, stripe } = read;
 	const pack = packOf(order, all.packages, today);
-	if (!pack) return "This booking can’t be changed here.";
+	if (!pack) return t`This booking can’t be changed here.`;
 	const tomorrow = addDays(today, 1);
 	const was = shareOf(order, all, today);
 	const marked = (one: Omit<Weighed, "order" | "pack" | "mark">): Weighed => ({
@@ -273,20 +281,20 @@ export function weigh(read: Read, wish: Wish): Weighed | string {
 		const { starts, days } = wish;
 		const not = unpausable(order, all, today);
 		if (not) return not;
-		if (!isDay(starts)) return "Choose the first day off.";
-		if (!Number.isInteger(days) || days < 1 || days > LONGEST_PAUSE) return `A break can be 1 to ${LONGEST_PAUSE} days long.`;
-		if (starts < tomorrow) return "The first day off can be tomorrow or later.";
-		if (starts <= order.starts) return "The first day off has to be after your ad’s first day.";
-		if (starts > order.ends) return `The first day off has to be before your last day, ${brief(order.ends)}.`;
+		if (!isDay(starts)) return t`Choose the first day off.`;
+		if (!Number.isInteger(days) || days < 1 || days > LONGEST_PAUSE) return t`A break can be 1 to ${LONGEST_PAUSE} days long.`;
+		if (starts < tomorrow) return t`The first day off can be tomorrow or later.`;
+		if (starts <= order.starts) return t`The first day off has to be after your ad’s first day.`;
+		if (starts > order.ends) return t`The first day off has to be before your last day, ${brief(order.ends)}.`;
 		const had = before.reduce((sum, one) => sum + (one.kind === "pause" && one.status === "done" ? one.days : 0), 0);
 		const own = had + days <= pack.pause_most && !renewed(order, all.orders) && fits(changed(all, order, wish, today), order.id, today);
 		return marked({ was, price: 0, basis: null, left: days, ends: addDays(order.ends, days), way: own ? "now" : "ask" });
 	}
-	if (was === 0) return "This booking has no share of the views that can be changed here.";
-	if (!Number.isInteger(wish.voice) || wish.voice < 1 || wish.voice > 100) return "Write a share from 1 to 100.";
-	if (wish.voice === was) return `Your share is ${was}% already.`;
+	if (was === 0) return t`This booking has no share of the views that can be changed here.`;
+	if (!Number.isInteger(wish.voice) || wish.voice < 1 || wish.voice > 100) return t`Write a share from 1 to 100.`;
+	if (wish.voice === was) return t`Your share is ${was}% already.`;
 	const left = daysOf(order, all, order.starts > tomorrow ? order.starts : tomorrow);
-	if (left === 0) return "Today is your ad’s last day, so there is nothing left to change.";
+	if (left === 0) return t`Today is your ad’s last day, so there is nothing left to change.`;
 	const basis = basisOf(read, was);
 	const price =
 		order.kind !== "paid" || isAside(order, all)
@@ -361,7 +369,7 @@ const adding = (db: D1Database, order: number, row: Record<string, string | numb
 	];
 };
 
-const PENDING = "Your last change was paid for, and is on its way. You can ask for another one once it is made.";
+const PENDING = asWords("Your last change was paid for, and is on its way. You can ask for another one once it is made.");
 
 /**
  * A sponsor asks for another share or a pause, at the price they were shown.
@@ -372,19 +380,20 @@ const PENDING = "Your last change was paid for, and is on its way. You can ask f
  */
 export async function amend(db: D1Database, id: number, wish: Wish, seen: string, name: string, back: string, now: number, send?: Send): Promise<Sent> {
 	// A page that is open to pay asks for another sum, so it goes first. If it was paid a moment ago, that is found here.
-	if (!(await closePages(db, id, now, send))) throw new Problem("A payment for this booking is on its way. Try again once it has arrived.");
+	if (!(await closePages(db, id, now, send))) throw new Problem(t`A payment for this booking is on its way. Try again once it has arrived.`);
 	const read = await reading(db, id, now);
 	const found = weigh(read, wish);
 	if (typeof found === "string") throw new Problem(found);
 	if (found.mark !== seen) return { did: "stale" };
-	if (read.before.some((one) => one.paid && one.status === "new")) throw new Problem(PENDING);
+	if (read.before.some((one) => one.paid && one.status === "new")) throw new Problem(told(PENDING));
 	const { way, was, price, basis, order } = found;
 	const row = {
 		...{ kind: wish.kind, was, price, currency: order.currency, basis: basis ? JSON.stringify(basis) : "" },
 		...(wish.kind === "share" ? { voice: wish.voice } : { starts: wish.starts, days: wish.days }),
 		status: way === "pay" ? "pay" : "new",
 	};
-	const said = sayAmendment({ voice: 0, starts: "", days: 0, ...wish, was });
+	const asked = { voice: 0, starts: "", days: 0, ...wish, was };
+	const said = inEnglish(() => sayAmendment(asked));
 	const server = await mainOf(db, new URL(back).origin);
 	const results = await db.batch([
 		...adding(db, id, row, read.before[0]?.id ?? 0, now),
@@ -394,7 +403,7 @@ export async function amend(db: D1Database, id: number, wish: Wish, seen: string
 						db,
 						{
 							subject: `A sponsor asks to change their booking (order #${id})`,
-							text: `They ask for this: ${said}. Price: ${sayPrice({ price, currency: order.currency })}.\n\nNothing was changed. Answer it on the order’s screen: ${adminOf(server, id)}`,
+							text: `They ask for this: ${said}. Price: ${inEnglish(() => sayPrice({ price, currency: order.currency }))}.\n\nNothing was changed. Answer it on the order’s screen: ${adminOf(server, id)}`,
 						},
 						now,
 					),
@@ -413,18 +422,18 @@ export async function amend(db: D1Database, id: number, wish: Wish, seen: string
 	const made = results[1].meta.last_row_id;
 	if (way === "ask") return { did: "waits" };
 	if (way === "pay") {
-		const to = await openPayment(db, id, name, back, now, send, { id: made, amount: price as number, what: said });
-		if (!to) throw new Problem("A payment for this booking is on its way. Try again once it has arrived.");
+		const to = await openPayment(db, id, name, back, now, send, { id: made, amount: price as number, what: sayAmendment(asked) });
+		if (!to) throw new Problem(t`A payment for this booking is on its way. Try again once it has arrived.`);
 		return { did: "pay", to };
 	}
-	if ((await make(db, made, SPONSOR, now)) === "made") {
+	if ((await inEnglish(() => make(db, made, SPONSOR, now))) === "made") {
 		await db.batch([
 			db.prepare("UPDATE order_changes SET tell = 0 WHERE id = ?").bind(made),
 			alerting(
 				db,
 				{
 					subject: `A sponsor changed their booking (order #${id})`,
-					text: `${said}. Price: ${sayPrice({ price, currency: order.currency })}. Its package allows this without you, and it takes nothing from anyone else.\n\nThe order: ${adminOf(server, id)}`,
+					text: `${said}. Price: ${inEnglish(() => sayPrice({ price, currency: order.currency }))}. Its package allows this without you, and it takes nothing from anyone else.\n\nThe order: ${adminOf(server, id)}`,
 				},
 				now,
 			),
@@ -663,7 +672,10 @@ async function make(db: D1Database, id: number, actor: Actor, now: number, by?: 
 					.bind(...moved.map((name) => row[name]), order.id, mark),
 				log("order", order.id, sayChange(order, { ...Object.fromEntries(moved.map((name) => [name, row[name]])), currency: order.currency })),
 			);
-		if (price < 0 && order.kind === "paid") steps.push(...crediting(db, order, -price, `Less of the views of order #${order.id}`, mark, today, actor, now));
+		if (price < 0 && order.kind === "paid")
+			steps.push(
+				...crediting(db, order, -price, await speaking(siteOf(order, all), () => t`Less of the views of order #${order.id}`), mark, today, actor, now),
+			);
 		const [taken] = await db.batch(steps);
 		if (taken.meta.changes > 0) return "made";
 	}
@@ -701,7 +713,8 @@ function crediting(db: D1Database, order: Order, amount: number, why: string, ma
 }
 
 /** The payment for a change arrived: make it, or leave it for the operator when its days were sold in the meantime. */
-export async function paidFor(db: D1Database, id: number, actor: Actor, now: number): Promise<void> {
+export const paidFor = (...asked: Parameters<typeof payFor>): Promise<void> => inEnglish(() => payFor(...asked));
+async function payFor(db: D1Database, id: number, actor: Actor, now: number): Promise<void> {
 	const taken = await db.prepare("UPDATE order_changes SET paid = 1, status = 'pay' WHERE id = ? AND status IN ('pay', 'dropped') AND paid = 0").bind(id).run();
 	const one = await db.prepare("SELECT * FROM order_changes WHERE id = ?").bind(id).first<Amendment>();
 	// The order can be gone, or this was told before and is done.

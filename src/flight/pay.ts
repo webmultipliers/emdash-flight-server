@@ -19,6 +19,7 @@ import { newKey } from "./links.ts";
 import { loadOrder } from "./load.ts";
 import { decimals, fromUnits, lapsed, missing, owing, priceIn } from "./orders.ts";
 import { ready } from "./schema.ts";
+import { inEnglish } from "./speaking.ts";
 import { type Actor, type Order, Problem, type Values } from "./store.ts";
 import {
 	type Checkout,
@@ -36,6 +37,7 @@ import {
 	type Send,
 } from "./stripe.ts";
 import { addDays, dayIn, span } from "./time.ts";
+import { t } from "./words.ts";
 
 export type { Send } from "./stripe.ts";
 
@@ -268,7 +270,7 @@ async function failed(db: D1Database, account: Kept, error: Refused, now: number
 }
 
 /** Words for a sponsor, and never why: that is for the operator. */
-const later = (name: string): Problem => new Problem(`The payment page couldn’t be opened. Try again later, or ask ${name}.`);
+const later = (name: string): Problem => new Problem(t`The payment page couldn’t be opened. Try again later, or ask ${name}.`);
 
 /**
  * Open a page for exactly what an order owes now, and return its address. Null
@@ -306,7 +308,7 @@ export async function openPayment(
 			.prepare("INSERT INTO checkouts (ref, order_id, amount, currency, live, status, at, ends, change_id) VALUES (?, ?, ?, ?, ?, 'open', ?, ?, ?)")
 			.bind(ref, id, owed, order.currency, account.live, now, ends, change?.id ?? 0)
 			.run();
-		const what = change ? `Your ad on ${name}: ${change.what}` : `Your ad on ${name}, ${span(order.starts, order.ends)}`;
+		const what = change ? t`Your ad on ${name}: ${change.what}` : t`Your ad on ${name}, ${span(order.starts, order.ends)}`;
 		const made = await openPage(
 			account.secret,
 			{ ref, amount: toStripe(owed, order.currency), currency: order.currency, what, note: `Order #${id}: ad on ${name}`, back, ends },
@@ -358,7 +360,8 @@ export async function cameBack(db: D1Database, order: number, session: string, n
 }
 
 /** Keep what became of a page. The same thing told again changes nothing. */
-async function settle(db: D1Database, { ref, state, payment, amount, currency, at }: Checkout, now: number): Promise<void> {
+const settle = (...asked: Parameters<typeof settled>): Promise<void> => inEnglish(() => settled(...asked));
+async function settled(db: D1Database, { ref, state, payment, amount, currency, at }: Checkout, now: number): Promise<void> {
 	// Whatever else is sold through the same account isn't ours.
 	const one = /^[a-f0-9]{32}$/.test(ref) ? await db.prepare("SELECT * FROM checkouts WHERE ref = ?").bind(ref).first<Attempt>() : null;
 	if (!one || one.status === state || one.status === "paid" || state === "open") return;

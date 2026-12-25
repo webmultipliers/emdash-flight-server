@@ -8,6 +8,7 @@ import type { Ad } from "./creative.ts";
 import { filmProblems, soundProblems } from "./film.ts";
 import { answerProblems, cardProblems } from "./inside.ts";
 import { MOST_COUPON } from "./limits.ts";
+import { asWords } from "./words.ts";
 
 export type Written = "sponsored" | "title" | "desc" | "ctatext";
 
@@ -65,7 +66,7 @@ const CARDS = [
 
 export const KINDS_OF_AD = {
 	text: {
-		name: "Text ad",
+		name: asWords("Text ad"),
 		what: "the sponsor’s name, a message and a link",
 		good: "Works on every page, and is the least work to make.",
 		words: { sponsored: "must", desc: "must", ctatext: "must" },
@@ -82,7 +83,7 @@ export const KINDS_OF_AD = {
 		example: { sponsored: "Acme Tools", desc: "Bread knives that stay sharp for years.", ctatext: "See the knives" },
 	},
 	image: {
-		name: "Image ad",
+		name: asWords("Image ad"),
 		what: "a picture beside a headline, a message and a link",
 		good: "For a product that is easier to show than to describe.",
 		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
@@ -102,7 +103,7 @@ export const KINDS_OF_AD = {
 		},
 	},
 	native: {
-		name: "Native ad",
+		name: asWords("Native ad"),
 		what: "a picture, a headline and one line that take on the look of the page, for a list of articles",
 		good: "For something worth reading, in a list where a box would look out of place. It can’t lose its label.",
 		words: { sponsored: "must", title: "must", desc: "may" },
@@ -122,7 +123,7 @@ export const KINDS_OF_AD = {
 		},
 	},
 	cards: {
-		name: "Cards",
+		name: asWords("Cards"),
 		what: "two to six pictures to go through, each with its own link",
 		good: "For several products at once, or a story in steps. The results say how often each card was pressed.",
 		words: { sponsored: "must", title: "must" },
@@ -142,7 +143,7 @@ export const KINDS_OF_AD = {
 		},
 	},
 	coupon: {
-		name: "Coupon",
+		name: asWords("Coupon"),
 		what: "an offer with a code to copy, and the day it ends",
 		good: "For a sale. The results say how often the code was copied, and the ad stops by itself on its last day.",
 		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
@@ -163,7 +164,7 @@ export const KINDS_OF_AD = {
 		},
 	},
 	poll: {
-		name: "Poll",
+		name: asWords("Poll"),
 		what: "one question with answers to choose from, and then how others answered",
 		good: "For a sponsor who wants to hear something back. Only totals are kept.",
 		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
@@ -183,7 +184,7 @@ export const KINDS_OF_AD = {
 		},
 	},
 	video: {
-		name: "Video",
+		name: asWords("Video"),
 		what: "a short film with its captions, which a reader starts, or which starts without sound where a placement lets it",
 		good: "For something that has to move to be understood. It never makes a sound by itself.",
 		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
@@ -204,7 +205,7 @@ export const KINDS_OF_AD = {
 		},
 	},
 	audio: {
-		name: "Audio",
+		name: asWords("Audio"),
 		what: "a short recording that only a reader starts, with the words that are said",
 		good: "For a podcast, a song or a voice. The words are there for whoever can’t listen.",
 		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
@@ -224,7 +225,7 @@ export const KINDS_OF_AD = {
 		},
 	},
 	banner: {
-		name: "Banner",
+		name: asWords("Banner"),
 		what: "a picture in a fixed size, with its own words in it",
 		good: "For a sponsor who has a finished picture in a common size.",
 		words: {},
@@ -240,7 +241,7 @@ export const KINDS_OF_AD = {
 		example: { sponsored: "Acme Tools", img: picture("D"), img_width: 300, img_height: 250, alt: "Acme Tools: bread knives, 20% off", dark: picture("E") },
 	},
 	html: {
-		name: "HTML ad",
+		name: asWords("HTML ad"),
 		what: "a small page of its own, in a frame",
 		good: "For an ad an agency built, or another company’s tag. It can’t reach the page around it.",
 		words: {},

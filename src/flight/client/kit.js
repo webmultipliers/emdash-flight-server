@@ -1,5 +1,9 @@
 /** The media kit's own script: an ad in place while it is typed, and what each day of the chart says. Without it, the page still shows everything and the form still works. */
 (() => {
+	/** Its sentences in the language of the page, which brings them (SCRIPTS in words.ts). */
+	const words = JSON.parse(document.documentElement.dataset.words ?? "{}");
+	const t = (said, ...values) => (words[said] ?? said).replace(/\{(\d)\}/g, (_, at) => values[at]);
+
 	const form = document.querySelector("[data-try]");
 	const chart = document.querySelector("[data-chart]");
 
@@ -44,14 +48,14 @@
 			if (!input) continue;
 			part(name).textContent = input.value.trim() || example;
 			const left = form.querySelector(`[data-left=${name}]`);
-			left.textContent = `${input.maxLength - input.value.length} characters left`;
+			left.textContent = t("{0} characters left", input.maxLength - input.value.length);
 		}
 		const [width, height] = (chosen.sizes[0] ?? "300x250").split("x").map(Number);
 		image.hidden = file === "";
 		if (file) image.src = file;
 		const empty = part("empty");
 		empty.hidden = file !== "";
-		empty.textContent = format === "banner" ? `${width} × ${height}` : "Your picture";
+		empty.textContent = format === "banner" ? `${width} × ${height}` : t("Your picture");
 		part("picture").style.width = format === "banner" ? `${width}px` : "";
 		part("picture").style.aspectRatio = format === "banner" ? `${width} / ${height}` : "";
 	}

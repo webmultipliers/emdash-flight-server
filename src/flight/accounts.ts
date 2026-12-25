@@ -12,10 +12,11 @@ import type { LinkKind } from "./links.ts";
 import { ready } from "./schema.ts";
 import { type Actor, Problem, type Values } from "./store.ts";
 import { hash, hex } from "./tokens.ts";
+import { asWords } from "./words.ts";
 
 /** What someone may do for a sponsor: what one of an order's two private links lets anyone do. */
 export type Role = LinkKind;
-export const ROLES: Record<Role, string> = { order: "Everything on the booking’s page", results: "Results only" };
+export const ROLES: Record<Role, string> = asWords({ order: "Everything on the booking’s page", results: "Results only" });
 const isRole = (value: unknown): value is Role => typeof value === "string" && Object.hasOwn(ROLES, value);
 
 export interface Account {

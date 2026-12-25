@@ -30,6 +30,17 @@ button, .button { border-radius: 2rem; }
 - **When a page can't be read**, turn off **Use your own styles**. Your CSS stays in the form, and the pages are as they were without it.
 - **Pages follow the reader's light or dark setting.** If you set a background, set the color of the words too, and `color-scheme`, as above.
 
+## Speak your sponsors’ language
+
+Under the site’s **Settings**, **Selling**, choose the **Language of what sponsors read**: English, Spanish or Arabic. Everything Flight says to that site’s sponsors is then in it: the media kit, the request form, their private pages, proposals, insertion orders, invoices, results and emails, with days, numbers and prices written as that language writes them. Pages in Arabic run from right to left.
+
+- **Your own words stay as you write them**: the names of packages and placements, terms, notes and emails you changed. So does the label over the ads, such as “Sponsored”, which is under **Settings** too.
+- **What was agreed stays as it was read.** A proposal that is out, an accepted insertion order and an invoice keep the language they were written in.
+- **The admin stays in English**, and so do the files sponsors download.
+- With several websites on one server, each has its own language. In a sponsor’s account, which can hold orders of several, each order is in the language of its website, and the list of them follows the sponsor’s browser.
+
+The translations were written by an AI, Claude, and no native speaker has read them yet. Have someone who speaks the language open your pages before you send them out, above all the insertion order and invoices. [Say what reads wrong](https://github.com/webmultipliers/emdash-flight-server/issues), and it is put right for everyone.
+
 ## A sponsor sees their ad on your website first
 
 The form has a button, **See it on the website**. It opens a page of your site in a new window, with the words and the picture a sponsor typed in the place of the package they chose. A second button shows it on a phone's width. The ad says that it is a preview, and nothing is counted, booked or kept.

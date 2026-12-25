@@ -19,9 +19,11 @@ import { clean } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { within } from "./scope.ts";
 import { PAPER, type Site, type SiteRow, toSite } from "./sites.ts";
+import { speak, speaking } from "./speaking.ts";
 import { esc, page, say } from "./sponsor.ts";
 import { type Actor, type Order, Outdated, Problem, siteOf, type Values } from "./store.ts";
 import { dayIn, isDay, span, written } from "./time.ts";
+import { t } from "./words.ts";
 
 export interface Invoice {
 	id: number;
@@ -218,20 +220,23 @@ export async function writeInvoice(db: D1Database, id: number, values: Values, a
 	const tax = taxIn(values, amount, order.currency);
 	const billed = billedSoFar(docs);
 	const paid = order.payment === "paid" ? amount : Math.min(amount, Math.max(0, order.received + order.credited - billed));
-	const words: Words = {
-		from: site.business,
-		to: sponsor.billing || sponsor.name,
-		site: site.name,
-		about: `Advertising on ${site.name}, ${span(order.starts, order.ends)}${amount < (order.amount ?? 0) ? `: ${priceIn(amount, order.currency)} of ${priceIn(order.amount ?? 0, order.currency)}` : ""}`,
-		// All of them on every invoice, with the tax in their prices: payments aren't tied to a line.
-		lines: orderLines(order, all, { taxed: tax > 0 ? " with tax" : "" }).filter(([name]) => !["Dates", "Payment", "Renewing"].includes(name)),
-		tax: tax > 0 ? short(values, "tax_label", "the name of the tax") || site.tax_label || "Tax" : "",
-		reference: order.reference,
-		note: short(values, "note", "the note"),
-		covered: paid,
-		pay_to: paid < amount ? site.pay_to : "",
-		...{ of: "", of_day: "" },
-	};
+	const words = await speaking(
+		site,
+		(): Words => ({
+			from: site.business,
+			to: sponsor.billing || sponsor.name,
+			site: site.name,
+			about: t`Advertising on ${site.name}, ${span(order.starts, order.ends)}${amount < (order.amount ?? 0) ? t`: ${priceIn(amount, order.currency)} of ${priceIn(order.amount ?? 0, order.currency)}` : ""}`,
+			// All of them on every invoice, with the tax in their prices: payments aren't tied to a line.
+			lines: orderLines(order, all, { taxed: tax > 0 ? t` with tax` : "" }).filter(([name]) => ![t`Dates`, t`Payment`, t`Renewing`].includes(name)),
+			tax: tax > 0 ? short(values, "tax_label", "the name of the tax") || site.tax_label || t`Tax` : "",
+			reference: order.reference,
+			note: short(values, "note", "the note"),
+			covered: paid,
+			pay_to: paid < amount ? site.pay_to : "",
+			...{ of: "", of_day: "" },
+		}),
+	);
 	return issue(db, site, order, { kind: "invoice", of_id: 0, amount, tax, currency: order.currency, day, due }, words, billed, actor, now);
 }
 
@@ -254,10 +259,13 @@ export async function writeNote(db: D1Database, id: number, invoice: number, val
 	const note = short(values, "note", "the reason");
 	if (note === "") throw new Problem("Say what it corrects. The sponsor reads this.");
 	const old = JSON.parse(one.words) as Words;
-	const words: Words = {
-		...{ from: site.business || old.from, to: old.to, site: old.site, about: `Correction of invoice ${one.code}`, lines: [], tax: tax > 0 ? old.tax : "" },
-		...{ reference: old.reference, note, covered: 0, pay_to: "", of: one.code, of_day: one.day },
-	};
+	const words = await speaking(
+		site,
+		(): Words => ({
+			...{ from: site.business || old.from, to: old.to, site: old.site, about: t`Correction of invoice ${one.code}`, lines: [], tax: tax > 0 ? old.tax : "" },
+			...{ reference: old.reference, note, covered: 0, pay_to: "", of: one.code, of_day: one.day },
+		}),
+	);
 	const doc = { kind: "note" as const, of_id: one.id, amount, tax, currency: one.currency, day: dayIn(now, site.time_zone), due: "" };
 	return issue(db, site, order, doc, words, billedSoFar(docs), actor, now);
 }
@@ -296,11 +304,11 @@ export function sumsOf(one: Pick<Invoice, "kind" | "amount" | "tax" | "currency"
 	const said = (units: number) => priceIn(units, one.currency);
 	return [
 		...(one.tax > 0 ? ([[words.tax, said(one.tax)]] as [string, string][]) : []),
-		[one.kind === "invoice" ? "Total" : "Total credited", said(one.amount)],
+		[one.kind === "invoice" ? t`Total` : t`Total credited`, said(one.amount)],
 		...(words.covered > 0
 			? ([
-					["Paid or covered by credit before", said(-words.covered)],
-					["To pay", said(one.amount - words.covered)],
+					[t`Paid or covered by credit before`, said(-words.covered)],
+					[t`To pay`, said(one.amount - words.covered)],
 				] as [string, string][])
 			: []),
 	];
@@ -310,30 +318,32 @@ export function sumsOf(one: Pick<Invoice, "kind" | "amount" | "tax" | "currency"
 export async function invoicePage(request: Request, db: D1Database, key: string, tooMany: () => Promise<boolean>): Promise<Response> {
 	try {
 		if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET" } });
-		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		if (await tooMany()) return say(429, t`Too many requests`, t`Wait a minute, then try again.`);
 		await ready(db);
 		const one = await db.prepare(`SELECT ${FIELDS} FROM invoices WHERE key = ?`).bind(key).first<Invoice>();
 		const row = one && (await db.prepare("SELECT * FROM sites WHERE id = ?").bind(one.site_id).first<SiteRow>());
-		if (!one || !row) return say(404, "There is nothing here", "Check that you have the whole link. It may have been turned off.");
+		if (!one || !row) return say(404, t`There is nothing here`, t`Check that you have the whole link. It may have been turned off.`);
+		const site = toSite(row);
+		await speak(site);
 		const it = JSON.parse(one.words) as Words;
-		const what = one.kind === "invoice" ? "Invoice" : "Credit note";
+		const what = one.kind === "invoice" ? t`Invoice` : t`Credit note`;
 		const sums = sumsOf(one, it);
 		return page(
 			200,
 			`${what} ${one.code}`,
 			`<header><p class="hint">${esc(it.site)}</p><h1>${what} ${esc(one.code)}</h1></header>
-			<dl><dt>Date</dt><dd>${esc(written(one.day))}</dd>${one.due && it.covered < one.amount ? `<dt>Due</dt><dd>${esc(written(one.due))}</dd>` : ""}${it.of ? `<dt>Corrects</dt><dd>Invoice ${esc(it.of)} of ${esc(written(it.of_day))}</dd>` : ""}${it.reference ? `<dt>Reference</dt><dd>${esc(it.reference)}</dd>` : ""}</dl>
-			<div class="parties"><div><h2>From</h2><p>${lined(it.from)}</p></div><div><h2>To</h2><p>${lined(it.to)}</p></div></div>
+			<dl><dt>${t`Date`}</dt><dd>${esc(written(one.day))}</dd>${one.due && it.covered < one.amount ? `<dt>${t`Due`}</dt><dd>${esc(written(one.due))}</dd>` : ""}${it.of ? `<dt>${t`Corrects`}</dt><dd>${t`Invoice ${esc(it.of)} of ${esc(written(it.of_day))}`}</dd>` : ""}${it.reference ? `<dt>${t`Reference`}</dt><dd>${esc(it.reference)}</dd>` : ""}</dl>
+			<div class="parties"><div><h2>${t`From`}</h2><p>${lined(it.from)}</p></div><div><h2>${t`To`}</h2><p>${lined(it.to)}</p></div></div>
 			<table class="sums"><tbody><tr><th scope="row">${esc(it.about)}${it.lines.map(([name, said]) => `<p class="hint">${esc(name)}: ${esc(said.replaceAll("\n", ", "))}</p>`).join("")}</th><td>${esc(priceIn(one.amount - one.tax, one.currency))}</td></tr>
-			${sums.map(([name, said], at) => `<tr${at === sums.length - 1 || /^Total/.test(name) ? ' class="total"' : ""}><th scope="row">${esc(name)}</th><td>${esc(said)}</td></tr>`).join("")}</tbody></table>
+			${sums.map(([name, said], at) => `<tr${at === sums.length - 1 || at === (one.tax > 0 ? 1 : 0) ? ' class="total"' : ""}><th scope="row">${esc(name)}</th><td>${esc(said)}</td></tr>`).join("")}</tbody></table>
 			${it.note ? `<p>${lined(it.note)}</p>` : ""}
-			${it.pay_to ? `<h2>How to pay</h2><p>${lined(it.pay_to)}</p>` : ""}
-			<p class="hint shown">To keep this, print the page, or save it as a PDF from your browser’s print screen.</p>`,
-			toSite(row),
+			${it.pay_to ? `<h2>${t`How to pay`}</h2><p>${lined(it.pay_to)}</p>` : ""}
+			<p class="hint shown">${t`To keep this, print the page, or save it as a PDF from your browser’s print screen.`}</p>`,
+			site,
 			{ style: STYLE },
 		);
 	} catch (error) {
 		console.error("[flight]", error);
-		return say(503, "Something went wrong", "Try again in a few minutes.");
+		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }

@@ -14,6 +14,7 @@
  */
 
 import { inPlace, parts, type Place, placesIn, plain } from "./regions.ts";
+import { asWords, t, told } from "./words.ts";
 
 export { parts, plain };
 
@@ -124,10 +125,10 @@ export const DATA: Record<string, string> = { less: "Only to them", full: "Never
 export const CLOCKS: Record<string, string> = { "": "The site’s", reader: "The reader’s own" };
 
 /** By the width of the reader's window: a phone is below 768 pixels, a tablet up to 1024. */
-export const DEVICES: Record<string, string> = { phone: "Phone", tablet: "Tablet", desktop: "Desktop" };
+export const DEVICES: Record<string, string> = asWords({ phone: "Phone", tablet: "Tablet", desktop: "Desktop" });
 
 /** From Monday, the first day of a week here. */
-export const WEEKDAYS: Record<string, string> = {
+export const WEEKDAYS: Record<string, string> = asWords({
 	mon: "Monday",
 	tue: "Tuesday",
 	wed: "Wednesday",
@@ -135,7 +136,7 @@ export const WEEKDAYS: Record<string, string> = {
 	fri: "Friday",
 	sat: "Saturday",
 	sun: "Sunday",
-};
+});
 /** The hours in a week. */
 export const WEEK = 168;
 
@@ -169,10 +170,11 @@ export function opens({ weekdays, hours }: Times, hour: number): boolean {
 /** The hours a flight is for, in a few words, or empty for all. */
 export function timesOf({ weekdays, hours, clock }: Times): string {
 	const days = parts(weekdays);
-	const names = days.join() === "mon,tue,wed,thu,fri" ? "weekdays" : days.join() === "sat,sun" ? "weekends" : days.map((one) => WEEKDAYS[one]).join(", ");
+	const names =
+		days.join() === "mon,tue,wed,thu,fri" ? t`weekdays` : days.join() === "sat,sun" ? t`weekends` : days.map((one) => told(WEEKDAYS[one])).join(", ");
 	const [from, to] = hours.split("-");
-	const times = [names, hours && `${from}:00 to ${to}:00`].filter(Boolean).join(", ");
-	return times && clock === "reader" ? `${times} where the reader is` : times;
+	const times = [names, hours && t`${from}:00 to ${to}:00`].filter(Boolean).join(", ");
+	return times && clock === "reader" ? t`${times} where the reader is` : times;
 }
 
 /** The columns of a flight that say which pages, readers and hours it is for. Whatever copies or compares flights goes through them. */

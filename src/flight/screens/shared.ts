@@ -19,6 +19,7 @@ import { percent } from "../report.ts";
 import type { Place } from "../screens.ts";
 import type { Creative, Flight, Mention, Order, Placement, Records, Standing } from "../store.ts";
 import { brief, dayIn } from "../time.ts";
+import { asWords, t, told } from "../words.ts";
 
 /** The most letters of a record's name in a list. */
 const LONG = 48;
@@ -104,7 +105,7 @@ export function chart(days: { day: string; served: number; seen: number }[]): Bl
 }
 
 export function named(all: Records) {
-	const sponsor = (id: number) => all.sponsors.find((one) => one.id === id)?.name ?? `Sponsor ${id}`;
+	const sponsor = (id: number) => all.sponsors.find((one) => one.id === id)?.name ?? t`Sponsor ${id}`;
 	const order = (one: Order) => `#${one.id} ${one.name || `${sponsor(one.sponsor_id)}, ${KINDS[one.kind] ?? one.kind}`}`;
 	// The sizes of one banner say the same, so each says which it is.
 	const creative = (one: Creative) =>
@@ -112,9 +113,9 @@ export function named(all: Records) {
 		one.title ||
 		one.desc ||
 		(one.alt && `${one.alt}${one.format === "banner" && one.img_width ? ` (${one.img_width} × ${one.img_height})` : ""}`) ||
-		`Creative ${one.id}`;
+		t`Creative ${one.id}`;
 	const placement = (one: Placement) => `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
-	const mention = (one: Mention) => `${one.kind === "episode" ? "Episode" : "Post"} ${brief(one.day)}: ${one.name}`;
+	const mention = (one: Mention) => `${one.kind === "episode" ? t`Episode` : t`Post`} ${brief(one.day)}: ${one.name}`;
 	return { sponsor, order, creative, placement, mention };
 }
 
@@ -133,43 +134,43 @@ export function pageNames(all: Records): Map<string, string> {
 }
 
 /** The kinds of SOURCES within a sentence. */
-const CAME: Record<string, string> = {
+const CAME: Record<string, string> = asWords({
 	search: "search engines",
 	social: "social networks",
 	link: "other websites",
 	site: "the site’s other pages",
 	direct: "nowhere named",
-};
+});
 
 /** Where a flight shows within its placement, in a few words, or with every page and country named. */
 export function where(flight: Flight, all: Records, every = false): string {
 	const names = pageNames(all);
 	const said = (stored: string) => {
 		const keys = parts(stored);
-		return keys.length > 3 && !every ? `${keys.length} pages` : keys.map((key) => names.get(key) ?? key).join(", ");
+		return keys.length > 3 && !every ? t`${keys.length} pages` : keys.map((key) => names.get(key) ?? key).join(", ");
 	};
-	const pages = flight.pages === "" ? "Every page" : said(flight.pages);
-	const except = flight.except_pages === "" ? "" : ` except ${said(flight.except_pages)}`;
+	const pages = flight.pages === "" ? t`Every page` : said(flight.pages);
+	const except = flight.except_pages === "" ? "" : t` except ${said(flight.except_pages)}`;
 	const devices =
 		flight.devices === ""
 			? ""
-			: `, ${parts(flight.devices)
-					.map((one) => DEVICES[one].toLowerCase())
-					.join(" and ")} only`;
-	const some = (names: string[], many: string, or = "and") => (names.length > 3 && !every ? `${names.length} ${many}` : names.join(` ${or} `));
+			: t`, ${parts(flight.devices)
+					.map((one) => told(DEVICES[one]).toLowerCase())
+					.join(t` and `)} only`;
+	const some = (names: string[], many: string, or = t`and`) => (names.length > 3 && !every ? `${names.length} ${many}` : names.join(` ${or} `));
 	/** What a limit says, or nothing where there is none. */
-	const only = (names: string[], many: string, before: string, or?: string) => (names.length === 0 ? "" : `, ${before} ${some(names, many, or)} only`);
+	const only = (names: string[], many: string, before: string, or?: string) => (names.length === 0 ? "" : t`, ${before} ${some(names, many, or)} only`);
 	const more = [
-		only(parts(flight.countries).map(countryName), "countries", "in"),
-		only([...placesIn(flight.regions), ...placesIn(flight.cities)].map(sayPlace), "places", "in", "or"),
-		only(parts(flight.languages).map(languageName), "languages", "on pages in"),
+		only(parts(flight.countries).map(countryName), t`countries`, t`in`),
+		only([...placesIn(flight.regions), ...placesIn(flight.cities)].map(sayPlace), t`places`, t`in`, t`or`),
+		only(parts(flight.languages).map(languageName), t`languages`, t`on pages in`),
 		only(
-			parts(flight.sources).map((one) => CAME[one]),
-			"kinds of visit",
-			"from",
-			"or",
+			parts(flight.sources).map((one) => told(CAME[one])),
+			t`kinds of visit`,
+			t`from`,
+			t`or`,
 		),
-		flight.data === "" ? "" : flight.data === "less" ? ", readers who ask for less data only" : ", never readers who ask for less data",
+		flight.data === "" ? "" : flight.data === "less" ? t`, readers who ask for less data only` : t`, never readers who ask for less data`,
 	].join("");
 	const times = timesOf(flight);
 	return pages + except + devices + more + (times && `, ${times}`);

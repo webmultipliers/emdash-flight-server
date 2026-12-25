@@ -16,6 +16,10 @@
 	})();
 	if (!form || !canSet) return;
 
+	/** Its sentences in the language of the page, which brings them (SCRIPTS in words.ts). */
+	const words = JSON.parse(document.documentElement.dataset.words ?? "{}");
+	const t = (said, ...values) => (words[said] ?? said).replace(/\{(\d)\}/g, (_, at) => values[at]);
+
 	/** What the server keeps at most: a file's size, and the sides of the whole picture. */
 	const MOST = 2_000_000;
 	const LONGEST = 2400;
@@ -26,16 +30,16 @@
 	box.className = "cutter";
 	box.hidden = true;
 	box.innerHTML = `
-		<p><strong>Press on what must stay in view.</strong> Your picture is cut into each size below, and only these and the whole picture are sent.</p>
-		<div class="point"><img alt="Your picture"><i></i></div>
-		<label><span>Left to right</span><input type="range" min="0" max="100" data-x></label>
-		<label><span>Top to bottom</span><input type="range" min="0" max="100" data-y></label>
-		<label><input type="checkbox" data-whole><span>Show the whole picture in each size, with a color beside it</span></label>
-		<label data-beside hidden><span>Color beside it</span><input type="color" value="#ffffff"></label>
+		<p>${t("<strong>Press on what must stay in view.</strong> Your picture is cut into each size below, and only these and the whole picture are sent.")}</p>
+		<div class="point"><img alt="${t("Your picture")}"><i></i></div>
+		<label><span>${t("Left to right")}</span><input type="range" min="0" max="100" data-x></label>
+		<label><span>${t("Top to bottom")}</span><input type="range" min="0" max="100" data-y></label>
+		<label><input type="checkbox" data-whole><span>${t("Show the whole picture in each size, with a color beside it")}</span></label>
+		<label data-beside hidden><span>${t("Color beside it")}</span><input type="color" value="#ffffff"></label>
 		<div data-sizes></div>`;
 	input.after(box);
 	const plain = form.querySelector("[data-plain]");
-	if (plain) plain.textContent = "One good picture is enough: here you cut it into every size. Or choose finished files, one for each size.";
+	if (plain) plain.textContent = t("One good picture is enough: here you cut it into every size. Or choose finished files, one for each size.");
 	const its = (what) => box.querySelector(what);
 	const [shown, dot, across, down, whole, color, list] = ["img", "i", "[data-x]", "[data-y]", "[data-whole]", "[type=color]", "[data-sizes]"].map(its);
 	const hidden = (type, name) => {
@@ -120,10 +124,10 @@
 				draw(canvas, size, timesOf(size));
 				canvas.style.width = `${size.width}px`;
 				canvas.setAttribute("role", "img");
-				canvas.setAttribute("aria-label", `Your picture in ${size.width} × ${size.height}`);
+				canvas.setAttribute("aria-label", t("Your picture in {0} × {1}", size.width, size.height));
 				const said = document.createElement("figcaption");
 				said.className = "hint";
-				said.textContent = `${size.width} × ${size.height}${size.where ? `, ${size.where}` : ""}${spare(size) < 0.9 ? ". Your picture is smaller than this, so it looks soft" : ""}`;
+				said.textContent = `${size.width} × ${size.height}${size.where ? `, ${size.where}` : ""}${spare(size) < 0.9 ? `. ${t("Your picture is smaller than this, so it looks soft")}` : ""}`;
 				one.append(said, canvas);
 				return one;
 			}),

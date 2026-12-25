@@ -12,8 +12,10 @@ import { SOLD } from "./orders.ts";
 import type { Neighbor } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { type SiteRow, toSite } from "./sites.ts";
+import { speak } from "./speaking.ts";
 import { esc, page, say } from "./sponsor.ts";
 import { addDays, dayIn } from "./time.ts";
+import { t } from "./words.ts";
 
 /** How long a post's or an episode's sponsor counts as one of now, in days. */
 export const LATELY = 30;
@@ -108,34 +110,35 @@ export function namedWords(
 ): string {
 	const [now, before] = [sponsors.filter((one) => one.now), sponsors.filter((one) => !one.now)];
 	const kept = [
-		...(site.why ? ["If you ask not to see a sponsor, behind a message’s label, your browser remembers that for the website."] : []),
-		...(closes ? ["If you close a message, your browser remembers that until you close the tab."] : []),
+		...(site.why ? [t`If you ask not to see a sponsor, behind a message’s label, your browser remembers that for the website.`] : []),
+		...(closes ? [t`If you close a message, your browser remembers that until you close the tab.`] : []),
 	];
-	return `<h1>Who sponsors ${esc(site.name)}</h1>
-<p>This page says who sponsors ${esc(site.name)}, how a sponsor’s message is marked, and what is counted when you see one.</p>
-<h2>Sponsors now</h2>
-${now.length > 0 ? `<ul>${now.map(line).join("")}</ul>` : "<p>No sponsor is named here right now.</p>"}
-${before.length > 0 ? `<h2>Earlier sponsors</h2><ul>${before.map(line).join("")}</ul>` : ""}
-<p class="hint">These are the sponsors ${esc(site.name)} names here, so there can be others. One of now has a message on the website today, or had one in a post or an episode in the last ${LATELY} days.</p>
-<h2>How a sponsor’s message is marked</h2>
-<p>Each one carries the label “${esc(site.label || "Sponsored")}”. ${esc(site.name)} decides what shows where. A sponsor buys a place for some days, and learns nothing about who reads it.</p>
-<h2>What is counted</h2>
-<p>How often each message is shown, seen and clicked, as totals for each day. The totals say nothing about you, and they are all a sponsor gets.</p>
-<p>No cookie is set for this. ${kept.length > 0 ? `${kept.join(" ")} Nothing else is stored on your device.` : "Nothing is stored on your device."} Your IP address and the name of your browser are used for a moment to stop abuse, and where that address says you are, down to the city, to choose a message. So can be the time, your kind of device, the kind of website you came from and whether your browser asks for less data. None of them is kept.</p>
-${others ? "<p>Some messages are made by the sponsor or come from another company, and can load files from other companies, which then see your IP address and browser as any website does.</p>" : ""}
-${links ? "<p>A sponsor’s link in a post or a podcast passes through this server, which counts the click. To tell people from programs, it keeps a scrambled form of your shortened IP address and of your browser’s name, for about two hours at most.</p>" : ""}
-${site.selling ? `<p><a href="/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`;
+	return `<h1>${t`Who sponsors ${esc(site.name)}`}</h1>
+<p>${t`This page says who sponsors ${esc(site.name)}, how a sponsor’s message is marked, and what is counted when you see one.`}</p>
+<h2>${t`Sponsors now`}</h2>
+${now.length > 0 ? `<ul>${now.map(line).join("")}</ul>` : `<p>${t`No sponsor is named here right now.`}</p>`}
+${before.length > 0 ? `<h2>${t`Earlier sponsors`}</h2><ul>${before.map(line).join("")}</ul>` : ""}
+<p class="hint">${t`These are the sponsors ${esc(site.name)} names here, so there can be others. One of now has a message on the website today, or had one in a post or an episode in the last ${LATELY} days.`}</p>
+<h2>${t`How a sponsor’s message is marked`}</h2>
+<p>${t`Each one carries the label “${esc(site.label || t`Sponsored`)}”. ${esc(site.name)} decides what shows where. A sponsor buys a place for some days, and learns nothing about who reads it.`}</p>
+<h2>${t`What is counted`}</h2>
+<p>${t`How often each message is shown, seen and clicked, as totals for each day. The totals say nothing about you, and they are all a sponsor gets.`}</p>
+<p>${t`No cookie is set for this. ${kept.length > 0 ? t`${kept.join(" ")} Nothing else is stored on your device.` : t`Nothing is stored on your device.`} Your IP address and the name of your browser are used for a moment to stop abuse, and where that address says you are, down to the city, to choose a message. So can be the time, your kind of device, the kind of website you came from and whether your browser asks for less data. None of them is kept.`}</p>
+${others ? `<p>${t`Some messages are made by the sponsor or come from another company, and can load files from other companies, which then see your IP address and browser as any website does.`}</p>` : ""}
+${links ? `<p>${t`A sponsor’s link in a post or a podcast passes through this server, which counts the click. To tell people from programs, it keeps a scrambled form of your shortened IP address and of your browser’s name, for about two hours at most.`}</p>` : ""}
+${site.selling ? `<p><a href="/${esc(site.key)}/sponsor">${t`Sponsor ${esc(site.name)}`}</a></p>` : ""}`;
 }
 
 /** Answer with a site's page, when it has turned one on. */
 export async function namedPage(request: Request, db: D1Database, key: string, tooMany: () => Promise<boolean>, now: number): Promise<Response> {
 	try {
 		if (!["GET", "HEAD"].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: "GET" } });
-		if (await tooMany()) return say(429, "Too many requests", "Wait a minute, then try again.");
+		if (await tooMany()) return say(429, t`Too many requests`, t`Wait a minute, then try again.`);
 		await ready(db);
 		const row = await db.prepare("SELECT * FROM sites WHERE key = ?").bind(key).first<SiteRow>();
 		const site = row && toSite(row);
-		if (!site?.enabled || !site.listing) return say(404, "There is no page here", "This site has no page about its sponsors.");
+		await speak(site);
+		if (!site?.enabled || !site.listing) return say(404, t`There is no page here`, t`This site has no page about its sponsors.`);
 		const [sponsors, has] = await Promise.all([
 			namedOn(db, site.id, dayIn(now, site.time_zone)),
 			db
@@ -149,12 +152,12 @@ export async function namedPage(request: Request, db: D1Database, key: string, t
 		]);
 		return page(
 			200,
-			`Who sponsors ${site.name}`,
+			t`Who sponsors ${site.name}`,
 			namedWords(site, sponsors, { others: has?.others === 1, links: has?.links === 1, closes: has?.closes === 1 }),
 			site,
 		);
 	} catch (error) {
 		console.error("[flight]", error);
-		return say(503, "Something went wrong", "Try again in a few minutes.");
+		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }

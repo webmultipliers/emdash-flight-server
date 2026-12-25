@@ -46,6 +46,7 @@ import { readCountries } from "./countries.ts";
 import { readGoals } from "./goals.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
 import { HOUSE_ONLY, isAlone, isBeside, takesHouseOnly } from "./positions.ts";
+import { LANGUAGES, locale, t } from "./words.ts";
 
 /** Something the operator has to put right before it can be saved. */
 export class Problem extends Error {}
@@ -660,11 +661,11 @@ export async function lately(db: D1Database, today: string, site = 0, pages?: st
 /** What some placements did lately, added up, in words for whoever buys or prices them. It is history, never a promise. */
 export function sayLately(did: (Lately | undefined)[], somePages = false): string {
 	const some = did.filter((one) => one !== undefined);
-	if (some.length === 0) return `No history yet: nothing asked for an ad here in the last ${LATELY} days.`;
-	const sum = (name: "requests" | "served" | "seen") => some.reduce((so, one) => so + one[name], 0).toLocaleString("en-US");
+	if (some.length === 0) return t`No history yet: nothing asked for an ad here in the last ${LATELY} days.`;
+	const sum = (name: "requests" | "served" | "seen") => some.reduce((so, one) => so + one[name], 0).toLocaleString(locale());
 	const since = some.map((one) => one.since).sort()[0];
-	return `In the last ${LATELY} days: asked for an ad ${sum("requests")}, served ${sum("served")}, seen ${sum("seen")}. The first was on ${written(since)}.${
-		somePages ? " This is for every page, not only the ones chosen." : ""
+	return t`In the last ${LATELY} days: asked for an ad ${sum("requests")}, served ${sum("served")}, seen ${sum("seen")}. The first was on ${written(since)}.${
+		somePages ? t` This is for every page, not only the ones chosen.` : ""
 	} It is what happened, not a promise.`;
 }
 
@@ -942,6 +943,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (other) throw new Problem(`${address} is the address of ${other.name} already. Each site needs its own.`);
 		if (address && [...domains, ...all.sites.flatMap((one) => one.domains)].some((one) => [one, `www.${one}`].includes(address)))
 			throw new Problem(`${address} is the website itself. Use a name beside it that leads to this server, such as sponsors.${address.replace(/^www\./, "")}.`);
+		const language = text(values, "language") || "en";
+		if (!Object.hasOwn(LANGUAGES, language)) throw new Problem(`Choose the language for sponsors: ${Object.keys(LANGUAGES).join(", ")}.`);
 		const { css: styles, bad: unsafe } = readStyles(text(values, "styles"));
 		if (unsafe) throw new Problem(`Your own styles can’t be used. ${unsafe}`);
 		const [letters, reply] = [text(values, "letters"), text(values, "reply_to")];
@@ -992,6 +995,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			logo,
 			color,
 			address,
+			language,
 			styles,
 			styled: values.styled === false ? 0 : 1,
 			letters,
@@ -1552,6 +1556,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "why") return row.why ? "readers can ask why they see an ad" : "readers can no longer ask why they see an ad";
 				if (name === "stops") return row.stops ? "an ad whose link is dead is paused" : "an ad whose link is dead goes on";
 				if (name === "timing") return row.timing ? "time in view is counted" : "time in view is no longer counted";
+				if (name === "language") return `the language of what sponsors read to ${LANGUAGES[String(row.language)]}`;
 				if (name === "styles") return row.styles ? "its own styles" : "its own styles taken away";
 				if (name === "styled") return `its own styles turned ${row.styled ? "on" : "off"}`;
 				if (name === "tries")

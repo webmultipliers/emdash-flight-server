@@ -13,20 +13,24 @@ import { NOTE } from "./report.ts";
 import { isPost, kindsOf, LEAST, saySizes } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { listOf } from "./scope.ts";
+import { answering } from "./speaking.ts";
 import { asking, esc, KINDS, page, pageNames, paragraphs, type Shop, shopOf, telling } from "./sponsor.ts";
 import type { Person } from "./staff.ts";
 import { LATELY, type Package } from "./store.ts";
 import { addDays, brief, written } from "./time.ts";
+import { locale, t, told } from "./words.ts";
 
 const SIGN_IN = "/_emdash/admin";
-const said = (many: number): string => many.toLocaleString("en-US");
+const said = (many: number): string => many.toLocaleString(locale());
 
 /**
  * The kit, for one of the sites. Someone who is signed in can look at one that isn't open yet.
  *
  * @param alone At the site's own address: nothing there leads to another site, or to this server's admin.
  */
-export async function mediaKit(db: D1Database, key: string | null, now: number, person?: Person, alone = false): Promise<Response> {
+export const mediaKit = (...asked: Parameters<typeof kitFor>): Promise<Response> => answering(() => kitFor(...asked));
+
+async function kitFor(db: D1Database, key: string | null, now: number, person?: Person, alone = false): Promise<Response> {
 	await ready(db);
 	const signedIn = person !== undefined;
 	const which = signedIn ? (person.sites ? `AND (selling = 1 OR id IN ${listOf(person.sites)})` : "") : "AND selling = 1";
@@ -36,21 +40,21 @@ export async function mediaKit(db: D1Database, key: string | null, now: number, 
 	const chosen = sites.find((one) => one.key === key) ?? sites[0];
 	const shop = chosen ? await shopOf(db, chosen.key, now) : null;
 	if (!shop) return nothing(signedIn);
-	const bar = `<nav class="bar" aria-label="Websites">${
+	const bar = `<nav class="bar" aria-label="${t`Websites`}">${
 		sites.length > 1
 			? sites
 					.map((one) => `<a href="${signedIn ? "/media-kit" : "/"}?site=${esc(one.key)}"${one === chosen ? ' aria-current="page"' : ""}>${esc(one.name)}</a>`)
 					.join("")
 			: ""
-	}<a class="last" href="${signedIn ? "/" : SIGN_IN}">${signedIn ? "Back to the guide" : "Sign in"}</a></nav>`;
+	}<a class="last" href="${signedIn ? "/" : SIGN_IN}">${signedIn ? "Back to the guide" : t`Sign in`}</a></nav>`;
 	const note = signedIn
 		? `<p class="note">${
 				shop.site.selling
 					? "This is what visitors see at this server’s address."
-					: `Only you see this. Visitors do once <strong>Page for sponsors</strong> is on for ${esc(shop.site.name)}. <a href="/_emdash/admin/plugins/flight/sites?id=${shop.site.id}">Open its settings</a>`
+					: `${`Only you see this. Visitors do once <strong>Page for sponsors</strong> is on for ${esc(shop.site.name)}. <a href="/_emdash/admin/plugins/flight/sites?id=${shop.site.id}">Open its settings</a>`}`
 			}</p>`
 		: "";
-	return page(200, `Sponsor ${shop.site.name}: media kit`, kit(shop), shop.site, {
+	return page(200, t`Sponsor ${shop.site.name}: media kit`, kit(shop), shop.site, {
 		style: STYLE,
 		script: shop.sold.length > 0 ? script : "",
 		before: alone ? "" : bar + note,
@@ -62,8 +66,8 @@ function nothing(signedIn: boolean): Response {
 		200,
 		"EmDash Flight Server",
 		signedIn
-			? `<h1>No media kit yet</h1><p>It shows your websites, their packages and what their ads did. Add a website first.</p><p><a class="button" href="/_emdash/admin/plugins/flight/sites">Add a website</a></p>`
-			: `<h1>EmDash Flight Server</h1><p>An ad server for any website.</p><p><a class="button" href="${SIGN_IN}">Sign in</a></p>`,
+			? `<h1>${"No media kit yet"}</h1><p>${"It shows your websites, their packages and what their ads did. Add a website first."}</p><p><a class="button" href="/_emdash/admin/plugins/flight/sites">${"Add a website"}</a></p>`
+			: `<h1>${"EmDash Flight Server"}</h1><p>${"An ad server for any website."}</p><p><a class="button" href="${SIGN_IN}">${t`Sign in`}</a></p>`,
 	);
 }
 
@@ -71,14 +75,14 @@ function kit(shop: Shop): string {
 	const { site, sold } = shop;
 	const [domain] = site.domains;
 	const head = `<header>
-			<p class="hint">Media kit${domain ? ` for <a href="https://${esc(domain)}/">${esc(domain)}</a>` : ""}</p>
-			<h1>Sponsor ${esc(site.name)}</h1>
-			${paragraphs(site.pitch) || `<p>Put your message in front of the readers of ${esc(site.name)}. See what is on offer, try your ad, and ask for the days you want.</p>`}
-			${sold.length > 0 ? `<p class="buttons">${sold.every(isPost) ? `<a class="button" href="#packages">` : `<a class="button" href="#try">Try your ad</a> <a class="button plain" href="#packages">`}See packages and prices</a></p>` : ""}
+			<p class="hint">${domain ? t`Media kit for <a href="https://${esc(domain)}/">${esc(domain)}</a>` : t`Media kit`}</p>
+			<h1>${t`Sponsor ${esc(site.name)}`}</h1>
+			${paragraphs(site.pitch) || `<p>${t`Put your message in front of the readers of ${esc(site.name)}. See what is on offer, try your ad, and ask for the days you want.`}</p>`}
+			${sold.length > 0 ? `<p class="buttons">${sold.every(isPost) ? "" : `<a class="button" href="#try">${t`Try your ad`}</a> `}<a class="button${sold.every(isPost) ? "" : " plain"}" href="#packages">${t`See packages and prices`}</a></p>` : ""}
 		</header>`;
-	if (sold.length === 0) return `${head}<p>Nothing is on offer right now.</p>`;
+	if (sold.length === 0) return `${head}<p>${t`Nothing is on offer right now.`}</p>`;
 	return `${head}${numbers(shop)}${trying(shop)}
-		<section id="packages"><h2>Packages</h2><div class="cards">${sold.map((one) => card(one, shop)).join("")}</div></section>
+		<section id="packages"><h2>${t`Packages`}</h2><div class="cards">${sold.map((one) => card(one, shop)).join("")}</div></section>
 		${knowing(shop)}`;
 }
 
@@ -95,27 +99,27 @@ function numbers({ sold, did, today }: Shop): string {
 	const since = some.map((one) => one.since).sort()[0];
 	const most = Math.max(...days.map((one) => one.seen));
 	const width = 100 / LATELY;
-	const tell = ({ day, seen }: (typeof days)[number]) => `${brief(day)}: seen ${said(seen)} ${seen === 1 ? "time" : "times"}`;
+	const tell = ({ day, seen }: (typeof days)[number]) => (seen === 1 ? t`${brief(day)}: seen 1 time` : t`${brief(day)}: seen ${said(seen)} times`);
 	const stat = (label: string, many: number) => `<div><dt>${label}</dt><dd>${said(many)}</dd></div>`;
-	return `<section id="numbers"><h2>The last ${LATELY} days</h2>
-			<dl class="stats">${stat("Times a page asked for an ad", all("requests"))}${stat("Ads served", all("served"))}${stat("Ads seen", all("seen"))}</dl>
+	return `<section id="numbers"><h2>${t`The last ${LATELY} days`}</h2>
+			<dl class="stats">${stat(t`Times a page asked for an ad`, all("requests"))}${stat(t`Ads served`, all("served"))}${stat(t`Ads seen`, all("seen"))}</dl>
 			${
 				most > 0
-					? `<p class="hint" data-day aria-live="polite">Ads seen each day. The most was ${said(most)}.</p>
-			<svg class="chart" data-chart viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="Ads seen each day, up to ${said(most)}. The numbers are in the table below.">${days
+					? `<p class="hint" data-day aria-live="polite">${t`Ads seen each day. The most was ${said(most)}.`}</p>
+			<svg class="chart" data-chart viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="${t`Ads seen each day, up to ${said(most)}. The numbers are in the table below.`}">${days
 				.map((one, at) => {
 					const high = (one.seen / most) * 23;
 					return `<g data-said="${esc(tell(one))}"><rect class="catch" x="${(at * width).toFixed(2)}" y="0" width="${width.toFixed(2)}" height="24"/><rect class="bar-of" x="${(at * width + 0.35).toFixed(2)}" y="${(24 - high).toFixed(2)}" width="${(width - 0.7).toFixed(2)}" height="${high.toFixed(2)}"/></g>`;
 				})
 				.join("")}</svg>
 			<p class="ends hint"><span>${brief(days[0].day, false)}</span><span>${brief(today, false)}</span></p>
-			<details><summary>The same as a table</summary><div class="wide" tabindex="0" role="region" aria-label="Ads seen each day"><table><thead><tr><th scope="col">Day</th><th scope="col">Seen</th></tr></thead><tbody>${days
+			<details><summary>${t`The same as a table`}</summary><div class="wide" tabindex="0" role="region" aria-label="${t`Ads seen each day`}"><table><thead><tr><th scope="col">${t`Day`}</th><th scope="col">${t`Seen`}</th></tr></thead><tbody>${days
 				.toReversed()
 				.map((one) => `<tr><th scope="row">${esc(written(one.day))}</th><td>${said(one.seen)}</td></tr>`)
 				.join("")}</tbody></table></div></details>`
 					: ""
 			}
-			<p class="hint">The first was on ${esc(written(since))}. It is what happened, not a promise. ${esc(NOTE)}</p>
+			<p class="hint">${t`The first was on ${esc(written(since))}. It is what happened, not a promise. ${esc(told(NOTE))}`}</p>
 		</section>`;
 }
 
@@ -130,56 +134,56 @@ function trying({ site, spots, sold: all }: Shop): string {
 	const first = kinds.get(sold[0].id)?.formats[0] ?? "text";
 	const where = (one: Package) => {
 		const names = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
-		return names.length > 0 ? names.join(", ") : "A post or an episode";
+		return names.length > 0 ? names.join(", ") : t`A post or an episode`;
 	};
 	const about = Object.fromEntries(sold.map((one) => [one.id, { ...kinds.get(one.id), where: where(one) }]));
 	const field = (name: keyof typeof LIMITS, label: string, example: string) =>
-		`<div class="field ${name}"><label for="try-${name}">${label}</label><p class="hint" data-left="${name}">Up to ${LIMITS[name]} characters</p>${
+		`<div class="field ${name}"><label for="try-${name}">${label}</label><p class="hint" data-left="${name}">${t`Up to ${LIMITS[name]} characters`}</p>${
 			name === "desc"
 				? `<textarea id="try-${name}" name="${name}" rows="3" maxlength="${LIMITS[name]}" placeholder="${esc(example)}"></textarea>`
 				: `<input id="try-${name}" name="${name}" type="text" maxlength="${LIMITS[name]}" placeholder="${esc(example)}">`
 		}</div>`;
 	const words = {
-		sponsored: "Your business",
-		title: "A headline that says what you do",
-		desc: "One or two sentences on why a reader should care.",
-		ctatext: "See how it works",
+		sponsored: t`Your business`,
+		title: t`A headline that says what you do`,
+		desc: t`One or two sentences on why a reader should care.`,
+		ctatext: t`See how it works`,
 	};
 	const line = (width: number) => `<i style="width: ${width}%"></i>`;
-	return `<section id="try"><h2>Try your ad</h2>
-			<p>Type, and see it as a reader would. Nothing is sent or kept.</p>
+	return `<section id="try"><h2>${t`Try your ad`}</h2>
+			<p>${t`Type, and see it as a reader would. Nothing is sent or kept.`}</p>
 			<div class="two">
 				<form method="get" action="/${site.key}/sponsor" data-try="${esc(JSON.stringify(about))}">
 					${
 						sold.length > 1
-							? `<div class="field"><label for="try-package">Package</label><select id="try-package" name="package">${sold.map((one) => `<option value="${one.id}">${esc(one.name)}, ${esc(asking(one))}</option>`).join("")}</select></div>`
+							? `<div class="field"><label for="try-package">${t`Package`}</label><select id="try-package" name="package">${sold.map((one) => `<option value="${one.id}">${esc(one.name)}, ${esc(asking(one))}</option>`).join("")}</select></div>`
 							: `<input type="hidden" name="package" value="${sold[0].id}">`
 					}
-					<div class="field" role="radiogroup" aria-label="Kind of ad">${offered
+					<div class="field" role="radiogroup" aria-label="${t`Kind of ad`}">${offered
 						.map(
 							(format) =>
-								`<label class="agree"><input type="radio" name="format" value="${format}"${format === first ? " checked" : ""}> <span><b>${esc(FORMATS[format])}</b>: ${KINDS[format]}</span></label>`,
+								`<label class="agree"><input type="radio" name="format" value="${format}"${format === first ? " checked" : ""}> <span><b>${esc(told(FORMATS[format]))}</b>: ${told(KINDS[format])}</span></label>`,
 						)
 						.join("")}</div>
-					${field("sponsored", "Business name", words.sponsored)}
-					${pictures ? `<div class="field picture"><label for="try-picture">Picture</label><p class="hint">It stays in your browser. You choose it again when you send your request.</p><input id="try-picture" type="file" accept="image/*"></div>` : ""}
-					${offered.includes("image") ? field("title", "Headline", words.title) : ""}
-					${offered.some((format) => format !== "banner") ? field("desc", "Message", words.desc) + field("ctatext", "Link text", words.ctatext) : ""}
-					<button>Go on with this ad</button>
+					${field("sponsored", t`Business name`, words.sponsored)}
+					${pictures ? `<div class="field picture"><label for="try-picture">${t`Picture`}</label><p class="hint">${t`It stays in your browser. You choose it again when you send your request.`}</p><input id="try-picture" type="file" accept="image/*"></div>` : ""}
+					${offered.includes("image") ? field("title", t`Headline`, words.title) : ""}
+					${offered.some((format) => format !== "banner") ? field("desc", t`Message`, words.desc) + field("ctatext", t`Link text`, words.ctatext) : ""}
+					<button>${t`Go on with this ad`}</button>
 				</form>
 				<div class="stage" data-stage data-format="${first}" data-screen="desktop">
-					<p class="screens" data-screens hidden><button type="button" data-width="desktop" aria-pressed="true">Computer</button> <button type="button" data-width="phone" aria-pressed="false">Phone</button></p>
+					<p class="screens" data-screens hidden><button type="button" data-width="desktop" aria-pressed="true">${t`Computer`}</button> <button type="button" data-width="phone" aria-pressed="false">${t`Phone`}</button></p>
 					<div class="sheet">
 						<div class="lines" aria-hidden="true"><b></b>${line(100)}${line(92)}</div>
 						<div class="spot"><span class="label">${esc(site.label)}</span>
 							<div class="shown-ad">
-								<div class="its-picture" data-part="picture"><span data-part="empty">Your picture</span><img alt="" hidden></div>
+								<div class="its-picture" data-part="picture"><span data-part="empty">${t`Your picture`}</span><img alt="" hidden></div>
 								<div class="its-words"><strong data-part="sponsored">${words.sponsored}</strong><b data-part="title">${words.title}</b><span data-part="desc">${words.desc}</span><u data-part="ctatext">${words.ctatext}</u></div>
 							</div>
 						</div>
 						<div class="lines" aria-hidden="true">${line(97)}${line(100)}${line(64)}</div>
 					</div>
-					<p class="hint">Where: <span data-part="where">${esc(where(sold[0]))}</span>. The fonts and colors are the website’s own.</p>
+					<p class="hint">${t`Where:`} <span data-part="where">${esc(where(sold[0]))}</span>${t`. The fonts and colors are the website’s own.`}</p>
 				</div>
 			</div>
 		</section>`;
@@ -190,7 +194,7 @@ function card(one: Package, shop: Shop): string {
 	const { offer, what, takes, free, rules, pays, renews, about, did } = telling(one, shop);
 	const hint = (words: string) => (words ? `<p class="hint">${words}</p>` : "");
 	const pages = one.choose
-		? `<div class="field"><label for="page-${one.id}">Your page</label><select id="page-${one.id}" name="page-${one.id}"><option value="">Choose a page</option>${pageNames(
+		? `<div class="field"><label for="page-${one.id}">${t`Your page`}</label><select id="page-${one.id}" name="page-${one.id}"><option value="">${t`Choose a page`}</option>${pageNames(
 				site,
 				parts(one.pages),
 			)
@@ -202,8 +206,8 @@ function card(one: Package, shop: Shop): string {
 		: "";
 	return `<form class="box" method="get" action="/${site.key}/sponsor"><input type="hidden" name="package" value="${one.id}">
 			<h3>${esc(one.name)}</h3><p class="price">${esc(asking(one))}</p>${hint(offer)}${hint(rules)}<p>${what}.</p>${about && `<p>${about}</p>`}
-			${hint(free || "Every day of the next year is free.")}${hint(takes)}${hint(pays)}${hint(renews)}${hint(did)}${pages}
-			<button>${one.offers_until ? "Make an offer" : "Ask for this"}</button></form>`;
+			${hint(free || t`Every day of the next year is free.`)}${hint(takes)}${hint(pays)}${hint(renews)}${hint(did)}${pages}
+			<button>${one.offers_until ? t`Make an offer` : t`Ask for this`}</button></form>`;
 }
 
 /** What each kind of ad needs, how it goes, and where a sponsor finds what is theirs. */
@@ -211,28 +215,28 @@ function knowing({ site, spots, sold }: Shop): string {
 	const kinds = sold.map((one) => kindsOf(one, spots));
 	const takes = (format: string) => kinds.some((one) => one.formats.includes(format));
 	const sizes = [...new Set(kinds.flatMap((one) => one.sizes))];
-	const words = `business name up to ${LIMITS.sponsored} characters, message up to ${LIMITS.desc}, link text up to ${LIMITS.ctatext}`;
-	const file = `PNG, JPEG, GIF or WebP, up to ${MOST_PICTURE / 1_000_000} MB`;
+	const words = t`business name up to ${LIMITS.sponsored} characters, message up to ${LIMITS.desc}, link text up to ${LIMITS.ctatext}`;
+	const file = t`PNG, JPEG, GIF or WebP, up to ${MOST_PICTURE / 1_000_000} MB`;
 	const needs: Record<string, string> = {
 		text: `${words.charAt(0).toUpperCase()}${words.slice(1)}.`,
-		image: `The same, with a headline up to ${LIMITS.title} characters and a picture: 1200 × 628 is best, at least ${LEAST.width} × ${LEAST.height}, ${SHAPE} times as wide as it is high. ${file}.`,
-		banner: `One good picture, which you cut into each size in the form: ${saySizes(sizes)}. Or a finished file of exactly each size, or twice that for sharp screens. ${file}.`,
+		image: t`The same, with a headline up to ${LIMITS.title} characters and a picture: 1200 × 628 is best, at least ${LEAST.width} × ${LEAST.height}, ${SHAPE} times as wide as it is high. ${file}.`,
+		banner: t`One good picture, which you cut into each size in the form: ${saySizes(sizes)}. Or a finished file of exactly each size, or twice that for sharp screens. ${file}.`,
 	};
 	return `${
 		kinds.every((one) => one.formats.length === 0)
 			? ""
-			: `<section id="needs"><details class="part"><summary><h2>What your ad needs</h2></summary><dl class="needs">${Object.keys(needs)
+			: `<section id="needs"><details class="part"><summary><h2>${t`What your ad needs`}</h2></summary><dl class="needs">${Object.keys(needs)
 					.filter(takes)
-					.map((format) => `<dt>${esc(FORMATS[format])}</dt><dd>${esc(needs[format])}</dd>`)
+					.map((format) => `<dt>${esc(told(FORMATS[format]))}</dt><dd>${esc(needs[format])}</dd>`)
 					.join("")}</dl></details></section>`
 	}
-		<section id="how"><h2>How it goes</h2><ol>
-			<li><strong>You ask.</strong> Choose a package and a first day, and write your ad. You need no account, and asking isn’t a purchase.</li>
-			<li><strong>${esc(site.name)} answers.</strong> Someone reads every request before anything runs.</li>
-			<li><strong>Your ad runs.</strong> Readers see it under the word “${esc(site.label)}”.</li>
-			<li><strong>You see what it did.</strong> Your own page shows it day by day, for as long as you have its link.</li>
+		<section id="how"><h2>${t`How it goes`}</h2><ol>
+			<li>${t`<strong>You ask.</strong> Choose a package and a first day, and write your ad. You need no account, and asking isn’t a purchase.`}</li>
+			<li>${t`<strong>${esc(site.name)} answers.</strong> Someone reads every request before anything runs.`}</li>
+			<li>${t`<strong>Your ad runs.</strong> Readers see it under the word “${esc(site.label)}”.`}</li>
+			<li>${t`<strong>You see what it did.</strong> Your own page shows it day by day, for as long as you have its link.`}</li>
 		</ol></section>
-		<section id="yours"><h2>Already a sponsor?</h2><p>Your private page has your booking, your ad and its results, and you can approve the ad, ask for a change or write about it there. Open the link you got when you sent your request. If you can’t find it, ask ${esc(site.name)} for it.</p></section>`;
+		<section id="yours"><h2>${t`Already a sponsor?`}</h2><p>${t`Your private page has your booking, your ad and its results, and you can approve the ad, ask for a change or write about it there. Open the link you got when you sent your request. If you can’t find it, ask ${esc(site.name)} for it.`}</p></section>`;
 }
 
 const STYLE = `

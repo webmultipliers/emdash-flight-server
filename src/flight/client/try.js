@@ -4,6 +4,10 @@
  * browser, and never to a server. Without this, the buttons aren't there.
  */
 (() => {
+	/** Its sentences in the language of the page, which brings them (SCRIPTS in words.ts). */
+	const words = JSON.parse(document.documentElement.dataset.words ?? "{}");
+	const t = (said, ...values) => (words[said] ?? said).replace(/\{(\d)\}/g, (_, at) => values[at]);
+
 	const box = document.querySelector("[data-try]");
 	const form = box.closest("form");
 	const said = box.querySelector("[role=status]");
@@ -36,16 +40,16 @@
 		say("");
 		const one = typed("package");
 		const format = typed("format") || "text";
-		if (!one) return say("Choose a package first.");
+		if (!one) return say(t("Choose a package first."));
 		const missing = NEEDS[format]?.find((name) => !typed(name));
 		if (missing) {
 			form.elements.namedItem(missing).focus();
-			return say("Write your ad first, then see it in its place.");
+			return say(t("Write your ad first, then see it in its place."));
 		}
 		// Opened at once, because a browser stops a window that opens later than the press.
 		shown?.window.close();
 		const opened = window.open("", "_blank", phone ? "popup,width=390,height=800" : "");
-		if (!opened) return say("Your browser stopped the new window. Allow it for this page and press again.");
+		if (!opened) return say(t("Your browser stopped the new window. Allow it for this page and press again."));
 		shown = { window: opened };
 		const stop = (words) => {
 			opened.close();
@@ -58,9 +62,9 @@
 				.catch(() => null),
 			format === "text" ? [] : pictures().catch(() => null),
 		]);
-		if (!answer) return stop("That didn’t work. Try again in a minute.");
-		if (!answer.address) return stop("This package isn’t shown on a page of the website, so there is nothing to see there yet.");
-		if (format !== "text" && !files?.length) return stop("Choose a picture first, then see it in its place.");
+		if (!answer) return stop(t("That didn’t work. Try again in a minute."));
+		if (!answer.address) return stop(t("This package isn’t shown on a page of the website, so there is nothing to see there yet."));
+		if (format !== "text" && !files?.length) return stop(t("Choose a picture first, then see it in its place."));
 		const fields = Object.fromEntries(["sponsored", "title", "desc", "ctatext", "alt", "url"].map((name) => [name, typed(name)]));
 		shown.ad = { flight: "ad", format, fields, pictures: files, places: answer.places };
 		shown.host = plain(new URL(answer.address).host);

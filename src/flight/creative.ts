@@ -7,6 +7,7 @@ import type { NoticeLabel } from "./political.ts";
 import { brief } from "./time.ts";
 import { type Cue, cuesOf } from "./film.ts";
 import { answersOf, isSeveral, type Piece, piecesIn, SEVERAL, type Several } from "./inside.ts";
+import { t } from "./words.ts";
 
 export const FORMATS: Record<string, string> = Object.fromEntries(Object.entries(KINDS_OF_AD).map(([format, { name }]) => [format, name]));
 
@@ -214,5 +215,5 @@ function problemsOf(ad: Ad): string[] {
 /** What to know about a picture that still runs, or null. */
 export function shapeNote({ format, img, img_width: width, img_height: height }: Ad): string | null {
 	if (formatOf(format).picture !== "shaped" || img === "" || !width || !height || Math.abs(width / height / SHAPE - 1) <= SLACK) return null;
-	return `The image is ${width} by ${height}. It is shown ${SHAPE} to 1, such as 1200 by 628, so its edges are cut off.`;
+	return t`The image is ${width} by ${height}. It is shown ${SHAPE} to 1, such as 1200 by 628, so its edges are cut off.`;
 }

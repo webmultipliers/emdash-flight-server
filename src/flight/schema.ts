@@ -1024,6 +1024,8 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE orders ADD COLUMN notice TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE orders ADD COLUMN notice_key TEXT NOT NULL DEFAULT ''",
 	],
+	// 0.93.0: the language of a site's pages and emails for sponsors (words.ts).
+	["ALTER TABLE sites ADD COLUMN language TEXT NOT NULL DEFAULT 'en'"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

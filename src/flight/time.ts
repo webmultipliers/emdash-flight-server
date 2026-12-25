@@ -1,5 +1,7 @@
 /** Days and clocks in a site's own time zone. Pure. */
 
+import { locale, t } from "./words.ts";
+
 const formats = new Map<string, Intl.DateTimeFormat>();
 
 function parts(now: number, timeZone: string): Record<string, string> {
@@ -69,16 +71,19 @@ export function addDays(day: string, days: number): string {
 
 /** A day as people read it, such as January 5, 2027. */
 export const written = (day: string): string =>
-	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
+	new Date(`${day}T00:00:00Z`).toLocaleDateString(locale(), { timeZone: "UTC", year: "numeric", month: "long", day: "numeric" });
 
 /** Some days as people read them. */
 export const span = (starts: string, ends: string): string =>
-	ends === "" ? `from ${written(starts)}` : starts === ends ? written(starts) : `${written(starts)} to ${written(ends)}`;
+	ends === "" ? t`from ${written(starts)}` : starts === ends ? written(starts) : t`${written(starts)} to ${written(ends)}`;
 
 /** A day in a list, such as Jan 5, 2027. */
 export const brief = (day: string, year = true): string =>
-	new Date(`${day}T00:00:00Z`).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", ...(year && { year: "numeric" }) });
+	new Date(`${day}T00:00:00Z`).toLocaleDateString(locale(), { timeZone: "UTC", month: "short", day: "numeric", ...(year && { year: "numeric" }) });
+
+/** A month's name, from 1 on. */
+export const monthName = (month: number): string => new Date(Date.UTC(2027, month - 1, 1)).toLocaleDateString(locale(), { timeZone: "UTC", month: "long" });
 
 /** A month as people write it, from the first letters of a day: 2027-01 is January 2027. */
 export const inMonth = (month: string): string =>
-	new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));
+	new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${month}-01T00:00:00Z`));

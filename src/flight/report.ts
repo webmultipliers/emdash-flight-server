@@ -18,6 +18,7 @@ import { asRead, BY_DAY } from "./days.ts";
 import type { Page } from "./pages.ts";
 import { dayIn, isDay } from "./time.ts";
 import { type Part, partsOn } from "./traffic.ts";
+import { asWords, locale, t, told } from "./words.ts";
 
 /** What a report is about: one sponsor, or 0 for all of them, from one day to another. */
 export interface Asked {
@@ -107,11 +108,12 @@ export function splitOf(one: Path): { sold: number; house: number; affiliate: nu
 
 export const MOST_ROWS = 5000;
 
-export const NOTE =
-	"Served: the message was drawn on a page someone could see. Seen: at least half of it was in view for one second. Repeats, known bots and reports that couldn't be verified are left out. Only a bot that says what it is can be known. Readers who block ads aren't counted. The numbers are a guide and aren't independently accredited.";
+export const NOTE = asWords(
+	"Served: the message was drawn on a page someone could see. Seen: at least half of it was in view for one second. Repeats, known bots and reports that couldn't be verified are left out. Only a bot that says what it is can be known. Readers who block ads aren't counted. The numbers are a guide and aren't independently accredited.",
+);
 
 /** Why something wasn't counted, for one of them and for more. */
-const LEFT_OUT: Record<string, [string, string]> = {
+const LEFT_OUT: Record<string, [string, string]> = asWords({
 	bot: ["came from a known bot", "came from known bots"],
 	repeat: ["repeated something already counted", "repeated something already counted"],
 	"too-soon": ["was seen or clicked within a second, sooner than a reader could", "were seen or clicked within a second, sooner than a reader could"],
@@ -120,20 +122,20 @@ const LEFT_OUT: Record<string, [string, string]> = {
 	"bad-token": ["had no proof that this server sent the ad", "had no proof that this server sent the ad"],
 	unreadable: ["couldn’t be read", "couldn’t be read"],
 	ceiling: ["was over the most one ad counts in a day", "were over the most one ad counts in a day"],
-};
+});
 
 /** What wasn't counted and why, the same everywhere it is said. */
 export function leftOut(refused: Report["refused"]): string {
 	const said = refused
 		.filter((one) => one.refused > 0)
-		.map(({ reason, refused: many }) => `${many.toLocaleString("en-US")} ${LEFT_OUT[reason]?.[many === 1 ? 0 : 1] ?? reason}`);
-	return `Left out of the counts: ${said.length === 0 ? "nothing" : said.join("; ")}.`;
+		.map(({ reason, refused: many }) => `${many.toLocaleString(locale())} ${told(LEFT_OUT[reason]?.[many === 1 ? 0 : 1]) || reason}`);
+	return t`Left out of the counts: ${said.length === 0 ? t`nothing` : said.join("; ")}.`;
 }
 
 /** How many counted showings came from rented computers, the same everywhere it is said, or nothing where none is known. */
 export function fromHosts(hosted: number, served: number): string {
 	if (hosted === 0) return "";
-	return `At least ${hosted.toLocaleString("en-US")} of the ${served.toLocaleString("en-US")} served (${percent(hosted, served)}) came from networks of hosting companies, where programs that pretend to be readers often run. They are counted, because VPNs and offices use such networks too.`;
+	return t`At least ${hosted.toLocaleString(locale())} of the ${served.toLocaleString(locale())} served (${percent(hosted, served)}) came from networks of hosting companies, where programs that pretend to be readers often run. They are counted, because VPNs and offices use such networks too.`;
 }
 
 /** The report asked for. Without good dates, this month so far. */

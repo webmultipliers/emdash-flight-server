@@ -8,6 +8,7 @@ import { parts } from "./pages.ts";
 import { LATELY, type Lately, type Package, type Placement } from "./store.ts";
 import { addDays, span } from "./time.ts";
 import { ENOUGH as ENOUGH_ASKED, inAll } from "./traffic.ts";
+import { locale, t } from "./words.ts";
 
 /** How many placements a site needs before one of them can be called usual. */
 const ENOUGH = 3;
@@ -63,7 +64,7 @@ export function compared(placement: Placement, placements: Placement[], did: Map
 /** To two digits, because the exact number would say more than anyone knows. */
 export const about = (many: number): string => {
 	const step = 10 ** Math.max(0, Math.floor(Math.log10(many)) - 1);
-	return (Math.round(many / step) * step).toLocaleString("en-US");
+	return (Math.round(many / step) * step).toLocaleString(locale());
 };
 
 type Shared = Pick<Package, "voice" | "pages" | "choose" | "placements" | "days">;
@@ -85,7 +86,7 @@ export function sayShare(one: Shared, did: Map<number, Lately>, today: string, o
 	const ids = only === undefined ? parts(one.placements).map(Number) : [only];
 	const some = ids.map((id) => did.get(id));
 	if (one.voice <= 0 || some.length === 0) return "";
-	const forDays = (days: number) => (one.days === days ? "" : ` That is for all ${days} days, and this package has ${one.days}.`);
+	const forDays = (days: number) => (one.days === days ? "" : t` That is for all ${days} days, and this package has ${one.days}.`);
 	const page = onlyPage(one);
 	if (page !== undefined) {
 		const each = some.flatMap((its) => its?.pages?.get(page) ?? []);
@@ -93,11 +94,11 @@ export function sayShare(one: Shared, did: Map<number, Lately>, today: string, o
 		const days = (Date.parse(today) - Date.parse(since)) / 86_400_000 + 1;
 		const part = Math.round((times * one.voice) / 100);
 		if (each.length < some.length || days < FEW_DAYS || asked < ENOUGH_ASKED || part === 0) return "";
-		return `From ${span(since, today)}, the pages it is for asked for an ad about ${about(times)} times, and ${one.voice}% of that would have been about ${about(part)}. This is an estimate.${forDays(days)}`;
+		return t`From ${span(since, today)}, the pages it is for asked for an ad about ${about(times)} times, and ${one.voice}% of that would have been about ${about(part)}. This is an estimate.${forDays(days)}`;
 	}
 	if (one.pages !== "" || one.choose || some.some((each) => !each?.whole)) return "";
 	const asked = some.reduce((so, each) => so + (each?.requests ?? 0), 0);
 	const part = Math.round((asked * one.voice) / 100);
 	if (part === 0) return "";
-	return `From ${period(today)}, ${one.voice}% would have been about ${about(part)} of the ${asked.toLocaleString("en-US")} times a page asked for an ad.${forDays(LATELY)}`;
+	return t`From ${period(today)}, ${one.voice}% would have been about ${about(part)} of the ${asked.toLocaleString(locale())} times a page asked for an ad.${forDays(LATELY)}`;
 }

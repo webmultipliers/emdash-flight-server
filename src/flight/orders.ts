@@ -2,6 +2,7 @@
 
 import { FILLING, isFilling } from "./engine.ts";
 import { addDays, isDay } from "./time.ts";
+import { locale } from "./words.ts";
 
 export const KINDS: Record<string, string> = { paid: "Paid", house: "House", comp: "Comp or barter" };
 export const STATUSES: Record<string, string> = { draft: "Draft", authorized: "Authorized", paused: "Paused", completed: "Completed", cancelled: "Cancelled" };
@@ -150,7 +151,7 @@ export function fromUnits(units: number, currency: string): string {
 /** An amount as people read it, such as $750.00. */
 export function priceIn(units: number, currency: string): string {
 	const places = decimals(currency) ?? 2;
-	return new Intl.NumberFormat("en-US", { style: "currency", currency, minimumFractionDigits: places, maximumFractionDigits: places }).format(
+	return new Intl.NumberFormat(locale(), { style: "currency", currency, minimumFractionDigits: places, maximumFractionDigits: places }).format(
 		units / 10 ** places,
 	);
 }

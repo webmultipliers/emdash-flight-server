@@ -19,16 +19,17 @@ import { allows, type SiteRow, toSite } from "./sites.ts";
 import { type Actor, Problem } from "./store.ts";
 import { BY_AD } from "./sums.ts";
 import { dayIn } from "./time.ts";
+import { asWords, told } from "./words.ts";
 
 /** What a sponsor's system can report, and what results call it. The names are public, and only grow. */
-export const SALES: Record<string, string> = {
+export const SALES: Record<string, string> = asWords({
 	sale: "Sales",
 	signup: "Sign-ups",
 	trial: "Trials",
 	lead: "Leads",
 	download: "Downloads",
 	other: "Other results",
-};
+});
 /** The most one message can report, and the most of one kind that counts for an order in a day: it only stops a flood. */
 const MOST_AT_ONCE = 1000;
 export const MOST_A_DAY = 10_000;
@@ -183,7 +184,7 @@ export async function outcomes(
 	]);
 	return [
 		...(sales.results as Omit<Outcome, "by" | "creative_id">[]).map(
-			(one): Outcome => ({ ...one, by: "sponsor", creative_id: 0, what: SALES[one.what] ?? one.what }),
+			(one): Outcome => ({ ...one, by: "sponsor", creative_id: 0, what: told(SALES[one.what]) || one.what }),
 		),
 		...(led.results as (Omit<Outcome, "by" | "what"> & { goal: string; goals: string })[]).map(
 			({ goal, goals, ...one }): Outcome => ({
@@ -196,8 +197,10 @@ export async function outcomes(
 }
 
 /** What to know to read a sponsor's sales, in words for both sides. */
-export const SALES_NOTE =
-	"The sponsor’s own system reported these. They are totals of a day, never matched to a click or a reader, so nobody can say which sale came from the ad. This server can’t check them.";
+export const SALES_NOTE = asWords(
+	"The sponsor’s own system reported these. They are totals of a day, never matched to a click or a reader, so nobody can say which sale came from the ad. This server can’t check them.",
+);
 /** The same for what house ads led to. */
-export const GOALS_NOTE =
-	"The page behind the ad says when something was reached there. It counts only on the page the link opened: whoever comes back later, or goes on to another page first, isn’t in it. Nothing about the reader is sent or kept.";
+export const GOALS_NOTE = asWords(
+	"The page behind the ad says when something was reached there. It counts only on the page the link opened: whoever comes back later, or goes on to another page first, isn’t in it. Nothing about the reader is sent or kept.",
+);

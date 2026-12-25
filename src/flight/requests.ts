@@ -24,6 +24,7 @@ import { load } from "./load.ts";
 import { type Actor, book, type Code, ELSEWHERE, ORDER, type Package, type Placement, Problem, type SponsorRequest, USED_CODE } from "./store.ts";
 import { addDays, dayIn, isDay, written } from "./time.ts";
 import { takesHouseOnly } from "./positions.ts";
+import { listed, t, told } from "./words.ts";
 
 /** The most one sender may ask for in a day. */
 export const DAILY = 10;
@@ -137,16 +138,16 @@ export function heldUntil(one: Package, pages: string[], placements: Placement[]
 
 /** The first days that can be chosen, in words, or empty when every one can. */
 export function sayOpenings(open: Span[], today: string, until = ""): string {
-	const held = until ? `. Other days are on hold until ${written(until)}, and may come free after that` : "";
+	const held = until ? t`. Other days are on hold until ${written(until)}, and may come free after that` : "";
 	const last = addDays(today, AHEAD);
-	if (open.length === 0) return until ? `no free days right now${held}` : "fully booked for the next year";
+	if (open.length === 0) return until ? t`no free days right now${held}` : t`fully booked for the next year`;
 	if (open.length === 1 && open[0].starts === addDays(today, 1) && open[0].ends === last) return "";
 	const said = open
 		.slice(0, 3)
 		.map(({ starts, ends }) =>
-			ends === last ? `from ${written(starts)} on` : starts === ends ? `on ${written(starts)}` : `from ${written(starts)} to ${written(ends)}`,
+			ends === last ? t`from ${written(starts)} on` : starts === ends ? t`on ${written(starts)}` : t`from ${written(starts)} to ${written(ends)}`,
 		);
-	return `can start ${said.join(", or ")}${open.length > 3 ? ", or later" : ""}${held}`;
+	return t`can start ${said.join(t`, or `)}${open.length > 3 ? t`, or later` : ""}${held}`;
 }
 
 /** Typed words without characters that hide or turn others around. Only a note keeps its lines. */
@@ -207,49 +208,53 @@ export function readAnswers(
 	// What an ad of this kind doesn't show isn't kept.
 	for (const name of ["title", "desc", "ctatext", "alt"] as const) if (!asks.includes(name)) answers[name] = "";
 	const empty: Partial<Answers> = {
-		sponsored: "Enter your business’s name.",
-		email: "Enter your email address.",
-		url: adless ? "Enter the address it links to." : "Enter the address your ad opens.",
-		website: "Enter your website’s address.",
-		...(chosen?.post && { brief: `Write what the ${chosen.post} should be about.` }),
-		...(asks.includes("title") && { title: "Write your headline." }),
+		sponsored: t`Enter your business’s name.`,
+		email: t`Enter your email address.`,
+		url: adless ? t`Enter the address it links to.` : t`Enter the address your ad opens.`,
+		website: t`Enter your website’s address.`,
+		...(chosen?.post && { brief: chosen.post === "episode" ? t`Write what the episode should be about.` : t`Write what the post should be about.` }),
+		...(asks.includes("title") && { title: t`Write your headline.` }),
 		// An image ad says the most in its picture and headline.
-		...(format === "text" && !adless && { desc: "Write your message." }),
-		...(asks.includes("ctatext") && { ctatext: "Write your link’s text." }),
-		...(asks.includes("alt") && { alt: "Describe the picture for people who can’t see it." }),
+		...(format === "text" && !adless && { desc: t`Write your message.` }),
+		...(asks.includes("ctatext") && { ctatext: t`Write your link’s text.` }),
+		...(asks.includes("alt") && { alt: t`Describe the picture for people who can’t see it.` }),
 	};
 	for (const [name, problem] of Object.entries(empty) as [keyof Answers, string][]) if (answers[name] === "") problems[name] = problem;
 	for (const [name, most] of Object.entries(LONGEST) as [keyof typeof LONGEST, number][]) {
-		if ([...(answers[name] ?? "")].length > most) problems[name] = `Use ${most} characters or fewer.`;
+		if ([...(answers[name] ?? "")].length > most) problems[name] = t`Use ${most} characters or fewer.`;
 	}
-	if (chosen && !adless && !formats.includes(format)) problems.format = `${chosen.name} takes ${sayKinds(formats, sizes)}. Choose one of those.`;
+	if (chosen && !adless && !formats.includes(format)) problems.format = t`${chosen.name} takes ${sayKinds(formats, sizes)}. Choose one of those.`;
 	else if (format !== "text") {
 		const read = usedOf(format, pictures, wants);
 		if (typeof read === "string") problems.picture = read;
 		else used = read;
 	}
 	for (const name of ["website", "url"] as const)
-		if (!problems[name] && !isWebAddress(answers[name])) problems[name] = "Use a full web address, such as https://example.com/.";
-	if (!problems.email && !isEmail(answers.email)) problems.email = "Use an email address such as name@example.com.";
-	if (!chosen) problems.package = "Choose a package.";
+		if (!problems[name] && !isWebAddress(answers[name])) problems[name] = t`Use a full web address, such as https://example.com/.`;
+	if (!problems.email && !isEmail(answers.email)) problems.email = t`Use an email address such as name@example.com.`;
+	if (!chosen) problems.package = t`Choose a package.`;
 	if (terms !== "" && answers.agree !== terms)
 		problems.agree =
-			answers.agree === "" ? "Accept the terms to send your request." : "The terms changed since you opened this page. Read them again, then accept them.";
+			answers.agree === "" ? t`Accept the terms to send your request.` : t`The terms changed since you opened this page. Read them again, then accept them.`;
 	if (!isDay(answers.starts) || answers.starts <= today || answers.starts > addDays(today, AHEAD))
-		problems.starts = "Choose a day from tomorrow to a year from now.";
-	if (chosen?.choose && !parts(chosen.pages).includes(answers.page)) problems.page = "Choose a page.";
+		problems.starts = t`Choose a day from tomorrow to a year from now.`;
+	if (chosen?.choose && !parts(chosen.pages).includes(answers.page)) problems.page = t`Choose a page.`;
 	if (offer) {
 		const units = toUnits(answers.price ?? "", chosen.currency);
 		const least = askingPrice(chosen).amount;
-		if (units === null || units === 0) problems.price = `Write your price as a number in ${chosen.currency}, such as 250.`;
-		else if (least !== null && units < least) problems.price = `Offers start at ${priceIn(least, chosen.currency)}.`;
+		if (units === null || units === 0) problems.price = t`Write your price as a number in ${chosen.currency}, such as 250.`;
+		else if (least !== null && units < least) problems.price = t`Offers start at ${priceIn(least, chosen.currency)}.`;
 		if (sellsShare(chosen) && !(/^\d{1,3}$/.test(answers.share ?? "") && Number(answers.share) >= 1 && Number(answers.share) <= chosen.voice))
-			problems.share = `Write a whole number from 1 to ${chosen.voice}.`;
+			problems.share = t`Write a whole number from 1 to ${chosen.voice}.`;
 	}
 	if (chosen && !problems.starts && !problems.page && !problems.share) {
 		const free = open(offered(chosen, answers), pagesOf(chosen, answers.page));
-		if (!free.some((one) => one.starts <= answers.starts && answers.starts <= one.ends))
-			problems.starts = `${offer && sellsShare(chosen) ? `${answers.share}% of the views isn’t free on those days. Ask for less, or choose others` : "Those days are taken"}. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
+		if (!free.some((one) => one.starts <= answers.starts && answers.starts <= one.ends)) {
+			const taken =
+				offer && sellsShare(chosen) ? t`${answers.share}% of the views isn’t free on those days. Ask for less, or choose others.` : t`Those days are taken.`;
+			const openings = sayOpenings(free, today);
+			problems.starts = `${taken} ${free.length === 0 ? t`This package is ${openings}.` : t`This package ${openings}.`}`;
+		}
 	}
 	return { answers, problems, used };
 }
@@ -268,8 +273,8 @@ export const saySizes = (sizes: string[]): string => sizes.map((size) => size.re
 
 /** The kinds of ad a package takes, in words. */
 export function sayKinds(formats: string[], sizes: string[]): string {
-	const said = formats.map((format) => ({ text: "text ads", image: "image ads", banner: `banners of ${saySizes(sizes)}` })[format] ?? format);
-	return said.length < 2 ? said.join("") : `${said.slice(0, -1).join(", ")} and ${said.at(-1)}`;
+	const said = formats.map((format) => ({ text: t`text ads`, image: t`image ads`, banner: t`banners of ${saySizes(sizes)}` })[format] ?? format);
+	return listed(said);
 }
 
 /** The size an image ad looks best in. */
@@ -283,28 +288,32 @@ function usedOf(format: string, pictures: (Picture | Uint8Array)[], wants: Wants
 	const some = format === "banner" ? read : read.slice(0, 1);
 	for (const one of some.length > 0 ? some : [null]) {
 		const wrong = pictureProblem(format, one, sizes);
-		if (wrong) return some.length > 1 ? wrong.replace(/^That/, "One") : wrong;
+		if (wrong) return some.length > 1 ? t`One of the pictures can’t be used. ${wrong}` : wrong;
 	}
 	if (format !== "banner") return some as Picture[];
 	const sizeOf = (one: Picture) => bannerSize({ img_width: one.width, img_height: one.height }, sizes);
 	const its = [...new Map((some as Picture[]).map((one) => [sizeOf(one), one])).values()];
 	const without = wants.find((one) => !its.some((each) => one.sizes.includes(sizeOf(each))));
-	return without ? `There is no banner for ${without.name} yet. It takes ${saySizes(without.sizes)}, or twice that for sharp screens. Send one for each.` : its;
+	return without
+		? t`There is no banner for ${without.name} yet. It takes ${saySizes(without.sizes)}, or twice that for sharp screens. Send one for each.`
+		: its;
 }
 
 /** What is wrong with a picture for a kind of ad, or null. */
 export function pictureProblem(format: string, picture: Picture | Uint8Array | null, sizes: string[]): string | null {
-	if (!picture) return "Choose a picture.";
-	const again = "Choose another one.";
+	if (!picture) return t`Choose a picture.`;
+	const again = t`Choose another one.`;
 	const data = picture instanceof Uint8Array ? picture : picture.data;
-	if (data.byteLength > MOST_PICTURE) return `That file is over ${MOST_PICTURE / 1_000_000} MB. ${again}`;
-	if (picture instanceof Uint8Array) return `That file isn’t a PNG, JPEG, GIF or WebP picture. ${again}`;
+	if (data.byteLength > MOST_PICTURE) return t`That file is over ${MOST_PICTURE / 1_000_000} MB. ${again}`;
+	if (picture instanceof Uint8Array) return t`That file isn’t a PNG, JPEG, GIF or WebP picture. ${again}`;
 	const { width, height } = picture;
-	const is = `That picture is ${width} × ${height}`;
-	if (width > MOST_SIDE || height > MOST_SIDE) return `${is}, and ${MOST_SIDE} pixels is the most. ${again}`;
-	if (format === "image") return width < LEAST.width || height < LEAST.height ? `${is}. It needs to be at least ${LEAST.width} × ${LEAST.height}.` : null;
+	const is = t`That picture is ${width} × ${height}`;
+	if (width > MOST_SIDE || height > MOST_SIDE) return t`${is}, and ${MOST_SIDE} pixels is the most. ${again}`;
+	if (format === "image") return width < LEAST.width || height < LEAST.height ? t`${is}. It needs to be at least ${LEAST.width} × ${LEAST.height}.` : null;
 	return sizes.length > 0 && !bannerSize({ img_width: width, img_height: height }, sizes)
-		? `${is}. It needs to be ${sizes.length === 1 ? "" : "one of these: "}${saySizes(sizes)}, or twice that for sharp screens.`
+		? sizes.length === 1
+			? t`${is}. It needs to be ${saySizes(sizes)}, or twice that for sharp screens.`
+			: t`${is}. It needs to be one of these: ${saySizes(sizes)}, or twice that for sharp screens.`
 		: null;
 }
 
@@ -409,7 +418,7 @@ export function leftOf(one: Package, pages: string[], starts: string, placements
 }
 
 /** A post or an episode and the day it is out, in words. */
-export const sayPost = (kind: string, day: string): string => `${POSTS[kind] ?? kind}, out on ${written(day)}`;
+export const sayPost = (kind: string, day: string): string => t`${told(POSTS[kind]) || kind}, out on ${written(day)}`;
 
 /** Which terms a form was opened with, so nobody accepts words they weren't shown. */
 export async function termsMark(terms: string): Promise<string> {
@@ -509,7 +518,7 @@ export async function ask(
 			.filter((one) => parts(chosen.placements).includes(String(one.id)))
 			.map((one) => one.name)
 			.join(", "),
-		price: row.amount === null ? "Price on request" : priceIn(row.amount, row.currency),
+		price: row.amount === null ? t`Price on request` : priceIn(row.amount, row.currency),
 		...(priced && sayQuote(priced).length > 0 && { steps: sayQuote(priced) }),
 		...{ sponsored, website, email, desc, ctatext, url, note, terms: site.terms, at: now },
 		...(past && { past }),

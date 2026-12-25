@@ -16,6 +16,7 @@ Some sponsors can't pay without one.
 - **An invoice never changes and can't be deleted**, so your numbers have no gaps. What is on it stays as it was, whatever you change on the order later.
 - **To correct one, write a credit note** for all of it or a part, with the reason. It gets the next number of the same series. Then write a new invoice if there should be one.
 - An order can't be billed for more than its price. If you lower the price afterwards, or cancel the order, its screen says what is billed too much.
+- Where the order has [a price for each line](payments.md#what-each-line-costs), the invoice lists them. One for a part of the price lists all of them too, because a payment isn't for one line. With tax on the invoice, each of those prices has its tax in it, and says so.
 - Invoices say what you asked for. They don't change what an order owes, and aren't what marks it as paid.
 - Whoever has the link can open an invoice. If it got out, replace it or turn it off on the order.
 

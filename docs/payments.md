@@ -87,6 +87,7 @@ One order can be for things that aren't worth the same, such as a sponsored post
 
 - These are what the lines cost, not when the order is paid. For that, see [paid in parts](#paid-in-parts).
 - When a sponsor [changes a running order](selling.md#changes-while-an-ad-runs), what they add goes to the flights. A break divides a flight's price by the days before and after it. A renewal copies the prices.
+- The sponsor reads them too, with the total under them: on the page of their booking, and on a proposal, an insertion order or an invoice you make from then on. While they don't add up, or when a flight that is turned off has a part of the price, they read the total alone. What a view cost is never said.
 - If you change the order's price yourself, change its lines too.
 - You can change them at any time. For a month that is closed, the difference is a correction in the month that is open.
 

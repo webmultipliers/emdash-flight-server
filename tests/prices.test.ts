@@ -3,16 +3,20 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { askFor, orderLines, papersOf, pricesTold, standsAt } from "../src/flight/agreements.ts";
 import { amend, answerAmendment, quoting, type Weighed, type Wish } from "../src/flight/amend.ts";
 import type { Audited } from "../src/flight/audit.ts";
 import { renew, setPrices } from "../src/flight/billing.ts";
 import { shortfall, unknownPart } from "../src/flight/credits.ts";
 import { closeMonths, earned } from "../src/flight/earned.ts";
+import { invoicePage, invoicesOf, writeInvoice } from "../src/flight/invoices.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { divide, pricedLines, sayPrices, sumOf } from "../src/flight/prices.ts";
+import { proposalPage, proposalsFrom, propose as proposeOne } from "../src/flight/proposals.ts";
 import { money, rates } from "../src/flight/report.ts";
 import { screen } from "../src/flight/screens.ts";
 import { setShare } from "../src/flight/shares.ts";
+import { orderPage } from "../src/flight/sponsor.ts";
 import { history, type Order, remove, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { ACTOR, add, everything, NOW, setUp } from "./helpers.ts";
@@ -314,4 +318,137 @@ test("the order's screen says where its prices stand", async () => {
 	const one = JSON.stringify(screen({ view: "orders", id: alone.order }, await everything(alone.db), { changes: [], days: [] } as never, "", NOW));
 	assert.ok(!one.includes("What each line costs"), "one line costs what its order does");
 	assert.ok(db);
+});
+
+/** An order's private page, and one of its documents, as text. */
+async function reading(its: Awaited<ReturnType<typeof deal>>) {
+	const { db, order } = its;
+	const key = String((await linksOf(db, order)).order);
+	const open = async (query = "", form?: Values) => {
+		const init = form && {
+			method: "POST",
+			headers: { Origin: "https://ads.example", "Content-Type": "application/x-www-form-urlencoded" },
+			body: new URLSearchParams(form as Record<string, string>).toString(),
+		};
+		return (await orderPage(new Request(`https://ads.example/order/${key}${query}`, init), db, "order", key, async () => false, NOW)).text();
+	};
+	const accept = async () => {
+		const mark = /name="mark" value="(\w{64})"/.exec(await open("?agreement"))?.[1] ?? "";
+		return open("", { do: "accept", mark, name: "Jo Doe" });
+	};
+	const stands = async () => {
+		const { all, order: one } = await its.read();
+		return standsAt(await papersOf(db, order), one, all);
+	};
+	const ask = async () => {
+		const { all, order: one } = await its.read();
+		await askFor(db, one, all, { publisher: "Loaf Ltd", sponsor: "Shop Inc" }, ACTOR, NOW);
+	};
+	const invoice = async (values: Values = {}) => {
+		await add(db, "sites", { business: "Loaf Ltd", pay_to: "Bank 123" }, its.site);
+		await writeInvoice(db, order, values, ACTOR, NOW);
+		const last = (await invoicesOf(db, order)).at(-1);
+		return (await invoicePage(new Request("https://ads.example/invoice/x"), db, last?.key as string, async () => false)).text();
+	};
+	const propose = async () => {
+		await proposeOne(db, "orders", order, { sponsor: "Shop", ends: "2027-01-20" }, ACTOR, NOW);
+		const [one] = await proposalsFrom(db, "orders", order);
+		return (await proposalPage(new Request("https://ads.example/proposal/x"), db, one.key as string, async () => false, NOW)).text();
+	};
+	return { open, accept, stands, ask, invoice, propose };
+}
+
+/** What a page says of the prices: every amount of money on it, in order. */
+const amounts = (page: string) => page.match(/\$[\d,.]*\d/g) ?? [];
+
+test("a post at $400 and an ad at $100 say so on all four papers, with the total", async () => {
+	const its = await deal(["400", "100"], { status: "draft" });
+	const { open, ask, invoice, propose } = await reading(its);
+	const page = await open();
+	assert.match(page, /<dt>Price<\/dt><dd>Top: \$100\.00<br>[^<]*How we host: \$400\.00<br>Total: \$500\.00<\/dd>/);
+	await ask();
+	for (const paper of [await open("?agreement"), await propose()]) {
+		assert.match(paper, /<dt>Top<\/dt><dd>[^/]*<br>\$100\.00<\/dd>/);
+		assert.match(paper, /How we host<br>\$400\.00<\/dd>/);
+		assert.deepEqual(amounts(paper), ["$100.00", "$400.00", "$500.00"]);
+	}
+	const bill = await invoice({ tax: "50" });
+	assert.match(bill, /Top: [^<]*, \$100\.00 with tax<\/p>/);
+	assert.match(bill, /How we host, \$400\.00 with tax<\/p>/);
+	for (const each of [page, await open("?agreement"), bill]) assert.doesNotMatch(each, /per 1,000|a view cost|CPM/i);
+});
+
+test("prices that don't add up are the operator's alone, and so are those of a flight that is off", async () => {
+	const its = await deal(["400", "80"]);
+	const { open, ask } = await reading(its);
+	await ask();
+	const quiet = async () => {
+		assert.doesNotMatch(await open(), /<dt>Price<\/dt>|\$400|\$80/);
+		assert.deepEqual(amounts(await open("?agreement")), ["$500.00"]);
+	};
+	await quiet();
+	await its.set({ [`mention-${its.post}`]: "420", [`flight-${its.flight}`]: "80" });
+	assert.deepEqual(amounts(await open("?agreement")), ["$80.00", "$420.00", "$500.00"]);
+	await add(its.db, "flights", { enabled: false }, its.flight);
+	await quiet();
+});
+
+test("a new price for a line asks for a new acceptance, and the old one keeps its words", async () => {
+	const its = await deal(null);
+	const { ask, accept, stands } = await reading(its);
+	await ask();
+	await accept();
+	assert.equal(await stands(), "accepted");
+	const [old] = (await papersOf(its.db, its.order)).accepted;
+	assert.doesNotMatch(old.words, /\$400|\$100/);
+	// What was sold is written as it was before lines had prices, or everyone would be asked again.
+	assert.equal(JSON.parse(old.deal).length, 3);
+	await its.set({ [`mention-${its.post}`]: "400", [`flight-${its.flight}`]: "100" });
+	assert.equal(await stands(), "changed");
+	await accept();
+	assert.equal(await stands(), "accepted");
+	await its.set({ [`mention-${its.post}`]: "300", [`flight-${its.flight}`]: "200" });
+	assert.equal(await stands(), "changed");
+	const { accepted } = await papersOf(its.db, its.order);
+	assert.deepEqual({ ...accepted.at(-1) }, { ...old });
+	assert.match(accepted[0].words, /\$400\.00/);
+});
+
+test("an invoice for a part of the price lists every line, and keeps them when they change", async () => {
+	const its = await deal(["400", "100"], { parts: "2027-01-15 250\n2027-02-15 250" });
+	const { invoice } = await reading(its);
+	const bill = await invoice();
+	assert.match(bill, /\$250\.00 of \$500\.00/);
+	assert.match(bill, /, \$100\.00<\/p>/);
+	assert.match(bill, /, \$400\.00<\/p>/);
+	const words = async () => (await invoicesOf(its.db, its.order))[0].words;
+	const was = await words();
+	await its.set({ [`mention-${its.post}`]: "300", [`flight-${its.flight}`]: "200" });
+	assert.equal(await words(), was);
+});
+
+test("an order with one price reads as it did", async () => {
+	const its = await deal(null);
+	const { open, ask, invoice } = await reading(its);
+	await ask();
+	assert.doesNotMatch(await open(), /<dt>Price<\/dt>/);
+	assert.deepEqual(amounts(await open("?agreement")), ["$500.00"]);
+	const { all, order } = await its.read();
+	assert.deepEqual(
+		orderLines(order, all).map(([name, said]) => [name, /\$/.test(said)]),
+		orderLines(order, all).map(([name]) => [name, false]),
+	);
+	assert.doesNotMatch(await invoice(), /\$100\.00|\$400\.00/);
+});
+
+test("a flight that a break divided is one line on its sponsor's page", async () => {
+	const its = await deal(["400", "60"], {}, { ends: "2027-01-31" });
+	await its.set({ [`mention-${its.post}`]: "400", [`flight-${its.flight}`]: "60" });
+	const more = await add(its.db, "flights", { ...its.flightValues, starts: "2027-02-10", ends: "2027-03-31" });
+	await its.set({ [`mention-${its.post}`]: "400", [`flight-${its.flight}`]: "60", [`flight-${more}`]: "40" });
+	const { all, order } = await its.read();
+	assert.deepEqual(
+		pricesTold(order, all).map(([, said]) => said),
+		["$100.00", "$400.00", "$500.00"],
+	);
 });

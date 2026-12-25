@@ -13,6 +13,7 @@ import { alerting } from "./alerts.ts";
 import { answerable } from "./approvals.ts";
 import { voiceOf } from "./engine.ts";
 import { lapsed, partsOf, priceIn, renewTime } from "./orders.ts";
+import { pricedLines, sumOf } from "./prices.ts";
 import { clean } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { named, where } from "./screens/shared.ts";
@@ -91,31 +92,71 @@ function paidHow(order: Order): string {
 	return [before, order.due ? `Due ${written(order.due)}` : ""].filter(Boolean).join(". ");
 }
 
-/** What an order says to its sponsor, line by line. It holds nothing from the operator's own lists. */
-export function orderLines(order: Order, all: Records): [string, string][] {
+/**
+ * What each line costs, as its sponsor reads it, or null where they read the
+ * total alone. That is also so where a flight that is turned off has a part of
+ * the price: what is shown always adds up to the total.
+ */
+function linePrices(order: Order, all: Records): { said: (one: Flight | Mention) => string; sold: (number | null)[] } | null {
+	if (!pricedLines(order, all)) return null;
 	const { flights, mentions } = soldIn(order, all);
-	const spot = (id: number) => all.placements.find((one) => one.id === id);
+	const sold = [...flights, ...mentions].map((one) => one.price);
+	if (sumOf(sold.map((amount) => ({ amount: amount ?? 0 }))) !== order.amount) return null;
+	return { said: (one) => (one.price === null ? "" : priceIn(one.price, order.currency)), sold };
+}
+
+/** The prices of an order's lines for its sponsor's own page, the total last. None where it has one price. */
+export function pricesTold(order: Order, all: Records): [string, string][] {
+	const prices = linePrices(order, all);
+	if (!prices) return [];
+	const { flights, mentions } = soldIn(order, all);
+	const name = named(all);
+	// A break makes two flights of one, which is still one line to its sponsor.
+	const spots = new Map<number, number>();
+	for (const one of flights) if (one.price !== null) spots.set(one.placement_id, (spots.get(one.placement_id) ?? 0) + one.price);
+	return [
+		...[...spots].map(([id, amount]): [string, string] => [placeNamed(id, flights, all), priceIn(amount, order.currency)]),
+		...mentions.filter((one) => one.price !== null).map((one): [string, string] => [name.mention(one), priceIn(one.price as number, order.currency)]),
+		["Total", orderPrice(order)],
+	];
+}
+
+/** What a placement is called to a sponsor: with its website where their flights are on several. */
+function placeNamed(id: number, flights: Flight[], all: Records): string {
+	const spot = (which: number) => all.placements.find((one) => one.id === which);
 	const several = new Set(flights.map((one) => spot(one.placement_id)?.site_id)).size > 1;
+	const its = spot(id);
+	return (several && its ? named(all).placement(its) : its?.name) ?? "A placement";
+}
+
+/** What an order says to its sponsor, line by line. It holds nothing from the operator's own lists. `taxed` follows each price. */
+export function orderLines(order: Order, all: Records, taxed = ""): [string, string][] {
+	const { flights, mentions } = soldIn(order, all);
+	const prices = linePrices(order, all);
+	const cost = (one: Flight | Mention) => {
+		const said = prices?.said(one);
+		return said ? said + taxed : "";
+	};
 	const name = named(all);
 	const long = order.ends === "" ? 0 : Math.round((Date.parse(order.ends) - Date.parse(order.starts)) / 86400000) + 1;
 	return [
 		["Dates", span(order.starts, order.ends)] as [string, string],
 		...flights.map((one): [string, string] => {
-			const its = spot(one.placement_id);
 			const [starts, ends] = [one.starts > order.starts ? one.starts : order.starts, [one.ends, order.ends].filter(Boolean).sort()[0] ?? ""];
 			return [
-				(several && its ? name.placement(its) : its?.name) ?? "A placement",
+				placeNamed(one.placement_id, flights, all),
 				[
 					part(voiceOf(one), order.whole === 1),
 					where(one, all, true),
 					starts === order.starts && ends === order.ends ? "" : span(starts, ends),
 					one.goal > 0 ? `Until it was served ${one.goal.toLocaleString("en-US")} times` : "",
+					cost(one),
 				]
 					.filter(Boolean)
 					.join("\n"),
 			];
 		}),
-		...mentions.map((one): [string, string] => [MENTIONED[one.kind] ?? "Mention", name.mention(one)]),
+		...mentions.map((one): [string, string] => [MENTIONED[one.kind] ?? "Mention", [name.mention(one), cost(one)].filter(Boolean).join("\n")]),
 		["Payment", paidHow(order)] as [string, string],
 		["Renewing", flights.length > 0 && long > 0 ? renewing(renewTime(long, order.renew_days)) : ""] as [string, string],
 	].filter(([, said]) => said !== "");
@@ -127,6 +168,7 @@ export function orderLines(order: Order, all: Records): [string, string][] {
  */
 export function dealOf(order: Order, all: Records): string {
 	const { flights, mentions } = soldIn(order, all);
+	const prices = linePrices(order, all);
 	return JSON.stringify([
 		[
 			order.sponsor_id,
@@ -147,6 +189,8 @@ export function dealOf(order: Order, all: Records): string {
 			...[one.pages, one.except_pages, one.devices, one.countries, one.hours],
 		]),
 		mentions.map((one) => [one.kind, one.kind === "issue" ? one.issue_id : one.name, placeOf(one, all).day]),
+		// Only where there are some, so that what was accepted without them stays accepted.
+		...(prices ? [prices.sold] : []),
 	]);
 }
 

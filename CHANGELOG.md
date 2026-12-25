@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.61.0
+
+- **Sponsors read what each line costs.** Once the prices of an order's lines add up, its sponsor sees them on their booking's page with the total under them, such as $400 for a post and $100 for an ad. A proposal, an insertion order or an invoice you make from then on says so too. An invoice for one part of the price lists all of the lines. What a view cost is never said. [How it works](docs/payments.md#what-each-line-costs).
+- **A new price asks for a new yes.** If a sponsor accepted an insertion order and you then write or change what its lines cost, their page asks them to accept a new one. If you wrote such prices in 0.60.0 on an order that was accepted, that happens now. An order with one price asks nobody again.
+- Papers that were sent, written or accepted keep their words.
+- **Going back:** An older version shows sponsors the total alone, and orders accepted with prices for their lines ask for a new acceptance.
+
 ## 0.60.0
 
 - **A price for each line of an order.** When a deal is for more than one thing, such as a sponsored post for $400 and ad space for $100, open **What each line costs** on the order and say so. The prices count once they add up to the order's price, and the screen says what is missing until then. An order with one price works as it did.

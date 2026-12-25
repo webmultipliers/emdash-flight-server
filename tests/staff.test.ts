@@ -3,8 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { type Mailer, sendAlerts } from "../src/flight/alerts.ts";
 import { propose } from "../src/flight/proposals.ts";
-import { save, type Values } from "../src/flight/store.ts";
+import { forget, save, type Values } from "../src/flight/store.ts";
 import { everything, setUp } from "./helpers.ts";
 import { env } from "./platform.ts";
 
@@ -100,6 +101,7 @@ const VIEWS = [
 	"sites",
 	"test",
 	"reports",
+	"activity",
 	"backup",
 	"connections",
 	"claude",
@@ -486,4 +488,59 @@ test("a booking moves on the calendar: a draft at once, a promised one when it i
 	assert.equal((await sam.press("move", { id: held, starts: day(8), ends: day(14), seen: 1e9 })).toast?.type, "error");
 	assert.deepEqual(await days(held), { starts: day(7), ends: day(13) });
 	assert.equal(order > 0, true);
+});
+
+test("a note waits for the colleague it names, who gets an email without its words", async () => {
+	const { ada, sam, job, db, order, sponsor, theirs } = await two();
+	await db.prepare("DELETE FROM agreements").run();
+	const drawn = async (some: Promise<Answer>) => JSON.stringify((await some).blocks);
+	const note = (table: string, id: number, values: object) => ada.submit(`note:${table}:${id}`, values);
+	assert.match((await note("orders", order, { text: "Call them", person: "sam" })).toast?.message ?? "", /can’t open this record/, "without a job");
+	await job("sell");
+	assert.match((await note("orders", theirs.orders, { text: "Call them", person: "sam" })).toast?.message ?? "", /can’t open this record/, "on another site");
+	assert.match((await note("orders", order, { text: " ", person: "sam" })).toast?.message ?? "", /Write the note/);
+	assert.match((await note("orders", order, { text: "Call them about March", person: "sam" })).toast?.message ?? "", /sam@example\.com gets an email/);
+	await note("orders", order, { text: "For everyone", person: "" });
+
+	const sent: { to: string; cc?: string[]; subject: string; text: string }[] = [];
+	const mailer: Mailer = { isAvailable: () => true, send: async (one) => void sent.push(one) };
+	for (let minute = 0; minute < 3; minute++) await sendAlerts(db, db, mailer, REAL + 60 + minute);
+	const hers = sent.filter((one) => one.to === "sam@example.com");
+	assert.deepEqual([hers.length, hers[0].cc], [1, undefined]);
+	assert.match(hers[0].text, new RegExp(`order #${order}[^]*orders\\?id=${order}$`));
+	assert.doesNotMatch(JSON.stringify(sent), /March|everyone/);
+
+	assert.match(await drawn(sam.visit("overview")), /A note for you.*Call them about March/);
+	assert.doesNotMatch(await drawn(ada.visit("overview")), /Call them about March/);
+	assert.match(await drawn(sam.visit("orders", order)), /Call them about March.*For everyone|For everyone.*Call them about March/);
+	const [{ id }] = (await db.prepare("SELECT id FROM notes WHERE person = 'sam'").all<{ id: number }>()).results;
+	const [{ id: open }] = (await db.prepare("SELECT id FROM notes WHERE person = ''").all<{ id: number }>()).results;
+	await sam.press("note-drop", { id: open });
+	assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM notes").first<{ n: number }>())?.n, 2, "someone else wrote it");
+	await job("read");
+	await sam.press("note-done", { id });
+	assert.doesNotMatch(await drawn(sam.visit("overview")), /Call them about March/);
+	assert.match(await drawn(ada.visit("orders", order)), /for sam@example\.com, done/);
+
+	await forget(db, sponsor, BY, REAL);
+	assert.equal((await db.prepare("SELECT COUNT(*) AS n FROM notes").first<{ n: number }>())?.n, 0);
+});
+
+test("the list of what everyone did leaves out what isn't someone's to see", async () => {
+	const { ada, sam, job, order } = await two();
+	const drawn = async (some: Promise<Answer>) => JSON.stringify((await some).blocks);
+	await job("read");
+	await ada.press("pause", order);
+	const all = await drawn(ada.visit("activity"));
+	assert.match(all, /Paused.*sam@example\.com: Read only.*SECRET deal/);
+	const some = await drawn(sam.visit("activity"));
+	assert.match(some, /Paused/);
+	assert.doesNotMatch(some, /SECRET|Read only|secret/);
+	assert.doesNotMatch(await drawn(sam.visit("activity", undefined, { kind: "server" })), /Read only/);
+	await job("sell", "all");
+	const wide = await drawn(sam.visit("activity"));
+	assert.match(wide, /SECRET deal/);
+	assert.doesNotMatch(wide, /Read only|every site/, "who has which job is for administrators");
+	assert.match(await drawn(ada.submit("activity", { who: "ada@example.com", kind: "flights" })), /"kind":"Flight"/);
+	assert.doesNotMatch(await drawn(ada.submit("activity", { who: "ada@example.com", kind: "flights" })), /"kind":"Order"/);
 });

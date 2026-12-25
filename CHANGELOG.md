@@ -2,6 +2,12 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.90.0
+
+- **See what everyone changed, in one place.** The new page **Activity** lists every change to a record: who, when, and what it was before and after. Choose a person or a kind of record, and open a record from its line. [How to use it](docs/admin.md#who-did-what-and-notes-to-a-colleague).
+- **Leave a note for a colleague.** Every record has notes under **Notes and changes**, which no sponsor sees. A note can be for one person: they get an email that it waits, and it is on their **Overview** until they press **Done**. The email has a link and not the note's words. [How notes work](docs/admin.md#who-did-what-and-notes-to-a-colleague).
+- **Going back:** An older version shows no notes. They are there again when you update.
+
 ## 0.89.0
 
 - **Find any record from the keyboard.** Press `/` on any screen, type a part of a name or a number, and press Enter. The same window adds records and opens every page. `N` adds to the list you are on, and `U` goes back to it. The keys can be turned off. [All of them](docs/admin.md#find-anything-without-the-mouse).

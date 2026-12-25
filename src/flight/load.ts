@@ -21,7 +21,7 @@ import type { Saved } from "./views.ts";
 type Many = "sponsors" | "creatives" | "orders" | "flights" | "mentions" | "requests" | "letters" | "prospects";
 /** What has a list. */
 export type Listed = Table | "requests" | "letters";
-type Ids = Partial<Record<Listed, number[]>>;
+export type Ids = Partial<Record<Listed, number[]>>;
 
 export const isListed = (view: string): view is Listed => Object.hasOwn(LISTS, view);
 

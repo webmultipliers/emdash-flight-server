@@ -984,6 +984,24 @@ export const MIGRATIONS: string[][] = [
 		`ALTER TABLE ${table} ADD COLUMN facts TEXT NOT NULL DEFAULT ''`,
 		`CREATE INDEX IF NOT EXISTS ${table}_labels ON ${table} (labels) WHERE labels <> ''`,
 	]),
+	// 0.90.0: notes the people here leave each other (notes.ts), an alert for one person, and what each of them changed (activity.ts).
+	[
+		`CREATE TABLE IF NOT EXISTS notes (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			at INTEGER NOT NULL,
+			actor TEXT NOT NULL,
+			record TEXT NOT NULL,
+			record_id INTEGER NOT NULL,
+			text TEXT NOT NULL,
+			person TEXT NOT NULL DEFAULT '',
+			address TEXT NOT NULL DEFAULT '',
+			done INTEGER NOT NULL DEFAULT 0
+		)`,
+		"CREATE INDEX IF NOT EXISTS notes_record ON notes (record, record_id)",
+		"CREATE INDEX IF NOT EXISTS notes_person ON notes (person) WHERE person <> '' AND done = 0",
+		"ALTER TABLE alerts ADD COLUMN person TEXT NOT NULL DEFAULT ''",
+		"CREATE INDEX IF NOT EXISTS changes_actor ON changes (actor)",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

@@ -299,7 +299,9 @@ test("results go out by themselves on a Monday morning, and the sponsor can stop
 test("the administrators are told that one waits, once, unless they are looking", async () => {
 	const { db, list, change } = await office();
 	const people = new DatabaseSync(":memory:");
-	people.exec("CREATE TABLE users (email TEXT, role INTEGER, disabled INTEGER, created_at TEXT); INSERT INTO users VALUES ('ada@example.com', 50, 0, '1')");
+	people.exec(
+		"CREATE TABLE users (id TEXT, email TEXT, role INTEGER, disabled INTEGER, created_at TEXT); INSERT INTO users VALUES ('ada', 'ada@example.com', 50, 0, '1')",
+	);
 	const told: string[] = [];
 	const mail = () => sendAlerts(db, d1(people), { isAvailable: () => true, send: async ({ subject }) => void told.push(subject) }, NOW);
 	await change({ status: "authorized" });

@@ -76,6 +76,7 @@ export const ONE: Record<Table, string> = {
 	flights: "flight",
 	mentions: "mention",
 };
+export const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
 
 export interface Placement {
 	id: number;
@@ -1747,6 +1748,7 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, 'Deleted' WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, ONE[table], id),
+		db.prepare(`DELETE FROM notes WHERE record = ?2 AND record_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id, ONE[table]),
 		...(table === "orders" ? [db.prepare("DELETE FROM checkouts WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders"
 			? ["sales", "tellers", "order_figures", "showcases"].map((its) =>
@@ -1870,6 +1872,16 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 		// An invoice keeps its number, its amounts and the sponsor's name, and loses the address and what was written to them.
 		db.prepare("UPDATE invoices SET words = json_set(words, '$.to', ?2, '$.note', '') WHERE sponsor_id = ?1").bind(id, sponsor.name),
 		db.prepare("UPDATE agreement_asks SET sponsor = ?2 WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)").bind(id, sponsor.name),
+		// What the people here wrote to each other about them.
+		db
+			.prepare(
+				`DELETE FROM notes WHERE (record = 'sponsor' AND record_id = ?1) OR (record = 'request' AND record_id IN (SELECT value FROM json_each(?2)))
+				OR (record = 'order' AND record_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)) OR (record = 'creative' AND record_id IN (SELECT id FROM creatives WHERE sponsor_id = ?1))
+				OR (record = 'flight' AND record_id IN (SELECT id FROM flights WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)))
+				OR (record = 'mention' AND record_id IN (SELECT id FROM mentions WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)))
+				OR (record = 'prospect' AND record_id NOT IN (SELECT id FROM prospects))`,
+			)
+			.bind(id, ids),
 		// There is nobody left to write to.
 		db.prepare("UPDATE orders SET reports = '' WHERE sponsor_id = ?").bind(id),
 		// The log says what each field was before.

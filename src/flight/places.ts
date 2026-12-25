@@ -11,6 +11,7 @@ export type View =
 	| "availability"
 	| "requests"
 	| "reports"
+	| "activity"
 	| "test"
 	| "claude"
 	| "staff"
@@ -56,6 +57,7 @@ export const PAGES: MenuPage[] = [
 		{ view: "availability", label: "Availability", icon: "calendar" },
 	]),
 	{ view: "reports", label: "Reports", icon: "chart" },
+	{ view: "activity", label: "Activity", icon: "clock" },
 	...folder("Server", [
 		{ view: "staff", label: "People", icon: "user-gear" },
 		{ view: "connections", label: "Connections", icon: "link" },

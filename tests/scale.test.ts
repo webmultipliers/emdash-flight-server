@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
+import { activity, readLooking } from "../src/flight/activity.ts";
 import { load, PAGE, wantOf } from "../src/flight/load.ts";
 import { report } from "../src/flight/report.ts";
 import { ready } from "../src/flight/schema.ts";
@@ -42,6 +43,7 @@ async function crowded() {
 			SELECT i, 'k' || i, ${site}, 1, 'Week', '1', '', 0, '2020-01-01', '2020-01-07', 'USD', 'Asker ' || i, '', 'a' || i || '@example.com', 'x', 'x', 'https://example.com/', '', CASE WHEN i > ${MANY - 3} THEN 'new' ELSE 'declined' END, NULL FROM n;
 		${n} INSERT INTO letters (id, key, kind, order_id, site_id, at, address, subject, text, status, next) SELECT i, 'l' || i, 'live', i, ${site}, 1, 'ada' || i || '@example.com', 'Subject ' || i, 'x', 'sent', 0 FROM n;
 		${n} INSERT INTO prospects (id, site_id, name, next, at) SELECT i, ${site}, 'Prospect ' || i, date('${TODAY}', (i - 100) || ' days'), 1 FROM n;
+		${n} INSERT INTO changes (at, actor, via, record, record_id, what) SELECT i, CASE i WHEN 7 THEN 'rare@example.com' ELSE 'p' || (i % 9) || '@example.com' END, 'screen', 'order', i, 'Changed' FROM n;
 		INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) SELECT '${addDays(TODAY, -90)}', placement_id, id, ${site}, creative_id, 10 FROM flights;
 	`);
 	return { sqlite, db };
@@ -49,9 +51,10 @@ async function crowded() {
 
 test("with 10,000 of each, every one is found, opened and changed, and no screen reads them all", async () => {
 	const { sqlite, db } = await crowded();
-	sqlite.exec(
-		"CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, size INTEGER, status TEXT, created_at TEXT)",
-	);
+	sqlite.exec(`
+		CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, size INTEGER, status TEXT, created_at TEXT);
+		CREATE TABLE users (id TEXT, name TEXT, email TEXT, role INTEGER, disabled INTEGER DEFAULT 0, created_at TEXT);
+	`);
 	Object.assign(env, { FLIGHT_DB: db, DB: db });
 	const route = createPlugin().routes?.admin as unknown as {
 		handler: (ctx: object) => Promise<{ blocks: object[]; toast?: { type: string; message: string } }>;
@@ -113,11 +116,15 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 		[running, attention],
 		"the Overview counts what the views of Flights hold",
 	);
-	for (const view of ["overview", "deals", "availability", "test", "reports"]) {
+	for (const view of ["overview", "deals", "availability", "test", "reports", "activity"]) {
 		const began = performance.now();
 		const drawn = await visit(view);
 		assert.ok(drawn.length < 400_000, `${view} is ${drawn.length} long`);
 		assert.ok(performance.now() - began < 3000, `${view} took ${performance.now() - began} ms`);
+	}
+	for (const sites of [undefined, [1]]) {
+		const team = await activity(db, readLooking({ who: "rare@example.com" }), { sites, all: !sites });
+		assert.deepEqual([team.lines.length, team.older, team.people.length], [1, 0, sites ? 1 : 11]);
 	}
 	const now = await load(db, { now: REAL, current: true });
 	assert.equal(now.orders.length, LIVE);

@@ -77,7 +77,10 @@ export function changing(view: Changeable, all: Records, given: Record<string, s
 			back,
 			{
 				type: "section",
-				text: done.done.length === 0 ? "Nothing was changed." : `${count(view, done.done.length)} changed. Each has a line under Changes on its own screen.`,
+				text:
+					done.done.length === 0
+						? "Nothing was changed."
+						: `${count(view, done.done.length)} changed. Each has a line under Notes and changes on its own screen.`,
 			},
 			...stayed(done.left),
 		];

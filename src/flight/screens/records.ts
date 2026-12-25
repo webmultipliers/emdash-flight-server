@@ -5,6 +5,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import type { Own } from "../shelf.ts";
 import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
+import { NOTES, noting } from "./activity.ts";
 import { figuring } from "./figures.ts";
 import { showing } from "./showcase.ts";
 import { cameHere, telling } from "./outcomes.ts";
@@ -2019,6 +2020,7 @@ export function record(
 	};
 	// What was changed, and the ways to put it away: at the end, because they are rarely what someone came for.
 	const past: Block[] = [
+		...(details.notes ? [...noting(view, id, details.notes, given), heading("Changes")] : []),
 		table(
 			[
 				{ key: "at", label: "When", format: "relative_time" },
@@ -2048,7 +2050,7 @@ export function record(
 								value: id,
 								confirm: {
 									title: "Remove their personal details?",
-									text: "Their contacts, their address for invoices, your notes, the proposals to them, the emails they were sent, the names on insertion orders, and the email and message in their requests, are deleted here and in the change log. Their address goes from their invoices too, so save those first if you have to keep them as they were sent. Their name, orders, ads and totals stay. It can’t be undone.",
+									text: "Their contacts, their address for invoices, your notes, the proposals to them, the emails they were sent, the names on insertion orders, your notes to each other about them, their orders and ads, and the email and message in their requests, are deleted here and in the change log. Their address goes from their invoices too, so save those first if you have to keep them as they were sent. Their name, orders, ads and totals stay. It can’t be undone.",
 									confirm: "Remove",
 									deny: "Cancel",
 									style: "danger",
@@ -2074,7 +2076,7 @@ export function record(
 		},
 	];
 	const its = tabbed(view, id, all, stood, details, server, given, day, form);
-	const panels = its && [...its.panels, { label: "Changes", blocks: past }].filter((one) => one.blocks.length > 0);
+	const panels = its && [...its.panels, { label: NOTES, blocks: past }].filter((one) => one.blocks.length > 0);
 	const first = panels?.findIndex((one) => one.label === (tab ?? its?.first)) ?? -1;
 	const tabs = panels && ({ type: "tab", block_id: `tabs-${view}-${id}`, panels, ...(first > 0 && { default_tab: first }) } as Block);
 	const problems = flight?.problems ?? (creative ? [...creativeProblems(creative), ...leadsNowhere(creative, all)] : []);

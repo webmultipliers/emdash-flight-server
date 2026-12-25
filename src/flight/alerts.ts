@@ -34,12 +34,21 @@ const TOGETHER = 20;
 /** EmDash's number for the role that runs the server. */
 export const ADMINISTRATOR = 50;
 
-/** Add an alert. Put it in the batch of what it is about, right after it: it is added only if that changed something. */
-export function alerting(db: D1Database, { subject, text }: Alert, now: number, only?: { sql: string; values: (string | number)[] }): D1PreparedStatement {
+/** Add an alert. Put it in the batch of what it is about, right after it: it is added only if that changed something. With a person, by EmDash's ID, it is for them alone. */
+export function alerting(
+	db: D1Database,
+	{ subject, text }: Alert,
+	now: number,
+	only?: { sql: string; values: (string | number)[] },
+	person = "",
+): D1PreparedStatement {
 	// Where it is about something that can happen often, `only` says when it is worth an email, with its values from ?4 on.
+	const values = only?.values ?? [];
 	return db
-		.prepare(`INSERT INTO alerts (at, next, subject, text) SELECT ?1, ?1, ?2, ?3 WHERE changes() > 0${only ? ` AND (${only.sql})` : ""}`)
-		.bind(now, subject, text, ...(only?.values ?? []));
+		.prepare(
+			`INSERT INTO alerts (at, next, subject, text, person) SELECT ?1, ?1, ?2, ?3, ?${values.length + 4} WHERE changes() > 0${only ? ` AND (${only.sql})` : ""}`,
+		)
+		.bind(now, subject, text, ...values, person);
 }
 
 /** Whether any alert is due. One read, so the trigger can ask every minute. */
@@ -48,7 +57,7 @@ export async function due(db: D1Database, now: number): Promise<boolean> {
 	return (await db.prepare("SELECT 1 FROM alerts WHERE next <= ? LIMIT 1").bind(now).first()) !== null;
 }
 
-/** Send what is due, as one email to every administrator. What can't be sent is tried again, less and less often. */
+/** Send what is due, as one email to every administrator, or to the one it is for. What can't be sent is tried again, less and less often. */
 export async function sendAlerts(db: D1Database, users: D1Database, mailer: Mailer, now: number): Promise<void> {
 	await ready(db);
 	await db
@@ -56,19 +65,27 @@ export async function sendAlerts(db: D1Database, users: D1Database, mailer: Mail
 		.bind(now - KEEP)
 		.run();
 	if (!mailer.isAvailable()) return;
+	// One email a minute: to whoever has waited longest, or to every administrator.
+	const first = await db.prepare("SELECT person FROM alerts WHERE next <= ? ORDER BY id LIMIT 1").bind(now).first<{ person: string }>();
+	if (!first) return;
+	const { person } = first;
 	const { results: people } = await users
-		.prepare("SELECT email FROM users WHERE role >= ? AND disabled = 0 ORDER BY created_at")
-		.bind(ADMINISTRATOR)
+		.prepare("SELECT email FROM users WHERE CASE ?2 WHEN '' THEN role >= ?1 ELSE id = ?2 END AND disabled = 0 ORDER BY created_at")
+		.bind(ADMINISTRATOR, person)
 		.all<{ email: string }>();
 	const [to, ...cc] = people.map((one) => one.email);
-	if (!to) return;
+	if (!to) {
+		// Someone who can't sign in any more has nothing to open.
+		if (person) await db.prepare("DELETE FROM alerts WHERE person = ?").bind(person).run();
+		return;
+	}
 
 	// Taken before they are sent, so a second trigger at the same time finds none.
 	const { results: alerts } = await db
 		.prepare(
-			`UPDATE alerts SET tries = tries + 1, next = ?1 + ${RETRY} * (1 << MIN(tries, 6)) WHERE id IN (SELECT id FROM alerts WHERE next <= ?1 ORDER BY id LIMIT ${TOGETHER}) RETURNING id, subject, text`,
+			`UPDATE alerts SET tries = tries + 1, next = ?1 + ${RETRY} * (1 << MIN(tries, 6)) WHERE id IN (SELECT id FROM alerts WHERE next <= ?1 AND person = ?2 ORDER BY id LIMIT ${TOGETHER}) RETURNING id, subject, text`,
 		)
-		.bind(now)
+		.bind(now, person)
 		.all<Alert & { id: number }>();
 	if (alerts.length === 0) return;
 	const ids = JSON.stringify(alerts.map((one) => one.id));

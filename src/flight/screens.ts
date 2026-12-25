@@ -41,6 +41,9 @@ import type { Attempt, PayAccount } from "./pay.ts";
 import type { Pick } from "./pick.ts";
 import type { Stuck } from "./jobs.ts";
 import { isChangeable } from "./many.ts";
+import type { Activity } from "./activity.ts";
+import type { Note } from "./notes.ts";
+import type { Someone } from "./staff.ts";
 import type { Invoice } from "./invoices.ts";
 import type { Proposal } from "./proposals.ts";
 import type { Listing } from "./screens/invoices.ts";
@@ -55,6 +58,7 @@ import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
 import { letters } from "./screens/letters.ts";
+import { NONE, activity, waiting } from "./screens/activity.ts";
 import { changing, type Many } from "./screens/many.ts";
 import { overview, update, updated } from "./screens/overview.ts";
 import { history, library, list, record } from "./screens/records.ts";
@@ -171,6 +175,13 @@ export interface Details {
 	followed?: Map<string, Followed>;
 	/** On a sponsor's screen: what they asked for. */
 	asked?: SponsorRequest[];
+	/** On the Activity screen. */
+	activity?: Activity;
+	/** Whether whoever looks works on some sites only. */
+	limited?: boolean;
+	/** On a record's screen: its notes, who one can be for, and who looks. On the Overview, the ones for whoever looks, and what they are on. */
+	notes?: { its: Note[]; readers: Someone[]; me: string };
+	waits?: { notes: Note[]; names: Records };
 	/** On the screen that changes several records at once. */
 	many?: Many;
 	/** On the Overview, until the first ad was served. */
@@ -207,9 +218,15 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 			details.reported,
 			details.usage,
 		);
-		return [heading, ...(details.news?.length ? update(details.news) : updated(details.ran ?? [], now)), ...rest];
+		return [
+			heading,
+			...(details.news?.length ? update(details.news) : updated(details.ran ?? [], now)),
+			...(details.waits ? waiting(details.waits.notes, details.waits.names) : []),
+			...rest,
+		];
 	}
 	if (id === "many") return isChangeable(view) ? changing(view, all, given, details.many ?? {}) : [];
+	if (view === "activity") return activity(details.activity ?? NONE, all, details.limited ?? false);
 	if (view === "deals") return dealing(all, today, details.proposals);
 	if (view === "test") return testing(all, stood, details.tested);
 	if (view === "backup") return backups(all, server, details.imports, details.size);

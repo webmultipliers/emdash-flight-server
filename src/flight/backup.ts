@@ -74,6 +74,7 @@ export const KEPT: Record<string, string[]> = {
 	sponsors: ["id"],
 	sites: ["id"],
 	views: ["id"],
+	notes: ["id"],
 	imports: ["id"],
 };
 
@@ -364,6 +365,7 @@ export async function restore(
 		),
 		// Whose a view was is known by EmDash's IDs, and the people here have others.
 		db.prepare("DELETE FROM views WHERE person <> ''"),
+		db.prepare("UPDATE notes SET person = '', address = '' WHERE done = 0"),
 		db.prepare("DELETE FROM proposals WHERE order_id <> 0 AND order_id NOT IN (SELECT id FROM orders)"),
 		db.prepare("UPDATE sponsor_requests SET order_id = NULL WHERE order_id NOT IN (SELECT id FROM orders)"),
 		// One from before 0.21.0 has no tracked links yet.

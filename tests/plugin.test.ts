@@ -40,7 +40,7 @@ const form = (answer: Answer, view: string) => flat(answer).find((one) => one.ty
 test("every page of the menu opens, and an unknown one is the Overview", async () => {
 	const { visit, press } = await admin();
 	const { pages } = createPlugin().admin;
-	assert.equal(pages?.length, 22);
+	assert.equal(pages?.length, 23);
 	for (const { path, label } of pages ?? []) assert.equal(heading(await visit(path)), label);
 	assert.equal(heading(await visit("/constructor")), "Overview");
 	assert.equal(heading(await press("go:orders", { view: "nowhere" })), "Overview");
@@ -314,7 +314,7 @@ test("a record with a lot to it is in tabs, its form under Settings, and a butto
 			["Settings"],
 			view,
 		);
-		assert.equal(names.at(-1), "Changes");
+		assert.equal(names.at(-1), "Notes and changes");
 		assert.match(JSON.stringify(panels.at(-1)), /"delete"/);
 		assert.ok(
 			panels.every((one) => one.blocks.length > 0),

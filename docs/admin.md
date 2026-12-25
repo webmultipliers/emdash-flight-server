@@ -13,7 +13,7 @@ An ad shows when its order is **Authorized**, today is one of its flight's days,
 
 ## The screens
 
-The menu has four folders, and Overview and Reports on their own.
+The menu has four folders, and Overview, Reports and Activity on their own.
 
 **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
 
@@ -53,12 +53,16 @@ The menu has four folders, and Overview and Reports on their own.
 
 What became of every request in each placement, with [sold ads and your own side by side](selling.md#when-nobody-bought-a-place), whether each booking [got what it was sold](selling.md#did-they-get-what-they-bought), what orders are worth, what each month earned, and a file for each sponsor. Your invoices, [shares for other people](accounting.md#shares-for-other-people) and [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are there too.
 
+### Activity
+
+What everyone changed, the newest first. [How to use it](#who-did-what-and-notes-to-a-colleague).
+
 ### A record's screen
 
 A website, a placement, a package, a sponsor, an order, a flight and a creative open in tabs. The first has what you most often come for: an order's flights and what its ad still needs, a flight's results, or how an ad reads and a change its sponsor asked for. A placement without a spot opens where you choose one, and an ad that can't run yet opens on its form.
 
 - **Settings** has the form. The parts few people need are closed, and each says what is set in it. What you type stays while you look at another tab, and is saved when you press **Save**.
-- **Changes** has who changed what, and the buttons that archive or delete it.
+- **Notes and changes** has [notes to colleagues](#who-did-what-and-notes-to-a-colleague), who changed what, and the buttons that archive or delete it.
 
 ### Server
 
@@ -90,13 +94,21 @@ Press **See what changes** first. It lists what each record is now and what it w
 
 An order takes its flights along when it moves, and its posts and episodes stay on their days. A flight shows only on its order's days, so its order moves with it. Where the order has other flights that aren't ticked, the flight stays, and the list says so.
 
-If a colleague changes one of them while you look, that one is left as they left it. Each record gets its own line under **Changes**.
+If a colleague changes one of them while you look, that one is left as they left it. Each record gets its own line under **Notes and changes**.
 
 ## Tags and fields of your own
 
 On a sponsor, an order or a creative, open **Tags and fields of your own** in its form. Tags have commas between them: "spring, q2". Fields go one on a line, with a colon: "Account manager: Ada". They are for whoever works here: no sponsor or reader sees them.
 
 A list then has a choice of tags beside its sites, and **Columns** offers **Tags** and each of your fields. Search finds both. A flight has the tags of its order. In a spreadsheet, [the file of orders](connections.md#a-spreadsheet) has a column for each of the two.
+
+## Who did what, and notes to a colleague
+
+**Activity** lists every change to a record: who made it, when, and what it was before and after. Choose a person or a kind of record to see only those, and open a record from its line. What Claude changed says **through MCP**. Someone who works on some of your sites sees the changes on those. Only administrators see who was given which job.
+
+Every record has **Notes** under **Notes and changes**. Write what a colleague should know, such as "Ada promised them the second week". Notes stay until someone deletes them, and no sponsor sees them.
+
+A note can be for one person. They get an email that a note waits, with a link and without its words, and the note is on their **Overview** until they press **Done**. You can only choose people who can open that record. The email needs a [mail service](emails.md).
 
 ## Find anything, without the mouse
 

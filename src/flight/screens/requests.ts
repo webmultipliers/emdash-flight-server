@@ -1,5 +1,6 @@
 /** The Requests screen: what sponsors asked for, and the answers to one request. */
 
+import { noting } from "./activity.ts";
 import type { Block, FormField } from "@emdash-cms/blocks/server";
 
 import { onPage } from "../load.ts";
@@ -126,7 +127,7 @@ export const sponsorAddress = (site: Records["sites"][number], server: string): 
 export function requests(
 	id: Place["id"],
 	all: Records,
-	{ changes, emails, followed }: Details,
+	{ changes, emails, followed, notes }: Details,
 	given: Record<string, string>,
 	server: string,
 	now: number,
@@ -443,6 +444,7 @@ export function requests(
 					{ type: "section", text: site.letters ? "Their private page:" : "Their private page. Nothing is emailed to them, so send it again if they lose it:" },
 					{ type: "code", language: "jsonc", code: address },
 				] as Block[])),
+		...(notes ? noting("requests", one.id, notes, given) : []),
 		...(changes.length > 0
 			? [
 					{

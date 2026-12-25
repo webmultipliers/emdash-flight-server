@@ -92,6 +92,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/many.ts`          | One change to several records: what each would be, or why it can't, and writing them all in a few statements |
 | `src/flight/screens/find.ts`  | What the search of the whole admin finds and offers, in words. `search()` in `load.ts` finds it. Pure |
 | `src/flight/staff.ts`         | Who isn't an administrator: the jobs, what each sees and changes, and refusing the rest          |
+| `src/flight/notes.ts`         | Notes on a record for whoever works here: who can write, read, finish and delete one, and telling the colleague one is for |
+| `src/flight/activity.ts`      | What everyone changed, from the change log, for whoever looks                                    |
 | `src/flight/scope.ts`         | Which records belong to a site, in SQL, for people who work on some sites only. Pure             |
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/availability.ts`  | Which days are sold and which bookings clash, by putting them through `engine.ts`. Pure          |
@@ -351,6 +353,8 @@ By subject. Read the ones for what you change.
 
 - Whoever can sign in reaches the admin's route, and `staff.ts` decides what they get. An action or a screen that isn't named there takes an administrator. A new one that others need goes in `TAKES` (and `read()`, which says whose record it changes), and in the tests in `tests/staff.test.ts`, which try every action against another site.
 - What someone with only some sites reads goes through `load()` with `sites`, and what they save through `actor.sites`. Anything read another way on a screen has to be limited to their sites by itself, as `report()` is.
+- The Activity screen reads at most `REACH` lines of the change log at a time, and lines about no record, such as who has which job, are for administrators only (`all` in `activity.ts`).
+- A note is for one of `readersOf()` (`notes.ts`), who can open its record, or nobody. Its email never holds its words, a sponsor never sees one, and `forget()` deletes those on a sponsor and what is theirs. An alert for one person names them (`person`), and goes to nobody else.
 - An order, a sponsor and a creative have no site of their own. `within()` (`scope.ts`) says whose they are by where they are used, and `beyond()` which are also used elsewhere, so that a change would reach there. Its steps are named one after the other, not nested: D1 refuses a statement more than 100 deep, and the SQLite of the tests doesn't.
 
 ### Sponsors, requests and orders

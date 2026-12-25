@@ -105,3 +105,16 @@ th:first-child, td:first-child { padding-left: 0; text-align: left; }
 .gallery button { margin-top: 0.75rem; }
 .phone .gallery iframe { max-width: 24.5rem; }
 @media (min-width: 48rem) { .spots { grid-template-columns: 1fr 1fr; } }
+h4 { margin: 1rem 0 0.4rem; font-size: 1rem; }
+@media (min-width: 48rem) { .choices.some { grid-template-columns: 1fr 1fr; } }
+.booked { display: grid; gap: 0 2.5rem; }
+@media (min-width: 48rem) { .booked { grid-template-columns: 1fr 1fr; } }
+.booked h4 { margin-top: 0; }
+.booked ul { margin: 0 0 1rem; padding-left: 1.1rem; }
+.says { margin: 0 0 1rem; padding: 0.8rem 1rem; border: 1px solid var(--line); border-radius: 0.6rem; background: var(--card); max-width: 44rem; }
+.says dt { color: var(--soft); font-size: 0.9rem; }
+.says dd { margin: 0 0 0.6rem; font-weight: 600; }
+.says dd:last-child { margin-bottom: 0; }
+#hard-who h4:first-child { margin-top: 0; }
+#hard iframe { height: 30rem; }
+#hard iframe[hidden] { display: none; }

@@ -2,6 +2,10 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.5
+
+- **The playground has four harder days.** After the made-up week, it now shows two competitors who are never on one page, a sponsor with a whole page, an ad that stops at a goal, and readers who don't let another company in. Each is decided by the server's own rules on a page with two places for an ad, reader by reader, and checked by the server's own audit, in the words for the website and for the sponsor. Nothing changes in a server.
+
 ## 0.99.4
 
 - **An ad no longer waits for a reader who left.** The first reader after a server started, or after a pause in the traffic, fetches a few things that the next ones use too. If that reader left at just that moment, the ones after them could get no ad, or an email without its picture, until Cloudflare started the server anew. Now each gets an answer. Whether this ever happened on a running server isn't known. An ad costs what it did.

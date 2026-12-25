@@ -40,6 +40,8 @@ export interface Place {
 
 export interface Website {
 	show(page: keyof typeof PAGES, words: Words): void;
+	/** A page with an ad in each of its spots, or with a spot that stays empty. */
+	fill(page: keyof typeof PAGES, ads: Record<string, Ad | null>): void;
 	/** Any kind of ad, on the page as it is or on a dark one. */
 	draw(ad: Ad, dark: boolean): void;
 }
@@ -83,22 +85,27 @@ function pretend(inside: Window & typeof globalThis): void {
 const LINES = "<i></i><i></i><i></i>";
 const LIST = `<ul class="articles">${["Rye, slowly", "What a crust is for", "Salt, and when", "A week with one starter", "The oven you have", "Flour from the mill next door"].map((title) => `<li><h2>${title}</h2><p>A few words about bread.</p></li>`).join("")}</ul>`;
 
-export function website(frame: HTMLIFrameElement, place?: Place): Website {
-	let ad: { format: string; fields: object } | null = null;
+/** @param spots The page's own slots, by their keys, where it has more than the one in its article: `top` is over its headline. */
+/** An ad as the server tells a website about it. */
+const told = (ad: Ad) => ({ format: ad.format, fields: served(ad, "", { day: new Date().toISOString().slice(0, 10), left: 86400 }) });
+
+export function website(frame: HTMLIFrameElement, place?: Place, spots = ["article"]): Website {
+	let ads: Record<string, { format: string; fields: object } | null> = {};
 	let shown = 0;
 	const page = frame.contentDocument as Document;
 	page.open();
 	page.write(
-		`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${SITE}</title><style>${STYLE}</style></head><body><header>${SITE}</header><h1></h1>${!place ? `<i></i><i></i><div data-flight="article"></div>${LINES}` : place.position.startsWith("every") ? LIST : LINES.repeat(9)}</body></html>`,
+		`<!doctype html><html lang="en"><head><meta charset="utf-8"><title>${SITE}</title><style>${STYLE}</style></head><body><header>${SITE}</header>${spots.includes("top") ? '<div data-flight="top"></div>' : ""}<h1></h1>${!place ? `<i></i><i></i><div data-flight="article"></div>${LINES}` : place.position.startsWith("every") ? LIST : LINES.repeat(9)}</body></html>`,
 	);
 	page.close();
 	const inside = frame.contentWindow as Window & typeof globalThis & { flight: { request(): void } };
-	inside.fetch = async (address) =>
+	const asked = (body: unknown): { id: string }[] => (JSON.parse(String(body)) as { placements: { id: string }[] }).placements;
+	inside.fetch = async (address, sent) =>
 		Response.json(
 			String(address).endsWith("/v1/answer")
 				? { ok: true, percents: [62, 27, 11], of: 1204 }
 				: String(address).endsWith("/v1/decide")
-					? { ok: true, again: 86400, placements: [ad ? { token: `made-up-${++shown}`, ...ad } : {}] }
+					? { ok: true, again: 86400, placements: asked(sent?.body).map(({ id }) => (ads[id] ? { token: `made-up-${++shown}`, ...ads[id] } : {})) }
 					: { ok: true },
 		);
 	pretend(inside);
@@ -106,7 +113,7 @@ export function website(frame: HTMLIFrameElement, place?: Place): Website {
 	page.addEventListener("click", (event) => event.preventDefault(), true);
 	const config = {
 		...{ server: "", site: "daily-loaf", label: "Sponsored", pages: [] },
-		placements: [{ id: "article", selector: "", position: "", ...place, sizes: [], onlyBanners: false, height: 0 }],
+		placements: spots.map((id) => ({ id, selector: "", position: "", ...place, sizes: [], onlyBanners: false, height: 0 })),
 	};
 	const heading = page.querySelector("h1") as HTMLHeadingElement;
 	const start = () => {
@@ -119,13 +126,18 @@ export function website(frame: HTMLIFrameElement, place?: Place): Website {
 	return {
 		show(which, words) {
 			heading.textContent = PAGES[which].title;
-			ad = { format: "text", fields: { ...words, url: "https://example.com/" } };
+			ads = { article: { format: "text", fields: { ...words, url: "https://example.com/" } } };
+			again();
+		},
+		fill(which, all) {
+			heading.textContent = PAGES[which].title;
+			ads = Object.fromEntries(Object.entries(all).map(([spot, ad]) => [spot, ad && told(ad)]));
 			again();
 		},
 		draw(its, dark) {
 			heading.textContent = PAGES.recipes.title;
 			page.documentElement.classList.toggle("dark", dark);
-			ad = { format: its.format, fields: served(its, "", { day: new Date().toISOString().slice(0, 10), left: 86400 }) };
+			ads = { article: told(its) };
 			again();
 		},
 	};

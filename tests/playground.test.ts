@@ -6,7 +6,9 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { auditOf, countDay, decided, FIRST, PACKAGES, PAGES, priceOf, type Reader, readersOf, STARTS, storyOf, YOU } from "../playground/story.ts";
+import { auditsOf, daysOf, FROM, HARD, happened, SPOTS, toldOf, verdictOf } from "../playground/hard.ts";
 import { kindsOn, PLACES } from "../playground/kinds.ts";
+import { decide } from "../src/flight/decide.ts";
 import { KINDS_OF_AD } from "../src/flight/formats.ts";
 import { isAlone, isBeside, isEmail, places } from "../src/flight/positions.ts";
 import { creativeProblems } from "../src/flight/creative.ts";
@@ -119,3 +121,106 @@ for (const name of ["index", "gallery"])
 		for (const [, address] of page.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g)) assert.match(address, /^(?:\.\/|data:)/);
 		assert.match(page, /Everything here is made up/);
 	});
+
+const hardOf = (key: string) => HARD.find((one) => one.key === key) as (typeof HARD)[number];
+
+test("a server with a harder day's records shows every reader's page the same ads, drawn with the same numbers", async () => {
+	for (const hard of [hardOf("rivals"), hardOf("whole")]) {
+		const db = d1(new DatabaseSync(":memory:"));
+		await ready(db);
+		const site = String(await add(db, "sites", { name: "The Daily Loaf", key: "loaf", domains: "loaf.example", time_zone: "UTC" }));
+		const placements = new Map<string, string>();
+		// The article was there first, as its number says.
+		for (const spot of [...hard.spots].sort((one, other) => SPOTS[one].id - SPOTS[other].id))
+			placements.set(
+				spot,
+				String(await add(db, "placements", { site_id: site, name: SPOTS[spot].name, key: spot, selector: "", fill_1: "house", fill_2: "", fill_3: "" })),
+			);
+		const sponsors = new Map<number, string>();
+		const orders = new Map<string, string>();
+		for (const one of hard.booked) {
+			if (!sponsors.has(one.sponsor))
+				sponsors.set(one.sponsor, String(await add(db, "sponsors", { name: one.name, website: "https://example.com/", categories: one.category ?? "" })));
+			const sponsor = sponsors.get(one.sponsor) as string;
+			const ad = String(await add(db, "creatives", { sponsor_id: sponsor, ...one.words, url: "https://example.com/" }));
+			const house = one.sponsor === 9;
+			const key = one.whole ? `whole ${one.sponsor}` : `${one.id}`;
+			if (!orders.has(key)) {
+				const values = {
+					sponsor_id: sponsor,
+					kind: house ? "house" : "paid",
+					status: "authorized",
+					payment: "",
+					starts: FROM,
+					ends: FROM,
+					amount: "",
+					currency: "usd",
+				};
+				orders.set(key, String(await add(db, "orders", { ...values, ...(one.whole && { whole: true }) })));
+			}
+			const flight = { order_id: orders.get(key) as string, creative_id: ad, placement_id: placements.get(one.spot) as string, tier: house ? "house" : "paid" };
+			await add(db, "flights", { ...flight, voice: one.voice, share: 1, starts: FROM, ends: FROM });
+		}
+		const [{ seen }] = daysOf(hard);
+		const told = [...seen.filter((one) => happened(hard, one)).slice(0, 25), ...seen.filter((one) => !happened(hard, one)).slice(0, 25)];
+		assert.equal(told.length, 50);
+		for (const { reader, spots } of told) {
+			const draws = spots.map((one) => one.draw);
+			const body = { v: 1, site: "loaf", placements: hard.spots.map((id) => ({ id })), targeting: PAGES[reader.page].key };
+			const now = Date.parse(`${FROM}T00:00:00Z`) / 1000 + reader.minute * 60;
+			const answer = await decide(
+				db,
+				body,
+				"https://loaf.example",
+				now,
+				() => {},
+				() => draws.shift() ?? 0,
+			);
+			const there = (answer?.placements as { fields?: { sponsored?: string } }[]).map((one) => one.fields?.sponsored);
+			const here = hard.spots.map((spot) => hard.booked.find((one) => one.id === spots.find((each) => each.spot === spot)?.winner)?.name);
+			assert.deepEqual(there, here, `${hard.key}, at ${reader.minute}`);
+		}
+	}
+});
+
+test("each harder day comes out as its rule says, and the audit names that rule", () => {
+	const says = (key: string) => {
+		const hard = hardOf(key);
+		const days = daysOf(hard);
+		return { hard, days, audits: auditsOf(hard, days), served: (id: number) => days.reduce((sum, one) => sum + (one.served.get(id) ?? 0), 0) };
+	};
+	// Two competitors are on no page together, and the one that chooses second pays for it.
+	const rivals = says("rivals");
+	assert.ok(rivals.days[0].seen.every(({ spots }) => !(spots.some((one) => one.winner === 1) && spots.some((one) => one.winner === 3))));
+	assert.ok(Math.abs(rivals.served(1) - 400) < 30 && Math.abs(rivals.served(3) - 120) < 30);
+	assert.equal(rivals.audits[0].verdict, "less");
+	assert.match(verdictOf(rivals.audits[0]).website, /Rye & Sons/);
+	assert.doesNotMatch(verdictOf(rivals.audits[0]).sponsor, /Rye/);
+	// A whole page has every spot or none, for its share of the readers.
+	const whole = says("whole");
+	assert.ok(whole.days[0].seen.every(({ spots }) => spots.some((one) => one.winner === 1) === spots.some((one) => one.winner === 2)));
+	assert.equal(whole.served(1), whole.served(2));
+	assert.ok(Math.abs(whole.served(1) - 250) < 30);
+	assert.deepEqual(
+		whole.audits.map((one) => one.verdict),
+		["as", "as"],
+	);
+	// A goal is spread over its days, and reached exactly.
+	const goal = says("goal");
+	assert.deepEqual(
+		goal.days.map((one) => one.served.get(1)),
+		Array(7).fill(200),
+	);
+	assert.match(verdictOf(goal.audits[0]).website, /goal/);
+	// An ad with another company's code shows only to readers who agreed.
+	const consent = says("consent");
+	const [{ seen }] = consent.days;
+	assert.ok(seen.every(({ asked, spots }) => spots[0].winner !== 1 || (asked.said === "any" && !asked.gpc)));
+	assert.ok(consent.served(1) > 100 && consent.served(1) < 250);
+	assert.match(verdictOf(consent.audits[0]).website, /agree/);
+	for (const { hard, days } of [rivals, whole, goal, consent]) {
+		assert.ok(days.every((one) => one.seen.every(({ spots }) => spots.every(({ winner }) => winner !== 0))));
+		assert.equal(toldOf(hard, days).length, 3);
+		assert.ok(days[0].seen.some((one) => happened(hard, one)) && days[0].seen.some((one) => !happened(hard, one)));
+	}
+});

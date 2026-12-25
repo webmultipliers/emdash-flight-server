@@ -38,7 +38,8 @@
 					<li><a href="#book">Book your week</a></li>
 					<li><a href="#day">Watch the first day</a></li>
 					<li><a href="#result">See what you got</a></li>
-					<li><a href="#ads">Try every kind of ad</a></li>
+					<li><a href="#hard">Try a harder day</a></li>
+					<li><a href="#ads">See every kind of ad</a></li>
 				</ol>
 			</nav>
 		</header>
@@ -103,6 +104,36 @@
 			<section id="result" aria-labelledby="result-title" tabindex="-1">
 				<h2 id="result-title"><span>3</span> See what you got</h2>
 				<div id="results"></div>
+			</section>
+
+			<section id="hard" aria-labelledby="hard-title">
+				<h2 id="hard-title"><span>4</span> Try a harder day</h2>
+				<p>
+					Your week was simple: one place for an ad, and shares that fit. These four days aren’t. Each has 1,000 readers, the same rules, and the same check afterwards
+					of who got what they were sold.
+				</p>
+				<form id="cases">
+					<fieldset>
+						<legend>What makes it hard</legend>
+						<div id="case" class="choices some"></div>
+					</fieldset>
+				</form>
+				<h3>What was booked</h3>
+				<div id="booked" class="booked"></div>
+				<h3 id="came-title">What came of it</h3>
+				<div id="came"></div>
+				<h3>Reader by reader</h3>
+				<div class="controls">
+					<button type="button" id="hard-next">Next reader</button>
+					<button type="button" id="hard-find" class="main">Find a page where it happens</button>
+				</div>
+				<div class="two">
+					<figure>
+						<div id="hard-sites"></div>
+						<figcaption id="hard-reader"></figcaption>
+					</figure>
+					<div id="hard-who" role="status"></div>
+				</div>
 			</section>
 
 			<section id="ads" aria-labelledby="ads-title">

@@ -1,0 +1,13 @@
+diff --git a/dist/ecdsa/ecdsa.js b/dist/ecdsa/ecdsa.js
+index 64d05e2a39c91cb94ba2aa2cbd75682f3e9c0a3a..4b5d53cf533270c77bc3b3df5ea654f5b050df72 100644
+--- a/dist/ecdsa/ecdsa.js
++++ b/dist/ecdsa/ecdsa.js
+@@ -45,7 +45,7 @@ export class ECDSAPublicKey {
+         const xBytes = bigIntBytes(this.x);
+         const yBytes = bigIntBytes(this.y);
+         bytes.set(xBytes, 1 + this.curve.size - xBytes.byteLength);
+-        bytes.set(yBytes, 1 + this.curve.size);
++        bytes.set(yBytes, 1 + this.curve.size * 2 - yBytes.byteLength);
+         return bytes;
+     }
+     encodeSEC1Compressed() {

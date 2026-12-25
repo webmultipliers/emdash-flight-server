@@ -9,6 +9,7 @@ What each version changes for someone who runs a server, and anything to do afte
 - **Lists show 25 at a time**, not 50.
 - **Sponsors see less at once.** The page of a booking has results, the ad and what to do about it, and the small print, writing to you and using an ad again are a press away. On paper, all of the small print is there. The form for a request asks about a post only when the package has one.
 - **The guide lists at most ten flights for each placement**, and with several websites each is a line to open.
+- **Every passkey works now.** About 1 in 256 was kept wrong when it was made, for sponsors and for people who run the server, and never signed anyone in. The fault is in a package that EmDash uses. One made before stays broken: give that sponsor a new link, or let that person make a new passkey.
 
 ## 0.69.0
 

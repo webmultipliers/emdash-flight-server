@@ -448,6 +448,18 @@ test("nobody removes a passkey of another account", async () => {
 	assert.equal((await ben.enter(ben.device)).done, true);
 });
 
+test("a passkey whose key has a half that starts with a zero signs in too", async () => {
+	const { db, browser, sponsor } = await server();
+	for (const half of ["x", "y"] as const) {
+		const device = new Device();
+		while (Buffer.from(device.keys.publicKey.export({ format: "jwk" })[half] as string, "base64url")[0] !== 0)
+			device.keys = generateKeyPairSync("ec", { namedCurve: "P-256" });
+		const id = await addAccount(db, { name: half, sponsor, role: "order" }, ACTOR, now());
+		assert.equal((await browser().make(await invite(db, id, ACTOR, now()), device)).done, true);
+		assert.equal((await browser().enter(device)).done, true, half);
+	}
+});
+
 test("signing out works here, everywhere else, and after 30 days by itself", async () => {
 	const { sqlite, member, browser, sponsor } = await server();
 	const ana = await member(sponsor);

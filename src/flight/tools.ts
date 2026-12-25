@@ -75,6 +75,7 @@ import { story, type Talk, talkOn } from "./talk.ts";
 import { LEFT } from "./days.ts";
 import { dayIn } from "./time.ts";
 import { toOffer } from "./waiting.ts";
+import { sayWorn, wornOf } from "./worn.ts";
 
 export interface Desk {
 	db: D1Database;
@@ -583,6 +584,7 @@ export const TOOLS: Record<string, Tool> = {
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
 			const all = await load(db, wantOf({ view: table, id: which }, now));
+			const worn = table === "creatives" ? await wornOf(db, which, now) : null;
 			return {
 				note: UNTRUSTED,
 				record: told(table, which, all, now),
@@ -603,6 +605,7 @@ export const TOOLS: Record<string, Tool> = {
 				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
 				...(table === "creatives" && {
 					sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which), await talkOn(db, [which])),
+					clicked_less: worn ? sayWorn(worn) : undefined,
 				}),
 				...(table === "placements" && (await latelyOf(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),
 				...(table === "packages" && (await suggestedFor(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),

@@ -29,6 +29,7 @@ import { type Ad, LIMITS } from "./creative.ts";
 import { followed, forgetLink } from "./follow.ts";
 import { trustLinks } from "./look.ts";
 import { correspond, sendLetter, skipLetter } from "./letters.ts";
+import { wornOf } from "./worn.ts";
 import { inspect } from "./inspect.ts";
 import { replaceKey } from "./key.ts";
 import { coded, codeOf } from "./html.ts";
@@ -959,6 +960,7 @@ export function createPlugin() {
 							said,
 							own: sponsor && !closed && person.job !== "read" ? await ownOf(db, sponsor.id, all) : undefined,
 							acts: one?.view === "creatives" ? await actsIn(db, [one.id], { sites }) : undefined,
+							worn: one?.view === "creatives" ? await wornOf(db, one.id, now, sites) : undefined,
 							talk: one?.view === "creatives" ? await talkOn(db, [one.id]) : undefined,
 							followed: opening && (await followed(db, opening, server, now)),
 							pick: spot,

@@ -275,6 +275,12 @@ If the page is there after all, press **The link works** on the ad's screen. The
 
 Every administrator gets [one email](emails.md#what-administrators-get) when something is found, and one more when it is put right.
 
+### When readers stop clicking an ad
+
+An ad that ran for weeks is often seen past. Its screen says so when readers click it far less than in its own first two weeks: it names both numbers, and has a button to add another ad. Several ads of one flight take turns, so the sponsor gets as much as before.
+
+The server compares the last two weeks with the first two, from the day the ad's words or picture were last changed, and only in places that had the ad both times. It says nothing about an ad that was clicked fewer than 40 times in its first two weeks, or where the difference could be chance. Most ads are clicked too seldom to tell. Nothing is changed, and nobody is emailed.
+
 ## One picture in every size
 
 A package can have placements of different sizes, such as a wide banner over the page and a tall one beside it. For that, turn on **Let sponsors send a picture** on the package.

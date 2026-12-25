@@ -17,6 +17,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 
 import type { Own } from "./shelf.ts";
 import type { Talk } from "./talk.ts";
+import type { wornOf } from "./worn.ts";
 import type { Act } from "./acts.ts";
 import type { Answer } from "./approvals.ts";
 import type { Followed } from "./follow.ts";
@@ -144,6 +145,8 @@ export interface Details {
 	said?: Answer[];
 	/** On a creative's screen: what was written about it, and how it read before. */
 	talk?: Talk;
+	/** That readers click an ad far less than at first (worn.ts). */
+	worn?: Awaited<ReturnType<typeof wornOf>>;
 	/** What readers did in one ad besides opening it (acts.ts). */
 	acts?: Act[];
 	/** On a sponsor's screen: the pictures they keep, and the private page that shows them. */

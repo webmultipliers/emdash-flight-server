@@ -65,6 +65,7 @@ import { ROLES } from "../sending.ts";
 import { accountTable } from "./accounts.ts";
 import { agreeing } from "./agreements.ts";
 import { crediting, makingUp, using } from "./credits.ts";
+import { sayWorn } from "../worn.ts";
 import { fields, ruleFields } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { linking, mentionTable } from "./mentions.ts";
@@ -1475,6 +1476,26 @@ function tabbed(
 					{
 						label: "The ad",
 						blocks: [
+							...(details.worn && !one.archived
+								? [
+										{
+											type: "banner",
+											variant: "default",
+											title: "Readers click it far less than at first",
+											description: sayWorn(details.worn),
+										} as Block,
+										{
+											type: "actions",
+											elements: [
+												go("Add another ad", {
+													view: "creatives",
+													id: "new",
+													given: { sponsor_id: String(one.sponsor_id), sponsored: one.sponsored },
+												}),
+											],
+										} as Block,
+									]
+								: []),
 							...picturesOf(one).flatMap(({ key, what, alt }): Block[] => [
 								...(what ? [{ type: "context", text: `${what}:` } as Block] : []),
 								{ type: "image", url: `${server}/v1/image/${key}`, alt } as Block,
@@ -1974,7 +1995,7 @@ export function record(
 						type: "actions",
 						elements: [
 							{ type: "link", label: "Open its link", appearance: "secondary", target: { kind: "external", url: deadIn(creative)[0].url } },
-							{ type: "button", action_id: "link-works", label: "The link works", value: id, style: "primary" },
+							{ type: "button", action_id: "link-works", label: "The link works", value: id, style: "secondary" },
 						],
 					} as Block,
 				]

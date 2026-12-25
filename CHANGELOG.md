@@ -6,6 +6,7 @@ What each version changes for someone who runs a server, and anything to do afte
 
 - **You hear about it before a Cloudflare limit stops your ads.** The Overview shows how much of your plan this server used, for today or this month, and what used the most. At 80% of a limit every administrator gets an email, and one more at the limit. It is an estimate, and other Workers in your account aren't in it. Say on the Overview which plan you have: until then the free one is meant. [What is in it](docs/costs.md#hear-about-it-before-a-limit). An ad costs what it did.
 - **A server with its own domain keeps to it.** Emails, and the scripts and links you copy from the admin, now have the address in EmDash's **Site URL**, also when someone opens the admin at the old `workers.dev` address. There the Overview says that the server has moved. Without a Site URL nothing changes. [Using your own domain](docs/own-domain.md).
+- **GitHub can check once a day that your server answers.** Put its address in `updates.json`, and you get an issue in your repository when it doesn't answer, or still runs an older version a day after a merge. It closes by itself. Without an address nothing is asked. [How to turn it on](docs/updating.md#hear-about-it-when-your-server-stops).
 
 ## 0.81.0
 

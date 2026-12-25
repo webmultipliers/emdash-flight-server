@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.96.0
+
+- **Ads in your emails.** A placement can now be **In an email**: a newsletter, or any email you send with a service. You paste one tag into your template, a link around a picture, and each time an email is opened this server answers with the ad that is due, by the same bookings, shares and days as on your website. Nothing is pasted that stays as it was. The placement's screen has the tag for Mailchimp, Buttondown, beehiiv and Ghost. [Ads in your emails](docs/email-ads.md) says how, and what it can't do. Kit and Substack don't work yet.
+- A reader gets the same ad each time they open an email, and a click opens the ad they saw, also after a booking ended or a share changed while the email was still being opened. When a share changes, only as many readers change ad as it takes.
+- A picture that an email loads is counted as an impression, and never as seen: Apple Mail loads pictures whether an email is read or not, and nothing can tell. Clicks that look automatic are counted beside the clicks.
+- **This was not tried in a real inbox yet**, only against a running server with made-up readers. Send yourself a test before you sell it.
+- An ad on a website costs what it did. An ad in an email is one request, and about a tenth of a database row when an email is opened by many at once. The server keeps a scrambled name for a reader whose ad changed, for 30 days: [Privacy](docs/privacy.md#readers-of-your-emails) has the words for your policy.
+- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the new place for an ad.
+- **Going back:** Ads in emails don't show in an older version: their pictures are broken there until you come back.
+
 ## 0.95.0
 
 - **Channels are gone again.** Version 0.94.0 added a page **Channels** to sell a podcast, videos, social posts, events and print by the date. It is taken out: selling those well needs research first. Packages no longer have dates in a channel, and the calendar shows only your website. Sponsored posts and podcast episodes work as they did before 0.94.0, each as a line of an order with a tracked link.

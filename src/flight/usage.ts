@@ -133,17 +133,22 @@ const adding = (db: D1Database, day: string, what: Source, used: Used): D1Prepar
 /** What ads used on each of the last days, all of it so far, from the counts. Days are the sites' own here. */
 type SoFar = Record<string, Used>;
 
+/** An email's ads aren't in this: a started Worker adds up what the database says of each of their queries, as for everything that isn't an ad on a page (mail.ts). */
+const ON_PAGES = "placement_id NOT IN (SELECT id FROM placements WHERE position = 'email')";
+
 async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 	// A day in any time zone is over within two days, and an ad counts for one more.
 	const since = addDays(utcDay(now), -3);
 	const [asked, counted, others, acts, refused, hidden, pages, reached] = await db.batch([
-		db.prepare("SELECT day, SUM(trips) AS trips, SUM(looked) AS looked, SUM(requests) AS requests FROM requests WHERE day >= ? GROUP BY day").bind(since),
+		db
+			.prepare(`SELECT day, SUM(trips) AS trips, SUM(looked) AS looked, SUM(requests) AS requests FROM requests WHERE day >= ? AND ${ON_PAGES} GROUP BY day`)
+			.bind(since),
 		db
 			.prepare(
-				"SELECT t.day, c.format, SUM(t.messages) AS messages, SUM(t.served) AS served FROM totals t LEFT JOIN creatives c ON c.id = t.creative_id WHERE t.day >= ? GROUP BY t.day, c.format",
+				`SELECT t.day, c.format, SUM(t.messages) AS messages, SUM(t.served) AS served FROM totals t LEFT JOIN creatives c ON c.id = t.creative_id WHERE t.day >= ? AND t.${ON_PAGES} GROUP BY t.day, c.format`,
 			)
 			.bind(since),
-		db.prepare("SELECT day, SUM(served + clicks) AS many FROM ad_totals WHERE day >= ? GROUP BY day").bind(since),
+		db.prepare(`SELECT day, SUM(served + clicks) AS many FROM ad_totals WHERE day >= ? AND ${ON_PAGES} GROUP BY day`).bind(since),
 		db.prepare("SELECT COALESCE(SUM(times), 0) AS many FROM acts"),
 		db.prepare("SELECT day, SUM(refused) AS many FROM refused WHERE day >= ? GROUP BY day").bind(since),
 		db.prepare("SELECT day, SUM(times) AS many FROM hidden_totals WHERE day >= ? GROUP BY day").bind(since),

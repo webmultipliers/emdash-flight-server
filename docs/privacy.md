@@ -45,6 +45,12 @@ An ad at the edge of the window, or one that shows as a reader leaves, has a but
 
 A link in a sponsored post or a podcast passes through the server, which counts the click and opens the sponsor's page. To tell people from programs, it keeps the time, and a scrambled form of the reader's shortened IP address and of their browser's name. It deletes them once the click is counted, mostly within half an hour and at the latest after a little over two hours. The totals say nothing about who clicked.
 
+### Readers of your emails
+
+Where you put [an ad in your emails](email-ads.md), a reader's email service asks this server for its picture. The address holds a code for the email and one for the subscriber, which your service writes. The server works out the ad from them and doesn't store them. An email address there is refused and not used.
+
+For a reader whose ad changed after their email was first opened, the server keeps which ad they saw last, under a scrambled name made from the two codes and a secret of the server, for 30 days from the email's first opening. Nothing says who that is, and the name is in no backup. What is counted are totals of a day: pictures loaded, how many of them were loaded ahead or without a reader's code, and clicks.
+
 ## Your sponsors
 
 | What | Where from | Kept until |

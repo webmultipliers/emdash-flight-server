@@ -1046,6 +1046,40 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE packages ADD COLUMN channels TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE sponsor_requests ADD COLUMN dates TEXT NOT NULL DEFAULT ''",
 	],
+	// 0.96.0: ads in emails (mail.ts). How the readers of an email were split between the ads when it was first opened,
+	// which ad a reader got instead once that changed, for 30 days, and what its pictures and links did.
+	[
+		`CREATE TABLE IF NOT EXISTS emails (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			placement_id INTEGER NOT NULL,
+			code TEXT NOT NULL,
+			day TEXT NOT NULL,
+			split TEXT NOT NULL,
+			moved INTEGER NOT NULL DEFAULT 0,
+			at INTEGER NOT NULL
+		)`,
+		"CREATE UNIQUE INDEX IF NOT EXISTS emails_code ON emails (placement_id, code)",
+		"CREATE INDEX IF NOT EXISTS emails_day ON emails (placement_id, day)",
+		`CREATE TABLE IF NOT EXISTS email_marks (
+			email_id INTEGER NOT NULL,
+			mark TEXT NOT NULL,
+			flight_id INTEGER NOT NULL,
+			creative_id INTEGER NOT NULL,
+			PRIMARY KEY (email_id, mark)
+		) WITHOUT ROWID`,
+		`CREATE TABLE IF NOT EXISTS email_totals (
+			day TEXT NOT NULL,
+			placement_id INTEGER NOT NULL,
+			flight_id INTEGER NOT NULL,
+			creative_id INTEGER NOT NULL,
+			loads INTEGER NOT NULL DEFAULT 0,
+			ahead INTEGER NOT NULL DEFAULT 0,
+			unnamed INTEGER NOT NULL DEFAULT 0,
+			clicks INTEGER NOT NULL DEFAULT 0,
+			automatic INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (day, placement_id, flight_id, creative_id)
+		) WITHOUT ROWID`,
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

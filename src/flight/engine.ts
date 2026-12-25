@@ -299,3 +299,81 @@ export function pick(chances: Map<number, number>, random: () => number): number
 
 /** A fair number from 0 up to 1. */
 export const draw = (): number => crypto.getRandomValues(new Uint32Array(1))[0] / 0x1_0000_0000;
+
+/** One ad of a flight, and the part of the traffic it has, from 0 to 1. */
+export interface Part {
+	flight: number;
+	creative: number;
+	part: number;
+}
+
+/** Every ad that can show, with its part of the traffic: each flight's chance, split between its ads by their turns. */
+export function partsOf(all: Candidate[], today: string, visit: Visit, steps: string[] = ["house"]): Part[] {
+	const { chances } = explain(all, today, visit, [], steps);
+	return [...chances].flatMap(([id, chance]) => {
+		const flight = all.find((one) => one.id === id);
+		if (!flight || chance <= 0) return [];
+		const ads = inTurn(flight, visit);
+		if (ads.length === 0) return [{ flight: id, creative: flight.creative, part: chance }];
+		return split(ads).map((ad) => ({ flight: id, creative: ad.creative, part: chance * ad.part }));
+	});
+}
+
+const mix = (value: number): number => {
+	let h = value;
+	h = Math.imul(h ^ (h >>> 16), 0x85ebca6b);
+	h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35);
+	return (h ^ (h >>> 16)) >>> 0;
+};
+
+/**
+ * A number between 0 and 1, without either, that is always the same for the
+ * same seed, ad and question. Whoever knows the seed knows the number, so the
+ * seed is made with a key (mail.ts).
+ */
+export const scramble = (seed: number, { flight, creative }: Pick<Part, "flight" | "creative">, question: number): number =>
+	(mix(mix(mix(mix(seed) ^ flight) ^ creative) ^ question) + 0.5) / 0x1_0000_0000;
+
+/**
+ * One of some ads, each as often as its weight says, and for one seed always
+ * the same. Each ad gets a number of its own and the best one wins (weighted
+ * rendezvous hashing), so an ad that goes moves only those who had it, and
+ * nobody changes between the ads that stay.
+ */
+function best(parts: Part[], weight: (one: Part) => number, seed: number, question: number): Part | null {
+	let winner: Part | null = null;
+	let least = Infinity;
+	for (const one of parts) {
+		const weighs = weight(one);
+		if (!(weighs > 0)) continue;
+		const mark = -Math.log(scramble(seed, one, question)) / weighs;
+		if (mark < least) [winner, least] = [one, mark];
+	}
+	return winner;
+}
+
+const same = (one: Part, other: Part): boolean => one.flight === other.flight && one.creative === other.creative;
+
+/**
+ * The ad a seed gets, where nobody can be asked which one they saw: in an
+ * email, the picture and the link each ask by themselves, and have to come to
+ * the same ad.
+ *
+ * `start` is how the traffic was split when the email was first opened, and
+ * `now` how it is split at this moment. While they are the same, a seed has the
+ * ad it first drew. When they differ, every ad still gets exactly its part of
+ * now, and as few seeds as can be change theirs: one keeps its ad as far as
+ * that ad still has its part, and only the rest are drawn again, among the ads
+ * that have more than they had.
+ *
+ * @returns Null when nothing can show.
+ */
+export function settle(start: Part[], now: Part[], seed: number): Part | null {
+	const first = best(start, (one) => one.part, seed, 0);
+	if (!first) return best(now, (one) => one.part, seed, 0);
+	const has = now.find((one) => same(one, first))?.part ?? 0;
+	// The ad has at least what it had, or this seed is in the part of it that stays.
+	if (has >= first.part || scramble(seed, first, 1) < has / first.part) return now.find((one) => same(one, first)) ?? first;
+	const had = (one: Part) => start.find((other) => same(other, one))?.part ?? 0;
+	return best(now, (one) => one.part - had(one), seed, 2) ?? best(now, (one) => one.part, seed, 2);
+}

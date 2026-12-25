@@ -491,7 +491,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				input("selector", "Element it goes next to, as a CSS selector (leave empty to mark the spot by hand)", { placeholder: "article h2" }),
 				select(
 					"position",
-					"Where: next to that element, in it, or at the edge of the window, which needs no element. After a paragraph is for articles: one that is too short gets no ad. After every few items is for lists: up to five ads in each",
+					"Where: next to that element, in it, at the edge of the window, or in an email, which need no element. After a paragraph is for articles: one that is too short gets no ad. After every few items is for lists: up to five ads in each. In an email it is a banner of one size, and can’t be moved to a page later",
 					options(places(value("position"))),
 					"afterend",
 				),

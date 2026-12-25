@@ -5,6 +5,8 @@
  *   site that also counts how long each was in view.
  * - A pause takes effect at once during steady traffic.
  * - Decisions with 200 live flights, timed.
+ * - An email sent to 700 readers, one of whose ads is paused while they open
+ *   it: every picture and every link come to the same ad, and the counts are exact.
  *
  *   node scripts/proof.mjs [http://localhost:4321]
  *
@@ -13,6 +15,7 @@
  */
 
 import assert from "node:assert/strict";
+import { deflateSync } from "node:zlib";
 
 const SERVER = process.argv[2] ?? "http://localhost:4321";
 const SHOWINGS = 1000;
@@ -162,5 +165,125 @@ await pool(300, 5, async () => {
 	times.push(performance.now() - asked);
 });
 times.sort((a, b) => a - b);
+
+// 4. An email. Each reader opens it, some again after one of its ads was paused, and some only click.
+const crcs = Array.from({ length: 256 }, (_, at) => {
+	let value = at;
+	for (let bit = 0; bit < 8; bit++) value = value & 1 ? 0xedb88320 ^ (value >>> 1) : value >>> 1;
+	return value >>> 0;
+});
+const part = (name, data) => {
+	const body = Buffer.concat([Buffer.from(name), data]);
+	const sum = body.reduce((value, byte) => crcs[(value ^ byte) & 255] ^ (value >>> 8), 0xffffffff) ^ 0xffffffff;
+	const [length, check] = [Buffer.alloc(4), Buffer.alloc(4)];
+	length.writeUInt32BE(data.length);
+	check.writeUInt32BE(sum >>> 0);
+	return Buffer.concat([length, body, check]);
+};
+/** A banner of one color, which is how the proof tells the ads apart. */
+function banner(red) {
+	const head = Buffer.alloc(13);
+	head.writeUInt32BE(600, 0);
+	head.writeUInt32BE(100, 4);
+	head.set([8, 2, 0, 0, 0], 8);
+	const row = Buffer.concat([Buffer.from([0]), Buffer.alloc(600 * 3, red)]);
+	const rows = deflateSync(Buffer.concat(Array(100).fill(row)));
+	return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), part("IHDR", head), part("IDAT", rows), part("IEND", Buffer.alloc(0))]);
+}
+async function upload(red) {
+	const form = new FormData();
+	form.set("file", new Blob([banner(red)], { type: "image/png" }), `proof-${run}-${red}.png`);
+	form.set("width", "600");
+	form.set("height", "100");
+	const response = await fetch(`${SERVER}/_emdash/api/media`, {
+		method: "POST",
+		headers: { Cookie: cookie, "X-EmDash-Request": "1", Origin: SERVER },
+		body: form,
+	});
+	const { data } = await response.json();
+	assert.ok(response.ok, "The picture wasn't taken.");
+	return data.item.storageKey;
+}
+await submit("save:placements:new", { site_id: siteId, key: "letter", name: "letter", position: "email", sizes: ["600x100"] });
+const letter = (await list("/placements")).find((one) => one.site === site && one.open.label.endsWith(" letter")).open.value.id;
+const ADS = { first: 40, second: 120, own: 200 };
+for (const [name, red] of Object.entries(ADS))
+	await submit("book", {
+		sponsored: `${name} ${run}`,
+		format: "banner",
+		img: await upload(red),
+		img_width: 600,
+		img_height: 100,
+		alt: `The ${name} ad`,
+		url: `https://example.com/${name}`,
+		kind: name === "own" ? "house" : "paid",
+		...(name !== "own" && { voice: 50 }),
+		starts: "2026-01-01",
+		ends: "",
+		share: 1,
+		placements: [letter],
+	});
+const mail = (what, reader) =>
+	fetch(`${SERVER}/v1/e/${site}/letter/${what}?e=issue-${run}&r=reader-${reader}`, {
+		redirect: "manual",
+		headers: { "User-Agent": "Mozilla/5.0 (proof)", "CF-Connecting-IP": `10.9.${(reader >> 8) & 255}.${reader & 255}` },
+	});
+/** Which ad a picture is, by its color, or none. */
+const opened = async (reader) => {
+	const bytes = Buffer.from(await (await mail("img", reader)).arrayBuffer());
+	return Object.keys(ADS).find((name) => bytes.equals(banner(ADS[name]))) ?? "none";
+};
+const clicked = async (reader) => new URL((await mail("go", reader)).headers.get("Location")).pathname.slice(1);
+const READERS = 600;
+const BLOCKED = 100;
+const saw = [];
+const loads = { first: 0, second: 0, own: 0, none: 0 };
+await pool(READERS, 50, async (reader) => {
+	saw[reader] = await opened(reader);
+	loads[saw[reader]]++;
+});
+assert.equal(loads.none + loads.own, 0, "Two sponsors have half of it each, so nothing else shows.");
+assert.ok(Math.abs(loads.first - READERS / 2) < READERS / 8, `The first ad had ${loads.first} of ${READERS} readers.`);
+// The first sponsor's order is paused while the email is still being opened.
+const paused = (await list("/orders")).find((one) => one.open.label.includes(` first ${run},`));
+await screen({ type: "block_action", action_id: "pause", value: paused.open.value.id });
+// A started Worker goes by what it read for a few seconds.
+await new Promise((resolve) => setTimeout(resolve, 6500));
+const again = [];
+let changed = 0;
+await pool(READERS / 2, 50, async (reader) => {
+	again[reader] = await opened(reader);
+	loads[again[reader]]++;
+	assert.notEqual(again[reader], "first", "A paused ad was shown.");
+	if (saw[reader] === "second") assert.equal(again[reader], "second", "A reader of the ad that stayed got another.");
+	else changed++;
+});
+// Counts and marks are written a moment after the readers came.
+await new Promise((resolve) => setTimeout(resolve, 3000));
+const clicks = { first: 0, second: 0, own: 0 };
+await pool(READERS + BLOCKED, 50, async (reader) => {
+	const to = await clicked(reader);
+	clicks[to]++;
+	// Whoever opened it again goes to the ad they saw last. Whoever saw only the paused ad, or no picture at all, goes to an ad that runs.
+	if (reader < READERS / 2) assert.equal(to, again[reader], `Reader ${reader} saw ${again[reader]} and was sent to ${to}.`);
+	else if (reader < READERS && saw[reader] === "second") assert.equal(to, "second");
+	else assert.notEqual(to, "first", "A click went to a paused ad.");
+});
+// Who never loaded a picture sees, when they do, the ad their click went to.
+await pool(BLOCKED, 50, async (index) => assert.equal(await opened(READERS + index), await clicked(READERS + index)));
+await new Promise((resolve) => setTimeout(resolve, 3000));
+const orders = await list("/orders");
+for (const name of Object.keys(ADS)) {
+	const its = orders.find((one) => one.open.label.includes(` ${name} ${run},`));
+	console.log(`Email, ${name}: ${number(its.served)} loads counted, ${number(its.clicks)} clicks counted`);
+}
+const total = (what) => Object.keys(ADS).reduce((sum, name) => sum + number(orders.find((one) => one.open.label.includes(` ${name} ${run},`))[what]), 0);
+console.log(`Email: ${READERS} readers, ${changed} of ${READERS / 2} who opened it again got another ad after the pause`);
+assert.equal(total("served"), READERS + READERS / 2 + BLOCKED);
+assert.equal(number(orders.find((one) => one.open.label.includes(` first ${run},`)).served), loads.first);
+assert.equal(number(orders.find((one) => one.open.label.includes(` first ${run},`)).clicks), 0);
+// A click from a hosting company's network is counted beside the clicks, as what checks links for a mail service comes from there. A machine in the cloud is in one.
+if (total("clicks") === 0) console.log("Email: no click was counted as a reader's, because this machine is in a hosting company's network.");
+else assert.equal(total("clicks"), READERS + BLOCKED + BLOCKED);
 console.log(`200 live flights: half answered within ${Math.round(times[150])} ms, 95% within ${Math.round(times[285])} ms (local, so without the network)`);
 process.exit(0);

@@ -1080,6 +1080,22 @@ export const MIGRATIONS: string[][] = [
 			PRIMARY KEY (day, placement_id, flight_id, creative_id)
 		) WITHOUT ROWID`,
 	],
+	// 0.98.0: the keys of other programs (api.ts). Only a hash is kept of each.
+	[
+		`CREATE TABLE IF NOT EXISTS api_keys (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			hash TEXT NOT NULL UNIQUE,
+			may TEXT NOT NULL,
+			sites TEXT NOT NULL DEFAULT '',
+			people INTEGER NOT NULL DEFAULT 0,
+			most INTEGER NOT NULL,
+			day TEXT NOT NULL DEFAULT '',
+			calls INTEGER NOT NULL DEFAULT 0,
+			enabled INTEGER NOT NULL DEFAULT 1,
+			used INTEGER NOT NULL DEFAULT 0
+		)`,
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

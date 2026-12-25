@@ -42,6 +42,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Put ads in a newsletter or another email | [Ads in your emails](docs/email-ads.md) |
 | Bring bookings from a spreadsheet, or records from Revive Adserver | [Importing](docs/importing.md) |
 | Connect a spreadsheet, a CRM or bookkeeping | [Connections](docs/connections.md) |
+| Let your own programs book ads and read results | [The API](docs/api.md) |
 | Run it with Claude | [Claude](docs/claude.md) |
 | Give it an address of your own, before or after setup | [Your own domain](docs/own-domain.md) |
 | Show ads only once a reader agrees | [Consent](docs/consent.md) |

@@ -81,7 +81,7 @@ A website, a placement, a package, a sponsor, an order, a flight and a creative 
 ### Server
 
 - **People**: who else can sign in, and what each can do.
-- **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet.
+- **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet, and the keys of [your own programs](api.md).
 - **Claude**: how to let [Claude](claude.md) run the ad server with you.
 - **Backup**: [everything in one file](backup.md), and [bookings from a spreadsheet or another ad server](importing.md).
 - **Version**: [which version your server runs](updating.md), with buttons to update, go back or stay.

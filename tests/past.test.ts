@@ -9,7 +9,7 @@ import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
 import { lately, type Lately, type Placement } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
-import { add, everything, NOW, r2, setUp } from "./helpers.ts";
+import { ACTOR, add, everything, NOW, r2, setUp } from "./helpers.ts";
 
 const TODAY = "2027-01-10";
 const SERVER = "https://ads.example";
@@ -101,7 +101,10 @@ test("the numbers are on the screens and the page for sponsors, and stay with wh
 	assert.match(drawn, /"its":"4,000","usual":"90"/);
 	assert.match(drawn, /Week: from December 12/);
 	assert.match(JSON.stringify(screen({ view: "packages", id: pack }, all, details, SERVER, NOW)), /This package: from December 12/);
-	const { beside_the_usual_placement: beside } = (await run("get", { db, now: NOW, server: SERVER } as never, { kind: "placements", id: placement })) as {
+	const { beside_the_usual_placement: beside } = (await run("get", { db, actor: ACTOR, now: NOW, server: SERVER } as never, {
+		kind: "placements",
+		id: placement,
+	})) as {
 		beside_the_usual_placement: { asked: object };
 	};
 	assert.deepEqual(beside.asked, { its: 4000, usual: 90 });

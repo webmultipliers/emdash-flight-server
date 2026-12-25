@@ -425,6 +425,10 @@ export const yoursIn = ({ labels, facts }: Labeled): Record<string, string> => (
 	...Object.fromEntries(factsOf(facts).map(([name, value]) => [`fact:${name}`, value])),
 });
 
+/** Who changed something, and how, where that wasn't on a screen. */
+export const byWhom = ({ actor, via }: { actor: string; via: string }): string =>
+	via === "mcp" ? `${actor}, through MCP` : via === "api" ? `${actor}, through the API` : actor;
+
 /** What was typed in one of a record's smaller forms, when it couldn't be saved. Null when nothing was. */
 export const typed = (given: Record<string, string>, action: string, name: string): string | null => given[`${action}.${name}`] ?? null;
 

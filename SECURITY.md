@@ -30,6 +30,7 @@ This repository's own code, in particular what answers people who aren't signed 
 - a decision, which must hold the winning creative and nothing about other candidates, tiers, weights, dates or money;
 - the tokens a count carries (`src/flight/tokens.ts`), which must be impossible to make up, change or count twice;
 - the script a website loads (`src/flight/client/flight.js`), which must write a sponsor's words as text only;
+- the API (`src/flight/api.ts`): a key must do nothing its job, sites and contact details don't include, one that was replaced, turned off or deleted must stop at once, and no key may be kept or shown again;
 - messages to other tools (`src/flight/connections.ts`), backups (`src/flight/backup.ts`) and Claude's tools (`src/flight/tools.ts`), which must hold no key or secret of the server;
 - the workflows that update a copy (`update.yml` and `version.yml`, `scripts/update.mjs`, `scripts/version.mjs`): only someone who can change the repository may choose its version, and nothing but this project's releases may be merged by itself.
 

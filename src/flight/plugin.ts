@@ -23,6 +23,7 @@ import { forgetPayee, setShare, sharing } from "./shares.ts";
 import { invoicesIn, invoicesOf, setInvoice, writeInvoice, writeNote } from "./invoices.ts";
 import { clickDays, clicksSoFar } from "./clicks.ts";
 import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } from "./import.ts";
+import { dropKey, keysOf, renewKey, saveKey, setKey } from "./api.ts";
 import { connectionsOf, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "./connections.ts";
 import { adsOf, writeMore } from "./ads.ts";
 import { advertise, openPage, setSteps } from "./advertise.ts";
@@ -163,6 +164,8 @@ interface Outcome {
 	many?: Many["done"];
 	/** A link to make a passkey with. It is in no place, because a place can come from an address. */
 	key?: string;
+	/** A key for another program, which is shown this once. */
+	secret?: string;
 }
 
 /** Copy pictures of an import, and say how far that got. The records are here already, so a failure here is only about the pictures. */
@@ -220,6 +223,10 @@ async function act(
 			return { place: { view: "backup" }, done: "This is what comes now." };
 		}
 		if (action === "stripe") return { place: { view: "connections" }, done: await connectPay(db, interaction.values, actor, now) };
+		if (verb === "api") {
+			const { done, key } = await saveKey(db, table === "new" ? null : Number(table), interaction.values, actor, now);
+			return { place: { view: "connections" }, done, secret: key };
+		}
 		if (verb === "connect") {
 			const id = which === "new" ? null : Number(which);
 			return { place: { view: "connections" }, done: await saveConnection(db, table, id, interaction.values, actor, now) };
@@ -669,6 +676,15 @@ async function act(
 			return { place: { view: "connections" }, done: await setConnected(db, Number(value), action === "connect-on", actor, now) };
 		case "connect-key":
 			return { place: { view: "connections" }, done: await renewSecret(db, Number(value), actor, now) };
+		case "api-key": {
+			const { done, key } = await renewKey(db, Number(value), actor, now);
+			return { place: { view: "connections" }, done, secret: key };
+		}
+		case "api-on":
+		case "api-off":
+			return { place: { view: "connections" }, done: await setKey(db, Number(value), action === "api-on", actor, now) };
+		case "api-delete":
+			return { place: { view: "connections" }, done: await dropKey(db, Number(value), actor, now) };
 		case "stripe-off":
 			return { place: { view: "connections" }, done: await disconnectPay(db, actor, now) };
 		case "connect-delete":
@@ -868,6 +884,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb.startsWith("account"))
 			return { view: "accounts", id: view === "new" ? view : Number(view), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "share" || verb === "books") return { view: "reports", given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "api") return { view: "connections", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "connect" || verb === "stripe") return { view: "connections" };
 		if (verb === "import") return { view: "backup" };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
@@ -909,7 +926,7 @@ function same(interaction: BlockInteraction): Place {
 	if (interaction.type === "block_action" && interaction.action_id === "template-keep") return toPlace(interaction.value);
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("template-")) return { view: "templates", id: Number(interaction.value) };
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("import-")) return { view: "backup" };
-	if (interaction.type === "block_action" && (interaction.action_id.startsWith("connect-") || interaction.action_id === "stripe-off"))
+	if (interaction.type === "block_action" && (/^(connect|api)-/.test(interaction.action_id) || interaction.action_id === "stripe-off"))
 		return { view: "connections" };
 	if (interaction.type === "block_action" && ["pause", "resume"].includes(interaction.action_id)) return { view: "orders", id: Number(interaction.value) };
 	return { view: "overview" };
@@ -981,6 +998,7 @@ export function createPlugin() {
 					let place: Place;
 					let toast: BlockResponse["toast"];
 					let key: string | undefined;
+					let secret: string | undefined;
 					let changed: Outcome["many"];
 					try {
 						await permit(db, person, interaction, now);
@@ -989,6 +1007,7 @@ export function createPlugin() {
 						const outcome = await act(bindings, interaction, { name: who.name, via: "screen", sites }, now, server, who);
 						place = outcome.place;
 						key = outcome.key;
+						secret = outcome.secret;
 						changed = outcome.many;
 						if (outcome.done) toast = { type: "success", message: outcome.done };
 						// What was just answered or booked can be told to its sponsor right away.
@@ -1228,6 +1247,7 @@ export function createPlugin() {
 							imports: view === "backup" ? await importing(db, now) : undefined,
 							size: view === "backup" ? await sizeOf(db, bindings.DB, bindings.MEDIA) : undefined,
 							connections: view === "connections" ? await connectionsOf(db) : undefined,
+							keys: view === "connections" ? { all: await keysOf(db), made: secret, given: place.given ?? {} } : undefined,
 						},
 						server,
 						now,

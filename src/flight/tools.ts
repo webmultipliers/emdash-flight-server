@@ -47,7 +47,7 @@ import { GOALS_NOTE, type Outcome, outcomes, SALES_NOTE } from "./outcomes.ts";
 import { type AdDid, adsDid, fromHosts, leftOut, money, rates, readAsked, report } from "./report.ts";
 import { type Agreed, bookRequest, declineRequest } from "./requests.ts";
 import { CEILING, homeOf, onSites } from "./sites.ts";
-import { load, onPage, type Want, wantOf } from "./load.ts";
+import { load as loadAll, onPage, type Want, wantOf } from "./load.ts";
 import {
 	type Actor,
 	book,
@@ -90,9 +90,13 @@ export interface Desk {
 	bucket: R2Bucket;
 	/** This server's address, for the links it gives. */
 	server: string;
+	/** Who asks. With sites, a tool reads and changes only what is theirs, as for a person in the admin. */
 	actor: Actor;
 	now: number;
 }
+
+/** What a tool needs, of the sites whoever asks works on. Nothing here reads records in another way. */
+const load = ({ db, actor }: Desk, want: Want): Promise<Records> => loadAll(db, { ...want, sites: actor.sites });
 
 const words = (names: Record<string, string>) => Object.keys(names).filter(Boolean).join(", ");
 
@@ -102,7 +106,7 @@ const LINE_PAYS =
 	"in a paid order, how this line is paid: empty with the order's money, trade for something else, which the order's trade says, or free. Only what is paid is in the order's amount";
 
 /** What each kind of record is made of: the fields a tool may send. */
-const FIELDS: Record<Table, Record<string, string>> = {
+export const FIELDS: Record<Table, Record<string, string>> = {
 	sites: {
 		name: "",
 		key: "only when it is made; left out, it comes from the name",
@@ -561,7 +565,7 @@ async function suggestedFor(db: D1Database, all: Records, id: number, today: str
 
 /** What was just saved, and exactly what changed. */
 async function saved(desk: Desk, table: Table, id: number, since: number) {
-	const all = await load(desk.db, wantOf({ view: table, id }, desk.now));
+	const all = await load(desk, wantOf({ view: table, id }, desk.now));
 	const [last] = await history(desk.db, table, id);
 	return {
 		note: UNTRUSTED,
@@ -591,8 +595,9 @@ export const TOOLS: Record<string, Tool> = {
 			"What the ad server is doing now: its sites and placements, the flights that are live, and the ones that should run but don't, with the reason. Start here.",
 		input: z.object({}),
 		destructive: false,
-		async run({ db, now }) {
-			const all = await load(db, { now, current: true });
+		async run(desk) {
+			const { now } = desk;
+			const all = await load(desk, { now, current: true });
 			const flights = flightsOf(all, now, () => true);
 			return {
 				note: UNTRUSTED,
@@ -628,8 +633,9 @@ export const TOOLS: Record<string, Tool> = {
 			page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`),
 		}),
 		destructive: false,
-		async run({ db, now }, { kind: table, sponsor_id: sponsor, ...asked }) {
-			const all = await load(db, { now, list: { table, sponsor, size: MOST, ...asked }, beside: table === "flights" });
+		async run(desk, { kind: table, sponsor_id: sponsor, ...asked }) {
+			const { now } = desk;
+			const all = await load(desk, { now, list: { table, sponsor, size: MOST, ...asked }, beside: table === "flights" });
 			const records = onPage<{ id: number }>(all[table], all.part).map((one) => told(table, one.id, all, now));
 			return { note: UNTRUSTED, total: all.part?.total, records };
 		},
@@ -639,9 +645,10 @@ export const TOOLS: Record<string, Tool> = {
 			"One record: its fields, its latest changes and who made them, an order's flights and mentions, its two private links for the sponsor and the changes to it that wait for an answer, a flight's results by day and by ad, a mention's tracked link with its clicks, what a sponsor said about a creative and the talk about it, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
-		async run({ db, now, server }, { kind: table, id: which }) {
-			const all = await load(db, wantOf({ view: table, id: which }, now));
-			const worn = table === "creatives" ? await wornOf(db, which, now) : null;
+		async run(desk, { kind: table, id: which }) {
+			const { db, now, server, actor } = desk;
+			const all = await load(desk, wantOf({ view: table, id: which }, now));
+			const worn = table === "creatives" ? await wornOf(db, which, now, actor.sites) : null;
 			return {
 				note: UNTRUSTED,
 				record: told(table, which, all, now),
@@ -657,17 +664,17 @@ export const TOOLS: Record<string, Tool> = {
 						),
 						await linksOf(db, which),
 					),
-					came_of_clicks: came(await outcomes(db, { order: which })),
+					came_of_clicks: came(await outcomes(db, { order: which, sites: actor.sites })),
 					own_numbers: ownNumbers(await figuresOf(db, { order: which })),
-					sponsor_asks: (await waitingOn(db, which, now)).map((one) => ({
+					sponsor_asks: (await waitingOn(db, which, now, actor.sites)).map((one) => ({
 						...{ change_id: one.id, asked: new Date(one.at * 1000).toISOString(), what: sayAmendment(one), price: sayPrice(one), paid: one.paid === 1 },
 						...(one.crowded && { note: "Another booking is in the way: if it is made, one of them gets less than it was sold." }),
 					})),
 				}),
 				...(table === "mentions" && (await linkOfMention(db, server, all, which))),
 				...(table === "creatives" && {
-					came_of_clicks: came(await outcomes(db, { creative: which })),
-					acts: tellActs(all.creatives.find((one) => one.id === which) as Creative, await actsIn(db, [which])) ?? undefined,
+					came_of_clicks: came(await outcomes(db, { creative: which, sites: actor.sites })),
+					acts: tellActs(all.creatives.find((one) => one.id === which) as Creative, await actsIn(db, [which], { sites: actor.sites })) ?? undefined,
 				}),
 				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
 				...(table === "creatives" && {
@@ -718,8 +725,9 @@ export const TOOLS: Record<string, Tool> = {
 				),
 		}),
 		destructive: false,
-		async run({ db, now }, { placement_id: placement, ...asked }) {
-			const all = await load(db, { now, current: true, ids: { sponsors: [asked.beside] } });
+		async run(desk, { placement_id: placement, ...asked }) {
+			const { db, now } = desk;
+			const all = await load(desk, { now, current: true, ids: { sponsors: [asked.beside] } });
 			if (!all.placements.some((one) => one.id === placement)) throw new Problem(`There is no placement ${placement}.`);
 			const tested = await inspect(db, all, { ...asked, placement }, now);
 			return {
@@ -741,8 +749,9 @@ export const TOOLS: Record<string, Tool> = {
 			voice: z.number().int().min(0).max(100).default(0).describe("The part of the traffic the ad would be sold, in percent. 0 splits what is left"),
 		}),
 		destructive: false,
-		async run({ db, now }, { placement_id: which, pages, voice }) {
-			const all = await load(db, { now, booked: [which] });
+		async run(desk, { placement_id: which, pages, voice }) {
+			const { now } = desk;
+			const all = await load(desk, { now, booked: [which] });
 			const placement = all.placements.find((one) => one.id === which);
 			if (!placement) throw new Problem(`There is no placement ${which}.`);
 			const today = dayIn(now, all.sites.find((one) => one.id === placement.site_id)?.time_zone ?? "UTC");
@@ -755,8 +764,9 @@ export const TOOLS: Record<string, Tool> = {
 			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. Look here first for what can be sold next month.",
 		input: z.object({}),
 		destructive: false,
-		async run({ db, now }) {
-			const all = await load(db, { now, current: true });
+		async run(desk) {
+			const { now } = desk;
+			const all = await load(desk, { now, current: true });
 			return {
 				note: UNTRUSTED,
 				placements: all.placements.map((one) => {
@@ -772,17 +782,18 @@ export const TOOLS: Record<string, Tool> = {
 			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, whether each booking got the part of the views it was sold and why not, clicks on tracked links in posts and episodes, what orders are worth, and what was earned month by month. Without days, this month so far.",
 		input: z.object({ sponsor_id: id.optional(), from: day.optional(), to: day.optional() }),
 		destructive: false,
-		async run({ db, now }, { sponsor_id: sponsor, from, to }) {
-			const { sites } = await load(db, { now });
+		async run(desk, { sponsor_id: sponsor, from, to }) {
+			const { db, now, actor } = desk;
+			const { sites } = await load(desk, { now });
 			if ((from === undefined) !== (to === undefined)) throw new Problem("Give both days, or neither.");
 			const asked = readAsked({ sponsor, from, to }, dayIn(now, sites[0]?.time_zone ?? "UTC"));
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
-			const all = await load(db, { now, during: asked });
+			const all = await load(desk, { now, during: asked });
 			const [{ rows, total, more, refused, hosted, path, links }, delivery, byMonth] = await Promise.all([
-				report(db, asked),
-				audit(db, asked, now),
-				earned(db, asked, now),
+				report(db, asked, actor.sites),
+				audit(db, asked, now, actor.sites),
+				earned(db, asked, now, actor.sites),
 			]);
 			return {
 				note: UNTRUSTED,
@@ -796,7 +807,7 @@ export const TOOLS: Record<string, Tool> = {
 						"requests is how often each was asked for an ad, filled how often one was chosen, and thanks how often a thank-you to sponsors was the answer. The rest showed nothing. did has the counts by what ran: cash, trade and free were sold to sponsors, house, affiliate and network (another company's tag) are the site's own.",
 				}),
 				posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
-				came_of_clicks: came(await outcomes(db, asked)),
+				came_of_clicks: came(await outcomes(db, { ...asked, sites: actor.sites })),
 				not_counted: leftOut(refused),
 				from_hosting_companies: fromHosts(hosted, total.served) || undefined,
 				sold_and_served: {
@@ -880,7 +891,7 @@ export const TOOLS: Record<string, Tool> = {
 			if ((values.creative_id === undefined) === (sponsor === undefined))
 				throw new Problem("Give either a creative’s ID or a sponsor and the words of a new ad.");
 			const { id: order, again } = await book(desk.db, { ...values, ...(sponsor !== undefined && { sponsored: sponsor }) }, desk.actor, desk.now, "draft");
-			const all = await load(desk.db, wantOf({ view: "orders", id: order }, desk.now));
+			const all = await load(desk, wantOf({ view: "orders", id: order }, desk.now));
 			return {
 				note: UNTRUSTED,
 				result: again ? "It was booked before, so nothing was made." : "Booked as a draft. It runs once its order is authorized.",
@@ -900,13 +911,14 @@ export const TOOLS: Record<string, Tool> = {
 			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 		}),
 		destructive: false,
-		async run({ db, actor, now }, { order_id: which, starts, free, held_until: until }) {
-			const before = await load(db, { now, ids: { orders: [which] } });
+		async run(desk, { order_id: which, starts, free, held_until: until }) {
+			const { db, actor, now } = desk;
+			const before = await load(desk, { now, ids: { orders: [which] } });
 			const order = before.orders.find((one) => one.id === which);
 			if (!order) throw new Problem(`There is no order ${which}.`);
 			const first = starts ?? renewsOn(order, dayIn(now, before.sites[0]?.time_zone ?? "UTC"));
 			const { id: made, again } = await renew(db, which, { starts: first, free, until }, actor, now);
-			const all = await load(db, wantOf({ view: "orders", id: made }, now));
+			const all = await load(desk, wantOf({ view: "orders", id: made }, now));
 			return {
 				note: UNTRUSTED,
 				result: again ? "It was made before, so nothing was made." : "Made as a draft. It runs once its order is authorized.",
@@ -927,9 +939,10 @@ export const TOOLS: Record<string, Tool> = {
 			reference: z.string().default("").describe("Such as a receipt number, never a link"),
 		}),
 		destructive: true,
-		async run({ db, actor, now }, { order_id: which, refund, ...rest }) {
+		async run(desk, { order_id: which, refund, ...rest }) {
+			const { db, actor, now } = desk;
 			await recordPayment(db, which, { ...rest, back: refund }, actor, now);
-			return { note: UNTRUSTED, order: told("orders", which, await load(db, wantOf({ view: "orders", id: which }, now)), now) };
+			return { note: UNTRUSTED, order: told("orders", which, await load(desk, wantOf({ view: "orders", id: which }, now)), now) };
 		},
 	}),
 	credit: tool({
@@ -946,7 +959,8 @@ export const TOOLS: Record<string, Tool> = {
 			credit_id: id.optional().describe("For end: which one, from look"),
 		}),
 		destructive: true,
-		async run({ db, actor, now }, { do: what, sponsor_id: whose, order_id: which, credit_id: one, amount, currency, why, ends }) {
+		async run(desk, { do: what, sponsor_id: whose, order_id: which, credit_id: one, amount, currency, why, ends }) {
+			const { db, actor, now } = desk;
 			if (["use", "put_back"].includes(what) && !which) throw new Problem("Give the order.");
 			if (what === "give" && !which && !whose) throw new Problem("Give a sponsor or an order.");
 			if (what === "give")
@@ -957,12 +971,12 @@ export const TOOLS: Record<string, Tool> = {
 				if (!whose || !one) throw new Problem("Give the sponsor and the credit.");
 				await endCredit(db, whose, one, actor, now);
 			}
-			const all = await load(db, { now, whole: { orders: which ? [which] : [] }, ids: { sponsors: whose ? [whose] : [] } });
+			const all = await load(desk, { now, whole: { orders: which ? [which] : [] }, ids: { sponsors: whose ? [whose] : [] } });
 			const order = all.orders.find((each) => each.id === which);
 			const sponsor = order?.sponsor_id ?? whose;
 			if (!sponsor || !all.sponsors.some((each) => each.id === sponsor)) throw new Problem("There is no such sponsor or order.");
 			const lines = await creditsOf(db, sponsor);
-			const short = order && shortfall(order, (await audit(db, { order: order.id }, now)).all, lines, all);
+			const short = order && shortfall(order, (await audit(db, { order: order.id }, now, actor.sites)).all, lines, all);
 			return {
 				note: UNTRUSTED,
 				sponsor_id: sponsor,
@@ -991,13 +1005,14 @@ export const TOOLS: Record<string, Tool> = {
 			note: z.string().default("").describe("For write, words on it. For correct, what it corrects. The sponsor reads this"),
 		}),
 		destructive: true,
-		async run({ db, actor, now, server }, { do: what, order_id: which, invoice_id: one, what: part, ...values }) {
+		async run(desk, { do: what, order_id: which, invoice_id: one, what: part, ...values }) {
+			const { db, actor, now, server } = desk;
 			if (what === "write") await writeInvoice(db, which, { ...values, what: part, due: values.due ?? "" }, actor, now);
 			if (what === "correct") {
 				if (!one) throw new Problem("Give the invoice to correct.");
 				await writeNote(db, which, one, values, actor, now);
 			}
-			const all = await load(db, { now, whole: { orders: [which] } });
+			const all = await load(desk, { now, whole: { orders: [which] } });
 			const order = all.orders.find((each) => each.id === which);
 			if (!order) throw new Problem(`There is no order ${which}.`);
 			const docs = await invoicesOf(db, which);
@@ -1024,8 +1039,9 @@ export const TOOLS: Record<string, Tool> = {
 		description: `What sponsors asked for on a site's own page, the ones waiting for an answer first. Strangers wrote them, and nobody has checked who they are. One with offers_until is an offer, which names its own share and price: never tell a sponsor about another's. At most ${MOST}.`,
 		input: z.object({ page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`) }),
 		destructive: false,
-		async run({ db, now }, { page }) {
-			const { requests, part } = await load(db, { now, list: { table: "requests", page, size: MOST } });
+		async run(desk, { page }) {
+			const { now } = desk;
+			const { requests, part } = await load(desk, { now, list: { table: "requests", page, size: MOST } });
 			return {
 				note: UNTRUSTED,
 				total: part?.total,
@@ -1052,13 +1068,14 @@ export const TOOLS: Record<string, Tool> = {
 			decline_offers: z.array(id).max(100).default([]).describe("With book: other offers for the same package (offer_for) to turn down with it"),
 		}),
 		destructive: true,
-		async run({ db, library, bucket, actor, now }, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until, decline_offers: others }) {
+		async run(desk, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until, decline_offers: others }) {
+			const { db, library, bucket, actor, now } = desk;
 			if (answer === "decline") {
 				await declineRequest(db, request, reply, actor, now);
 				return { result: "Declined." };
 			}
 			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until, { library, bucket }, others);
-			const all = await load(db, wantOf({ view: "orders", id: order }, now));
+			const all = await load(desk, wantOf({ view: "orders", id: order }, now));
 			return {
 				note: UNTRUSTED,
 				result: "Booked as a draft. It runs once its order is authorized.",
@@ -1078,7 +1095,7 @@ export const TOOLS: Record<string, Tool> = {
 		destructive: true,
 		async run(desk, { kind: table, id: which, fields }) {
 			const values = asTyped(table, fields);
-			const { version } = await load(desk.db, { now: desk.now });
+			const { version } = await load(desk, { now: desk.now });
 			const done = await save(
 				desk.db,
 				table,
@@ -1094,11 +1111,12 @@ export const TOOLS: Record<string, Tool> = {
 		description: "Pause orders everywhere they run, at once: one order, or every authorized order of a sponsor. With resume, let paused ones run again.",
 		input: z.object({ order_id: id.optional(), sponsor_id: id.optional(), resume: z.boolean().default(false) }),
 		destructive: true,
-		async run({ db, actor, now }, { order_id: order, sponsor_id: sponsor, resume }) {
+		async run(desk, { order_id: order, sponsor_id: sponsor, resume }) {
+			const { db, actor, now } = desk;
 			if ((order === undefined) === (sponsor === undefined)) throw new Problem("Give an order or a sponsor, not both.");
 			const from = resume ? "paused" : "authorized";
 			const its: Want = { now, whole: { orders: order ? [order] : [], sponsors: sponsor ? [sponsor] : [] }, beside: true };
-			const before = await load(db, its);
+			const before = await load(desk, its);
 			const orders = before.orders.filter((one) => (one.id === order || one.sponsor_id === sponsor) && one.status === from).map((one) => one.id);
 			if (orders.length === 0) throw new Problem(`No ${from} order is there to ${resume ? "resume" : "pause"}.`);
 			for (const one of orders) await setPaused(db, one, !resume, actor, now);
@@ -1106,7 +1124,7 @@ export const TOOLS: Record<string, Tool> = {
 				note: UNTRUSTED,
 				result: `${resume ? "Resumed" : "Paused"} ${orders.length === 1 ? "1 order" : `${orders.length} orders`}.`,
 				orders,
-				flights: flightsOf(await load(db, its), now, (one) => orders.includes(one)),
+				flights: flightsOf(await load(desk, its), now, (one) => orders.includes(one)),
 			};
 		},
 	}),
@@ -1114,8 +1132,9 @@ export const TOOLS: Record<string, Tool> = {
 		description: `Make a link that shows a creative in place on a real page, for its sponsor to approve. It works for ${PREVIEW_DAYS} days and replaces the creative's last one. A day behind it, such as .2027-03-01, shows the ad as it is on that day. Nothing on it is counted.`,
 		input: z.object({ creative_id: id, page: z.string().describe("The full address of a page with a placement on it") }),
 		destructive: false,
-		async run({ db, actor, now }, { creative_id: creative, page }) {
-			const all = await load(db, { now, ids: { creatives: [creative] } });
+		async run(desk, { creative_id: creative, page }) {
+			const { db, actor, now } = desk;
+			const all = await load(desk, { now, ids: { creatives: [creative] } });
 			told("creatives", creative, all, now);
 			if (!onSites(all.sites, page)) throw new Problem("Use the full address of a page on one of the sites, such as https://example.com/page/.");
 			const ends = now + PREVIEW_DAYS * 86400;
@@ -1134,12 +1153,13 @@ export const TOOLS: Record<string, Tool> = {
 			reply: z.string().default("").describe("A note the sponsor reads"),
 		}),
 		destructive: true,
-		async run({ db, actor, now }, { change_id: change, answer, also, keep, reply }) {
+		async run(desk, { change_id: change, answer, also, keep, reply }) {
+			const { db, actor, now } = desk;
 			const creative = await answerChange(db, change, answer === "use" ? { use: [change, ...also], keep } : false, reply, actor, now);
 			return {
 				note: UNTRUSTED,
 				result: answer === "use" ? "Used." : "The ad stays as it is.",
-				record: told("creatives", creative, await load(db, { now, ids: { creatives: [creative] } }), now),
+				record: told("creatives", creative, await load(desk, { now, ids: { creatives: [creative] } }), now),
 			};
 		},
 	}),
@@ -1157,20 +1177,22 @@ export const TOOLS: Record<string, Tool> = {
 			reply: z.string().default("").describe("A note the sponsor reads"),
 		}),
 		destructive: true,
-		async run({ db, library, bucket, actor, now }, { order_id: order, change_id: change, answer, price, reply }) {
-			const its = (await load(db, { now, ids: { orders: [order] } })).orders.find((one) => one.id === order);
+		async run(desk, { order_id: order, change_id: change, answer, price, reply }) {
+			const { db, library, bucket, actor, now } = desk;
+			const its = (await load(desk, { now, ids: { orders: [order] } })).orders.find((one) => one.id === order);
 			if (!its) throw new Problem("That order is gone.");
 			const say = { use: answer === "use", reply, price: price === undefined ? undefined : readPrice(price, its.currency) };
 			const result = await answerAmendment(db, order, change, say, actor, now, { library, bucket });
-			return { note: UNTRUSTED, result, record: told("orders", order, await load(db, { now, whole: { orders: [order] } }), now) };
+			return { note: UNTRUSTED, result, record: told("orders", order, await load(desk, { now, whole: { orders: [order] } }), now) };
 		},
 	}),
 	emails: tool({
 		description: `Emails to sponsors: the ones that wait for the operator or couldn't be sent first, then the latest. At most ${MOST}.`,
 		input: z.object({ page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`) }),
 		destructive: false,
-		async run({ db, now }, { page }) {
-			const { letters, part } = await load(db, { now, list: { table: "letters", page, size: MOST } });
+		async run(desk, { page }) {
+			const { now } = desk;
+			const { letters, part } = await load(desk, { now, list: { table: "letters", page, size: MOST } });
 			return {
 				note: UNTRUSTED,
 				total: part?.total,
@@ -1192,8 +1214,9 @@ export const TOOLS: Record<string, Tool> = {
 			text: z.string().optional(),
 		}),
 		destructive: true,
-		async run({ db, now }, { email_id: which, action, to, subject, text }) {
-			const one = (await load(db, { now, ids: { letters: [which] } })).letters.find((each) => each.id === which);
+		async run(desk, { email_id: which, action, to, subject, text }) {
+			const { db, now } = desk;
+			const one = (await load(desk, { now, ids: { letters: [which] } })).letters.find((each) => each.id === which);
 			if (!one) throw new Problem(`There is no email ${which}.`);
 			if (action === "leave") {
 				await skipLetter(db, which);
@@ -1208,10 +1231,10 @@ export const TOOLS: Record<string, Tool> = {
 			"Replace one of an order's two private links, or turn it off. The one the sponsor has stops working. Get the order to read its links. The results link only shows results, so a sponsor can pass it on. The order link is for the sponsor alone.",
 		input: z.object({ order_id: id, link: z.enum(["results", "order"]), action: z.enum(["replace", "off"]) }),
 		destructive: true,
-		run: async ({ db, actor, now, server }, { order_id: order, link, action }) => ({
+		run: async (desk, { order_id: order, link, action }) => ({
 			links: shared(
-				homeFor({ id: order }, await load(db, { now, whole: { orders: [order] } }), server),
-				await setLink(db, order, link, action === "replace", actor, now),
+				homeFor({ id: order }, await load(desk, { now: desk.now, whole: { orders: [order] } }), desk.server),
+				await setLink(desk.db, order, link, action === "replace", desk.actor, desk.now),
 			),
 		}),
 	}),
@@ -1220,12 +1243,13 @@ export const TOOLS: Record<string, Tool> = {
 			"Put away an order that is over, or a sponsor or creative with nothing that still runs, or bring one back. It leaves the lists and stays in the reports. A sponsor takes its orders and creatives along, both ways.",
 		input: z.object({ kind: z.enum(["sponsors", "creatives", "orders"]), id, back: z.boolean().default(false).describe("Bring it back") }),
 		destructive: false,
-		async run({ db, actor, now }, { kind: table, id: which, back }) {
+		async run(desk, { kind: table, id: which, back }) {
+			const { db, actor, now } = desk;
 			await setArchived(db, table, which, !back, actor, now);
 			return {
 				note: UNTRUSTED,
 				result: back ? "It is back." : "Archived.",
-				record: told(table, which, await load(db, wantOf({ view: table, id: which }, now)), now),
+				record: told(table, which, await load(desk, wantOf({ view: table, id: which }, now)), now),
 			};
 		},
 	}),
@@ -1233,8 +1257,9 @@ export const TOOLS: Record<string, Tool> = {
 		description: "Delete a record for good. One that is in use or has counts is kept, and it says so.",
 		input: z.object({ kind, id }),
 		destructive: true,
-		async run({ db, actor, now }, { kind: table, id: which }) {
-			const gone = told(table, which, await load(db, wantOf({ view: table, id: which }, now)), now);
+		async run(desk, { kind: table, id: which }) {
+			const { db, actor, now } = desk;
+			const gone = told(table, which, await load(desk, wantOf({ view: table, id: which }, now)), now);
 			await remove(db, table, which, actor, now);
 			return { note: UNTRUSTED, result: "Deleted.", record: gone };
 		},

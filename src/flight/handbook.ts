@@ -529,8 +529,9 @@ async function running({ all, db, person, emails }: Now): Promise<string> {
 	if (person.job)
 		return `<p>Your job here is “${esc(JOBS[person.job])}”${person.sites ? `, on ${esc(list(all.sites.map((one) => one.name)))}` : ""}. The server itself is looked after by its administrators.</p>`;
 	const newer = await newerVersion(db);
-	const many = async (table: "staff" | "connections") => (await db.prepare(`SELECT COUNT(*) AS many FROM ${table}`).first<{ many: number }>())?.many ?? 0;
-	const [staff, connections] = await Promise.all([many("staff"), many("connections")]);
+	const many = async (table: "staff" | "connections" | "api_keys") =>
+		(await db.prepare(`SELECT COUNT(*) AS many FROM ${table}`).first<{ many: number }>())?.many ?? 0;
+	const [staff, connections, keys] = await Promise.all([many("staff"), many("connections"), many("api_keys")]);
 	const writes = all.sites.filter((one) => one.letters);
 	return `<h2 id="emails">Emails</h2><p>${
 		emails
@@ -539,6 +540,7 @@ async function running({ all, db, person, emails }: Now): Promise<string> {
 	} ${writes.length > 0 ? `Sponsors of ${esc(list(writes.map((one) => one.name)))} are written to.` : "Sponsors aren’t written to."} ${to("letters", "Emails to sponsors")}</p>
 		<h2 id="people">People</h2><p>${staff === 0 ? "Only administrators work here." : `${count(staff, "person has a job", "people have a job").replace(/^./, (first) => first.toUpperCase())} here besides the administrators.`} You can let others in to read, to sell and book, or to manage placements too, on every website or some. ${to("staff", "People")}, <a href="/guide/docs/admin#letting-others-in">what each job can do</a></p>
 		<h2 id="connections">Other tools</h2><p>${connections === 0 ? "Nothing is connected." : `${count(connections, "connection is", "connections are").replace(/^./, (first) => first.toUpperCase())} set up.`} A CRM can be told about requests and orders, and a spreadsheet can read results. ${to("connections", "Connections")}, <a href="/guide/docs/connections">how they work</a></p>
+		<p>${keys === 0 ? "No program has a key." : `${count(keys, "program has a key", "programs have a key").replace(/^./, (first) => first.toUpperCase())}.`} One of yours can look up what is free, book a draft or read results. <a href="/guide/docs/api">How to write one</a></p>
 		<p>Claude can run this server with you: book, pause, report. ${to("claude", "Connect Claude")}, <a href="/guide/docs/claude">what it can do</a></p>
 		<h2 id="updates">Updates</h2><p>It runs version ${VERSION}. ${newer ? `<strong>Version ${esc(newer)} is available.</strong> <a href="https://github.com/${UPSTREAM}/releases/tag/v${esc(newer)}">What changed</a>.` : "It knows of no newer one."} ${
 			{

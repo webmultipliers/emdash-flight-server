@@ -53,7 +53,7 @@ import { accounts } from "./screens/accounts.ts";
 import { availability } from "./screens/availability.ts";
 import { backups } from "./screens/backup.ts";
 import { connecting } from "./screens/claude.ts";
-import { connections } from "./screens/connections.ts";
+import { connections, type Keys } from "./screens/connections.ts";
 import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
 import type { Guide } from "./screens/guide.ts";
@@ -203,6 +203,7 @@ export interface Details {
 	staff?: Staff;
 	/** On the Connections screen. */
 	connections?: Connection[];
+	keys?: Keys;
 	/** On the Backup screen: a file from another ad server, and what came from earlier ones. */
 	imports?: Importing;
 }
@@ -242,7 +243,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 	if (view === "backup") return backups(all, server, details.imports, details.size);
 	if (view === "version") return version({ news: details.news, ran: details.ran });
 	if (view === "claude") return connecting(server);
-	if (view === "connections") return connections(all, details.connections ?? [], details.stripe ?? null, server);
+	if (view === "connections") return connections(all, details.connections ?? [], details.stripe ?? null, details.keys ?? { all: [], given: {} }, server);
 	if (view === "accounts") return accounts(id, all, details.accounts ?? [], given, server, details.invite);
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);
 	if (view === "templates") return templates(id, all, details.templates ?? { list: [] }, given, server);

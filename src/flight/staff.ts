@@ -99,6 +99,9 @@ const OPEN: View[] = [
 	...(["orders", "flights", "creatives", "sponsors", "mentions", "placements", "packages", "codes", "prospects", "sites"] as const),
 ];
 
+/** Whether a job is enough for a change to one kind of record. */
+export const changes = (job: Job, table: Listed): boolean => enough(job, CHANGES[table]);
+
 const enough = (job: Job, least: Job | undefined): boolean => least !== undefined && RANK.indexOf(job) >= RANK.indexOf(least);
 /** Templates have no site, and hold what one asks and writes. So they are for whoever works on all of them. */
 const apart = (sites: number[] | undefined, what: unknown): boolean => sites !== undefined && String(what).startsWith("template");
@@ -240,10 +243,12 @@ export async function whoIs(db: D1Database, user: { id: string; role: number } |
 	const found = await db.prepare("SELECT job, sites FROM staff WHERE person = ?").bind(user.id).first<{ job: string; sites: string }>();
 	if (!found || !isJob(found.job)) return null;
 	if (found.sites === "") return { job: found.job };
-	const sites = found.sites.split(",").map(Number);
-	// Where there is no other site, everything is theirs, also what isn't used yet.
-	const other = await db.prepare(`SELECT 1 FROM sites WHERE id NOT IN ${listOf(sites)}`).first();
-	return { job: found.job, ...(other && { sites }) };
+	return { job: found.job, sites: await limitedTo(db, found.sites.split(",").map(Number)) };
+}
+
+/** The sites someone is limited to. Where there is no other one, everything is theirs, also what isn't used yet. */
+export async function limitedTo(db: D1Database, sites: number[]): Promise<number[] | undefined> {
+	return (await db.prepare(`SELECT 1 FROM sites WHERE id NOT IN ${listOf(sites)}`).first()) ? sites : undefined;
 }
 
 const NOT_YOURS = "Your job here doesn’t include that. Ask an administrator.";
@@ -288,18 +293,29 @@ export async function permit(db: D1Database, person: Person, interaction: BlockI
 		if (change) about.push(["creatives", change.creative_id]);
 	}
 	const named = interaction.type === "form_submit" ? naming(interaction.values) : {};
+	// Turns and later ads are read from the flight's own form, which names its new ad elsewhere.
+	if (asked.verb === "ads" && interaction.type === "form_submit" && Number(interaction.values.add) > 0) named.creatives = [Number(interaction.values.add)];
+	await inReach(db, person.sites, about, named, now);
+}
+
+/** Refuse a change to records that aren't theirs alone, or that names one of a site they don't work on. */
+export async function inReach(
+	db: D1Database,
+	sites: number[],
+	about: [Listed, number][],
+	named: Partial<Record<Listed, number[]>>,
+	now: number,
+): Promise<void> {
 	const all = await load(db, {
 		now,
-		sites: person.sites,
+		sites,
 		ids: Object.fromEntries(about.map(([table]) => [table, about.filter((one) => one[0] === table).map((one) => one[1])])),
 	});
 	for (const [table, id] of about) {
 		if (!(all[table] as { id: number }[]).some((one) => one.id === id)) throw new Problem("That is gone, or belongs to a site you don’t work on.");
-		if (await reaches(db, person, table, id)) throw new Problem("It is also used on a site you don’t work on. Ask an administrator to change it.");
+		if (await reaches(db, { sites }, table, id)) throw new Problem("It is also used on a site you don’t work on. Ask an administrator to change it.");
 	}
-	// Turns and later ads are read from the flight's own form, which names its new ad elsewhere.
-	if (asked.verb === "ads" && interaction.type === "form_submit" && Number(interaction.values.add) > 0) named.creatives = [Number(interaction.values.add)];
-	const seen = await load(db, { now, sites: person.sites, ids: named });
+	const seen = await load(db, { now, sites, ids: named });
 	for (const [table, ids] of Object.entries(named) as [Listed, number[]][])
 		if (ids.some((id) => !(seen[table] as { id: number }[]).some((one) => one.id === id)))
 			throw new Problem("Something in this form is gone, or belongs to a site you don’t work on.");

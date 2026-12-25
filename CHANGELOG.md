@@ -2,6 +2,12 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.98.0
+
+- **Let your own programs work here.** A program of yours can now look up what is free, book an ad as a draft and read its results: a booking form, a script for a whole season, a report your team gets each morning. Under **Server**, **Connections**, **Let a program work here** gives it a key. You choose what the key may do, from reading only to selling, on which websites, and how many calls a day it has. It gets no contact details unless you turn them on. A key can be replaced or taken back at once, and the log of changes names it. Your server describes its own calls, with your websites and placements in it. [How to write one](docs/api.md).
+- An ad costs what it did. A call from a program is one request and writes one row besides what it changes.
+- **Going back:** An older version doesn't answer programs. Their keys stay, and work again once you are back on this version or a later one.
+
 ## 0.97.0
 
 - **Results for ads in emails, in the right words.** An order's, a flight's and an email placement's screen now say under **In emails** how often the picture was loaded, how many of those loads came from a mail program that fetches pictures whether or not an email is read, how many had no reader's code, and how many clicks looked automatic.

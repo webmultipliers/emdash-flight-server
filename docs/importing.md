@@ -63,7 +63,7 @@ A flight comes turned off when it had a limit that can't be kept: how often one 
 
 Paved has no file of your sponsorships. Its help shows the list on its screen, with the columns Advertiser, Format, Status, Due By and Run Date. Copy that table into a spreadsheet with those names on top, save it as CSV, and choose it.
 
-Your sponsors come. Their bookings don't, and the screen names each one: they are places in newsletters, which this server doesn't have. No list of a real account was tried.
+Your sponsors come. Their bookings don't, and the screen names each one: they are written into a newsletter, and this server puts no ad there but [a banner it serves itself](email-ads.md). No list of a real account was tried.
 
 The report of Paved's Ad Network, with its earnings for each send, names no sponsor, so nothing comes from it.
 

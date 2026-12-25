@@ -4,7 +4,7 @@
 
 It is for publishers who sell to their own sponsors, and would rather run the program than rent it. If you use Sponsy, Broadstreet or Revive Adserver, [here is what is different, and what you would lose](docs/compare.md).
 
-You run it in your own Cloudflare account. It decides which sponsor shows in each spot, counts what was served, seen and clicked, and sets no cookies. The only thing a reader's browser keeps is what that reader asked for: a sponsor they chose not to see.
+You run it in your own Cloudflare account. It decides which sponsor shows in each spot, counts what was served, seen and clicked, and sets no cookies. A reader's browser keeps only what that reader pressed: a sponsor they chose not to see, and until they close the tab, an ad they closed.
 
 ![The Overview: what is live, what ends soon and what was counted on each day](docs/overview.png)
 
@@ -93,7 +93,9 @@ This is a young project: its first release was in December 2026. Its rules, limi
 - setting it up with the Deploy button from brand-new Cloudflare and GitHub accounts ([#27](https://github.com/webmultipliers/emdash-flight-server/issues/27)), and an update arriving in such a copy;
 - sending its emails through Cloudflare;
 - taking a live payment, with real money;
-- importing its files into QuickBooks Online or Xero.
+- importing its files into QuickBooks Online or Xero;
+- [ads in emails](docs/email-ads.md), in a real inbox;
+- [bringing records](docs/importing.md) from a real Google Ad Manager or Paved account, and loading its file for leaving into a running Revive Adserver.
 
 Some newer features were looked at only in Chromium, the browser behind Chrome and Edge. If you try one of these, [tell us how it went](https://github.com/webmultipliers/emdash-flight-server/issues).
 

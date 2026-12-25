@@ -139,7 +139,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/feeds.ts`         | Orders, requests, payments and results as flat rows, for those messages and for the read-only addresses |
 | `src/flight/backup.ts`        | Everything in one file, and an empty server made from one                                       |
 | `src/flight/import.ts`        | Bringing another ad server's records or a spreadsheet's bookings here: keeping what a file says, importing it, its pictures, and undoing it |
-| `src/flight/imports/`         | Reading those files (`revive.ts`, and `sheet.ts` for a spreadsheet and what is asked about it) as one shape (`source.ts`), and what it becomes here (`plan.ts`). Pure |
+| `src/flight/imports/`         | Reading those files (`revive.ts`, `google.ts` for a report of Google Ad Manager, `paved.ts`, and `sheet.ts` for a spreadsheet and what is asked about it) as one shape (`source.ts`), where placements of a file without websites go (`places.ts`), and what it all becomes here (`plan.ts`). Pure |
+| `src/flight/leave.ts`         | The other way: SQL for a new Revive, and what of the records it can't hold                       |
 | `src/flight/zip.ts`           | Writes and reads that file. Pure                                                                |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
 | `src/flight/pricing.ts`       | What a package costs on some days, rule by rule, and the price that is suggested to the operator. Pure |
@@ -248,6 +249,7 @@ By subject. Read the ones for what you change.
 - D1 refuses what SQLite takes: more than 100 values in a statement, more than 5 queries joined by `UNION`, and a `LIKE` pattern over 50 bytes. Rows without a limit go in with `insertAll()` (`decide.ts`) or as one JSON value, and a search uses `instr()`. The tests' own database refuses the first two, and `tests/workerd.test.ts` runs what comes near a limit on Cloudflare's own.
 - A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's. What it takes is up to `MOST_FILE`, and the Backup screen says how big the last one was (`sizeOf()`), without making one.
 - An import puts nothing live and emails nobody: what ran comes as a draft, and a flight that loses a limit comes turned off with the reason. What doesn't come is always said. Its records are checked by `clean()` (`store.ts`), so a new rule or field in `CLEAN` holds there too, and another program is read by a new file in `imports/` that returns a `Source`. What a spreadsheet says in a way that can be read two ways is asked, never guessed, and its cells are kept as they are until then.
+- What leaves for Revive (`leave.ts`) is written so that `imports/revive.ts` reads it back the same, and what isn't the same is on the list its page shows: `tests/leave.test.ts` holds both. Everything in it is paused or over. A new kind of ad or a new way of aiming needs its line on that list.
 
 ### Choosing an ad
 

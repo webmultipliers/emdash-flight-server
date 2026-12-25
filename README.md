@@ -40,7 +40,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Put ads on WordPress | [WordPress](docs/wordpress.md) |
 | Put ads on Ghost, or a website made with EmDash | [Ghost and EmDash](docs/ghost-and-emdash.md) |
 | Put ads in a newsletter or another email | [Ads in your emails](docs/email-ads.md) |
-| Bring bookings from a spreadsheet, or records from Revive Adserver | [Importing](docs/importing.md) |
+| Bring bookings from a spreadsheet, Google Ad Manager or Revive Adserver, or leave for Revive | [Importing](docs/importing.md) |
 | Connect a spreadsheet, a CRM or bookkeeping | [Connections](docs/connections.md) |
 | Let your own programs book ads and read results | [The API](docs/api.md) |
 | Run it with Claude | [Claude](docs/claude.md) |

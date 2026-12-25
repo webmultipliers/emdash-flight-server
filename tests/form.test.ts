@@ -12,6 +12,7 @@ test("a label's name ends at its first sentence, colon, comma or bracket", () =>
 	assert.deepEqual(said("Link"), { label: "Link", hint: "" });
 	assert.deepEqual(said("Last day (leave empty for no end)"), { label: "Last day", hint: "Leave empty for no end." });
 	assert.deepEqual(said("Name, for your own lists"), { label: "Name", hint: "For your own lists." });
+	assert.deepEqual(said("Ad unit “Side, right (2)”, as the file names it"), { label: "Ad unit “Side, right (2)”", hint: "As the file names it." });
 	assert.deepEqual(said("Status: only an Authorized order runs"), { label: "Status", hint: "Only an Authorized order runs." });
 	assert.deepEqual(said("Day it is out. A sponsor gets a link to it"), {
 		label: "Day it is out",

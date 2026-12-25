@@ -7,7 +7,7 @@ export interface Remark {
 }
 
 export interface Source {
-	from: "revive" | "sheet";
+	from: "revive" | "google" | "paved" | "sheet";
 	/** `here` is the ID of one the server has already, which is used as it is. */
 	sites: { ref: string; name: string; domains: string[]; here?: number }[];
 	/** The pages flights are for, to be chosen on their site. */
@@ -97,3 +97,15 @@ export function domainOf(address: string): string {
 		return "";
 	}
 }
+
+/** The first characters of a name that fit, without half a word where that can be helped. */
+export function short(name: string, most: number): string {
+	const letters = [...name.trim()];
+	if (letters.length <= most) return letters.join("");
+	const cut = letters.slice(0, most + 1).join("");
+	return (cut.includes(" ") ? cut.slice(0, cut.lastIndexOf(" ")) : letters.slice(0, most).join("")).trim();
+}
+
+/** A few names, and how many there are besides. */
+export const listed = (names: string[]): string =>
+	`${names.slice(0, 5).join(", ")}${names.length > 5 ? ` and ${(names.length - 5).toLocaleString("en-US")} more` : ""}`;

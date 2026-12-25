@@ -1,0 +1,12 @@
+"Report","Bookings of 2027"
+"Date range","Jan 1, 2027 - Mar 31, 2027"
+
+Advertiser,Advertiser primary contact,Order,Order ID,Order PO number,Line item,Line item ID,Line item type,Line item start date,Line item end date,Line item cost type,Line item rate,Line item contracted quantity,Line item currency code,Line item computed status,Line item frequency cap,Ad unit (all levels),Creative,Creative ID,Creative type,Creative click-through URL,Rendered creative size,Total impressions
+Acme & Sons,ann@acme.example,Acme spring,501,PO-77,Header in January,9001,Sponsorship,2027-01-05,2027-01-31,CPD,$20.00,100,USD,Completed,-,garden.example » Header (header_top),Spades,301,Image,https://acme.example/spades,728 x 90,"12,345"
+Acme & Sons,ann@acme.example,Acme spring,501,PO-77,Header in January,9001,Sponsorship,2027-01-05,2027-01-31,CPD,$20.00,100,USD,Completed,-,garden.example » Header (header_top),Spades,301,Image,https://acme.example/spades,728 x 90,"9,111"
+Acme & Sons,ann@acme.example,Acme spring,501,PO-77,Side by views,9002,Standard,2027-02-01,2027-02-28,CPM,$5.00,"100,000",USD,Delivering,3 impressions per day,garden.example » Side » Box,Rakes,302,Image,https://acme.example/rakes,300 x 250,1
+Acme & Sons,ann@acme.example,Acme spring,501,PO-77,Side by views,9002,Standard,2027-02-01,2027-02-28,CPM,$5.00,"100,000",USD,Delivering,3 impressions per day,garden.example » Side » Box,Rakes in HTML,303,Third party,https://acme.example/rakes,300 x 250,1
+Boat Show,-,Boats,502,-,Boats by click,9003,Bulk,2027-03-01,2027-03-10,CPC,$0.50,400,USD,Ready,-,garden.example » Foot » Box,Boats,304,Image,https://boats.example/,300 x 250,1
+Garden News,-,Own ads,503,-,Read us,9004,House,2027-01-01,Unlimited,CPM,$0.00,-,USD,Delivering,-,garden.example » Side » Box,Read us,305,Image,https://garden.example/join,300 x 250,1
+-,-,-,-,-,Open auction,-,Ad Exchange,-,-,-,-,-,-,-,-,garden.example » Header (header_top),-,-,-,-,728 x 90,5000
+Total,,,,,,,,,,,,,,,,,,,,,,"26,460"

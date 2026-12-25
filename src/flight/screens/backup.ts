@@ -11,6 +11,8 @@ import { heading } from "./shared.ts";
 
 /** Where the middleware answers. */
 export const EXPORT = "/_emdash/admin/flight-backup.zip";
+/** What a new Revive Adserver would get (leave.ts). The file is at the same address with .sql behind it. */
+export const LEAVE = "/_emdash/admin/flight-revive";
 export const RESTORE = "/_emdash/admin/flight-restore";
 
 /** Replacing the key that proves an ad came from here (key.ts). */
@@ -102,6 +104,15 @@ export function backups(all: Records, server: string, imports: Importing = { fin
 					} as Block,
 				]),
 		...bringing(imports, server),
+		heading("Move to Revive Adserver"),
+		{
+			type: "context",
+			text: "Your sites, sponsors, ads and orders as a file for a new Revive, so that you can leave. You read first what it can’t hold, and nothing changes here.",
+		},
+		{
+			type: "actions",
+			elements: [{ type: "link", label: "See what would go", appearance: "secondary", target: { kind: "external", url: `${server}${LEAVE}` } }],
+		},
 		...signing(),
 	];
 }

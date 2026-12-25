@@ -28,6 +28,18 @@ export function dayIn(now: number, timeZone: string): string {
 	return `${year}-${month}-${day}`;
 }
 
+/** The moment a day starts there, in seconds. */
+export function startOf(day: string, timeZone: string): number {
+	const wanted = Date.parse(`${day}T00:00:00Z`) / 1000;
+	let at = wanted;
+	// Twice, because the clocks can change between the first guess and the day.
+	for (let turn = 0; turn < 2; turn++) {
+		const { year, month, day: its, hour, minute, second } = parts(at, timeZone);
+		at += wanted - Date.parse(`${year}-${month}-${its}T${hour}:${minute}:${second}Z`) / 1000;
+	}
+	return at;
+}
+
 /** The hour of the day it is there, from 0 to 23. */
 export const hourIn = (now: number, timeZone: string): number => Number(parts(now, timeZone).hour);
 

@@ -7,7 +7,7 @@
 
 import { MOST_ADS, MOST_TURNS } from "../ads.ts";
 import { LIMITS, SIZE } from "../creative.ts";
-import { asKey, domainOf, emptySource, type Source } from "./source.ts";
+import { asKey, domainOf, emptySource, short, type Source } from "./source.ts";
 
 export type SqlRow = Record<string, string | null>;
 
@@ -107,14 +107,6 @@ export function readSql(file: string): Record<string, SqlRow[]> | null {
 		?.slice(0, -"campaigns".length);
 	if (prefix === undefined) return null;
 	return Object.fromEntries(TABLES.map((name) => [name, rows.get(prefix + name) ?? []]));
-}
-
-/** The first characters of a name that fit, without half a word where that can be helped. */
-function short(name: string, most: number): string {
-	const letters = [...name.trim()];
-	if (letters.length <= most) return letters.join("");
-	const cut = letters.slice(0, most + 1).join("");
-	return (cut.includes(" ") ? cut.slice(0, cut.lastIndexOf(" ")) : letters.slice(0, most).join("")).trim();
 }
 
 /** Read a copy of Revive's database, or null when it isn't one. */

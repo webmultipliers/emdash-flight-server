@@ -1,8 +1,8 @@
 # Bringing your bookings here
 
-You can bring your bookings from [a spreadsheet](#from-a-spreadsheet), or your sponsors, ads, orders and flights [from Revive Adserver](#from-revive-adserver). You choose a file, look at what it would become, and import it if you like what you see.
+You can bring your bookings from [a spreadsheet](#from-a-spreadsheet), or your sponsors, ads, orders and flights [from Google Ad Manager](#from-google-ad-manager) or [Revive Adserver](#from-revive-adserver). From [Paved](#from-paved) come your sponsors. You choose a file, look at what it would become, and import it if you like what you see.
 
-An administrator does this, in the admin under **Server**, **Backup**, with **Choose a file**.
+An administrator does this, in the admin under **Server**, **Backup**, with **Choose a file**. The same screen has a file for [leaving for Revive](#leaving-for-revive-adserver).
 
 ## From a spreadsheet
 
@@ -28,6 +28,44 @@ What to know:
 - **Rows that don't come** are listed with their number in the file, and why. A row with a total is one of them.
 - **A sponsor you have already**, by the same name, gets the bookings and isn't changed.
 - **A file imported twice comes twice.** Undo one of them, as [below](#4-undo-it).
+
+## From Google Ad Manager
+
+Ad Manager has no file of your bookings, but a report has most of what is in them. This reads the report's columns by the names that Google documents. No export of a real account was tried, so read closely what it would become.
+
+1. **Add your website first**, as in [From nothing to a sold ad](start.md).
+2. **Make a report.** In Ad Manager, open **Reports** and create an interactive one, for a time that has every booking you want. A line item is in it only if it had an impression or whatever else the report counts.
+3. **Add these dimensions**: Advertiser, Order, Order ID, Line item, Line item ID, Line item type, Line item start date, Line item end date, Line item computed status, Line item cost type, Line item rate, Line item contracted quantity, Line item currency code, Ad unit (all levels), Creative, Creative ID, Creative type, Creative click-through URL and Rendered creative size. Four are needed: Advertiser, Order, Line item and Line item start date. What another lacks is said, or asked. Order PO number, Line item frequency cap and Advertiser primary contact are read too.
+4. **Export it as CSV**, and choose the file here. Set Ad Manager to English first, because the columns are found by their English names. A CSV from its API is read as well.
+5. **Say where its ad units go.** Each is one of your placements, a new one, or left out. One with the same name or key as yours is found by itself.
+6. **Look at what comes**, and press **Import this**.
+
+| Google Ad Manager | Here |
+| --- | --- |
+| Advertiser | Sponsor |
+| Order | Order, with the sum of its line items as its price |
+| Line item in an ad unit | Flight |
+| Sponsorship | The whole placement, unless the report has its goal in percent |
+| Standard and bulk, by impressions | Flight with that goal |
+| House | Flight in a house order of its own |
+| Creative | Creative, without its picture |
+| Ad unit | Placement |
+
+What a report doesn't hold:
+
+- **Pictures.** Upload each ad's picture here. Creatives of code come as an ad without one, so make them again as [HTML ads](implementation.md#html-ads).
+- **Whom a line item is for**, such as countries, devices or key-values. Set it on the flight before you authorize its order.
+- **What Google sells itself**: Ad Exchange, AdSense and programmatic deals have no sponsor of yours, and stay out.
+
+A flight comes turned off when it had a limit that can't be kept: how often one reader sees an ad, a number of clicks, or one goal for several ad units.
+
+## From Paved
+
+Paved has no file of your sponsorships. Its help shows the list on its screen, with the columns Advertiser, Format, Status, Due By and Run Date. Copy that table into a spreadsheet with those names on top, save it as CSV, and choose it.
+
+Your sponsors come. Their bookings don't, and the screen names each one: they are places in newsletters, which this server doesn't have. No list of a real account was tried.
+
+The report of Paved's Ad Network, with its earnings for each send, names no sponsor, so nothing comes from it.
 
 ## From Revive Adserver
 
@@ -89,3 +127,33 @@ Then put this server's script on your website, as in [From nothing to a sold ad]
 - **Prices for each click, sale or thousand views without a number.** There is no total to bring. Write what you agreed on the order.
 - **Zones for pop-ups, emails and videos.**
 - **Pictures inside Revive's database.** Upload those yourself.
+
+## Leaving for Revive Adserver
+
+If you want to stop using this server, your sites, placements, sponsors, ads and orders can go to Revive. Under **Server**, **Backup**, press **See what would go**. The page lists what Revive can't hold or holds in another way. Nothing changes here.
+
+1. **Install Revive**, a new one with nothing in it. In one that has records already, the file stops at the first number that is taken.
+2. **Press Download the file.** It is SQL, and has your sponsors' contact details in it.
+3. **Load it into Revive's database.** In phpMyAdmin, open that database, press **Import** and choose the file. Or run `mysql your_database < revive-2027-01-05.sql`. If your tables start with something other than `rv_`, change that in the file first.
+4. **Rebuild the banner cache** in Revive, under **Maintenance**.
+5. **Look at each campaign, and start it.** All of them are paused or over.
+6. **Put Revive's tags on your website** in place of this server's script.
+7. **Upload the pictures to Revive.** Until then its banners load them from here, so do it before you turn this server off.
+
+| Here | Revive |
+| --- | --- |
+| Site | Website |
+| Placement | Zone, or two where it takes text and pictures |
+| Sponsor | Advertiser |
+| Order | Campaign, or several where its flights differ in days, share or ads |
+| Creative that is text, an image or a banner | Banner |
+| Exclusive, or a share of voice | Override campaign, with the percent as its weight |
+| Flight with a goal and a last day | Contract campaign |
+
+What stays behind:
+
+- **Every other kind of ad**, such as HTML ads, cards and films.
+- **Whom a flight is for.** The list says what each one had, for you to add as delivery rules.
+- **What was counted, invoices, payments, packages, requests, posts, notes and tags.** Download a [backup](backup.md) and your reports.
+
+The file was loaded into a MariaDB database with Revive's own tables, and read back here the same. It wasn't tried in a running Revive.

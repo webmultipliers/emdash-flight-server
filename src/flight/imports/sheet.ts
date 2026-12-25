@@ -17,7 +17,7 @@ const MOST_COLUMNS = 60;
 /** How far down the names of the columns can be, under a title. */
 const DEEPEST = 10;
 /** The unknown placements that are asked about, so that a wrong column doesn't make a form without an end. */
-const MOST_PLACES = 25;
+export const MOST_PLACES = 25;
 
 /** What a column can be, what it is called in the form, and what people call it. The first name is the one in the example. */
 export const FIELDS = {
@@ -85,7 +85,7 @@ export interface SheetAsks {
 }
 
 /** Words as they are compared: small, without accents and signs. */
-const plain = (words: string): string =>
+export const plain = (words: string): string =>
 	words
 		.normalize("NFKD")
 		.replace(/[\u0300-\u036f]/g, "")
@@ -105,7 +105,7 @@ export function readText(file: Uint8Array): string {
 }
 
 /** The cells of a CSV file. */
-function cellsOf(text: string, between: string, most = Infinity): string[][] {
+export function cellsOf(text: string, between: string, most = Infinity): string[][] {
 	const rows: string[][] = [[]];
 	let [cell, quoted] = ["", false];
 	for (let at = 0; at < text.length; at++) {
@@ -195,7 +195,7 @@ interface Said {
 const year = (typed: string | undefined): number | undefined => (typed === undefined ? undefined : Number(typed) + (typed.length < 3 ? 2000 : 0));
 
 /** One date, null when it is none, or "order" when it can be read two ways and nobody said which. */
-function readOne(typed: string, order: SheetChoices["order"]): Said | null | "order" {
+export function readOne(typed: string, order: SheetChoices["order"]): Said | null | "order" {
 	const text = tidy(typed)
 		.replace(/[T ]\d{1,2}:\d{2}(:\d{2})?(\.\d+)?( ?[ap]m)?Z?$/i, "")
 		.replace(/\b(mon|tues?|wed(nes)?|thu(rs?)?|fri|sat(ur)?|sun)(day)?\b[.,]*/gi, "")
@@ -243,7 +243,7 @@ function readBoth(typed: string, order: SheetChoices["order"]): [Said, Said | un
 	return from === "order" || to === "order" ? "order" : from && to ? [from, to] : null;
 }
 
-const written = ({ y, m, d }: Said): string => {
+export const written = ({ y, m, d }: Said): string => {
 	const day = [String(y).padStart(4, "0"), String(m).padStart(2, "0"), String(d).padStart(2, "0")].join("-");
 	return isDay(day) ? day : "";
 };

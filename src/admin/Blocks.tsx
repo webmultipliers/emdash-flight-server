@@ -67,10 +67,10 @@ function Part({ block, send }: { block: Block; send: Send }) {
 			if (columns.every((one) => one.label === ""))
 				return (
 					<dl className="flight-said">
-						{rows.map((row) => {
+						{rows.map((row, at) => {
 							const [what, said] = columns.map((one) => wordsOf(row[one.key]));
 							return (
-								<div key={what}>
+								<div key={`${what}-${at}`}>
 									<dt>{what}</dt>
 									<dd>{said}</dd>
 								</div>

@@ -2,6 +2,10 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.4
+
+- **An ad no longer waits for a reader who left.** The first reader after a server started, or after a pause in the traffic, fetches a few things that the next ones use too. If that reader left at just that moment, the ones after them could get no ad, or an email without its picture, until Cloudflare started the server anew. Now each gets an answer. Whether this ever happened on a running server isn't known. An ad costs what it did.
+
 ## 0.99.3
 
 Fixes from a second check of everything, end to end. An ad costs what it did.

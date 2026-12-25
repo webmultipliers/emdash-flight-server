@@ -21,19 +21,19 @@ interface Keys {
 	old: { secret: string; until: number }[];
 	/** What a sponsor's name for a reader's browser is made with. Replacing the key leaves it, so that what readers hid stays hidden. */
 	hide: string;
-	/** When it was read, by this Worker's clock. */
+	/** When the read of it began, by this Worker's clock. */
 	at: number;
 }
 
-const kept = new WeakMap<D1Database, Promise<Keys>>();
-const looking = new WeakSet<D1Database>();
+const kept = new WeakMap<D1Database, Keys>();
 
 async function read(db: D1Database): Promise<Keys> {
 	await ready(db);
+	const at = Date.now() / 1000;
 	const { results } = await db
 		.prepare(`SELECT key, value FROM meta WHERE key IN ('secret', 'hide') OR (key > '${OLD}' AND key < 'secret/')`)
 		.all<{ key: string; value: string }>();
-	return keysIn({ values: Object.fromEntries(results.map((row) => [row.key, row.value])), at: Date.now() / 1000 });
+	return keysIn({ values: Object.fromEntries(results.map((row) => [row.key, row.value])), at });
 }
 
 function keysIn({ values, at }: Meta): Keys {
@@ -43,32 +43,25 @@ function keysIn({ values, at }: Meta): Keys {
 	return { secret, hide, old: old.map(([key, value]) => ({ secret: value, until: Number(key.slice(OLD.length)) })), at };
 }
 
-/** Read the keys again. Those who ask while it is read get the same answer. */
-function look(db: D1Database): Promise<Keys> {
-	const running = kept.get(db);
-	if (running && looking.has(db)) return running;
-	looking.add(db);
-	const next = read(db)
-		.catch((error) => {
-			// The one it has still works. Without one, the next to ask tries again.
-			if (running) return running;
-			kept.delete(db);
-			throw error;
-		})
-		.finally(() => looking.delete(db));
-	kept.set(db, next);
+/** Read the keys again. Each who asks reads for themselves, because nobody can wait for a request whose reader may leave. */
+async function look(db: D1Database): Promise<Keys> {
+	const next = await read(db).catch((error) => {
+		// The ones it has still work.
+		const have = kept.get(db);
+		if (have) return have;
+		throw error;
+	});
+	// A read that began later can say something newer, so it stays.
+	if ((kept.get(db)?.at ?? 0) <= next.at) kept.set(db, next);
 	return next;
 }
 
 async function keys(db: D1Database): Promise<Keys> {
 	// The first ones are what the start read anyway. A reader who meets a Worker that just started waits for one trip less.
-	if (!kept.has(db)) {
-		const first = ready(db).then(keysIn);
-		kept.set(db, first);
-		first.catch(() => kept.get(db) === first && kept.delete(db));
-	}
-	const have = await (kept.get(db) ?? look(db));
-	return Date.now() / 1000 - have.at < FRESH ? have : look(db);
+	const have = kept.get(db) ?? keysIn(await ready(db));
+	if (Date.now() / 1000 - have.at >= FRESH) return look(db);
+	if (!kept.has(db)) kept.set(db, have);
+	return have;
 }
 
 /** The key that signs now. */

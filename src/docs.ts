@@ -87,10 +87,10 @@ export async function readDocs(guide: string): Promise<Docs> {
 	return Object.fromEntries(all.sort(([one], [other]) => place(one) - place(other)));
 }
 
-let read: Promise<Docs> | undefined;
+let read: Docs | undefined;
 
 /** The same, read once for each started Worker. */
-export function docs(): Promise<Docs> {
-	read ??= readDocs("/guide/docs/");
+export async function docs(): Promise<Docs> {
+	read ??= await readDocs("/guide/docs/");
 	return read;
 }

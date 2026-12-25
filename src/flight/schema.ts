@@ -1099,22 +1099,21 @@ export const MIGRATIONS: string[][] = [
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */
-const started = new WeakMap<D1Database, Promise<Meta>>();
+const started = new WeakMap<D1Database, Meta>();
 
 /**
  * Bring the database up to date and return what `meta` says, with the secret tokens are signed with.
- * Costs one read when a Worker starts, and nothing after.
+ * Costs one read when a Worker starts, and nothing after. Requests that come during that read make
+ * their own: one that waited for another's would never be answered if that reader left.
  */
-export function ready(db: D1Database): Promise<Meta> {
-	let running = started.get(db);
-	if (!running) {
-		running = start(db).catch((error) => {
-			started.delete(db);
-			throw error;
-		});
-		started.set(db, running);
-	}
-	return running;
+export async function ready(db: D1Database): Promise<Meta> {
+	const before = started.get(db);
+	if (before) return before;
+	const meta = await start(db);
+	// Another one may have been first. Everyone goes by the same.
+	const first = started.get(db) ?? meta;
+	started.set(db, first);
+	return first;
 }
 
 async function start(db: D1Database): Promise<Meta> {
@@ -1153,13 +1152,14 @@ async function start(db: D1Database): Promise<Meta> {
 	return made;
 }
 
-/** What a started Worker read from `meta`, and when by its own clock, in seconds. */
+/** What a started Worker read from `meta`, and when it began to by its own clock, in seconds. */
 export interface Meta {
 	values: Record<string, string>;
 	at: number;
 }
 
 async function readMeta(db: D1Database): Promise<Meta> {
+	const at = Date.now() / 1000;
 	const { results } = await db.prepare("SELECT key, value FROM meta").all<{ key: string; value: string }>();
-	return { values: Object.fromEntries(results.map((row) => [row.key, row.value])), at: Date.now() / 1000 };
+	return { values: Object.fromEntries(results.map((row) => [row.key, row.value])), at };
 }

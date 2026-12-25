@@ -53,6 +53,11 @@ test("a page on another domain, one that fails and one that never answers are ea
 	assert.match(await look("https://shop.example/", answer("", 200, "https://shop.test/")), /on shop\.test, which isn’t one of Shop’s domains/);
 	assert.match(await look("https://shop.example/", answer("", 403)), /error \(403\)/);
 	assert.match(await look("https://shop.example/", () => Promise.reject(new Error("timeout"))), /didn’t open/);
+	// A page without an end is left where enough of it was read.
+	let sent = 0;
+	const endless = new ReadableStream<Uint8Array>({ pull: (to) => to.enqueue(new Uint8Array(500_000).fill(32 + (sent++ % 2))) });
+	assert.match(await look("https://shop.example/", async () => new Response(endless)), /script/);
+	assert.ok(sent < 8, `${sent} pieces were read`);
 	// Nothing is fetched for an address that isn't the site's.
 	const never = () => assert.fail("fetched");
 	assert.match(await look("https://elsewhere.example/", never), /isn’t one of Shop’s domains/);

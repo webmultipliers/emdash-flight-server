@@ -22,3 +22,8 @@ overrides:
   "css-select@6>domutils": ^4.0.3
   "css-select@6>css-what": ^8.1.0
   "svgo@4>css-what": ^8.1.0
+
+# It keeps a passkey's key wrong when half of it starts with a zero, so that 1 in
+# 256 never signs in. tests/accounts.test.ts fails if that comes back.
+patchedDependencies:
+  "@oslojs/crypto@1.0.1": patches/@oslojs__crypto@1.0.1.patch

@@ -217,10 +217,10 @@ function knowing({ site, spots, sold }: Shop): string {
 	return `${
 		kinds.every((one) => one.formats.length === 0)
 			? ""
-			: `<section id="needs"><h2>What your ad needs</h2><dl class="needs">${Object.keys(needs)
+			: `<section id="needs"><details class="part"><summary><h2>What your ad needs</h2></summary><dl class="needs">${Object.keys(needs)
 					.filter(takes)
 					.map((format) => `<dt>${esc(FORMATS[format])}</dt><dd>${esc(needs[format])}</dd>`)
-					.join("")}</dl></section>`
+					.join("")}</dl></details></section>`
 	}
 		<section id="how"><h2>How it goes</h2><ol>
 			<li><strong>You ask.</strong> Choose a package and a first day, and write your ad. You need no account, and asking isn’t a purchase.</li>
@@ -283,6 +283,7 @@ label[hidden] { display: none; }
 .cards button { align-self: start; margin-block-start: auto; }
 .price { font-size: 1.5rem; font-weight: 600; }
 .needs { grid-template-columns: 1fr; }
+section > .part { margin-block: 0; }
 .needs dt { color: inherit; font-weight: 600; }
 .needs dd { margin-block-end: 0.75rem; max-width: 44rem; }
 ol { max-width: 44rem; padding-inline-start: 1.25rem; }

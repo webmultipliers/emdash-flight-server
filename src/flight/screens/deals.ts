@@ -63,11 +63,14 @@ function toPitch(one: Prospect, all: Records, stage: Stage, waits: string) {
 export function dealing(all: Records, today: string, proposals: Proposal[] = []): Block[] {
 	const list = deals(all, today);
 	const [current, over] = [list.filter((one) => one.open), list.filter((one) => !one.open)];
+	const waiting = current.filter((one) => one.waits !== "");
 	const open: Block[] = [
-		stats(STAGES.map((stage) => ({ label: stage, value: current.filter((one) => one.stage === stage).length }))),
+		stats(STAGES.map((stage) => ({ label: stage, value: current.filter((one) => one.stage === stage).length })).filter((one) => one.value > 0)),
 		dealTable(current, all, "No deals yet. One starts with a prospect, a request or an order."),
 	];
 	const panels = [
+		// Where everything waits, or nothing does, one list says it.
+		...(waiting.length > 0 && waiting.length < current.length ? [{ label: `Waits for you: ${waiting.length}`, blocks: [dealTable(waiting, all, "")] }] : []),
 		{ label: `Open: ${current.length}`, blocks: open },
 		...(proposals.length > 0
 			? [
@@ -97,7 +100,7 @@ export function dealing(all: Records, today: string, proposals: Proposal[] = [])
 		{ type: "actions", elements: [go("Add a prospect", { view: "prospects", id: "new" })] },
 		{
 			type: "context",
-			text: "Worked out from your prospects, requests and orders, so there is nothing to keep up to date here. What waits for you comes first.",
+			text: "Worked out from your prospects, requests and orders, so there is nothing to keep up to date here.",
 		},
 		// With nothing else to show, the deals need no tab over them.
 		...(panels.length > 1 ? [{ type: "tab", block_id: "deals", panels } as Block] : open),

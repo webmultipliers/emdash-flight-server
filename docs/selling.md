@@ -275,7 +275,7 @@ A sponsor who can't choose sends up to three versions of their ad at once. On th
 
 The first version you use goes in the ad itself. Every other one becomes a creative of its own, and takes turns with it wherever that order shows the ad, as often as the ad does. How often each shows is on the [flight's screen](admin.md). The sponsor gets no more views than before, and their page says which versions you used.
 
-**Under each ad, you and the sponsor write to each other.** On the ad's screen it is **Talk with the sponsor**, and on their page **About this ad**. What was asked, approved, used and changed is in the same place, in the order it happened. They never see who of you wrote something. You get an email when they write. They get one if your website [emails its sponsors](emails.md#emails-to-sponsors). Neither says what was written, only that there is something new.
+**Under each ad, you and the sponsor write to each other.** On the ad's screen it is the tab **Talk with the sponsor**, and on their page it is under the ad. What was asked, approved, used and changed is in the same place, in the order it happened. They never see who of you wrote something. You get an email when they write. They get one if your website [emails its sponsors](emails.md#emails-to-sponsors). Neither says what was written, only that there is something new.
 
 ## Changes while an ad runs
 

@@ -66,6 +66,7 @@ A part that Kumo has is used as Kumo made it. If a block can't say what a screen
 **Pages sponsors see** (`sponsor.ts`, `proposals.ts`, `named.ts`, `kit.ts`)
 
 - They carry the site's name, logo and color, never this product's. They work without JavaScript, on a phone first, and print cleanly where a sponsor may keep them.
+- What someone has to do or came to read is open, and the rest is one line to press (`<details>`). A page that isn't a document stays within about two phone screens.
 - They never show another sponsor, a tier, a share or anything from the operator's own lists.
 
 **What a reader sees on a website** (`client/`)

@@ -11,6 +11,9 @@ overrides:
   css-select@6>css-what: ^8.1.0
   svgo@4>css-what: ^8.1.0
 
+patchedDependencies:
+  '@oslojs/crypto@1.0.1': 7ba3c1125e7f17b045f322c6f87c071b860ae8ac32739fba9fe0747990f24ea3
+
 importers:
 
   .:
@@ -4961,7 +4964,7 @@ snapshots:
 
   '@emdash-cms/auth@1.8.0(astro@7.5.2(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1))(kysely@0.29.10)':
     dependencies:
-      '@oslojs/crypto': 1.0.1
+      '@oslojs/crypto': 1.0.1(patch_hash=7ba3c1125e7f17b045f322c6f87c071b860ae8ac32739fba9fe0747990f24ea3)
       '@oslojs/encoding': 1.1.0
       '@oslojs/webauthn': 1.0.0
       astro: 7.5.2(@types/node@22.20.8)(esbuild@0.28.2)(yaml@2.9.1)
@@ -5622,7 +5625,7 @@ snapshots:
       '@oslojs/asn1': 1.0.0
       '@oslojs/binary': 1.0.0
 
-  '@oslojs/crypto@1.0.1':
+  '@oslojs/crypto@1.0.1(patch_hash=7ba3c1125e7f17b045f322c6f87c071b860ae8ac32739fba9fe0747990f24ea3)':
     dependencies:
       '@oslojs/asn1': 1.0.0
       '@oslojs/binary': 1.0.0
@@ -6335,7 +6338,7 @@ snapshots:
 
   arctic@3.7.0:
     dependencies:
-      '@oslojs/crypto': 1.0.1
+      '@oslojs/crypto': 1.0.1(patch_hash=7ba3c1125e7f17b045f322c6f87c071b860ae8ac32739fba9fe0747990f24ea3)
       '@oslojs/encoding': 1.1.0
       '@oslojs/jwt': 0.2.0
 
@@ -6730,7 +6733,7 @@ snapshots:
       '@emdash-cms/registry-verification': 0.4.1
       '@floating-ui/react': 0.27.20(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       '@modelcontextprotocol/sdk': 1.32.3(zod@4.6.7)
-      '@oslojs/crypto': 1.0.1
+      '@oslojs/crypto': 1.0.1(patch_hash=7ba3c1125e7f17b045f322c6f87c071b860ae8ac32739fba9fe0747990f24ea3)
       '@oslojs/encoding': 1.1.0
       '@phosphor-icons/react': 2.1.10(react-dom@19.2.4(react@19.2.4))(react@19.2.4)
       '@portabletext/toolkit': 5.0.2

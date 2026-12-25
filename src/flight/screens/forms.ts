@@ -44,6 +44,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		["For sponsors", ["renew_days", "pictures", "history"]],
 		["Changes while it runs", ["changing", "voice_least", "voice_most", "pause_most"]],
 	],
+	codes: [["Where and how often it works", ["packages", "wide", "ends", "uses"]]],
 	sites: [
 		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing"]],
 		["Consent", ["holds", "waits"]],

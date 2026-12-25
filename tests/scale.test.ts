@@ -86,7 +86,7 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 		);
 	}
 	assert.match(await visit("sponsors", undefined, { search: "sponsor 06000" }), /"#6000 /);
-	assert.match(await visit("orders", undefined, { page: "200" }), /"#1 .*"page":200/);
+	assert.match(await visit("orders", undefined, { page: "400" }), /"#1 .*"page":400/);
 	const flights = async (given: object) => {
 		const { list, rows } = (
 			JSON.parse(await visit("flights", undefined, given)) as { list?: { total: number; shows: { key: string; many: number }[] }; rows: object[] }[]

@@ -962,7 +962,6 @@ function talking(creative: Creative, all: Records, { said = [], talk }: Details,
 	const action = `talk:creatives:${creative.id}`;
 	const mailed = order && siteOf(order, all)?.letters;
 	return [
-		heading("Talk with the sponsor"),
 		// Without names for its columns it is drawn as a list, where long words aren't cut.
 		table(
 			[
@@ -1361,39 +1360,8 @@ function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
 	];
 }
 
-function related(view: Table, id: number, all: Records, stood: Stood[], details: Details, server: string, given: Record<string, string>, day: string): Block[] {
-	const flights = (of: (one: Stood) => boolean, placed = true): Block => flightTable(stood.filter(of), all, "No flights yet.", day, placed);
+function related(view: Table, id: number, all: Records, details: Details, server: string, day: string): Block[] {
 	switch (view) {
-		case "creatives": {
-			const one = all.creatives.find((each) => each.id === id) as Creative;
-			const words = !isWorded(one.format)
-				? []
-				: one.format === "image"
-					? [one.sponsored, one.title, one.desc, one.ctatext]
-					: [one.sponsored, one.desc, one.ctatext];
-			const image: Block[] = one.format !== "text" && IMAGE_KEY.test(one.img) ? [{ type: "image", url: `${server}/v1/image/${one.img}`, alt: one.alt }] : [];
-			return [
-				...previewing(one, all, details.preview, given),
-				...image,
-				...(words.length > 0 ? [{ type: "fields", fields: [{ label: "How it reads", value: words.filter(Boolean).join(" ") }] } as Block] : []),
-				heading("Flights"),
-				flights((flight) => holds(flight, id)),
-				...(all.mentions.some((each) => each.creative_id === id)
-					? [
-							heading("In newsletters, posts and episodes"),
-							mentionTable(
-								all.mentions.filter((each) => each.creative_id === id),
-								all,
-								day,
-								details.clicked,
-							),
-						]
-					: []),
-			];
-		}
-		case "codes":
-		case "prospects":
-			return [];
 		case "mentions":
 			return linking(all.mentions.find((one) => one.id === id) as Mention, all, server, details.clicks ?? []);
 		case "newsletters":
@@ -1457,6 +1425,40 @@ function tabbed(
 ): { panels: Panel[]; first?: string } | undefined {
 	const flights = (of: (one: Stood) => boolean, placed = true): Block => flightTable(stood.filter(of), all, "No flights yet.", day, placed);
 	switch (view) {
+		case "creatives": {
+			const one = all.creatives.find((each) => each.id === id) as Creative;
+			const words = !isWorded(one.format)
+				? []
+				: one.format === "image"
+					? [one.sponsored, one.title, one.desc, one.ctatext]
+					: [one.sponsored, one.desc, one.ctatext];
+			const read = words.filter(Boolean).join(" ");
+			const mentions = all.mentions.filter((each) => each.creative_id === id);
+			return {
+				// One that can't run yet has something to be filled in.
+				first: creativeProblems(one).length > 0 && !(details.said ?? []).some((each) => each.status === "new") ? "Settings" : undefined,
+				panels: [
+					{
+						label: "The ad",
+						blocks: [
+							...(one.format !== "text" && IMAGE_KEY.test(one.img) ? [{ type: "image", url: `${server}/v1/image/${one.img}`, alt: one.alt } as Block] : []),
+							...(read ? [{ type: "fields", fields: [{ label: "How it reads", value: read }] } as Block] : []),
+							...answered(one, all, details, given, sizesFor(one, all), server),
+							...previewing(one, all, details.preview, given),
+						],
+					},
+					{ label: "Talk with the sponsor", blocks: talking(one, all, details, given) },
+					{
+						label: "Where it runs",
+						blocks: [
+							flights((flight) => holds(flight, id)),
+							...(mentions.length > 0 ? [heading("In newsletters, posts and episodes"), mentionTable(mentions, all, day, details.clicked)] : []),
+						],
+					},
+					{ label: "Settings", blocks: [...(one.format === "html" && !one.archived ? made(one, details.code, server) : []), form] },
+				],
+			};
+		}
 		case "orders": {
 			const order = all.orders.find((one) => one.id === id) as Order;
 			const needs = details.said ? needsOf(order, all, details.said, day) : [];
@@ -1914,7 +1916,6 @@ export function record(
 		...(crowded.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at this issue again", description: crowded.join(" ") } as Block] : []),
 		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
 		...(missing.length > 0 ? [{ type: "banner", variant: "default", title: "What this ad loads", description: missing.join(" ") } as Block] : []),
-		...(creative?.format === "html" && !put?.on ? made(creative, details.code, server) : []),
 		...(flight
 			? [
 					stats([
@@ -1925,15 +1926,13 @@ export function record(
 					]),
 				]
 			: []),
-		...(creative ? answered(creative, all, details, given, sizesFor(creative, all), server) : []),
 		...(view === "prospects" ? pitching(all.prospects.find((one) => one.id === id) as Prospect, all, given, day) : []),
 		...(view === "codes" ? coding(all.codes.find((one) => one.id === id) as Discount, all, day, server) : []),
 		...(tabs
 			? [tabs]
 			: [
 					form,
-					...related(view, id, all, stood, details, server, given, day),
-					...(creative ? talking(creative, all, details, given) : []),
+					...related(view, id, all, details, server, day),
 					{ type: "accordion", label: "Changes, and deleting it", block_id: `past-${view}-${id}`, default_open: false, blocks: past } as Block,
 				]),
 	];

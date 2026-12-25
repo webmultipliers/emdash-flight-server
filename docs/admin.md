@@ -22,7 +22,7 @@ The menu has four folders, and Overview and Reports on their own.
 
 - **Requests**: what sponsors asked for on a site's own page, to book as a draft or decline.
 - **Prospects**: who you want to pitch, what, and when to follow up.
-- **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you. Its tabs hold your proposals and what ended lately.
+- **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you, which has a tab of its own. The other tabs hold your proposals and what ended lately.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
 - **Accounts**: one [sign-in](selling.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
 - **Packages**: some placements for some days, a spot in some issues of a newsletter, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
@@ -57,7 +57,7 @@ What became of every request in each placement, with [sold ads and your own side
 
 ### A record's screen
 
-A website, a placement, a package, a sponsor, an order and a flight open in tabs. The first has what you most often come for: an order's flights and what its ad still needs, or a flight's results. A placement without a spot opens where you choose one.
+A website, a placement, a package, a sponsor, an order, a flight and a creative open in tabs. The first has what you most often come for: an order's flights and what its ad still needs, a flight's results, or how an ad reads and a change its sponsor asked for. A placement without a spot opens where you choose one, and an ad that can't run yet opens on its form.
 
 - **Settings** has the form. The parts few people need are closed, and each says what is set in it. What you type stays while you look at another tab, and is saved when you press **Save**.
 - **Changes** has who changed what, and the buttons that archive or delete it.

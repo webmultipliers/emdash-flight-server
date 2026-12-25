@@ -784,6 +784,24 @@ p.flight-more {
 		gap: 1rem;
 	}
 }
+/* On a phone, two days or two numbers that follow each other share a row. */
+@media (max-width: 47.99rem) {
+	.flight-fields {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		gap: 1.25rem 0.75rem;
+	}
+	.flight-field input:is([type="date"], [type="number"]) {
+		width: 100%;
+		min-width: 0;
+	}
+	.flight-field > :has(input) {
+		min-width: 0;
+		grid-template-columns: minmax(0, 1fr);
+	}
+	.flight-field:not([data-kind="date_input"], [data-kind="number_input"]) {
+		grid-column: 1 / -1;
+	}
+}
 /* What takes more room has a row of its own. */
 .flight-field[data-wide] {
 	grid-column: 1 / -1;

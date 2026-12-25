@@ -27,7 +27,13 @@ export function cuesOf(text = ""): Cue[] {
 			const [, from, to] = /^\s*((?:\d+:)?\d+:\d\d[.,]\d+)\s*-->\s*((?:\d+:)?\d+:\d\d[.,]\d+)/.exec(lines[at] ?? "") ?? [];
 			const says = lines
 				.slice(at + 1)
-				.map((line) => line.replace(/<[^>]*>/g, "").trim())
+				.map((line) =>
+					line
+						.split(/<[^<>]*>/)
+						.join("")
+						.replace(/[<>]/g, "")
+						.trim(),
+				)
 				.filter(Boolean)
 				.join("\n");
 			return from && says && seconds(to) > seconds(from) ? [[seconds(from), seconds(to), says]] : [];

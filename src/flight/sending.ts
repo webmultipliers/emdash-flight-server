@@ -68,7 +68,13 @@ export interface Letter {
 	error: string;
 	/** When it was sent, in seconds, or 0. */
 	sent: number;
+	/** Who it came back from later and why, one to a line. */
+	returned: string;
 }
+
+declare const __FLIGHT_QUEUE__: boolean | undefined;
+/** Whether this server was built with the queue that says which emails came back (docs/emails.md). */
+export const HEARS_BACK: boolean = typeof __FLIGHT_QUEUE__ === "boolean" && __FLIGHT_QUEUE__;
 
 /** How often a late payment can be followed up on, and how long after it was due, in days. */
 export const MOST_STEPS = 6;

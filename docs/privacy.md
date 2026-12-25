@@ -46,7 +46,7 @@ A link in a newsletter, a sponsored post or a podcast passes through the server,
 | What they said about their ad: a yes, or a change in one or more versions | Their private page | As long as the order or ad |
 | What you and they wrote to each other under an ad | Their private page, and you | As long as the order or ad. **Remove personal details** deletes all of it, both sides |
 | Whether an ad's link opened, and the name of the website where it ended | The server, which opens it when you look at the ad | A month. Nothing of the page is read or kept |
-| Emails to them: the address and the words | The server | 90 days after they were written or sent. The date and what it was about stay as long as the order |
+| Emails to them: the address, the words, and whether one came back and why | The server | 90 days after they were written or sent. The date and what it was about stay as long as the order |
 | What they agreed to: the package, the days, the price, the terms and when | The form | As long as the request. Removing personal details takes out the email address, the message and what a post should be about, and keeps the rest |
 | The start of the IP address that sent a request or joined the waiting list, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
 | An account to sign in with: the name you gave it, its sponsors, when it was last used, and its passkeys, each with the server's address it is for and when it was made and used. A passkey's secret stays on their device | You, and their device | You delete it, or **Remove personal details** of the only sponsor it is for, or a year after it was last used |

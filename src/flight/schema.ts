@@ -904,6 +904,8 @@ export const MIGRATIONS: string[][] = [
 	],
 	// How many of a day's served showings came from networks of hosting companies (networks.ts). Never which network.
 	["ALTER TABLE totals ADD COLUMN hosted INTEGER NOT NULL DEFAULT 0"],
+	// Who an email came back from after it was sent, and why, one to a line (returned.ts).
+	["ALTER TABLE letters ADD COLUMN returned TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

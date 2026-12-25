@@ -2,6 +2,10 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.83.0
+
+- **You hear about an email to a sponsor that comes back.** The **Emails** screen shows it as **Came back** with the reason, such as an address that doesn't exist, the administrators are told once, and you can send it again to another address. It takes a queue in Cloudflare that you add once: [how to add it](docs/emails.md#hear-about-an-email-that-comes-back). Without one everything works as before.
+
 ## 0.82.0
 
 - **You hear about it before a Cloudflare limit stops your ads.** The Overview shows how much of your plan this server used, for today or this month, and what used the most. At 80% of a limit every administrator gets an email, and one more at the limit. It is an estimate, and other Workers in your account aren't in it. Say on the Overview which plan you have: until then the free one is meant. [What is in it](docs/costs.md#hear-about-it-before-a-limit). An ad costs what it did.

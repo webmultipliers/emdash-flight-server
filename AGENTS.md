@@ -112,6 +112,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/changing.ts`      | The page where they do, and what the page of their booking says about it                        |
 | `src/flight/versions.ts`      | The page that shows those versions side by side on the website, on a phone and a computer. Pure |
 | `src/flight/letters.ts`       | Emails to sponsors: which there should be, their words, and sending them                        |
+| `src/flight/returned.ts`      | Emails to sponsors that came back later, as Cloudflare's queue tells it                         |
 | `src/flight/sending.ts`       | The kinds of those emails and the choices for them, for `store.ts` and the screens              |
 | `src/flight/connections.ts`   | Other tools: messages to them about requests and orders, signed, and who can read what          |
 | `src/flight/feeds.ts`         | Orders, requests, payments and results as flat rows, for those messages and for the read-only addresses |
@@ -381,6 +382,7 @@ By subject. Read the ones for what you change.
 - A new job of the trigger goes in `JOBS` (`jobs.ts`), in words for what stops with it, and in `trigger.ts`. It throws when something in it fails, after doing the rest: what it only logs, nobody hears of. Each step of `purge()` runs by itself. Each hourly job has a minute of its own, by its place in `HOURLY`, because the free plan stops a run that takes long.
 - `watch.ts` emails once when something starts and once when it is put right, never each hour. A rush of traffic (`rushIn()` in `pulse.ts`) is told once and never put right, and pauses or uncounts nothing by itself.
 - `wanted()` (`letters.ts`) works out every email to a sponsor from the records, and its key keeps it from being written twice. When a site turns emails on, what already happened is skipped. Only results, chosen on an order, go out from a site that hasn't turned them on, and nothing does without an address for replies.
+- The queue that tells which emails came back is there only where `EMAIL_QUEUE` names one, because a deploy can't make it: a new server has to install without. What it brings is untrusted (`returned.ts`), and the other mail server's own words are never shown.
 - `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.
 - The page behind the link that stops results stops them only when its button is pressed: mail services open links by themselves.
 

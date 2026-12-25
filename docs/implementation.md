@@ -162,7 +162,7 @@ An ad takes the text color of your page, so words read well on a light page and 
 
 You set nothing on the page. The script looks at what is really behind the slot: the first background color it finds, going up from the ad. A page that stays light when the reader's device is dark therefore gets the first picture. When your page changes between light and dark, with a class or an attribute on `html` or `body` or with the device's own setting, the picture changes with it. Where only a picture or a gradient is behind the slot, there is no color to read, and the page's `color-scheme` decides.
 
-A creative without a second picture shows its first one everywhere. Newsletters always get the first, because no mail program says which kind of page it draws.
+A creative without a second picture shows its first one everywhere.
 
 ### Keep the page from moving
 
@@ -202,7 +202,7 @@ A link with an address of its own opens that address, so an ad can have several.
 
 **What it can't do.** An ad runs in a sandboxed frame. It can't read or change your page, or send readers anywhere without a click. It has no cookies or browser storage of its own, and a script that needs them stops with an error. So a tag that only works with cookies doesn't here. An ad that opens another page in its own frame by itself is taken down.
 
-**A picture for when it can't load.** Choose an image for the creative, and it shows, with the link, where the ad doesn't arrive within ten seconds. Newsletters show it too, because mail programs run no HTML ads. Without one, the slot closes.
+**A picture for when it can't load.** Choose an image for the creative, and it shows, with the link, where the ad doesn't arrive within ten seconds. Without one, the slot closes.
 
 **If your page has a content security policy**, allow the server's address in `frame-src`, and in `media-src` for videos and recordings, beside `script-src`, `connect-src` and `img-src`.
 

@@ -12,7 +12,7 @@ You run it in your own Cloudflare account. It decides which sponsor shows in eac
 - **Sells a share of the views**, such as 25% of a placement for a month, to one sponsor or several side by side.
 - **Shows** [many kinds of ad](docs/ads.md): text, pictures, cards to go through, coupons, polls, items for a list of articles, video, audio, banners, and HTML ads with their own code. None sets a cookie.
 - **Lets sponsors do their part.** They pick a package, write their ad, cut one picture into every size, see what it still needs, send a few versions of it, approve it, pay through your own Stripe account, change a booking that runs as far as you allow and see their results, without an account here.
-- **Sells newsletters too**, and sponsored posts and podcast episodes, with tracked links.
+- **Sells sponsored posts and podcast episodes too**, with tracked links.
 - **Explains itself.** Its own address is a media kit for visitors, and a guide to your server for you.
 
 Sign-in and the admin come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.
@@ -21,7 +21,7 @@ Sign-in and the admin come from [EmDash](https://github.com/emdash-cms/emdash), 
 
 **[Open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy a made-up ad on a made-up website, watch a day of readers decide who sees it, and check that you got your share. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
 
-**[See every kind of ad](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, live and side by side, in the light and in the dark, with the places they can go and which of them an email can carry.
+**[See every kind of ad](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, live and side by side, in the light and in the dark, with the places they can go.
 
 ## Documentation
 

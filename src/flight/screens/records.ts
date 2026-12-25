@@ -21,7 +21,6 @@ import { creativeProblems, picturesOf, wordsIn } from "../creative.ts";
 import type { Clicked } from "../clicks.ts";
 import { fitsOn } from "../credits.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
-import { issueProblems } from "../newsletters.ts";
 import { fromUnits, KINDS, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule, TIER_NAMES } from "../orders.ts";
 import { pricedLines } from "../prices.ts";
 import { disputesOf, renewsOn } from "../billing.ts";
@@ -46,11 +45,9 @@ import {
 	type Creative,
 	type Flight,
 	LATELY,
-	type Issue,
 	type Lately,
 	linkOf,
 	type Mention,
-	type Newsletter,
 	isArchivable,
 	ONE,
 	type Order,
@@ -69,7 +66,7 @@ import { agreeing } from "./agreements.ts";
 import { crediting, makingUp, using } from "./credits.ts";
 import { fields, ruleFields } from "./forms.ts";
 import { letterTable } from "./letters.ts";
-import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
+import { linking, mentionTable } from "./mentions.ts";
 import { invoicing } from "./invoices.ts";
 import { proposing } from "./proposals.ts";
 import { stepsOf, THANKS } from "../engine.ts";
@@ -113,13 +110,12 @@ const capital = (words: string): string => words.charAt(0).toUpperCase() + words
 /** What each kind of record needs before one can be made. */
 const NEEDS: Partial<Record<Table, Table[]>> = {
 	placements: ["sites"],
+	packages: ["placements"],
 	creatives: ["sponsors"],
 	orders: ["sponsors"],
 	flights: ["orders", "creatives", "placements"],
 	codes: ["sites"],
 	prospects: ["sites"],
-	newsletters: ["sites"],
-	issues: ["newsletters"],
 	mentions: ["orders"],
 };
 
@@ -135,8 +131,7 @@ export function list(
 	clicked?: Map<number, Clicked>,
 	each: Map<number, AdDid> = new Map(),
 ): Block[] {
-	// A package sells either of two things.
-	const needs = view === "packages" && all.newsletters.length === 0 ? (["placements"] as Table[]) : (NEEDS[view] ?? []);
+	const needs = NEEDS[view] ?? [];
 	const missing = needs.find((one) => (one === "sponsors" || one === "orders" || one === "creatives" ? all.has[one] : all[one].length) === 0);
 	const title: Block = { type: "header", text: view === "codes" ? "Discount codes" : capital(view) };
 	const add: Block = missing
@@ -154,8 +149,6 @@ export function list(
 		packages: () => packageTable(onPage(all.packages, all.part), all, day, its),
 		codes: () => codeTable(onPage(all.codes, all.part), all, day, its),
 		prospects: () => prospectTable(onPage(all.prospects, all.part), all, day, its),
-		newsletters: () => newsletterTable(onPage(all.newsletters, all.part), all, day, its),
-		issues: () => issueTable(onPage(all.issues, all.part), all, day, "No issues are planned.", its),
 		mentions: () => mentionTable(onPage(all.mentions, all.part), all, day, clicked, its),
 		sponsors: () =>
 			table(
@@ -1404,14 +1397,10 @@ function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
 }
 
 /** What belongs with a record, under its form. */
-function related(view: Table, id: number, all: Records, details: Details, server: string, day: string): Block[] {
+function related(view: Table, id: number, all: Records, details: Details, server: string): Block[] {
 	switch (view) {
 		case "mentions":
 			return linking(all.mentions.find((one) => one.id === id) as Mention, all, server, details.clicks ?? []);
-		case "newsletters":
-			return planning(all.newsletters.find((one) => one.id === id) as Newsletter, all, day);
-		case "issues":
-			return inside(all.issues.find((one) => one.id === id) as Issue, all, day, details.clicked);
 		default:
 			return [];
 	}
@@ -1531,7 +1520,7 @@ function tabbed(
 						label: "Where it runs",
 						blocks: [
 							flights((flight) => holds(flight, id)),
-							...(mentions.length > 0 ? [heading("In newsletters, posts and episodes"), mentionTable(mentions, all, day, details.clicked)] : []),
+							...(mentions.length > 0 ? [heading("Posts and episodes"), mentionTable(mentions, all, day, details.clicked)] : []),
 						],
 					},
 					{ label: "Settings", blocks: [...(one.format === "html" && !one.archived ? made(one, details.code, server) : []), form] },
@@ -1562,10 +1551,7 @@ function tabbed(
 										}),
 							),
 							flights((one) => one.order_id === id),
-							heading(
-								"In newsletters, posts and episodes",
-								go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } }),
-							),
+							heading("Posts and episodes", go("Add one, with a tracked link", { view: "mentions", id: "new", given: { order_id: String(id) } })),
 							// Without one, the table says so: a title with nothing under it looks broken.
 							mentionTable(
 								all.mentions.filter((one) => one.order_id === id),
@@ -1859,8 +1845,6 @@ export function record(
 	const flight = view === "flights" ? stood.find((one) => one.id === id) : undefined;
 	const mention = view === "mentions" ? all.mentions.find((one) => one.id === id) : undefined;
 	const order = all.orders.find((one) => one.id === (view === "orders" ? id : (flight ?? mention)?.order_id));
-	const issue = all.issues.find((one) => one.id === (view === "issues" ? id : mention?.issue_id));
-	const crowded = issue ? issueProblems(issue, all, day) : [];
 	const title = {
 		sites: () => all.sites.find((one) => one.id === id)?.name,
 		sponsors: () => name.sponsor(id),
@@ -1872,8 +1856,6 @@ export function record(
 		orders: () => name.order(order as Order),
 		flights: () =>
 			`${name.sponsor((order as Order).sponsor_id)} in ${name.placement(all.placements.find((one) => one.id === flight?.placement_id) as Placement)}`,
-		newsletters: () => all.newsletters.find((one) => one.id === id)?.name,
-		issues: () => name.issue(issue as Issue),
 		mentions: () => `${order ? name.sponsor(order.sponsor_id) : "A sponsor"}: ${name.mention(mention as Mention)}`,
 	}[view]();
 
@@ -1881,13 +1863,11 @@ export function record(
 	if (view === "orders" && order?.status === "authorized" && !order.archived)
 		buttons.push({ type: "button", action_id: "pause", label: "Pause everywhere", value: id, style: "danger" });
 	if (view === "orders" && order?.status === "paused") buttons.push({ type: "button", action_id: "resume", label: "Resume", value: id, style: "primary" });
-	if (view === "mentions" && issue) buttons.push(go("Open its issue", { view: "issues", id: issue.id }));
-	if (view === "issues" && issue) buttons.push(go("Open its newsletter", { view: "newsletters", id: issue.newsletter_id }));
 	if ((view === "flights" || view === "mentions") && order) buttons.push(go("Open its order", { view: "orders", id: order.id }));
 	if (view === "creatives" || view === "sites") buttons.push(library(server));
 	const creative = view === "creatives" ? all.creatives.find((one) => one.id === id) : undefined;
 	const missing = creative?.format === "html" && details.code ? codeNotes(details.code.html) : [];
-	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, all.newsletters, day) : [];
+	const sold = view === "packages" ? packageProblems(all.packages.find((one) => one.id === id) as Package, all.placements, day) : [];
 
 	const put = isArchivable(view)
 		? { view, on: (all[view] as { id: number; archived: number }[]).some((one) => one.id === id && one.archived === 1) }
@@ -1994,7 +1974,6 @@ export function record(
 					} as Block,
 				]
 			: []),
-		...(crowded.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at this issue again", description: crowded.join(" ") } as Block] : []),
 		...(sold.length > 0 ? [{ type: "banner", variant: "alert", title: "Sponsors don’t see it", description: sold.join(" ") } as Block] : []),
 		...(missing.length > 0 ? [{ type: "banner", variant: "default", title: "What this ad loads", description: missing.join(" ") } as Block] : []),
 		...(flight
@@ -2013,7 +1992,7 @@ export function record(
 			? [tabs]
 			: [
 					form,
-					...related(view, id, all, details, server, day),
+					...related(view, id, all, details, server),
 					{ type: "accordion", label: "Changes, and deleting it", block_id: `past-${view}-${id}`, default_open: false, blocks: past } as Block,
 				]),
 	];

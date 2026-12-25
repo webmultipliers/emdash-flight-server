@@ -58,7 +58,7 @@ On the $5 plan, set one, because anyone can send requests to a public address. I
 - Where readers can ask why they see an ad, nothing is added until one presses the label: then the words load, kept by their browser for five minutes. Those words are a file, which Cloudflare sends for free. A report is one more request, reads about 3 rows and writes 2, and 1 more for the first of a flight's day. A reader who hid a sponsor costs nothing more, except 1 row written each time an ad of that sponsor could have shown and didn't.
 - A look at a site's page that names its sponsors is one request, and reads a few rows for each sponsor you chose to name.
 - Counting how long ads stay in view adds nothing: the seconds come with the message that says an ad was seen, and go in the row that is written anyway.
-- A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
+- A click on a tracked link in a post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
 - A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
 - A flight with a goal reads at least two rows more at each request, and up to about seven: what it did in all, and its last few days.
 - Once a day the server adds up what each ad did on the day that is settled, so that a screen reads one row for it and not one for each day it ran. That reads the rows of that day and writes one for each ad. The first time after updating to 0.76.0 it does so for every day there is.

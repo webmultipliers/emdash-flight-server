@@ -69,7 +69,7 @@ interface Basis {
 	days: number;
 	/** The order's price once this change was made. While it is still that, the next change has the same basis. */
 	after: number;
-	/** What its flights cost then, where a newsletter, a post or an episode is in its price too. */
+	/** What its flights cost then, where a post or an episode is in its price too. */
 	ads?: number;
 }
 

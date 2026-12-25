@@ -132,7 +132,7 @@ export function splitting(month: Earned, { payees, shares, open, today }: Sharin
 				},
 				{
 					type: "context",
-					text: "All shares of one placement or package come to 100% at most. An order that was booked from a package goes by the package’s shares, if it has any. Any other goes by its placements: by what each of its lines costs, where you said so, or else its price counts alike for each of its flights and each newsletter, post or episode.",
+					text: "All shares of one placement or package come to 100% at most. An order that was booked from a package goes by the package’s shares, if it has any. Any other goes by its placements: by what each of its lines costs, where you said so, or else its price counts alike for each of its flights and each post or episode.",
 				},
 			],
 		} as Block,

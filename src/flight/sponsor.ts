@@ -51,7 +51,6 @@ import { FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, picturesOf, saying, se
 import { invoicesOf } from "./invoices.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
 import { stoppable, stopReports } from "./letters.ts";
-import { issuesFrom, openIssues, sayIssues, type Taker } from "./newsletters.ts";
 import { canRenew, FOLLOWED, lapsed, missing, owing, priceIn, renewsUntil, renewTime, schedule, shared as sharedDays, SOLD } from "./orders.ts";
 import { type Page, parts } from "./pages.ts";
 import { sayShare } from "./past.ts";
@@ -101,11 +100,9 @@ import {
 	type Code,
 	type Creative,
 	type Day,
-	type Issue,
 	type Lately,
 	lately,
 	linkOf,
-	type Newsletter,
 	type Order,
 	type Package,
 	type Placement,
@@ -232,11 +229,8 @@ export interface Shop {
 	spots: Placement[];
 	/** The packages that can be asked for. */
 	sold: Package[];
-	newsletters: Newsletter[];
 	/** Its discount codes that are on. They are told to nobody. */
 	codes: Code[];
-	/** The issues to come with a free spot. */
-	issues: Issue[];
 	today: string;
 	/** The first days a package can start, on some pages. */
 	open: (one: Package, pages: string[]) => Span[];
@@ -254,7 +248,7 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 	const its = "(SELECT id FROM sites WHERE key = ?)";
 	// The bookings that aren't over yet. A day's slack covers every time zone.
 	const since = addDays(new Date(now * 1000).toISOString().slice(0, 10), -1);
-	const [sites, placements, packages, booked, letters, planned, taken, coded] = await db.batch([
+	const [sites, placements, packages, booked, coded] = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
 		db.prepare(`SELECT * FROM placements WHERE site_id = ${its} ORDER BY name`).bind(key),
 		db.prepare(`SELECT * FROM packages WHERE enabled = 1 AND site_id = ${its} ORDER BY id`).bind(key),
@@ -266,37 +260,19 @@ export async function shopOf(db: D1Database, key: string, now: number): Promise<
 					AND (f.ends = '' OR f.ends >= ?2) AND (o.ends = '' OR o.ends >= ?2)`,
 			)
 			.bind(key, since),
-		db.prepare(`SELECT * FROM newsletters WHERE site_id = ${its} ORDER BY name`).bind(key),
-		db
-			.prepare(
-				`SELECT * FROM issues WHERE day >= ?2 AND newsletter_id IN (SELECT id FROM newsletters WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) ORDER BY day LIMIT 500`,
-			)
-			.bind(key, since),
-		db
-			.prepare(
-				`SELECT m.issue_id, o.status, o.held_until FROM issues i JOIN mentions m ON m.issue_id = i.id JOIN orders o ON o.id = m.order_id
-				WHERE i.day >= ?2 AND i.newsletter_id IN (SELECT id FROM newsletters WHERE site_id = (SELECT id FROM sites WHERE key = ?1))`,
-			)
-			.bind(key, since),
 		db.prepare(`SELECT c.*, ${USED_CODE} AS used FROM codes c WHERE c.enabled = 1 AND c.site_id = ${its}`).bind(key),
 	]);
 	const site = (sites.results as SiteRow[]).map(toSite)[0];
 	if (!site) return null;
 	const today = dayIn(now, site.time_zone);
 	const spots = placements.results as Placement[];
-	const newsletters = letters.results as Newsletter[];
-	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots, newsletters, today).length === 0);
+	const sold = (packages.results as Package[]).filter((one) => packageProblems(one, spots, today).length === 0);
 	const bookings: Held[] = holding(booked.results as Sold[], today);
-	const issues = openIssues(newsletters, planned.results as Issue[], taken.results as Taker[], today);
-	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today, issues);
-	const when = (one: Package, pages: string[]) => {
-		const free = open(one, pages);
-		if (free.length === 0 && one.newsletter_id && one.placements === "") return "no issues with a free spot right now";
-		return sayOpenings(free, today, heldUntil(one, pages, spots, bookings, today, issues));
-	};
-	const left = (one: Package, pages: string[], starts: string) => leftOf(one, pages, starts, spots, bookings, issues, taken.results as Taker[], today);
+	const open = (one: Package, pages: string[]) => packageOpenings(one, pages, spots, bookings, today);
+	const when = (one: Package, pages: string[]) => sayOpenings(open(one, pages), today, heldUntil(one, pages, spots, bookings, today));
+	const left = (one: Package, pages: string[], starts: string) => leftOf(one, pages, starts, spots, bookings);
 	const did = sold.some((one) => one.history) ? await lately(db, today, site.id) : new Map<number, Lately>();
-	return { site, spots, sold, newsletters, issues, today, open, when, left, did, codes: coded.results as Code[] };
+	return { site, spots, sold, today, open, when, left, did, codes: coded.results as Code[] };
 }
 
 async function offers(
@@ -313,7 +289,7 @@ async function offers(
 ): Promise<Response> {
 	const shop = await shopOf(db, key, now);
 	if (!shop?.site.enabled || !shop.site.selling) return say(404, "There is no page here", "This site isn’t taking requests from sponsors.");
-	const { site, spots, sold, newsletters, issues, today, open, codes } = shop;
+	const { site, spots, sold, today, open, codes } = shop;
 	const url = new URL(request.url);
 	const terms = await termsMark(site.terms);
 	const from = url.searchParams.get("price");
@@ -422,7 +398,6 @@ async function offers(
 		now,
 		spots,
 		file,
-		{ newsletters, open: issues },
 		pastOf(chosen, shop.did, today),
 		code,
 		freeOn(shop, chosen, answers.page, answers.starts),
@@ -439,12 +414,12 @@ const canTry = ({ site, sold }: Shop): boolean => site.tries && sold.some((one) 
 
 /** What a package costs from some first day on, or null when it can't be said. */
 function quoted(shop: Shop, id: string, starts: string, picked: string, code?: Code): Quote | null {
-	const { sold, issues, today } = shop;
+	const { sold, today } = shop;
 	const one = sold.find((each) => String(each.id) === id);
 	if (one?.offers_until !== "" || !isDay(starts) || starts <= today || starts > addDays(today, AHEAD)) return null;
 	// How much is free depends on the page, so it waits for that.
 	if (isRising(one) && one.choose && !parts(one.pages).includes(picked)) return null;
-	const its = daysOf(one, starts, issuesFrom(one, starts, issues));
+	const its = daysOf(one, starts);
 	return quote(one, its, today, code, freeOn(shop, one, picked, starts));
 }
 
@@ -508,11 +483,11 @@ function pastOf(one: Package, did: Shop["did"], today: string): string {
 	return [sayShare(one, did, today), sayLately(some, one.pages !== "")].filter(Boolean).join(" ");
 }
 
-/** What a package is, line by line, as HTML: how an offer goes, where and how long, the next issues, the kinds of ad, when it is free, when it is paid, and what its placements did. */
+/** What a package is, line by line, as HTML: how an offer goes, where and how long, the kinds of ad, when it is free, when it is paid, and what its placements did. */
 export function telling(
 	one: Package,
-	{ site, spots, newsletters, issues, today, when, did }: Shop,
-): Record<"offer" | "what" | "next" | "takes" | "free" | "rules" | "pays" | "renews" | "about" | "did", string> {
+	{ site, spots, today, when, did }: Shop,
+): Record<"offer" | "what" | "takes" | "free" | "rules" | "pays" | "renews" | "about" | "did", string> {
 	const where = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
 	const names = pageNames(site, parts(one.pages)).map((each) => each.name);
 	// With the whole page, nobody else is on it. The share says how often that is.
@@ -525,10 +500,7 @@ export function telling(
 				: `${one.voice > 0 ? `in ${one.voice}% of the views` : "taking turns with other sponsors"}${one.whole ? ", each time with the whole page to yourself" : ""}`;
 	const on = one.choose ? ", on one page you pick" : names.length > 0 ? `, on ${names.join(", ")}` : "";
 	const placed = where.length > 0 ? `${one.days === 1 ? "1 day" : `${one.days} days`} in ${where.join(", ")}${on}, ${part}` : "";
-	const newsletter = newsletters.find((each) => each.id === one.newsletter_id);
 	const posted = one.post ? `a ${POSTS[one.post].toLowerCase()} that ${site.name} makes with you` : "";
-	const mailed = newsletter ? `a spot in ${one.issues === 1 ? "one issue" : `${one.issues} issues`} of ${newsletter.name}` : "";
-	const next = newsletter ? issuesFrom(one, today, issues) : [];
 	const full = one.choose ? "" : when(one, parts(one.pages));
 	const free = full && offers && sellsShare(one) && one.voice > 1 ? `with ${one.voice}% of the views, ${full}. A smaller share may fit on more days` : full;
 	const { formats, sizes } = kindsOf(one, spots);
@@ -538,16 +510,7 @@ export function telling(
 					`Send your offer by ${date(one.offers_until)}: your days, ${sellsShare(one) ? "your share of the views and " : ""}your price. ${site.name} chooses after that. Only they see your offer, and nobody is told about anyone else’s.`,
 				)
 			: "",
-		what: esc([placed, mailed, posted].filter(Boolean).join(", and ").replace(/^a/, "A")),
-		next:
-			next.length > 0
-				? esc(
-						`Next with a free spot: ${next
-							.slice(0, 6)
-							.map((issue) => date(issue.day))
-							.join("; ")}`,
-					)
-				: "",
+		what: esc([placed, posted].filter(Boolean).join(", and ").replace(/^a/, "A")),
 		takes: formats.length > 0 ? esc(`Takes ${sayKinds(formats, sizes)}`) : "",
 		free: esc(free.charAt(0).toUpperCase() + free.slice(1)),
 		rules: offers ? "" : esc(sayRules(one)),
@@ -641,12 +604,12 @@ function offerForm(
 		`<details class="more"${filled[name] || problems[name] ? " open" : ""}><summary>${title}</summary>${drawn}</details>`;
 	const only = sold.length === 1 ? String(sold[0].id) : "";
 	const choice = (one: Package) => {
-		const { offer, what, next, takes, free, rules, pays, renews, about, did } = telling(one, shop);
+		const { offer, what, takes, free, rules, pays, renews, about, did } = telling(one, shop);
 		const hint = (words: string) => (words ? `<span class="hint">${words}</span>` : "");
 		return `<label class="package">
 				<input type="radio" name="package" value="${one.id}"${one.post ? " data-post" : ""}${isPost(one) ? " data-alone" : ""}${pictures ? ` data-cuts="${esc(JSON.stringify(cutsOf(one, spots)))}"` : ""}${(filled.package || only) === String(one.id) ? " checked" : ""} required${marks("package", "")}>
 				<span><span class="named"><strong>${esc(one.name)}</strong> <b>${esc(asking(one))}</b></span>
-				${[hint(what), hint(offer), hint(next), pictures ? hint(takes) : "", hint(free), hint(rules), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
+				${[hint(what), hint(offer), pictures ? hint(takes) : "", hint(free), hint(rules), hint(pays), hint(renews), about && `<span>${about}</span>`, hint(did)].filter(Boolean).join("\n\t\t\t\t")}</span>
 			</label>`;
 	};
 	/** The pages to pick from, each with when it is free. Its package is chosen above. */
@@ -716,7 +679,7 @@ function offerForm(
 		<form method="post" action="/${site.key}/sponsor"${pictures ? ' enctype="multipart/form-data"' : ""}>
 			<input type="hidden" name="form" value="${esc(form)}">${theirs ? `<input type="hidden" name="with" value="${theirs.key}">` : ""}
 			<fieldset${marks("package", "")}><legend>Package</legend>${problem("package")}${sold.map((one) => choice(one) + (one.choose ? pick(one) : "") + (one.offers_until ? offering(one) : "")).join("")}</fieldset>
-			${field("starts", "First day", sold.some((one) => one.newsletter_id) ? "In a newsletter, you get the next issues with a free spot from this day on" : "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
+			${field("starts", "First day", "", `type="date" min="${addDays(today, 1)}" max="${addDays(today, AHEAD)}"`)}
 			${codes.length > 0 || filled.code ? optional("code", "Add a discount code", field("code", "Discount code (optional)", "", 'type="text" autocomplete="off" autocapitalize="characters" spellcheck="false"')) : ""}
 			<p class="problem" data-code hidden></p>
 			<input type="hidden" name="quoted" value="${its ? markOf(filled.package || only, its) : ""}">
@@ -981,12 +944,12 @@ export function stageOf(booked: Records | null, name: string, now: number): Stag
 		order.status === "completed"
 			? []
 			: booked.mentions
-					.map((one) => ({ ...one, day: placeOf(one, booked).day }))
+					.map((one) => ({ ...one, day: placeOf(one).day }))
 					.filter((one) => one.day >= today)
 					.sort((a, b) => a.day.localeCompare(b.day));
 	if (next) {
-		const what = { issue: "Your ad is in the issue of", post: "Your sponsored post is for", episode: "Your podcast episode is for" }[next.kind];
-		return { is: "Booked", means: `${what} ${date(next.day)}${later ? (next.kind === "issue" ? ", and in later ones" : ", with more after it") : ""}.` };
+		const what = next.kind === "episode" ? "Your podcast episode is for" : "Your sponsored post is for";
+		return { is: "Booked", means: `${what} ${date(next.day)}${later ? ", with more after it" : ""}.` };
 	}
 	if (order.status === "completed" || (states.length + booked.mentions.length > 0 && states.every((state) => state === "Ended" || state === "Goal reached")))
 		return { is: "Finished", means: "Your ad has run." };
@@ -1080,15 +1043,15 @@ async function resultsOf(db: D1Database, booked: Records, now: number, heading =
 	const order = booked.orders[0];
 	if (order.status === "draft") return "";
 	const today = dayIn(now, booked.sites[0]?.time_zone ?? "UTC");
-	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today), booked) : "";
+	const links = booked.mentions.length > 0 ? linked(await tracked(db, { order: order.id }, "", today)) : "";
 	// One that isn't on the website has nothing served, and that isn't bad news.
 	if (booked.flights.length === 0 && links) return heading + links;
 	const placed = (await onSite(db, booked, now)) + (order.shares ? await soldAndGot(db, booked, now) : "");
 	return heading + (links ? `<h3>On the website</h3>${placed}${links}` : placed);
 }
 
-/** What newsletters, posts and episodes did. They are counted their own way, so nothing here is added to what the website did. */
-function linked(some: Tracked[], booked: Records): string {
+/** What posts and episodes did. They are counted their own way, so nothing here is added to what the website did. */
+function linked(some: Tracked[]): string {
 	const said = (many: number) => (many > 0 ? many.toLocaleString("en-US") : "Not given");
 	const grid = (title: string, heads: string[], lines: string[][]) =>
 		lines.length === 0
@@ -1101,16 +1064,6 @@ function linked(some: Tracked[], booked: Records): string {
 	const own = (kind: string) => its(kind).map((one) => [`${titled(one)}, ${esc(date(one.day))}`, said(one.reach), ...counts(one)]);
 	const CLICKS = ["Clicks (estimate)", "Look automatic"];
 	const all = [
-		grid(
-			"In the newsletter",
-			["Issue", "Sent to", "Opened", ...CLICKS],
-			its("issue").map((one) => [
-				`${booked.newsletters.length > 1 ? `${esc(one.name)}, ` : ""}${esc(date(one.day))}`,
-				said(one.sends),
-				said(one.opens),
-				...counts(one),
-			]),
-		),
 		grid("Sponsored posts", ["Post", "Read by", ...CLICKS], own("post")),
 		grid("Podcast episodes", ["Episode", "Heard by", ...CLICKS], own("episode")),
 	].join("");
@@ -1670,7 +1623,6 @@ async function standingPage(
 	const theirs = order && order.kind !== "house" && again ? await theirsBy(db, again, now) : null;
 	// The names a page has are its own site's.
 	const sites = site ? [site] : (booked?.sites ?? []);
-	const issues = booked ? sayIssues(booked.issues, booked.newsletters) : one?.agreed ? ((JSON.parse(one.agreed) as Agreed).issues ?? "") : "";
 	const prices = order && booked ? pricesTold(order, booked) : [];
 	const pages = parts(one?.pages ?? "").map((key) => sites.flatMap((each) => each.pages).find((each) => each.key === key)?.name ?? key);
 	return page(
@@ -1696,10 +1648,9 @@ async function standingPage(
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		${theirs ? againBox(theirs, booked?.sites ?? [], pathname, searchParams.has("kept") || (ends !== "" && ends < today)) : ""}
 		<h2>Booking</h2>
-		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${issues ? `<dt>Newsletter</dt><dd>${esc(issues)}</dd>` : ""}${(
+		<dl>${one ? `<dt>Package</dt><dd>${esc(one.package)}</dd>` : ""}${pages.length > 0 ? `<dt>Pages</dt><dd>${esc(pages.join(", "))}</dd>` : ""}<dt>Dates</dt><dd>${esc(span(starts, ends))}</dd>${(
 			booked?.mentions ?? []
 		)
-			.filter((each) => each.kind !== "issue")
 			.map((each) => `<dt>${each.kind === "post" ? "Post" : "Podcast"}</dt><dd>${esc(each.name)}, ${esc(date(each.day))}</dd>`)
 			.join(
 				"",
@@ -1844,8 +1795,6 @@ function summaryPage(one: SponsorRequest | null, site: Site | undefined): Respon
 		["Where", it.where],
 		["Pages", it.where && (it.pages || "Every page")],
 		["Dates", span(it.starts, it.ends)],
-		["On the website until", it.placed_until ? date(it.placed_until) : ""],
-		["Newsletter", it.issues ?? ""],
 		["Post or episode", it.post ?? ""],
 		["What it should be about", it.brief ?? ""],
 		[

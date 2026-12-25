@@ -21,7 +21,7 @@ const MANY = 10_000;
 const LIVE = 150;
 const REAL = Math.floor(Date.now() / 1000);
 const TODAY = new Date(REAL * 1000).toISOString().slice(0, 10);
-const RECORDS = ["sponsors", "creatives", "orders", "flights", "issues", "mentions", "requests", "letters", "prospects"] as const;
+const RECORDS = ["sponsors", "creatives", "orders", "flights", "mentions", "requests", "letters", "prospects"] as const;
 
 /** A server with 10,000 sponsors, each with an ad, an order, a flight, a mention, a request, an email and a prospect. The first ones still run. */
 async function crowded() {
@@ -30,7 +30,6 @@ async function crowded() {
 	await ready(db);
 	const site = await add(db, "sites", { name: "Shop", key: "shop", domains: "shop.example", time_zone: "UTC" });
 	for (let one = 1; one <= 40; one++) await add(db, "placements", { site_id: String(site), name: `Spot ${one}`, key: `spot-${one}` });
-	const newsletter = await add(db, "newsletters", { site_id: String(site), name: "Weekly", spots: 3 });
 	const n = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${MANY})`;
 	const ends = `CASE WHEN i <= ${LIVE} THEN '${addDays(TODAY, 20)}' ELSE date('${addDays(TODAY, -60)}', '-' || (i / 10) || ' days') END`;
 	sqlite.exec(`
@@ -38,8 +37,7 @@ async function crowded() {
 		${n} INSERT INTO creatives (id, sponsor_id, format, sponsored, "desc", ctatext, url) SELECT i, i, 'text', 'Sponsor ' || i, 'Message ' || i, 'Go', 'https://example.com/' || i FROM n;
 		${n} INSERT INTO orders (id, sponsor_id, name, kind, status, starts, ends, currency) SELECT i, i, 'Campaign ' || i, 'paid', 'authorized', '2020-01-01', ${ends}, 'USD' FROM n;
 		${n} INSERT INTO flights (id, order_id, creative_id, placement_id, tier, starts, ends) SELECT i, i, i, 1 + i % 40, 'paid', '2020-01-01', '' FROM n;
-		${n} INSERT INTO issues (id, newsletter_id, day, spots) SELECT i, ${newsletter}, date('${TODAY}', '-' || i || ' days'), 3 FROM n;
-		${n} INSERT INTO mentions (id, order_id, creative_id, issue_id, key) SELECT i, i, i, i, 'key-' || i FROM n;
+		${n} INSERT INTO mentions (id, order_id, creative_id, kind, site_id, name, day, key) SELECT i, i, i, 'post', ${site}, 'Post ' || i, date('${TODAY}', '-' || i || ' days'), 'key-' || i FROM n;
 		${n} INSERT INTO sponsor_requests (id, key, site_id, at, package, placements, pages, voice, starts, ends, currency, sponsored, website, email, "desc", ctatext, url, note, status, order_id)
 			SELECT i, 'k' || i, ${site}, 1, 'Week', '1', '', 0, '2020-01-01', '2020-01-07', 'USD', 'Asker ' || i, '', 'a' || i || '@example.com', 'x', 'x', 'https://example.com/', '', CASE WHEN i > ${MANY - 3} THEN 'new' ELSE 'declined' END, NULL FROM n;
 		${n} INSERT INTO letters (id, key, kind, order_id, site_id, at, address, subject, text, status, next) SELECT i, 'l' || i, 'live', i, ${site}, 1, 'ada' || i || '@example.com', 'Subject ' || i, 'x', 'sent', 0 FROM n;
@@ -64,7 +62,7 @@ test("with 10,000 of each, every one is found, opened and changed, and no screen
 		JSON.stringify((await send({ type: "block_action", action_id: `go:${view}`, value: { view, id, given } })).blocks);
 
 	const old = MANY - 4000;
-	for (const view of ["sponsors", "creatives", "orders", "flights", "issues", "mentions", "requests", "letters", "prospects"] as const) {
+	for (const view of ["sponsors", "creatives", "orders", "flights", "mentions", "requests", "letters", "prospects"] as const) {
 		const { [view]: rows, part, ...others } = await load(db, wantOf({ view }, REAL));
 		assert.equal(part?.total, MANY, view);
 		assert.ok(rows.length <= PAGE && RECORDS.every((one) => one === view || (others as unknown as Records)[one].length <= PAGE), view);
@@ -162,23 +160,21 @@ test("a screen says the same from what it reads as from everything", async () =>
 		[under, 40],
 	])
 		await add(db, "flights", { ...flightValues, order_id: String(second), creative_id: String(theirs), placement_id: String(spot), voice });
-	const newsletter = await add(db, "newsletters", { site_id: String(site), name: "Weekly", spots: 1 });
-	const issue = await add(db, "issues", { newsletter_id: String(newsletter), day: "2027-01-15", spots: 1 });
 	for (const [one, ad] of [
 		[order, creative],
 		[second, theirs],
 	])
-		await add(db, "mentions", { order_id: String(one), kind: "issue", issue_id: String(issue), creative_id: String(ad) });
+		await add(db, "mentions", { order_id: String(one), kind: "post", site_id: String(site), name: "A post", day: "2027-01-15", creative_id: String(ad) });
 	await add(db, "orders", { ...orderValues, name: "Later", status: "draft", starts: "2027-02-01", ends: "2027-02-20" });
 
 	const all = await everything(db);
 	const details = { changes: [], days: [], images: [] };
 	const drawn = (place: Parameters<typeof screen>[0], records: Records) => screen(place, records, details, "https://ads.example", NOW);
-	for (const view of ["sponsors", "creatives", "orders", "flights", "placements", "sites", "newsletters", "issues", "mentions"] as const) {
+	for (const view of ["sponsors", "creatives", "orders", "flights", "placements", "sites", "mentions"] as const) {
 		for (const { id } of all[view]) assert.deepEqual(drawn({ view, id }, await load(db, wantOf({ view, id }, NOW))), drawn({ view, id }, all), `${view} ${id}`);
 	}
 	for (const view of ["overview", "deals", "availability"] as const)
-		assert.deepEqual(drawn({ view }, await load(db, { now: NOW, current: true, ahead: true })), drawn({ view }, all), view);
+		assert.deepEqual(drawn({ view }, await load(db, { now: NOW, current: true })), drawn({ view }, all), view);
 	assert.match(
 		JSON.stringify(drawn({ view: "orders", id: order }, await load(db, wantOf({ view: "orders", id: order }, NOW)))),
 		/Sold more than there is.*Contoso/,
@@ -274,7 +270,7 @@ test("the calendar draws 10,000 bookings that are all still to come", async () =
 		"INSERT INTO flights (id, order_id, creative_id, placement_id, tier, voice, starts, ends) SELECT i, i, 1, 1 + i % 40, 'sponsorship', CASE WHEN i % 3 THEN 20 ELSE 0 END, '2027-01-01', '' FROM n",
 	])
 		await db.prepare(`${n} ${insert}`).run();
-	const all = await load(db, { now: NOW, current: true, ahead: true });
+	const all = await load(db, { now: NOW, current: true });
 	assert.ok(all.flights.length >= MANY);
 	for (const given of [{}, { by: "quarter", from: "2027-04-01", day: "2027-05-05" }] as Record<string, string>[]) {
 		const began = performance.now();

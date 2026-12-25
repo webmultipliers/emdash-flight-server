@@ -59,8 +59,6 @@ figure { margin: 0; }
 iframe { display: block; width: 100%; height: 25rem; border: 1px solid var(--line); border-radius: 0.6rem; background: #fffaf2; }
 figcaption, .hint, small { color: var(--soft); font-size: 0.9rem; }
 figcaption { margin-top: 0.5rem; }
-.lost { margin: 0; padding: 0.75rem 1rem; border: 1px dashed var(--line); border-radius: 0.5rem; color: var(--soft); font-size: 0.95rem; }
-.lost strong { color: var(--ink); }
 .two h3 { margin-top: 0; }
 .said { min-height: 3.2em; }
 .who { margin: 0; padding: 0; list-style: none; display: grid; gap: 0.35rem; }
@@ -100,10 +98,10 @@ th:first-child, td:first-child { padding-left: 0; text-align: left; }
 .gallery { display: grid; gap: 3rem; margin-top: 1.5rem; }
 .gallery h3 { margin: 0 0 0.25rem; font-size: 1.35rem; scroll-margin-top: 5rem; }
 .gallery p { margin-bottom: 0.75rem; }
-.gallery article > .pair { display: grid; gap: 1.25rem 2rem; align-items: start; margin-bottom: 0.75rem; }
+.gallery article > figure { margin-bottom: 0.75rem; }
 .gallery article > p:last-child { color: var(--soft); font-size: 0.95rem; }
 .gallery iframe { height: 20rem; }
 .spots iframe { height: 28rem; }
 .gallery button { margin-top: 0.75rem; }
 .phone .gallery iframe { max-width: 24.5rem; }
-@media (min-width: 48rem) { .gallery article > .pair { grid-template-columns: 3fr 2fr; } .spots { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 48rem) { .spots { grid-template-columns: 1fr 1fr; } }

@@ -63,8 +63,6 @@ export const KEPT: Record<string, string[]> = {
 	codes: ["id"],
 	prospects: ["id"],
 	packages: ["id"],
-	issues: ["id"],
-	newsletters: ["id"],
 	placements: ["id"],
 	account_sponsors: ["account_id", "sponsor_id"],
 	accounts: ["id"],
@@ -75,6 +73,9 @@ export const KEPT: Record<string, string[]> = {
 
 /** What a backup doesn't need: secrets, what goes within days, and what is worked out again. */
 export const LEFT_OUT = [
+	// Nothing reads these two any more.
+	"newsletters",
+	"issues",
 	"meta",
 	"sums",
 	"used_tokens",

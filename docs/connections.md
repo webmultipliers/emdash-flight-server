@@ -20,7 +20,7 @@ Contact details stay out of both until you turn on **Contact details too**. Some
 
    Sheets reads it again about once an hour. In Excel, use Data, From Web.
 
-Without more, results and newsletters cover the last 30 days, payments, credits, earned, invoices and requests the last year, and orders everything from the last year on. To choose, add to the address:
+Without more, results and links cover the last 30 days, payments, credits, earned, invoices and requests the last year, and orders everything from the last year on. To choose, add to the address:
 
 - `?days=90` for the last 90 days, today included;
 - `?from=2027-01-01&to=2027-03-31` for some days.
@@ -32,7 +32,7 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 | File | One row for each | Columns |
 | --- | --- | --- |
 | `results` | ad, placement and day | day, site, placement, sponsor, ad, served, seen, clicks, seconds, timed |
-| `links` | spot in a newsletter, post or episode | day, sponsor, kind, name, address, sent, opened, clicks, automatic |
+| `links` | post or episode | day, sponsor, kind, name, address, reached, clicks, automatic |
 | `orders` | order | id, name, sponsor_id, sponsor, website, contact\*, site, kind, status, starts, ends, amount, currency, paid, owed, payment, due, reference, renews, archived, trade, trade_value, credited, next_due, next_owed, invoiced, traded, given_free |
 | `payments` | payment recorded | id, day, order_id, order, sponsor, amount, currency, reference, service, service_id, apart |
 | `credits` | line of a sponsor's credit | id, day, what, credit_id, sponsor_id, sponsor, order_id, amount, currency, why, until |

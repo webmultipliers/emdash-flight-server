@@ -140,9 +140,9 @@ export function makingUp(order: Order, lines: Credit[], audited: Audited[], all:
 					type: "context",
 					text: `${
 						asked !== null
-							? `${said} is the part of ${priced ? "the ad’s price" : "its price"} for the views it didn’t get, on the days that are over.${priced ? " What a newsletter, a post or an episode costs doesn’t change." : ""} Nothing is given until you press the button.`
+							? `${said} is the part of ${priced ? "the ad’s price" : "its price"} for the views it didn’t get, on the days that are over.${priced ? " What a post or an episode costs doesn’t change." : ""} Nothing is given until you press the button.`
 							: short && unknownPart(order, all)
-								? `In ${order.currency}. It fell short, but its price is also for a newsletter, a post or an episode. Under “What each line costs”, say how much of it is for the ad, and an amount is suggested here.`
+								? `In ${order.currency}. It fell short, but its price is also for a post or an episode. Under “What each line costs”, say how much of it is for the ad, and an amount is suggested here.`
 								: `In ${order.currency}.`
 					} ${NEVER_MONEY}`,
 				},

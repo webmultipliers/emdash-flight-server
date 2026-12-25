@@ -24,7 +24,7 @@ There, a reader can also press **Hide** with a sponsor's name. Their browser the
 
 An ad at the edge of the window, or one that shows as a reader leaves, has a button that closes it. The browser then keeps the name of that place in its session storage, so that the ad stays closed on your next pages too, and forgets it when the tab is closed. The server is never told. This and the list of hidden sponsors are the only things the script stores on a device.
 
-A link in a newsletter, a sponsored post or a podcast passes through the server, which counts the click and opens the sponsor's page. To tell people from programs, it keeps the time, and a scrambled form of the reader's shortened IP address and of their browser's name. It deletes them once the click is counted, mostly within half an hour and at the latest after a little over two hours. The totals say nothing about who clicked. The server puts nothing in your newsletter that tells who opened it.
+A link in a sponsored post or a podcast passes through the server, which counts the click and opens the sponsor's page. To tell people from programs, it keeps the time, and a scrambled form of the reader's shortened IP address and of their browser's name. It deletes them once the click is counted, mostly within half an hour and at the latest after a little over two hours. The totals say nothing about who clicked.
 
 ## Your sponsors
 

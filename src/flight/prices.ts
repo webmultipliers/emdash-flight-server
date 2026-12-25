@@ -1,5 +1,5 @@
 /**
- * What each line of an order costs: a flight, a spot in an issue, a post or an
+ * What each line of an order costs: a flight, a post or an
  * episode. They count only once they add up to the order's price. Until then
  * the order has one price, as one without any has. A line of a paid order can
  * be traded or given free instead: its price is then a value the operator
@@ -33,7 +33,7 @@ export interface Piece {
 }
 
 /** The records an order's lines are in. */
-export type Lines = Pick<Records, "flights" | "mentions" | "issues">;
+export type Lines = Pick<Records, "flights" | "mentions">;
 type Days = { starts: string; ends: string };
 
 /** The days of a flight that count for its price: those it shares with its order, or all of its order's. */
@@ -54,7 +54,7 @@ export const piecesOf = (order: Pick<Order, "id" | "starts" | "ends">, all: Line
 		.filter((one) => one.order_id === order.id && one.pays === pays && one.price !== null)
 		.map((one) => ({
 			...{ amount: one.price as number, flight: 0, placement: 0 },
-			...mentionDay(one.kind === "issue" ? (all.issues.find((each) => each.id === one.issue_id)?.day ?? "") : one.day, order),
+			...mentionDay(one.day, order),
 		})),
 ];
 

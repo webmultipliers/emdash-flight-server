@@ -18,7 +18,7 @@ import { clean } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { named, where } from "./screens/shared.ts";
 import type { Site } from "./sites.ts";
-import { type Actor, type Flight, type Mention, type Order, placeOf, Problem, type Records, siteOf, type Values } from "./store.ts";
+import { type Actor, type Flight, type Mention, type Order, Problem, type Records, siteOf, type Values } from "./store.ts";
 import { dayIn, span, written } from "./time.ts";
 
 /** The longest each party and a typed name can be, in characters. */
@@ -67,7 +67,7 @@ export const part = (voice: number, whole: boolean): string =>
 export const renewing = (days: number): string =>
 	days > 0 ? `${days === 1 ? "1 day" : `${days} days`} to renew before others are offered the days after these` : "";
 export const UNPRICED = "To be agreed";
-const MENTIONED: Record<string, string> = { issue: "Newsletter", post: "Sponsored post", episode: "Podcast episode" };
+const MENTIONED: Record<string, string> = { post: "Sponsored post", episode: "Podcast episode" };
 
 /** What is in an order: its flights that are on, and its mentions. */
 export function soldIn(order: Order, { flights, mentions }: Pick<Records, "flights" | "mentions">): { flights: Flight[]; mentions: Mention[] } {
@@ -223,7 +223,7 @@ export function dealOf(order: Order, all: Records): string {
 			...[one.placement_id, voiceOf(one), one.starts, one.ends, one.goal],
 			...[one.pages, one.except_pages, one.devices, one.countries, one.hours],
 		]),
-		mentions.map((one) => [one.kind, one.kind === "issue" ? one.issue_id : one.name, placeOf(one, all).day]),
+		mentions.map((one) => [one.kind, one.name, one.day]),
 		// Only where there are some, so that what was accepted without them stays accepted.
 		...(prices ? [prices.sold] : []),
 		...(aside.some(Boolean) ? [aside, order.trade] : []),

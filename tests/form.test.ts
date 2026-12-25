@@ -13,9 +13,9 @@ test("a label's name ends at its first sentence, colon, comma or bracket", () =>
 	assert.deepEqual(said("Last day (leave empty for no end)"), { label: "Last day", hint: "Leave empty for no end." });
 	assert.deepEqual(said("Name, for your own lists"), { label: "Name", hint: "For your own lists." });
 	assert.deepEqual(said("Status: only an Authorized order runs"), { label: "Status", hint: "Only an Authorized order runs." });
-	assert.deepEqual(said("In how many of its issues. A sponsor gets the next ones"), {
-		label: "In how many of its issues",
-		hint: "A sponsor gets the next ones.",
+	assert.deepEqual(said("Day it is out. A sponsor gets a link to it"), {
+		label: "Day it is out",
+		hint: "A sponsor gets a link to it.",
 	});
 });
 
@@ -55,8 +55,6 @@ const EMPTY = {
 	flights: [],
 	placements: [],
 	sites: [],
-	newsletters: [],
-	issues: [],
 	mentions: [],
 	packages: [],
 	codes: [],

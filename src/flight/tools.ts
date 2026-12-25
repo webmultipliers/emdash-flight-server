@@ -15,7 +15,6 @@ import { compared, period } from "./past.ts";
 import { clashes, rivals, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { MOST_TURNS } from "./ads.ts";
 import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, VERDICTS } from "./audit.ts";
-import { mailHtml, mailText } from "./block.ts";
 import { clickDays, CLICKS_NOTE, goAddress, PLACES } from "./clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { megabytes } from "./film.ts";
@@ -53,12 +52,10 @@ import {
 	type Creative,
 	type Flight,
 	history,
-	type Issue,
 	lately,
 	type Mention,
 	mentionLink,
 	ONE,
-	placeOf,
 	type Order,
 	type Package,
 	Problem,
@@ -74,9 +71,8 @@ import {
 	type Values,
 	setArchived,
 } from "./store.ts";
-import { filled, issueProblems, takers } from "./newsletters.ts";
 import { story, type Talk, talkOn } from "./talk.ts";
-import { asRead, LEFT } from "./days.ts";
+import { LEFT } from "./days.ts";
 import { dayIn } from "./time.ts";
 import { toOffer } from "./waiting.ts";
 
@@ -179,17 +175,10 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		rises: `what it costs more on days with little still free, such as last 50% +10%, last 25% +20%; a day counts for the smallest part it fits in, up to ${MOST_MORE}% more. It needs no share of its own: how much is free comes from the bookings`,
 		early_percent: `the percent off for asking early_days ahead or more, 0 to ${MOST_LESS}; 0 is none`,
 		early_days: `0 to ${MOST_EARLY}`,
-		bundle: `the percent off for taking all of it together, 0 to ${MOST_LESS}; it counts when there is more than one placement, or a newsletter or a post too`,
+		bundle: `the percent off for taking all of it together, 0 to ${MOST_LESS}; it counts when there is more than one placement, or a post too`,
 		enabled: "true or false",
 		pictures: "true or false: whether sponsors can send a picture, for an image ad or a banner",
 		history: "true or false: whether sponsors see what its placements did in the last 30 days",
-		newsletter_id: "a newsletter of the same site it has a spot in, or 0; without placements, that is all it sells",
-		issues: "in how many of the newsletter's issues, 1 to 52; a sponsor gets the next ones with a free spot",
-		post: "post for a sponsored post, episode for a podcast episode, or empty; it can be all a package has",
-		site_id: "only for a package with a post or an episode and nothing else: its site",
-		post_price:
-			"what the post or episode costs of amount, such as 400.00, or empty; price rules and codes then change only the rest, which is for the ad space",
-		issues_price: "what its spots in the newsletter cost of amount, all together; only with placements, and with post_price where it has a post",
 	},
 	codes: {
 		site_id: "only for a new one",
@@ -199,7 +188,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		percent: "what it takes off, 1 to 100, or 0 when it is an amount",
 		amount: "what it takes off when that isn't a percentage, such as 50.00",
 		currency: "of that amount; it works only for packages in the same one",
-		wide: "true or false: whether it also takes from posts and newsletters where a package says what each part costs; otherwise only from the ad space",
+		wide: "true or false: whether it also takes from posts and episodes where a package says what each part costs; otherwise only from the ad space",
 		ends: "the last day it works, YYYY-MM-DD, or empty",
 		uses: "how often it works; 0 is no limit. A request that is declined gives its use back",
 		enabled: "true or false",
@@ -307,27 +296,11 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		weekdays: `a list of ${Object.keys(WEEKDAYS).join(", ")}; empty is every day`,
 		hours: "the first hour and the one it stops at, in its site's time zone, such as 9-17; empty is all day",
 	},
-	newsletters: {
-		site_id: "only when it is made",
-		name: "as sponsors see it",
-		spots: "how many sponsors a new issue has room for, 1 to 50",
-		enabled: "true or false: whether sponsors can ask for it",
-	},
-	issues: {
-		newsletter_id: "only when it is made",
-		day: "when it goes out, YYYY-MM-DD",
-		name: "its subject or number, for the operator",
-		spots: "how many sponsors it has room for, 1 to 50; left out when it is made, as many as its newsletter says",
-		time: "when on that day it goes out, such as 08:00, in the site's time zone",
-		sends: "how many it was sent to, as the operator's own tool says; 0 is not known",
-		opens: "how many opened it, the same way",
-	},
 	mentions: {
-		order_id: "only when it is made; a mention is that order's spot in one issue, its sponsored post or its podcast episode",
+		order_id: "only when it is made; a mention is that order's sponsored post or its podcast episode",
 		kind: `only when it is made; ${Object.keys(PLACES).join(", ")}`,
-		issue_id: "for an issue",
 		creative_id: "what it says, of the order's own sponsor; 0 is none yet",
-		site_id: "for a post or an episode, with the name, day, url, link and reach",
+		site_id: "its site, with the name, day, url, link and reach",
 		name: "its title or number, which the sponsor sees",
 		day: "when it is out, YYYY-MM-DD",
 		url: "its own address, once it is out",
@@ -400,29 +373,15 @@ function told(table: Table, id: number, all: Records, now: number) {
 				: undefined,
 		};
 	}
-	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
-	if (table === "issues") {
-		const { over: _, ...spots } = filled(record as Issue, takers(all), today);
-		return {
-			kind: table,
-			id,
-			newsletter: all.newsletters.find((one) => one.id === (record as Issue).newsletter_id)?.name,
-			...spots,
-			problems: issueProblems(record as Issue, all, today),
-			fields,
-		};
-	}
 	if (table === "mentions") {
 		const { order_id: which } = record as Mention;
-		const place = placeOf(record as Mention, all);
 		const order = all.orders.find((one) => one.id === which);
 		return {
 			kind: table,
 			id,
 			sponsor: all.sponsors.find((one) => one.id === order?.sponsor_id)?.name,
 			order_status: order?.status,
-			newsletter: (record as Mention).kind === "issue" ? place.name : undefined,
-			day: place.day,
+			day: (record as Mention).day,
 			opens: mentionLink(record as Mention, all) || "nothing yet: it needs a creative or a link",
 			fields,
 		};
@@ -496,16 +455,12 @@ function flightsOf(all: Records, now: number, of: (order: number, sponsor: numbe
 		.map((one) => told("flights", one.id, all, now));
 }
 
-/** A mention's tracked link, what to paste into a newsletter, and what came of it. */
+/** A mention's tracked link, and what came of it. */
 async function linkOfMention(db: D1Database, server: string, all: Records, id: number) {
 	const mention = all.mentions.find((one) => one.id === id) as Mention;
-	const its = all.creatives.find((one) => one.id === mention.creative_id);
-	const ad = its && asRead(its, placeOf(mention, all).day, true);
-	const label = all.sites.find((one) => one.id === placeOf(mention, all).site_id)?.label ?? "Sponsored";
 	if (mention.key === "") return { tracked_link: "Not made yet, because the server was just updated. Ask again in a minute." };
 	return {
 		tracked_link: goAddress(server, mention.key),
-		...(ad && mention.kind === "issue" && { html: mailHtml(ad, mention.key, label, server), words: mailText(ad, mention.key, label, server) }),
 		clicks: await clickDays(db, id),
 		clicks_note: CLICKS_NOTE,
 	};
@@ -622,7 +577,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and mentions, its two private links for the sponsor and the changes to it that wait for an answer, a flight's results by day and by ad, a mention's tracked link with its clicks and the ad to paste into a newsletter, what a sponsor said about a creative and the talk about it, or what a placement did in the last 30 days.",
+			"One record: its fields, its latest changes and who made them, an order's flights and mentions, its two private links for the sponsor and the changes to it that wait for an answer, a flight's results by day and by ad, a mention's tracked link with its clicks, what a sponsor said about a creative and the talk about it, or what a placement did in the last 30 days.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run({ db, now, server }, { kind: table, id: which }) {
@@ -714,12 +669,11 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	inventory: tool({
 		description:
-			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. For newsletters, the sponsor spots of each issue that is planned. Look here first for what can be sold next month.",
+			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. Look here first for what can be sold next month.",
 		input: z.object({}),
 		destructive: false,
 		async run({ db, now }) {
-			const all = await load(db, { now, current: true, ahead: true });
-			const some = takers(all);
+			const all = await load(db, { now, current: true });
 			return {
 				note: UNTRUSTED,
 				placements: all.placements.map((one) => {
@@ -727,23 +681,12 @@ export const TOOLS: Record<string, Tool> = {
 					const { placement: _, ...rest } = stock(one.id, all, dayIn(now, site?.time_zone ?? "UTC"));
 					return { placement_id: one.id, placement: one.name, site: site?.name, on: Boolean(one.enabled && site?.enabled), ...rest };
 				}),
-				newsletters: all.newsletters.map((one) => {
-					const day = dayIn(now, all.sites.find((each) => each.id === one.site_id)?.time_zone ?? "UTC");
-					const ahead = all.issues.filter((issue) => issue.newsletter_id === one.id && issue.day >= day).reverse();
-					return {
-						...{ newsletter_id: one.id, newsletter: one.name, on: one.enabled === 1 },
-						issues: ahead.slice(0, MOST).map((issue) => {
-							const { over: _, ...spots } = filled(issue, some, day);
-							return { issue_id: issue.id, day: issue.day, name: issue.name || undefined, spots: issue.spots, ...spots };
-						}),
-					};
-				}),
 			};
 		},
 	}),
 	report: tool({
 		description:
-			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, whether each booking got the part of the views it was sold and why not, clicks on tracked links in newsletters, posts and episodes, what orders are worth, and what was earned month by month. Without days, this month so far.",
+			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, whether each booking got the part of the views it was sold and why not, clicks on tracked links in posts and episodes, what orders are worth, and what was earned month by month. Without days, this month so far.",
 		input: z.object({ sponsor_id: id.optional(), from: day.optional(), to: day.optional() }),
 		destructive: false,
 		async run({ db, now }, { sponsor_id: sponsor, from, to }) {
@@ -769,7 +712,7 @@ export const TOOLS: Record<string, Tool> = {
 					placements_note:
 						"requests is how often each was asked for an ad, filled how often one was chosen, and thanks how often a thank-you to sponsors was the answer. The rest showed nothing. did has the counts by what ran: cash, trade and free were sold to sponsors, house, affiliate and network (another company's tag) are the site's own.",
 				}),
-				newsletters_posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
+				posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
 				not_counted: leftOut(refused),
 				sold_and_served: {
 					note: `${AUDIT_NOTE} The reasons name other sponsors, so they are for the operator only.`,
@@ -808,7 +751,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	book: tool({
 		description:
-			"Book an ad in placements, in issues of a newsletter, or both: makes the order, a flight for each placement and a mention for each issue, as a draft that doesn't run. Use a creative there already, or give the words of a new text ad. To put it live, change the order's status to authorized with save, once the operator has agreed. The same booking name always gives the same order, so it is safe to try again.",
+			"Book an ad in placements: makes the order and a flight for each placement, as a draft that doesn't run. Use a creative there already, or give the words of a new text ad. To put it live, change the order's status to authorized with save, once the operator has agreed. The same booking name always gives the same order, so it is safe to try again.",
 		input: z.object({
 			booking: z.string().min(1).max(100).describe("A name for this booking, such as northwind-march-2027"),
 			creative_id: id.optional(),
@@ -819,7 +762,7 @@ export const TOOLS: Record<string, Tool> = {
 			ctatext: z.string().optional().describe(`For a new text ad: its link's text, ${LIMITS.ctatext} characters`),
 			url: z.string().optional().describe("For a new text ad: its link"),
 			placements: z.array(id).default([]),
-			issues: z.array(id).default([]).describe("IDs of issues to give it a spot in. The inventory tool says which have one open"),
+
 			kind: z.enum(Object.keys(KINDS) as [string, ...string[]]),
 			name: z.string().optional().describe("The order's name"),
 			starts: day,
@@ -855,7 +798,7 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	renew: tool({
 		description:
-			"Copy an order to new dates, with its ads and placements and a spot in as many of a newsletter's next issues, as a draft that doesn't run. It runs for as many days as the old one, and the two are linked. free makes one without a price, to make up for a problem. The same order and first day always give the same draft, so it is safe to try again.",
+			"Copy an order to new dates, with its ads and placements, as a draft that doesn't run. It runs for as many days as the old one, and the two are linked. free makes one without a price, to make up for a problem. The same order and first day always give the same draft, so it is safe to try again.",
 		input: z.object({
 			order_id: id,
 			starts: day.optional().describe("The first day. Without it, the day after the old one ends, or today"),

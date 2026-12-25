@@ -36,7 +36,7 @@ async function list() {
 test("who was I going to pitch the March slot to", async () => {
 	const { db, make, pack, draw } = await list();
 	await make("Contoso", { starts: "2027-03-08", package_id: String(pack), contact: "ada@contoso.example Ada" });
-	await make("Fabrikam", { pitch: "The March newsletter" });
+	await make("Fabrikam", { pitch: "The March podcast" });
 	await make("Tailspin", { starts: "2027-04-05", notes: "Met them in Oslo" });
 	const found = async (search: string) => (await load(db, wantOf({ view: "prospects", given: { search } }, NOW))).part?.ids;
 	assert.deepEqual(await found("march"), [2, 1]);

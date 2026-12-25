@@ -4,7 +4,7 @@ A website can have a page where sponsors pick a package, write their ad and send
 
 ## Open the page
 
-1. Under **Sales**, **Packages**, add what you offer: which placements or newsletter issues, for how many days, at what price.
+1. Under **Sales**, **Packages**, add what you offer: which placements, for how many days, at what price.
 2. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page for sponsors** and save.
 3. Link to the page from your website. Its address is `/<site>/sponsor`, and it is on the same screen.
 
@@ -74,7 +74,7 @@ With several sites, `/?site=<site>` is the address of each. While you are signed
 - **The blocks over its days say the same.** Green is free, and the greener the more: "All free", "30% free". Gray is sold out. Stripes along the bottom are the part that is on hold. In a quarter it is the fullest day of each week. Days that are over are hatched, and a blue line is today.
 - **A bar is a booking** over its days, with its sponsor and its share. A sponsor has the same color in every row. A dashed bar is on hold, a gray one is paused, and a bar without a round end goes on before or after what is shown. A bar that says **Kept** is no booking: its days wait for a sponsor who [can renew first](#let-a-sponsor-renew-first). A bar that goes on says its last day, and a diamond on a dashed bar is the day its hold runs out. Press it to open the order.
 - **Press a day** to see who has it, who holds it and whose last day it is. Press it in the row at the top to see that for everything at once.
-- **Newsletters** show each issue with the spots it has left. Sponsored posts and podcast episodes have a row too.
+- **Sponsored posts and podcast episodes** have a row too.
 - **Under the calendar** is what ends between today and the last day shown, and what is on hold, with the day each hold ends. The sponsors whose booking ends are the ones to ask about renewing.
 - **To move a booking, drag its bar** to other days, or press it and choose its first and last day, which is how it works on a phone. A hold moves at once. A booking that was promised to its sponsor asks first, because their order page will show the new days. The order's days go along with its flight. If the order has other flights, change its days on the order first.
 
@@ -87,7 +87,7 @@ A website can have a page that says who sponsors it, how a sponsor's message is 
 1. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page that names its sponsors** and save. Its address is then under **For sponsors**, such as `https://ads.example.com/your-site/sponsors`. Link to it from your privacy policy or your footer.
 2. For each sponsor who agrees to be named, open them under **Sales**, **Sponsors**, turn on **Name them to readers** and save.
 
-The page lists a sponsor under **Sponsors now** while an ad of theirs runs on the website, and for 30 days after a newsletter issue, post or episode of theirs. Afterwards they are under **Earlier sponsors**, if their ad was ever shown. It has their name and a link to their website, and nothing about what they bought. A sponsor you didn't choose isn't on it, and the page says that there can be others. House ads name nobody.
+The page lists a sponsor under **Sponsors now** while an ad of theirs runs on the website, and for 30 days after a post or episode of theirs. Afterwards they are under **Earlier sponsors**, if their ad was ever shown. It has their name and a link to their website, and nothing about what they bought. A sponsor you didn't choose isn't on it, and the page says that there can be others. House ads name nobody.
 
 ## What the past says about a price
 
@@ -109,16 +109,16 @@ Open a package that has a share of voice. Under **A price from the last 30 days*
 
 The rate is yours to name: under **Settings**, **Price rules**, **What 1,000 seen ads are worth to you**, type an amount and save. Two numbers help you find it. An ad network's own report says what it pays you for 1,000 views, which is the least a sponsor should bring. And each order you had with a price says on its screen what it came to **per 1,000 seen**.
 
-The suggestion changes nothing. Type the price you want, and the screen says what it comes to for 1,000 seen, so you can compare packages. It is what happened, not a promise of what will. There is no sum for a package without a share, for some pages only, for a newsletter, or until its placements were in use for 30 days. The screen says which.
+The suggestion changes nothing. Type the price you want, and the screen says what it comes to for 1,000 seen, so you can compare packages. It is what happened, not a promise of what will. There is no sum for a package without a share, for some pages only, for a post alone, or until its placements were in use for 30 days. The screen says which.
 
 ## Prices that depend on the days
 
 A package has one price, and can have rules that change it:
 
-- **Months that cost more or less**, such as `December +25%, July -20%`. They count for the days in that month: a package with 10 of its 30 days in December costs a third of those 25% more. For a package with only newsletter issues, the days of its issues count.
-- **Days with little left**, such as `last 50% +10%, last 25% +20%`: a day with half or less still free costs 10% more, and one with a quarter or less 20% more. Each day counts for the smallest part it fits in. How much is free is what your bookings leave on the package's own pages, in the placement with the least. Drafts count as taken while they hold their days. For a package with only newsletter issues, it is the part of an issue's spots that is free. A package that sells all the views never costs more this way, because its days are free or taken.
+- **Months that cost more or less**, such as `December +25%, July -20%`. They count for the days in that month: a package with 10 of its 30 days in December costs a third of those 25% more.
+- **Days with little left**, such as `last 50% +10%, last 25% +20%`: a day with half or less still free costs 10% more, and one with a quarter or less 20% more. Each day counts for the smallest part it fits in. How much is free is what your bookings leave on the package's own pages, in the placement with the least. Drafts count as taken while they hold their days. A package that sells all the views never costs more this way, because its days are free or taken.
 - **Percent off for asking early**, when the first day is as many days ahead as you say.
-- **Percent off for taking all of it together**, for a package with more than one placement, or with a newsletter or a post too. Its price is then what the parts cost one by one.
+- **Percent off for taking all of it together**, for a package with more than one placement, or with a post too. Its price is then what the parts cost one by one.
 
 The page for sponsors says these rules with the package. Once a sponsor chooses a first day, it shows the price for their days with each step, such as "December, 25% more for 10 of 30 days: +$25.00". Nobody can send a request at a price they haven't seen: if it is another one, the form shows it and asks them to send again.
 
@@ -126,7 +126,7 @@ The price and its steps are kept with the request, on the sponsor's private page
 
 ## Sell a post together with ad space
 
-A package can have a sponsored post or a podcast episode in it, beside its placements and a newsletter, or alone.
+A package can have a sponsored post or a podcast episode in it, beside its placements, or alone.
 
 1. Open the package and choose **Post or episode in it**. For a post alone, tick no placement and choose the site.
 2. In the form, sponsors write what it should be about. You make it with them, on your own website.
@@ -136,9 +136,9 @@ Clicks on that link are an estimate. The sponsor's results show them beside what
 
 ### What each part costs
 
-A post takes work and ad space doesn't, so a discount on both can cost you more than you meant. Write what the post costs, and the ad space is the rest of the price. If there is a newsletter too, write what its spots cost as well. Sponsors see each part's price.
+A post takes work and ad space doesn't, so a discount on both can cost you more than you meant. Write what the post costs, and the ad space is the rest of the price. Sponsors see each part's price.
 
-Then every price rule and every discount code changes only the ad space. With a post for $400 and ad space for $100, a code of 10% takes off $10. The booking has the post at $400 and the ad at $90, so [credit, months and shares](payments.md#what-each-line-costs) are right from the start. Ad space in several placements, or spots in several issues, is divided evenly between them. You can change that on the order.
+Then every price rule and every discount code changes only the ad space. With a post for $400 and ad space for $100, a code of 10% takes off $10. The booking has the post at $400 and the ad at $90, so [credit, months and shares](payments.md#what-each-line-costs) are right from the start. Ad space in several placements is divided evenly between them. You can change that on the order.
 
 A package with one price works as before: rules and codes change all of it.
 
@@ -153,7 +153,7 @@ A code gives a partner a better price without a package of their own.
 
 The form for sponsors has a field for a code while the site has one that is on. The price for their days changes before they send, with the code as the last step. It isn't taken off a package whose price you agree on.
 
-Where a package [says what each part costs](#what-each-part-costs), the code is for the ad space only, and an amount never takes off more than that costs. Turn on **Take it from posts and newsletters too** for a code that is for everything.
+Where a package [says what each part costs](#what-each-part-costs), the code is for the ad space only, and an amount never takes off more than that costs. Turn on **Take it from posts and episodes too** for a code that is for everything.
 
 **It is used once a request is sent.** If you decline the request, or delete it without an answer, that use is free again. A booked one counts for good, also after you delete its request. Turn a code off to stop it at once: requests already sent keep their price.
 
@@ -302,7 +302,7 @@ The page shows the price or the new days before anything happens. Someone with 4
 
 **Nobody loses a part of what they were sold.** The server asks the same rules that choose each ad whether there is room, and asks again at the moment it makes the change. If there isn't, the change waits for you, and the sponsor only reads that you will answer. When the room goes while they pay, nothing is made. You get an email that says so. Make it anyway, or leave it and refund that payment in Stripe. Until you make it, that money doesn't count toward the order.
 
-Everything else waits for you: more or less than you allow, an order without a price or a last day, one that is also for a newsletter, a post or an episode unless you said [what each line costs](payments.md#what-each-line-costs), or one with a payment link of its own. You get an email, and it is on the Overview and under **Deals**. On the order's screen you see what it adds to the price, can type another amount, and are told if another booking is in the way. Your answer and your note are on their page.
+Everything else waits for you: more or less than you allow, an order without a price or a last day, one that is also for a post or an episode unless you said [what each line costs](payments.md#what-each-line-costs), or one with a payment link of its own. You get an email, and it is on the Overview and under **Deals**. On the order's screen you see what it adds to the price, can type another amount, and are told if another booking is in the way. Your answer and your note are on their page.
 
 Good to know:
 
@@ -333,7 +333,7 @@ A sponsor who did well with you should hear about the next weeks before anyone e
 3. **If they go on**, renew the order on its screen. The renewal has those days then, and holds them like any draft.
 4. **If they don't answer**, the days are offered to everyone the day after, and you get one more email. The last day to answer is never later than the order's own, so a week's package leaves three days, whatever you set. The page for sponsors says the real number.
 
-The days are on hold on the Availability screen as well, where you can still book them for someone else: it warns you and stops nothing. It never changes which ad shows. An order without a last day keeps nothing, and neither do spots in newsletters.
+The days are on hold on the Availability screen as well, where you can still book them for someone else: it warns you and stops nothing. It never changes which ad shows. An order without a last day keeps nothing.
 
 A package's days go into each order booked from it, and into the summary of what the sponsor agreed to. Changing the package later doesn't change them. On an order you can change them at any time.
 

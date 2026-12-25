@@ -24,21 +24,19 @@ export type Wish = Record<"wanted" | "from" | "address", string>;
 
 const day = (time: number): string => new Date(time * 1000).toISOString().slice(0, 10);
 
-/** A package for issues alone has no days of its own: it takes the next ones, so it can wait longer. */
-const issuesOnly = (one: Package): boolean => one.placements === "";
+/** A package for a post or an episode alone has one day, and nothing that can be taken. */
+const postOnly = (one: Package): boolean => one.placements === "";
 
 /** The first day it could still start, or null when that is over. */
-function startOf(one: Waiting, wanted: Package, today: string): string | null {
-	const next = addDays(today, 1);
-	if (one.starts >= next) return one.starts;
-	return issuesOnly(wanted) && addDays(one.starts, FORGET) >= next ? next : null;
+function startOf(one: Waiting, today: string): string | null {
+	return one.starts >= addDays(today, 1) ? one.starts : null;
 }
 
 const isIn = (first: string, open: Span[]): boolean => open.some((each) => each.starts <= first && first <= each.ends);
 
 /** Whether some page of a package has days that can't be chosen, so that there is something to wait for. */
 export const isTaken = (one: Package, open: Span[], today: string): boolean =>
-	open.length === 0 || (!issuesOnly(one) && !(open.length === 1 && open[0].starts === addDays(today, 1) && open[0].ends === addDays(today, AHEAD)));
+	open.length === 0 || (!postOnly(one) && !(open.length === 1 && open[0].starts === addDays(today, 1) && open[0].ends === addDays(today, AHEAD)));
 
 /** Whether two can't both have what they wait for. Those for other pages, places or days can. */
 function compete(a: Waiting, b: Waiting, sold: Map<number, Package>): boolean {
@@ -47,7 +45,7 @@ function compete(a: Waiting, b: Waiting, sold: Map<number, Package>): boolean {
 	const pages = [pagesOf(one, a.page), pagesOf(other, b.page)];
 	const apart = pages.every((some) => some.length > 0) && !pages[0].some((page) => pages[1].includes(page));
 	const beside = !apart && parts(one.placements).some((id) => parts(other.placements).includes(id)) && a.starts <= b.ends && b.starts <= a.ends;
-	return beside || (one.newsletter_id > 0 && one.newsletter_id === other.newsletter_id);
+	return beside;
 }
 
 /** Whose turn it is: the ones whose days are free now, the first who asked before anyone else who wants the same. Who has a turn keeps it. */
@@ -58,7 +56,7 @@ export function turns(all: Waiting[], sold: Package[], open: (one: Package, page
 	const its = new Set<number>();
 	for (const one of all.filter((each) => each.offered === 0).sort((a, b) => Number(b.freed > 0) - Number(a.freed > 0) || a.id - b.id)) {
 		const wanted = packages.get(one.package_id);
-		const starts = wanted && startOf(one, wanted, today);
+		const starts = wanted && startOf(one, today);
 		if (!wanted || !starts || !isIn(starts, open(wanted, pagesOf(wanted, one.page))) || first.some((each) => compete(one, each, packages))) continue;
 		its.add(one.id);
 		first.push(one);
@@ -70,7 +68,7 @@ export function turns(all: Waiting[], sold: Package[], open: (one: Package, page
 export function placeInLine(one: Waiting, all: { packages: Package[] }, today: string): "Offered" | "Over" | "Free now" | "On the list" {
 	if (one.offered > 0) return "Offered";
 	const wanted = all.packages.find((each) => each.id === one.package_id);
-	if (!wanted || !startOf(one, wanted, today)) return "Over";
+	if (!wanted || !startOf(one, today)) return "Over";
 	return one.freed > 0 ? "Free now" : "On the list";
 }
 
@@ -100,7 +98,7 @@ export function readWish(
 /** Put someone on the list. False when this sender or this site has too many. Who is on it already stays once, and hears the same. */
 export async function join(db: D1Database, site: Site, wanted: Package, page: string, { from, address }: Wish, sender: string, now: number): Promise<boolean> {
 	await ready(db);
-	const ends = issuesOnly(wanted) ? from : addDays(from, wanted.days - 1);
+	const ends = postOnly(wanted) ? from : addDays(from, wanted.days - 1);
 	const [, kept] = await db.batch([
 		db
 			.prepare(`INSERT INTO request_senders (day, sender, sent) VALUES (?, ?, 1) ON CONFLICT DO UPDATE SET sent = sent + 1 WHERE sent < ${DAILY}`)
@@ -133,7 +131,7 @@ export async function lookAgain(
 		if (one.offered > 0 || its.has(one.id) === one.freed > 0) return [];
 		if (!its.has(one.id)) return [db.prepare("UPDATE waitlist SET freed = 0 WHERE id = ?").bind(one.id)];
 		const wanted = sold.find((each) => each.id === one.package_id) as Package;
-		const days = issuesOnly(wanted) ? `the next issues from ${span(one.starts, "").replace("from ", "")} on` : span(one.starts, one.ends);
+		const days = span(one.starts, one.ends);
 		return [
 			db.prepare("UPDATE waitlist SET freed = ? WHERE id = ? AND freed = 0 AND offered = 0").bind(now, one.id),
 			alerting(

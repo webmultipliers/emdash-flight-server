@@ -15,7 +15,7 @@ import { type SiteRow, toSite } from "./sites.ts";
 import { esc, page, say } from "./sponsor.ts";
 import { addDays, dayIn } from "./time.ts";
 
-/** How long a newsletter's or a post's sponsor counts as one of now, in days. */
+/** How long a post's or an episode's sponsor counts as one of now, in days. */
 export const LATELY = 30;
 
 /** A sponsor as the page names them. */
@@ -23,17 +23,16 @@ export interface Named {
 	id: number;
 	name: string;
 	website: string;
-	/** Whether an ad of theirs runs on the site today, or was in its newsletter or a post lately. */
+	/** Whether an ad of theirs runs on the site today, or was in a post or an episode lately. */
 	now: number;
 }
 
 /** The sponsors a site's page names, or only the ones of now: those first, each by name. A house order is the site's own, so it names nobody. */
 export async function namedOn(db: D1Database, site: number, today: string, only = false): Promise<Named[]> {
 	const here = "f.placement_id IN (SELECT id FROM placements WHERE site_id = ?1)";
-	// A mention is on the site of its newsletter, or on its own for a post or an episode.
 	const mentioned = (days: string) =>
-		`EXISTS (SELECT 1 FROM mentions m JOIN orders o ON o.id = m.order_id LEFT JOIN issues i ON i.id = m.issue_id LEFT JOIN newsletters n ON n.id = i.newsletter_id
-			WHERE o.sponsor_id = s.id AND o.kind <> 'house' AND o.status IN ('authorized', 'completed') AND COALESCE(n.site_id, m.site_id) = ?1 AND ${days.replaceAll("day", "COALESCE(i.day, m.day)")})`;
+		`EXISTS (SELECT 1 FROM mentions m JOIN orders o ON o.id = m.order_id 
+			WHERE o.sponsor_id = s.id AND o.kind <> 'house' AND o.status IN ('authorized', 'completed') AND m.site_id = ?1 AND ${days.replaceAll("day", "m.day")})`;
 	const { results } = await db
 		.prepare(
 			`SELECT id, name, website, now FROM (
@@ -117,14 +116,14 @@ export function namedWords(
 <h2>Sponsors now</h2>
 ${now.length > 0 ? `<ul>${now.map(line).join("")}</ul>` : "<p>No sponsor is named here right now.</p>"}
 ${before.length > 0 ? `<h2>Earlier sponsors</h2><ul>${before.map(line).join("")}</ul>` : ""}
-<p class="hint">These are the sponsors ${esc(site.name)} names here, so there can be others. One of now has a message on the website today, or had one in its newsletter, a post or an episode in the last ${LATELY} days.</p>
+<p class="hint">These are the sponsors ${esc(site.name)} names here, so there can be others. One of now has a message on the website today, or had one in a post or an episode in the last ${LATELY} days.</p>
 <h2>How a sponsor’s message is marked</h2>
 <p>Each one carries the label “${esc(site.label || "Sponsored")}”. ${esc(site.name)} decides what shows where. A sponsor buys a place for some days, and learns nothing about who reads it.</p>
 <h2>What is counted</h2>
 <p>How often each message is shown, seen and clicked, as totals for each day. The totals say nothing about you, and they are all a sponsor gets.</p>
 <p>No cookie is set for this. ${kept.length > 0 ? `${kept.join(" ")} Nothing else is stored on your device.` : "Nothing is stored on your device."} Your IP address and the name of your browser are used for a moment to stop abuse, and the country you are in to choose a message. None of them is kept.</p>
 ${others ? "<p>Some messages are made by the sponsor or come from another company, and can load files from other companies, which then see your IP address and browser as any website does.</p>" : ""}
-${links ? "<p>A sponsor’s link in a newsletter, a post or a podcast passes through this server, which counts the click. To tell people from programs, it keeps a scrambled form of your shortened IP address and of your browser’s name, for about two hours at most.</p>" : ""}
+${links ? "<p>A sponsor’s link in a post or a podcast passes through this server, which counts the click. To tell people from programs, it keeps a scrambled form of your shortened IP address and of your browser’s name, for about two hours at most.</p>" : ""}
 ${site.selling ? `<p><a href="/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`;
 }
 
@@ -143,7 +142,7 @@ export async function namedPage(request: Request, db: D1Database, key: string, t
 				.prepare(
 					`SELECT EXISTS (SELECT 1 FROM placements WHERE site_id = ?1 AND enabled = 1 AND (',' || formats || ',') LIKE '%,html,%') AS others,
 						EXISTS (SELECT 1 FROM placements WHERE site_id = ?1 AND enabled = 1 AND (position LIKE 'edge:%' OR position = 'leaving')) AS closes,
-						(EXISTS (SELECT 1 FROM newsletters WHERE site_id = ?1) OR EXISTS (SELECT 1 FROM mentions WHERE site_id = ?1)) AS links`,
+						EXISTS (SELECT 1 FROM mentions WHERE site_id = ?1) AS links`,
 				)
 				.bind(site.id)
 				.first<{ others: number; links: number; closes: number }>(),

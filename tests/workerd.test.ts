@@ -89,14 +89,12 @@ test("a record of every kind can be deleted, and one in use can't", async () => 
 	const order = await add(db, "orders", { ...its.orderValues, sponsor_id: sponsor });
 	const placement = await add(db, "placements", { site_id: site, name: "Gone", key: "gone" });
 	const flight = await add(db, "flights", { ...its.flightValues, order_id: order, creative_id: creative, placement_id: placement });
-	const newsletter = await add(db, "newsletters", { site_id: site, name: "Gone", spots: 3 });
 	const made: [Table, number][] = [
 		["flights", flight],
 		["orders", order],
 		["creatives", creative],
 		["sponsors", Number(sponsor)],
 		["placements", placement],
-		["newsletters", newsletter],
 		["sites", Number(site)],
 	];
 	for (const [table, id] of made) {

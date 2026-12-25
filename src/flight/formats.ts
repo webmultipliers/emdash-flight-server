@@ -1,31 +1,15 @@
 /**
  * What each kind of ad is, in one place: its words, what it needs so that
- * everyone can use it, its picture for dark pages, what stands for it in a
- * newsletter or on paper, and the most it may cost. The rest of Flight reads it
+ * everyone can use it, its picture for dark pages, and the most it may cost. The rest of Flight reads it
  * from here, and tests/formats.test.ts holds every kind to all of it. Pure.
  */
 
 import type { Ad } from "./creative.ts";
 import { filmProblems, soundProblems } from "./film.ts";
-import { answerProblems, answersOf, cardProblems } from "./inside.ts";
+import { answerProblems, cardProblems } from "./inside.ts";
 import { MOST_COUPON } from "./limits.ts";
-import { written } from "./time.ts";
 
 export type Written = "sponsored" | "title" | "desc" | "ctatext";
-
-/** What stands for an ad where nothing moves and nothing is asked for: in a newsletter, and on paper. */
-export interface Still {
-	/** Its picture's key, or empty. */
-	img: string;
-	alt: string;
-	/** The size it is drawn in is its own, or as wide as there is room. */
-	fits: "own" | "wide";
-	/** Whether the picture says it all, so that the words are only for where it can't be shown. */
-	alone: boolean;
-	title: string;
-	says: string;
-	ctatext: string;
-}
 
 /** The most that one showing costs which was also seen, and that nobody pressed. */
 export interface Cost {
@@ -49,11 +33,6 @@ export interface Format {
 	picture: "none" | "shaped" | "poster" | "sized" | "spare";
 	/** Whether it goes in slots of a size. */
 	sized: boolean;
-	/**
-	 * Whether an email can carry it as it is. An email holds words, pictures and links: nothing in it can be pressed,
-	 * played or filled in, and nothing changes once it is sent. If not, what a newsletter gets of it and what is lost.
-	 */
-	mail: true | string;
 	/** Whether it can have another picture for dark pages, by its `dark`. If not, why it needs none. */
 	dark: true | string;
 	/** Whether its words can change on set days and count down to one (days.ts). */
@@ -70,7 +49,6 @@ export interface Format {
 	keyboard: string;
 	/** What else is wrong with one, that no other kind has. */
 	lacks?: (ad: Ad) => string[];
-	still: (ad: Ad) => Still;
 	most: Cost;
 	/** A made-up one that runs, for the tests and the playground. */
 	example: Partial<Ad>;
@@ -78,37 +56,28 @@ export interface Format {
 
 const NOT_SEEN = "Its image has no description for people who can’t see it.";
 const picture = (letter: string): string => `${letter.repeat(26)}.png`;
-const worded = ({ img, alt, title, desc, ctatext }: Ad, more: Partial<Still> = {}): Still => ({
-	...{ img, alt, fits: "wide", alone: false, title, says: desc, ctatext },
-	...more,
-});
-/** A coupon's code where nobody can press anything. */
-const codeOf = ({ coupon, coupon_ends: ends }: Ad): string => `The code is ${coupon}${ends ? `, until ${written(ends)}` : ""}.`;
 /** The cards of the made-up one: what each says and shows. */
 const CARDS = [
 	["Bread knives", "A knife cuts a loaf"],
 	["Cutting boards", "Three boards of oak"],
 	["Sharpeners", "A knife on a stone"],
 ];
-const pictured = ({ img, alt }: Ad): Still => ({ img, alt, fits: "own", alone: true, title: "", says: alt, ctatext: "" });
 
 export const KINDS_OF_AD = {
 	text: {
 		name: "Text ad",
 		what: "the sponsor’s name, a message and a link",
-		good: "Works on every page and in every newsletter, and is the least work to make.",
+		good: "Works on every page, and is the least work to make.",
 		words: { sponsored: "must", desc: "must", ctatext: "must" },
 		picture: "none",
 		sized: false,
 		dark: "Its words take the page’s own colors.",
 		days: true,
 		asked: true,
-		mail: true,
 		fields: ["sponsored", "desc", "ctatext", "url"],
 		saying: "desc",
 		access: {},
 		keyboard: "The link.",
-		still: (ad) => worded(ad, { img: "", title: "" }),
 		most: { requests: 3, rows: 4, bytes: 1200 },
 		example: { sponsored: "Acme Tools", desc: "Bread knives that stay sharp for years.", ctatext: "See the knives" },
 	},
@@ -122,12 +91,10 @@ export const KINDS_OF_AD = {
 		dark: true,
 		days: true,
 		asked: true,
-		mail: true,
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "img", "alt", "icon", "dark"],
 		saying: "title",
 		access: { alt: NOT_SEEN },
 		keyboard: "The link. The picture opens the same address, so the keyboard passes it by.",
-		still: (ad) => worded(ad),
 		most: { requests: 5, rows: 4, bytes: 1700 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "A knife that knows bread", desc: "Sharp for years.", ctatext: "See the knives" },
@@ -144,12 +111,10 @@ export const KINDS_OF_AD = {
 		dark: true,
 		days: true,
 		asked: false,
-		mail: true,
 		fields: ["sponsored", "title", "desc", "url", "img", "alt", "dark"],
 		saying: "title",
 		access: { alt: NOT_SEEN },
 		keyboard: "The headline, which is the link. The picture opens the same address, so the keyboard passes it by.",
-		still: (ad) => worded({ ...ad, ctatext: "" }),
 		most: { requests: 5, rows: 4, bytes: 1600 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "How a knife is made, from bar to blade", desc: "A morning in the workshop." },
@@ -165,13 +130,11 @@ export const KINDS_OF_AD = {
 		sized: false,
 		dark: true,
 		asked: false,
-		mail: "Only its first card, as one picture with one link. An email has no row to go through.",
 		fields: ["sponsored", "title", "url", "img", "alt", "dark", "cards"],
 		saying: "title",
 		access: { alt: NOT_SEEN },
 		keyboard: "Each card in turn, which is one link, and the row follows. Then the two buttons that move it, where not all cards fit.",
 		lacks: cardProblems,
-		still: (ad) => worded({ ...ad, desc: "", ctatext: "" }),
 		most: { requests: 9, rows: 4, bytes: 4800 },
 		example: {
 			...{ sponsored: "Acme Tools", title: CARDS[0][0], img: picture("A"), img_width: 1200, img_height: 628, alt: CARDS[0][1] },
@@ -188,13 +151,11 @@ export const KINDS_OF_AD = {
 		dark: "Its words take the page’s own colors.",
 		days: true,
 		asked: false,
-		mail: "The offer and its code as words. Nobody can copy the code with a button there, and an email that was sent doesn’t end on the last day.",
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "coupon", "coupon_ends"],
 		saying: "title",
 		access: { coupon: "It has no code to copy." },
 		keyboard: "The button that copies the code, and then the link.",
 		lacks: ({ coupon = "" }) => ([...coupon].length > MOST_COUPON ? [`Its code is over ${MOST_COUPON} characters.`] : []),
-		still: (ad) => worded(ad, { img: "", says: [ad.desc, codeOf(ad)].filter(Boolean).join(" ") }),
 		most: { requests: 4, rows: 4, bytes: 1600 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "20% off every knife", desc: "One code for each order.", ctatext: "See the knives" },
@@ -210,19 +171,11 @@ export const KINDS_OF_AD = {
 		sized: false,
 		dark: "Its words take the page’s own colors.",
 		asked: false,
-		mail: "Only the question and its answers as words, with the link. Nobody can answer in an email, so nothing is asked and nothing is counted.",
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "answers"],
 		saying: "title",
 		access: { answers: "It has no answers to choose from." },
 		keyboard: "Each answer, which is a button, then the link. Once one is pressed, the keyboard is at the result.",
 		lacks: answerProblems,
-		still: (ad) =>
-			worded(ad, {
-				img: "",
-				says: answersOf(ad)
-					.map((one) => one.says)
-					.join(" · "),
-			}),
 		most: { requests: 4, rows: 4, bytes: 1600 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "How do you cut bread?", desc: "A long knife with teeth makes the fewest crumbs.", ctatext: "See the knives" },
@@ -238,13 +191,11 @@ export const KINDS_OF_AD = {
 		sized: false,
 		dark: "A film and its first picture fill their whole box.",
 		asked: false,
-		mail: "Only its first picture, with the words and the link. No mail app plays a film.",
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "img", "alt", "film", "captions", "silent"],
 		saying: "title",
 		access: { alt: NOT_SEEN, film: "It has no film yet." },
 		keyboard: "The browser’s own player with its buttons, then the link.",
 		lacks: filmProblems,
-		still: (ad) => worded(ad),
 		most: { requests: 8, rows: 4, bytes: 7000 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "One loaf, four seconds", desc: "", ctatext: "See the knives" },
@@ -261,13 +212,11 @@ export const KINDS_OF_AD = {
 		sized: false,
 		dark: "Its words take the page’s own colors, and the browser draws its player.",
 		asked: false,
-		mail: "Only the words that are said, with the link. No mail app plays a recording.",
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "film", "seconds", "spoken"],
 		saying: "title",
 		access: { film: "It has no recording yet.", spoken: "The words that are said are missing, for people who can’t hear them." },
 		keyboard: "The browser’s own player with its buttons, then the words that are said, which open, then the link.",
 		lacks: soundProblems,
-		still: (ad) => worded(ad, { img: "", says: ad.spoken ?? "" }),
 		most: { requests: 4, rows: 4, bytes: 4000 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "Two bells for a sharper knife", desc: "", ctatext: "See the knives" },
@@ -283,12 +232,10 @@ export const KINDS_OF_AD = {
 		sized: true,
 		dark: true,
 		asked: true,
-		mail: true,
 		fields: ["sponsored", "url", "img", "alt", "dark"],
 		saying: "alt",
 		access: { alt: NOT_SEEN },
 		keyboard: "The banner, which is a link.",
-		still: pictured,
 		most: { requests: 4, rows: 4, bytes: 800 },
 		example: { sponsored: "Acme Tools", img: picture("D"), img_width: 300, img_height: 250, alt: "Acme Tools: bread knives, 20% off", dark: picture("E") },
 	},
@@ -301,12 +248,10 @@ export const KINDS_OF_AD = {
 		sized: true,
 		dark: "Its own CSS says how it looks.",
 		asked: false,
-		mail: "Only the picture you chose for it, with the link. No mail app runs an ad’s code.",
 		fields: ["sponsored", "url", "code", "size", "alt", "img"],
 		saying: "alt",
 		access: { alt: "It doesn’t say what it shows, for people who can’t see it." },
 		keyboard: "Into the frame, and then as its own code says.",
-		still: pictured,
 		most: { requests: 4, rows: 4, bytes: 800 },
 		example: {
 			sponsored: "Acme Tools",

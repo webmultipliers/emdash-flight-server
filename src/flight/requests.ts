@@ -12,7 +12,6 @@ import { type Held, leftOn, openings, type Span, taken } from "./availability.ts
 import { bannerSize, FORMATS, isWebAddress, LIMITS } from "./creative.ts";
 import { formatOf } from "./formats.ts";
 import { newKey } from "./links.ts";
-import { filled, issuesFrom, lastStart, sayIssues, type Taker } from "./newsletters.ts";
 import { fromUnits, priceIn, renewTime, toUnits } from "./orders.ts";
 import { parts } from "./pages.ts";
 import { type Cut, fromLibrary, keepPicture, MOST_PICTURE, MOST_SIDE, type Picture, readSizes, samePicture, type Shelf, toLibrary } from "./pictures.ts";
@@ -22,20 +21,7 @@ import { askingPrice, POSTS, quote, sayQuote } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
-import {
-	type Actor,
-	book,
-	type Code,
-	ELSEWHERE,
-	type Issue,
-	type Newsletter,
-	ORDER,
-	type Package,
-	type Placement,
-	Problem,
-	type SponsorRequest,
-	USED_CODE,
-} from "./store.ts";
+import { type Actor, book, type Code, ELSEWHERE, ORDER, type Package, type Placement, Problem, type SponsorRequest, USED_CODE } from "./store.ts";
 import { addDays, dayIn, isDay, written } from "./time.ts";
 import { takesHouseOnly } from "./positions.ts";
 
@@ -80,8 +66,7 @@ export interface Wants {
 }
 
 /** Whether a package is a post or an episode and nothing else, which needs no ad. */
-export const isPost = (one: Pick<Package, "post" | "placements" | "newsletter_id">): boolean =>
-	one.post !== "" && one.placements === "" && one.newsletter_id === 0;
+export const isPost = (one: Pick<Package, "post" | "placements">): boolean => one.post !== "" && one.placements === "";
 
 /** The kinds of ad a sponsor can send for a package: what all of its placements take. A banner comes in the sizes they have, one of them at least for each. */
 export function kindsOf(one: Package, placements: Placement[]): { formats: string[]; sizes: string[]; wants: Wants[] } {
@@ -115,10 +100,10 @@ export function cutsOf(one: Package, placements: Placement[]): Record<"image" | 
 }
 
 /** What keeps a package off its site's page, today. */
-export function packageProblems(one: Package, placements: Placement[], newsletters: Newsletter[], today: string): string[] {
+export function packageProblems(one: Package, placements: Placement[], today: string): string[] {
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
-	const newsletter = newsletters.find((each) => each.id === one.newsletter_id);
-	const problems = [...its, ...(newsletter ? [newsletter] : [])].filter((each) => !each.enabled).map((each) => `${each.name} is off.`);
+	const problems = its.filter((each) => !each.enabled).map((each) => `${each.name} is off.`);
+	if (its.length === 0 && one.post === "") problems.push("It has no placement and no post or episode, so there is nothing to sell.");
 	problems.push(...its.filter(({ position }) => takesHouseOnly(position)).map(({ name }) => `${name} shows as a reader leaves, which is for house ads only.`));
 	if (one.offers_until !== "" && one.offers_until < today)
 		problems.push(`Offers for it ended on ${written(one.offers_until)}. Choose one under Requests. To sell it again, change that day or empty it.`);
@@ -131,23 +116,20 @@ export function packageProblems(one: Package, placements: Placement[], newslette
 	];
 }
 
-/** The first days a package can start, on the pages it would be for. The issues are those with a free spot (openIssues()). */
-export function packageOpenings(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string, issues: Issue[] = []): Span[] {
+/** The first days a package can start, on the pages it would be for. */
+export function packageOpenings(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string): Span[] {
 	const busy = placements
 		.filter((placement) => parts(one.placements).includes(String(placement.id)))
 		.flatMap((placement) => taken({ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice, pages, except: [], devices: [] }, bookings));
-	const last = lastStart(one, issues);
-	return openings(busy, one.days, { starts: addDays(today, 1), ends: addDays(today, AHEAD) }).flatMap(({ starts, ends }) =>
-		last === null ? [{ starts, ends }] : starts <= last ? [{ starts, ends: ends < last ? ends : last }] : [],
-	);
+	return openings(busy, one.days, { starts: addDays(today, 1), ends: addDays(today, AHEAD) });
 }
 
 /**
  * The day after which a package could start on more days than now, because a
  * booking someone is still deciding about is only held until then. Or empty.
  */
-export function heldUntil(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string, issues: Issue[] = []): string {
-	const open = (some: Held[]) => JSON.stringify(packageOpenings(one, pages, placements, some, today, issues));
+export function heldUntil(one: Package, pages: string[], placements: Placement[], bookings: Held[], today: string): string {
+	const open = (some: Held[]) => JSON.stringify(packageOpenings(one, pages, placements, some, today));
 	const now = open(bookings);
 	const ends = [...new Set(bookings.map((each) => each.until).filter(Boolean))].sort();
 	return ends.find((end) => open(bookings.filter((each) => each.until === "" || each.until > end)) !== now) ?? "";
@@ -267,7 +249,7 @@ export function readAnswers(
 	if (chosen && !problems.starts && !problems.page && !problems.share) {
 		const free = open(offered(chosen, answers), pagesOf(chosen, answers.page));
 		if (!free.some((one) => one.starts <= answers.starts && answers.starts <= one.ends))
-			problems.starts = `${chosen.newsletter_id ? "It can’t start then" : offer && sellsShare(chosen) ? `${answers.share}% of the views isn’t free on those days. Ask for less, or choose others` : "Those days are taken"}. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
+			problems.starts = `${offer && sellsShare(chosen) ? `${answers.share}% of the views isn’t free on those days. Ask for less, or choose others` : "Those days are taken"}. This package ${free.length === 0 ? "is " : ""}${sayOpenings(free, today)}.`;
 	}
 	return { answers, problems, used };
 }
@@ -343,12 +325,10 @@ const KEPT = [
 	"offer_for",
 	"starts",
 	"ends",
-	"issues",
 	"placed_until",
 	"post",
 	"brief",
 	"post_price",
-	"issues_price",
 	"amount",
 	"currency",
 	"sponsored",
@@ -381,10 +361,6 @@ export interface Agreed {
 	voice: number;
 	/** Whether it is the whole page. Requests from before 0.19.0 don't say. */
 	whole?: boolean;
-	/** The newsletter and the days of its issues. Requests from before 0.20.0, and those without any, don't say. */
-	issues?: string;
-	/** The last day on the website, when an issue comes after it. */
-	placed_until?: string;
 	/** Its post or episode with the day it is out, and what that should be about. Requests from before 0.65.0, and those without one, don't say. */
 	post?: string;
 	brief?: string;
@@ -418,28 +394,14 @@ export interface Agreed {
 	at: number;
 }
 
-/** Every day a package runs from a first one on, or the days of its issues, or of its post, when that is all it has. */
-export const daysOf = (one: Package, starts: string, issues: Issue[]): string[] =>
-	one.placements === ""
-		? one.newsletter_id === 0
-			? [starts]
-			: issues.map((issue) => issue.day)
-		: Array.from({ length: one.days }, (_, at) => addDays(starts, at));
+/** Every day a package runs from a first one on, or the day of its post when that is all it has. */
+export const daysOf = (one: Package, starts: string): string[] =>
+	one.placements === "" ? [starts] : Array.from({ length: one.days }, (_, at) => addDays(starts, at));
 
-/** How much of each day a package runs from a first one on (daysOf()) is still free, in percent, in the placement or issue where the least is. */
-export function leftOf(
-	one: Package,
-	pages: string[],
-	starts: string,
-	placements: Placement[],
-	bookings: Held[],
-	issues: Issue[],
-	some: Taker[],
-	today: string,
-): number[] {
-	const its = issuesFrom(one, starts, issues);
-	if (one.placements === "") return its.map((issue) => (100 * filled(issue, some, today).open) / issue.spots);
-	const days = daysOf(one, starts, its);
+/** How much of each day a package runs from a first one on (daysOf()) is still free, in percent, in the placement where the least is. A post alone is always free. */
+export function leftOf(one: Package, pages: string[], starts: string, placements: Placement[], bookings: Held[]): number[] {
+	const days = daysOf(one, starts);
+	if (one.placements === "") return days.map(() => 100);
 	const each = placements
 		.filter((placement) => parts(one.placements).includes(String(placement.id)))
 		.map((placement) => leftOn({ sponsor: 0, placement: placement.id, tier: "paid", voice: one.voice, pages, except: [], devices: [] }, bookings, days));
@@ -473,7 +435,6 @@ export async function ask(
 	placements: Placement[] = [],
 	/** Its pictures, the first of them the one that is shown first, and the one they were cut from where the page cut them. */
 	sent?: { bucket: R2Bucket; pictures: Picture[]; original?: Picture | null; focus?: string },
-	letters: { newsletters: Newsletter[]; open: Issue[] } = { newsletters: [], open: [] },
 	past = "",
 	code?: Code,
 	/** How much of each of its days is still free (leftOf()). */
@@ -483,15 +444,12 @@ export async function ask(
 ): Promise<string | null> {
 	await ready(db);
 	const { sponsored, website, email, format = "text", title = "", desc, ctatext, url, alt = "", brief = "", note } = answers;
-	const issues = issuesFrom(chosen, answers.starts, letters.open);
-	const last = issues.at(-1)?.day ?? "";
-	// One for issues alone lasts from the first to the last of them.
 	const placed = chosen.placements === "" ? "" : addDays(answers.starts, chosen.days - 1);
-	const starts = placed ? answers.starts : (issues[0]?.day ?? answers.starts);
+	const { starts } = answers;
 	const today = dayIn(now, site.time_zone);
 	// Worked out here again. What the form said is never asked.
 	const offer = chosen.offers_until !== "";
-	const priced = offer ? null : quote(chosen, daysOf(chosen, answers.starts, issues), today, code, left);
+	const priced = offer ? null : quote(chosen, daysOf(chosen, starts), today, code, left);
 	const row = {
 		package: chosen.name,
 		package_id: chosen.id,
@@ -506,14 +464,12 @@ export async function ask(
 		offer_for: offer ? chosen.id : 0,
 		starts,
 		// A post alone is over on its day.
-		ends: (last > placed ? last : placed) || starts,
-		issues: issues.map((one) => one.id).join(","),
-		placed_until: placed && last > placed ? placed : "",
+		ends: placed || starts,
+		placed_until: "",
 		post: chosen.post,
 		brief: chosen.post ? brief : "",
 		// An offer is one price for all of it.
 		post_price: chosen.post && priced?.shares ? priced.shares.post : null,
-		issues_price: issues.length > 0 && priced?.shares ? priced.shares.issues : null,
 		amount: offer ? toUnits(answers.price ?? "", chosen.currency) : (priced?.total ?? null),
 		currency: chosen.currency,
 		sponsored,
@@ -548,7 +504,6 @@ export async function ask(
 			...(offer && { offer: true }),
 			...(renewTime(chosen.days, row.renew_days) > 0 && { renew_days: renewTime(chosen.days, row.renew_days) }),
 		},
-		...(issues.length > 0 && { issues: sayIssues(issues, letters.newsletters), ...(row.placed_until && { placed_until: row.placed_until }) }),
 		...(chosen.post && { post: sayPost(chosen.post, starts), brief }),
 		where: placements
 			.filter((one) => parts(chosen.placements).includes(String(one.id)))
@@ -698,9 +653,7 @@ export async function bookRequest(
 	const ids = parts(one.placements).map(Number);
 	if (ids.some((placement) => !all.placements.some((other) => other.id === placement)))
 		throw new Problem("One of its placements was deleted, so book it by hand.");
-	const issues = parts(one.issues).map(Number);
 	const [site] = all.sites.filter((each) => each.id === one.site_id);
-	if (issues.some((issue) => !all.issues.some((other) => other.id === issue))) throw new Problem("One of its issues was deleted, so book it by hand.");
 	const { sponsored, website, format, title, desc, ctatext, url, alt, img_width, img_height, starts, ends, currency } = one;
 	const said = reply(words);
 	const named = { name: `request-${id}`, alt };
@@ -722,7 +675,6 @@ export async function bookRequest(
 			renew_days: one.renew_days,
 			share: 1,
 			placements: ids,
-			issues,
 			placed_until: one.placed_until,
 			pages: parts(one.pages),
 			held_until: until,
@@ -759,12 +711,12 @@ export async function bookRequest(
 				logged(db, other, "Declined", actor, now, "WHERE changes() > 0"),
 			]),
 		];
-		const { post, post_price, issues_price, amount } = one;
+		const { post, post_price, amount } = one;
 		const extra = {
 			...(post && { post: { kind: post, site: site.id, name: POSTS[post], day: starts, link: url } }),
 			...(amount !== null &&
-				(post_price !== null || issues_price !== null) && {
-					prices: { ads: amount - (post_price ?? 0) - (issues_price ?? 0), issues: issues_price ?? 0, post: post_price ?? 0 },
+				post_price !== null && {
+					prices: { ads: amount - post_price, post: post_price },
 				}),
 		};
 		const { id: order, again } = await book(db, values, actor, now, "draft", steps, sizes, extra);
@@ -786,11 +738,10 @@ export function rivalsOf(one: SponsorRequest, requests: SponsorRequest[]): { off
 		.map((offer) => ({
 			offer,
 			meets:
-				share(one.issues, offer.issues) ||
-				(one.placements !== "" &&
-					one.starts <= (offer.placed_until || offer.ends) &&
-					offer.starts <= (one.placed_until || one.ends) &&
-					(one.pages === "" || offer.pages === "" || share(one.pages, offer.pages))),
+				one.placements !== "" &&
+				one.starts <= (offer.placed_until || offer.ends) &&
+				offer.starts <= (one.placed_until || one.ends) &&
+				(one.pages === "" || offer.pages === "" || share(one.pages, offer.pages)),
 		}));
 }
 

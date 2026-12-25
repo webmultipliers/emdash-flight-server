@@ -30,6 +30,7 @@ const NAMES: Record<string, string> = {
 	costs: "Costs and limits",
 	backup: "Backups",
 	updating: "Updating",
+	compare: "Compared with others",
 	readme: "Setting up a server",
 	changelog: "What changed",
 };

@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  # On main each one finishes: release.yml waits for it, so a cancelled one would leave a version out.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:

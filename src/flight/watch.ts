@@ -1,8 +1,9 @@
 /**
- * Five checks, once an hour: an ad that should run but doesn't, a website that
- * stopped asking for ads, a placement asked for far more than usual, an order
- * that ends soon, and an ad that was needed by now and isn't there. Each is one
- * email when it starts, and the first two are one more when they are put right.
+ * The checks of every hour: an ad that should run but doesn't, or lost a
+ * picture or its page, a website that stopped asking for ads, a placement asked
+ * for far more than usual or whose ads nobody sees any more, an order that ends
+ * soon, and an ad that was needed by now and isn't there. Each is one email when
+ * it starts, and what can be put right is one more when it is.
  */
 
 import { ADS_OF, adsOf } from "./ads.ts";
@@ -14,6 +15,7 @@ import { adsIn, lacking, missed, needsOf } from "./needs.ts";
 import { canRenew, endsSoon, renewed, renewsUntil } from "./orders.ts";
 import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
+import { takeSight, type Unseen } from "./sight.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
 import {
 	type Creative,
@@ -89,6 +91,19 @@ Nothing was paused or left out of the counts. If these aren’t readers, pause t
 	};
 }
 
+/** What the operator is told about a placement whose ads are served and hardly seen. */
+function hardlySeen(placement: Placement, site: Site, { since, was, now }: Unseen): Alert {
+	const percent = (part: number) => `${Math.round(part * 100)}%`;
+	return {
+		subject: `Readers hardly see the ads in ${placement.name} on ${site.name} any more`,
+		text: `Since ${written(since)}, ${percent(now)} of the ads served there were seen. In the weeks before it was ${percent(was)}.
+
+There are two usual reasons. The website may have changed, so that the slot is far down the page, hidden or covered: open a page that has it, on a phone too. Or programs that call themselves browsers ask for the ads: then far more were served than before, and Reports says how many came from hosting companies.
+
+Nothing was paused. You get one more email when the ads are seen again.`,
+	};
+}
+
 /**
  * What is wrong now, by a key that stays the same while it is.
  *
@@ -98,6 +113,7 @@ async function problems(
 	db: D1Database,
 	all: Records,
 	pulse: Pulse,
+	sight: Map<number, Unseen>,
 	before: Set<string>,
 	now: number,
 ): Promise<{ found: Map<string, Alert>; live: Set<string> }> {
@@ -129,6 +145,9 @@ async function problems(
 		}
 		live.add(whole);
 		for (const one of its) {
+			const unseen = sight.get(one.id);
+			if (unseen) found.set(`seen:${one.id}`, hardlySeen(one, site, unseen));
+			live.add(`seen:${one.id}`);
 			const rush = `rush:${one.id}`;
 			const much = before.has(rush) ? pulse.rushing(one.id) : pulse.rush(one.id);
 			if (much) found.set(rush, much === true ? { subject: "", text: "" } : rushed(one, site, much, now));
@@ -260,6 +279,7 @@ const isTold = (ad: Creative, state: string, site: Site): boolean => isUp(state)
 const OVER: Record<string, string> = {
 	flight: "This is over. The ad can show again.",
 	dead: "The page answers again, or the ad has another link, or someone said that its link works.",
+	seen: "Its ads are seen about as often as before.",
 	gone: "Nothing of the ad is missing any more.",
 };
 
@@ -269,8 +289,9 @@ export async function watch(db: D1Database, now: number): Promise<void> {
 	// The first day that isn't over somewhere.
 	const all = await running(db, addDays(new Date(now * 1000).toISOString().slice(0, 10), -1));
 	const pulse = await takePulse(db, now);
+	const sight = await takeSight(db, now);
 	const { results: before } = await db.prepare("SELECT key, subject FROM watched").all<{ key: string; subject: string }>();
-	const { found, live } = await problems(db, all, pulse, new Set(before.map((one) => one.key)), now);
+	const { found, live } = await problems(db, all, pulse, sight, new Set(before.map((one) => one.key)), now);
 	for (const [key, alert] of await lateAds(db, now)) found.set(key, alert);
 	const steps = [
 		// One that is there already changes nothing, so it adds no email.

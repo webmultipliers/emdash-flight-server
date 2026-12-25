@@ -108,6 +108,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/address.ts`       | The server's main address, which is EmDash's Site URL, and saying in the admin that this isn't it |
 | `src/flight/usage.ts`         | How much of a Cloudflare plan the server used, as an estimate, and telling the administrators before a limit |
 | `src/flight/pulse.ts`         | Whether a website or placement went quiet, or has far more traffic than usual, against the last week |
+| `src/flight/sight.ts`         | Whether the ads of a placement are still seen, against its own last weeks, once a day           |
 | `src/flight/approvals.ts`     | What a sponsor says about their ad: a yes, or a change in up to three versions that waits for the operator, and using some of them |
 | `src/flight/talk.ts`          | What a sponsor and the operator write to each other under an ad, and the one story of it both read |
 | `src/flight/amend.ts`         | What a sponsor changes in a running order: its price, whether it takes a part from anyone, making it all or not at all, and the operator's answer |

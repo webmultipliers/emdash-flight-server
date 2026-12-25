@@ -43,6 +43,7 @@ import picker from "./client/pick.js?raw";
 import cutter from "./client/cut.js?raw";
 import pricer from "./client/price.js?raw";
 import why from "./client/why.js?raw";
+import { ADS_OF } from "./ads.ts";
 import { readBody } from "./body.ts";
 import { isBot } from "./bots.ts";
 import { count } from "./count.ts";
@@ -67,6 +68,7 @@ import { portal } from "./portal.ts";
 import { proposalPage } from "./proposals.ts";
 import { report } from "./reports.ts";
 import { orderPage, say, sponsorPage, stopPage } from "./sponsor.ts";
+import { dayIn } from "./time.ts";
 import { hex } from "./tokens.ts";
 
 export interface FlightEnv {
@@ -165,6 +167,13 @@ const countryIn = (request: Request): string => {
 };
 const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error)));
 
+/** Do it before the answer, and to its end also when the reader is gone by then: most of this is sent as a page is left. */
+async function finish(work: () => Promise<void>, wrong: string): Promise<void> {
+	const doing = work().catch((error) => console.error(`[flight] ${wrong}:`, error));
+	waitUntil(doing);
+	await doing;
+}
+
 async function onDecide(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await flooding(request, env, "decide")) return refused();
 	const decision = await decide(
@@ -189,22 +198,18 @@ async function onPreview(request: Request, env: FlightEnv, body: unknown): Promi
 
 /** The same answer whatever happened, so a sender learns nothing by probing. */
 async function onCount(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
-	try {
+	await finish(async () => {
 		if (!(await flooding(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request));
-	} catch (error) {
-		console.error("[flight] A message wasn't counted:", error);
-	}
+	}, "A message wasn't counted");
 	return Response.json({ ok: true });
 }
 
 /** The same answer whatever happened, as for a count. */
 async function onReport(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
-	try {
+	await finish(async () => {
 		if (!(await tooMany(request, env, "report")))
 			await report(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), new URL(request.url).origin, bot(request));
-	} catch (error) {
-		console.error("[flight] A report wasn't kept:", error);
-	}
+	}, "A report wasn't kept");
 	return Response.json({ ok: true });
 }
 
@@ -337,8 +342,13 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 					"SELECT key, selector, position, formats, sizes, height, consent, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id",
 				)
 				.bind(key),
-			// The companies its ads can need, which the script asks the site's consent tool about.
-			db.prepare("SELECT DISTINCT needs FROM creatives WHERE needs <> ''"),
+			// The companies the ads on this site need, and not those of another site: the script asks the site's consent tool about.
+			db
+				.prepare(
+					`SELECT DISTINCT needs FROM creatives WHERE needs <> '' AND id IN (${ADS_OF("f.placement_id IN (SELECT id FROM placements WHERE site_id = (SELECT id FROM sites WHERE key = ?1)) AND f.enabled = 1 AND (f.ends = '' OR f.ends >= ?2) AND f.order_id IN (SELECT id FROM orders WHERE status = 'authorized' AND (ends = '' OR ends >= ?2))")})`,
+				)
+				// Yesterday in UTC is over nowhere yet.
+				.bind(key, dayIn(clock() - 86400, "UTC")),
 		]);
 		const row = (sites.results as SiteRow[])[0];
 		if (!row) return new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...SCRIPT, "Cache-Control": "no-store" } });

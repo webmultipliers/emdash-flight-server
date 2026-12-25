@@ -139,11 +139,13 @@ export function outBy(flight: Candidate, today: string, visit: Visit): Reason | 
 	if (![...TIERS, THANKS].includes(flight.tier) || flight.share <= 0 || flight.problems.length > 0) return "invalid";
 	if (flight.starts > today) return "not-started";
 	if (flight.ends !== "" && flight.ends < today) return "ended";
+	if (flight.spent === "goal") return "goal";
+	// Today's part of a goal comes after everything about this visit: an ad that is drawn stays past it, but not past its hours or beside a competitor.
 	return (
-		flight.spent ??
 		ruledOut(flight.rules, visit) ??
 		apart(flight.owner, visit.beside) ??
 		(flight.held ? "consent" : null) ??
+		flight.spent ??
 		unwanted(flight.owner, visit.hidden)
 	);
 }

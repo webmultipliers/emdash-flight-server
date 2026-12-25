@@ -4,7 +4,7 @@
  * nothing.
  */
 
-import { split } from "./ads.ts";
+import { adsOf, split } from "./ads.ts";
 import { readSaid, UNKNOWN } from "./consent.ts";
 import { countryOf } from "./countries.ts";
 import { booked } from "./decide.ts";
@@ -13,6 +13,9 @@ import { thanked } from "./named.ts";
 import { DEVICES, keysAt, parts, readKeys } from "./pages.ts";
 import { type Records, standing } from "./store.ts";
 import { dayIn, weekHourIn } from "./time.ts";
+
+/** Why the whole placement stays empty, whatever is booked: it or its site is off, or the site waits for a yes. */
+export type Shut = "site-off" | "placement-off" | "waits";
 
 export interface Tested {
 	placement: number;
@@ -29,6 +32,8 @@ export interface Tested {
 	companies: number[];
 	/** The sponsor whose ad another placement of the page shows, or 0. */
 	beside: number;
+	/** Why no request is made or answered at all, or nothing. */
+	shut?: Shut;
 	/** What the script would send. */
 	sent: { keys: string[]; sizes: string[] };
 	/** What the placement shows when nothing is sold, in order, and the thank-you in it: its chance, and whom it names. */
@@ -38,7 +43,7 @@ export interface Tested {
 		id: number;
 		/** The chance it shows, from 0 to 1. */
 		chance: number;
-		reason: Reason | null;
+		reason: Reason | Shut | null;
 		/** Why it wasn't considered at all. */
 		state: string;
 		/** The ads that take turns in it here, and the part each has of it. */
@@ -66,7 +71,14 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const beside = other ? [{ sponsor: other.id, categories: parts(other.categories), whole }] : [];
 	const visit = { keys, device, country, sizes, hour: weekHourIn(now, site.time_zone), beside };
 	const steps = stepsOf(placement);
-	const needs = [...new Set(all.creatives.flatMap((one) => (one.format === "html" ? parts(one.needs) : [])))];
+	// Only the ads of this site are in its script.
+	const its = new Set(
+		all.flights
+			.filter((one) => all.placements.some((each) => each.id === one.placement_id && each.site_id === site.id))
+			.flatMap(adsOf)
+			.map((ad) => ad.creative),
+	);
+	const needs = [...new Set(all.creatives.filter((one) => its.has(one.id)).flatMap((one) => (one.format === "html" ? parts(one.needs) : [])))];
 	const companies = needs
 		.filter((one) => one !== UNKNOWN)
 		.map(Number)
@@ -74,10 +86,18 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 	const typed = text("consent", "any");
 	const consent = ["any", "no", "none", "gpc"].includes(typed) || companies.includes(Number(typed)) ? typed : "any";
 	const said = consent === "gpc" ? "any" : readSaid(companies.includes(Number(consent)) ? [Number(consent)] : consent);
-	const candidates = await booked(db, site, placement.key, today, { said, gpc: consent === "gpc", country });
+	// What the script asks before a request (may() in client/flight.js), and what a request asks before any flight.
+	const shut: Shut | undefined = !site.enabled
+		? "site-off"
+		: !placement.enabled
+			? "placement-off"
+			: site.waits && (consent === "no" || consent === "none")
+				? "waits"
+				: undefined;
+	const candidates = shut ? [] : await booked(db, site, placement.key, today, { said, gpc: consent === "gpc", country });
 	// Only sponsors with a category in common are kept apart, so whom it thanks is asked with those of the one beside it.
 	const sells = new Map(all.sponsors.map((one) => [one.id, parts(one.categories)]));
-	const names = steps.includes(THANKS) ? await thanked(db, site.id, today, placement.thanks, { beside, sells, hidden: [] }, () => 0) : null;
+	const names = !shut && steps.includes(THANKS) ? await thanked(db, site.id, today, placement.thanks, { beside, sells, hidden: [] }, () => 0) : null;
 	const { reasons, chances } = explain(names ? [...candidates, thanks()] : candidates, today, visit, [], steps);
 	return {
 		placement: placement.id,
@@ -87,7 +107,8 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 		country,
 		width,
 		consent,
-		asks: (steps.includes("network") && placement.consent === 1) || (site.holds && needs.length > 0),
+		...(shut && { shut }),
+		asks: site.waits || (steps.includes("network") && placement.consent === 1) || (site.holds && needs.length > 0),
 		companies,
 		beside: other?.id ?? 0,
 		sent: { keys, sizes },
@@ -96,7 +117,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 		flights: all.flights
 			.filter((one) => one.placement_id === placement.id)
 			.map((one) => {
-				const reason = reasons.get(one.id) ?? null;
+				const reason = shut ?? reasons.get(one.id) ?? null;
 				const { state, problems } = standing(one, all, now);
 				const flight = candidates.find((each) => each.id === one.id);
 				return {

@@ -224,6 +224,52 @@ test("an ad that was never in view counts as served when the page or the ad goes
 	}
 });
 
+test("a page nobody sees asks for nothing, and what is drawn on it counts once someone does", async () => {
+	const see = (window: { document: Document; Event: typeof Event }, value: string) => {
+		Object.defineProperty(window.document, "visibilityState", { value, configurable: true });
+		window.document.dispatchEvent(new window.Event("visibilitychange"));
+	};
+	const answer = { keep: false, token: "t", format: "text", fields: WORDS };
+	// Loaded ahead by the browser, or in a tab behind another.
+	const one = await page(
+		answer,
+		{ width: 0, height: 0 },
+		{
+			before:
+				'window.flight = { cmd: [() => flight.setConfig({ load: "now" })] }; Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true });',
+		},
+	);
+	await rest(150);
+	assert.deepEqual([one.asked.length, one.told], [0, []]);
+	one.window.dispatchEvent(new one.window.Event("pagehide"));
+	see(one.window as never, "visible");
+	await rest(20);
+	assert.deepEqual([one.asked.length, one.told, one.counted], [1, ["render"], []]);
+	see(one.window as never, "hidden");
+	assert.deepEqual(one.counted, [["served"]]);
+	one.close();
+
+	// The reader left while the answer was on its way.
+	let answered = () => {};
+	const two = await page(
+		answer,
+		{ width: 0, height: 0 },
+		{
+			serve: () => new Promise((resolve) => (answered = () => resolve({ ok: true, again: 300, placements: [answer] }))),
+		},
+	);
+	see(two.window as never, "hidden");
+	answered();
+	await rest(20);
+	assert.deepEqual(two.told, ["render"]);
+	two.window.dispatchEvent(new two.window.Event("pagehide"));
+	assert.deepEqual(two.counted, [], "nobody saw the page with it");
+	see(two.window as never, "visible");
+	two.window.dispatchEvent(new two.window.Event("pagehide"));
+	assert.deepEqual(two.counted, [["served"]]);
+	two.close();
+});
+
 test("a banner whose picture can't be loaded counts nothing, and its slot closes", async () => {
 	const { window, counted, told, slot, ad, close } = await page({ keep: false, token: "t", format: "banner", fields: BANNER });
 	ad()?.querySelector("img")?.dispatchEvent(new window.Event("error"));
@@ -644,7 +690,11 @@ test("a reader hides a sponsor: the browser remembers it, says so with each ques
 	press(panel, "Hide Northwind");
 	assert.match(panel.querySelector('[role="status"]')?.textContent ?? "", /You won’t see Northwind on Shop in this browser\. Only your browser remembers that/);
 	assert.deepEqual(words(panel), ["Undo", "Close"]);
-	// Undone before the panel closes, nothing was kept or asked.
+	// They may leave now, by a link or the back button. The ad stays until the panel closes.
+	const kept = () => JSON.parse(window.localStorage.getItem("flight:hidden") ?? "[]");
+	assert.deepEqual(kept(), [{ code: "0123456789abcdef", name: "Northwind" }]);
+	assert.equal(asked.length, 1);
+	// Undone, nothing is kept.
 	press(panel, "Undo");
 	press(panel, "Close");
 	assert.equal(window.localStorage.length, 0);

@@ -54,6 +54,25 @@ test("a site's script holds its placements and nothing about sponsors", async ()
 	assert.equal(((await ask("/nobody/flight.js")) as Response).status, 404);
 });
 
+test("a site's script names only the companies of ads that can show there", async () => {
+	const { ask, db, sqlite, sponsor, orderValues, flightValues } = await server();
+	const other = await add(db, "sites", { name: "Other", key: "other", domains: "other.example", time_zone: "UTC" });
+	const spot = await add(db, "placements", { site_id: String(other), name: "Top", key: "top" });
+	const running = await add(db, "orders", { ...orderValues, starts: "2020-01-01", ends: "" });
+	const draft = await add(db, "orders", { ...orderValues, status: "draft", starts: "2020-01-01", ends: "" });
+	const run = async (needs: string, values: object) => {
+		const creative_id = await add(db, "creatives", { sponsor_id: String(sponsor), sponsored: "N", desc: "x", ctatext: "x", url: "https://n.example/" });
+		sqlite.prepare("UPDATE creatives SET needs = ? WHERE id = ?").run(needs, creative_id);
+		if (values) await add(db, "flights", { ...flightValues, order_id: running, creative_id, starts: "2020-01-01", ends: "", ...values });
+	};
+	await run("11", {});
+	await run("22", { placement_id: spot });
+	await run("33", { ends: "2020-02-01" });
+	await run("44", { order_id: draft });
+	const said = async (key: string) => /"consent":(\[[^\]]*\])/.exec(await ((await ask(`/${key}/flight.js`)) as Response).text())?.[1];
+	assert.deepEqual([await said("shop"), await said("other")], ["[11]", "[22]"]);
+});
+
 test("a question that never ends is read only as far as one may be", async () => {
 	const { ask } = await server();
 	let sent = 0;

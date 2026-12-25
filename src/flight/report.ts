@@ -97,7 +97,7 @@ export function splitOf(one: Path): { sold: number; house: number; affiliate: nu
 export const MOST_ROWS = 5000;
 
 export const NOTE =
-	"Served: the message was drawn. Seen: at least half of it was in view for one second. Repeats, known bots and reports that couldn't be verified are left out. Only a bot that says what it is can be known. Readers who block ads aren't counted. The numbers are a guide and aren't independently accredited.";
+	"Served: the message was drawn on a page someone could see. Seen: at least half of it was in view for one second. Repeats, known bots and reports that couldn't be verified are left out. Only a bot that says what it is can be known. Readers who block ads aren't counted. The numbers are a guide and aren't independently accredited.";
 
 /** Why something wasn't counted, for one of them and for more. */
 const LEFT_OUT: Record<string, [string, string]> = {

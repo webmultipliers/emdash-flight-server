@@ -39,6 +39,8 @@
 	const FRAME_ANSWER = 1500;
 	/** The tallest an HTML ad without a size may make itself, in pixels. */
 	const TALLEST = 1200;
+	/** What a showing owes while nobody could see its page. */
+	const UNSEEN = -1;
 	/** How often an HTML ad that the keyboard was in is looked at again: a frame doesn't say when it left. */
 	const LOOK_BACK = 60000;
 
@@ -144,8 +146,8 @@
 			// A browser that keeps nothing hides them until the page goes.
 		}
 	}
-	/** Remember another list of them, and ask again for the ads of the ones it adds. */
-	function hide(list) {
+	/** Remember another list of them. */
+	function keep(list) {
 		unwanted = list.slice(-MOST_HIDDEN);
 		try {
 			if (unwanted.length > 0) {
@@ -156,6 +158,10 @@
 		} catch {
 			// As above.
 		}
+	}
+	/** Remember another list, and ask again for the ads of the ones in it. */
+	function hide(list) {
+		keep(list);
 		const gone = [...showings].filter(([, showing]) => unwanted.some((one) => one.code === showing.code)).map(([element]) => element);
 		if (gone.length > 0) {
 			api.request(gone);
@@ -392,12 +398,14 @@
 		}).catch(() => {});
 	}
 
-	/** Count that a message was served: with what comes next, or alone after a while, or when it or the page goes. */
+	/** Whether someone can see the page: not in a tab behind another, nor loaded ahead by the browser. */
+	const open = () => document.visibilityState === "visible";
+	/** Count that a message was served: with what comes next, or alone after a while, or when it or the page goes. One drawn on a page nobody sees waits until someone does. */
 	function owe(showing) {
-		showing.owed = setTimeout(() => count(showing, "served"), TOGETHER);
+		showing.owed = open() ? setTimeout(() => count(showing, "served"), TOGETHER) : UNSEEN;
 	}
 	// One that was seen and is still timed says so now.
-	const settle = (showing) => (showing?.since && !showing.events.has("seen") ? count(showing, "seen") : showing?.owed && count(showing, "served"));
+	const settle = (showing) => (showing?.since && !showing.events.has("seen") ? count(showing, "seen") : showing?.owed > 0 && count(showing, "served"));
 	const settleAll = () => showings.forEach(settle);
 
 	/** Tell the page about a step: request, render, empty, seen or click. */
@@ -662,7 +670,7 @@
 			label.title = "Why am I seeing this?";
 			label.setAttribute("aria-expanded", "false");
 			label.addEventListener("click", () =>
-				explain({ site: config.why, others: format === "html", label, box, token, sponsor: fields.sponsored ?? "", code, hidden: () => unwanted, hide }),
+				explain({ site: config.why, others: format === "html", label, box, token, sponsor: fields.sponsored ?? "", code, hidden: () => unwanted, keep, hide }),
 			);
 		}
 		box.append(label, DRAWN[format](fields, link));
@@ -862,13 +870,13 @@
 		work();
 	}
 
-	/** One request at a time, so each knows what the ones before it put up. */
+	/** One request at a time, so each knows what the ones before it put up. None while nobody can see the page. */
 	async function work() {
 		if (busy) {
 			return;
 		}
 		busy = true;
-		while (waiting.size && may()) {
+		while (waiting.size && may() && open()) {
 			const elements = [...waiting].slice(0, MOST);
 			elements.forEach((element) => waiting.delete(element));
 			const were = elements.map(signature);
@@ -1105,7 +1113,7 @@
 	};
 
 	/** Run what the page queued, and from now on anything it adds at once. One that fails doesn't stop the rest. */
-	function open() {
+	function take() {
 		const run = (command) => {
 			try {
 				command();
@@ -1123,7 +1131,7 @@
 			choose();
 			return;
 		}
-		open();
+		take();
 		look();
 		if (config.wait || config.consent) {
 			// The tool may still be on its way.
@@ -1139,7 +1147,14 @@
 		window.addEventListener("popstate", later);
 		// The last moments a page can be sure to send from.
 		window.addEventListener("pagehide", settleAll);
-		document.addEventListener("visibilitychange", () => document.visibilityState === "hidden" && settleAll());
+		document.addEventListener("visibilitychange", () => {
+			if (open()) {
+				showings.forEach((showing) => showing.owed === UNSEEN && owe(showing));
+				work();
+			} else {
+				settleAll();
+			}
+		});
 		window.navigation?.addEventListener("currententrychange", later);
 		new MutationObserver(later).observe(document.documentElement, {
 			childList: true,

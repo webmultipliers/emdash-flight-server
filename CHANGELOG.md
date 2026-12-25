@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.74.0
+
+- **An ad on a page nobody sees isn't counted as served.** A browser can load a page ahead, or open it in a background tab. The script now asks for no ad there until someone looks at the page. Expect somewhat fewer served views from now on, most of all where a page sets `load` to `now`. What was seen and clicked doesn't change.
+- **Hiding a sponsor holds from the moment it is pressed.** It was kept only once the reader closed the small print, so whoever left the page first saw that sponsor again.
+- **A count sent as the reader leaves the page is finished**, also when their browser is gone before the server answers.
+- **Readers are asked only about companies whose code can show on that website.** With more than one site, the script also named the companies of the other sites' ads to your consent tool.
+- **An ad that had today's part of its goal still leaves when its hours end**, when a competitor comes onto the page, and when the reader takes their yes back. It stayed for as long as the page was open.
+- **Test a request says what really happens** where the site or placement is turned off, or where the site asks for no ad until the reader says yes. It said that an ad would show.
+
 ## 0.73.0
 
 - **Security:** Someone who works on only some of your sites could change two things that another site also uses. If nobody is limited to some sites under **People**, this doesn't concern you.

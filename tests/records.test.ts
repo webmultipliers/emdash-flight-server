@@ -520,6 +520,32 @@ test("a report follows a placement from request to click", async () => {
 	);
 });
 
+test("a tested request says what a real one gets where the site is off, or waits for a yes", async () => {
+	const { db, site, placement, flight, shows } = await setUp();
+	const tested = async (consent?: string) => {
+		const all = await everything(db);
+		const its = await inspect(db, all, { consent }, NOW);
+		const [one] = its?.flights ?? [];
+		return [
+			one.id,
+			one.chance,
+			one.reason,
+			/"why":"([^"]*)"/.exec(
+				JSON.stringify(screen({ view: "test" }, all, { changes: [], days: [], images: [], tested: its }, "https://ads.example", NOW)),
+			)?.[1],
+		];
+	};
+	assert.deepEqual(await tested(), [flight, 1, "in", "Can show"]);
+	await add(db, "sites", { waits: true }, site);
+	assert.deepEqual((await tested("any")).slice(0, 3), [flight, 1, "in"]);
+	for (const said of ["no", "none"]) assert.deepEqual(await tested(said), [flight, 0, "waits", "The website asks for no ad until the reader says yes"]);
+	await add(db, "placements", { enabled: false }, placement);
+	assert.deepEqual((await tested()).slice(0, 3), [flight, 0, "placement-off"]);
+	await add(db, "sites", { enabled: false }, site);
+	assert.deepEqual(await tested(), [flight, 0, "site-off", "Its site is turned off, so every page is refused"]);
+	assert.equal(await shows(), undefined);
+});
+
 test("the overview says when counts were left out", async () => {
 	const { db, sqlite, flight } = await setUp();
 	const overview = async () =>

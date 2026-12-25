@@ -501,7 +501,7 @@ function counting({ all, did }: Now): string {
 	});
 	return `<p>${esc(NOTE)}</p>
 		<h2>Your last ${LATELY} days</h2>${rows.length > 0 ? grid(`The last ${LATELY} days`, ["Placement", "Asked for", "Served", "Seen", "Clicks"], rows) : "<p>Nothing was counted.</p>"}
-		<dl class="topics"><div><dt>Asked for</dt><dd>A page asked what the placement shows.</dd></div><div><dt>Served</dt><dd>An ad was drawn there.</dd></div>
+		<dl class="topics"><div><dt>Asked for</dt><dd>A page asked what the placement shows.</dd></div><div><dt>Served</dt><dd>An ad was drawn there, on a page someone could see.</dd></div>
 			<div><dt>Seen</dt><dd>At least half of it was in view for one second.</dd></div><div><dt>Clicks</dt><dd>Its link was used.</dd></div>
 			<div><dt>Time in view</dt><dd>How long an ad stayed in view on average once it was seen, up to 10 seconds each. Only for a site where you turned on <strong>Count how long ads stay in view</strong>.</dd></div></dl>
 		<h2>What was left out in the last ${LATELY} days</h2><p>${esc(leftOut(all.refused))}</p>

@@ -13,3 +13,12 @@ minimumReleaseAgeExclude:
   - emdash
   - "@emdash-cms/*"
 blockExoticSubdeps: true
+
+# Newer versions of what EmDash and Astro bring, with fixes for known problems.
+# Take a line out once `pnpm why` shows that they ask for that version themselves.
+overrides:
+  "@emdash-cms/gutenberg-to-portable-text>parse5": ^8.1.1
+  "htmlparser2@8>domutils": ^4.0.3
+  "css-select@6>domutils": ^4.0.3
+  "css-select@6>css-what": ^8.1.0
+  "svgo@4>css-what": ^8.1.0

@@ -3,7 +3,7 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { CLICKS_NOTE } from "../clicks.ts";
-import { inView, leftOut, money as worth, NOTE, type Path, percent, RAN, type Report, type Row, splitOf, sum, trades } from "../report.ts";
+import { inView, fromHosts, leftOut, money as worth, NOTE, type Path, percent, RAN, type Report, type Row, splitOf, sum, trades } from "../report.ts";
 import { type Earned, MONTHS } from "../earned.ts";
 import { invoiceTable, type Listing } from "./invoices.ts";
 import { priceIn } from "../orders.ts";
@@ -358,7 +358,7 @@ export function reports(
 			blocks: [
 				{
 					type: "context",
-					text: `${NOTE} ${leftOut(shown.refused)}`,
+					text: [NOTE, leftOut(shown.refused), fromHosts(shown.hosted, shown.total.served)].filter(Boolean).join(" "),
 				},
 			],
 		},

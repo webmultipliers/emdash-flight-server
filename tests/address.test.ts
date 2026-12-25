@@ -14,6 +14,10 @@ const { createPlugin } = await import("../src/flight/plugin.ts");
 const { handleFlight } = await import("../src/flight/router.ts");
 const OLD = "https://flight.someone.workers.dev";
 const NEW = "https://sponsors.example.com";
+
+/** Which of this server's addresses are in some words, each once. */
+const serversIn = (text: string) =>
+	[...new Set((text.match(/https:\/\/[\w.-]+/g) ?? []).map((one) => new URL(one).origin))].filter((one) => one === OLD || one === NEW);
 const NO_LIMIT = { limit: async () => ({ success: true }) };
 type Answer = { blocks: { type: string }[] };
 
@@ -78,7 +82,8 @@ test("with one, scripts, links and emails have it, wherever the admin is opened"
 	await declineRequest(db, 1, "Not this month.", ACTOR, NOW);
 	await correspond(db, NOW);
 	const { text } = sqlite.prepare("SELECT text FROM letters WHERE text <> ''").get() as { text: string };
-	assert.ok(text.includes(`${NEW}/shop/sponsor/`) && !text.includes(OLD), text);
+	assert.ok(text.includes(`${NEW}/shop/sponsor/`), text);
+	assert.deepEqual(serversIn(text), [NEW]);
 
 	// Chosen no more, it is as before.
 	sqlite.exec("DELETE FROM options");
@@ -93,14 +98,15 @@ test("the old address goes on giving out its script, and an alert from a page th
 	const bindings = env as unknown as Parameters<typeof handleFlight>[1];
 	const script = (await handleFlight(new Request(`${OLD}/shop/flight.js`), bindings)) as Response;
 	assert.equal(script.status, 200);
-	assert.ok((await script.text()).includes(OLD), "it asks the address it came from");
+	assert.deepEqual(serversIn(await script.text()), [OLD], "it asks the address it came from");
 	const page = `${OLD}/order/${(await linksOf(db, order)).order}`;
 	assert.equal(((await handleFlight(new Request(page), bindings)) as Response).status, 200);
 	const words = new URLSearchParams({ do: "write", ad: "1", words: "Can the picture be brighter?" });
 	const sent = new Request(page, { method: "POST", body: words, headers: { Origin: OLD } });
 	assert.equal(((await handleFlight(sent, bindings)) as Response).status, 303);
 	const { text } = sqlite.prepare("SELECT text FROM alerts ORDER BY id DESC").get() as { text: string };
-	assert.ok(text.includes(`${NEW}/_emdash/admin/`) && !text.includes(OLD), text);
+	assert.ok(text.includes(`${NEW}/_emdash/admin/`), text);
+	assert.deepEqual(serversIn(text), [NEW]);
 });
 
 test("a Site URL counts where EmDash would use it itself", () => {

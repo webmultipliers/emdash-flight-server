@@ -65,8 +65,8 @@ export function read(body: unknown): { token: string; seen: boolean; click: bool
 /** Whether this message's time counts: it comes with the showing's seen, which counts once, so its time does too. */
 const TIMED = (seen: string) => `(?12 > 0 AND COALESCE(u.seen, 0) < ?5 AND ${seen} < ?8)`;
 
-/** Count a message, or count why it was refused. */
-export async function count(db: D1Database, body: unknown, origin: string | null, now: number, bot = false): Promise<void> {
+/** Count a message, or count why it was refused. `hosted` says that it came from the network of a hosting company, and is kept only as the day's total. */
+export async function count(db: D1Database, body: unknown, origin: string | null, now: number, bot = false, hosted = false): Promise<void> {
 	await ready(db);
 	const message = read(body);
 	const showing = message && (await prove(db, message.token));
@@ -149,20 +149,21 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 			.bind(...values.slice(0, 12)),
 		db
 			.prepare(
-				`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks, seconds, timed, messages)
+				`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks, seconds, timed, messages, hosted)
 				SELECT ?1, ?7, ?3, ?2, ?9,
 					u.hash IS NULL AND COALESCE(t.served, 0) < ?8,
 					COALESCE(u.seen, 0) < ?5 AND COALESCE(t.seen, 0) < ?8,
 					COALESCE(u.clicks, 0) < ?6 AND COALESCE(t.clicks, 0) < ?8,
 					${TIMED("COALESCE(t.seen, 0)")} * ?12,
 					${TIMED("COALESCE(t.seen, 0)")},
-					1
+					1,
+					(u.hash IS NULL AND COALESCE(t.served, 0) < ?8) * ?13
 				FROM ${before}
 				WHERE CASE WHEN u.hash IS NULL THEN ?11 ELSE u.seen < ?5 OR u.clicks < ?6 END
 				ON CONFLICT DO UPDATE SET served = served + excluded.served, seen = seen + excluded.seen, clicks = clicks + excluded.clicks,
-					seconds = seconds + excluded.seconds, timed = timed + excluded.timed, messages = messages + 1`,
+					seconds = seconds + excluded.seconds, timed = timed + excluded.timed, messages = messages + 1, hosted = hosted + excluded.hosted`,
 			)
-			.bind(...values.slice(0, 12)),
+			.bind(...values.slice(0, 12), Number(hosted)),
 		...(act
 			? [
 					db

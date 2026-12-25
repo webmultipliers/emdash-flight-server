@@ -56,6 +56,7 @@ import why from "./client/why.js?raw";
 import { ADS_OF } from "./ads.ts";
 import { readBody } from "./body.ts";
 import { isBot } from "./bots.ts";
+import { isHost } from "./networks.ts";
 import { count } from "./count.ts";
 import { follow, TRAP } from "./clicks.ts";
 import { IMAGE_KEY, IMAGE_TYPES, isWorded } from "./creative.ts";
@@ -198,6 +199,8 @@ const countryIn = (request: Request): string => {
 	const { country } = (request.cf ?? {}) as { country?: unknown };
 	return typeof country === "string" ? country : "";
 };
+/** Whether it comes from the network of a hosting company. The network itself goes no further than here. */
+const hosted = (request: Request): boolean => isHost((request.cf as { asn?: unknown } | undefined)?.asn);
 const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error)));
 
 /** Do it before the answer, and to its end also when the reader is gone by then: most of this is sent as a page is left. */
@@ -233,7 +236,7 @@ async function onPreview(request: Request, env: FlightEnv, body: unknown): Promi
 /** The same answer whatever happened, so a sender learns nothing by probing. */
 async function onCount(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	await finish(async () => {
-		if (!(await flooding(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request));
+		if (!(await flooding(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request), hosted(request));
 	}, "A message wasn't counted");
 	return Response.json({ ok: true });
 }
@@ -241,7 +244,7 @@ async function onCount(request: Request, env: FlightEnv, body: unknown): Promise
 /** An answer to a poll counts as anything else does, and gets how others answered. */
 async function onAnswer(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await flooding(request, env, "count")) return refused();
-	return Response.json((await answered(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request))) ?? { ok: false });
+	return Response.json((await answered(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request), hosted(request))) ?? { ok: false });
 }
 
 /** The same answer whatever happened, as for a count. */

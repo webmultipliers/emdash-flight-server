@@ -902,6 +902,8 @@ export const MIGRATIONS: string[][] = [
 			PRIMARY KEY (day, what)
 		) WITHOUT ROWID`,
 	],
+	// How many of a day's served showings came from networks of hosting companies (networks.ts). Never which network.
+	["ALTER TABLE totals ADD COLUMN hosted INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

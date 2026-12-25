@@ -61,7 +61,7 @@ import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, r
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
 import { draftLink, FRAGMENT, previewToken } from "./preview.ts";
 import { type Act, actsIn, redeem, tellActs } from "./acts.ts";
-import { type AdDid, adsDid, inView, leftOut, NOTE, percent, sum } from "./report.ts";
+import { type AdDid, adsDid, inView, fromHosts, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
 	type Agreed,
@@ -1152,7 +1152,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 	const [counted, left, each] = await db.batch([
 		db
 			.prepare(
-				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks, SUM(seconds) AS seconds, SUM(timed) AS timed FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
+				`SELECT day, placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks, SUM(seconds) AS seconds, SUM(timed) AS timed, SUM(hosted) AS hosted FROM totals WHERE ${its} GROUP BY day, placement_id ORDER BY day DESC LIMIT 5000`,
 			)
 			.bind(order.id),
 		// Nothing is refused before an order starts. A day's slack covers every time zone.
@@ -1172,7 +1172,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 		{ order: order.id },
 	);
 	const ads = each.results as AdDid[];
-	const rows = counted.results as (Day & { placement_id: number; seconds: number; timed: number })[];
+	const rows = counted.results as (Day & { placement_id: number; seconds: number; timed: number; hosted: number })[];
 	const all = sum(rows);
 	const stayed = inView({ seconds: rows.reduce((so, one) => so + one.seconds, 0), timed: rows.reduce((so, one) => so + one.timed, 0) });
 	const cells = (one: Omit<Day, "day">) => [one.served, one.seen, one.clicks].map((many) => `<td>${many.toLocaleString("en-US")}</td>`).join("");
@@ -1224,7 +1224,19 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 			${booked.creatives.map((ad) => didBox(ad, acts, booked.creatives.length > 1)).join("")}
 			${short ? `<div class="shown">${days}</div><div class="printed">${short}</div>` : days}`
 	}
-	${folded("How this is counted", `${NOTE} ${leftOut(left.results as { reason: string; refused: number }[])}`)}`;
+	${folded(
+		"How this is counted",
+		[
+			NOTE,
+			leftOut(left.results as { reason: string; refused: number }[]),
+			fromHosts(
+				rows.reduce((so, one) => so + one.hosted, 0),
+				all.served,
+			),
+		]
+			.filter(Boolean)
+			.join(" "),
+	)}`;
 }
 
 /** Small print that is one line until someone wants it, and whole on paper. */

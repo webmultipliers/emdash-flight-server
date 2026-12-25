@@ -39,7 +39,7 @@ async function full() {
 	await linksOf(db, order);
 	// More days than one file holds.
 	sqlite.exec(`WITH RECURSIVE n(i) AS (SELECT 0 UNION ALL SELECT i + 1 FROM n WHERE i < 5200)
-		INSERT INTO totals SELECT date('2010-01-01', '+' || i || ' days'), 1, 1, 1, 1, i, 1, 0, 3, 1, i FROM n`);
+		INSERT INTO totals SELECT date('2010-01-01', '+' || i || ' days'), 1, 1, 1, 1, i, 1, 0, 3, 1, i, 1 FROM n`);
 	return { ...records, library, bucket, files };
 }
 

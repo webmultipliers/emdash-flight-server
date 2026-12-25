@@ -73,6 +73,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/sums.ts`          | What each ad did in all, added up once a day, so that nothing reads a row for each day           |
 | `src/flight/body.ts`          | Reads what a stranger sent, and stops where it is too long                                      |
 | `src/flight/bots.ts`          | Which bots say what they are, so they aren't counted. Pure                                      |
+| `src/flight/networks.ts`      | Which networks belong to hosting companies, so that reports can say how many showings came from there. Pure |
 | `src/flight/links.ts`         | An order's two private links: results only, and where the booking stands                        |
 | `src/flight/utm.ts`           | The UTM tags a link gets, and what they are filled in with. Pure                                |
 | `src/flight/key.ts`           | The key those are signed with, and replacing it, and a sponsor's name for readers' browsers      |
@@ -267,6 +268,7 @@ By subject. Read the ones for what you change.
 - What a reader did in an ad besides opening it is one of `ACT` (`acts.ts`), counted once for a showing by the mark in its token's row, and up to the site's daily limit. There is one row for each act of an ad in a flight, without days, so it never grows with the years. The names are public and only grow. An answer to a poll is one too: readers choose and never write, and which answer of a quiz is right is said only after one (`ownOf()` in `creative.ts` leaves it out). What only a shop knows, how often a coupon was redeemed, is typed (`redeemed`), and is never added to what was counted or shown without who typed it.
 - What an ad did is `eachDid()` or `adsDid()` (`report.ts`), never the numbers of the flights it is in: those hold their other ads too.
 - What was left out of the counts is said by `leftOut()` (`report.ts`) everywhere. A new reason in `count.ts` needs its words there.
+- What came from networks of hosting companies is counted like the rest, and said by `fromHosts()` (`report.ts`) everywhere, always as "at least". The network is looked up in `router.ts` and goes no further: `count()` gets a yes or a no.
 - Clicks on tracked links are an estimate, and are never added to what is counted on a website. What looks automatic is shown beside them, never hidden (`judge()` in `clicks.ts`), and what the operator types, such as opens, is named as theirs. There is no picture that tracks opens.
 - A tracked link works for as long as its mention exists, whatever became of the order, because the email is in people's mailboxes. So `/go/` redirects also when the sender is over the limit, and only leaves out the count.
 - `link_visits` holds a scrambled address, for two hours or so at most. It is never in a backup, a report or a tool's answer.

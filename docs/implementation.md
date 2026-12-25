@@ -234,7 +234,7 @@ Each kind of ad has a list of what it needs so that everyone can use it: a descr
 
 **Test a request** in the admin asks as a page would. Give it a placement, an address, targeting, a device and a width, and it lists every flight in that placement with the reason it wins or loses. It runs the rules a real request runs, and counts nothing.
 
-**Reports** say for each placement what became of every request: sold, your own ads, or nothing. So a slot that asks and stays empty is easy to find. They say how many counts were left out and why: repeats, known bots, or views sooner than a reader could.
+**Reports** say for each placement what became of every request: sold, your own ads, or nothing. So a slot that asks and stays empty is easy to find. They say how many counts were left out and why: repeats, known bots, or views sooner than a reader could. They also say how many of the counted ones came from networks of hosting companies, from the list in `src/flight/networks.ts`. Those are counted, because VPNs and offices use such networks too.
 
 **Known bots** are told by their `User-Agent`, from a list in `src/flight/bots.ts` that comes with each version. They get an ad and aren't counted, so a test with a headless browser counts nothing unless you give it another name. The `User-Agent` isn't stored.
 

@@ -555,12 +555,15 @@ test("currencies Stripe counts its own way arrive as the order says them", async
 		["ISK", "5000", 5000, "500000"],
 		["KWD", "12.340", 12340, "12340"],
 	] as const) {
-		const { service, press, look, paid } = await paying({ currency, amount });
+		const { service, press, look, paid, its } = await paying({ currency, amount });
 		await press();
 		assert.equal(service.calls.find((one) => one.path === "checkout/sessions")?.body["line_items[0][price_data][unit_amount]"], asked, currency);
 		service.pays();
 		await look();
 		assert.equal((await paid())[0].amount, units, currency);
+		service.happened("refund.created", { id: "re_1", payment_intent: "pi_1", amount: Number(asked), currency: currency.toLowerCase(), status: "succeeded" });
+		await look(NOW + 60);
+		assert.deepEqual([(await paid()).length, (await its()).refunded], [2, units], `${currency} comes back as it came in`);
 	}
 	assert.doesNotMatch(await (await paying({ currency: "KWD", amount: "12.345" })).words(), /<button>Pay/);
 	assert.deepEqual([placesOf("USD"), placesOf("JPY"), placesOf("KWD")], [2, 0, 3]);

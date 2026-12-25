@@ -2025,7 +2025,6 @@ export async function book(
 	return { id: (await find(named))?.id as number, again: false };
 }
 
-/** Pause an order everywhere it runs, or let it run again. */
 /** Take other companies' tags out of what every placement shows when nothing is sold, at once. Their flights stay, and show nothing. */
 export async function dropTags(db: D1Database, actor: Actor, now: number): Promise<number> {
 	await ready(db);
@@ -2049,6 +2048,7 @@ export async function dropTags(db: D1Database, actor: Actor, now: number): Promi
 	return results.length;
 }
 
+/** Pause an order everywhere it runs, or let it run again. */
 export async function setPaused(db: D1Database, order: number, paused: boolean, actor: Actor, now: number): Promise<void> {
 	await ready(db);
 	const [changed] = await db.batch([

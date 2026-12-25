@@ -167,7 +167,7 @@ function known({ zone, stopped, brought, flights, mentions, ...one }: Read): Kno
 }
 
 /** In SQL: orders with a priced mention on some days, which can be before or after their own. */
-const PRICED_IN = (from: string, to: string) =>
+export const PRICED_IN = (from: string, to: string) =>
 	`SELECT m.order_id FROM mentions m LEFT JOIN issues i ON i.id = m.issue_id AND m.kind = 'issue' WHERE m.pays = '' AND m.price IS NOT NULL AND CASE m.kind WHEN 'issue' THEN i.day ELSE m.day END BETWEEN ${from} AND ${to}`;
 
 interface Closed {

@@ -71,9 +71,11 @@ Everything the markup does can be done from JavaScript, and the two can be mixed
 </script>
 ```
 
+Targeting that is set again replaces the same key and leaves the others. So an app that swaps pages without loading them has to clear what the new page doesn't have: `flight.setConfig( { targeting: { topic: [] } } )`.
+
 | Call | What it does |
 | --- | --- |
-| `flight.setConfig( { targeting, load, consent } )` | Sets the page's targeting, and when slots ask: `lazy` (the default) when a slot is within a screen of being seen, `now` at once, or once someone can see a page that was loaded ahead or in a background tab, `manual` only when the page calls `request()`. `consent` is `true` or `false`: what the reader answered, where the script can't read your [consent tool](consent.md) itself |
+| `flight.setConfig( { targeting, load, consent } )` | Adds to the page's targeting, and sets when slots ask: `lazy` (the default) when a slot is within a screen of being seen, `now` at once, or once someone can see a page that was loaded ahead or in a background tab, `manual` only when the page calls `request()`. `consent` is `true` or `false`: what the reader answered, where the script can't read your [consent tool](consent.md) itself |
 | `flight.defineSlot( { placement, element, sizes, targeting } )` | Makes an element, or the first that fits a selector, a slot. Returns the element, or `null` when it or the placement isn't there |
 | `flight.request( slots )` | Asks for a new ad, for one slot, a list, or all of them |
 | `flight.destroySlots( slots )` | Empties slots and stops using them |
@@ -157,7 +159,15 @@ A report reaches you by email, once a day for a flight, and is on the Overview a
 
 **Hide**, with the sponsor's name, hides that sponsor from this reader on your website. The ad goes when they close the box, and the place gets another sponsor's ad, or none. Their browser remembers it in its local storage, under `flight:hidden`, and the words they press say so. The server is told which sponsors to leave out, never who asked. **Undo** takes it back, and the box behind any other ad's label offers to show them again. So that a reader who hid every sponsor can still undo it, link to something that calls `flight.unhide()` from your privacy page, and use `flight.hidden()` to say which names are hidden. An ad made without `flight.js` can't be hidden this way unless your own code does what the reference below says.
 
-Nothing more is loaded until a label is pressed. Then the script loads `/v1/why.js` from the server, about 5 KB, and a report is one request to `/v1/report`. A page with a content security policy needs nothing new for it. A preview's label stays as it was.
+Nothing more is loaded until a label is pressed. Then the script loads `/v1/why.js` from the server, about 5 KB, and a report is one request to `/v1/report`. A preview's label stays as it was.
+
+**If your page has a content security policy**, `why.js` has to be allowed as well, or pressing the label does nothing. A policy that has the server's address in `script-src` already does that, and so does one with `'strict-dynamic'`. One that allows scripts by a nonce alone doesn't: add the server's address. If the policy also has `require-trusted-types-for 'script'`, the page needs a default policy that lets the server's scripts through:
+
+```js
+trustedTypes.createPolicy( 'default', {
+	createScriptURL: ( url ) => ( url.startsWith( 'https://ads.example.com/v1/' ) ? url : null ),
+} );
+```
 
 ## Accessibility
 

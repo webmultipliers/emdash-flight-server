@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.76.1
+
+- **A picture an ad uses stays, whatever EmDash changes.** Flight looks through EmDash's own function before a picture is deleted. If a newer EmDash no longer had that function, any picture could have been deleted without a word. Now none can be until Flight is brought in line, and a message says so. Nothing changes for you today.
+- **A picture an ad uses can't be swapped under it.** The media library can put another file in a picture's place. A running ad then changed without a line in its changes and without its sponsor's yes, and readers who had seen the old one kept it. Now the library refuses and names the ads. Upload the new picture and choose it in the ad instead.
+
 ## 0.76.0
 
 - **The screens of orders, flights and sponsors read far less.** With 60 flights that ran for a year, a look at one order read 120,000 rows of the database, so 40 looks used up a day of Cloudflare's free plan. Now it reads about 8,000, and a sponsor's results page 6,000 instead of 25,000. Every number stays the same. The server adds up each day that is over, once, and the first time it does so for all of them.

@@ -531,7 +531,8 @@ export function partsWith(order: Order, more: number, paid: boolean, today: stri
 /** How often a change is tried again when something else was written meanwhile. */
 const TRIES = 5;
 const ORDER_COLUMNS = ["ends", "amount", "parts", "due"] as const;
-const COPIED =
+/** What the part of a flight after a break has from the part before it. */
+export const COPIED =
 	"order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, enabled, pays, pages, except_pages, devices, countries, weekdays, hours";
 
 /**

@@ -69,7 +69,7 @@ You trust this project with your server when you turn it on: whoever can release
 pnpm run update
 ```
 
-This makes a branch with the newest version and your changes, and leaves the rest to you. It needs Git 2.40 or later. It also brings changes to the workflows, which GitHub doesn't let a workflow do.
+This makes a branch with the newest version and your changes, and leaves the rest to you. It needs Git 2.40 or later. It also brings changes to the workflows, which GitHub doesn't let a workflow do. So a copy keeps the workflows it was made with. Those from before December 25, 2026 name the actions they use by a version, which its owner can move, and newer ones by an exact commit. Both work.
 
 `pnpm run update 0.72.0` does the same with one version, newer or older than yours. Your server then stays on it, unless it is the newest.
 

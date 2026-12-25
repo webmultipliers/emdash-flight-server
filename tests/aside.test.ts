@@ -8,7 +8,7 @@ import { quoting, type Weighed } from "../src/flight/amend.ts";
 import type { Audited } from "../src/flight/audit.ts";
 import { renew, setPrices } from "../src/flight/billing.ts";
 import { shortfall, unknownPart } from "../src/flight/credits.ts";
-import { closeMonths, earned } from "../src/flight/earned.ts";
+import { closeMonths, earned, PRICED_IN } from "../src/flight/earned.ts";
 import { invoicePage, invoicesOf, writeInvoice } from "../src/flight/invoices.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { owing } from "../src/flight/orders.ts";
@@ -152,6 +152,34 @@ test("months and shares go by what is paid, with prices or without", async () =>
 	);
 	assert.ok(next.due >= 2497 && next.due <= 2500, String(next.due));
 	assert.match((await history(db, "orders", order))[0].what, /^Line prices set: mention #\d+ without one$/);
+});
+
+test("what is traded or free never moves which month the paid lines earn in", async () => {
+	for (const line of ["flight", "mention", "later"] as const) {
+		const { db, order, flight, flightValues, post, site, set } = await swap();
+		const last = await add(db, "flights", { ...flightValues, starts: "2027-03-01", ends: "2027-03-31" });
+		await add(db, "flights", { starts: "2027-01-01", ends: "2027-01-31" }, flight);
+		// One is after the order's last day, so that month has nothing of it.
+		const its = {
+			flight: () => add(db, "flights", flightValues),
+			mention: async () => post,
+			later: () => add(db, "mentions", { order_id: String(order), kind: "post", site_id: String(site), name: "Later", day: "2027-05-10" }),
+		};
+		const id = `${line === "flight" ? "flight" : "mention"}-${await its[line]()}`;
+		await set({ [`flight-${flight}`]: "70", [`flight-${last}`]: "30", [`mention-${post}`]: "", [`mention-${post}-pays`]: "free" });
+		await set({ [id]: "400", [`${id}-pays`]: "trade" });
+		const { months } = await earned(db, { sponsor: 0, to: "2027-06-30" }, at("2027-07-10"));
+		assert.deepEqual(
+			months.map((one) => [one.month, one.own + one.changed]),
+			[
+				["2027-03", 3000],
+				["2027-01", 7000],
+			],
+			line,
+		);
+		const found = await db.prepare(PRICED_IN("'2027-05-01'", "'2027-05-31'")).all();
+		assert.equal(found.results.length, 0, "no month looks for it");
+	}
 });
 
 test("credit and effective rates leave a traded ad out", async () => {

@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { audit, type Audited, sayDue, sayReasons, saySold, tellReasons, undone } from "../src/flight/audit.ts";
+import { audit, type Audited, FLIGHT_WORDS, ORDER_WORDS, PLACEMENT_WORDS, sayDue, sayReasons, saySold, tellReasons, undone } from "../src/flight/audit.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
@@ -257,22 +257,7 @@ test("a line of the change log takes a record back to what it was, for every fie
 	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side" });
 	await add(db, "sites", { pages: "/blog/* Blog\n/news News\n/shop Shop" }, site);
 	const row = (table: string, id: number) => ({ ...sqlite.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id) }) as Record<string, unknown>;
-	const words = {
-		flights: {
-			...{
-				placement_id: "placement",
-				tier: "tier",
-				voice: "share of voice",
-				share: "share",
-				goal: "goal",
-				starts: "first day",
-				ends: "last day",
-				pages: "pages",
-			},
-			...{ except_pages: "pages left out", devices: "devices", countries: "countries", weekdays: "weekdays", hours: "hours" },
-		},
-		orders: { kind: "kind", status: "status", starts: "first day", ends: "last day" },
-	};
+	const words = { flights: FLIGHT_WORDS, orders: ORDER_WORDS, placements: PLACEMENT_WORDS };
 	const changed: Record<keyof typeof words, Values> = {
 		flights: {
 			...{
@@ -288,10 +273,12 @@ test("a line of the change log takes a record back to what it was, for every fie
 			...{ except_pages: ["/shop"], devices: ["phone", "tablet"], countries: "US, FR", weekdays: ["mon", "fri"], hours: "9-17", enabled: false },
 		},
 		orders: { name: "Spring, last day", kind: "comp", status: "completed", starts: "2027-01-03", ends: "" },
+		placements: { fill_1: "affiliate", fill_2: "house", fill_3: "thanks", enabled: false },
 	};
 	for (const [table, id] of [
 		["flights", flight],
 		["orders", order],
+		["placements", placement],
 	] as const) {
 		const before = row(table, id);
 		await add(db, table, changed[table], id);
@@ -299,8 +286,8 @@ test("a line of the change log takes a record back to what it was, for every fie
 		const [{ what }] = sqlite.prepare("SELECT what FROM changes WHERE record_id = ? AND record = ? ORDER BY id DESC LIMIT 1").all(id, table.slice(0, -1)) as {
 			what: string;
 		}[];
-		const back = undone(after, what, words[table]) as Record<string, unknown>;
-		for (const field of [...Object.keys(words[table]), ...(table === "flights" ? ["enabled"] : [])]) {
+		const back = undone(after, what, words[table] as Record<string, string>) as Record<string, unknown>;
+		for (const field of [...Object.keys(words[table]), ...(table === "orders" ? [] : ["enabled"])]) {
 			assert.notEqual(String(after[field]), String(before[field]), `${table}.${field} was changed`);
 			assert.equal(back[field], before[field], `${table}.${field}: ${what}`);
 		}

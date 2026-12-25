@@ -21,6 +21,8 @@ So the free plan runs out at about 25,000 ads a day, and the $5 plan's included 
 
 On the $5 plan, set one, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter the lowest amount it takes, such as $0.01, to pay nothing but the subscription. It counts what comes on top of what the plan includes. Choose more if ads should go on showing on a month with more readers than that. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, the storage or anything else, and Cloudflare says it isn't an exact maximum. So the server limits by itself what a flood can write: see [the limits](#how-busy-a-website-can-be).
 
+**To hear about the databases too, set a budget alert.** It is the only warning of Cloudflare's that covers everything you pay for by use. Open Manage Account, Billing, **Billable Usage**, choose **Create budget alert**, and enter an amount, such as $1, and who gets the email. It [counts the whole account together](https://developers.cloudflare.com/billing/manage/budget-alerts/) for each billing period, and only sends an email: nothing stops.
+
 ## What uses more
 
 - A page that loads the script without showing an ad is still a request, so put the script only on pages with a slot. Browsers keep it for five minutes.
@@ -39,7 +41,7 @@ On the $5 plan, set one, because anyone can send requests to a public address. I
 - Counting how long ads stay in view adds nothing: the seconds come with the message that says an ad was seen, and go in the row that is written anyway.
 - A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
 - A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
-- A flight with a goal reads a few rows more at each request.
+- A flight with a goal reads at least two rows more at each request, and up to about seven: what it did in all, and its last few days.
 - Once a day the server adds up what each ad did on the day that is settled, so that a screen reads one row for it and not one for each day it ran. That reads the rows of that day and writes one for each ad. The first time after updating to 0.76.0 it does so for every day there is.
 - A look at an order, a flight or a sponsor’s results reads some thousand rows: fewer than 10,000 each with 60 flights that ran for a year. Reports reads a row for each day, ad and placement of the days you choose.
 

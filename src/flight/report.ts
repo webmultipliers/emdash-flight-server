@@ -5,6 +5,7 @@
  * added together.
  */
 
+import { BY_AD, DID } from "./sums.ts";
 import { TALLIED } from "./sites.ts";
 import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, saying } from "./creative.ts";
@@ -140,23 +141,13 @@ function wording(earlier: Earlier[]): (ad: Words & Pick<Counted, "creative_id" |
 	return (ad, day) => kept.get(ad.creative_id)?.find((one) => dayIn(one.ended, ad.time_zone) > day)?.message ?? saying(ad);
 }
 
-/** In SQL: what each ad did on each day. A flight's row holds all of its ads, so what the others did is taken off the first one's. */
-export const BY_AD = `(
-	SELECT day, site_id, placement_id, flight_id, creative_id, served, seen, clicks, seconds, timed FROM totals
-	UNION ALL SELECT a.day, t.site_id, a.placement_id, a.flight_id, a.creative_id, a.served, a.seen, a.clicks, a.seconds, a.timed
-		FROM ad_totals a JOIN totals t ON t.day = a.day AND t.placement_id = a.placement_id AND t.flight_id = a.flight_id
-	UNION ALL SELECT a.day, t.site_id, a.placement_id, a.flight_id, t.creative_id, -a.served, -a.seen, -a.clicks, -a.seconds, -a.timed
-		FROM ad_totals a JOIN totals t ON t.day = a.day AND t.placement_id = a.placement_id AND t.flight_id = a.flight_id
-)`;
-
 export type AdDid = { creative_id: number } & Pick<Row, "served" | "seen" | "clicks">;
 
 /** Ask what each ad of a flight or an order did, all days together. */
 export const adsDid = (db: D1Database, of: "flight" | "order", id: number): D1PreparedStatement =>
 	db
 		.prepare(
-			`SELECT creative_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM ${BY_AD}
-			WHERE flight_id ${of === "flight" ? "= ?1" : "IN (SELECT id FROM flights WHERE order_id = ?1)"} GROUP BY creative_id ORDER BY creative_id`,
+			`SELECT creative_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM ${DID(of === "flight" ? "= ?1" : "IN (SELECT id FROM flights WHERE order_id = ?1)")} GROUP BY creative_id ORDER BY creative_id`,
 		)
 		.bind(id);
 
@@ -165,9 +156,8 @@ export async function eachDid(db: D1Database, creatives: number[], sites?: numbe
 	if (creatives.length === 0) return new Map();
 	const { results } = await db
 		.prepare(
-			`SELECT creative_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM ${BY_AD}
-			WHERE flight_id IN (SELECT f.id FROM creatives c JOIN orders o ON o.sponsor_id = c.sponsor_id JOIN flights f ON f.order_id = o.id WHERE c.id IN (SELECT value FROM json_each(?1)))
-			AND creative_id IN (SELECT value FROM json_each(?1)) AND ${sites ? `site_id IN ${listOf(sites)}` : "1 = 1"} GROUP BY creative_id`,
+			`SELECT creative_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM ${DID("IN (SELECT f.id FROM creatives c JOIN orders o ON o.sponsor_id = c.sponsor_id JOIN flights f ON f.order_id = o.id WHERE c.id IN (SELECT value FROM json_each(?1)))")}
+			WHERE creative_id IN (SELECT value FROM json_each(?1)) AND ${sites ? `site_id IN ${listOf(sites)}` : "1 = 1"} GROUP BY creative_id`,
 		)
 		.bind(JSON.stringify(creatives))
 		.all<AdDid>();

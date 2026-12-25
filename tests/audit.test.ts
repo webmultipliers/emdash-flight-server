@@ -132,6 +132,33 @@ test("a quiet website, a placement that is missing and few requests are told apa
 	]);
 });
 
+test("a day the site was open counts as missing also where the page asked only for another placement, and only until today", async () => {
+	const { db, day, look, site, flight, other } = await auditing();
+	const [side, elsewhere] = [
+		await add(db, "placements", { site_id: String(site), name: "Side", key: "side" }),
+		await add(db, "sites", { name: "Other", key: "other", domains: "other.example", time_zone: "America/New_York" }),
+	];
+	const far = await add(db, "placements", { site_id: String(elsewhere), name: "Far", key: "far" });
+	for (const one of DAYS) if (one < 8) day(one, 100, { [flight]: 50, [other]: 50 });
+	day(8, 1, {}, side, 0);
+	// Another website that is busy says nothing about this one.
+	day(9, 500, {}, far, 0);
+	day(10, 500, {}, side, 0);
+	assert.deepEqual(why(await look()), [
+		["missing", 1],
+		["quiet", 1],
+	]);
+});
+
+test("a goal counts what a flight did in the placement it was in before", async () => {
+	const { db, at, day, look, site, flight, other } = await auditing(50, 50);
+	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side" });
+	for (const one of [1, 2, 3, 4]) day(one, 1000, { [flight]: 500 }, side);
+	await at(5, "flights", { goal: "2000" }, flight);
+	for (const one of [5, 6, 7, 8, 9]) day(one, 1000, { [other]: 1000 });
+	assert.ok(why(await look()).some(([reason, days]) => reason === "goal" && Number(days) >= 4));
+});
+
 test("what is for some pages can't be told, unless it got all of it anyway", async () => {
 	const { db, day, look, site, flight, other, old } = await auditing(50, 50);
 	await add(db, "sites", { pages: "/blog/* Blog" }, site);

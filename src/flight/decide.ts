@@ -30,6 +30,7 @@ import { type Thanked, thanked } from "./named.ts";
 import { kindFits } from "./orders.ts";
 import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from "./pages.ts";
 import { ready } from "./schema.ts";
+import { TOTAL } from "./sums.ts";
 import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
 import { dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
@@ -146,7 +147,7 @@ const AD = ["format", "sponsored", "title", "desc", "ctatext", "url", "img", "im
  */
 const FLIGHTS = (count: number) => `
 	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, c.needs, p.id AS placement, p.consent, (SELECT holds FROM sites WHERE id = p.site_id) AS holds, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours, f.goal,
-		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id) ELSE 0 END AS served,
+		CASE WHEN f.goal > 0 THEN ${TOTAL("served", "= f.id")} ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
 		MAX(f.starts, o.starts) AS starts,

@@ -1,0 +1,8 @@
+# The scripts that are the same on every server are files, so a reader who asks
+# for one costs no request to the Worker (scripts/smaller.mjs). The Worker says
+# the same about them (SCRIPT in src/flight/router.ts), where there are no files.
+/v1/*.js
+  Content-Type: text/javascript; charset=utf-8
+  X-Content-Type-Options: nosniff
+  Cross-Origin-Resource-Policy: cross-origin
+  Cache-Control: public, max-age=300

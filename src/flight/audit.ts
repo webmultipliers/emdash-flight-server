@@ -137,6 +137,8 @@ export interface Facts {
 	changes: Logged[];
 	requests: { day: string; placement_id: number; requests: number; filled: number }[];
 	totals: { day: string; placement_id: number; flight_id: number; served: number }[];
+	/** More days on which another placement of the site was asked for. */
+	busy?: string[];
 	/** What the flights with a goal had served before the first day. */
 	before: { flight_id: number; served: number }[];
 	/** What was over the most one ad counts in a day. */
@@ -249,7 +251,7 @@ export function audited(facts: Facts): Audited[] {
 	const byDay = new Map<string, Facts["totals"]>();
 	for (const one of facts.totals) byDay.set(one.day, [...(byDay.get(one.day) ?? []), one]);
 	const asked = new Map(facts.requests.map((one) => [`${one.day} ${one.placement_id}`, one]));
-	const busy = new Set([...facts.requests.filter((one) => one.requests > 0), ...facts.totals].map((one) => one.day));
+	const busy = new Set([...facts.requests.filter((one) => one.requests > 0), ...facts.totals].map((one) => one.day).concat(facts.busy ?? []));
 	const over = new Set(facts.ceiling.map((one) => `${one.day} ${one.flight_id}`));
 	const needing = new Set(facts.needing);
 	const unwanted = new Set(facts.hidden.map((one) => `${one.day} ${one.flight_id}`));
@@ -550,47 +552,81 @@ export async function audit(db: D1Database, about: About, now: number, sites?: n
 	return { all, more: asked.length > some.length };
 }
 
+/**
+ * What an audit of some flights needs, and not more: a site can have a year of
+ * counts for each of its flights. So the counts of other placements are read
+ * only for whoever could have kept these ads away, and for flights with a goal.
+ */
 async function factsOf(db: D1Database, site: Facts["site"], about: number[], from: string, to: string): Promise<Facts> {
 	const days = Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, index) => addDays(from, index));
+	const every = JSON.stringify(days);
 	const ids = JSON.stringify(about);
 	const PLACES = "(SELECT id FROM placements WHERE site_id = ?1)";
-	const [placements, requests, totals, categories, ceiling, hidden, needing] = await db.batch([
+	const COUNTS = "SELECT day, placement_id, flight_id, served FROM totals";
+	const [placements, theirs, sponsors, needing] = await db.batch([
 		db.prepare("SELECT id, enabled, fill_1, fill_2, fill_3 FROM placements WHERE site_id = ?1").bind(site.id),
-		// Each day and placement is found by its key, so other sites' rows aren't read.
 		db
-			.prepare(
-				`SELECT r.day, r.placement_id, r.requests, r.filled FROM json_each(?2) d CROSS JOIN placements p CROSS JOIN requests r ON r.day = d.value AND r.placement_id = p.id WHERE p.site_id = ?1`,
-			)
-			.bind(site.id, JSON.stringify(days)),
-		db
-			.prepare(
-				`SELECT t.day, t.placement_id, t.flight_id, t.served FROM json_each(?2) d CROSS JOIN placements p CROSS JOIN totals t ON t.day = d.value AND t.placement_id = p.id WHERE p.site_id = ?1`,
-			)
-			.bind(site.id, JSON.stringify(days)),
+			.prepare("SELECT f.placement_id, o.sponsor_id, o.whole FROM flights f JOIN orders o ON o.id = f.order_id WHERE f.id IN (SELECT value FROM json_each(?1))")
+			.bind(ids),
 		db.prepare("SELECT id, categories FROM sponsors WHERE categories <> ''"),
-		db
-			.prepare(
-				`SELECT DISTINCT day, flight_id FROM refused WHERE day BETWEEN ?2 AND ?3 AND site_id = ?1 AND reason = 'ceiling' AND flight_id IN (SELECT value FROM json_each(?4))`,
-			)
-			.bind(site.id, from, to, ids),
-		db
-			.prepare(`SELECT day, flight_id FROM hidden_totals WHERE day BETWEEN ?2 AND ?3 AND site_id = ?1 AND flight_id IN (SELECT value FROM json_each(?4))`)
-			.bind(site.id, from, to, ids),
 		db
 			.prepare(
 				`SELECT f.id FROM flights f WHERE f.id IN (SELECT value FROM json_each(?1)) AND EXISTS (SELECT 1 FROM creatives c WHERE c.needs <> '' AND c.id IN (SELECT CAST(value AS INTEGER) FROM ${EACH_AD("f")}))`,
 			)
 			.bind(ids),
 	]);
-	const counted = totals.results as Facts["totals"];
-	const there = JSON.stringify([...new Set([...about, ...counted.map((one) => one.flight_id)])]);
+	const categories = sponsors.results as Facts["categories"];
+	const its = theirs.results as { placement_id: number; sponsor_id: number; whole: number }[];
+	const spots = JSON.stringify([...new Set(its.map((one) => one.placement_id))]);
+	// Who is never beside one of them, by what each sponsor sells. Someone with whole pages is beside nobody.
+	const sells = categories.map((one) => ({ sponsor: one.id, whole: false, categories: parts(one.categories) }));
+	const mine = [...new Set(its.map((one) => one.sponsor_id))].flatMap((id) => sells.find((one) => one.sponsor === id) ?? []);
+	const rivals = sells.filter((one) => mine.some((each) => compete(each, one))).map((one) => one.sponsor);
+	const anyone = its.some((one) => one.whole === 1);
+
+	const [requests, there, beside, ceiling, hidden] = await db.batch([
+		// Each day and placement is found by its key, so nothing else is read.
+		db
+			.prepare(
+				"SELECT r.day, r.placement_id, r.requests, r.filled FROM json_each(?1) d CROSS JOIN json_each(?2) p CROSS JOIN requests r ON r.day = d.value AND r.placement_id = p.value",
+			)
+			.bind(every, spots),
+		db
+			.prepare(
+				"SELECT t.day, t.placement_id, t.flight_id, t.served FROM json_each(?1) d CROSS JOIN json_each(?2) p CROSS JOIN totals t ON t.day = d.value AND t.placement_id = p.value",
+			)
+			.bind(every, spots),
+		anyone
+			? db
+					.prepare(
+						"SELECT t.day, t.placement_id, t.flight_id, t.served FROM json_each(?2) d CROSS JOIN placements p CROSS JOIN totals t ON t.day = d.value AND t.placement_id = p.id WHERE p.site_id = ?1",
+					)
+					.bind(site.id, every)
+			: db
+					.prepare(
+						`${COUNTS} WHERE flight_id IN (SELECT id FROM flights WHERE order_id IN (SELECT id FROM orders WHERE whole = 1 UNION SELECT id FROM orders WHERE sponsor_id IN (SELECT value FROM json_each(?4)))) AND day BETWEEN ?2 AND ?3 AND site_id = ?1`,
+					)
+					.bind(site.id, from, to, JSON.stringify(rivals)),
+		db
+			.prepare(
+				"SELECT r.day, r.flight_id FROM json_each(?2) d CROSS JOIN json_each(?3) f CROSS JOIN refused r ON r.day = d.value AND r.site_id = ?1 AND r.flight_id = f.value AND r.reason = 'ceiling'",
+			)
+			.bind(site.id, every, ids),
+		db
+			.prepare(
+				"SELECT h.day, h.flight_id FROM json_each(?2) d CROSS JOIN json_each(?3) f CROSS JOIN hidden_totals h ON h.day = d.value AND h.site_id = ?1 AND h.flight_id = f.value",
+			)
+			.bind(site.id, every, ids),
+	]);
+	const counted = [...there.results, ...beside.results] as Facts["totals"];
+	const known = JSON.stringify([...new Set([...about, ...counted.map((one) => one.flight_id)])]);
 	const [flights] = await db.batch([
 		db
 			.prepare(
 				`SELECT id, order_id, placement_id, tier, voice, share, goal, starts, ends, enabled, pages, except_pages, devices, countries, weekdays, hours FROM flights
 				WHERE id IN (SELECT value FROM json_each(?2)) OR (placement_id IN ${PLACES} AND ends = '') OR (placement_id IN ${PLACES} AND ends >= ?3)`,
 			)
-			.bind(site.id, there, from),
+			.bind(site.id, known, from),
 	]);
 	const rows = flights.results as unknown as FlightThen[];
 	const near = JSON.stringify(rows.map((one) => one.id));
@@ -598,7 +634,10 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 	// A day starts at most 14 hours before it does in UTC.
 	const start = Date.parse(from) / 1000 - 14 * 3600;
 	const LOG = "SELECT id, at, record, record_id, what FROM changes";
-	const [orders, before, changes] = await db.batch([
+	// Days on which these placements were asked for nothing. Then it matters whether the rest of the site was.
+	const asked = new Set([...(requests.results as Facts["requests"]).filter((one) => one.requests > 0), ...counted].map((one) => one.day));
+	const silent = JSON.stringify(days.filter((day) => !asked.has(day)));
+	const [orders, before, changes, busy, elsewhere] = await db.batch([
 		db
 			.prepare(
 				`SELECT id, sponsor_id, COALESCE((SELECT name FROM sponsors WHERE id = o.sponsor_id), '') AS sponsor, kind, status, starts, ends, whole, COALESCE((SELECT MIN(at) FROM changes WHERE record = 'order' AND record_id = o.id), 0) AS made
@@ -620,15 +659,31 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 				) ORDER BY id DESC`,
 			)
 			.bind(near, their, site.id, start),
+		db
+			.prepare(
+				`SELECT d.value AS day FROM json_each(?2) d WHERE EXISTS (SELECT 1 FROM placements p CROSS JOIN requests r ON r.day = d.value AND r.placement_id = p.id WHERE p.site_id = ?1 AND r.requests > 0)
+				OR EXISTS (SELECT 1 FROM placements p CROSS JOIN totals t ON t.day = d.value AND t.placement_id = p.id WHERE p.site_id = ?1)`,
+			)
+			.bind(site.id, silent),
+		// A goal counts everywhere, also where its flight was before it was moved.
+		db
+			.prepare(
+				`${COUNTS} WHERE flight_id IN (SELECT id FROM flights f WHERE id IN (SELECT value FROM json_each(?4))
+					AND (goal > 0 OR EXISTS (SELECT 1 FROM changes WHERE record = 'flight' AND record_id = f.id AND what LIKE '%goal from %'))
+					AND (placement_id IN (SELECT value FROM json_each(?5)) OR EXISTS (SELECT 1 FROM changes WHERE record = 'flight' AND record_id = f.id AND what LIKE '%placement from %')))
+				AND day BETWEEN ?2 AND ?3 AND placement_id IN ${PLACES}`,
+			)
+			.bind(site.id, from, to, near, spots),
 	]);
+	const totals = new Map([...counted, ...(elsewhere.results as Facts["totals"])].map((one) => [`${one.day} ${one.placement_id} ${one.flight_id}`, one]));
 	return {
-		...{ about, from, to, site, flights: rows },
+		...{ about, from, to, site, flights: rows, categories },
 		placements: placements.results as Facts["placements"],
 		orders: orders.results as unknown as OrderThen[],
-		categories: categories.results as Facts["categories"],
 		changes: changes.results as unknown as Logged[],
 		requests: requests.results as Facts["requests"],
-		totals: counted,
+		totals: [...totals.values()].sort((a, b) => a.day.localeCompare(b.day) || a.placement_id - b.placement_id || a.flight_id - b.flight_id),
+		busy: (busy.results as { day: string }[]).map((one) => one.day),
 		before: before.results as Facts["before"],
 		ceiling: ceiling.results as Facts["ceiling"],
 		hidden: hidden.results as Facts["hidden"],

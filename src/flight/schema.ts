@@ -832,16 +832,29 @@ export const MIGRATIONS: string[][] = [
 	[
 		"CREATE TABLE IF NOT EXISTS jobs (name TEXT PRIMARY KEY, worked INTEGER NOT NULL, error TEXT NOT NULL DEFAULT '', told INTEGER NOT NULL DEFAULT 0) WITHOUT ROWID",
 	],
+	// What each ad of a flight did on days that are over, added up (sums.ts), and the orders that have whole pages, which an audit looks for.
+	[
+		`CREATE TABLE IF NOT EXISTS sums (
+			flight_id INTEGER NOT NULL,
+			creative_id INTEGER NOT NULL,
+			site_id INTEGER NOT NULL,
+			served INTEGER NOT NULL DEFAULT 0,
+			seen INTEGER NOT NULL DEFAULT 0,
+			clicks INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (flight_id, creative_id, site_id)
+		) WITHOUT ROWID`,
+		"CREATE INDEX IF NOT EXISTS orders_whole ON orders (whole) WHERE whole = 1",
+	],
 ];
 
-/** What a started Worker keeps: the token secret, once the tables are there. */
-const started = new WeakMap<D1Database, Promise<string>>();
+/** What a started Worker keeps: what `meta` said, once the tables are there. */
+const started = new WeakMap<D1Database, Promise<Meta>>();
 
 /**
- * Bring the database up to date and return the secret tokens are signed with.
+ * Bring the database up to date and return what `meta` says, with the secret tokens are signed with.
  * Costs one read when a Worker starts, and nothing after.
  */
-export function ready(db: D1Database): Promise<string> {
+export function ready(db: D1Database): Promise<Meta> {
 	let running = started.get(db);
 	if (!running) {
 		running = start(db).catch((error) => {
@@ -853,11 +866,14 @@ export function ready(db: D1Database): Promise<string> {
 	return running;
 }
 
-async function start(db: D1Database): Promise<string> {
-	await db.prepare("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)").run();
-	const meta = await readMeta(db);
-	const version = Number(meta.version ?? 0);
-	if (version >= MIGRATIONS.length && meta.secret) return meta.secret;
+async function start(db: D1Database): Promise<Meta> {
+	// One trip on a server that runs already, because a reader may be waiting. Only a new database has no table to read.
+	const meta = await readMeta(db).catch(async () => {
+		await db.prepare("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)").run();
+		return readMeta(db);
+	});
+	const version = Number(meta.values.version ?? 0);
+	if (version >= MIGRATIONS.length && meta.values.secret) return meta;
 
 	const secret = Array.from(crypto.getRandomValues(new Uint8Array(32)), (byte) => byte.toString(16).padStart(2, "0")).join("");
 	const steps = [
@@ -879,14 +895,20 @@ async function start(db: D1Database): Promise<string> {
 	} catch (error) {
 		// Two Workers can start at once, and a column can only be added once.
 		// The batch is all or nothing, so the second finds the first one's work.
-		if (Number((await readMeta(db)).version ?? 0) < MIGRATIONS.length) throw error;
+		if (Number((await readMeta(db)).values.version ?? 0) < MIGRATIONS.length) throw error;
 	}
-	const made = (await readMeta(db)).secret;
-	if (!made) throw new Error("The Flight database has no token secret.");
+	const made = await readMeta(db);
+	if (!made.values.secret) throw new Error("The Flight database has no token secret.");
 	return made;
 }
 
-async function readMeta(db: D1Database): Promise<Record<string, string>> {
+/** What a started Worker read from `meta`, and when by its own clock, in seconds. */
+export interface Meta {
+	values: Record<string, string>;
+	at: number;
+}
+
+async function readMeta(db: D1Database): Promise<Meta> {
 	const { results } = await db.prepare("SELECT key, value FROM meta").all<{ key: string; value: string }>();
-	return Object.fromEntries(results.map((row) => [row.key, row.value]));
+	return { values: Object.fromEntries(results.map((row) => [row.key, row.value])), at: Date.now() / 1000 };
 }

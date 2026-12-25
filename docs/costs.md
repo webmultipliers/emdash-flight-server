@@ -28,18 +28,20 @@ On the $5 plan, set one, because anyone can send requests to a public address. I
 - **[What a place shows when nobody bought it](selling.md#when-nobody-bought-a-place)** is chosen in the request that asks for an ad, so choosing costs nothing more. A house ad or an affiliate's ad costs what any ad does. Another company's tag costs this server what an HTML ad does: whatever it loads comes from that company. A thank-you to sponsors is under 1 KB and costs what a slot without an ad does, because nothing in it is counted.
 - A picture is one more request for each new reader, and an icon another. A page left open in view asks again every five minutes.
 - Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
-- Every hour it also writes down that each thing it does by itself still works: 16 rows an hour, 384 a day. An hour with an error adds a few.
+- Every hour it also writes down that each thing it does by itself still works: 17 rows an hour, 408 a day. An hour with an error adds a few.
 - With Stripe connected, the server asks it for news once an hour, and every ten minutes while a sponsor is paying. That is a few requests and database rows each time.
 - An HTML ad is one more request, which reads one row, and another for each of its files. A reader's browser keeps the page for a day and the files for a year.
 - A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.
 - With several ads on a page, each request also reads one row for each sponsor who has a category.
 - A look at the media kit is one request, and reads as much as the page for sponsors: a row for each day, ad and placement of the last 30 days and a few from the week before, and the bookings of the year ahead.
-- Where readers can ask why they see an ad, nothing is added until one presses the label: then one request for the words, kept by their browser for five minutes. A report is one more request, reads about 3 rows and writes 2, and 1 more for the first of a flight's day. A reader who hid a sponsor costs nothing more, except 1 row written each time an ad of that sponsor could have shown and didn't.
+- Where readers can ask why they see an ad, nothing is added until one presses the label: then the words load, kept by their browser for five minutes. Those words are a file, which Cloudflare sends for free. A report is one more request, reads about 3 rows and writes 2, and 1 more for the first of a flight's day. A reader who hid a sponsor costs nothing more, except 1 row written each time an ad of that sponsor could have shown and didn't.
 - A look at a site's page that names its sponsors is one request, and reads a few rows for each sponsor you chose to name.
 - Counting how long ads stay in view adds nothing: the seconds come with the message that says an ad was seen, and go in the row that is written anyway.
 - A click on a tracked link in a newsletter, post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
 - A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
-- A flight with a goal reads about one row for each day it has run, at each request. That matters only on the free plan.
+- A flight with a goal reads a few rows more at each request.
+- Once a day the server adds up what each ad did on the day that is settled, so that a screen reads one row for it and not one for each day it ran. That reads the rows of that day and writes one for each ad. The first time after updating to 0.76.0 it does so for every day there is.
+- A look at an order, a flight or a sponsor’s results reads some thousand rows: fewer than 10,000 each with 60 flights that ran for a year. Reports reads a row for each day, ad and placement of the days you choose.
 
 ## How busy a website can be
 

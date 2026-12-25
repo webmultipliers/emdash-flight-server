@@ -1,7 +1,10 @@
 /** The public addresses, as a website reaches them. */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
+
+import { AS_FILES } from "../scripts/smaller.mjs";
 
 import { linksOf } from "../src/flight/links.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
@@ -128,6 +131,19 @@ test("a question for many ads counts as that many, so nobody gets more by asking
 			}
 		).ok;
 	assert.deepEqual([await ask(3), await ask(2), await ask(1)], [true, true, false]);
+});
+
+test("the scripts that are files are sent as the server itself sends them", async () => {
+	const { ask } = await server();
+	const [, rule] = readFileSync(new URL("../public/_headers", import.meta.url), "utf8").split("/v1/*.js\n");
+	const said = Object.fromEntries(
+		rule
+			.trim()
+			.split("\n")
+			.map((line) => [line.split(":")[0].trim().toLowerCase(), line.slice(line.indexOf(":") + 1).trim()]),
+	);
+	assert.deepEqual(AS_FILES, ["why", "pick"]);
+	for (const name of AS_FILES) assert.deepEqual(Object.fromEntries((await ask(`/v1/${name}.js`))?.headers ?? []), said);
 });
 
 test("a script made lately is sent again without the database, for as long as browsers may keep it", async () => {

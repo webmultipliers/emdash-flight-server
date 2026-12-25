@@ -73,6 +73,7 @@ export const KEPT: Record<string, string[]> = {
 /** What a backup doesn't need: secrets, what goes within days, and what is worked out again. */
 export const LEFT_OUT = [
 	"meta",
+	"sums",
 	"used_tokens",
 	"reported_tokens",
 	"link_visits",
@@ -321,6 +322,8 @@ export async function restore(
 				"INSERT INTO meta (key, value) VALUES ('restored', CASE WHEN EXISTS (SELECT 1 FROM changes) THEN NULL ELSE ? END) ON CONFLICT (key) DO UPDATE SET value = excluded.value",
 			)
 			.bind(String(now)),
+		// These counts aren't added up yet, whatever this server did before.
+		db.prepare("DELETE FROM meta WHERE key = 'summed'"),
 		// Sites and sponsors before what belongs to them.
 		...(await Promise.all([...tables].reverse().map(([table, rows]) => inserts(db, table, rows)))).flat(),
 		// Numbers go on from where they were. One given out again would join a new record to what is left of a deleted one, such as its private link.

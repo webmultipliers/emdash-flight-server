@@ -7,7 +7,7 @@
  * it was replaced counts for as long as it would have.
  */
 
-import { ready } from "./schema.ts";
+import { type Meta, ready } from "./schema.ts";
 import { LIFE, open, type Showing, sign, signed } from "./tokens.ts";
 
 /** How long a started Worker keeps the key before it looks for a newer one, in seconds. */
@@ -33,14 +33,14 @@ async function read(db: D1Database): Promise<Keys> {
 	const { results } = await db
 		.prepare(`SELECT key, value FROM meta WHERE key IN ('secret', 'hide') OR (key > '${OLD}' AND key < 'secret/')`)
 		.all<{ key: string; value: string }>();
-	const secret = results.find((row) => row.key === "secret")?.value;
+	return keysIn({ values: Object.fromEntries(results.map((row) => [row.key, row.value])), at: Date.now() / 1000 });
+}
+
+function keysIn({ values, at }: Meta): Keys {
+	const { secret, hide = "" } = values;
 	if (!secret) throw new Error("The Flight database has no token secret.");
-	return {
-		secret,
-		hide: results.find((row) => row.key === "hide")?.value ?? "",
-		old: results.filter((row) => row.key.startsWith(OLD)).map((row) => ({ secret: row.value, until: Number(row.key.slice(OLD.length)) })),
-		at: Date.now() / 1000,
-	};
+	const old = Object.entries(values).filter(([key]) => key.startsWith(OLD));
+	return { secret, hide, old: old.map(([key, value]) => ({ secret: value, until: Number(key.slice(OLD.length)) })), at };
 }
 
 /** Read the keys again. Those who ask while it is read get the same answer. */
@@ -61,6 +61,12 @@ function look(db: D1Database): Promise<Keys> {
 }
 
 async function keys(db: D1Database): Promise<Keys> {
+	// The first ones are what the start read anyway. A reader who meets a Worker that just started waits for one trip less.
+	if (!kept.has(db)) {
+		const first = ready(db).then(keysIn);
+		kept.set(db, first);
+		first.catch(() => kept.get(db) === first && kept.delete(db));
+	}
 	const have = await (kept.get(db) ?? look(db));
 	return Date.now() / 1000 - have.at < FRESH ? have : look(db);
 }

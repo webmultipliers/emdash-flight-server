@@ -40,7 +40,7 @@ const NAMES: Record<string, string> = {
 const nameOf = (path: string): string => (path.split("/").at(-1) as string).replace(/\.\w+$/, "").toLowerCase();
 
 /** Links and pictures as they work here: a document in the guide, or the file on GitHub. */
-function linked(html: string, folder: string): string {
+function linked(html: string, folder: string, guide: string): string {
 	return (
 		html
 			.replace(/<img\s+src="([^"]*)"/g, (all, src: string) => {
@@ -56,33 +56,36 @@ function linked(html: string, folder: string): string {
 			.replace(/<img\s+src="https?:[^>]*?alt="([^"]*)"[^>]*>/g, "$1")
 			.replace(/href="(?!https?:|#|mailto:|\/)([^"#]+)(#[^"]*)?"/g, (_, path: string, at = "") => {
 				const name = nameOf(path);
-				if (path.endsWith(".md") && Object.hasOwn(NAMES, name)) return `href="/guide/docs/${name}${at}"`;
+				if (path.endsWith(".md") && Object.hasOwn(NAMES, name)) return `href="${guide}${name}${at}"`;
 				return `href="${new URL(path, `https://github.com/${UPSTREAM}/blob/v${VERSION}/${folder}`).href}${at}"`;
 			})
 	);
 }
 
+/** Every document, with links to the others under `guide`. The project's website (website/) shows them too. */
+export async function readDocs(guide: string): Promise<Docs> {
+	const all = await Promise.all(
+		Object.entries(pages).map(async ([path, get]) => {
+			const { compiledContent, getHeadings } = await get();
+			const [title, ...headings] = getHeadings();
+			const html = (await compiledContent()).replace(/<h1[^>]*>.*?<\/h1>/s, "");
+			const name = nameOf(path);
+			const doc = {
+				title: NAMES[name] ?? title?.text ?? name,
+				html: linked(html, path.startsWith("../docs/") ? "docs/" : "", guide),
+				headings: headings.filter((one) => one.depth === 2).map(({ slug, text }) => ({ slug, text })),
+			};
+			return [name, doc] as const;
+		}),
+	);
+	const place = (name: string) => (Object.keys(NAMES).indexOf(name) + 1 || 99) as number;
+	return Object.fromEntries(all.sort(([one], [other]) => place(one) - place(other)));
+}
+
 let read: Promise<Docs> | undefined;
 
-/** Every document, read once for each started Worker. */
+/** The same, read once for each started Worker. */
 export function docs(): Promise<Docs> {
-	read ??= (async () => {
-		const all = await Promise.all(
-			Object.entries(pages).map(async ([path, get]) => {
-				const { compiledContent, getHeadings } = await get();
-				const [title, ...headings] = getHeadings();
-				const html = (await compiledContent()).replace(/<h1[^>]*>.*?<\/h1>/s, "");
-				const name = nameOf(path);
-				const doc = {
-					title: NAMES[name] ?? title?.text ?? name,
-					html: linked(html, path.startsWith("../docs/") ? "docs/" : ""),
-					headings: headings.filter((one) => one.depth === 2).map(({ slug, text }) => ({ slug, text })),
-				};
-				return [name, doc] as const;
-			}),
-		);
-		const place = (name: string) => (Object.keys(NAMES).indexOf(name) + 1 || 99) as number;
-		return Object.fromEntries(all.sort(([one], [other]) => place(one) - place(other)));
-	})();
+	read ??= readDocs("/guide/docs/");
 	return read;
 }

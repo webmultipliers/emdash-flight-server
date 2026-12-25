@@ -19,7 +19,7 @@ Sign-in and the admin come from [EmDash](https://github.com/emdash-cms/emdash), 
 
 ## Try it first
 
-**[Open the playground](https://webmultipliers.github.io/emdash-flight-server/).** Buy a made-up ad on a made-up website, watch a day of readers decide who sees it, and check that you got your share. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
+**[Open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy a made-up ad on a made-up website, watch a day of readers decide who sees it, and check that you got your share. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
 
 ## Documentation
 
@@ -47,7 +47,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Get later versions, go back, or change your copy | [Updating](docs/updating.md) |
 | See what each version changed | [Changelog](CHANGELOG.md) |
 
-All of it is also in your own server, for the version you run: sign in, then open the server's address.
+All of it is also on [the project’s website](https://webmultipliers.github.io/emdash-flight-server/docs), and in your own server, for the version you run: sign in, then open the server's address.
 
 ## Setting up your own
 

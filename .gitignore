@@ -1,6 +1,7 @@
 node_modules
 dist
 dist-playground
+dist-website
 .astro
 .emdash/migrations.json
 uploads

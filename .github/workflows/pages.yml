@@ -1,12 +1,12 @@
-name: Playground
+name: Website
 
-# Puts the playground on GitHub Pages. Only this repository has one: a copy of
-# the template needs none, and links to this one.
+# Puts the project's website, with the playground in it, on GitHub Pages. Only
+# this repository has one: a copy of the template needs none, and links to this one.
 
 on:
   push:
     branches: [main]
-    paths: [playground/**, src/flight/**, scripts/smaller.mjs, package.json, .github/workflows/pages.yml]
+    paths: [website/**, playground/**, docs/**, README.md, CHANGELOG.md, src/docs.ts, src/flight/**, scripts/smaller.mjs, scripts/website.mjs, package.json, .github/workflows/pages.yml]
   workflow_dispatch:
 
 permissions:
@@ -18,7 +18,7 @@ concurrency:
   group: pages
 
 jobs:
-  playground:
+  website:
     if: github.repository == 'webmultipliers/emdash-flight-server'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -33,9 +33,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm playground
+      - run: pnpm website
       - uses: actions/upload-pages-artifact@v4
         with:
-          path: dist-playground
+          path: dist-website
       - id: deploy
         uses: actions/deploy-pages@v4

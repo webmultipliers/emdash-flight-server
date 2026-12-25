@@ -1,0 +1,33 @@
+---
+import Page from "../../Page.astro";
+import { about, BASE, documents, fileOf, NAME, REPOSITORY } from "../../site.ts";
+
+export const getStaticPaths = () => Object.keys(documents).map((name) => ({ params: { name } }));
+
+const { name } = Astro.params;
+const { title, html, headings } = documents[name];
+---
+
+<Page title={`${title}: ${NAME}`} description={about(name)} path={`docs/${name}`}>
+	<div class="guide">
+		<details class="menu">
+			<summary>All guides</summary>
+			<nav aria-label="Guides">
+				<ul>{Object.entries(documents).map(([to, one]) => <li><a href={`${BASE}docs/${to}`} aria-current={to === name ? "page" : undefined}>{one.title}</a></li>)}</ul>
+			</nav>
+		</details>
+		<article class="text">
+			<h1>{title}</h1>
+			{
+				headings.length > 2 && name !== "changelog" && (
+					<details class="parts">
+						<summary>On this page</summary>
+						<ul>{headings.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ul>
+					</details>
+				)
+			}
+			<Fragment set:html={html} />
+			<p class="change"><a href={`${REPOSITORY}/blob/main/${fileOf(name)}`}>This page on GitHub</a></p>
+		</article>
+	</div>
+</Page>

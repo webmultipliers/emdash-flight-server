@@ -1,0 +1,319 @@
+/* The page is the picture: grey lines of someone's article, and the ad between them. */
+:root {
+	color-scheme: light dark;
+	--paper: light-dark(#f6f9fa, #12181b);
+	--sky: light-dark(#dbe6eb, #1a2327);
+	--line: light-dark(#b4c4cf, #34434c);
+	--card: light-dark(#fff, #1b2327);
+	--ink: light-dark(#14191c, #e8eef0);
+	--soft: light-dark(#4c5c65, #a5b6bf);
+	--band: #ff5c26;
+	--on-band: #14191c;
+	--link: light-dark(#b53408, #ff8a5c);
+	/* Every part begins on the same line. */
+	--side: max(clamp(1.25rem, 5vw, 2.5rem), (100vw - 69rem) / 2);
+}
+* {
+	box-sizing: border-box;
+}
+html {
+	scroll-padding-top: 1rem;
+}
+body {
+	margin: 0;
+	background: var(--paper);
+	color: var(--ink);
+	font:
+		1.0625rem / 1.6 system-ui,
+		sans-serif;
+}
+h1,
+h2,
+h3 {
+	line-height: 1.15;
+	letter-spacing: -0.02em;
+	text-wrap: balance;
+}
+h1 {
+	margin: 0 0 1rem;
+	font-size: clamp(2rem, 5vw, 3rem);
+	letter-spacing: -0.03em;
+}
+h2 {
+	margin: 3rem 0 0.75rem;
+	font-size: 1.6rem;
+}
+h3 {
+	margin: 2rem 0 0.5rem;
+	font-size: 1.2rem;
+}
+a {
+	color: var(--link);
+}
+:focus-visible {
+	outline: 3px solid var(--link);
+	outline-offset: 2px;
+}
+img {
+	max-width: 100%;
+	height: auto;
+	border: 1px solid var(--line);
+	border-radius: 0.5rem;
+}
+.skip:not(:focus) {
+	position: absolute;
+	left: -999rem;
+}
+
+.top,
+footer {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 2rem;
+	align-items: center;
+	justify-content: space-between;
+	padding: 0.75rem var(--side);
+}
+.top {
+	background: var(--sky);
+}
+.top a {
+	display: inline-block;
+	padding: 0.45rem 0;
+	color: inherit;
+	text-decoration: none;
+}
+.top a:hover,
+.top [aria-current] {
+	text-decoration: underline;
+	text-decoration-color: var(--band);
+	text-decoration-thickness: 3px;
+	text-underline-offset: 0.35em;
+}
+.top nav {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0 1.4rem;
+}
+.name {
+	font-weight: 700;
+}
+footer {
+	margin-top: 5rem;
+	border-top: 1px solid var(--line);
+	color: var(--soft);
+	font-size: 0.95rem;
+}
+footer a + a {
+	margin-left: 1.25rem;
+}
+
+.hero {
+	overflow: hidden;
+	background: var(--sky);
+}
+.lines {
+	padding: 1.25rem 0;
+}
+.lines p {
+	display: flex;
+	gap: 1.5rem;
+	width: 104%;
+	margin: 0 -2%;
+	padding: 0.9rem 0;
+}
+.lines i {
+	flex-basis: 0;
+	height: 0.9rem;
+	background: var(--line);
+}
+.band {
+	padding: clamp(2.25rem, 6vw, 4.5rem) var(--side);
+	background: var(--band);
+	color: var(--on-band);
+}
+.band h1 {
+	max-width: 19ch;
+	margin-bottom: 1.25rem;
+	font-size: clamp(2.4rem, 6.5vw, 4.75rem);
+	line-height: 1;
+	letter-spacing: -0.045em;
+}
+.band :focus-visible {
+	outline-color: var(--on-band);
+}
+.lead {
+	max-width: 42rem;
+	margin: 0 0 1.75rem;
+	font-size: 1.2rem;
+	line-height: 1.5;
+}
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.75rem;
+	margin: 1.5rem 0 0;
+}
+.actions a {
+	padding: 0.7rem 1.2rem;
+	border: 2px solid currentcolor;
+	border-radius: 0.3rem;
+	color: inherit;
+	font-weight: 650;
+	text-decoration: none;
+}
+.actions a:hover {
+	text-decoration: underline;
+}
+.actions .main {
+	border-color: var(--ink);
+	background: var(--ink);
+	color: var(--paper);
+}
+.band .actions .main {
+	border-color: var(--on-band);
+	background: var(--on-band);
+	color: #fff;
+}
+
+.wide {
+	padding: 0 var(--side);
+}
+.wide > section > :is(p, ul) {
+	max-width: 46rem;
+}
+.intro {
+	margin-top: 3rem;
+	font-size: 1.2rem;
+}
+.does ul {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+	gap: 1.5rem 2.5rem;
+	margin: 1.25rem 0 0;
+	padding: 0;
+	list-style: none;
+}
+.does li {
+	margin: 0;
+	padding-top: 0.9rem;
+	border-top: 0.45rem solid var(--line);
+}
+.shot {
+	margin: 3.5rem 0 0;
+}
+.shot img {
+	display: block;
+	width: 100%;
+}
+figcaption {
+	margin-top: 0.5rem;
+	color: var(--soft);
+	font-size: 0.95rem;
+}
+@media (min-width: 60rem) {
+	.two {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 0 4rem;
+	}
+}
+li + li {
+	margin-top: 0.4rem;
+}
+
+.guide {
+	padding: 1.5rem var(--side) 0;
+}
+.text {
+	min-width: 0;
+	padding-top: 2.5rem;
+}
+.guide .text {
+	max-width: 48rem;
+	padding-top: 1.5rem;
+}
+summary {
+	padding: 0.5rem 0;
+	font-weight: 650;
+	cursor: pointer;
+}
+.menu ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.menu li {
+	margin: 0;
+}
+.menu a {
+	display: block;
+	padding: 0.35rem 0.75rem;
+	border-left: 3px solid var(--line);
+	color: inherit;
+	text-decoration: none;
+}
+.menu a:hover {
+	text-decoration: underline;
+}
+.menu [aria-current] {
+	border-color: var(--band);
+	font-weight: 650;
+}
+.parts {
+	margin: 0 0 1.5rem;
+	border-block: 1px solid var(--line);
+}
+.parts ul {
+	margin-top: 0;
+}
+.change {
+	margin-top: 3rem;
+}
+@media (min-width: 60rem) {
+	.guide {
+		display: grid;
+		grid-template-columns: 15rem minmax(0, 1fr);
+		gap: 3.5rem;
+	}
+	/* The list is always there on a wide page, open or not. */
+	.menu summary {
+		display: none;
+	}
+	.menu::details-content {
+		content-visibility: visible;
+		display: block;
+	}
+	.menu {
+		padding-top: 1.75rem;
+		font-size: 0.95rem;
+	}
+}
+
+:not(pre) > code {
+	padding: 0.1em 0.3em;
+	border-radius: 0.25rem;
+	background: var(--sky);
+	font-size: 0.9em;
+	overflow-wrap: anywhere;
+}
+pre {
+	padding: 1rem;
+	overflow-x: auto;
+	border: 1px solid var(--line);
+	border-radius: 0.4rem;
+	font-size: 0.9rem;
+}
+table {
+	display: block;
+	overflow-x: auto;
+	border-collapse: collapse;
+}
+th,
+td {
+	min-width: 9rem;
+	padding: 0.6rem 1.25rem 0.6rem 0;
+	border-bottom: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+}

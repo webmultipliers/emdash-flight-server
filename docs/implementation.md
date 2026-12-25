@@ -28,7 +28,7 @@ A slot goes where its ad does. `data-flight` is the placement's key:
 
 A placement that names an element in the admin (a CSS selector) needs no slot: the script puts it next to that element. You can choose the element by clicking on the page: the placement's screen makes a link for that, good for an hour. The page it opens shows no ads and changes nothing. What was clicked waits in the admin for approval. A slot on the page wins over a chosen element.
 
-A placement can also go **after a paragraph** of the element, for ads inside articles. Name the part that holds the article's text, such as `.entry-content`. Only its own paragraphs with words count, not those in a list, table, quote, form, figure or aside. When the text goes on into a list or a picture there, or ends with a colon, the ad moves on to the next paragraph where it fits. It needs a paragraph below it, so a short article gets none. Text laid out in several columns gets none either: mark the spot by hand there.
+A placement can also go **after a paragraph** of the element, for ads inside articles. Name the part that holds the article's text, such as `.entry-content`. Only its own paragraphs with words count, not those in a list, table, quote, form, figure or aside. When the text goes on into a list or a picture there, or ends with a colon, the ad moves on to the next paragraph where it fits. It needs a paragraph below it, so a short article gets none. Text laid out in several columns gets none either: mark the spot by hand there. A theme that lays its text out on a grid only to let pictures be wider, as Ghost's own does, isn't that: the ad goes in the same column as the paragraph above it.
 
 | Attribute | What it does |
 | --- | --- |

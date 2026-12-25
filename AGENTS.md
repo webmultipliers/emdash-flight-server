@@ -238,7 +238,7 @@ By subject. Read the ones for what you change.
 - A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview`, `why`). Sites depend on those names, so they never change.
 - A link to choose a spot only proposes one, and the page shows no ads while it is open, so nothing is counted. Approving goes through `save()`, for exactly the spot the administrator saw.
 - Where a site turns on `why`, an ad's label is a button, still the part `label`, and `client/why.js` is loaded when one is pressed. What it says is true of every ad: it never says a tier, a share or a price. It stays as small as it is: a mark after the label and a few lines of small print over the ad, never a panel that moves the page. A report is one of `REASONS` (`reports.ts`), which only grow, for a token of ours, once: there is no box to type in, because whatever a reader types could be personal. Only totals are kept (`reader_reports`), and the operator is emailed for a flight's first report of a day.
-- `spotAfter()` in `client/flight.js` is the one place that finds a spot in an article. `client/pick.js` gets it from there, so that the box is where the ad will be.
+- `spotAfter()` in `client/flight.js` is the one place that finds a spot in an article, and `putAfter()` puts something there. `client/pick.js` gets both from there, so that the box is where the ad will be.
 
 ### Pictures and HTML ads
 

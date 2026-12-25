@@ -325,6 +325,30 @@ test("a placement can go after a paragraph of an article, never into something e
 	assert.equal(await around('<div style="display:flex"><p>1</p><p>2</p><p>3</p></div>', 1), null, "it would become a column");
 });
 
+test("an article on a grid gets its ad between paragraphs below each other, in their column, and none between columns", async () => {
+	const inner = (second: string) =>
+		`<article style="display:grid;grid-template-columns:1fr 600px 1fr"><p style="grid-column:2 / 3" data-box="0 0">1</p><p style="grid-column:2 / 3" data-box="${second}">2</p><p data-box="0 80">3</p></article>`;
+	const put = async (second: string) => {
+		const { window, close } = await page(TEXT, IN_VIEW, {
+			html: inner(second),
+			site: { placements: [{ id: "top", selector: "article", position: "paragraph:1", sizes: [], onlyBanners: false }] },
+			// Each paragraph is 40 high, at the left and top it names.
+			before: `const own = Element.prototype.getBoundingClientRect;
+				Element.prototype.getBoundingClientRect = function () {
+					if (!this.dataset?.box) return own.call(this);
+					const [left, top] = this.dataset.box.split(" ").map(Number);
+					return { left, top, right: left + 100, bottom: top + 40, width: 100, height: 40 };
+				};`,
+		});
+		const slot = window.document.querySelector<HTMLElement>("[data-flight]");
+		const said = slot && [slot.previousElementSibling?.textContent, slot.style.gridColumn];
+		close();
+		return said;
+	};
+	assert.deepEqual(await put("0 40"), ["1", "2 / 3"]);
+	assert.equal(await put("100 0"), null, "the next one is beside it");
+});
+
 test("an article that grows gets its ad once it is long enough", async () => {
 	const { window, close } = await page(TEXT, IN_VIEW, {
 		html: "<article><p>1</p></article>",

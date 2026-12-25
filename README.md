@@ -31,6 +31,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and n
 | Be emailed, and email sponsors | [Emails](docs/emails.md) |
 | Put ads on a website, with targeting and JavaScript | [For developers](docs/implementation.md) |
 | Put ads on WordPress | [WordPress](docs/wordpress.md) |
+| Put ads on Ghost, or a website made with EmDash | [Ghost and EmDash](docs/ghost-and-emdash.md) |
 | Bring records from another ad server | [Importing](docs/importing.md) |
 | Connect a spreadsheet, a CRM or bookkeeping | [Connections](docs/connections.md) |
 | Run it with Claude | [Claude](docs/claude.md) |

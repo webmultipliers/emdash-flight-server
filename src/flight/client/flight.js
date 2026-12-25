@@ -179,7 +179,7 @@
 	function choose() {
 		const picker = document.createElement("script");
 		Object.assign(picker.dataset, { server: config.server, site: config.site, token: picking });
-		Object.assign(picker, { paragraphsOf, spotAfter });
+		Object.assign(picker, { paragraphsOf, putAfter, spotAfter });
 		picker.src = config.server + "/v1/pick.js";
 		document.head.append(picker);
 	}
@@ -773,6 +773,24 @@
 		});
 	}
 
+	/** Whether one element is right below another, in the same column. Many themes lay an article out on a grid only to let pictures be wider. */
+	function isUnder(next, above) {
+		if (!next) {
+			return false;
+		}
+		const [one, other] = [above.getBoundingClientRect(), next.getBoundingClientRect()];
+		return one.height > 0 && other.top >= one.bottom - 1 && Math.abs(other.left - one.left) <= 1;
+	}
+
+	/** Put an element after another, in the same column where they are on a grid. */
+	function putAfter(beside, element) {
+		if (/grid/.test(getComputedStyle(beside.parentElement).display)) {
+			const { gridColumnStart, gridColumnEnd } = getComputedStyle(beside);
+			element.style.gridColumn = `${gridColumnStart} / ${gridColumnEnd}`;
+		}
+		beside.insertAdjacentElement("afterend", element);
+	}
+
 	/**
 	 * The element an ad goes after, to come after a paragraph of an article. When
 	 * the text goes on into a list or a picture there, the next paragraph that
@@ -789,7 +807,8 @@
 			const follows = next && !next.matches(APART) && (next.matches("p, h2, h3, h4, h5, h6") || next.contains(all[at + 1]));
 			// Beside other columns it would become one.
 			const { display, flexDirection, gridTemplateColumns = "" } = getComputedStyle(beside.parentElement);
-			const columns = (/flex/.test(display) && !/^column/.test(flexDirection)) || (/grid/.test(display) && !/^\S+$/.test(gridTemplateColumns));
+			const columns =
+				(/flex/.test(display) && !/^column/.test(flexDirection)) || (/grid/.test(display) && !/^\S+$/.test(gridTemplateColumns) && !isUnder(next, beside));
 			if (follows && !columns && !/:\s*$/.test(all[at].textContent)) {
 				return beside;
 			}
@@ -817,7 +836,11 @@
 						anchors.add(anchor);
 						const element = document.createElement("div");
 						element.dataset.flight = id;
-						beside.insertAdjacentElement(paragraph ? "afterend" : position, element);
+						if (paragraph) {
+							putAfter(beside, element);
+						} else {
+							beside.insertAdjacentElement(position, element);
+						}
 					}
 				} catch {
 					// A selector the browser can't read places nothing.

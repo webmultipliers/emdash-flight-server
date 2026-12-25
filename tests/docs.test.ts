@@ -38,7 +38,7 @@ test("each guide is in the README’s table, and has a name in the guide a serve
 	const names = /const NAMES[^{]*\{([^}]*)\}/.exec(read("src/docs.ts"))?.[1] ?? "";
 	for (const path of guides) {
 		assert.ok(read("README.md").includes(`(${path})`), path);
-		assert.match(names, new RegExp(`^\\t${path.slice("docs/".length, -".md".length)}: `, "m"), path);
+		assert.match(names, new RegExp(`^\\t"?${path.slice("docs/".length, -".md".length)}"?: `, "m"), path);
 	}
 });
 

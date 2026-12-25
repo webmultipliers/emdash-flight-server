@@ -46,10 +46,14 @@ const POLICY = "default-src 'none'; style-src 'unsafe-inline'; img-src data:; fo
 /** One page, with nothing left in it that leads out of the tour or does anything. */
 function safe({ html, path }: Told, name: Surface): string {
 	const at = new URL(path, SERVER);
+	// A page of the tour runs nothing: what a script would add is in the playground. Taken out until none is left, so that no part of one can join another.
+	let bare = html;
+	for (let was = ""; was !== bare; ) {
+		was = bare;
+		bare = bare.replace(/<script\b[\s\S]*?<\/script\s*>/gi, "");
+	}
 	return (
-		html
-			// A page of the tour runs nothing: what a script would add is in the playground.
-			.replace(/<script\b[\s\S]*?<\/script>/g, "")
+		bare
 			.replace(/<meta[^>]*http-equiv[^>]*>/gi, "")
 			.replace(/<head>/, `<head><meta http-equiv="Content-Security-Policy" content="${POLICY}"><meta name="robots" content="noindex">`)
 			.replace(/<title>([\s\S]*?)<\/title>/, "<title>Made-up tour: $1</title>")
@@ -57,7 +61,7 @@ function safe({ html, path }: Told, name: Surface): string {
 			.replace(/<form\b([^>]*)>/g, (_, rest: string) => `<form${rest.replace(/\s(?:action|method|enctype)="[^"]*"/g, "")} method="dialog">`)
 			.replace(/<a\b([^>]*?)\shref="([^"]*)"([^>]*)>/g, (whole, before: string, href: string, after: string) => {
 				if (href.startsWith("#")) return whole;
-				const to = new URL(href.replaceAll("&amp;", "&").replaceAll("&#38;", "&"), at);
+				const to = new URL(href.replace(/&(?:amp|#38);/g, "&"), at);
 				const page = to.origin === SERVER ? pageAt(to) : null;
 				if (page === name) return `<a${before} href="#"${after}>`;
 				return page ? `<a${before} href="${BASE}tour/${SHOWN_AT[page]}" target="_top"${after}>` : `<a${before} role="link" aria-disabled="true"${after}>`;

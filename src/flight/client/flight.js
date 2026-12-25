@@ -792,6 +792,10 @@
 			link: (words, url, act) => Object.assign(linkTo(words, url), { act }),
 			/** Something else a reader did in the ad. */
 			did: (act) => count(showing, "seen", act),
+			/** Where a film or a recording is, and whether the placement lets one begin by itself. */
+			film: (key) => `${config.server}/v1/film/${encodeURIComponent(key)}`,
+			poster: (key) => `${config.server}/v1/image/${encodeURIComponent(key)}`,
+			autoplay: config.placements.some(({ id, autoplay }) => autoplay && id === element.dataset.flight),
 			/** The same for an answer to a poll, which brings how others answered. A preview has nobody's, and a failure can be tried again. */
 			async answer(act) {
 				if (!token) {
@@ -904,10 +908,12 @@
 		return showing;
 	}
 
-	/** Whether the keyboard is on an ad's link. */
-	const inUse = (showing) => showing !== undefined && document.activeElement === showing.message;
+	/** What an ad plays, while it does. */
+	const playing = (showing) => [...showing.message.shadowRoot.querySelectorAll("video, audio")].find((one) => !one.paused && !one.ended);
+	/** Whether the keyboard is on an ad's link, or it is playing something. */
+	const inUse = (showing) => showing !== undefined && (document.activeElement === showing.message || Boolean(playing(showing)));
 
-	/** Leave an ad that is in use where it is, and ask about it once the keyboard has moved on. */
+	/** Leave an ad that is in use where it is, and ask about it once the keyboard has moved on and what it plays is over. */
 	function hold(showing) {
 		if (showing.frame) {
 			showing.due = Date.now() + LOOK_BACK;
@@ -926,6 +932,7 @@
 				return;
 			}
 			showing.message.removeEventListener("focusout", soon);
+			player?.removeEventListener("pause", soon);
 			showing.held = false;
 			if (showings.get(showing.element) === showing) {
 				waiting.add(showing.element);
@@ -933,7 +940,9 @@
 			}
 		};
 		const soon = () => setTimeout(left);
+		const player = playing(showing);
 		showing.message.addEventListener("focusout", soon);
+		player?.addEventListener("pause", soon);
 	}
 
 	/** Keep the keyboard's place when the page itself changes an ad that is in use: on the slot, until it moves on. */

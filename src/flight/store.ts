@@ -1,5 +1,6 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
+import { isFilm } from "./limits.ts";
 import { ADS_OF, adsOf, HOLDS, holds, MOST_ADS, MOST_TURNS, readMore, writeMore } from "./ads.ts";
 import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
 import {
@@ -92,6 +93,8 @@ export interface Placement {
 	thanks: string;
 	/** Whether another company's tag waits here until the reader lets that company in. */
 	consent: number;
+	/** Whether a film may begin by itself here, without sound. */
+	autoplay?: number;
 	enabled: number;
 }
 
@@ -868,6 +871,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if (table === "sites")
 		Object.assign(values, { selling: (record as Site).selling, listing: (record as Site).listing, why: (record as Site).why, timing: (record as Site).timing });
 	if (table === "sites") Object.assign(values, { holds: (record as Site).unasked ? undefined : (record as Site).holds, waits: (record as Site).waits });
+	if ("autoplay" in record) values.autoplay = Boolean(record.autoplay);
 	if ("consent" in record) values.consent = Boolean(record.consent);
 	if ("listed" in record) values.listed = Boolean(record.listed);
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
@@ -1005,6 +1009,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			fill_3: step(values, "fill_3"),
 			thanks: thankful(values),
 			consent: values.consent === false ? 0 : 1,
+			autoplay: values.autoplay === true ? 1 : 0,
 			enabled: on(values),
 		};
 	},
@@ -1161,6 +1166,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			throw new Problem("Write each day like 2027-03-01.");
 		if ([img, icon, dark, ...keysIn({ cards, stretches })].some((one) => one !== "" && !IMAGE_KEY.test(one)))
 			throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
+		const film = text(values, "film");
+		if (film !== "" && !isFilm(film)) throw new Problem("Choose an MP4 or WebM film, or an MP3 or M4A recording, from the media library.");
+		const about = (name: string) => (film !== "" && Number(values[name]) > 0 ? String(Math.round(Number(values[name]))) : "");
 		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
 		const size = (name: string) => (img === "" ? 0 : Math.round(Number(values[name])) || 0);
 		return {
@@ -1178,6 +1186,12 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			coupon: text(values, "coupon"),
 			coupon_ends: until,
 			answers: text(values, "answers").replace(/\s*\n\s*/g, "\n"),
+			film,
+			film_size: about("film_size"),
+			seconds: about("seconds"),
+			captions: text(values, "captions").replace(/\r\n?/g, "\n"),
+			silent: values.silent === true || values.silent === "yes" ? "yes" : "",
+			spoken: text(values, "spoken").replace(/\s+/g, " "),
 			after: text(values, "after"),
 			code,
 			size: fits,
@@ -1415,6 +1429,11 @@ const LABELS: Record<string, string> = {
 	cards: "other cards",
 	stretches: "changes on set days",
 	answers: "answers to choose from",
+	film: "film or recording",
+	captions: "captions",
+	silent: "whether nothing is said in it",
+	spoken: "words that are said",
+	autoplay: "whether films begin by themselves",
 	coupon: "code to copy",
 	coupon_ends: "last day of its code",
 	counts_to: "day it counts down to",
@@ -1490,7 +1509,7 @@ function difference(old: Row, row: Row): string {
 	return (
 		Object.keys(row)
 			// An image's size changes with the image, and what an ad needs consent for with its code.
-			.filter((name) => row[name] !== old[name] && !name.startsWith("img_") && name !== "needs")
+			.filter((name) => row[name] !== old[name] && !name.startsWith("img_") && !["needs", "film_size", "seconds"].includes(name))
 			.map((name) => {
 				// Somebody who never asked to be here is in no log.
 				if ("touched" in row) return `the ${{ contact: "contacts", pitch: "pitch" }[name] ?? LABELS[name] ?? name}`;

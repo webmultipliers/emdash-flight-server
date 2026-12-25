@@ -18,7 +18,8 @@ import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, VERDICTS } from
 import { mailHtml, mailText } from "./block.ts";
 import { clickDays, CLICKS_NOTE, goAddress, PLACES } from "./clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
-import { ANSWERS, MOST_COUPON } from "./limits.ts";
+import { megabytes } from "./film.ts";
+import { ANSWERS, MOST_CAPTIONS, MOST_COUPON, MOST_FILM, MOST_SPOKEN } from "./limits.ts";
 import { answerAmendment, readPrice, sayAmendment, sayPrice, waitingOn } from "./amend.ts";
 import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
 import { deals } from "./deals.ts";
@@ -30,7 +31,7 @@ import { earned, MONTHS } from "./earned.ts";
 import { billable, billedSoFar, invoiceAddress, invoicesOf, writeInvoice, writeNote } from "./invoices.ts";
 import { LETTERS, MOST_STEPS, REPORTS, ROLES, SENDING } from "./sending.ts";
 import { coded, codeOf } from "./html.ts";
-import { images, sized } from "./library.ts";
+import { films, images, sized } from "./library.ts";
 import { closeStale } from "./pay.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { balances, creditsOf, endCredit, giveCredit, returnCredit, shortfall, useCredit } from "./credits.ts";
@@ -144,6 +145,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		fill_2: "what shows when that has nothing, the same way",
 		fill_3: "and after that",
 		consent: "true or false: whether another company's tag waits here until the reader let that company in; true unless changed",
+		autoplay:
+			"true or false: whether a video may begin by itself here, without sound, for readers who didn't ask for less motion or data; false unless changed",
 		thanks: `the words before the names in a thank-you, ${MOST_WORDS} characters at most; empty is "${THANK_WORDS}"`,
 		enabled: "true or false",
 	},
@@ -234,6 +237,10 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		cards:
 			'the second to the sixth card of a cards ad, as JSON: [{"title": "", "url": "", "img": "an image\'s key", "alt": "what it shows", "dark": "another image\'s key, or empty"}]; the first card is the ad\'s own title, url, img and alt',
 		answers: `a poll's ${ANSWERS.least} to ${ANSWERS.most} answers, one on each line, ${ANSWERS.long} characters each; its title is the question, and its desc is shown with the result. In a quiz the right one begins with *`,
+		film: `the key of a video's film (MP4 or WebM) or an audio ad's recording (MP3 or M4A) in the media library, up to ${megabytes(MOST_FILM)}`,
+		captions: `a video's captions as a WebVTT or SubRip file has them, ${MOST_CAPTIONS} characters`,
+		silent: "yes when nothing is said in a video, so that it needs no captions, or empty",
+		spoken: `the words that are said in an audio ad, ${MOST_SPOKEN} characters`,
 		coupon: `a coupon's code to copy, ${MOST_COUPON} characters`,
 		coupon_ends: "the last day a coupon's code works, such as 2027-03-01, or empty; it doesn't show after it",
 		stretches: `what a text ad or an image ad says from other days on, up to five, as JSON: [{"from": "2027-03-01", "title": "", "desc": "", "ctatext": "", "img": "", "alt": "", "dark": ""}]; what is empty stays as it was`,
@@ -644,10 +651,11 @@ export const TOOLS: Record<string, Tool> = {
 		},
 	}),
 	images: tool({
-		description: "The pictures ads can use, newest first, by key and name. EmDash's own media_upload tool adds one.",
+		description:
+			"The pictures, films and recordings ads can use, newest first, by key and name, with the bytes of a film. EmDash's own media_upload tool adds one.",
 		input: z.object({}),
 		destructive: false,
-		run: async ({ library }) => ({ note: UNTRUSTED, images: await images(library) }),
+		run: async ({ library }) => ({ note: UNTRUSTED, images: await images(library), films: await films(library) }),
 	}),
 	test_request: tool({
 		description:
@@ -1034,7 +1042,7 @@ export const TOOLS: Record<string, Tool> = {
 				desk.db,
 				table,
 				which ?? null,
-				table === "creatives" ? await sized(desk.library, await coded(desk.db, which ?? null, values, desk.now)) : values,
+				table === "creatives" ? await sized(desk.library, desk.bucket, await coded(desk.db, which ?? null, values, desk.now)) : values,
 				desk.actor,
 				desk.now,
 			);

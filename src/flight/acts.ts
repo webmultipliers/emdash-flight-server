@@ -14,7 +14,7 @@ import { Problem } from "./store.ts";
 import { written } from "./time.ts";
 
 /** What a message may say was done. The names are public, and only grow. */
-export const ACT = /^(card:[1-6]|copy|answer:[1-5])$/;
+export const ACT = /^(card:[1-6]|copy|answer:[1-5]|play|end)$/;
 
 /** What one showing counts once: each card by itself, and one answer. */
 export const markOf = (act: string): string => act.replace(/^(answer):.*/, "$1");
@@ -82,6 +82,15 @@ export function tellActs(ad: Ad & { id: number }, acts: Act[]): Told | null {
 			title: "How readers answered",
 			rows: answersOf(ad).map((one, at) => ({ what: `Answer ${at + 1}`, says: one.says, times: times(`answer:${at + 1}`) })),
 			note: "This is no survey. Whoever sees the ad again can answer again, and only those who wanted to did.",
+		};
+	if (ad.format === "video" || ad.format === "audio")
+		return {
+			title: "How often it was played",
+			rows: [
+				{ what: "Played", says: ad.format === "video" ? "A reader pressed play or turned on the sound" : "A reader pressed play", times: times("play") },
+				{ what: "To the end", says: "Of those", times: times("end") },
+			],
+			note: "Each counts once for each time the ad was shown. A film that began by itself, without sound, isn’t counted as played.",
 		};
 	if (ad.format === "coupon") {
 		const typed = (side: Side, who: string) =>

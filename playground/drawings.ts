@@ -1,4 +1,10 @@
-/** Pictures for the made-up ads, drawn here, because this page loads nothing. */
+/** Pictures for the made-up ads, drawn here, because this page loads nothing. What plays is part of the page too. */
+
+import chime from "./media/chime.mp3?inline";
+import loaf from "./media/loaf.webm?inline";
+
+/** A knife that cuts a loaf, for a film, or four seconds of two bells, for a recording. */
+export const playable = (key: string): string => (key.endsWith(".mp3") ? chime : loaf);
 
 /** What an HTML ad's own code can be. */
 export const HTML = `<style>

@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.79.0
+
+- **Video ads.** A short film with a first picture and captions, up to 5 MB, in the browser's own player. A reader starts it. If you turn on **Videos begin by themselves** in a placement, it starts without sound once it is in view, but not for readers who asked for less motion or less data. The placement's screen says what a film weighs there.
+- **Audio ads.** A short recording that only a reader starts, with every word that is said. A newsletter shows the words.
+- **How often each was played**, and how often to the end, is on the creative's screen and on the sponsor's results page.
+- Films and recordings come from the media library. One that an ad uses can't be deleted or replaced there, and a backup has it.
+- If a page of yours has a content security policy, [allow the server in `media-src`](docs/implementation.md#html-ads) before you show videos there.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating.
+- **Going back:** Video and audio ads don't show in an older version.
+
 ## 0.78.0
 
 - **A new kind of ad: cards.** Two to six pictures to go through, each with a few words and its own link. The reader moves them, by touch, with the keyboard or with two small buttons, and they never move by themselves. The results say how often each card was pressed. A newsletter gets the first one.

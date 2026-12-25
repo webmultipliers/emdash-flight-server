@@ -4,7 +4,7 @@ import { LEFT } from "../src/flight/days.ts";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import { type Ad, type Fields, LIMITS } from "../src/flight/creative.ts";
-import { ANSWERS, MOST_COUPON } from "../src/flight/limits.ts";
+import { ANSWERS, MOST_CAPTIONS, MOST_COUPON, MOST_SPOKEN } from "../src/flight/limits.ts";
 import { decide } from "../src/flight/decide.ts";
 import { exampleOf, formatOf } from "../src/flight/formats.ts";
 import { load, type Want } from "../src/flight/load.ts";
@@ -157,9 +157,18 @@ export async function everything(db: D1Database): Promise<Records> {
 export function r2() {
 	const files = new Map<string, { data: Uint8Array; at: number }>();
 	const bucket = {
-		get: async (key: string) => {
+		get: async (key: string, { range }: { range?: { offset?: number; length?: number; suffix?: number } } = {}) => {
 			const file = files.get(key);
-			return file ? { body: file.data, size: file.data.byteLength, arrayBuffer: async () => file.data.slice().buffer } : null;
+			const size = file?.data.byteLength ?? 0;
+			if (file && range?.offset !== undefined && range.offset >= size) throw new Error("The requested range is not satisfiable");
+			const from = range?.suffix === undefined ? (range?.offset ?? 0) : Math.max(0, size - range.suffix);
+			return file
+				? {
+						body: file.data.slice(from, range?.length === undefined ? size : from + range.length),
+						size: file.data.byteLength,
+						arrayBuffer: async () => file.data.slice().buffer,
+					}
+				: null;
 		},
 		put: async (key: string, data: Uint8Array | ArrayBuffer) => void files.set(key, { data: new Uint8Array(data).slice(), at: NOW }),
 		delete: async (keys: string | string[]) => [keys].flat().forEach((key) => files.delete(key)),
@@ -199,6 +208,8 @@ export function longest(format: string): Ad {
 		...{ url: `https://example.com/${"a".repeat(180)}`, alt: ad.alt && "é".repeat(120) },
 		...(formatOf(format).days && { desc: LEFT + "é".repeat(LIMITS.desc - LEFT.length), counts_to: "2099-12-31", after: "é".repeat(LIMITS.desc) }),
 		...(ad.answers && { answers: Array(ANSWERS.most).fill("é".repeat(ANSWERS.long)).join("\n") }),
+		...(ad.captions && { captions: `00:01.000 --> 00:04.000\n${"é".repeat(MOST_CAPTIONS - 24)}` }),
+		...(ad.spoken && { spoken: "é".repeat(MOST_SPOKEN) }),
 		...(ad.coupon && { coupon: "é".repeat(MOST_COUPON) }),
 		...(ad.cards && { cards: JSON.stringify(Array(5).fill(LONG)) }),
 	};

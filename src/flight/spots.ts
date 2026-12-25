@@ -144,7 +144,7 @@ export function weakSpots(ad: Ad, html: string | null = null, sizes: string[] = 
 				`The banner is ${ad.img_width} by ${ad.img_height}, which ${sizes.length > 0 ? "none of its placements has room for" : "is no usual size"}.`,
 			);
 	}
-	if (picture === "shaped" || picture === "sized")
+	if (picture === "shaped" || picture === "sized" || picture === "poster")
 		unsure.push(
 			ad.img !== "" && ad.img_width === 0
 				? "The picture’s size isn’t known, and nobody looked at the words in it."

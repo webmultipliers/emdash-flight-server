@@ -11,5 +11,5 @@ export default defineConfig({
 	// It works under any address, such as example.github.io/emdash-flight-server/.
 	base: "./",
 	plugins: [smallerScripts],
-	build: { outDir: "../dist-playground", emptyOutDir: true, modulePreload: { polyfill: false } },
+	build: { outDir: "../dist-playground", emptyOutDir: true, assetsInlineLimit: 100_000, modulePreload: { polyfill: false } },
 });

@@ -107,7 +107,7 @@ An ad has styles of its own that the page can't break. Change them with CSS vari
 flight-message::part(box) { border-radius: 8px; }
 ```
 
-The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`, and in a cards ad `cards` for the row, `card` for each one, `shape` for the box around its picture, and `moves` for the line with its two buttons, each a `move`. A coupon has `coupon` for the line with its `code`, the button `copy` and the word `copied`, and `ends` for its last day. A poll has `answers` for the list, `answer` for each one, with `says` and `percent` in it once the reader chose, and `result` for what is said then. An HTML ad looks as its own code says: from outside you can only style its `frame`.
+The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`, and in a cards ad `cards` for the row, `card` for each one, `shape` for the box around its picture, and `moves` for the line with its two buttons, each a `move`. A coupon has `coupon` for the line with its `code`, the button `copy` and the word `copied`, and `ends` for its last day. A poll has `answers` for the list, `answer` for each one, with `says` and `percent` in it once the reader chose, and `result` for what is said then. A video and an audio ad have `film` for the player, and `spoken` for the words of a recording. An HTML ad looks as its own code says: from outside you can only style its `frame`.
 
 ### An ad in a list of articles
 
@@ -182,7 +182,7 @@ A link with an address of its own opens that address, so an ad can have several.
 
 **A picture for when it can't load.** Choose an image for the creative, and it shows, with the link, where the ad doesn't arrive within ten seconds. Newsletters show it too, because mail programs run no HTML ads. Without one, the slot closes.
 
-**If your page has a content security policy**, allow the server's address in `frame-src`, beside `script-src`, `connect-src` and `img-src`.
+**If your page has a content security policy**, allow the server's address in `frame-src`, and in `media-src` for videos and recordings, beside `script-src`, `connect-src` and `img-src`.
 
 ## Readers can ask why they see an ad
 
@@ -204,7 +204,7 @@ trustedTypes.createPolicy( 'default', {
 
 ## Accessibility
 
-An ad is a group with the site's label as its name. An image ad has one link for the keyboard and screen readers, and its picture keeps its description. An ad isn't replaced while the keyboard is on its link: that waits until it moves on. An HTML ad's frame has its description as its title. What is in it is up to whoever made it, so try it with a keyboard.
+An ad is a group with the site's label as its name. An image ad has one link for the keyboard and screen readers, and its picture keeps its description. An ad isn't replaced while the keyboard is on its link: that waits until it moves on. A film or a recording that is playing isn't replaced either. An HTML ad's frame has its description as its title. What is in it is up to whoever made it, so try it with a keyboard.
 
 Each kind of ad has a list of what it needs so that everyone can use it: a description for a picture, for example. An ad that lacks one of them can be saved, but doesn't show, and the admin says what is missing. Every kind is also checked by a machine before each release, on a light page and on a dark one, with [axe](https://github.com/dequelabs/axe-core). That finds text that is too pale and a frame without a name. It can't tell whether a description is a good one.
 
@@ -302,6 +302,10 @@ A text ad or an image ad that counts down has `countdown`, with the `days` left 
 
 `poll` has `sponsored`, `title`, maybe `desc`, `ctatext` and `url`, and its answers in `answers`, a list of words. Send what a reader chose [as below](#answers-to-a-poll).
 
+`video` has `sponsored`, `title`, maybe `desc`, `ctatext` and `url`, its first picture in `img` and `alt`, and the film in `film`, at `GET /v1/film/<film>`, which also answers for a part of it (`Range`). `captions` is a list of `[from, to, words]`, in seconds, and `silent` is `yes` when nothing is said in it. Play it by itself only without sound, and not for a reader who asked for less motion.
+
+`audio` has the same without a picture, with `seconds` for its length and the words that are said in `spoken`.
+
 One more `format`, `thanks`, comes only where a placement [thanks its sponsors](selling.md#when-nobody-bought-a-place). It is no ad: `fields` has `words`, to show in place of the label, and `sponsors`, each with a `name` and a `url` that can be empty. Its `token` keeps it in place when you ask again. Send no counts for it.
 
 Show an HTML ad only in a frame with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"`. It sends your page messages, each `{ "flight": 1, "step": "..." }`: `ready` once it has loaded, which is when it counts as served, `height` with its `height` in pixels, and `click`. Take them only from that frame's own window.
@@ -338,6 +342,8 @@ Send `served` once the ad is really drawn, within five minutes of the answer. Ea
 | --- | --- |
 | `card:1` to `card:6` | That card of a cards ad was pressed. Send it with `click` |
 | `copy` | A coupon's code was copied. Send it with `seen` |
+| `play` | A reader started a film or a recording, or turned on the sound of one that began by itself. Send it with `seen` |
+| `end` | They got to its end |
 | `answer:1` to `answer:5` | That answer of a poll was chosen. Send it with `seen`, to the address below |
 
 Each counts once for a showing, and only what is in this table counts.

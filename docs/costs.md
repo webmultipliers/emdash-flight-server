@@ -25,14 +25,16 @@ For one showing that a reader sees, with everything it loads for the first time.
 | --- | --- | --- | --- |
 | Text ad | 3 | 4 | 1.2 KB |
 | Image ad | 5 | 4 | 1.7 KB |
-| Native ad | 6 | 4 | 1.6 KB |
+| Native ad | 5 | 4 | 1.6 KB |
 | Cards | 9 | 4 | 4.8 KB |
 | Coupon | 4 | 4 | 1.6 KB |
 | Poll | 4 | 4 | 1.6 KB |
+| Video | 8 | 4 | 7.0 KB |
+| Audio | 4 | 4 | 4.0 KB |
 | Banner | 4 | 4 | 0.8 KB |
 | HTML ad | 4 | 4 | 0.8 KB |
 
-The requests are the script, the question and the count, and the ad’s files. A browser keeps those, so a returning reader costs fewer. A click is one more request and writes 2 rows. One on a card of a cards ad writes 1 more, for that card. Copying a coupon's code or answering a poll is one request and writes 2 rows. A cards ad loads a picture only when its card comes into view, so most readers load two or three.
+The requests are the script, the question and the count, and the ad’s files. A browser keeps those, so a returning reader costs fewer. A click is one more request and writes 2 rows. One on a card of a cards ad writes 1 more, for that card. Copying a coupon's code, answering a poll or playing a film is one request and writes 2 rows. A cards ad loads a picture only when its card comes into view, so most readers load two or three. A film is fetched in one to three requests, and only where it plays. A recording is one or two, once a reader presses play. [What a film weighs](ads.md#video) is the reader's cost more than yours.
 
 ## Set a spending limit
 

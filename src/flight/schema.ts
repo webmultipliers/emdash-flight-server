@@ -881,6 +881,11 @@ export const MIGRATIONS: string[][] = [
 	],
 	// The answers of a poll, each on a line.
 	["ALTER TABLE creatives ADD COLUMN answers TEXT NOT NULL DEFAULT ''"],
+	// A film or a recording: its key in the media library, its size and length as they were when it was chosen, its captions, whether nothing is said in it, and what is. And whether a placement's films may begin by themselves.
+	[
+		...["film", "film_size", "seconds", "captions", "silent", "spoken"].map((name) => `ALTER TABLE creatives ADD COLUMN ${name} TEXT NOT NULL DEFAULT ''`),
+		"ALTER TABLE placements ADD COLUMN autoplay INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

@@ -12,6 +12,8 @@ The [playground](https://webmultipliers.github.io/emdash-flight-server/playgroun
 | **Cards** | Two to six pictures to go through, each with its own link | The first card |
 | **Coupon** | An offer, its code with a button to copy it, and the day it ends | The offer with its code |
 | **Poll** | A question with two to five answers, and then how others answered | The question, its answers and the link |
+| **Video** | A short film with its captions, and a link | Its first picture, with the words and the link |
+| **Audio** | A recording with a player, and the words that are said | The words and the link |
 | **Banner** | A picture in a fixed size | The picture |
 | **HTML ad** | A small page of its own, in a frame | The picture you chose for it |
 
@@ -20,6 +22,8 @@ None of them sets a cookie. What each one costs in requests and database rows is
 **What everyone can use.** Each kind has a list of what it needs so that someone who can't see it, or uses no mouse, gets as much of it as anyone. A picture needs a description, for example. An ad that lacks something can be saved, but doesn't run, and its screen says what is missing.
 
 **Dark pages.** An image ad, a banner and each card can have a second picture for pages that are dark. [How it is chosen](implementation.md#dark-pages).
+
+**Videos, recordings and pictures** come from the media library. **Upload a file** on a creative's screen opens it.
 
 **Newsletters.** Nothing moves in an email, and nothing can be counted there but clicks. So every kind has something that stands for it, and [the block to paste](selling.md) has it already.
 
@@ -75,3 +79,27 @@ One question. A reader presses an answer and sees how many in a hundred chose ea
 Readers can only choose. Nobody can write anything. Only totals are kept, and nothing says who answered what, so whoever sees the ad again can answer again. The results say so: a poll is no survey, and its numbers are no proof of what people think.
 
 The answers are counted by their place in the list. For another question, add a new creative, or the old numbers would stand beside new words.
+
+## Video
+
+A short film in the browser's own player.
+
+1. Make the film small: an MP4 or WebM of up to 5 MB. Ten seconds at 1280 by 720 fit in about 2 MB. MP4 with H.264 plays everywhere.
+2. Upload it and its first picture under **Upload a file**.
+3. Add a creative of the kind **Video** and choose both. Describe what the picture shows.
+4. Paste the **captions**. Video tools export them as a WebVTT or SubRip file. If nothing is said in the film, turn on **Nothing is said in it** instead.
+
+**Who starts it.** The reader, unless you turn on **Videos begin by themselves** in the placement. Then a film starts without sound once half of it is in view, and stops when it leaves. Readers who asked their device for less motion or less data still get the first picture and start it themselves. What a reader stopped stays stopped.
+
+**What it weighs.** The placement's screen says how large the largest film booked there is. Where videos begin by themselves, nearly every showing loads the film, and readers pay for that with their data plan. A film of 5 MB that a thousand readers get in a day comes to 150 GB in a month. Cloudflare doesn't charge you for sending those bytes, but it counts each request, and a browser fetches a film in one to three.
+
+**How often it was played**, on the creative's screen and on the sponsor's results page, counts readers who pressed play or turned on the sound, and those of them who got to the end. A film that began by itself isn't counted as played.
+
+## Audio
+
+A short recording. It never starts by itself, and nothing of it is loaded before a reader presses play.
+
+- Upload an MP3 or M4A of up to 5 MB. Thirty seconds come to about half a megabyte. Its length is read from the file.
+- Write down **every word that is said**. Readers can open it under the player, and a newsletter shows it in the recording's place. Without it the ad doesn't run.
+
+Plays are counted as they are for a video.

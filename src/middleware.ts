@@ -1,6 +1,7 @@
 /**
  * The admin opens on Flight, not on EmDash's content dashboard, and each
- * person's menu leaves out what an ad server has no use for.
+ * person's menu leaves out what an ad server has no use for. It can be installed
+ * as an app (install.ts).
  *
  * An app that connects is offered Flight's tools, not the whole server.
  *
@@ -36,6 +37,7 @@ import { canSee, permit, type Person, whoIs } from "./flight/staff.ts";
 import { type Creative, Problem, save } from "./flight/store.ts";
 import { dayIn } from "./flight/time.ts";
 import { VERSION } from "./flight/updates.ts";
+import { installable } from "./install.ts";
 import { menuFor } from "./menu.ts";
 
 const ADMIN = "/_emdash/admin";
@@ -414,7 +416,7 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 	if (path === RESTORE && ["GET", "POST"].includes(request.method) && emdash && user)
 		return user.role >= ADMINISTRATOR ? restoring(request, url) : new Response(null, { status: 403 });
 	if (request.method !== "GET" || !(path === ADMIN || path.startsWith(`${ADMIN}/`))) return next();
-	if (!emdash || !user) return next();
+	if (!emdash || !user) return installable(await next());
 	if (path === EXPORT) return user.role >= ADMINISTRATOR ? backupFile() : new Response(null, { status: 403 });
 
 	if (path === `${ADMIN}/flight-report.csv`) {
@@ -443,5 +445,5 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 		// The admin still works. The next visit tries again.
 		console.error("Setting up the menu failed", error);
 	}
-	return path === ADMIN ? redirect(`${ADMIN}/plugins/flight/overview`) : next();
+	return path === ADMIN ? redirect(`${ADMIN}/plugins/flight/overview`) : installable(await next());
 });

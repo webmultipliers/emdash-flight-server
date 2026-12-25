@@ -2,6 +2,18 @@
 
 Sign in at `/_emdash/admin` on your server's address. This page says what each screen is for, and who can do what. Without `/_emdash/admin`, the same address is a guide made from your own records: what runs and what waits for you, the code for each website, who gets each placement now, and a section for each sponsor.
 
+## On your phone or as an app
+
+The admin can be installed, with an icon and a window of its own. It opens on the Overview.
+
+- **Android:** open the admin in Chrome, then the menu with three dots, **Add to Home screen**, **Install**.
+- **iPhone and iPad:** open it in Safari, then the share button, **Add to Home Screen**. The app doesn't know that you are signed in to Safari, so sign in once more, with the same passkey.
+- **Computer:** in Chrome or Edge, press the install button at the end of the address bar. In Safari on a Mac, choose **File**, **Add to Dock**.
+
+You stay signed in for 30 days, in the app and in a browser. On a computer that others use, sign out when you are done.
+
+It needs a connection. Nothing is kept for later, because old numbers would mislead you. If your server has [a domain of its own](own-domain.md), move to it first: the app stays with the address it was installed from.
+
 ## The words it uses
 
 - A **site** is one of your websites. It has **placements**: places where ads go, such as a sidebar.

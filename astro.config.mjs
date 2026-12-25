@@ -29,6 +29,9 @@ const repository = (() => {
 	}
 })();
 
+/** Thirty days, in seconds. */
+const SIGNED_IN = 30 * 86_400;
+
 const here = (path) => new URL(path, import.meta.url);
 // What the Version screen says and offers: what each version changed that the server can go back past, and its buttons, once their workflow is there.
 const notes = notesIn(readFileSync(here("CHANGELOG.md"), "utf8")).filter((one) => !tooOld(one.version));
@@ -37,6 +40,8 @@ const asks = existsSync(here(".github/workflows/version.yml"));
 export default defineConfig({
 	output: "server",
 	adapter: cloudflare(),
+	// Whoever signs in stays signed in for so long, also after the browser or the installed app is closed.
+	session: { cookie: { maxAge: SIGNED_IN }, ttl: SIGNED_IN },
 	integrations: [
 		react(),
 		emdash({

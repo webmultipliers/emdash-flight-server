@@ -19,7 +19,7 @@
 	}
 	window.flight = { cmd: [], ...window.flight, site: config.site };
 
-	/** How long a decision may take before its placements close, in milliseconds. */
+	/** How long a decision may take before its placements close, and what draws the larger ads before their slots do, in milliseconds. */
 	const TIME_LIMIT = 3000;
 	/** How long half a message must stay in view to count as seen. */
 	const SEEN_AFTER = 1000;
@@ -71,7 +71,7 @@
 	/** What each placement shows: {token, creative's element, when it was drawn, events counted, steps told, whether served is still to be sent, due}. */
 	const showings = new Map();
 	const waiting = new Set();
-	/** Each placement found, and what it is: its name and the keys it was asked about with. */
+	/** Each placement found, and what it is: its name and keys, the address it was asked about at, and the listed words found there. */
 	const known = new WeakMap();
 	/** The elements a placement was already put next to. */
 	const anchors = new WeakSet();
@@ -156,10 +156,10 @@
 		if (topics.size === 0) {
 			return filed;
 		}
-		const said = [...document.querySelectorAll('meta[property="article:section"], meta[property="article:tag"], meta[name="keywords"]')].map(
+		const said = [...document.querySelectorAll('meta[property="article:section"], meta[property="article:tag"], meta[name="keywords" i]')].map(
 			(one) => one.content,
 		);
-		const data = [...document.querySelectorAll('script[type="application/ld+json"]')].map((one) => one.textContent);
+		const data = [...document.querySelectorAll('script[type^="application/ld+json" i]')].map((one) => one.textContent);
 		const now = JSON.stringify([said, data]);
 		if (now !== tagged) {
 			tagged = now;
@@ -173,7 +173,7 @@
 			const found = names(said).map((name) =>
 				plain(name)
 					.replace(/[^a-z0-9_]+/g, "-")
-					.replace(/^-+|-+$/g, ""),
+					.replace(/^[-_]+|-+$/g, ""),
 			);
 			filed = [...topics].filter((topic) => found.includes(topic)).map((topic) => `topic:${topic}`);
 		}
@@ -181,14 +181,18 @@
 	}
 
 	/** What a request says about its page: the addresses it is at and its targeting. A slot's own value for a key replaces the page's. */
-	function keys({ dataset }) {
+	function keys(element) {
+		return [...told(element), ...words()].slice(0, MOST_KEYS);
+	}
+	/** The same without the words in its text, which can change as someone reads. */
+	function told({ dataset }) {
 		const own = read(dataset.flightTargeting ?? "");
 		const page = [...read(document.querySelector('meta[name="flight-targeting"]')?.content ?? ""), ...pairs(settings.targeting)];
 		// A page that says its topics itself knows better, also where it says that it has none.
 		if (!("topic" in settings.targeting) && !page.some((pair) => kind(pair) === "topic")) {
 			page.push(...filedUnder());
 		}
-		return [...places(), ...page.filter((pair) => !own.some((one) => kind(one) === kind(pair))), ...own, ...words()].slice(0, MOST_KEYS);
+		return [...places(), ...page.filter((pair) => !own.some((one) => kind(one) === kind(pair))), ...own];
 	}
 
 	/** The sizes a placement takes that its slot has room for, and allows. */
@@ -368,7 +372,8 @@
 	const adFree = () =>
 		previewing === undefined && (settings.ads === undefined ? document.querySelector('meta[name="flight-ads"]')?.content === "off" : !settings.ads);
 
-	let last;
+	/** Until a tool says anything, an ad with code of its own can show. So a first answer can let fewer in, too. */
+	let last = ALL;
 	/** An answer came or changed. One that lets fewer in takes the ads with code of their own away, and asks again. */
 	function answered() {
 		// One that is open again, or still changes, has said nothing new yet.
@@ -377,8 +382,8 @@
 		}
 		const now = consent();
 		const before = last;
-		last = now;
-		const fewer = before && now && ((before.any && !now.any) || before.some.some((one) => !now.any && !now.some.includes(one)));
+		last = now ?? ALL;
+		const fewer = now && ((before.any && !now.any) || before.some.some((one) => !now.any && !now.some.includes(one)));
 		const gone = [...showings].filter(([, showing]) => (config.wait && !may()) || (config.consent && fewer && showing.about.format === "html"));
 		if (gone.length > 0) {
 			api.request(gone.map(([element]) => element));
@@ -405,6 +410,7 @@
 		const picker = document.createElement("script");
 		Object.assign(picker.dataset, { server: config.server, site: config.site, token: picking });
 		Object.assign(picker, { paragraphsOf, putAfter, spotAfter });
+		picker.referrerPolicy = "no-referrer";
 		picker.src = config.server + "/v1/pick.js";
 		document.head.append(picker);
 	}
@@ -798,6 +804,7 @@
 			loading[name] ??
 			new Promise((loaded, failed) => {
 				const script = document.createElement("script");
+				script.referrerPolicy = "no-referrer";
 				script.src = config.server + "/v1/" + name + ".js";
 				script.addEventListener("load", () => loaded(script));
 				script.addEventListener("error", failed);
@@ -837,7 +844,8 @@
 	async function learn(answer) {
 		if (answer?.placements.some(({ format }) => format && !Object.hasOwn(DRAWN, format))) {
 			try {
-				const { kinds, looks } = await load("kinds");
+				// One that neither comes nor fails would keep every other placement waiting.
+				const { kinds, looks } = await Promise.race([load("kinds"), new Promise((_, failed) => setTimeout(failed, TIME_LIMIT))]);
 				Object.assign(DRAWN, kinds);
 				more = looks;
 			} catch {
@@ -955,13 +963,22 @@
 		};
 		const { countdown } = fields;
 		if (countdown) {
-			const at = ["title", "desc"].find((one) => fields[one]?.includes(LEFT));
-			const words = root.querySelector("." + at);
+			// Whichever of its words has it, wherever this kind of ad draws them.
+			const every = document.createTreeWalker(box, NodeFilter.SHOW_TEXT);
+			const texts = [];
+			while (every.nextNode()) {
+				const { data } = every.currentNode;
+				if (data.includes(LEFT)) {
+					texts.push([every.currentNode, data]);
+				}
+			}
 			const tick = () => {
 				const left = countdown.days - Math.floor((Date.now() - showing.drawn) / 1000 / 86400 + 1 - countdown.seconds / 86400);
-				const now = left < 0 ? fields.after : fields[at].replaceAll(LEFT, relative(left, element));
-				if (words.textContent !== now) {
-					words.textContent = now;
+				for (const [text, said] of texts) {
+					const now = left < 0 ? (fields.after ?? "") : said.replaceAll(LEFT, relative(left, element));
+					if (text.data !== now) {
+						text.data = now;
+					}
 				}
 			};
 			tick();
@@ -1115,6 +1132,12 @@
 		const due = Date.now() + (answer ? answer.again : 300) * 1000;
 		elements.forEach((element, index) => {
 			release(element);
+			if (!element.isConnected) {
+				// The page took it out while the answer came. If it comes back, it is a new one.
+				takeDown(element);
+				known.delete(element);
+				return;
+			}
 			const one = answer?.placements[index];
 			const showing = showings.get(element);
 			// No answer about something already shown says nothing new: it stays.
@@ -1128,10 +1151,16 @@
 			}
 			takeDown(element);
 			if (one?.fields && Object.hasOwn(DRAWN, one.format) && (one.format === "thanks" || /^https?:\/\//i.test(one.fields.url))) {
-				draw(element, one).due = due;
-			} else {
-				close(element);
+				try {
+					draw(element, one).due = due;
+					return;
+				} catch (error) {
+					// Only its own slot is closed, and the others go on.
+					console.error(error);
+					takeDown(element);
+				}
 			}
+			close(element);
 		});
 		clearTimeout(timer);
 		const next = Math.min(...[...showings.values()].map((showing) => showing.due));
@@ -1170,16 +1199,29 @@
 		}
 		busy = true;
 		while (waiting.size && may() && open() && !adFree()) {
-			const elements = [...waiting].slice(0, MOST);
-			elements.forEach((element) => waiting.delete(element));
-			const were = elements.map(signature);
-			elements.filter((element) => !showings.has(element)).forEach((element) => tell(element, "request", { targeting: keys(element), sizes: sizes(element) }));
-			const answer = await learn(await (previewing ? preview(elements) : decide(elements)));
-			// One that changed while the answer came is asked about again as what it is now.
-			const same = elements.filter((element, index) => signature(element) === were[index] && !adFree());
-			put(same, answer && { ...answer, placements: answer.placements.filter((_, index) => same.includes(elements[index])) });
+			try {
+				await next();
+			} catch (error) {
+				console.error(error);
+			}
 		}
 		busy = false;
+	}
+
+	/** Ask about the next placements that wait, and show what they get. */
+	async function next() {
+		const elements = [...waiting].slice(0, MOST);
+		elements.forEach((element) => waiting.delete(element));
+		const were = elements.map(signature);
+		elements.filter((element) => !showings.has(element)).forEach((element) => tell(element, "request", { targeting: keys(element), sizes: sizes(element) }));
+		const answer = await learn(await (previewing ? preview(elements) : decide(elements)));
+		// One that changed while the answer came is asked about again as what it is now.
+		const same = elements.filter((element, index) => signature(element) === were[index] && !adFree());
+		if (settings.load === "manual" && !adFree()) {
+			// Nothing else would: the page asked for these itself.
+			elements.filter((element) => element.isConnected && !same.includes(element)).forEach((element) => waiting.add(element));
+		}
+		put(same, answer && { ...answer, placements: answer.placements.filter((_, index) => same.includes(elements[index])) });
 	}
 
 	/** Decide a placement once it is on the screen or within one screen of it. */
@@ -1222,7 +1264,19 @@
 	const PLACED = /^(?:every:|edge:|leaving$)/;
 	let placer;
 
-	const signature = (element) => JSON.stringify([element.dataset.flight, element.dataset.flightSizes, keys(element)]);
+	const signature = (element) => JSON.stringify([element.dataset.flight, element.dataset.flightSizes, told(element)]);
+
+	/** Note what a placement is now. Returns whether that is new: a word in the page's text is so once at an address, however often it comes and goes. */
+	function note(element) {
+		const [was, now, at] = [known.get(element), signature(element), window.location.href];
+		const before = was?.at === at ? was.words : [];
+		const listed = words();
+		if (was?.now === now && (was.at === at ? listed.every((one) => before.includes(one)) : listed.join() === was.listed.join())) {
+			return false;
+		}
+		known.set(element, { now, at, listed, words: [...before, ...listed] });
+		return true;
+	}
 
 	/** What an ad never goes into, however many paragraphs it holds. */
 	const APART = "li, dl, table, blockquote, form, fieldset, figure, aside, details, nav, header, footer, pre, a, button, [data-flight], [hidden]";
@@ -1320,11 +1374,9 @@
 				}
 			}
 			for (const element of marked()) {
-				const now = signature(element);
-				if (known.get(element) === now) {
+				if (!note(element)) {
 					continue;
 				}
-				known.set(element, now);
 				if (settings.load === "manual") {
 					// The page asks for this one itself.
 					continue;
@@ -1410,7 +1462,7 @@
 			}
 			for (const element of slots(some)) {
 				near.unobserve(element);
-				known.set(element, signature(element));
+				note(element);
 				takeDown(element);
 				element.hidden = false;
 				waiting.add(element);

@@ -171,13 +171,13 @@ test("two bookings clash only where somebody could be for both", async () => {
 
 const TAGS = `<!doctype html><head><title>Rye</title>
 <!-- <meta property="article:tag" content="Old"> -->
-<meta property="article:section" content="Home &amp; Baking"><meta content='Crème brûlée' property='article:tag'><meta name=keywords content="bread, Rye Bread ,">
-<script type="application/ld+json">{"@graph":[{"@type":"Article","articleSection":["Recipes"],"keywords":[{"@type":"DefinedTerm","name":"Sourdough"},"Rye bread"]},{"@type":"ItemList","itemListElement":[{"@type":"Article","keywords":"Knives"}]}]}</script>
+<meta property="article:section" content="Home &amp; Baking"><meta content='Crème brûlée' property='article:tag'><meta name=KEYWORDS content="bread, Rye Bread, _Oats">
+<script type="application/ld+json; charset=utf-8">{"@graph":[{"@type":"Article","articleSection":["Recipes"],"keywords":[{"@type":"DefinedTerm","name":"Sourdough"},"Rye bread"]},{"@type":"ItemList","itemListElement":[{"@type":"Article","keywords":"Knives"}]}]}</script>
 <script type="application/ld+json">{broken</script></head><body><div data-flight="top"></div></body>`;
 
 test("a page's tags for search engines are its topics, on the server and in the browser alike", async () => {
 	const found = topicsIn(TAGS);
-	const keys = ["topic:home-baking", "topic:creme-brulee", "topic:bread", "topic:rye-bread", "topic:recipes", "topic:sourdough"];
+	const keys = ["topic:home-baking", "topic:creme-brulee", "topic:bread", "topic:rye-bread", "topic:oats", "topic:recipes", "topic:sourdough"];
 	assert.deepEqual(
 		found.map((one) => one.key),
 		keys,
@@ -186,7 +186,7 @@ test("a page's tags for search engines are its topics, on the server and in the 
 	assert.deepEqual(topicsIn("<meta name=description content=bread>"), []);
 
 	const { asked, close } = await onPage(TAGS, {
-		topics: ["creme-brulee", "sourdough", "knives", "old", "bread", "recipes", "home-baking", "rye-bread", "pizza"],
+		topics: ["creme-brulee", "sourdough", "knives", "old", "bread", "recipes", "home-baking", "rye-bread", "oats", "pizza"],
 	});
 	assert.deepEqual(asked[0].placements[0].keys.sort(), [...keys].sort());
 	close();
@@ -222,7 +222,7 @@ test("an article with ordinary tags gets the ad for its topic, and the site's sc
 	const all = await everything(db);
 	const get = (async () => new Response(TAGS)) as unknown as typeof fetch;
 	const tags = await tagsOf("https://shop.example/rye/", all.sites[0], get);
-	assert.equal(tags.topics.length, 6);
+	assert.equal(tags.topics.length, 7);
 	assert.match((await tagsOf("https://elsewhere.example/", all.sites[0], get)).problem ?? "", /isn’t one of/);
 	const drawn = JSON.stringify(screen({ view: "sites", id: site }, all, { changes: [], days: [], images: [], tags }, "https://ads.example", NOW));
 	assert.match(drawn, /topic:creme-brulee Crème brûlée/);

@@ -272,6 +272,9 @@ export default {
 	"Ads seen each day. The most was {0}.": "الإعلانات التي شوهدت كل يوم. كان أعلى عدد {0}.",
 	"Ads seen each day, up to {0}. The numbers are in the table below.": "الإعلانات التي شوهدت كل يوم، حتى {0}. الأرقام في الجدول أدناه.",
 	"The same as a table": "الشيء نفسه في جدول",
+	"Each day as a bar: how often your ad was served, and the dark part is how often it was seen. The most on one day was {0}.":
+		"كل يوم كعمود: عدد مرات عرض إعلانك، والجزء الداكن هو عدد مرات مشاهدته. كان أعلى عدد في يوم واحد {0}.",
+	"Your ad each day, served up to {0} times. The numbers are in the table below.": "إعلانك كل يوم، عُرض حتى {0} مرة. الأرقام في الجدول أدناه.",
 	"Ads seen each day": "الإعلانات التي شوهدت كل يوم",
 	Day: "اليوم",
 	Seen: "شوهد",

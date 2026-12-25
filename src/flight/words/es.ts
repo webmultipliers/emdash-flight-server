@@ -277,6 +277,10 @@ export default {
 	"Ads seen each day. The most was {0}.": "Anuncios vistos cada día. El máximo fue {0}.",
 	"Ads seen each day, up to {0}. The numbers are in the table below.": "Anuncios vistos cada día, hasta {0}. Los números están en la tabla de abajo.",
 	"The same as a table": "Lo mismo en una tabla",
+	"Each day as a bar: how often your ad was served, and the dark part is how often it was seen. The most on one day was {0}.":
+		"Cada día como una barra: cuántas veces se sirvió tu anuncio, y la parte oscura es cuántas veces se vio. El máximo en un día fue {0}.",
+	"Your ad each day, served up to {0} times. The numbers are in the table below.":
+		"Tu anuncio cada día, servido hasta {0} veces. Los números están en la tabla de abajo.",
 	"Ads seen each day": "Anuncios vistos cada día",
 	Day: "Día",
 	Seen: "Vistos",

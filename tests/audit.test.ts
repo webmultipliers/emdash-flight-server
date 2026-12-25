@@ -207,7 +207,7 @@ test("a competitor on the website is named for the operator, and never for the s
 	await add(db, "orders", { shares: true }, order);
 	for (const kind of ["results", "order"] as const) {
 		const page = await open(kind);
-		assert.match(page, /What you were sold[\s\S]*<td>50%<\/td><td>50%<\/td><td>20%<\/td>[\s\S]*Less than sold/);
+		assert.match(page, /What you were sold[\s\S]*Less than sold[\s\S]*<td>50%<\/td><td>50%<\/td><td>20%<\/td>[\s\S]*class="daily"/);
 		assert.match(page, /An advertiser yours is never shown beside was on the website \(9 days\)/);
 		assert.doesNotMatch(page, /Contoso/);
 	}

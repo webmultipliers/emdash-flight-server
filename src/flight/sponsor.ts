@@ -1059,7 +1059,8 @@ async function resultsOf(db: D1Database, booked: Records, now: number, heading =
 	const own = figureBox(await figuresOf(db, { order: order.id }), booked.sites[0]?.name ?? t`The publisher`);
 	// One that isn't on the website has nothing served, and that isn't bad news.
 	if (booked.flights.length === 0 && links) return heading + links + came + own;
-	const placed = (await onSite(db, booked, now)) + came + (order.shares ? await soldAndGot(db, booked, now) : "");
+	// Whether they got what they bought comes first: it is what they open the page for.
+	const placed = (order.shares ? await soldAndGot(db, booked, now) : "") + (await onSite(db, booked, now)) + came;
 	return heading + (links ? `<h3>${t`On the website`}</h3>${placed}${links}` : placed) + own;
 }
 
@@ -1229,8 +1230,8 @@ async function soldAndGot(db: D1Database, booked: Records, now: number): Promise
 		return `<li>${all.length > 1 ? `${esc(placement)}: ` : ""}<strong>${told(VERDICTS[one.verdict])}.</strong>${one.reasons.length > 0 ? ` ${esc(tellReasons(one))}.` : ""}</li>`;
 	});
 	return `<h3>${t`What you were sold, and what you got`}</h3>
+	<ul class="verdicts">${said.join("")}</ul>
 	<div class="wide" tabindex="0" role="region" aria-label="${t`What you were sold, and what you got`}"><table><thead><tr>${[t`Spot`, t`Sold`, t`Your part`, t`You got`].map((one) => `<th scope="col">${one}</th>`).join("")}</tr></thead><tbody>${lines.join("")}</tbody></table></div>
-	<ul>${said.join("")}</ul>
 	<p class="hint">${t`Your part of the times this spot was asked for an ad, on days that are over. A small difference is chance, because every view is drawn. Where your ad is for some pages, devices, countries or hours, it is an estimate.`}</p>`;
 }
 
@@ -1336,6 +1337,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 					: ""
 			}
 			${booked.creatives.map((ad) => didBox(ad, acts, booked.creatives.length > 1, booked.sites[0]?.time_zone ?? "UTC")).join("")}
+			${chartOf(daily)}
 			${short ? `<div class="shown">${days}</div><div class="printed">${short}</div>` : days}`
 	}
 	${folded(
@@ -1351,6 +1353,37 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 			.filter(Boolean)
 			.join(" "),
 	)}`;
+}
+
+/** The most days a chart has room for. */
+const MOST_BARS = 366;
+
+/**
+ * Each day as a bar: how often the ad was served, and in it how often it was seen. It says nothing the table
+ * under it doesn't, and a day without a count is there as a gap.
+ */
+function chartOf(daily: [string, Omit<Day, "day">][]): string {
+	const counted = new Map(daily);
+	const [first, last] = [...counted.keys()].sort().filter((_, at, all) => at === 0 || at === all.length - 1);
+	if (!last) return "";
+	const days: string[] = [];
+	for (let day = first; day <= last && days.length <= MOST_BARS; day = addDays(day, 1)) days.push(day);
+	const most = Math.max(...daily.map(([, one]) => one.served));
+	if (days.length > MOST_BARS || most === 0) return "";
+	const width = 100 / days.length;
+	const bar = (name: string, at: number, many: number) => {
+		const high = (many / most) * 23;
+		return `<rect class="${name}" x="${(at * width + width * 0.1).toFixed(2)}" y="${(24 - high).toFixed(2)}" width="${(width * 0.8).toFixed(2)}" height="${high.toFixed(2)}"/>`;
+	};
+	const said = most.toLocaleString(locale());
+	return `<p class="hint">${t`Each day as a bar: how often your ad was served, and the dark part is how often it was seen. The most on one day was ${said}.`}</p>
+	<svg class="daily" viewBox="0 0 100 24" preserveAspectRatio="none" role="img" aria-label="${t`Your ad each day, served up to ${said} times. The numbers are in the table below.`}">${days
+		.map((day, at) => {
+			const one = counted.get(day);
+			return one ? bar("of", at, one.served) + bar("in", at, one.seen) : "";
+		})
+		.join("")}</svg>
+	<p class="ends hint"><span>${date(first)}</span><span>${date(last)}</span></p>`;
 }
 
 /** Small print that is one line until someone wants it, and whole on paper. */

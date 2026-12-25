@@ -237,6 +237,14 @@ export async function permit(db: D1Database, person: Person, interaction: BlockI
 		if (!change) throw new Problem("That change is gone.");
 		about.push(["creatives", change.creative_id]);
 	}
+	// Another picture goes in the ad itself, wherever that shows.
+	if (asked.verb === "amend" && action.split(":")[1] === "use") {
+		const change = await db
+			.prepare("SELECT creative_id FROM order_changes WHERE id = ? AND order_id = ? AND kind = 'picture'")
+			.bind(Number(action.split(":")[3]), asked.id ?? 0)
+			.first<{ creative_id: number }>();
+		if (change) about.push(["creatives", change.creative_id]);
+	}
 	const named = interaction.type === "form_submit" ? naming(interaction.values) : {};
 	const all = await load(db, {
 		now,

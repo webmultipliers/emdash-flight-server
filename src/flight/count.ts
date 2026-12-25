@@ -11,6 +11,7 @@
  */
 
 import { THANKS_ID } from "./engine.ts";
+import { forgetFollowed } from "./follow.ts";
 import { dropOldKeys, prove } from "./key.ts";
 import { forgetProposals } from "./proposals.ts";
 import { forgetProspects } from "./prospects.ts";
@@ -189,26 +190,43 @@ async function siteOf(db: D1Database, id: number, now: number): Promise<Site | n
 /** Forget tokens too old to come back, a bounded batch at a time. */
 export async function purge(db: D1Database, now: number): Promise<void> {
 	await ready(db);
-	await dropOldKeys(db, now);
-	await forgetReported(db, now);
-	await db
-		.prepare("DELETE FROM request_senders WHERE day < ?")
-		.bind(new Date(now * 1000).toISOString().slice(0, 10))
-		.run();
-	// Someone who was turned down isn't kept for good. One declined before 0.12.0 has only the day it was sent.
-	await db
-		.prepare("DELETE FROM sponsor_requests WHERE status = 'declined' AND MAX(answered, at) < ?")
-		.bind(now - FORGET * 86400)
-		.run();
-	await forgetWaiting(db, now);
-	await forgetProposals(db, now);
-	await forgetProspects(db, now);
-	await db.prepare("DELETE FROM letters WHERE request_id <> 0 AND request_id NOT IN (SELECT id FROM sponsor_requests)").run();
-	// Keys from before 0.7.0. A day after the update there are none, and this reads nothing.
-	await db
-		.prepare("DELETE FROM used_tokens WHERE hash < 't' AND issued < ?")
-		.bind(now - REMEMBER)
-		.run();
+	const steps: Record<string, () => Promise<unknown>> = {
+		"old keys": () => dropOldKeys(db, now),
+		"reported ads": () => forgetReported(db, now),
+		"senders of requests": () =>
+			db
+				.prepare("DELETE FROM request_senders WHERE day < ?")
+				.bind(new Date(now * 1000).toISOString().slice(0, 10))
+				.run(),
+		// Someone who was turned down isn't kept for good. One declined before 0.12.0 has only the day it was sent.
+		"declined requests": () =>
+			db
+				.prepare("DELETE FROM sponsor_requests WHERE status = 'declined' AND MAX(answered, at) < ?")
+				.bind(now - FORGET * 86400)
+				.run(),
+		"the waiting list": () => forgetWaiting(db, now),
+		proposals: () => forgetProposals(db, now),
+		prospects: () => forgetProspects(db, now),
+		"emails about deleted requests": () =>
+			db.prepare("DELETE FROM letters WHERE request_id <> 0 AND request_id NOT IN (SELECT id FROM sponsor_requests)").run(),
+		"checked links": () => forgetFollowed(db, now),
+		// Keys from before 0.7.0. A day after the update there are none, and this reads nothing.
+		"tokens from before 0.7.0": () =>
+			db
+				.prepare("DELETE FROM used_tokens WHERE hash < 't' AND issued < ?")
+				.bind(now - REMEMBER)
+				.run(),
+		"used tokens": () => forgetTokens(db, now),
+	};
+	// One that fails stops no other, and is said once all of them had their turn.
+	const failed: string[] = [];
+	for (const [what, step] of Object.entries(steps))
+		await step().catch((error) => failed.push(`Not deleted: ${what}. ${error instanceof Error ? error.message : error}`));
+	if (failed.length > 0) throw new Error(failed.join(" "));
+}
+
+/** Each showing leaves a row, so they go in bounded batches. */
+async function forgetTokens(db: D1Database, now: number): Promise<void> {
 	for (let turn = 0; turn < 20; turn++) {
 		const { meta } = await db
 			.prepare("DELETE FROM used_tokens WHERE hash IN (SELECT hash FROM used_tokens WHERE hash >= 't' AND hash < ? LIMIT 5000)")

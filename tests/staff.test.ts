@@ -346,7 +346,7 @@ test("each job does what it includes, and no more", async () => {
 });
 
 test("what is used on two sites is only read by someone of one", async () => {
-	const { sam, db, job, put, order, sponsor, creative, theirs, flightValues, orderValues } = await two();
+	const { sam, db, job, put, order, sponsor, creative, flight, theirs, flightValues, orderValues } = await two();
 	await put("flights", { ...flightValues, order_id: order, creative_id: creative, placement_id: theirs.placements });
 	await job("sell");
 	const before = await stored(db);
@@ -362,8 +362,29 @@ test("what is used on two sites is only read by someone of one", async () => {
 	}
 	assert.match(String((await sam.press("pause", order)).toast?.message), /also used on a site/);
 	assert.equal(await stored(db), before);
+
+	// A flight of their own takes its order's days along, which the other site's flight has as well.
+	const move = () => sam.press("move", { id: flight, starts: day(2), ends: day(40), seen: 1e9, sure: true });
+	assert.match(String((await move()).toast?.message), /also used on a site/);
+	assert.equal(await stored(db), before);
+
 	await job("sell", "all");
 	assert.equal((await sam.press("pause", order)).toast?.type, "success");
+});
+
+test("a sponsor's new picture goes in an ad only by someone of every site that shows it", async () => {
+	const { sam, sqlite, db, job, put, order, sponsor, creative, theirs, flightValues, orderValues } = await two();
+	// The order is only on this site, and its ad is on both.
+	const other = await put("orders", { ...orderValues, sponsor_id: sponsor, starts: day(-5), ends: day(20) });
+	await put("flights", { ...flightValues, order_id: other, creative_id: creative, placement_id: theirs.placements });
+	sqlite.exec(
+		`INSERT INTO order_changes (id, order_id, creative_id, at, kind, img, img_width, img_height, status) VALUES (50, ${order}, ${creative}, 1, 'picture', 'requests/x.png', 300, 200, 'new')`,
+	);
+	await job("sell");
+	const before = await stored(db);
+	assert.match(String((await sam.submit(`amend:use:${order}:50`)).toast?.message), /also used on a site/);
+	assert.equal(await stored(db), before);
+	assert.equal((await sam.submit(`amend:leave:${order}:50`)).toast?.type, "success", "leaving it as it is changes no ad");
 });
 
 test("a job is given by an administrator, for sites that are there", async () => {

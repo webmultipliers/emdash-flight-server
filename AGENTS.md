@@ -39,6 +39,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
 | `src/worker.ts`               | The Worker. Flight's public addresses are answered before EmDash sees the request               |
+| `src/flight/trigger.ts`       | What the Worker's trigger does each minute, and what once an hour                               |
+| `src/flight/jobs.ts`          | Whether each of those jobs still works: when it last did, and telling the operator once when one stopped |
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person their menu (`menu.ts`), answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one, takes a file to import, and takes and shows an HTML ad |
 | `src/menu.ts`                 | What each person's menu leaves out, and replacing the one a server before 0.28.0 kept. Pure      |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
@@ -280,7 +282,7 @@ By subject. Read the ones for what you change.
 - A table that isn't a list of records gets the **Columns** button only when it has more than five rows, and leaves a column out or has more than six (`canChoose()` in `src/admin/table.ts`).
 - The title of a part of a screen is `heading()`, numbers are `stats()`, and days are written with `when()` or `brief()`. A list on the Overview is cut at `MOST`, and a screen with several long lists has tabs.
 - A form that can't be saved stays filled in: `same()` (`plugin.ts`) says where, and a smaller form on a record's screen reads what was typed with `typed()` (`screens/shared.ts`), because the record's own form can have a field of the same name.
-- Nothing reads all records. `load()` takes what is wanted (`Want`, `wantOf()` in `load.ts`), and a screen that needs more asks for it there, or it silently misses records. `tests/scale.test.ts` compares screens with ones that read everything, and opens them with 10,000 of each. A list of records is drawn from `onPage()`, never from everything that was read: the others are only there because something names them.
+- Nothing reads all records, and no screen a table that only grows: what was left out of the counts is read where `refused` is wanted. `load()` takes what is wanted (`Want`, `wantOf()` in `load.ts`), and a screen that needs more asks for it there, or it silently misses records. `tests/scale.test.ts` compares screens with ones that read everything, and opens them with 10,000 of each. A list of records is drawn from `onPage()`, never from everything that was read: the others are only there because something names them.
 - A link to one record in the admin is `/_emdash/admin/plugins/flight/<page>?id=<n>`.
 
 ### People and what they see
@@ -337,6 +339,7 @@ By subject. Read the ones for what you change.
 
 - Something that needs the operator emails them through `alerting()`, in the batch of what it is about and right after it. A public address never sends an email itself, and an alert repeats no link or address a stranger typed.
 - Who at a sponsor gets an email is chosen by `recipients()` (`sending.ts`), from the words in brackets behind each contact. A new kind of email needs its role in `FOR`, or it goes to whoever has none.
+- A new job of the trigger goes in `JOBS` (`jobs.ts`), in words for what stops with it, and in `trigger.ts`. It throws when something in it fails, after doing the rest: what it only logs, nobody hears of. Each step of `purge()` runs by itself.
 - `watch.ts` emails once when something starts and once when it is put right, never each hour. A rush of traffic (`rushIn()` in `pulse.ts`) is told once and never put right, and pauses or uncounts nothing by itself.
 - `wanted()` (`letters.ts`) works out every email to a sponsor from the records, and its key keeps it from being written twice. When a site turns emails on, what already happened is skipped. Only results, chosen on an order, go out from a site that hasn't turned them on, and nothing does without an address for replies.
 - `store.ts` and the screens take what they need about emails from `sending.ts`, never `letters.ts`, which reads `store.ts` itself.

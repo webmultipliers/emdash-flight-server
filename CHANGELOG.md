@@ -2,6 +2,14 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.73.0
+
+- **Security:** Someone who works on only some of your sites could change two things that another site also uses. If nobody is limited to some sites under **People**, this doesn't concern you.
+- **You hear of it when something the server does by itself stops**, such as looking for ads that aren't running, asking Stripe for payments, writing emails or deleting what is old. Until now that was only in the Worker's log. After two hours the Overview says what stopped and why, and you get one email, and one more when it works again.
+- **One part that fails doesn't stop the others.** What is deleted every hour went one after another, so one failure left the rest undone. The weekly email is also tried again on the same day when it fails.
+- **What a check of an ad's link found is deleted after a month**, as the privacy page says. It stayed until somebody looked at an ad with a new link.
+- **Screens read less from the database.** Almost every one added up all that was ever left out of the counts. Now only the Overview and the guide do, and only for the last 30 days, so that number is smaller than before.
+
 ## 0.72.0
 
 - **Money for a change that isn't made stays apart from the order.** When a sponsor paid to change a running ad and you left it as it was, the refund made the order owe less than its price. Now such a payment counts for nothing until its change is made: a $1,250 order owes $1,250 before, during and after. The order, **Earned by month** and the files for your accounting program say where that money is. Earlier payments are put right too, where one payment and one change fit each other.

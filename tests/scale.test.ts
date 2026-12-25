@@ -183,6 +183,35 @@ test("a screen says the same from what it reads as from everything", async () =>
 	);
 });
 
+test("only the Overview adds up what was left out of the counts, and only of the last month", async () => {
+	const { db, sqlite, site, flight } = await setUp();
+	sqlite.exec(
+		`INSERT INTO refused (day, site_id, flight_id, reason, refused) VALUES ('${addDays(TODAY, -40)}', ${site}, ${flight}, 'bot', 900), ('${addDays(TODAY, -3)}', ${site}, ${flight}, 'bot', 7)`,
+	);
+	const read: string[] = [];
+	const prepare = (text: string) => {
+		read.push(text);
+		return db.prepare(text);
+	};
+	const watched = { ...db, prepare } as D1Database;
+	const adds = () => read.splice(0).filter((one) => /FROM refused/.test(one));
+	for (const view of [...RECORDS, "sites", "placements", "packages"] as const) {
+		await load(watched, wantOf({ view }, REAL));
+		await load(watched, wantOf({ view, id: 1 }, REAL));
+	}
+	assert.deepEqual(adds(), []);
+	const { refused } = await load(watched, { now: REAL, current: true, refused: true });
+	assert.deepEqual(
+		refused.map((one) => ({ ...one })),
+		[{ reason: "bot", refused: 7 }],
+	);
+	const plan = sqlite
+		.prepare(`EXPLAIN QUERY PLAN ${adds()[0]}`)
+		.all("2027-01-01")
+		.map((one) => one.detail);
+	assert.match(String(plan[0]), /SEARCH refused USING PRIMARY KEY \(day>/);
+});
+
 test("what is over is archived, stays in reports and can be brought back", async () => {
 	const { sqlite, db, sponsor, creative, order, orderValues, flight, flightValues, site, placement } = await setUp();
 	const asked = { sponsor, from: "2027-01-01", to: "2027-01-31" };

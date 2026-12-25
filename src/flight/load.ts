@@ -28,7 +28,7 @@ import type {
 	Table,
 	Waiting,
 } from "./store.ts";
-import { USED_CODE } from "./store.ts";
+import { LATELY, USED_CODE } from "./store.ts";
 import { addDays } from "./time.ts";
 
 /** The kinds of record there can be thousands of. The others are always read whole. */
@@ -82,6 +82,8 @@ export interface Want {
 	current?: boolean;
 	/** Orders that were billed and aren't paid. */
 	owed?: boolean;
+	/** What was left out of the counts lately. */
+	refused?: boolean;
 	/** Some records. */
 	ids?: Ids;
 	/** Some records, and everything their own screens show. */
@@ -552,7 +554,11 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 		db.prepare(`SELECT c.*, ${USED_CODE} AS used FROM codes c WHERE ${of("c.site_id")} ORDER BY c.id DESC`),
 		db.prepare(`SELECT * FROM waitlist WHERE ${of("site_id")} ORDER BY id`),
 		db.prepare(`SELECT * FROM newsletters WHERE ${of("site_id")} ORDER BY name`),
-		db.prepare(`SELECT reason, SUM(refused) AS refused FROM refused WHERE ${of("site_id")} GROUP BY reason ORDER BY refused DESC`),
+		want.refused
+			? db
+					.prepare(`SELECT reason, SUM(refused) AS refused FROM refused WHERE day > ? AND ${of("site_id")} GROUP BY reason ORDER BY refused DESC`)
+					.bind(addDays(today, -LATELY))
+			: db.prepare("SELECT 1 LIMIT 0"),
 		db.prepare(`SELECT order_id, creative_id FROM ad_answers WHERE status = 'new' AND ${having("creatives", "creative_id")} ORDER BY id`),
 		db.prepare(`SELECT order_id FROM order_changes WHERE status = 'new' AND ${having("orders", "order_id")} ORDER BY id`),
 		db.prepare("SELECT key FROM watched WHERE key LIKE 'ad:%'"),

@@ -26,6 +26,7 @@ Every administrator gets an email about:
 - a payment through Stripe, a dispute, or Stripe refusing your key;
 - a connected tool that couldn't be reached for two days;
 - an email to a sponsor that couldn't be sent;
+- something the server does by itself that hasn't worked for two hours, such as looking for payments or deleting what is old, and when it works again. The Overview says what went wrong;
 - an update that installed by itself.
 
 On Mondays comes a summary of what waits for you, if anything does. It names the prospects to follow up with that week.

@@ -86,19 +86,19 @@ export function summary(all: Records, today: string, now: number): Alert | null 
 	};
 }
 
-/** Send this week's summary when it is time. Asked every hour, it adds one email at most. */
+/** Send this week's summary when it is time. Asked every hour, it looks once a week, and again only when that failed. */
 export async function summarize(db: D1Database, now: number): Promise<void> {
 	await ready(db);
 	const zone = (await db.prepare("SELECT time_zone FROM sites ORDER BY name LIMIT 1").first<{ time_zone: string }>())?.time_zone;
-	if (!zone || hourIn(now, zone) !== HOUR) return;
+	if (!zone || hourIn(now, zone) < HOUR) return;
 	const today = dayIn(now, zone);
 	if (new Date(`${today}T00:00:00Z`).getUTCDay() !== MONDAY) return;
+	if (await db.prepare("SELECT 1 FROM meta WHERE key = 'summary' AND value = ?").bind(today).first()) return;
 	const alert = summary(await load(db, { now, current: true, owed: true }), today, now);
-	if (!alert) return;
 	await db.batch([
 		db
 			.prepare("INSERT INTO meta (key, value) VALUES ('summary', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value")
 			.bind(today),
-		alerting(db, alert, now),
+		...(alert ? [alerting(db, alert, now)] : []),
 	]);
 }

@@ -105,7 +105,7 @@ export async function handbook(path: string, reader: Reader): Promise<Response |
 	const { sites } = person;
 	const id = second === undefined ? undefined : Number(second);
 	if (id !== undefined && !(Number.isInteger(id) && id > 0)) return null;
-	const all = await load(db, id === undefined ? { now, sites, current: true } : { now, sites, whole: { sponsors: [id] } });
+	const all = await load(db, id === undefined ? { now, sites, current: true, refused: true } : { now, sites, whole: { sponsors: [id] } });
 	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
 	const did = await lately(db, today);
 	for (const each of did.keys()) if (!all.placements.some((one) => one.id === each)) did.delete(each);
@@ -504,7 +504,7 @@ function counting({ all, did }: Now): string {
 		<dl class="topics"><div><dt>Asked for</dt><dd>A page asked what the placement shows.</dd></div><div><dt>Served</dt><dd>An ad was drawn there.</dd></div>
 			<div><dt>Seen</dt><dd>At least half of it was in view for one second.</dd></div><div><dt>Clicks</dt><dd>Its link was used.</dd></div>
 			<div><dt>Time in view</dt><dd>How long an ad stayed in view on average once it was seen, up to 10 seconds each. Only for a site where you turned on <strong>Count how long ads stay in view</strong>.</dd></div></dl>
-		<h2>What was left out</h2><p>${esc(leftOut(all.refused) || "Nothing so far.")}</p>
+		<h2>What was left out in the last ${LATELY} days</h2><p>${esc(leftOut(all.refused))}</p>
 		<p>An ad counts at most so many times of a kind in one placement in a day, to stop a flood: ${all.sites.map((one) => `${said(one.ceiling)} on ${esc(one.name)}`).join(", ") || "20,000"}.</p>
 		<h2>Your readers</h2><p>The script sets no cookie, and stores nothing on their device but the sponsors a reader asked not to see. The server keeps totals, and nothing in them is about one person. <a href="/guide/docs/privacy">What it keeps, with words for your privacy policy</a></p>
 		<p>${(() => {

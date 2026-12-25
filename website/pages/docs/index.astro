@@ -1,0 +1,11 @@
+---
+import Page from "../../Page.astro";
+import { NAME, part } from "../../site.ts";
+---
+
+<Page title={`Guides: ${NAME}`} description="How to set up an ad server of your own, sell sponsorships with it, take payments and put ads on any website." path="docs">
+	<article class="wide text">
+		<h1>Guides</h1>
+		<Fragment set:html={part("documentation")} />
+	</article>
+</Page>

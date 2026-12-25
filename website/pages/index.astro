@@ -1,0 +1,63 @@
+---
+import Page from "../Page.astro";
+import { BASE, DEPLOY, NAME, opening, part } from "../site.ts";
+
+const { claim, lead, more, picture, does } = opening();
+/** Lines of a page, as wide as they are here, with the ad between them. */
+const LINES = [
+	[26, 19, 42, 13],
+	[12, 38, 24, 23],
+	[22, 14, 39, 25],
+	[37, 20, 15, 28],
+	[14, 33, 27, 20],
+];
+---
+
+<Page title={`${NAME}: an ad server for any website`} description={`${claim} A self-hosted ad server for websites that sell their own sponsorships.`} path="">
+	<section class="hero">
+		<div class="lines" aria-hidden="true">{LINES.slice(0, 2).map((line) => <p>{line.map((width) => <i style={`flex-grow:${width}`} />)}</p>)}</div>
+		<div class="band">
+			<div>
+				<h1>{claim}</h1>
+				<p class="lead" set:html={lead} />
+				<p class="actions">
+					<a class="main" href={`${BASE}playground/`}>Try it in your browser</a>
+					<a href={DEPLOY}>Deploy to Cloudflare</a>
+				</p>
+			</div>
+		</div>
+		<div class="lines" aria-hidden="true">{LINES.slice(2).map((line) => <p>{line.map((width) => <i style={`flex-grow:${width}`} />)}</p>)}</div>
+	</section>
+
+	<div class="wide">
+		<section class="intro" set:html={more} />
+		<section aria-labelledby="does">
+			<h2 id="does">What it does</h2>
+			<div class="does" set:html={does} />
+		</section>
+		<figure class="shot"><Fragment set:html={picture} /><figcaption>The Overview, with made-up sponsors.</figcaption></figure>
+		<section aria-labelledby="try">
+			<h2 id="try">Try it first</h2>
+			<Fragment set:html={part("try-it-first")} />
+		</section>
+		<section aria-labelledby="costs">
+			<h2 id="costs">What it costs</h2>
+			<Fragment set:html={part("what-it-costs")} />
+		</section>
+		<div class="two">
+			<section aria-labelledby="not">
+				<h2 id="not">What it doesn’t do</h2>
+				<Fragment set:html={part("what-it-doesnt-do")} />
+			</section>
+			<section aria-labelledby="unproven">
+				<h2 id="unproven">What hasn’t been proven yet</h2>
+				<Fragment set:html={part("what-hasnt-been-proven-yet")} />
+			</section>
+		</div>
+		<section aria-labelledby="own">
+			<h2 id="own">Set up your own</h2>
+			<p>The guide goes from nothing to a sold ad. It has pictures and needs no code.</p>
+			<p class="actions"><a class="main" href={`${BASE}docs/start`}>From nothing to a sold ad</a> <a href={`${BASE}docs`}>All guides</a></p>
+		</section>
+	</div>
+</Page>

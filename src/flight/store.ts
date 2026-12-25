@@ -16,7 +16,8 @@ import {
 	SIZE,
 	slotSize,
 } from "./creative.ts";
-import { daysOn, type Spent, spentBy, TIERS } from "./engine.ts";
+import { daysOn, isFilling, type Spent, spentBy, STEPS, stepsOf, TIERS } from "./engine.ts";
+import { MOST_WORDS } from "./fills.ts";
 import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
 import { decimals, ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
 import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, writePages } from "./pages.ts";
@@ -79,6 +80,11 @@ export interface Placement {
 	sizes: string;
 	/** The room its slot keeps for the ad, in pixels, or 0. */
 	height: number;
+	/** What it shows when nothing is sold, in order (stepsOf in engine.ts), and the words of its thank-you. */
+	fill_1: string;
+	fill_2: string;
+	fill_3: string;
+	thanks: string;
 	enabled: number;
 }
 
@@ -815,6 +821,20 @@ function height(values: Values): number {
 	return value;
 }
 
+/** One of the steps a placement takes when nothing is sold, or empty for nothing. */
+function step(values: Values, name: string, or = ""): string {
+	const value = values[name] === undefined ? or : text(values, name);
+	if (value !== "" && !STEPS.includes(value)) throw new Problem("Choose what the placement shows when nothing is sold.");
+	return value;
+}
+
+/** The words before the names in a thank-you. */
+function thankful(values: Values): string {
+	const words = text(values, "thanks");
+	if ([...words].length > MOST_WORDS) throw new Problem(`The words of the thank-you can have ${MOST_WORDS} characters at most.`);
+	return words;
+}
+
 /** Some of a list, from checkboxes or as it is stored. */
 function several(values: Values, name: string, known: (one: string) => boolean): string {
 	const value = values[name];
@@ -958,6 +978,10 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			formats,
 			sizes,
 			height: height(values),
+			fill_1: step(values, "fill_1", "house"),
+			fill_2: step(values, "fill_2"),
+			fill_3: step(values, "fill_3"),
+			thanks: thankful(values),
 			enabled: on(values),
 		};
 	},
@@ -1332,6 +1356,10 @@ const LABELS: Record<string, string> = {
 	formats: "kinds of ad",
 	sizes: "banner sizes",
 	height: "height kept",
+	fill_1: "what fills it first",
+	fill_2: "what fills it second",
+	fill_3: "what fills it third",
+	thanks: "words of its thank-you",
 	title: "headline",
 	img: "image",
 	size: "size",
@@ -2067,6 +2095,8 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	const problems: string[] = [];
 	if ((ads as Creative[]).some((one) => one.sponsor_id !== order.sponsor_id)) problems.push("Its order and its creative belong to different sponsors.");
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
+	if (isFilling(flight.tier) && !stepsOf(placement).includes(flight.tier))
+		problems.push(`Its placement doesn’t show ${flight.tier === "house" ? "house ads" : "an affiliate’s ad"} when nothing is sold.`);
 	if (days.ends !== "" && days.ends < days.starts) problems.push("Its dates share no day with its order’s.");
 	else if (days.ends !== "" && daysOn(flight.weekdays, days.starts, days.ends) === 0) problems.push("None of its days is one of its weekdays.");
 	// One ad that can't show leaves its turns to the others. When none can, the flight doesn't run.

@@ -3,6 +3,7 @@
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { isOpen, offerFormat, offering, offerWords } from "../advertise.ts";
+import { stepsOf } from "../engine.ts";
 import { parts } from "../pages.ts";
 import type { Placement, Records } from "../store.ts";
 import { sponsorAddress } from "./requests.ts";
@@ -21,7 +22,7 @@ export function offerBlocks(spot: Placement, all: Records, stood: Stood[], serve
 				accessory: go("Open it", { view: "creatives", id: there.creative_id }),
 			},
 		];
-	if (!spot.enabled || !isOpen(site, all, today)) return [];
+	if (!spot.enabled || !stepsOf(spot).includes("house") || !isOpen(site, all, today)) return [];
 	if (offerFormat(spot) === "")
 		return [
 			{

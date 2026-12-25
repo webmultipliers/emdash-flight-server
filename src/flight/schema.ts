@@ -805,6 +805,14 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sponsor_requests ADD COLUMN post_price INTEGER",
 		"ALTER TABLE sponsor_requests ADD COLUMN issues_price INTEGER",
 	],
+	// 0.66.0: what a placement shows when nothing is sold, step by step (fills.ts), the words of its thank-you, and how often that was the answer.
+	[
+		"ALTER TABLE placements ADD COLUMN fill_1 TEXT NOT NULL DEFAULT 'house'",
+		"ALTER TABLE placements ADD COLUMN fill_2 TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE placements ADD COLUMN fill_3 TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE placements ADD COLUMN thanks TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE requests ADD COLUMN thanks INTEGER NOT NULL DEFAULT 0",
+	],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

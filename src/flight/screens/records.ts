@@ -34,6 +34,7 @@ import { REPORTED_DAYS, sayReported } from "../reports.ts";
 import { packageProblems } from "../requests.ts";
 import type { Details } from "../screens.ts";
 import {
+	RUNNING,
 	type Contact,
 	contactsOf,
 	type Code as Discount,
@@ -66,6 +67,8 @@ import { letterTable } from "./letters.ts";
 import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
 import { invoicing } from "./invoices.ts";
 import { proposing } from "./proposals.ts";
+import { stepsOf, THANKS } from "../engine.ts";
+import { STEP_COUNTS, STEP_NAMES } from "../fills.ts";
 import { offerBlocks } from "./advertise.ts";
 import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
 import { brief } from "../time.ts";
@@ -554,6 +557,40 @@ const FACTS: Record<Beside["what"], string> = {
 	seen: "Part of them seen",
 	clicked: "Part of them clicked",
 };
+
+/** What a placement shows when nothing is sold, step by step, with what each has now and how it is counted. */
+function unsold(one: Placement, stood: Stood[]): Block[] {
+	const steps = stepsOf(one);
+	if (steps.length === 0) return [heading("When nothing is sold"), { type: "context", text: "It shows nothing, and its slot closes." }];
+	const live = (step: string) => stood.filter((flight) => flight.placement_id === one.id && flight.tier === step && RUNNING.includes(flight.state)).length;
+	return [
+		heading("When nothing is sold"),
+		{
+			type: "context",
+			text: "The first of these that has something shows. When none has, the slot closes, unless a sponsor has a share: then they have all of it.",
+		},
+		table(
+			[
+				{ key: "step", label: "Step" },
+				{ key: "now", label: "Now" },
+				{ key: "counted", label: "How it is counted", long: true },
+			],
+			steps.map((step, at) => ({
+				step: `${at + 1}. ${STEP_NAMES[step]}`,
+				now:
+					step === THANKS
+						? "Sponsors readers may be told about"
+						: live(step) === 0
+							? "No flight is live"
+							: live(step) === 1
+								? "1 flight is live"
+								: `${live(step)} flights are live`,
+				counted: STEP_COUNTS[step],
+			})),
+			"",
+		),
+	];
+}
 
 /** What a placement did lately, beside the usual one of its site, and what the packages with it sell of that. */
 function lateness(one: Placement, all: Records, did: Map<number, Lately>, day: string): Block[] {
@@ -1386,6 +1423,7 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 			return [
 				...by,
 				...offerBlocks(one, all, stood, server, day, "placements"),
+				...unsold(one, stood),
 				...lateness(one, all, details.lately ?? new Map(), day),
 				{ type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] },
 				heading(all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights`),

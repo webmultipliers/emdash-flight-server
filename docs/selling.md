@@ -24,6 +24,28 @@ A place nobody bought is seen by the readers most likely to buy it. Once the pag
 
 A placement that takes only pictures needs a picture of your own that says so. Its screen has a button that starts one with the link filled in. The ad costs what any ad does on Cloudflare, in a place that would be empty without it: [what that adds up to](costs.md#what-uses-more).
 
+## When nobody bought a place
+
+Each placement has an order of steps for the times nobody bought. Choose them on its screen, under **When nothing is sold**. The first step that has something to show is the one that shows, and every sponsor gets the part they bought before any of them.
+
+| Step | What shows | How it is counted |
+| --- | --- | --- |
+| **House ads** | Your own ads, such as **Advertise here** or a course of yours | Served, seen and clicked, like any ad |
+| **An affiliate's ad** | An ad with your affiliate link. Make it as a flight in a house order, and choose **Affiliate** as its tier | Served, seen and clicked here. What you earn is in the affiliate program's own reports |
+| **A thank-you to sponsors** | One line with the names of sponsors who have an ad on the website now, each with a link to their website | Only how often it was the answer. It is no ad of anyone's, so nothing in it is counted |
+| **Nothing** | The slot closes | How often nothing showed |
+
+Until you change it, a placement shows house ads and then nothing, as it always did.
+
+- **A thank-you names only sponsors you name to readers.** Turn that on on each sponsor's screen. It never names one beside a competitor's ad, or while another sponsor has the whole page. If nobody is left to name, the next step has its turn.
+- **When no step has anything**, sponsors with a share have the whole place, as before.
+- **A house ad in a placement without that step doesn't show**, and its flight says so.
+- **An affiliate's ad is an ad**, so it has your label like every other one. Many programs and countries also want you to say that you earn from it: put that in its words.
+
+**Test a request**, under **Delivery**, shows each step, which one fills the rest, and why the others don't.
+
+**Reports**, **Placements** then says for the days you choose how often each placement was asked for an ad, and how that splits: sold, your own ads, a thank-you, or nothing. Below it, sold ads and your own are side by side with how often they were served, seen and clicked. Ads that were traded or given free count as sold, and have a row of their own. It says what was, and puts no price on what wasn't sold.
+
 ## The media kit
 
 Turning the page on also opens a media kit at the server's own address. It has your packages and when they are free, what an ad needs, and an ad to try in place on a computer and a phone. What a sponsor writes there goes along to the form. It says what your placements did lately only for packages where you turned that on.

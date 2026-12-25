@@ -6,6 +6,7 @@ import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
 import { TIERS } from "../engine.ts";
+import { STEP_NAMES, THANK_WORDS } from "../fills.ts";
 import { LATEST_STEP, REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
 import { filled, takers } from "../newsletters.ts";
@@ -26,6 +27,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		["Payment", ["payment", "due", "parts", "pay_url", "reference", "prepaid", "deposit"]],
 		["For the sponsor", ["reports", "shares", "campaign"]],
 	],
+	placements: [["When nothing is sold", ["fill_1", "fill_2", "fill_3", "thanks"]]],
 	packages: [
 		["What it sells", ["placements", "pages", "choose", "whole", "voice", "newsletter_id", "issues", "days", "post", "site_id"]],
 		["Price", ["amount", "currency", "post_price", "issues_price", "offers_until", "prepaid"]],
@@ -292,7 +294,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				records("placement_id", "Placement", all.placements, name.placement),
 				select(
 					"tier",
-					"Tier: a House ad shows when no sponsor splits the traffic",
+					"Tier. House and Affiliate ads fill what nobody bought, as the placement says",
 					TIERS.filter((one) => one !== "exclusive" || value("tier") === one).map((one) => ({ value: one, label: TIER_NAMES[one] })),
 					order?.kind === "house" ? "house" : "paid",
 				),
@@ -328,6 +330,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 		}
 		case "placements": {
 			const sizes = parts(value("sizes"));
+			const steps = [...options(STEP_NAMES), { value: "", label: "Nothing" }];
 			return [
 				...(record ? [] : [records("site_id", "Site", all.sites, (one) => one.name)]),
 				input("name", "Name", { placeholder: "Article sidebar" }),
@@ -371,6 +374,12 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					initial_value: Number(value("height", "0")),
 				},
 				toggle("On", "Off shows nothing here."),
+				select("fill_1", "First", steps, "house"),
+				{ ...select("fill_2", "If there is none", steps, ""), condition: { field: "fill_1", neq: "" } },
+				{ ...select("fill_3", "And then", steps, ""), condition: { field: "fill_2", neq: "" } },
+				input("thanks", "Words of the thank-you (optional). It names sponsors with an ad on the website now, if their own screen lets readers know them", {
+					placeholder: THANK_WORDS,
+				}),
 			];
 		}
 		case "codes": {

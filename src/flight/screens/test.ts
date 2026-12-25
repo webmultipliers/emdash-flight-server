@@ -2,12 +2,13 @@
 
 import type { Block, FormField } from "@emdash-cms/blocks/server";
 
-import type { Reason } from "../engine.ts";
+import { type Reason, THANKS } from "../engine.ts";
+import { saySteps, STEP_COUNTS, STEP_NAMES } from "../fills.ts";
 import type { Tested } from "../inspect.ts";
 import { DEVICES, parts } from "../pages.ts";
 import { percent } from "../report.ts";
-import type { Records } from "../store.ts";
-import { go, named, open, opens, options, sells, type Stood, table } from "./shared.ts";
+import type { Placement, Records } from "../store.ts";
+import { go, heading as part, named, open, opens, options, sells, type Stood, table } from "./shared.ts";
 
 /** Why a flight didn't win a request. */
 export const WHY: Record<Reason, string> = {
@@ -27,10 +28,54 @@ export const WHY: Record<Reason, string> = {
 	rival: "A competitor’s ad is on the page: they have a category in common",
 	hidden: "The reader asked their browser not to show this sponsor",
 	full: "Sponsors with a share of voice have all of this traffic",
-	house: "House ads show when no sponsor splits the traffic",
+	house: "It fills what nobody bought, and sponsors have all of this",
+	step: "Something before it, in what its placement shows when nothing is sold, has this",
+	unused: "Its placement doesn’t show this when nothing is sold",
 	smaller: "A wider ad of the same order fits",
 	shown: "The page already shows its creative",
 };
+
+/** What each step of the placement would do with this request. The first that has something shows. */
+function unsold(tested: Tested, all: Records): Block {
+	const chance = (step: string) =>
+		step === THANKS
+			? tested.thanks.chance
+			: tested.flights.filter((one) => all.flights.find((each) => each.id === one.id)?.tier === step).reduce((sum, one) => sum + one.chance, 0);
+	return table(
+		[
+			{ key: "step", label: "Step" },
+			{ key: "result", label: "Result", format: "badge" },
+			{ key: "why", label: "Why" },
+			{ key: "counted", label: "How it is counted", long: true },
+		],
+		tested.steps.map((step, at) => {
+			const part = chance(step);
+			const before = tested.steps.slice(0, at).some((one) => chance(one) > 0);
+			const empty = step === THANKS ? "No sponsor you name to readers has an ad here now" : "None of its ads fits this request";
+			// A step that has something and shows nothing was kept out by what was sold.
+			const has =
+				step === THANKS
+					? tested.thanks.names.length > 0
+					: tested.flights.some((one) => (one.reason === "house" || one.reason === "step") && all.flights.find((each) => each.id === one.id)?.tier === step);
+			return {
+				step: `${at + 1}. ${STEP_NAMES[step]}`,
+				result: part > 0 ? (part === 1 ? "Shows" : `Shows ${percent(part, 1)} of the time`) : "Out",
+				why:
+					part > 0
+						? step === THANKS
+							? `Names ${tested.thanks.names.join(", ")}`
+							: "The first step that has something"
+						: !has
+							? empty
+							: before
+								? "A step before it has something"
+								: "Sponsors have all of this",
+				counted: STEP_COUNTS[step],
+			};
+		}),
+		"",
+	);
+}
 
 /** Ask as a page would, and see what each flight answered. */
 export function testing(all: Records, stood: Stood[], tested: Tested | null | undefined): Block[] {
@@ -100,6 +145,7 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 			fields: [
 				{ label: "Targeting sent", value: sent.keys.join(", ") || "None: this page isn’t on the site’s list" },
 				{ label: "Sizes sent", value: sent.sizes.join(", ") || "None" },
+				{ label: "When nothing is sold", value: saySteps(all.placements.find((one) => one.id === tested.placement) as Placement) },
 			],
 		},
 		table(
@@ -126,8 +172,9 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 					why: state || WHY[reason as Reason],
 				};
 			}),
-			"No flight is booked in this placement, so it stays empty.",
+			tested.thanks.chance > 0 ? "No flight is booked in this placement." : "No flight is booked in this placement, so it stays empty.",
 		),
+		...(tested.steps.length > 0 && tested.steps.join() !== "house" ? [part("When nothing is sold"), unsold(tested, all)] : []),
 		...(rivals.length > 0
 			? [
 					{

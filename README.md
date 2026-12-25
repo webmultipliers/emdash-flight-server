@@ -81,7 +81,7 @@ The software is free, and Cloudflare bills you for what it uses. The free plan r
 - **Ad networks and exchanges.** It connects to none, and you book every ad yourself. You can paste another company's tag as an HTML ad, and let it have [what nobody bought](docs/selling.md#when-nobody-bought-a-place).
 - **Limits for each reader**, such as three times a day. That needs a cookie.
 - **Very large inventories.** It is made for direct sponsors, and was tested with 10,000 sponsors, orders and ads on one server.
-- **Catching every bot.** It leaves out those that say what they are. One that calls itself a browser is counted as a reader. With [emails](docs/emails.md) on, you hear when a placement suddenly gets far more traffic than usual.
+- **Catching every bot.** It leaves out those that say what they are. One that calls itself a browser is counted as a reader. Reports say how many showings came from networks of hosting companies, where most such programs run. It is "at least" that many, because no list of those is complete. With [emails](docs/emails.md) on, you hear when a placement suddenly gets far more traffic than usual.
 - **Other languages.** The admin, the sponsor pages and their messages are in English.
 
 ## What hasn't been proven yet

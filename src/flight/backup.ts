@@ -87,6 +87,7 @@ export const LEFT_OUT = [
 	"jobs",
 	"picks",
 	"pulse",
+	"usage",
 	"staff",
 	"connections",
 	"pay_accounts",

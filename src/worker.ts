@@ -2,8 +2,9 @@ import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
 import { due, sendAlerts } from "./flight/alerts.ts";
 import { letterDue, sendLetters } from "./flight/letters.ts";
-import { handleFlight, type FlightEnv } from "./flight/router.ts";
+import { handleFlight, type FlightEnv, isAd } from "./flight/router.ts";
 import { trigger } from "./flight/trigger.ts";
+import { metered, noteRequest, writeUsed } from "./flight/usage.ts";
 import { guardSetup, type SetupEnv } from "./setup.ts";
 
 export { EmDashRoom, EmDashRoomSite, PluginBridge } from "@emdash-cms/cloudflare/worker";
@@ -17,9 +18,22 @@ export { EmDashRoom, EmDashRoomSite, PluginBridge } from "@emdash-cms/cloudflare
 export default class extends EmDashWorker {
 	fetch(request: Request): Response | Promise<Response> {
 		const ad = handleFlight(request, this.env as FlightEnv);
-		if (ad) return ad;
+		if (ad) return isAd(request) ? ad : this.noted(ad);
+		const { FLIGHT_DB: db } = this.env as FlightEnv;
+		if (db) noteRequest(db, "admin");
 		// A server on your own computer needs no code.
-		return import.meta.env.DEV ? super.fetch(request) : this.guarded(request);
+		return this.noted(import.meta.env.DEV ? super.fetch(request) : this.guarded(request));
+	}
+
+	/** What an answer used is written down after it, where it wasn't an ad (usage.ts). */
+	private async noted(answer: Response | Promise<Response>): Promise<Response> {
+		const { FLIGHT_DB: db } = this.env as FlightEnv;
+		try {
+			return await answer;
+		} finally {
+			if (db)
+				this.ctx.waitUntil(writeUsed(db, Math.floor(Date.now() / 1000)).catch((error) => console.error("[flight] What was used wasn't written down:", error)));
+		}
 	}
 
 	private async guarded(request: Request): Promise<Response> {
@@ -30,13 +44,15 @@ export default class extends EmDashWorker {
 		// The trigger runs every minute, for EmDash.
 		const { FLIGHT_DB: db, MEDIA: bucket } = this.env as FlightEnv;
 		const now = Math.floor(controller.scheduledTime / 1000);
-		for (const job of trigger(db, bucket, now, () => this.alert(now))) this.ctx.waitUntil(job);
+		const jobs = trigger(db, bucket, now, () => this.alert(now));
+		this.ctx.waitUntil(Promise.all(jobs).then(() => writeUsed(db, now)));
 		return super.scheduled(controller);
 	}
 
 	/** Email what waits for the administrators, and for sponsors. EmDash is started only when something does. */
 	private async alert(now: number): Promise<void> {
-		const { FLIGHT_DB: db, DB: users } = this.env as FlightEnv & Required<SetupEnv>;
+		const { FLIGHT_DB, DB: users } = this.env as FlightEnv & Required<SetupEnv>;
+		const db = metered(FLIGHT_DB, "jobs");
 		const [alerts, letters] = await Promise.all([due(db, now), letterDue(db, now)]);
 		if (!alerts && !letters) return;
 		const { withEmDashRuntime } = await import("emdash/middleware");

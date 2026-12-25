@@ -22,6 +22,7 @@ import { DECIMALS, decimals, priceIn, toUnits } from "../src/flight/orders.ts";
 import { sumUp } from "../src/flight/sums.ts";
 import { addDays } from "../src/flight/time.ts";
 import { TALLIED } from "../src/flight/sites.ts";
+import { takeUsage, usage } from "../src/flight/usage.ts";
 import { remove, type Table, type Values } from "../src/flight/store.ts";
 import { ACTOR, add, everything, fill, NOW, storage } from "./helpers.ts";
 import { env } from "./platform.ts";
@@ -186,6 +187,49 @@ test("no kind of ad writes more rows for a showing than it says", async () => {
 		await showing(format, NOW);
 		assert.equal(await showing(format, NOW + 1), most.rows, format);
 	}
+});
+
+test("a day of traffic is estimated within a tenth of the rows the database says", async () => {
+	const { db: watched, did } = counting(db);
+	const site = await add(db, "sites", { name: "Day", key: "day", domains: "day.example", time_zone: "UTC" });
+	const order = String(await add(db, "orders", its.orderValues));
+	for (const [key, flights] of [
+		["one", 1],
+		["three", 3],
+		["none", 0],
+	] as const) {
+		const placement = String(await add(db, "placements", { site_id: String(site), name: key, key, fill_1: "" }));
+		for (let at = 0; at < flights; at++) await add(db, "flights", { ...its.flightValues, order_id: order, placement_id: placement });
+	}
+	const now = Math.floor(NOW / 86400) * 86400 + 8 * 3600;
+	await takeUsage(db, now);
+	const before = (await usage(db, now)).used.ads;
+	const origin = "https://day.example";
+	Object.assign(did, { rows: 0, wrote: 0 });
+	let requests = 0;
+	for (let reader = 0; reader < 150; reader++) {
+		const at = now + reader * 60;
+		const work: Promise<unknown>[] = [];
+		const page = reader % 5 === 0 ? ["one", "three", "none"] : [reader % 3 === 0 ? "one" : reader % 3 === 1 ? "three" : "none"];
+		const answer = await decide(watched, { v: 1, site: "day", placements: page.map((id) => ({ id })) }, origin, at, (one) => work.push(one));
+		requests += 2;
+		await Promise.all(work);
+		for (const { token } of (answer?.placements ?? []) as { token?: string }[]) {
+			if (!token) continue;
+			// Some are never seen, some only later, and a few are clicked or told twice.
+			const messages = reader % 7 === 0 ? [["served"], ["seen"]] : reader % 11 === 0 ? [["served"]] : [["served", "seen"]];
+			if (reader % 20 === 0) messages.push(["click"], ["click"]);
+			for (const events of messages) {
+				await count(watched, { v: 1, token, events }, origin, at + 3);
+				requests++;
+			}
+		}
+	}
+	const { ads } = (await usage(db, now + 86000 / 2)).used;
+	const close = (guess: number, is: number, what: string) => assert.ok(Math.abs(guess - is) <= is / 10, `${what}: ${guess} and not ${is}`);
+	close(ads.written - before.written, did.wrote, "rows written");
+	close(ads.read - before.read, did.rows, "rows read");
+	close(ads.requests - before.requests, requests, "requests");
 });
 
 test("with a year of counts for 60 flights, an order's screen and a results page read a few of them", async () => {

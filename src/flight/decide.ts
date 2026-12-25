@@ -277,7 +277,7 @@ export async function decide(
 	const there = (await Promise.all(asked.shown.map((token) => prove(db, token)))).filter((one): one is Showing => one !== null);
 	const shown = there.map((one) => one.creative);
 	const names = [...new Set(asked.placements.map((one) => one.id))];
-	const [sites, flights, placements, sponsors, owners] = await db.batch([
+	const found = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(asked.site),
 		// The site's time zone isn't known yet. Yesterday in UTC is never later than today anywhere.
 		db.prepare(FLIGHTS(names.length)).bind(dayIn(now - 86400, "UTC"), asked.site, ...names),
@@ -298,6 +298,7 @@ export async function decide(
 				]
 			: []),
 	]);
+	const [sites, flights, placements, sponsors, owners] = found;
 	const row = (sites.results as SiteRow[])[0];
 	const site = row && toSite(row);
 	if (!site?.enabled || !allows(site, origin)) return null;
@@ -417,18 +418,27 @@ export async function decide(
 						fresh.length,
 						fresh.filter((one) => "token" in one && one.format !== THANKS).length,
 						fresh.filter((one) => "token" in one && one.format === THANKS).length,
+						0,
+						0,
 					],
 				]
 			: [];
 	});
 	if (requests.length > 0 && !bot) {
+		// What this question cost, for usage.ts: one row says it for all of them.
+		requests[0].splice(
+			-2,
+			2,
+			1,
+			found.reduce((so, one) => so + (one.meta.rows_read ?? 0), 0),
+		);
 		later(
 			insertAll(
 				db,
-				"requests (day, placement_id, requests, filled, thanks)",
+				"requests (day, placement_id, requests, filled, thanks, trips, looked)",
 				requests,
 				// Nothing but this stops a flood from being written, because Cloudflare's spending limit doesn't cover its databases.
-				`requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks WHERE requests < ${site.ceiling * TALLIED}`,
+				`requests = requests + excluded.requests, filled = filled + excluded.filled, thanks = thanks + excluded.thanks, trips = trips + excluded.trips, looked = looked + excluded.looked WHERE requests < ${site.ceiling * TALLIED}`,
 			),
 		);
 	}

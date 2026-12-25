@@ -888,6 +888,22 @@ export const MIGRATIONS: string[][] = [
 	],
 	// Whether sponsors can see an ad on the website while they still type it, and on which page.
 	["ALTER TABLE sites ADD COLUMN tries INTEGER NOT NULL DEFAULT 1", "ALTER TABLE sites ADD COLUMN try_page TEXT NOT NULL DEFAULT ''"],
+	// What is used of a Cloudflare plan (usage.ts): how many questions there were and what they read, how many messages about ads, and by day what each part of the server used.
+	[
+		"ALTER TABLE requests ADD COLUMN trips INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE requests ADD COLUMN looked INTEGER NOT NULL DEFAULT 0",
+		"ALTER TABLE totals ADD COLUMN messages INTEGER NOT NULL DEFAULT 0",
+		`CREATE TABLE IF NOT EXISTS usage (
+			day TEXT NOT NULL,
+			what TEXT NOT NULL,
+			requests INTEGER NOT NULL DEFAULT 0,
+			written INTEGER NOT NULL DEFAULT 0,
+			read INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (day, what)
+		) WITHOUT ROWID`,
+	],
+	// How many of a day's served showings came from networks of hosting companies (networks.ts). Never which network.
+	["ALTER TABLE totals ADD COLUMN hosted INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

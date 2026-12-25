@@ -139,6 +139,15 @@ const link = (label: string, url: string): ActionElement => ({ type: "link", lab
 /** What nobody needs for a first sale, once at the end. */
 const LATER = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs";
 
+/** From here on addresses go out to sponsors, so this is when a domain of one's own is worth a thought. */
+const ownDomain = (server: string): Block[] =>
+	new URL(server).hostname.endsWith(".workers.dev")
+		? [
+				{ type: "context", text: "Sponsors will see this server’s address, which ends in workers.dev. It can have one of yours, now or later." } as Block,
+				{ type: "actions", elements: [link("Use my own domain", `${LATER}/own-domain.md`)] } as Block,
+			]
+		: [];
+
 /** From the first ad that was served to a page where sponsors can buy one: a package, the page, and its link. */
 export function sell(all: Records, stood: Stood[], server: string, today: string): Block[] {
 	const site = working(all);
@@ -188,7 +197,10 @@ export function sell(all: Records, stood: Stood[], server: string, today: string
 						`Anyone can then see your packages, their prices and which days are free, on that page and in the media kit at ${server}/. Sponsors can send you requests. No ad of theirs shows until you say so.`,
 					),
 					...(ready
-						? [{ type: "actions", elements: [{ type: "button", action_id: "open-page", label: "Open the page", value: site.id, style: "primary" }] } as Block]
+						? [
+								...ownDomain(server),
+								{ type: "actions", elements: [{ type: "button", action_id: "open-page", label: "Open the page", value: site.id, style: "primary" }] } as Block,
+							]
 						: [{ type: "context", text: "It opens once there is a package on it." } as Block]),
 				]),
 		heading("3. Share it"),

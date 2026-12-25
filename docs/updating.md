@@ -63,6 +63,23 @@ It waits for you, and the pull request says why, when:
 
 You trust this project with your server when you turn it on: whoever can release a version can change what runs on it, three days later. Without it, you read each version first.
 
+## Hear about it when your server stops
+
+If a deploy fails or the server stops, nobody is told by the server itself. GitHub can look from outside. In `updates.json` in your repository, add its address:
+
+```json
+{ "automatic": false, "address": "https://sponsors.example.com" }
+```
+
+The **Update** workflow then asks it once a day which version it runs, also when you stay on a version. If it doesn't answer three times, or still runs another version than your repository a day after a merge, you get an issue there that says what to look at. It closes by itself once the server is well. GitHub emails you about it if you watch your repository.
+
+Without an address nothing is asked. Know this before you add one:
+
+- **In a public repository the address is public too.** Anyone who has your script knows it already.
+- **GitHub stops daily workflows in a public repository** after 60 days without activity, and this look with them.
+- `/v1/version` at that address says which version runs, and nothing else, to anyone who asks.
+- It is a look once a day, so it finds a server that stays broken, not a short outage.
+
 ## On your own computer
 
 ```bash

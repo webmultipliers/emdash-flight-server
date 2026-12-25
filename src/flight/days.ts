@@ -9,7 +9,7 @@ import { formatOf, type Written } from "./formats.ts";
 import { cuesOf, minutes } from "./film.ts";
 import { answersOf, cardsOf, type Piece, piecesIn } from "./inside.ts";
 import { LIMITS } from "./limits.ts";
-import { addDays, brief, isDay, written } from "./time.ts";
+import { addDays, isDay, written } from "./time.ts";
 
 /** What stands in an ad's words for the days that are left. */
 export const LEFT = "{countdown}";

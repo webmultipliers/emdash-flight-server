@@ -19,7 +19,7 @@ import { creativeProblems, isWorded, ownOf, wordsIn } from "./creative.ts";
 import { type Invoice, invoiceAddress } from "./invoices.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
 import { canRenew, lapsed, owing, type Part, priceIn, renewed, renewsUntil, schedule, shared } from "./orders.ts";
-import { leftOut, NOTE, percent, type Report, sum } from "./report.ts";
+import { fromHosts, leftOut, NOTE, percent, type Report, sum } from "./report.ts";
 import { adsIn, isOwn, lacking, type Need, needsOf, remindable, timeLeft } from "./needs.ts";
 import { isPayableHere, payAccount } from "./pay.ts";
 import { ready } from "./schema.ts";
@@ -313,7 +313,7 @@ async function report(
 	const read = (what: string) => db.prepare(what).bind(order.id, days.starts, days.ends);
 	const [some, whole, left] = await db.batch([
 		read(
-			`SELECT COALESCE(SUM(served), 0) AS served, COALESCE(SUM(seen), 0) AS seen, COALESCE(SUM(clicks), 0) AS clicks FROM totals WHERE day BETWEEN ?2 AND ?3 AND ${its}`,
+			`SELECT COALESCE(SUM(served), 0) AS served, COALESCE(SUM(seen), 0) AS seen, COALESCE(SUM(clicks), 0) AS clicks, COALESCE(SUM(hosted), 0) AS hosted FROM totals WHERE day BETWEEN ?2 AND ?3 AND ${its}`,
 		),
 		read(
 			`SELECT COALESCE(SUM(served), 0) AS served, COALESCE(SUM(seen), 0) AS seen, COALESCE(SUM(clicks), 0) AS clicks FROM totals WHERE ?2 <> '' AND day <= ?3 AND ${its}`,
@@ -326,6 +326,7 @@ async function report(
 		return `Served: ${served.toLocaleString("en-US")}\n${line("Seen", seen)}\n${line("Clicks", clicks)}`;
 	};
 	const stop = newKey();
+	const [ran] = some.results as { served: number; hosted: number }[];
 	const first = days.starts === order.starts;
 	const placed = all.flights.some((one) => one.order_id === order.id);
 	// They are told as a whole each time: a post is read in a day or two, and its clicks belong together.
@@ -341,7 +342,7 @@ async function report(
 		first || !placed ? "" : `Since it started on ${written(order.starts)}:\n${say(whole.results[0])}`,
 		links.length > 0 ? `In posts and episodes, so far\n${links.map(link).join("\n")}` : "",
 		results ? `Day by day. You can pass this link on:\n${results}` : "",
-		placed ? `${NOTE} ${leftOut(left.results as Report["refused"])}` : "",
+		placed ? [NOTE, leftOut(left.results as Report["refused"]), fromHosts(ran.hosted, ran.served)].filter(Boolean).join(" ") : "",
 		links.length > 0 ? CLICKS_NOTE : "",
 	]);
 	if (order.reports === "end") return words;
@@ -350,15 +351,6 @@ async function report(
 		stop,
 		text: `${words.text}\n\nYou get this every ${order.reports === "weekly" ? "week" : "month"} while your ad runs. To stop it:\n${server}/stop/${stop}`,
 	};
-}
-
-/** Where this server is, as the admin was last opened. The trigger has no address of its own. */
-export async function rememberServer(db: D1Database, server: string): Promise<void> {
-	await ready(db);
-	await db
-		.prepare("INSERT INTO meta (key, value) VALUES ('server', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value")
-		.bind(server)
-		.run();
 }
 
 /**

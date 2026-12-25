@@ -30,12 +30,12 @@ export function standsAt(ad: Pick<Ad, "answers">, acts: Pick<Act, "act" | "times
 }
 
 /** Count an answer and say how others did, or null for whoever has no such ad before them. */
-export async function answer(db: D1Database, body: unknown, origin: string | null, now: number, bot = false): Promise<Result | null> {
+export async function answer(db: D1Database, body: unknown, origin: string | null, now: number, bot = false, hosted = false): Promise<Result | null> {
 	const message = read(body);
 	if (!message?.act.startsWith("answer:")) return null;
 	const showing = await prove(db, message.token);
 	if (!showing) return null;
-	await count(db, body, origin, now, bot);
+	await count(db, body, origin, now, bot, hosted);
 	const row = await db
 		.prepare("SELECT s.*, c.answers FROM sites s, creatives c WHERE s.id = ? AND c.id = ? AND c.format = 'poll'")
 		.bind(showing.site, showing.creative)

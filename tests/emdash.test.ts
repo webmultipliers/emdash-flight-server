@@ -9,10 +9,12 @@ import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { OptionsRepository, setSiteSettings } from "emdash";
 import { runMigrations } from "emdash/db";
 import { createDialect } from "emdash/db/sqlite";
 
 import { ADMINISTRATOR, alerting, type Mailer, sendAlerts } from "../src/flight/alerts.ts";
+import { settleAddress } from "../src/flight/address.ts";
 import { backup, restore, sizeOf } from "../src/flight/backup.ts";
 import { images, sized } from "../src/flight/library.ts";
 import { addToLibrary, fromLibrary } from "../src/flight/pictures.ts";
@@ -103,6 +105,19 @@ test("Flight and EmDash agree on when a server is set up", async () => {
 	assert.deepEqual(await open(), [false, false], "without anyone");
 	enroll(sqlite, "first", ADMINISTRATOR);
 	assert.deepEqual(await open(), [true, true]);
+});
+
+test("the Site URL is read as EmDash keeps it", async () => {
+	const { kysely, DB, migrate } = await emdash();
+	await migrate();
+	const { db } = await setUp();
+	const main = () => settleAddress(db, DB, "https://old.example");
+	// The address of the setup isn't one that anybody chose.
+	const options = new OptionsRepository(kysely);
+	await options.set("emdash:site_url", "https://setup.example");
+	assert.equal(await main(), "https://old.example");
+	await setSiteSettings({ url: "https://sponsors.example.com" }, kysely);
+	assert.equal(await main(), "https://sponsors.example.com");
 });
 
 test("pictures go into EmDash's own library, are found there, and come back from a backup", async () => {

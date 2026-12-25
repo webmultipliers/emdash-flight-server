@@ -16,6 +16,9 @@ export default defineConfig(({ isPreview }) => ({
 		// },
 		// What the Worker logs itself, such as errors, is kept. A log of every
 		// request is not: Cloudflare bills logs by size, and it would hold details of readers' requests.
+		// Workers Issues, a beta that groups errors, is off for the same reason: it keeps "invocation and request
+		// details" of what failed for seven days, and Cloudflare doesn't say which. The server tells its
+		// administrators itself when something it does stopped (jobs.ts).
 		observability: { logs: { enabled: true, invocationLogs: false } },
 		// Cloudflare refuses a preview that has a trigger, and would never run it.
 		triggers: isPreview

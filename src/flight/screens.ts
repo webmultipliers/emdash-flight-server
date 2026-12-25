@@ -61,6 +61,7 @@ import { version } from "./screens/version.ts";
 import type { View } from "./places.ts";
 import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing } from "./store.ts";
 import type { Notes, Ran } from "./updates.ts";
+import type { Usage } from "./usage.ts";
 import { dayIn } from "./time.ts";
 
 export { adminPages, PAGES, type View } from "./places.ts";
@@ -104,6 +105,8 @@ export interface Details {
 	emails?: { on: boolean; error: string };
 	/** On an administrator’s Overview: what the server does by itself, and hasn’t for hours. */
 	stopped?: Stuck[];
+	/** On an administrator’s Overview: how much of its Cloudflare plan the server used. */
+	usage?: Usage;
 	/** The creative's preview token, while its link works. */
 	preview?: string;
 	/** On a placement's screen: the link to choose its spot, and what was chosen. */
@@ -181,6 +184,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 			details.emails,
 			details.stopped,
 			details.reported,
+			details.usage,
 		);
 		return [heading, ...(details.news?.length ? update(details.news) : updated(details.ran ?? [], now)), ...rest];
 	}

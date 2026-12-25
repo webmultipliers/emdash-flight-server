@@ -547,7 +547,7 @@ async function running({ all, db, person, emails }: Now): Promise<string> {
 			}[MODE]
 		} ${to("version", "Update, go back or stay")}, <a href="/guide/docs/updating">How updates work</a></p>
 		<h2 id="backup">Backup</h2><p>Everything can be downloaded as one file, and an empty server made from it. ${to("backup", "Backup")}, <a href="/guide/docs/backup">how to restore one</a></p>
-		<h2 id="cost">What it costs</h2><p>It runs in your own Cloudflare account, and Cloudflare bills you by use. <a href="/guide/docs/costs">What that comes to</a></p>`;
+		<h2 id="cost">What it costs</h2><p>It runs in your own Cloudflare account, and Cloudflare bills you by use. The Overview says how much of your plan it used, and administrators are emailed before a limit. <a href="/guide/docs/costs">What that comes to</a></p>`;
 }
 
 /** A button to copy each piece of code. Without it, the code can still be selected. */

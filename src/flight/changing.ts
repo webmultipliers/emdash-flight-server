@@ -29,7 +29,8 @@ import { parts } from "./pages.ts";
 import { priceIn } from "./orders.ts";
 import { ACCEPTED, MOST_PICTURE, type Picture } from "./pictures.ts";
 import { pictureProblem } from "./requests.ts";
-import { esc, onward, page, paragraphs, say } from "./sponsor.ts";
+import { onward } from "./sponsor.ts";
+import { esc, page, paragraphs, say } from "./shell.ts";
 import { type Creative, type Order, type Package, Problem, type Records } from "./store.ts";
 import type { Send } from "./stripe.ts";
 import { addDays, dayIn, span, written as date } from "./time.ts";
@@ -93,7 +94,7 @@ function menuPage(booked: Records, pack: Package, name: string, path: string, to
 							alone,
 							`name="voice" type="number" inputmode="numeric" min="1" max="100" value="${value("share", "voice")}"`,
 						),
-						"See what it costs",
+						t`See what it costs`,
 					)}</section>`
 				: ""
 		}

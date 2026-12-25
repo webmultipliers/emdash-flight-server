@@ -25,6 +25,11 @@ export const isLinkKind = (value: unknown): value is LinkKind => LINK_KINDS.incl
 /** Where a link leads. */
 export const linkAddress = (server: string, kind: LinkKind, key: string): string => `${server}/${kind}/${key}`;
 
+/** A private page's address: whoever has it can act as the sponsor, or read what is theirs. A page anyone may read, such as a political ad's notice, is none. */
+const PRIVATE = /https?:\/\/[^\s"'<>]+\/(?:sponsor|order|results|proposal|invoice|stop|data)\/[a-f0-9]{32}[^\s"'<>]*/g;
+/** A text without such addresses, for whoever may read it but not act on it. */
+export const withoutLinks = (text: string): string => text.replace(PRIVATE, "(a private link, which your job here doesn’t show)");
+
 export function newKey(): string {
 	return crypto.randomUUID().replaceAll("-", "");
 }

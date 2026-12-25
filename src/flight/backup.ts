@@ -13,9 +13,8 @@ import { IMAGE_KEY, IMAGE_TYPES, isPayLink } from "./creative.ts";
 import { FILM_TYPES, isFilm, SOUND_TYPES } from "./limits.ts";
 import { FILE_KEY } from "./html.ts";
 import { privateKeys } from "./pictures.ts";
-import { tieToChanges } from "./billing.ts";
-import { weighAll } from "./html.ts";
-import { hideCodes } from "./mail.ts";
+import { sinceRestored } from "./pay.ts";
+import { repair, repairsDue } from "./repairs.ts";
 import { CHANNELS_AS_POSTS, MIGRATIONS, NEW_KEY, ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { type Entry, unzip, zip } from "./zip.ts";
@@ -124,6 +123,8 @@ const FEW: Record<string, number> = { ad_code: 20 };
 const MOST_TEXT = 400_000;
 /** The largest file a server can be made from, in bytes. A Worker has 128 MB of memory for everything. */
 export const MOST_FILE = 50_000_000;
+/** How much of that can be records. Read, each takes a multiple of its size in the file, and pictures don't. */
+export const MOST_RECORDS = 20_000_000;
 
 /** What a file of the media library is, by its name. */
 const typeOf = (key: string): string => ({ ...IMAGE_TYPES, ...FILM_TYPES, ...SOUND_TYPES })[key.split(".").at(-1)?.toLowerCase() ?? ""];
@@ -216,10 +217,17 @@ async function* everything(db: D1Database, library: D1Database, bucket: R2Bucket
 /** The whole server's records, totals and pictures, as one file. */
 export async function backup(db: D1Database, library: D1Database, bucket: R2Bucket, version: string, now: number): Promise<ReadableStream<Uint8Array>> {
 	await ready(db);
-	return zip(everything(db, library, bucket, version, now), async (size) => {
+	let records = 0;
+	const entries = async function* () {
+		for await (const one of everything(db, library, bucket, version, now)) {
+			if (one.name.startsWith("data/")) records += one.data.length;
+			yield one;
+		}
+	};
+	return zip(entries(), async (size) => {
 		await db
 			.prepare("INSERT INTO meta (key, value) VALUES ('backup', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
-			.bind(JSON.stringify({ size, at: now }))
+			.bind(JSON.stringify({ size, records, at: now }))
 			.run()
 			.catch((error) => console.error("[flight] The size of a backup wasn't kept:", error));
 	});
@@ -229,15 +237,22 @@ export async function backup(db: D1Database, library: D1Database, bucket: R2Buck
 export interface Size {
 	/** What its pictures and files come to now. Nothing in a backup is compressed, so the records come on top. */
 	files: number;
-	/** The last one that was downloaded whole, and when. */
-	last: { size: number; at: number } | null;
+	/** The last one that was downloaded whole, how much of it was records, and when. */
+	last: { size: number; records?: number; at: number } | null;
 }
 
 /** How big a backup is, without making one: that reads every record there is. */
 export async function sizeOf(db: D1Database, library: D1Database, bucket: R2Bucket): Promise<Size> {
 	await ready(db);
+	// Of films and recordings, only the ones an ad plays are in it.
+	const { results: played } = await db.prepare("SELECT DISTINCT film FROM creatives WHERE film <> ''").all<{ film: string }>();
 	const [pictures, last] = await Promise.all([
-		library.prepare("SELECT COALESCE(SUM(size), 0) AS size FROM media WHERE status = 'ready' AND mime_type LIKE 'image/%'").first<{ size: number }>(),
+		library
+			.prepare(
+				"SELECT COALESCE(SUM(size), 0) AS size FROM media WHERE status = 'ready' AND mime_type LIKE 'image/%' OR storage_key IN (SELECT value FROM json_each(?))",
+			)
+			.bind(JSON.stringify(played.map(({ film }) => film)))
+			.first<{ size: number }>(),
 		db.prepare("SELECT value FROM meta WHERE key = 'backup'").first<{ value: string }>(),
 	]);
 	let files = pictures?.size ?? 0;
@@ -385,13 +400,12 @@ export async function restore(
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, 'Backup', 'screen', 'server', 0, ?)")
 			.bind(now, `Restored from ${about.made}`),
+		// What was paid since the backup was made isn't in it, and neither is the key to Stripe.
+		...(tables.some(([table, rows]) => table === "checkouts" && rows.length > 0) ? sinceRestored(db, Math.floor(Date.parse(about.made) / 1000), now) : []),
+		repairsDue(db),
 	];
 	await db.batch(steps);
-	// One from before 0.67.0 doesn't say what its HTML ads need.
-	await weighAll(db);
-	// And one from before 0.99.1 has the codes of emails as they came.
-	await hideCodes(db);
-	// And one from before 0.72.0 not which payments were for a change.
-	await tieToChanges(db);
+	// Everything is there by now, so one that fails is no reason to say that nothing was restored. It is tried again every hour.
+	await repair(db).catch(() => {});
 	return { records: tables.reduce((sum, [, rows]) => sum + rows.length, 0), pictures: pictures.length + asked.length - missing, missing };
 }

@@ -1,6 +1,6 @@
 /** What the operator does with an order there already: renew it, and record its payments. What a payment service says goes the same way (pay.ts). */
 
-import { COUNTS, CREDITED, fromUnits, MOST_PARTS, RECEIVED, splitPrice, toUnits, writeParts } from "./orders.ts";
+import { COUNTS, CREDITED, fromUnits, LEFT_OF, MOST_PARTS, splitPrice, toUnits, writeParts } from "./orders.ts";
 import { NEW_KEY } from "./schema.ts";
 import { PRICED } from "./earned.ts";
 import { load } from "./load.ts";
@@ -126,13 +126,13 @@ export async function payments(db: D1Database, order: number): Promise<Payment[]
  * Authorize an order that goes live once it is paid, when it just was. It goes
  * in the batch of a payment, or of credit that was used, right after it, and does nothing when that kept
  * nothing. Days whose hold ended may be someone else's, so those wait for the
- * operator.
+ * operator, and so does one where a part of the money went back.
  */
 export const authorizing = (db: D1Database, id: number, today: string, actor: Actor, now: number): D1PreparedStatement[] => [
 	db
 		.prepare(
 			`UPDATE orders SET status = 'authorized' WHERE changes() > 0 AND id = ?1 AND status = 'draft' AND prepaid = 1 AND kind = 'paid' AND (held_until = '' OR held_until >= ?2)
-			AND CASE WHEN deposit = 1 AND parts <> '' THEN json_extract(parts, '$[0][1]') ELSE amount END <= ${RECEIVED("?1")} + ${CREDITED("?1")}`,
+			AND CASE WHEN deposit = 1 AND parts <> '' THEN json_extract(parts, '$[0][1]') ELSE amount END <= ${LEFT_OF("?1")} + ${CREDITED("?1")}`,
 		)
 		.bind(id, today),
 	db
@@ -220,8 +220,10 @@ export async function setPrices(db: D1Database, id: number, typed: Record<string
 	if (results[changed.length + 1].meta.changes === 0) throw new Outdated("This order was changed since you opened it, so nothing was saved. Look at it again.");
 }
 
-/** How long the same payment from a tool is taken for one that was sent twice, in seconds. */
-const TWICE = 600;
+/** How long the same thing from a tool, such as a payment or a credit, is taken for one that was sent twice, in seconds. */
+export const TWICE = 600;
+/** Whether a tool or a program does it, which has no form that says what it saw. */
+export const fromTool = ({ via }: Actor): boolean => via === "mcp" || via === "api";
 /** In SQL: whether a payment is one of those. ?6 is whether a tool sent it, and ?7 is how the log says it. */
 const REPEATED = `(?6 AND EXISTS (SELECT 1 FROM payments WHERE order_id = ?1 AND day = ?2 AND amount = ?3 AND reference = ?4 AND source = '')
 	AND EXISTS (SELECT 1 FROM changes WHERE record = 'order' AND record_id = ?1 AND what = ?7 AND at > ?8))`;
@@ -251,16 +253,7 @@ export async function recordPayment(
 	if (/:\/\/|^www\./i.test(reference)) throw new Problem("The reference is a plain ID, such as a receipt number, not a link.");
 	const said = `${fromUnits(amount, order.currency)} ${order.currency}`;
 	const what = back ? `Refund recorded: ${said}` : `Payment recorded: ${said}`;
-	const sent = [
-		id,
-		day,
-		back ? -amount : amount,
-		reference.trim(),
-		seen ?? Number.MAX_SAFE_INTEGER,
-		Number(actor.via === "mcp" || actor.via === "api"),
-		what,
-		now - TWICE,
-	];
+	const sent = [id, day, back ? -amount : amount, reference.trim(), seen ?? Number.MAX_SAFE_INTEGER, Number(fromTool(actor)), what, now - TWICE];
 	const [kept] = await db.batch([
 		// Checked as it is written, so two at once can't give back more than came in.
 		db

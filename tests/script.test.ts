@@ -1,6 +1,7 @@
 /** The script a website loads, on a page in memory: what it draws, counts and tells the page. */
 
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -635,7 +636,7 @@ test("where a site lets readers ask, the label is a button that says who the ad 
 	const panel = ad()?.querySelector(".why") as HTMLElement;
 	assert.equal(panel.getAttribute("part"), "why");
 	assert.equal(label.getAttribute("aria-expanded"), "true");
-	assert.match(panel.textContent ?? "", /^From Northwind, a sponsor of Shop <Daily>\. Chosen for this page, not for you/);
+	assert.match(panel.textContent ?? "", /^From Northwind, a sponsor of Shop <Daily>\. It was chosen without a profile of you: nothing about you is kept/);
 	assert.match(panel.textContent ?? "", /nothing about you is kept, and no cookie is set/);
 	assert.equal(panel.querySelector("daily"), null, "a name is written as text");
 	assert.doesNotMatch(panel.textContent ?? "", /%|tier|share/i);
@@ -937,4 +938,134 @@ test("the page's words, language and kind of visit are found in the browser, and
 	const plain = await page(answer);
 	assert.equal("visit" in plain.asked[0], false);
 	plain.close();
+});
+
+const TWO = '<div data-flight="top"></div><div data-flight="low"></div>';
+const TWO_PLACES = { placements: ["top", "low"].map((id) => ({ id, selector: "", position: "", sizes: ["300x250"], onlyBanners: false })) };
+const each = (answers: Record<string, object>) => async (sent: Asked) => ({ ok: true, again: 300, placements: sent.placements.map(({ id }) => answers[id]) });
+const text = (token: string, fields: object = {}) => ({ keep: false, token, format: "text", fields: { ...WORDS, ...fields } });
+
+test("an ad that can't be drawn closes its own slot, and the others go on", async () => {
+	const { window, slot, told, close } = await page({}, undefined, {
+		html: TWO,
+		site: TWO_PLACES,
+		before: "window.console.error = (error) => window.failed.push(error); window.failed = [];",
+		// A link that is no text makes drawing it throw, as any mistake of ours would.
+		serve: each({ top: { keep: false, token: "a", format: "image", fields: { ...WORDS, img: null } }, low: text("b") }),
+	});
+	const { failed } = window as unknown as { failed: unknown[] };
+	assert.equal(slot.hidden, true);
+	assert.ok(window.document.querySelector('[data-flight="low"] flight-message'));
+	assert.deepEqual([failed.length > 0, told], [true, ["empty", "render"]]);
+	(window as unknown as { flight: { request: () => void } }).flight.request();
+	await rest(50);
+	assert.equal(told.length, 4, "it still asks");
+	close();
+});
+
+test("a script that never comes closes the slots that need it, and the others are asked for again", async () => {
+	const { window, asked, told, close } = await page({}, undefined, {
+		html: TWO,
+		site: TWO_PLACES,
+		serve: each({ top: { keep: false, token: "a", format: "cards", fields: { ...WORDS, title: "One", cards: [] } }, low: text("b") }),
+	});
+	assert.deepEqual(told, []);
+	await rest(3100);
+	assert.deepEqual(told, ["empty", "render"]);
+	(window as unknown as { flight: { request: (one: string) => void } }).flight.request('[data-flight="low"]');
+	await rest(50);
+	assert.equal(asked.length, 3);
+	close();
+});
+
+test("a countdown is filled in wherever the ad's words have it", async () => {
+	const { ad, close } = await page(text("t", { ctatext: "Ends {countdown}", countdown: { days: 1, seconds: 3600 }, after: "Over" }));
+	assert.equal(ad()?.querySelector("a")?.textContent, "Ends tomorrow");
+	close();
+});
+
+test("an answer for a slot that left the page draws and counts nothing", async () => {
+	let left = () => {};
+	const { counted, told, slot, close } = await page(text("t"), undefined, {
+		serve: async () => {
+			left();
+			return null;
+		},
+		before: "window.leave = () => document.querySelector('[data-flight]').remove();",
+	}).then((one) => {
+		left = () => one.slot.remove();
+		(one.window as unknown as { flight: { request: () => void } }).flight.request();
+		one.counted.length = 0;
+		one.told.length = 0;
+		return one;
+	});
+	await rest(1200);
+	assert.deepEqual([slot.querySelector("flight-message"), counted.flat().includes("seen"), told.includes("render")], [null, false, false]);
+	close();
+});
+
+test("a listed word that comes and goes asks once at an address", async () => {
+	const site = { words: [finder("word:rye"), finder("word:oats")] };
+	const { window, asked, slot, close } = await page(text("t"), undefined, { site, html: '<main><p></p><div data-flight="top"></div></main>' });
+	const line = window.document.querySelector("p") as HTMLElement;
+	const says = async (words: string) => {
+		line.textContent = words;
+		await rest(150);
+	};
+	for (const words of ["Rye. Rye.", "", "Rye. Rye.", "", "Rye. Rye."]) await says(words);
+	assert.deepEqual(
+		asked.map((one) => one.placements[0].keys),
+		[[], ["word:rye"]],
+	);
+	await says("Oats. Oats.");
+	assert.equal(asked.length, 3, "a word that is new asks again");
+	window.history.pushState(null, "", "/next");
+	await says("Rye. Rye.");
+	assert.equal(asked.length, 4, "another page is new");
+	assert.equal(slot.hidden, false);
+	close();
+});
+
+test("with manual loading, what changed while the answer came is asked about again", async () => {
+	let change = () => {};
+	const { window, asked, told, close } = await page(text("t"), undefined, {
+		before: "window.flight = { cmd: [() => flight.setConfig({ load: 'manual' })] };",
+		serve: async () => {
+			change();
+			return null;
+		},
+	});
+	const { flight } = window as unknown as { flight: { request: () => void; setConfig: (config: object) => void } };
+	change = () => {
+		change = () => {};
+		flight.setConfig({ targeting: { level: "new" } });
+	};
+	flight.request();
+	await rest(200);
+	assert.deepEqual(
+		asked.map((one) => one.placements[0].keys),
+		[[], ["level:new"]],
+	);
+	assert.deepEqual(told, ["render"]);
+	close();
+});
+
+test("a first answer that says no takes the ads with code of their own away", async () => {
+	const html = { keep: false, token: "t", format: "html", fields: { code: "a", alt: "Ad", url: "https://example.com/", size: "300x250" } };
+	const { window, asked, close } = await page(html, undefined, { site: { consent: [1] } });
+	assert.equal(asked.length, 1);
+	(window as unknown as { flight: { setConfig: (config: object) => void } }).flight.setConfig({ consent: false });
+	await rest(50);
+	assert.equal(asked.length, 2);
+	assert.equal((asked[1] as unknown as { consent: string }).consent, "no");
+	close();
+});
+
+test("no script or request tells the server the page's address", () => {
+	const read = (name: string) => readFileSync(new URL(`../src/flight/client/${name}.js`, import.meta.url), "utf8");
+	for (const name of ["flight", "why", "pick", "draft", "places", "kinds"]) {
+		const code = read(name);
+		const [asks, silent] = [/\bfetch\(|createElement\("script"\)/g, /referrerPolicy(?::| =) "no-referrer"/g].map((one) => (code.match(one) ?? []).length);
+		assert.ok(silent >= asks, name);
+	}
 });

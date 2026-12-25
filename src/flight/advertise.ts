@@ -6,7 +6,7 @@ import { coded } from "./html.ts";
 import { load } from "./load.ts";
 import { parts } from "./pages.ts";
 import { packageProblems } from "./requests.ts";
-import { esc } from "./sponsor.ts";
+import { esc } from "./shell.ts";
 import { homeOf, isOffer, type Site } from "./sites.ts";
 import { type Actor, book, type Flight, type Placement, Problem, type Records, save } from "./store.ts";
 import { dayIn } from "./time.ts";

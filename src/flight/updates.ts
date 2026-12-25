@@ -3,10 +3,8 @@
 import pkg from "../../package.json" with { type: "json" };
 import settings from "../../updates.json" with { type: "json" };
 import { alerting } from "./alerts.ts";
-import { tieToChanges } from "./billing.ts";
-import { weighAll } from "./html.ts";
 import { startAgain } from "./jobs.ts";
-import { hideCodes } from "./mail.ts";
+import { repair, repairsDue } from "./repairs.ts";
 import { CHANNELS_AS_POSTS, NEW_KEY, ready } from "./schema.ts";
 import { sinceNow } from "./traffic.ts";
 
@@ -15,10 +13,10 @@ export const UPSTREAM = "webmultipliers/emdash-flight-server";
 export const VERSION: string = pkg.version;
 
 /**
- * The oldest version a server can go back to by itself. An older one can't come forward again, because it has
- * no Version screen. Raise it to the version being released when what that version stores would break the ones before it.
+ * The oldest version a server can go back to by itself. One before 0.92.0 shows a political ad without its label,
+ * one before 0.86.0 shows an ad for one language to everyone, and one before 0.83.0 can count an ad twice. Raise it to the version being released when what that version stores would break the ones before it.
  */
-export const BACK_TO = "0.72.0";
+export const BACK_TO = "0.92.0";
 
 /** What a server does when there is a new version: updates.json says it, and scripts/update.mjs does it. */
 export type Mode = "offer" | "automatic" | "stay";
@@ -157,6 +155,7 @@ export async function noteVersion(db: D1Database, now: number, version = VERSION
 		// One made before 0.21.0, or by such a version after going back to it, has no tracked link.
 		db.prepare(`UPDATE mentions SET key = ${NEW_KEY} WHERE key = ''`),
 		db.prepare(CHANNELS_AS_POSTS),
+		repairsDue(db),
 		db.prepare("INSERT INTO meta (key, value) VALUES ('ran', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value").bind(list),
 	];
 	if (automatic && before[0] && isNewer(version, before[0].version))
@@ -170,10 +169,15 @@ export async function noteVersion(db: D1Database, now: number, version = VERSION
 				now,
 			),
 		);
-	await db.batch(steps);
-	await weighAll(db);
-	await hideCodes(db);
-	await tieToChanges(db);
+	try {
+		await db.batch(steps);
+	} catch (error) {
+		// The next minute tries again.
+		noted.delete(db);
+		throw error;
+	}
+	// What fails here is tried again every hour (trigger.ts).
+	await repair(db);
 }
 
 /** The versions this server ran, the newest first. */

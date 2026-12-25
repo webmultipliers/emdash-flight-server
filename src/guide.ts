@@ -7,7 +7,7 @@ import { docs } from "./docs.ts";
 import { mainOf } from "./flight/address.ts";
 import { handbook, noJob } from "./flight/handbook.ts";
 import type { FlightEnv } from "./flight/router.ts";
-import { say } from "./flight/sponsor.ts";
+import { say } from "./flight/shell.ts";
 import { whoIs } from "./flight/staff.ts";
 import { metered } from "./flight/usage.ts";
 

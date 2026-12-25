@@ -1,6 +1,7 @@
 /** Migrations only add, so the version before still runs after a rollback. */
 
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
@@ -51,4 +52,13 @@ test("that check finds a change that would, and lets an index be replaced", () =
 	assert.equal(after("DROP INDEX ads_words", "ALTER TABLE ads DROP COLUMN words"), true);
 	assert.equal(after("DROP TABLE ads", made[0]), true, "made again, and empty");
 	assert.equal(after("DROP INDEX ads_words", "CREATE INDEX ads_text ON ads (words, id)", "ALTER TABLE ads ADD COLUMN url TEXT NOT NULL DEFAULT ''"), false);
+});
+
+/** The steps that servers have run, and what they come to. Before a release that adds steps, write both anew: the failure says them. */
+const RELEASED = { steps: 104, hash: "b0ec29bd56e15e0fa26c30c4d318647dc6728639f4639e82276a44db63208c90" };
+
+test("a step that servers have run never changes, because none of them runs it again", () => {
+	const hash = (steps: string[][]) => createHash("sha256").update(JSON.stringify(steps)).digest("hex");
+	assert.equal(hash(MIGRATIONS.slice(0, RELEASED.steps)), RELEASED.hash, "undo the change to an old step, and add a new one at the end");
+	assert.equal(MIGRATIONS.length, RELEASED.steps, `a new step: write { steps: ${MIGRATIONS.length}, hash: "${hash(MIGRATIONS)}" }`);
 });

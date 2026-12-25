@@ -1202,7 +1202,7 @@ export function implementation(site: Records["sites"][number], all: Records, ser
 	return [
 		...stopped(homeOf(site, server)),
 		{ type: "section", text: `${number(1)}Put this script on every page that shows ads:` },
-		code(`<script async src="${homeOf(site, server)}/${site.key}/flight.js"></script>`),
+		code(`<script async referrerpolicy="no-referrer" src="${homeOf(site, server)}/${site.key}/flight.js"></script>`),
 		...(slots.length > 0
 			? [{ type: "section", text: `${number(2)}Put each slot where its ad goes:` } as Block, code(slots.join("\n"))]
 			: added
@@ -2109,7 +2109,7 @@ export function record(
 								value: id,
 								confirm: {
 									title: "Remove their personal details?",
-									text: "Their contacts, their address for invoices, your notes, the proposals to them, the emails they were sent, the names on insertion orders, your notes to each other about them, their orders and ads, and the email and message in their requests, are deleted here and in the change log. Their address goes from their invoices too, so save those first if you have to keep them as they were sent. Their name, orders, ads and totals stay. It can’t be undone.",
+									text: "Their contacts, their address for invoices, your notes, the proposals to them, the emails they were sent, the names on insertion orders, your notes to each other about them, their orders and ads, and the email and message in their requests, are deleted here and in the change log. Their address goes from their invoices too, so save those first if you have to keep them as they were sent. Their name, orders, ads and totals stay. If their name is a person’s, change it here afterwards: it then goes from old invoices, insertion orders and the change log too. It can’t be undone.",
 									confirm: "Remove",
 									deny: "Cancel",
 									style: "danger",

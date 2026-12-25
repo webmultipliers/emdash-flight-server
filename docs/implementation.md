@@ -15,7 +15,7 @@ It works on any website: plain HTML, a CMS or an app. For WordPress there is [a 
 A site's page in the admin has both, ready to copy. The script goes on every page that shows ads:
 
 ```html
-<script async src="https://sponsors.example.com/example-magazine/flight.js"></script>
+<script async referrerpolicy="no-referrer" src="https://sponsors.example.com/example-magazine/flight.js"></script>
 ```
 
 Give the server an address that ad blockers don't stop by accident. Common lists stop every address that starts with `ads.`, `adserver.`, `adsrv.`, `adv.`, `advert.`, `affiliate.`, `banner.` or `promo.`, and `adverts.`, `affiliates.` and `banners.` too. Some also stop a site whose key is `ads` or `ad`. `sponsors.` and `flight.` weren't on them when this was checked, on December 23, 2026. Flight doesn't work around ad blockers: a reader who blocks it sees no ads.
@@ -76,7 +76,7 @@ A flight can be for some pages only. List them on the site's page in the admin, 
 <meta name="flight-targeting" content="topic:cooking level:beginner">
 ```
 
-- **By a word on the page.** `word:sourdough` is for every page about sourdough, with nothing to add to it. Write a dash for a space, as in `word:rye-bread`. The browser looks for the words on your list, in the page's title and its text. A word counts when the title has it or the text has it twice, and only whole: `word:rye` isn't in "fryer". Accents and capitals make no difference. The server is told which words of your list were found, and never what the page says.
+- **By a word on the page.** `word:sourdough` is for every page about sourdough, with nothing to add to it. Write a dash for a space, as in `word:rye-bread`. The browser looks for the words on your list, in the page's title and its text. A word counts when the title has it or the text has it twice, and only whole: `word:rye` isn't in "fryer". Accents and capitals make no difference. The server is told which words of your list were found, and never what the page says. A word that comes and goes while someone reads asks for no new ad: each counts once at an address.
 
 A flight with several addresses is for any of them. A flight with several keys needs each key to fit, with any of the values ticked for it. A slot's own value for a key replaces the page's. Never put anything about a reader in targeting.
 
@@ -116,7 +116,7 @@ Targeting that is set again replaces the same key and leaves the others. So an a
 
 | Call | What it does |
 | --- | --- |
-| `flight.setConfig( { targeting, load, consent, ads } )` | Adds to the page's targeting, and sets when slots ask: `lazy` (the default) when a slot is within a screen of being seen, `now` at once, or once someone can see a page that was loaded ahead or in a background tab, `manual` only when the page calls `request()`. `consent` is `true` or `false`: what the reader answered, where the script can't read your [consent tool](consent.md) itself. `ads` is `false` on [a page without ads](#show-members-no-ads) |
+| `flight.setConfig( { targeting, load, consent, ads } )` | Adds to the page's targeting, and sets when slots ask: `lazy` (the default) when a slot is within a screen of being seen, `now` at once, or once someone can see a page that was loaded ahead or in a background tab, `manual` only when the page calls `request()`. Each request then ends in `flight:render` or `flight:empty`, also when the targeting changed while the answer was on its way: the slot is asked about again as it is now. `consent` is `true` or `false`: what the reader answered, where the script can't read your [consent tool](consent.md) itself. `ads` is `false` on [a page without ads](#show-members-no-ads) |
 | `flight.defineSlot( { placement, element, sizes, targeting } )` | Makes an element, or the first that fits a selector, a slot. Returns the element, or `null` when it or the placement isn't there |
 | `flight.request( slots )` | Asks for a new ad, for one slot, a list, or all of them |
 | `flight.destroySlots( slots )` | Empties slots and stops using them |
@@ -182,7 +182,7 @@ Each is also a DOM event on the slot, `flight:render` and so on, that bubbles. E
 | `seen` | Half of the ad's area was in view for one second | as `render` |
 | `click` | The ad's link was used | as `render` |
 
-In an app that changes pages in place, do nothing: the script sees slots come and go, and asks again when a slot's address or targeting changes. An ad in a slot that was taken out of the page no longer keeps a competitor away from the next one.
+In an app that changes pages in place, do nothing: the script sees slots come and go, and asks again when a slot's address or targeting changes. A slot that is gone before its ad arrives gets none, and nothing is counted. An ad in a slot that was taken out of the page no longer keeps a competitor away from the next one.
 
 ## Looks
 
@@ -271,7 +271,7 @@ A link with an address of its own opens that address, so an ad can have several.
 
 ## Readers can ask why they see an ad
 
-Turn on **Readers can ask why they see an ad** on the site's screen, and the label of each ad becomes a button. It is still the part `label`, with the same words, so your styles hold, and it gets a small "i" in a circle after it. Pressed, it opens a small box over the ad, the part `why`, in small print: who the message is from, and that it was chosen for the page and nothing about the reader is kept. **Report** offers four reasons: it is misleading, it is offensive, it doesn't work, it doesn't belong here. There is no box to type in.
+Turn on **Readers can ask why they see an ad** on the site's screen, and the label of each ad becomes a button. It is still the part `label`, with the same words, so your styles hold, and it gets a small "i" in a circle after it. Pressed, it opens a small box over the ad, the part `why`, in small print: who the message is from, and that it was chosen without a profile of the reader, of whom nothing is kept. **Report** offers four reasons: it is misleading, it is offensive, it doesn't work, it doesn't belong here. There is no box to type in.
 
 A report reaches you by email, once a day for a flight, and is on the Overview and on the flight's screen with how often each reason came. It changes nothing by itself. Each showing can be reported once, and only totals are kept.
 
@@ -279,7 +279,9 @@ A report reaches you by email, once a day for a flight, and is on the Overview a
 
 Nothing more is loaded until a label is pressed. Then the script loads `/v1/why.js` from the server, about 3 KB, and a report is one request to `/v1/report`. A preview's label stays as it was.
 
-**If your page has a content security policy**, `why.js` has to be allowed as well, or pressing the label does nothing. A policy that has the server's address in `script-src` already does that, and so does one with `'strict-dynamic'`. One that allows scripts by a nonce alone doesn't: add the server's address. If the policy also has `require-trusted-types-for 'script'`, the page needs a default policy that lets the server's scripts through:
+**If your page has a content security policy**, `why.js` has to be allowed as well, or pressing the label does nothing. A policy that has the server's address in `script-src` already does that, and so does one with `'strict-dynamic'`. One that allows scripts by a nonce alone doesn't: add the server's address.
+
+**If that policy also has `require-trusted-types-for 'script'`**, the browser refuses every script `flight.js` loads later. Then choosing a spot by clicking and the label's box don't work, and neither do ads at the window's edge or in a list, nor any kind of ad but text, image, banner and HTML. The page needs a default policy that lets the server's scripts through:
 
 ```js
 trustedTypes.createPolicy( 'default', {

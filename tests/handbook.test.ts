@@ -7,7 +7,8 @@ import { test } from "node:test";
 
 import type { Reader } from "../src/flight/handbook.ts";
 import { linksOf } from "../src/flight/links.ts";
-import { esc, sponsorPage } from "../src/flight/sponsor.ts";
+import { sponsorPage } from "../src/flight/sponsor.ts";
+import { esc } from "../src/flight/shell.ts";
 import type { Person } from "../src/flight/staff.ts";
 import { add, NOW, setUp } from "./helpers.ts";
 

@@ -13,6 +13,7 @@ import { type PlaceChoices, settle } from "./imports/places.ts";
 import { readRevive } from "./imports/revive.ts";
 import { example, FIELD_NAMES, firstChoices, fromSheet, readSheet, readText, type Sheet, type SheetChoices } from "./imports/sheet.ts";
 import { emptySource, type Remark, type Source } from "./imports/source.ts";
+import { isPublic } from "./follow.ts";
 import { load } from "./load.ts";
 import { toUnits } from "./orders.ts";
 import { addToLibrary, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, type Shelf } from "./pictures.ts";
@@ -279,10 +280,24 @@ async function finishedOne(db: D1Database, id: number): Promise<Kept> {
 	return JSON.parse(one.made) as Kept;
 }
 
-/** A picture from another server, or why there is none. */
-async function fetched(url: string, get: typeof fetch): Promise<Picture | string> {
+/** How many addresses are opened for one picture. */
+const MOST_STEPS = 5;
+
+/** A picture from another server, or why there is none. Its address is only words in a file, so each one that is opened has to be on the public web. */
+async function fetched(url: string, server: string, get: typeof fetch): Promise<Picture | string> {
 	try {
-		const response = await get(url, { headers: { Accept: "image/*" }, signal: AbortSignal.timeout(TIME_LIMIT) });
+		const signal = AbortSignal.timeout(TIME_LIMIT);
+		let [opened, step] = [url, 0];
+		let response: Response;
+		for (;;) {
+			if (!isPublic(opened, server)) return "Its address isn’t one on the public web.";
+			response = await get(opened, { headers: { Accept: "image/*" }, redirect: "manual", signal });
+			const next = response.headers.get("Location");
+			if (response.status < 300 || response.status >= 400 || !next) break;
+			await response.body?.cancel().catch(() => {});
+			if (++step >= MOST_STEPS || !URL.canParse(next, opened)) return "Its server sends this on too often.";
+			opened = new URL(next, opened).href;
+		}
 		if (!response.ok || !response.body) return `Its server answered with an error (${response.status}).`;
 		const parts: Uint8Array[] = [];
 		let size = 0;
@@ -312,7 +327,15 @@ async function fetched(url: string, get: typeof fetch): Promise<Picture | string
 }
 
 /** Copy some of an import's pictures from the old server, and say how many are left. */
-export async function fetchPictures(db: D1Database, shelf: Shelf, id: number, actor: Actor, now: number, get: typeof fetch = fetch): Promise<number> {
+export async function fetchPictures(
+	db: D1Database,
+	shelf: Shelf,
+	id: number,
+	server: string,
+	actor: Actor,
+	now: number,
+	get: typeof fetch = fetch,
+): Promise<number> {
 	const made = await finishedOne(db, id);
 	const urls = [...new Set(made.pictures.map((one) => one.url))].slice(0, AT_ONCE);
 	if (urls.length === 0) return 0;
@@ -320,7 +343,7 @@ export async function fetchPictures(db: D1Database, shelf: Shelf, id: number, ac
 		.prepare("SELECT id, name, alt FROM creatives WHERE id IN (SELECT value FROM json_each(?))")
 		.bind(JSON.stringify(made.pictures.map((one) => one.creative)))
 		.all<{ id: number; name: string; alt: string }>();
-	const found = await Promise.all(urls.map((url) => fetched(url, get)));
+	const found = await Promise.all(urls.map((url) => fetched(url, server, get)));
 	const steps: D1PreparedStatement[] = [];
 	for (const [at, url] of urls.entries()) {
 		const its = made.pictures.filter((one) => one.url === url && ads.some((ad) => ad.id === one.creative));

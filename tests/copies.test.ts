@@ -5,8 +5,11 @@ import type { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { amend, COPIED, quoting, type Weighed, type Wish } from "../src/flight/amend.ts";
-import { renew } from "../src/flight/billing.ts";
+import { rememberServer } from "../src/flight/address.ts";
+import { recordPayment, renew } from "../src/flight/billing.ts";
 import { isFilling, TIERS } from "../src/flight/engine.ts";
+import { writeInvoice } from "../src/flight/invoices.ts";
+import { correspond, sendLetters } from "../src/flight/letters.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { namedOn } from "../src/flight/named.ts";
 import { SOLD } from "../src/flight/orders.ts";
@@ -98,4 +101,30 @@ test("removing personal details takes out billing details and what was written w
 	await forget(db, sponsor, ACTOR, NOW);
 	const tables = sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[];
 	for (const { name } of tables) assert.doesNotMatch(JSON.stringify(sqlite.prepare(`SELECT * FROM "${name}"`).all()), /Lovelace|Secret Street|ada@/, name);
+});
+
+test("the name of a sponsor who is a person goes too, once it is changed, and so does an address in what a mail service said", async () => {
+	const { db, sqlite, sponsor, order } = await setUp();
+	await add(db, "sites", { business: "Loaf Ltd", letters: "auto", reply_to: "desk@shop.example" }, 1);
+	await add(db, "sponsors", { name: "Ada Lovelace" }, sponsor);
+	await add(db, "sponsors", { name: "Countess Ada", contact: "ada@northwind.example" }, sponsor);
+	await writeInvoice(db, order, {}, ACTOR, NOW);
+	await rememberServer(db, "https://ads.example");
+	await correspond(db, NOW);
+	await recordPayment(db, order, { amount: "1", day: "2027-01-10" }, ACTOR, NOW);
+	sqlite.exec(
+		`INSERT INTO letters (key, kind, order_id, site_id, at, address, subject, text, status, next) VALUES ('x', 'live', 1, 1, ${NOW}, 'ada@northwind.example', 'Hi', 'Hi', 'waiting', 1)`,
+	);
+	const refuses = { isAvailable: () => true, send: async () => Promise.reject(new Error("E_VALIDATION_ERROR: <ada@northwind.example> is no address")) };
+	await sendLetters(db, refuses, NOW);
+	assert.match(String(sqlite.prepare("SELECT error FROM letters WHERE key = 'x'").get()?.error), /the address/);
+	const everywhere = () =>
+		(sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all() as { name: string }[])
+			.map(({ name }) => `${name}: ${JSON.stringify(sqlite.prepare(`SELECT * FROM "${name}"`).all())}`)
+			.join("\n");
+	await forget(db, sponsor, ACTOR, NOW);
+	assert.doesNotMatch(everywhere(), /Lovelace|ada@/);
+	await add(db, "sponsors", { name: "Sponsor 1" }, sponsor);
+	assert.doesNotMatch(everywhere(), /Lovelace|Countess|ada@/);
+	assert.equal(JSON.parse(String(sqlite.prepare("SELECT words FROM invoices").get()?.words)).to, "Sponsor 1");
 });

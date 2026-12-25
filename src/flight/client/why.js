@@ -74,6 +74,7 @@
 			fetch(server + "/v1/report", {
 				method: "POST",
 				credentials: "omit",
+				referrerPolicy: "no-referrer",
 				cache: "no-store",
 				keepalive: true,
 				headers: { "Content-Type": "text/plain" },
@@ -130,7 +131,7 @@
 		panel.append(
 			make(
 				"p",
-				`${sponsor ? `From ${sponsor}, a sponsor of ${site}.` : `From a sponsor of ${site}.`} Chosen for this page, not for you: nothing about you is kept, and no cookie is set.${others ? " It can load files from other companies, which then learn your IP address and browser." : ""}`,
+				`${sponsor ? `From ${sponsor}, a sponsor of ${site}.` : `From a sponsor of ${site}.`} It was chosen without a profile of you: nothing about you is kept, and no cookie is set.${others ? " It can load files from other companies, which then learn your IP address and browser." : ""}`,
 			),
 			said,
 			buttons,

@@ -8,6 +8,7 @@ import type { ActionElement, Block, BlockInteraction } from "@emdash-cms/blocks/
 
 import { ADMINISTRATOR } from "./alerts.ts";
 import { type Listed, load, naming } from "./load.ts";
+import { withoutLinks } from "./links.ts";
 import { ready } from "./schema.ts";
 import { beyond, isShared, listOf } from "./scope.ts";
 import type { View } from "./screens.ts";
@@ -255,13 +256,29 @@ const NOT_YOURS = "Your job here doesn’t include that. Ask an administrator.";
 
 /** Whether a record is also used on a site this person doesn't work on. */
 export async function reaches(db: D1Database, { sites }: Person, table: string | undefined, id: number): Promise<boolean> {
-	if (!sites || !table || !isShared(table)) return false;
+	if (!sites || !table) return false;
+	// An email or a request opens its order's private page, so it is as shared as that order is.
+	if (table === "letters" || table === "requests") {
+		const its = await db
+			.prepare(`SELECT order_id FROM ${table === "letters" ? "letters" : "sponsor_requests"} WHERE id = ?`)
+			.bind(id)
+			.first<{ order_id: number | null }>();
+		return its?.order_id ? reaches(db, { sites }, "orders", its.order_id) : false;
+	}
+	if (!isShared(table)) return false;
 	return (
 		(await db
 			.prepare(`SELECT 1 FROM ${table} WHERE id = ? AND id IN (${beyond(table, sites)})`)
 			.bind(id)
 			.first()) !== null
 	);
+}
+
+/** Which ad a sponsor's change is about. */
+export async function adOfChange(db: D1Database, id: unknown): Promise<number> {
+	const change = await db.prepare("SELECT creative_id FROM ad_answers WHERE id = ?").bind(id).first<{ creative_id: number }>();
+	if (!change) throw new Problem("That change is gone.");
+	return change.creative_id;
 }
 
 /** Refuse what someone's job or sites don't include, before anything is done. What a form names is checked where it is saved. */
@@ -280,9 +297,7 @@ export async function permit(db: D1Database, person: Person, interaction: BlockI
 		for (const id of Array.isArray(interaction.values.requests) ? interaction.values.requests : []) about.push(["requests", Number(id)]);
 	if (["change", "choose", "change-use"].includes(asked.verb)) {
 		const id = asked.verb !== "change-use" ? Number(action.split(":")[2]) : Number((value as { change?: unknown } | undefined)?.change);
-		const change = await db.prepare("SELECT creative_id FROM ad_answers WHERE id = ?").bind(id).first<{ creative_id: number }>();
-		if (!change) throw new Problem("That change is gone.");
-		about.push(["creatives", change.creative_id]);
+		about.push(["creatives", await adOfChange(db, id)]);
 	}
 	// Another picture goes in the ad itself, wherever that shows.
 	if (asked.verb === "amend" && action.split(":")[1] === "use") {
@@ -328,6 +343,7 @@ export async function inReach(
  * @param closed Whether the record is also used where they don't work.
  */
 export function fitting(blocks: Block[], person: Person, closed: boolean): Block[] {
+	const reads = closed || !works(person);
 	const fits = (one: ActionElement): boolean =>
 		!("action_id" in one) ||
 		(may(person, one.action_id as string, "value" in one ? one.value : undefined) && !(closed && !(one.action_id as string).startsWith("go:")));
@@ -344,6 +360,9 @@ export function fitting(blocks: Block[], person: Person, closed: boolean): Block
 					const elements = block.elements.filter(fits);
 					return elements.length > 0 ? [{ ...block, elements }] : [];
 				}
+				// Text to copy can hold a link that lets whoever has it act as the sponsor.
+				case "code":
+					return [reads ? { ...block, code: withoutLinks(block.code) } : block];
 				case "section":
 					return [block.accessory && !fits(block.accessory) ? { ...block, accessory: undefined } : block];
 				case "empty":
@@ -359,8 +378,21 @@ export function fitting(blocks: Block[], person: Person, closed: boolean): Block
 					const first = panels.findIndex((one) => one.label === block.panels[block.default_tab ?? 0]?.label);
 					return panels.length > 0 ? [{ ...block, panels, default_tab: Math.max(first, 0) }] : [];
 				}
-				default:
+				// Named one by one, so that a new kind of block is looked at here before anyone without the job for it gets it.
+				case "banner":
+				case "chart":
+				case "context":
+				case "divider":
+				case "fields":
+				case "header":
+				case "image":
+				case "meter":
+				case "stats":
+				case "table":
 					return [block];
+				default:
+					// The calendar is Flight's own kind of block, and only shows.
+					return (block as { type: string }).type === "calendar" ? [block] : [];
 			}
 		});
 	return some(blocks);

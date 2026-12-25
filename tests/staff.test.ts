@@ -6,6 +6,7 @@ import { test } from "node:test";
 import { type Mailer, sendAlerts } from "../src/flight/alerts.ts";
 import { propose } from "../src/flight/proposals.ts";
 import { forget, save } from "../src/flight/store.ts";
+import { fitting } from "../src/flight/staff.ts";
 import { everything } from "./helpers.ts";
 import { type Answer, BY, day, REAL, two } from "./two.ts";
 
@@ -290,6 +291,40 @@ test("each job does what it includes, and no more", async () => {
 	assert.equal((await sam.submit("save:placements:new", spot)).toast?.message, "Added.");
 	assert.equal((await sam.submit(`save:sites:${site}`, { name: "x" })).toast?.type, "error");
 	assert.equal((await sam.press("forget", sponsor)).toast?.type, "error");
+});
+
+test("a sponsor's private page is only opened by someone who may answer for them", async () => {
+	const { sam, ada, db, sqlite, job, put, order, creative, site, theirs, flightValues } = await two();
+	const key = "0123456789abcdef0123456789abcdef";
+	const its = `https://ads.example/order/${key}`;
+	sqlite.exec(`
+		INSERT INTO letters (id, key, kind, order_id, site_id, at, address, subject, text, status, next, sent) VALUES (90, 'mine', 'live', ${order}, ${site}, ${REAL}, 'a@b.example', 'It runs', 'Look at ${its} today. Bye', 'sent', 0, ${REAL});
+		INSERT INTO sponsor_requests (id, key, site_id, at, package, placements, pages, voice, starts, ends, currency, sponsored, website, email, "desc", ctatext, url, note, status)
+			VALUES (91, '${key}', ${site}, ${REAL}, 'Week', '', '', 0, '${day(1)}', '${day(7)}', 'USD', 'Asker', '', 'a@b.example', 'x', 'x', 'https://b.example/', '', 'new');
+	`);
+	const seen = async (who: typeof sam) => JSON.stringify([await who.visit("letters", 90), await who.visit("requests", 91)]);
+	assert.ok((await seen(ada)).includes(its));
+	await job("sell");
+	assert.match(await seen(sam), new RegExp(`order/${key}.*Asker.*${key}`));
+	await job("read");
+	const read = await seen(sam);
+	assert.match(read, /It runs/);
+	assert.match(read, /Look at .*Bye/, "the rest of the email stays");
+	assert.match(read, /Asker/);
+	assert.ok(!read.includes(key));
+
+	await put("flights", { ...flightValues, order_id: order, creative_id: creative, placement_id: theirs.placements });
+	await job("sell");
+	assert.ok(!JSON.stringify(await sam.visit("letters", 90)).includes(key), "its order is also used on another site");
+	assert.ok(await db.prepare("SELECT 1 FROM letters WHERE id = 90").first());
+});
+
+test("a kind of block nobody looked at is not shown to someone with a job", () => {
+	const drawn = [{ type: "calendar" }, { type: "context", text: "x" }, { type: "secret_thing" }] as unknown as Parameters<typeof fitting>[0];
+	assert.deepEqual(
+		fitting(drawn, { job: "manage" }, false).map((one) => one.type as string),
+		["calendar", "context"],
+	);
 });
 
 test("what is used on two sites is only read by someone of one", async () => {

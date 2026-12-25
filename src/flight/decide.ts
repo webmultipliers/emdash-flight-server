@@ -27,7 +27,7 @@ import {
 } from "./engine.ts";
 import { deadProblems } from "./found.ts";
 import { codeOf, isCode, keyOf, prove } from "./key.ts";
-import { type Thanked, thanked } from "./named.ts";
+import { namedOn, type Thanked, thanked } from "./named.ts";
 import { kindFits } from "./orders.ts";
 import { AIMS, type Aims, DEVICES, type Neighbor, opens, parts, readKeys, rulesOf, SOURCES, type Visit, WEEK } from "./pages.ts";
 import { LANGUAGE } from "./languages.ts";
@@ -241,6 +241,11 @@ function contender(row: FlightRow, turns: number, today: string, site: Site, rea
 export const CATEGORIES = "SELECT id, categories FROM sponsors WHERE categories <> ''";
 type Sells = Map<number, string[]>;
 const sellsOf = (rows: unknown[]): Sells => new Map((rows as { id: number; categories: string }[]).map((one) => [one.id, parts(one.categories)]));
+/** Whoever is thanked is on the page as anyone is. And an order with the whole page was drawn before the thank-you, or it would get a second try beside one that names only its own sponsor. */
+const thankedOnes = (sponsors: number[], sells: Sells): Neighbor[] => [NOBODY, ...sponsors].map((one) => neighbor(one, 0, sells));
+/** A neighbor who is no sponsor. */
+const NOBODY = 0;
+
 const neighbor = (sponsor: number, whole: number, sells: Sells): Neighbor => ({ sponsor, categories: sells.get(sponsor) ?? [], whole: whole === 1 });
 
 /** The flights as the rules see them on a day. */
@@ -385,6 +390,14 @@ export async function decide(
 	const sells = sellsOf(sponsors?.results ?? []);
 	const rows = candidates(flights.results as FlightRow[], today, sells, site, { said: asked.said, gpc, country });
 	const beside = ((owners?.results ?? []) as { id: number; whole: number }[]).map((one) => neighbor(one.id, one.whole, sells));
+	// Its token doesn't say whom it names, so it counts as naming everyone it could.
+	if (there.some((one) => one.flight === THANKS_ID))
+		beside.push(
+			...thankedOnes(
+				(await namedOn(db, site.id, today, true)).map((one) => one.id),
+				sells,
+			),
+		);
 	const spots = new Map((placements.results as ({ id: number; key: string; thanks: string } & Fills)[]).map((one) => [one.key, one]));
 	const stepsIn = (key: string) => {
 		const spot = spots.get(key);
@@ -412,15 +425,14 @@ export async function decide(
 
 	const answers: Answer[] = [];
 
+	const thanking: { index: number; fits: boolean }[] = [];
 	// What stays comes first, so the rest is chosen around it.
 	for (const [index, one] of asked.placements.entries()) {
 		const showing = one.token === "" ? null : await prove(db, one.token);
 		const spot = spots.get(one.id);
 		// A thank-you stays while nothing that was sold, and no step before it, has the placement.
 		if (showing?.flight === THANKS_ID) {
-			const fits = showing.placement === spot?.id && now - showing.issued <= LIFE;
-			const all = [...inPlacement(one.id), thanks()];
-			if (fits && explain(all, today, visit(one), shown, stepsIn(one.id)).chances.has(THANKS_ID)) answers[index] = { keep: true };
+			thanking.push({ index, fits: showing.placement === spot?.id && now - showing.issued <= LIFE });
 			continue;
 		}
 		const flight = showing && inPlacement(one.id).find((each) => each.id === showing.flight && each.placement === showing.placement);
@@ -435,6 +447,15 @@ export async function decide(
 			until(flight, ad.row);
 		}
 	}
+
+	// Whom it names isn't known here, so nothing is chosen around one: it stays only where all the others do.
+	const thankful =
+		thanking.length + answers.filter(Boolean).length === asked.placements.length &&
+		thanking.every(({ index, fits }) => {
+			const one = asked.placements[index];
+			return fits && explain([...inPlacement(one.id), thanks()], today, visit(one), shown, stepsIn(one.id)).chances.has(THANKS_ID);
+		});
+	if (thankful) for (const { index } of thanking) answers[index] = { keep: true };
 
 	const left = [...asked.placements.keys()].filter((index) => !answers[index]);
 	const order =
@@ -456,10 +477,11 @@ export async function decide(
 		let drawn = pick(chances(steps.includes(THANKS) ? [...here, thanks()] : here), random);
 		if (drawn === THANKS_ID) {
 			const spot = spots.get(one.id);
-			const fields = spot && (await thanked(db, site.id, today, spot.thanks, { beside, sells, hidden: asked.hidden }, random));
-			if (fields) {
+			const made = spot && (await thanked(db, site.id, today, spot.thanks, { beside, sells, hidden: asked.hidden }, random));
+			if (made) {
+				beside.push(...thankedOnes(made.ids, sells));
 				const token = await issue({ site: site.id, placement: spot.id, flight: THANKS_ID, creative: 0, issued: now }, await keyOf(db));
-				answers[index] = { keep: false, token, format: THANKS, fields };
+				answers[index] = { keep: false, token, format: THANKS, fields: made.says };
 				continue;
 			}
 			// Nobody to thank today, so the next step has it.

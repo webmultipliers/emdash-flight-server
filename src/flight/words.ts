@@ -88,7 +88,6 @@ export const SCRIPTS: string[] = asWords([
 /** The same as an attribute's words, for a page in another language than theirs. */
 export const scripted = (): string => (language() === "en" ? "" : JSON.stringify(Object.fromEntries(SCRIPTS.map((one) => [one, told(one)]))));
 
-export const many = (number: number, how?: Intl.NumberFormatOptions): string => number.toLocaleString(locale(), how);
 /** What a country or a language is called, by its code. */
 export const nameOf = (type: "region" | "language", code: string): string | undefined => {
 	const key = `${type} ${locale()}`;

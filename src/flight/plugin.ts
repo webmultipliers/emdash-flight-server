@@ -169,9 +169,9 @@ interface Outcome {
 }
 
 /** Copy pictures of an import, and say how far that got. The records are here already, so a failure here is only about the pictures. */
-async function copied(db: D1Database, shelf: Shelf, id: number, actor: Actor, now: number): Promise<string> {
+async function copied(db: D1Database, shelf: Shelf, id: number, server: string, actor: Actor, now: number): Promise<string> {
 	try {
-		const more = await fetchPictures(db, shelf, id, actor, now);
+		const more = await fetchPictures(db, shelf, id, server, actor, now);
 		return more > 0 ? `Pictures left to copy: ${more}.` : "";
 	} catch (error) {
 		console.error("[flight] An import's pictures weren't copied:", error);
@@ -656,11 +656,11 @@ async function act(
 			const many = await importNow(db, Number(value), actor, now);
 			return {
 				place: { view: "backup" },
-				done: `Imported: ${many.toLocaleString("en-US")} records. ${await copied(db, { library, bucket }, Number(value), actor, now)}`.trim(),
+				done: `Imported: ${many.toLocaleString("en-US")} records. ${await copied(db, { library, bucket }, Number(value), server, actor, now)}`.trim(),
 			};
 		}
 		case "import-pictures":
-			return { place: { view: "backup" }, done: await copied(db, { library, bucket }, Number(value), actor, now) };
+			return { place: { view: "backup" }, done: await copied(db, { library, bucket }, Number(value), server, actor, now) };
 		case "import-drop":
 			await putAway(db, Number(value));
 			return { place: { view: "backup" }, done: "Nothing was imported." };
@@ -1106,7 +1106,7 @@ export function createPlugin() {
 					const tags = address && tagged ? await tagsOf(address, tagged) : undefined;
 					const spot = one?.view === "placements" ? await pickOf(db, one.id, now) : undefined;
 					// What is also used elsewhere is only read here, and its results are for both. Its sponsor's own page can answer for them.
-					const closed = one ? await reaches(db, person, one.view, one.id) : false;
+					const closed = typeof id === "number" ? await reaches(db, person, view, id) : false;
 					const links =
 						!closed && person.job !== "read" && one?.view === "orders" && all.orders.some((each) => each.id === one.id) ? await linksOf(db, one.id) : undefined;
 					// Their links are for whoever sells, as an order's are. The Deals screen gets them without.

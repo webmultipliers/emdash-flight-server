@@ -68,6 +68,18 @@ test("a tool is told about a request and an order, in a message it can check", a
 	assert.equal(got.length, 2, "nothing is told twice");
 });
 
+test("a message that can't be written is tried again, and says so", async () => {
+	const { db, sqlite, got, one, tell, order, orderValues } = await connected();
+	await tell();
+	await save(db, "orders", order, { ...orderValues, status: "paused" }, ACTOR, NOW);
+	sqlite.exec("ALTER TABLE payments RENAME TO payments_away");
+	await tell();
+	assert.deepEqual([got.length, (await one()).tries, (await one()).error], [0, 1, "This server couldn’t write the message."]);
+	sqlite.exec("ALTER TABLE payments_away RENAME TO payments");
+	await tell(NOW + 600);
+	assert.deepEqual([got.length, (await one()).tries, (await one()).error], [1, 0, ""]);
+});
+
 test("contact details, and the keys of private pages, stay here unless they are asked for", async () => {
 	for (const people of [false, true]) {
 		const { db, sponsor, got, ask, tell, order, orderValues } = await connected(undefined, people);

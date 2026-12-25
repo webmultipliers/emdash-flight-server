@@ -13,7 +13,7 @@ import type { Neighbor } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { type SiteRow, toSite } from "./sites.ts";
 import { speak } from "./speaking.ts";
-import { esc, page, say } from "./sponsor.ts";
+import { esc, page, say } from "./shell.ts";
 import { addDays, dayIn } from "./time.ts";
 import { t } from "./words.ts";
 
@@ -81,19 +81,22 @@ export async function thanked(
 	words: string,
 	{ beside, sells, hidden }: { beside: Neighbor[]; sells: Map<number, string[]>; hidden: string[] },
 	random: () => number,
-): Promise<Thanked | null> {
+): Promise<{ says: Thanked; ids: number[] } | null> {
 	const kept: Thanked = { words: words || THANK_WORDS, sponsors: [] };
-	const names: { at: number; name: string; url: string }[] = [];
+	const ids: number[] = [];
+	const names: { at: number; id: number; name: string; url: string }[] = [];
 	for (const one of await namedOn(db, site, today, true)) {
 		if (apart({ sponsor: one.id, categories: sells.get(one.id) ?? [], whole: false }, beside)) continue;
 		if (hidden.length > 0 && hidden.includes((await codeOf(db, one.id)) ?? "")) continue;
-		names.push({ at: random(), name: one.name, url: /^https?:\/\/[^\s"'<>]+$/i.test(one.website) ? one.website : "" });
+		names.push({ at: random(), id: one.id, name: one.name, url: /^https?:\/\/[^\s"'<>]+$/i.test(one.website) ? one.website : "" });
 	}
-	for (const { name, url } of names.sort((a, b) => a.at - b.at)) {
+	for (const { id, name, url } of names.sort((a, b) => a.at - b.at)) {
 		const more = { ...kept, sponsors: [...kept.sponsors, { name, url }] };
-		if (size(more) <= MOST_BYTES) kept.sponsors = more.sponsors;
+		if (size(more) > MOST_BYTES) continue;
+		kept.sponsors = more.sponsors;
+		ids.push(id);
 	}
-	return kept.sponsors.length > 0 ? kept : null;
+	return ids.length > 0 ? { says: kept, ids } : null;
 }
 
 /** A sponsor's name, as a link to their website where they have one. The address is checked again here, because a backup can bring any. */

@@ -31,7 +31,7 @@ If someone else gets a part of what you earn, such as a writer or whoever sold t
 Under **Reports**, **Shares**, open **Give or change a share**: who, of which placement or package, how many percent, and from which day on.
 
 - The table says what each person is due of what [each month earned](payments.md#what-you-earned-in-each-month), and what stays with you. It goes by what was earned, not by what was paid.
-- An order that was booked from a package's request goes by the shares of that package, if it has any. Any other goes by its placements: by [what each flight costs](payments.md#what-each-line-costs) where you said so, or else its price counts alike for each of its flights and each post or episode. Those last have no shares of their own, so their part stays with you.
+- An order that was booked from a package's request goes by the shares of that package, on the days it has any. On other days, and for any other order, it goes by the placements: by [what each flight costs](payments.md#what-each-line-costs) where you said so, or else its price counts alike for each of its flights and each post or episode. Those last have no shares of their own, so their part stays with you.
 - All shares of one placement or package come to 100% at most, on every day.
 - **To change one**, save another percent from a later day. 0 ends it. What was due before stays.
 - A share can't start in a month that is closed, and what was due in a closed month never changes. When an order of such a month changes later, the difference is in the month that is open then. So it is when you change what its lines cost.

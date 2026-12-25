@@ -5,6 +5,7 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
 import { activity, readLooking } from "../src/flight/activity.ts";
+import { correspond } from "../src/flight/letters.ts";
 import { load, PAGE, wantOf } from "../src/flight/load.ts";
 import { report } from "../src/flight/report.ts";
 import { ready } from "../src/flight/schema.ts";
@@ -268,6 +269,60 @@ test("what is over is archived, stays in reports and can be brought back", async
 		NOW,
 	);
 	assert.deepEqual(await listed("sponsors"), [sponsor], "a new booking brings its sponsor back");
+});
+
+test("with 600 live orders a pause is quick, and asks the database about as often as with one", async () => {
+	const trips = [];
+	for (const many of [1, 600]) {
+		const sqlite = new DatabaseSync(":memory:");
+		const db = d1(sqlite);
+		await ready(db);
+		await add(db, "sites", { name: "Shop", key: "shop", domains: "shop.example", time_zone: "UTC" });
+		await add(db, "placements", { site_id: "1", name: "Top", key: "top" });
+		const n = `WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < ${many})`;
+		sqlite.exec(`
+			CREATE TABLE users (id TEXT, name TEXT, email TEXT, role INTEGER, disabled INTEGER DEFAULT 0, created_at TEXT);
+			UPDATE sites SET letters = 'ask';
+			INSERT INTO meta (key, value) VALUES ('server', 'https://ads.example') ON CONFLICT DO NOTHING;
+			${n} INSERT INTO sponsors (id, name, contact) SELECT i, 'Sponsor ' || i, 'ada' || i || '@example.com' FROM n;
+			${n} INSERT INTO creatives (id, sponsor_id, format, sponsored, "desc", ctatext, url) SELECT i, i, 'text', 'Sponsor ' || i, 'Message', 'Go', 'https://example.com/' FROM n;
+			${n} INSERT INTO orders (id, sponsor_id, kind, status, starts, ends, currency) SELECT i, i, 'paid', 'authorized', '${TODAY}', '${addDays(TODAY, 20)}', 'USD' FROM n;
+			${n} INSERT INTO flights (id, order_id, creative_id, placement_id, tier, starts, ends) SELECT i, i, i, 1, 'paid', '${TODAY}', '' FROM n;
+		`);
+		await correspond(db, REAL);
+		let count = 0;
+		const watched = (one: D1PreparedStatement): D1PreparedStatement =>
+			new Proxy(one, {
+				get(its, name) {
+					const value = its[name as keyof D1PreparedStatement] as (...values: unknown[]) => unknown;
+					if (name === "bind") return (...values: unknown[]) => watched(value.apply(its, values) as D1PreparedStatement);
+					if (["run", "all", "first"].includes(String(name))) count++;
+					return value;
+				},
+			});
+		const watchedBatch = (some: D1PreparedStatement[]) => {
+			count++;
+			return db.batch(some);
+		};
+		const counted = { prepare: (text: string) => watched(db.prepare(text)), batch: watchedBatch };
+		Object.assign(env, { FLIGHT_DB: counted, DB: db });
+		const route = createPlugin().routes?.admin as unknown as { handler: (ctx: object) => Promise<{ toast?: { type: string; message: string } }> };
+		const { toast } = await route.handler({
+			input: { type: "block_action", action_id: "pause", value: 1, page: "/orders" },
+			user: { id: "ada", role: 50, email: "ada@example.com" },
+			request: { url: "https://ads.example/_emdash/api" },
+		});
+		assert.equal(toast?.type, "success", toast?.message);
+		assert.equal(sqlite.prepare("SELECT status FROM orders WHERE id = 1").get()?.status, "paused");
+		trips.push(count);
+		const from = performance.now();
+		await correspond(db, REAL, true);
+		// It took 4 seconds when the work grew with the square of the orders, and takes 0.05.
+		assert.ok(performance.now() - from < 1000, `${performance.now() - from} ms`);
+	}
+	// A few more only because long lists go in pieces.
+	assert.ok(trips[1] - trips[0] <= 4, trips.join(" and "));
+	assert.ok(trips[0] <= 40, `${trips[0]} trips`);
 });
 
 test("the calendar draws 10,000 bookings that are all still to come", async () => {

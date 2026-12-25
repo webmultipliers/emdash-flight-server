@@ -44,6 +44,24 @@ test("a package's shares come before its placements', and a price counts alike f
 	assert.deepEqual(amounts([line(1000)], lines, order({ placements: [7, 8], mentions: 2 })), [[1, 125]]);
 });
 
+test("a package's shares hold only on their own days, and the placements' on the others", () => {
+	const pack = { record: "package", record_id: 3 } as const;
+	const lines = [share(1, 50), share(2, 20, { ...pack, starts: "2027-04-16" }), share(2, 0, { ...pack, id: 9, starts: "2027-05-01" })];
+	const long = order({ package_id: 3, starts: "2027-03-01", ends: "2027-05-31" });
+	const month = (of: string) => amounts([line(3000, { of, month: of })], lines, long);
+	assert.deepEqual(month("2027-03"), [[1, 1500]], "before it");
+	assert.deepEqual(month("2027-04"), [
+		[2, 300],
+		[1, 750],
+	]);
+	assert.deepEqual(month("2027-05"), [[1, 1500]], "after it");
+	const priced = line(3000, { flights: [{ placement: 7, amount: 3000, starts: "2027-04-01", ends: "2027-04-30" }] });
+	assert.deepEqual(amounts([priced], lines, long), [
+		[2, 300],
+		[1, 750],
+	]);
+});
+
 async function running() {
 	const its = await setUp();
 	const { db, sqlite } = its;

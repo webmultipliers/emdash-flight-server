@@ -19,6 +19,25 @@ test("money is stored in its smallest unit", () => {
 	assert.equal(toUnits("1250", "JPY"), 1250);
 	assert.equal(toUnits("1.005", "USD"), null);
 	assert.equal(toUnits("free", "USD"), null);
+	const read = (currency: string, ...typed: string[]) => typed.map((one) => toUnits(one, currency));
+	assert.deepEqual(
+		read("EUR", "12,50", "350,5", "1.250,50", "1 250,50", "1.250.000", "1,250", "1,250,000", "1,25,000.50"),
+		[1250, 35050, 125050, 125050, 125000000, 125000, 125000000, 12500050],
+	);
+	assert.deepEqual(read("EUR", "1.250", "1,2,5", "12,5,0", "1,250,50", "12,", ",50", "1.250.50", "12,505", "0,505", "-5"), [
+		null,
+		null,
+		null,
+		null,
+		null,
+		null,
+		null,
+		1250500,
+		null,
+		null,
+	]);
+	assert.deepEqual(read("JPY", "12,50", "1,250", "1.250", "1250"), [null, 1250, null, 1250]);
+	assert.deepEqual(read("KWD", "1.250", "1,25", "0,250", "1,250", "12,345.678", "12.345,678"), [1250, 1250, 250, null, 12345678, 12345678]);
 	assert.equal(fromUnits(125050, "USD"), "1250.50");
 	assert.equal(fromUnits(5, "USD"), "0.05");
 });

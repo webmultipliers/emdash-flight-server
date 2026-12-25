@@ -143,6 +143,7 @@ export default {
 	"Your ad has {0}% of the views{1}.": "لإعلانك {0}% من المشاهدات{1}.",
 	" until {0}": " حتى {0}",
 	"New share, in percent": "النسبة الجديدة، بالمئة",
+	"See what it costs": "اعرف التكلفة",
 	"Take a break": "خذ فترة توقف",
 	"Your ad stops for some days, and gets as many days more at the end. It costs nothing.":
 		"يتوقف إعلانك لبعض الأيام، ويحصل على العدد نفسه من الأيام في النهاية. لا يكلف ذلك شيئًا.",

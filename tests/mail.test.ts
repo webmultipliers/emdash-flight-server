@@ -305,6 +305,28 @@ test("a stranger who makes up codes starts only a few emails a day, and none as 
 	assert.deepEqual([rows("emails"), total("served")], [MOST_NEW, counted]);
 });
 
+test("a flood of clicks stops at the day's limit, as loads do, and what is written has an end", async () => {
+	const { db, flights, opens, clicks, settled, total, forget, sqlite } = await sending();
+	sqlite.exec("UPDATE sites SET ceiling = 2");
+	// One ad for everyone: which readers get which is drawn with a key that is new each time.
+	for (const one of [flights.b, flights.house]) await add(db, "flights", { enabled: false }, one);
+	forget();
+	for (let turn = 0; turn < 4; turn++) {
+		for (const reader of readers(6)) {
+			await opens(reader);
+			await clicks(reader);
+		}
+		await settled();
+	}
+	const { most } = sqlite.prepare("SELECT MAX(MAX(served, clicks)) AS most FROM totals").get() as { most: number };
+	assert.equal(most, 2);
+	const kept = total("loads + clicks", "email_totals");
+	await opens("one-more");
+	await clicks("one-more");
+	await settled();
+	assert.equal(total("loads + clicks", "email_totals"), kept);
+});
+
 test("where nothing runs, the picture has nothing in it, and where a picture is gone too", async () => {
 	const { db, bucket, opens, clicks, settled, pass, total, flights, forget } = await sending();
 	const empty = new TextDecoder().decode(nothing(600));

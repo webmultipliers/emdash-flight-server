@@ -24,6 +24,8 @@ function png(): Uint8Array<ArrayBuffer> {
 	return data;
 }
 
+const SERVER = "https://ads.example";
+
 /** With `source.json`, what waits has what Revive's files never do, such as pages and hours, and is from a server that isn't read any more. */
 async function reading(name: "revive.sql" | "source.json") {
 	const records = await setUp();
@@ -88,8 +90,8 @@ test("records come as they were, but as a draft", async () => {
 	assert.deepEqual([post.enabled, post.pages, post.weekdays, post.hours], [0, "/seeds,/", "mon,tue", "9-17"]);
 	assert.equal(all.creatives.find((one) => one.name === "Spring text")?.desc, "Spades & forks.");
 
-	assert.equal(await fetchPictures(db, shelf, id, ACTOR, NOW, get), 0);
-	assert.deepEqual(asked, ["https://garden.example/uploads/spade.png"]);
+	assert.equal(await fetchPictures(db, shelf, id, SERVER, ACTOR, NOW, get), 0);
+	assert.deepEqual(asked, ["https://garden.example.com/uploads/spade.png"]);
 	const picture = (await everything(db)).creatives.find((one) => one.name === "Spring picture");
 	assert.deepEqual([picture?.img_width, picture?.alt, shelf.files.has(picture?.img ?? "")], [300, "A spade", true]);
 	await assert.rejects(importNow(db, id, ACTOR, NOW), /imported or put away already/);
@@ -101,7 +103,7 @@ test("Revive's campaigns, banners and zones become orders, ads and flights", asy
 	await assert.rejects(chooseFor(db, id, { time_zone: "Mars", currency: "EUR", pictures: "" }), /time zone/);
 	await assert.rejects(chooseFor(db, id, { time_zone: "UTC", currency: "EU", pictures: "" }), /currency/);
 	await assert.rejects(chooseFor(db, id, { time_zone: "UTC", currency: "EUR", pictures: "images" }), /in full/);
-	await chooseFor(db, id, { time_zone: "America/New_York", currency: "EUR", pictures: "https://ads.harbour.example/images/" });
+	await chooseFor(db, id, { time_zone: "America/New_York", currency: "EUR", pictures: "https://ads.harbour.example.com/images/" });
 
 	const { left } = (await look()).plan;
 	const why = (what: string) =>
@@ -137,11 +139,11 @@ test("Revive's campaigns, banners and zones become orders, ads and flights", asy
 		["words", "text", ""],
 	]);
 
-	assert.equal(await fetchPictures(db, shelf, id, ACTOR, NOW, get), 0);
+	assert.equal(await fetchPictures(db, shelf, id, SERVER, ACTOR, NOW, get), 0);
 	const { finished } = await importing(db, NOW);
 	assert.match(
 		JSON.stringify(finished[0].made.left),
-		/Our own","why":"Its server answered with an error \(404\)\. Upload it here yourself: https:\/\/ads\.harbour\.example\/images\/own\.png/,
+		/Our own","why":"Its server answered with an error \(404\)\. Upload it here yourself: https:\/\/ads\.harbour\.example\.com\/images\/own\.png/,
 	);
 	assert.equal(finished[0].made.fetched.length, 3);
 });
@@ -165,12 +167,25 @@ test("what is here already is used, and isn't changed", async () => {
 	assert.deepEqual(counts(sqlite), before, "what was here stays");
 });
 
+test("a picture is opened only on the public web, wherever its server sends that on to", async () => {
+	const { db, id, shelf } = await reading("source.json");
+	await importNow(db, id, ACTOR, NOW);
+	const asked: string[] = [];
+	const get = (async (url: string, init: RequestInit) => {
+		asked.push(`${init.redirect} ${url}`);
+		return new Response(null, { status: 302, headers: { Location: asked.length > 1 ? "http://192.168.0.1/spade.png" : "/new/spade.png" } });
+	}) as unknown as typeof fetch;
+	assert.equal(await fetchPictures(db, shelf, id, SERVER, ACTOR, NOW, get), 0);
+	assert.deepEqual(asked, ["manual https://garden.example.com/uploads/spade.png", "manual https://garden.example.com/new/spade.png"]);
+	assert.equal(shelf.files.size, 0);
+});
+
 test("an import is taken back whole, with its pictures, or not at all", async () => {
 	const { db, id, shelf, get, sqlite, shelved } = await reading("revive.sql");
-	await chooseFor(db, id, { time_zone: "UTC", currency: "USD", pictures: "https://ads.harbour.example/images" });
+	await chooseFor(db, id, { time_zone: "UTC", currency: "USD", pictures: "https://ads.harbour.example.com/images" });
 	const before = counts(sqlite);
 	await importNow(db, id, ACTOR, NOW);
-	await fetchPictures(db, shelf, id, ACTOR, NOW, get);
+	await fetchPictures(db, shelf, id, SERVER, ACTOR, NOW, get);
 	const after = counts(sqlite);
 	const all = await everything(db);
 	const order = all.orders.find((one) => one.name === "Boat show") as Order;

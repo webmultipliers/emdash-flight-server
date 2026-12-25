@@ -119,6 +119,17 @@ test("what comes in covers the parts from the first on, to the cent and in any o
 	);
 });
 
+test("a deposit of which a part went back doesn't start an ad, until what is left covers the first part again", async () => {
+	const { read, pay } = await parted({ status: "draft", prepaid: true, deposit: true });
+	await pay("250.49");
+	await pay("100", true);
+	await pay("0.01");
+	await pay("99.99");
+	assert.equal((await read()).status, "draft");
+	await pay("0.01");
+	assert.equal((await read()).status, "authorized");
+});
+
 test("a deposit starts an ad only where it was said to be enough", async () => {
 	const draft = { status: "draft", prepaid: true };
 	const whole = await parted(draft);

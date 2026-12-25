@@ -2,7 +2,7 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
-import { MOST_FILE, type Size } from "../backup.ts";
+import { MOST_FILE, MOST_RECORDS, type Size } from "../backup.ts";
 import type { Importing } from "../import.ts";
 import type { Records } from "../store.ts";
 import { dayIn, written } from "../time.ts";
@@ -56,15 +56,18 @@ const inMb = (bytes: number): string => `${(Math.ceil(bytes / 100_000) / 10).toL
 
 /** How big the file is, and whether a server can still be made from it. */
 function sized({ files, last }: Size, zone: string): Block {
-	const most = `A new server takes a file of up to ${inMb(MOST_FILE)}`;
-	const was = last && `the last one, from ${written(dayIn(last.at, zone))}, was ${inMb(last.size)}`;
+	const most = `A new server takes a file of up to ${inMb(MOST_FILE)}, of which up to ${inMb(MOST_RECORDS)} are records`;
+	const records = last?.records ?? 0;
+	const was =
+		last &&
+		`the last one, from ${written(dayIn(last.at, zone))}, was ${inMb(last.size)}${records > MOST_RECORDS ? `, and its records were ${inMb(records)}` : ""}`;
 	const now = `the pictures and files here are ${inMb(files)} of it, before any record`;
-	if (files > MOST_FILE || (last && last.size > MOST_FILE))
+	if (files > MOST_FILE || (last && last.size > MOST_FILE) || records > MOST_RECORDS)
 		return {
 			type: "banner",
 			variant: "alert",
 			title: "It is too big to make a server from",
-			description: `${most}, and ${files > MOST_FILE || !was ? now : was}. Go on downloading it: nothing is missing in it, and any program opens it. To make it smaller, delete pictures no ad uses from the media library.`,
+			description: `${most}, and ${files > MOST_FILE || !was ? now : was}. Go on downloading it: nothing is missing in it, and any program opens it. ${records > MOST_RECORDS ? "Pictures don’t change that part." : "To make it smaller, delete pictures no ad uses from the media library."}`,
 		};
 	return { type: "context", text: `${most}. ${was ? `${was[0].toUpperCase()}${was.slice(1)}.` : `${now[0].toUpperCase()}${now.slice(1)}.`}` };
 }

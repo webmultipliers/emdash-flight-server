@@ -2,6 +2,31 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.3
+
+Fixes from a second check of everything, end to end. An ad costs what it did.
+
+- **Security:** What people with a job in the admin and programs with a key can read is held to what [the guide](docs/admin.md) says. Nobody outside could use the gaps. Update if either works on your server.
+- **One ad that fails stops only itself.** On a page with several ads, one that couldn't be drawn kept the others from ever being asked for. A countdown in a link's text or a business name did it, and works now.
+- **A late no takes an ad away.** Where a consent tool answered after another company's ad was there already, the ad stayed. [What counts as a yes](docs/consent.md) says when a tool should answer.
+- **Ads are counted and asked for more exactly.** A slot that left the page before its ad arrived counts nothing. A page whose text keeps changing asks once for a word, and not at each change.
+- **Pages never send their full address**, whatever your website's own rule is. The script to paste says so too. If you paste it anew, you have both, but you don't need to.
+- **The box behind an ad's label** says that the ad was chosen without a profile of the reader. "Chosen for this page" wasn't true of an ad for a city or an hour.
+- **An amount such as 12,50 is read as twelve and a half**, and no longer as 1,250. One that can be read two ways isn't taken.
+- **Payments aren't lost when you connect another Stripe account** or make a server from a backup: what was paid on a page of the account before is found, or you are told. A prepaid order doesn't start by itself while a part of its deposit went back. When a partner's share of a package ends, the shares of its placements count again.
+- **Claude and other programs can't do the same thing twice.** Credit and invoices are refused when the same is sent again within ten minutes, as payments were.
+- **Removing personal details finds more of them:** what a mail service said about an email, and the sponsor's earlier names on invoices and agreements.
+- **Emails keep their reason while they wait**, however long ago it was, and one message to another tool that can't be written no longer holds up the rest.
+- **A whole-page ad and a competitor's thank-you** no longer show on one page.
+- **What strangers can make the server write in a day has an end** for counts, emails and tracked links too.
+- **Saving is quick with many orders.** With 600 that run, each save took four seconds longer than it had to.
+- **A save always says what became of it**, also when you pressed something else meanwhile.
+- **What an update has to fill in is tried again** until it is done.
+- **The Backup screen counts films**, and says how much of a file can be records.
+- **Dates on sponsors' pages are your website's**, and no longer a day off far from Greenwich. One button is translated now.
+- **Updates install by themselves again** where only Claude's tools changed, and for a copy that has another name.
+- **Going back:** The buttons go back to 0.92.0 at the oldest. Versions before that show a political ad without its label, and an ad for one language to everyone.
+
 ## 0.99.2
 
 The two longest guides are two pages each now. Nothing else changes, and an ad costs what it did.
@@ -50,27 +75,27 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - A picture that an email loads is counted as an impression, and never as seen: Apple Mail loads pictures whether an email is read or not, and nothing can tell. Clicks that look automatic are counted beside the clicks.
 - **This was not tried in a real inbox yet**, only against a running server with made-up readers. Send yourself a test before you sell it.
 - An ad on a website costs what it did. An ad in an email is one request, and about a tenth of a database row when an email is opened by many at once. The server keeps a scrambled name for a reader whose ad changed, for 30 days: [Privacy](docs/privacy.md#readers-of-your-emails) has the words for your policy.
-- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the new place for an ad.
+- If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the new place for an ad.
 - **Going back:** Ads in emails don't show in an older version: their pictures are broken there until you come back.
 
 ## 0.95.0
 
 - **Channels are gone again.** Version 0.94.0 added a page **Channels** to sell a podcast, videos, social posts, events and print by the date. It is taken out: selling those well needs research first. Packages no longer have dates in a channel, and the calendar shows only your website. Sponsored posts and podcast episodes work as they did before 0.94.0, each as a line of an order with a tracked link.
-- **By hand:** If you made channels in 0.94.0, look at your packages and orders. A package that had dates in one now sells without them, and lines for a video, a social post, a community post, an event or a print ad are now sponsored posts.
-- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools no longer know channels.
+- If you made channels in 0.94.0, look at your packages and orders. A package that had dates in one now sells without them, and lines for a video, a social post, a community post, an event or a print ad are now sponsored posts.
+- If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools no longer know channels.
 
 ## 0.94.0
 
 - **Sell your podcast, videos and social posts by the date.** The new page **Channels**, under **Inventory**, takes whatever you sell by the date: a podcast, a video show, posts on a social account, a community, events or print. Say when it is out and how many sponsors one date has room for. A package can have some of its dates beside ad space, a sponsor gets the next free ones and reads which before asking, and one order and one results page cover all of it. The calendar shows which dates are free, and a date with too many sponsors says so.
 - An ad costs what it did.
-- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know channels.
-- **Going back:** The Version screen doesn't go back to before this version, because an older one would sell such a package without its dates.
+- If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know channels.
+- **Going back:** An older version would sell such a package without its dates.
 
 ## 0.93.0
 
 - **Your sponsors read their own language.** Under a site’s **Settings**, **Selling**, choose English, Spanish or Arabic. The media kit, the request form, private pages, proposals, insertion orders, invoices, results and emails are then in it, with its dates, numbers and prices, and Arabic runs from right to left. Your own words stay as you write them, and the admin stays in English. The translations were written by an AI: have someone who speaks the language read your pages first. [What changes and what doesn’t](docs/selling.md#speak-your-sponsors-language).
 - An ad costs what it did.
-- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the language of a site.
+- If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the language of a site.
 - **Going back:** An older version shows those pages and emails in English.
 
 ## 0.92.0
@@ -79,7 +104,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - **Try a change on a day that is over.** **Try a change**, under **Delivery**, shows how a past day would have been split with another share for a flight, or with one booking more. It uses the requests that day really had, changes nothing, and promises nothing about days to come. [How to use it](docs/selling.md#try-a-change-before-you-sell-it).
 - **Install the admin as an app.** On a phone or a computer, your browser can put it beside your other apps, in a window of its own. People who work here now stay signed in for 30 days. [How to](docs/admin.md#on-your-phone-or-as-an-app).
 - An ad costs what it did.
-- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know political ads.
+- If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know political ads.
 - **Going back:** An older version shows a political ad without its label and notice. Pause those orders first.
 
 ## 0.91.0
@@ -87,7 +112,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - **Your own styles on the pages sponsors see.** A site takes CSS under **Settings**, **Selling**, for its media kit, form, private pages, proposals and invoices. It can load nothing from elsewhere, so nobody else learns a private page's address, and one switch turns it off when a page can't be read. [What to write](docs/selling.md#give-the-pages-your-own-styles).
 - **Each website can have its own address.** With several websites on one server, sponsors of one see `sponsors.one.com` and sponsors of the other `sponsors.two.com`: in their emails, on every page and in each link the admin gives you. The address itself is that website's media kit. Links that are out already go on working, and the admin stays where it is. [How to set it up](docs/own-domain.md#several-websites).
 - An ad costs what it did.
-- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the new fields.
+- If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know the new fields.
 - **Going back:** An older version shows those pages without your styles, and its new links have the main address. A website's own address goes on opening them.
 
 ## 0.90.0
@@ -105,7 +130,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 - **Save a list the way you use it.** **Views**, beside **Columns**, keeps the search, the tab, the site, the sorting and the columns under a name, for you or for everyone who works on the server. [How views work](docs/admin.md#lists).
 - **Change up to 100 records at once.** Tick them in a list and press **Change them**: move orders or flights by some days, set their last day, pause or resume, turn on or off, add a tag, or archive what is over. You see what each one is now and would be, and why some can't change, before anything is saved. Each gets its own line under **Changes**, and what a colleague changed meanwhile is left alone. [How to](docs/admin.md#change-many-at-once).
 - **Tags, and fields of your own.** Sponsors, orders and creatives take tags such as "spring" and fields such as "Account manager: Ada". Lists can show both as columns, search them, and show only one tag. Sponsors never see them. [How to](docs/admin.md#tags-and-fields-of-your-own).
-- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools now know tags.
+- If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools now know tags.
 - **Going back:** An older version shows no saved views, tags or own fields. They are there again when you update.
 
 ## 0.88.0

@@ -4,6 +4,7 @@
  * page adds later with JavaScript isn't seen: a request for an ad is the proof.
  */
 
+import { startOf } from "./body.ts";
 import type { Placement } from "./store.ts";
 import { allows, homeOf, type Site } from "./sites.ts";
 import type { Page } from "./pages.ts";
@@ -78,7 +79,7 @@ async function open(address: string, site: Site, get: typeof fetch): Promise<{ p
 				`The website answered with an error (${response.status}). Its protection against robots may have stopped this check, so open the page yourself.`,
 				page,
 			);
-		return { page, html: (await response.text()).slice(0, MOST) };
+		return { page, html: new TextDecoder().decode(await startOf(response, MOST)) };
 	} catch {
 		return said("The page didn’t open in time. Check its address, or open it yourself.");
 	}

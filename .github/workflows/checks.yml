@@ -11,7 +11,8 @@ permissions:
 
 concurrency:
   group: checks-${{ github.ref }}
-  cancel-in-progress: true
+  # On main each one finishes: release.yml waits for it, so a cancelled one would leave a version out.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   checks:
@@ -25,6 +26,12 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # Each version is released on its own, and only the newest of a merge is (release.yml).
+      - if: github.repository == 'webmultipliers/emdash-flight-server'
+        run: |
+          git ls-remote --tags origin | sed 's|.*refs/tags/v||' > "$RUNNER_TEMP/tags"
+          new=$(sed -n 's/^## \([0-9.]*\)$/\1/p' CHANGELOG.md | while read -r one; do grep -qxF "$one" "$RUNNER_TEMP/tags" && break; echo "$one"; done)
+          test "$(echo "$new" | wc -w)" -le 1 || { echo "Release these one after the other, each in a merge of its own:" $new; exit 1; }
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm typecheck

@@ -216,4 +216,16 @@ test("a sponsor with credit stays, and a tool does what the screens do", async (
 	assert.deepEqual([used.balance, used.order.payment.credit_used, used.order.payment.owed], [["17.50 USD"], "12.50", "87.50"]);
 	assert.deepEqual((await call({ do: "put_back", order_id: next })).balance, ["30.00 USD"]);
 	assert.equal((await call({ do: "look", sponsor_id: sponsor })).lines.length, 3);
+	// A tool that sends the same again within minutes gives and uses nothing twice.
+	const tool = { ...ACTOR, via: "mcp" as const };
+	const again = async (now: number) => giveCredit(db, { sponsor }, { amount: "7", currency: "USD", why: "Late" }, tool, now);
+	await again(NOW);
+	await assert.rejects(again(NOW + 60), /a moment ago/);
+	await giveCredit(db, { sponsor }, { amount: "7", currency: "USD", why: "Late, for February" }, tool, NOW + 60);
+	await again(NOW + 700);
+	const use = (now: number) => useCredit(db, next, "10", tool, now);
+	await use(NOW + 700);
+	await assert.rejects(use(NOW + 760), /a moment ago/);
+	await use(NOW + 1400);
+	assert.equal((await has())[0].amount, 3000 + 3 * 700 - 2 * 1000);
 });

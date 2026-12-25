@@ -263,7 +263,14 @@ async function tellOne(db: D1Database, one: Connection, now: number, send: Send)
 		...changes.map((each) => ({ message: () => about(db, one, each, now), column: "last_change" as const, to: each.id })),
 	];
 	for (const { message, column, to } of steps) {
-		const made = await message();
+		let made: Message | null;
+		try {
+			made = await message();
+		} catch (error) {
+			// It is tried again as one that didn't arrive is, so nobody waits for it without a word.
+			console.error("[flight] A message to a connection couldn't be written:", error);
+			return failed(db, one, "This server couldn’t write the message.", now);
+		}
 		const why = made ? await post(one, made, now, send) : "";
 		if (why) return failed(db, one, why, now);
 		await db

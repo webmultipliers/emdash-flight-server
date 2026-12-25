@@ -60,10 +60,11 @@ function heldOn(lines: Share[], day: string): Map<number, number> {
 	return new Map([...held].filter(([, one]) => one.part > 0).map(([id, one]) => [id, one.part]));
 }
 
-/** Each day's parts of something, added up over some days, by person. */
-function heldOver(lines: Share[], from: string, to: string): Map<number, number> {
+/** Each day's parts of something, added up over some days, by person. `instead` is what holds in its place: on a day with a share of that, this has none. */
+function heldOver(lines: Share[], from: string, to: string, instead: Share[] = []): Map<number, number> {
 	const sums = new Map<number, number>();
-	for (let day = from; day <= to; day = addDays(day, 1)) for (const [id, part] of heldOn(lines, day)) sums.set(id, (sums.get(id) ?? 0) + part);
+	for (let day = from; day <= to; day = addDays(day, 1))
+		if (heldOn(instead, day).size === 0) for (const [id, part] of heldOn(lines, day)) sums.set(id, (sums.get(id) ?? 0) + part);
 	return sums;
 }
 
@@ -88,17 +89,18 @@ export interface Placed {
 
 /**
  * Split what orders earned. The shares of the package an order was booked from
- * come first. Without any, each flight's part goes by its placement: what its
- * own price earned, or else a like part for each flight and mention. Never
- * more than all of it, and what doesn't divide stays with the operator. Pure.
+ * come first, on the days they hold. On any other day, each flight's part goes
+ * by its placement: what its own price earned, or else a like part for each
+ * flight and mention. Never more than all of it, and what doesn't divide stays
+ * with the operator. Pure.
  */
 export function splitUp(lines: Line[], shares: Share[], orders: Map<number, Placed>): Due[] {
 	const of = new Map<string, Share[]>();
 	for (const one of shares) of.set(`${one.record} ${one.record_id}`, [...(of.get(`${one.record} ${one.record_id}`) ?? []), one]);
 	const over = new Map<string, Map<number, number>>();
-	const held = (key: string, from: string, to: string) => {
-		const about = `${key} ${from} ${to}`;
-		const found = over.get(about) ?? heldOver(of.get(key) ?? [], from, to);
+	const held = (key: string, from: string, to: string, instead = "") => {
+		const about = `${key} ${from} ${to} ${instead}`;
+		const found = over.get(about) ?? heldOver(of.get(key) ?? [], from, to, of.get(instead));
 		over.set(about, found);
 		return found;
 	};
@@ -106,7 +108,7 @@ export function splitUp(lines: Line[], shares: Share[], orders: Map<number, Plac
 	return lines.flatMap((line): Due[] => {
 		const order = orders.get(line.order_id);
 		if (!order) return [];
-		const packed = of.has(`package ${order.package_id}`);
+		const pack = `package ${order.package_id}`;
 		const due = (sums: Map<number, number>) =>
 			[...sums]
 				.map(([payee, amount]) => ({
@@ -116,22 +118,20 @@ export function splitUp(lines: Line[], shares: Share[], orders: Map<number, Plac
 				}))
 				.filter((one) => one.amount !== 0);
 		const sums = new Map<number, number>();
-		if (line.flights && !packed) {
-			for (const { placement, amount, starts, ends } of line.flights)
-				for (const [id, part] of held(`placement ${placement}`, starts, ends))
-					sums.set(id, (sums.get(id) ?? 0) + (amount * part) / (many(starts, ends) * WHOLE));
-			return due(sums);
-		}
+		const add = (amount: number, days: number, parts: Map<number, number>) => {
+			for (const [id, part] of parts) sums.set(id, (sums.get(id) ?? 0) + (amount * part) / (days * WHOLE));
+		};
 		const last = addDays(`${addDays(`${line.of}-28`, 4).slice(0, 7)}-01`, -1);
 		const from = order.starts > `${line.of}-01` ? order.starts : `${line.of}-01`;
 		const to = order.ends !== "" && order.ends < last ? order.ends : last;
 		// An order whose days moved away from a month is corrected by what held in all of it.
 		const [first, end] = from <= to ? [from, to] : [`${line.of}-01`, last];
 		const days = many(first, end);
-		const keys = packed ? [`package ${order.package_id}`] : order.placements.map((id) => `placement ${id}`);
-		const all = packed ? 1 : order.placements.length + order.mentions;
-		for (const key of keys) for (const [id, part] of held(key, first, end)) sums.set(id, (sums.get(id) ?? 0) + part);
-		return due(new Map([...sums].map(([id, part]) => [id, (line.amount * part) / (all * days * WHOLE)])));
+		add(line.amount, days, held(pack, first, end));
+		if (line.flights)
+			for (const { placement, amount, starts, ends } of line.flights) add(amount, many(starts, ends), held(`placement ${placement}`, starts, ends, pack));
+		else for (const id of order.placements) add(line.amount / (order.placements.length + order.mentions), days, held(`placement ${id}`, first, end, pack));
+		return due(sums);
 	});
 }
 

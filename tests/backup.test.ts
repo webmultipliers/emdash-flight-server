@@ -7,6 +7,7 @@ import { test } from "node:test";
 import { backup, KEPT, LEFT_OUT, restore, sizeOf } from "../src/flight/backup.ts";
 import { recordPayment, renew } from "../src/flight/billing.ts";
 import { linksOf } from "../src/flight/links.ts";
+import { repair } from "../src/flight/repairs.ts";
 import { ready } from "../src/flight/schema.ts";
 import { backups } from "../src/flight/screens/backup.ts";
 import { remove } from "../src/flight/store.ts";
@@ -71,12 +72,37 @@ test("a server is the same again from its backup", async () => {
 	await assert.rejects(restore(next, shelf.library, shelf.bucket, file, NOW), /has records already/);
 });
 
+test("a server made from a backup says what to look for in Stripe, and what fails after a restore is tried again", async () => {
+	const { db, sqlite, library, bucket, order } = await full();
+	const made = NOW + 86400;
+	sqlite.exec(
+		`INSERT INTO checkouts (ref, order_id, session, amount, currency, status, live, at, ends) VALUES ('${"a".repeat(32)}', ${order}, 'cs_live_1', 100, 'USD', 'paid', 1, ${NOW}, ${NOW + 60})`,
+	);
+	const file = await bytes(await backup(db, library, bucket, "0.12.0", made));
+	const [fresh, shelf] = [new DatabaseSync(":memory:"), storage()];
+	const next = d1(fresh);
+	await ready(next);
+	fresh.exec(
+		"CREATE TRIGGER broken BEFORE UPDATE ON meta WHEN old.key = 'repairs' AND NOT EXISTS (SELECT 1 FROM meta WHERE key = 'mended') BEGIN SELECT RAISE(ABORT, 'broken'); END",
+	);
+	assert.equal((await restore(next, shelf.library, shelf.bucket, file, made + 9 * 86400)).pictures, 1);
+	const kept = (key: string) => fresh.prepare("SELECT value FROM meta WHERE key = ?").get(key)?.value;
+	assert.match(String(fresh.prepare("SELECT text FROM alerts").get()?.text), /Connect Stripe again under Connections/);
+	assert.deepEqual([kept("looked-live"), kept("looked-test")], [String(made), String(made)]);
+	assert.notEqual(kept("repairs"), "[]");
+	fresh.exec("INSERT INTO meta (key, value) VALUES ('mended', '1')");
+	await repair(next);
+	assert.equal(kept("repairs"), "[]");
+});
+
 test("the size of the last backup is kept, and one too big to restore is said before it is needed", async () => {
 	const { db, library, bucket, sqlite } = await full();
 	const said = async () => JSON.stringify(backups(await everything(db), "https://ads.example", undefined, await sizeOf(db, library, bucket)));
-	assert.match(await said(), /up to 50 MB\. The pictures and files here are 0\.1 MB of it/);
+	assert.match(await said(), /up to 50 MB, of which up to 20 MB are records\. The pictures and files here are 0\.1 MB of it/);
 	const file = await bytes(await backup(db, library, bucket, "0.12.0", NOW));
-	assert.deepEqual((await sizeOf(db, library, bucket)).last, { size: file.length, at: NOW });
+	const { records = 0, ...last } = (await sizeOf(db, library, bucket)).last ?? {};
+	assert.deepEqual(last, { size: file.length, at: NOW });
+	assert.ok(records > 1000 && records < file.length, `${records} of ${file.length}`);
 	assert.match(await said(), /The last one, from January 10, 2027, was [\d.]+ MB\./);
 	assert.doesNotMatch(await said(), /too big/);
 
@@ -87,6 +113,22 @@ test("the size of the last backup is kept, and one too big to restore is said be
 	sqlite.prepare("UPDATE meta SET value = ? WHERE key = 'backup'").run(JSON.stringify({ size: 61_000_000, at: NOW }));
 	for (const name of ["one", "two", "three"]) await bucket.delete(`requests/${name}.png`);
 	assert.match(await said(), /too big to make a server from.*the last one, from January 10, 2027, was 61 MB/);
+	// Records need more memory than pictures of the same size.
+	sqlite.prepare("UPDATE meta SET value = ? WHERE key = 'backup'").run(JSON.stringify({ size: 30_000_000, records: 26_000_000, at: NOW }));
+	assert.match(await said(), /too big to make a server from.*was 30 MB, and its records were 26 MB/);
+});
+
+test("a film counts in the size of a backup once an ad plays it", async () => {
+	const { db, library, bucket, sqlite, creative } = await full();
+	const film = `${"B".repeat(26)}.mp4`;
+	const { files } = await sizeOf(db, library, bucket);
+	await library
+		.prepare("INSERT INTO media (id, filename, mime_type, size, storage_key, status) VALUES ('film', 'film.mp4', 'video/mp4', 9000000, ?, 'ready')")
+		.bind(film)
+		.run();
+	assert.equal((await sizeOf(db, library, bucket)).files, files);
+	sqlite.prepare("UPDATE creatives SET film = ? WHERE id = ?").run(film, creative);
+	assert.equal((await sizeOf(db, library, bucket)).files, files + 9_000_000);
 });
 
 test("a deleted record's number is never given out again, here or after a restore", async () => {

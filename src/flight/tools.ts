@@ -34,7 +34,7 @@ import { films, images, sized } from "./library.ts";
 import { closeStale } from "./pay.ts";
 import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { balances, creditsOf, endCredit, giveCredit, returnCredit, shortfall, useCredit } from "./credits.ts";
-import { linkAddress, type Links, linksOf, setLink } from "./links.ts";
+import { linkAddress, type Links, linksOf, setLink, withoutLinks } from "./links.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, suggested } from "./pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, MOST_PARTS, owing, PAYMENTS, STATUSES } from "./orders.ts";
 import { readSizes } from "./pictures.ts";
@@ -75,6 +75,7 @@ import {
 	setArchived,
 	homeFor,
 } from "./store.ts";
+import { reaches } from "./staff.ts";
 import { story, type Talk, talkOn } from "./talk.ts";
 import { LEFT } from "./days.ts";
 import { dayIn } from "./time.ts";
@@ -649,6 +650,8 @@ export const TOOLS: Record<string, Tool> = {
 			const { db, now, server, actor } = desk;
 			const all = await load(desk, wantOf({ view: table, id: which }, now));
 			const worn = table === "creatives" ? await wornOf(db, which, now, actor.sites) : null;
+			// Its links open all of it, so they aren't for whoever only works on a part.
+			const whole = !(await reaches(db, actor, table, which));
 			return {
 				note: UNTRUSTED,
 				record: told(table, which, all, now),
@@ -656,14 +659,16 @@ export const TOOLS: Record<string, Tool> = {
 				...(table === "orders" && {
 					flights: flightsOf(all, now, (order) => order === which),
 					mentions: mentionsOf(all, now, which),
-					links: shared(
-						homeFor(
-							all.orders.find((one) => one.id === which),
-							all,
-							server,
-						),
-						await linksOf(db, which),
-					),
+					links: whole
+						? shared(
+								homeFor(
+									all.orders.find((one) => one.id === which),
+									all,
+									server,
+								),
+								await linksOf(db, which),
+							)
+						: undefined,
 					came_of_clicks: came(await outcomes(db, { order: which, sites: actor.sites })),
 					own_numbers: ownNumbers(await figuresOf(db, { order: which })),
 					sponsor_asks: (await waitingOn(db, which, now, actor.sites)).map((one) => ({
@@ -975,12 +980,17 @@ export const TOOLS: Record<string, Tool> = {
 			const order = all.orders.find((each) => each.id === which);
 			const sponsor = order?.sponsor_id ?? whose;
 			if (!sponsor || !all.sponsors.some((each) => each.id === sponsor)) throw new Problem("There is no such sponsor or order.");
-			const lines = await creditsOf(db, sponsor);
-			const short = order && shortfall(order, (await audit(db, { order: order.id }, now, actor.sites)).all, lines, all);
+			const every = await creditsOf(db, sponsor);
+			// What a sponsor has elsewhere is not told to whoever doesn't work there.
+			const whole = !(await reaches(db, actor, "sponsors", sponsor));
+			const lines = whole ? every : every.filter((each) => order && each.order_id === order.id);
+			const short = order && shortfall(order, (await audit(db, { order: order.id }, now, actor.sites)).all, every, all);
 			return {
 				note: UNTRUSTED,
 				sponsor_id: sponsor,
-				balance: balances(lines, dayIn(now, all.sites[0]?.time_zone ?? "UTC")).map((each) => `${fromUnits(each.amount, each.currency)} ${each.currency}`),
+				balance: whole
+					? balances(lines, dayIn(now, all.sites[0]?.time_zone ?? "UTC")).map((each) => `${fromUnits(each.amount, each.currency)} ${each.currency}`)
+					: undefined,
 				lines: lines.slice(0, MOST).map((each) => ({
 					...{ id: each.id, day: each.day, what: each.kind, credit_id: each.of_id || each.id, order_id: each.order_id || undefined },
 					...{ amount: `${fromUnits(each.amount, each.currency)} ${each.currency}`, why: each.why, ends: each.ends || undefined },
@@ -1193,11 +1203,16 @@ export const TOOLS: Record<string, Tool> = {
 		async run(desk, { page }) {
 			const { now } = desk;
 			const { letters, part } = await load(desk, { now, list: { table: "letters", page, size: MOST } });
+			const elsewhere = new Set<number>();
+			if (desk.actor.sites)
+				for (const order of new Set(onPage(letters, part).map((one) => one.order_id)))
+					if (order && (await reaches(desk.db, desk.actor, "orders", order))) elsewhere.add(order);
 			return {
 				note: UNTRUSTED,
 				total: part?.total,
 				emails: onPage(letters, part).map(({ id: which, kind: about, order_id, request_id, address: to, subject, text, status, error, sent }) => ({
-					...{ id: which, about: LETTERS[about], order_id: order_id || null, request_id: request_id || null, to, subject, text, status, error },
+					...{ id: which, about: LETTERS[about], order_id: order_id || null, request_id: request_id || null, to, subject, status, error },
+					text: elsewhere.has(order_id) ? withoutLinks(text) : text,
 					sent: sent ? new Date(sent * 1000).toISOString() : null,
 				})),
 			};

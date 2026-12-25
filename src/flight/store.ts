@@ -259,7 +259,6 @@ export interface SponsorRequest {
 	brief: string;
 	/** What of its price is for that, or null where it has one price. */
 	post_price: number | null;
-	issues_price: number | null;
 	amount: number | null;
 	currency: string;
 	sponsored: string;
@@ -1524,12 +1523,9 @@ const LABELS: Record<string, string> = {
 	post_price: "price of its post or episode",
 	key: "last part of its link",
 	link: "address it leads to",
-	time: "time it goes out",
 	tax_label: "name of its tax",
 	invoice_prefix: "start of its invoice numbers",
 	invoice_first: "least invoice number",
-	sends: "how many it was sent to",
-	opens: "how many opened it",
 	reach: "how many it reached",
 	price: "price",
 	labels: "tags",
@@ -1694,10 +1690,13 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 			: old);
 	// The price of a line is in the currency of its order.
 	const currency = "order_id" in row ? (all.orders.find((one) => one.id === row.order_id)?.currency ?? "") : undefined;
-	const what = before
+	const said = before
 		? sentence(difference({ ...before, ...(currency && { currency }) } as unknown as Row, { ...row, ...(currency && { currency }) }))
 		: "Added";
-	if (what === "") return id as number;
+	if (said === "") return id as number;
+	const [was, name] = [String((old as { name?: string } | undefined)?.name ?? ""), String(row.name ?? "")];
+	const forgotten = table === "sponsors" && id !== null && was !== name && (await isForgotten(db, id));
+	const what = forgotten ? said.replace(`ame from “${was}” to “${name}”`, "ame changed") : said;
 
 	try {
 		const [result] = await db.batch([
@@ -1715,6 +1714,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 				)
 				.bind(...[now, actor.name, actor.via, ONE[table], ...(id === null ? [] : [id]), what]),
 			...(table === "creatives" && before ? keepWords(db, before as unknown as Creative, row, now) : []),
+			...(forgotten ? renaming(db, id, was, name) : []),
 			...movedPrices(db, table, id, before as unknown as Row | undefined, row, actor, now),
 		]);
 		if (result.meta.changes === 0)
@@ -1869,6 +1869,9 @@ export async function requestsOf(db: D1Database, { id, contact }: Sponsor): Prom
 	return results;
 }
 
+/** How the change log says it. */
+const FORGOTTEN = "Personal details removed";
+
 /**
  * Remove what is personal about a sponsor: how to reach them and the notes, here,
  * in their requests and in the change log. Their orders, ads and totals stay.
@@ -1886,6 +1889,14 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 		.all<{ id: number }>();
 	const ids = JSON.stringify(theirs.map((one) => one.id));
 	const emails = JSON.stringify(contactsOf(sponsor.contact.toLowerCase()).map((one) => one.email));
+	// A name they had before can be a person's too.
+	const { results: renamed } = await db
+		.prepare("SELECT what FROM changes WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%name from “%'")
+		.bind(id)
+		.all<{ what: string }>();
+	const names = JSON.stringify(
+		[sponsor.name, ...renamed.flatMap(({ what }) => /name from “(.*?)” to “/i.exec(what)?.[1] ?? [])].map((one) => one.trim().toLowerCase()),
+	);
 	await db.batch([
 		// Before the requests lose the addresses it is compared with.
 		db
@@ -1897,9 +1908,9 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 		// The same person, noted again as somebody to pitch.
 		db
 			.prepare(
-				`DELETE FROM prospects WHERE lower(trim(name)) = lower(?2) OR EXISTS (SELECT 1 FROM json_each(?1) WHERE value <> '' AND instr(lower(contact), value) > 0)`,
+				`DELETE FROM prospects WHERE lower(trim(name)) IN (SELECT value FROM json_each(?2)) OR EXISTS (SELECT 1 FROM json_each(?1) WHERE value <> '' AND instr(lower(contact), value) > 0)`,
 			)
-			.bind(emails, sponsor.name.trim()),
+			.bind(emails, names),
 		db
 			.prepare(
 				`UPDATE sponsor_requests SET email = '', note = '', brief = '', reply = '', original = '', agreed = CASE agreed WHEN '' THEN '' ELSE json_set(json_remove(agreed, '$.brief'), '$.email', '', '$.note', '') END
@@ -1928,14 +1939,16 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 			.bind(id),
 		db
 			.prepare(
-				`UPDATE letters SET address = '', subject = '', text = '', returned = '', status = CASE status WHEN 'sent' THEN status ELSE 'skipped' END
+				`UPDATE letters SET address = '', subject = '', text = '', returned = '', error = '', status = CASE status WHEN 'sent' THEN status ELSE 'skipped' END
 				WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1) OR (request_id <> 0 AND request_id IN (SELECT value FROM json_each(?2)))`,
 			)
 			.bind(id, ids),
 		// One made from a package is known only by the name in it.
 		db
-			.prepare("DELETE FROM proposals WHERE (order_id <> 0 AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)) OR lower(sponsor) = lower(?2)")
-			.bind(id, sponsor.name.trim()),
+			.prepare(
+				"DELETE FROM proposals WHERE (order_id <> 0 AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)) OR lower(trim(sponsor)) IN (SELECT value FROM json_each(?2))",
+			)
+			.bind(id, names),
 		// The public page of their results, with the name that agreed to it.
 		db.prepare("DELETE FROM showcases WHERE order_id IN (SELECT id FROM orders WHERE sponsor_id = ?)").bind(id),
 		// What was accepted, for how much and when stays. Who typed their name, and how their business was named, doesn't.
@@ -1960,13 +1973,15 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 		// There is nobody left to write to.
 		db.prepare("UPDATE orders SET reports = '', notice = '' WHERE sponsor_id = ?").bind(id),
 		// The log says what each field was before.
-		db.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%contact from%'").bind(id),
+		db
+			.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND (what LIKE '%contact from%' OR what LIKE '%name from “%')")
+			.bind(id),
 		// A sponsor can be a person, and their name is then no longer said to readers.
 		db.prepare("UPDATE sponsors SET contact = '', billing = '', notes = '', facts = '', listed = 0 WHERE id = ?").bind(id),
 		...["orders", "creatives"].map((one) => db.prepare(`UPDATE ${one} SET facts = '' WHERE sponsor_id = ?`).bind(id)),
 		db
-			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'sponsor', ?, 'Personal details removed')")
-			.bind(now, actor.name, actor.via, id),
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'sponsor', ?, ?)")
+			.bind(now, actor.name, actor.via, id, FORGOTTEN),
 	]);
 }
 
@@ -1975,6 +1990,18 @@ export interface Extra {
 	post?: { kind: string; site: number; name: string; day: string; link: string };
 	prices?: { ads: number; post: number } | null;
 }
+
+/** Whether a sponsor's personal details were removed, so that the name they had is no longer kept anywhere either. */
+const isForgotten = async (db: D1Database, id: number): Promise<boolean> =>
+	(await db.prepare("SELECT 1 FROM changes WHERE record = 'sponsor' AND record_id = ? AND what = ? LIMIT 1").bind(id, FORGOTTEN).first()) !== null;
+
+/** Give a sponsor's new name to what kept the old one for good. In the batch that changes it. */
+const renaming = (db: D1Database, id: number, from: string, to: string): D1PreparedStatement[] =>
+	[
+		"UPDATE agreements SET words = json_set(words, '$.sponsor', ?3) WHERE json_extract(words, '$.sponsor') = ?2 AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)",
+		"UPDATE invoices SET words = json_set(words, '$.to', ?3) WHERE json_extract(words, '$.to') = ?2 AND sponsor_id = ?1",
+		"UPDATE agreement_asks SET sponsor = ?3 WHERE sponsor = ?2 AND order_id IN (SELECT id FROM orders WHERE sponsor_id = ?1)",
+	].map((sql) => db.prepare(`${sql} AND EXISTS (SELECT 1 FROM sponsors WHERE id = ?1 AND name = ?3)`).bind(id, from, to));
 
 /** The newest order's ID, in the transaction that made it. */
 export const ORDER = "(SELECT MAX(id) FROM orders)";

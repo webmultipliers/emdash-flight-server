@@ -9,7 +9,7 @@
  */
 
 import type { Audited } from "./audit.ts";
-import { authorizing } from "./billing.ts";
+import { authorizing, fromTool, TWICE } from "./billing.ts";
 import { load } from "./load.ts";
 import { CREDITED, decimals, fromUnits, owing, partOf, priceIn, RECEIVED, toUnits } from "./orders.ts";
 import { isPaid, type Lines, pricedLines } from "./prices.ts";
@@ -173,16 +173,24 @@ export async function giveCredit(
 	if (ends !== "" && ends < today) throw new Problem("The last day is over already.");
 	const [record, id] = order ? (["order", order.id] as const) : (["sponsor", sponsor.id] as const);
 	const said = `${fromUnits(amount, currency)} ${currency}`;
+	// A tool has no form that says what it saw, so there the same credit within minutes is one that was sent twice.
+	const same = `EXISTS (SELECT 1 FROM credits WHERE sponsor_id = ?1 AND order_id = ?2 AND kind = 'given' AND amount = ?3 AND currency = ?4 AND why = ?5 AND at > ?12)`;
+	const since = fromTool(actor) ? now - TWICE : Number.MAX_SAFE_INTEGER;
 	const [made] = await db.batch([
 		db
 			.prepare(
 				`INSERT INTO credits (sponsor_id, order_id, kind, amount, currency, why, ends, day, at, actor)
-				SELECT ?1, ?2, 'given', ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE ${UNCHANGED(record, "?10", "?11")}`,
+				SELECT ?1, ?2, 'given', ?3, ?4, ?5, ?6, ?7, ?8, ?9 WHERE ${UNCHANGED(record, "?10", "?11")} AND NOT ${same}`,
 			)
-			.bind(sponsor.id, order?.id ?? 0, amount, currency, why, ends, today, now, actor.name, id, Math.min(seen ?? all.version, all.version)),
+			.bind(sponsor.id, order?.id ?? 0, amount, currency, why, ends, today, now, actor.name, id, Math.min(seen ?? all.version, all.version), since),
 		logged(db, "sponsor", sponsor.id, `Credit given: ${said}${order ? `, for order #${order.id}` : ""}`, actor, now),
 		...(order ? [logged(db, "order", order.id, `Credit given to its sponsor: ${said}`, actor, now)] : []),
 	]);
+	if (made.meta.changes === 0 && fromTool(actor)) {
+		const lines = await creditsOf(db, sponsor.id);
+		if (lines.some((one) => one.kind === "given" && one.order_id === (order?.id ?? 0) && one.amount === amount && one.why === why && one.at > since))
+			throw new Problem(`${said} was given a moment ago with the same reason, so it wasn’t given again. If this is another credit, say another reason.`);
+	}
 	if (made.meta.changes === 0) throw new Outdated(`This ${record} was changed since you opened it, so no credit was given. Look at it again.`);
 	return sponsor.id;
 }
@@ -207,6 +215,14 @@ export async function useCredit(db: D1Database, id: number, typed: string, actor
 	const amount = read({ amount: typed }, order.currency);
 	const today = todayOf(all, now, order);
 	if (amount > owing(order, today).owed) throw new Problem("That is more than the order still owes.");
+	if (
+		fromTool(actor) &&
+		(await db
+			.prepare("SELECT 1 FROM credits WHERE order_id = ? AND kind = 'used' AND at > ? GROUP BY at HAVING SUM(amount) = ?")
+			.bind(id, now - TWICE, -amount)
+			.first())
+	)
+		throw new Problem(`${priceIn(amount, order.currency)} of credit was used on this order a moment ago, so it wasn’t used again. Look at the order first.`);
 	// A page that is open asks for the whole of it, so it goes first.
 	if (!(await closePages(db, id, now, send)))
 		throw new Problem("A payment for this order is on its way, or its payment page can’t be closed now. Try again once that is settled.");

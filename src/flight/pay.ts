@@ -162,6 +162,7 @@ export async function connectPay(db: D1Database, values: Values, actor: Actor, n
 		);
 	const before = await kept(db);
 	const live = isLive(key) ? 1 : 0;
+	if (before) await leaveAccount(db, before, key, now, send);
 	await db.batch([
 		db
 			.prepare(
@@ -175,6 +176,48 @@ export async function connectPay(db: D1Database, values: Values, actor: Actor, n
 	if (before && before.live !== live) await leaving(db, before).run();
 	return live ? "Connected. Sponsors can pay from their private page." : "Connected to a sandbox. Payments are only tests, and no money moves.";
 }
+
+/** Close the pages the new key can't see, because they are in another account, so that nobody pays on one this server no longer hears of. */
+async function leaveAccount(db: D1Database, before: Kept, key: string, now: number, send: Send): Promise<void> {
+	const { results } = await db
+		.prepare("SELECT * FROM checkouts WHERE status = 'open' AND session <> '' AND ends > ? ORDER BY at DESC")
+		.bind(now)
+		.all<Attempt>();
+	for (const one of results) {
+		try {
+			await readPage(key, one.session, now, send);
+			// It is the same account, and so are the others.
+			return;
+		} catch (error) {
+			if (!(error instanceof Refused)) throw error;
+			if (error.kind !== "wrong") return;
+		}
+		// When the old key can't close it either, the operator is told once it is over (lookAtOld).
+		await close(db, before, one, now, send).catch((error) => console.error("[flight] A payment page wasn't closed:", String(error)));
+	}
+}
+
+/**
+ * For a server made from a backup with payments of Stripe's. A key that is
+ * connected later reads on from the backup's date. A page that was opened
+ * after that isn't known here, so what was paid on one is for the operator to
+ * compare. In a batch, right after something that changed.
+ */
+export const sinceRestored = (db: D1Database, made: number, now: number): D1PreparedStatement[] => [
+	alerting(
+		db,
+		{
+			subject: "Look at your payments in Stripe since the backup",
+			text: `This server was made from a backup of ${sayMoment(made)}. What sponsors paid in Stripe since then can be missing on their orders. Connect Stripe again under Connections, so that refunds and disputes are found. Then compare the payments from that moment on in Stripe, and record what is missing on the order’s screen.`,
+		},
+		now,
+	),
+	...[0, 1].map((live) =>
+		db
+			.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value")
+			.bind(LOOKED(live), String(Math.min(made, now))),
+	),
+];
 
 /** Forget the key. Pages that are open are closed first, so that nobody pays on one this server no longer hears of. */
 export async function disconnectPay(db: D1Database, actor: Actor, now: number, send: Send = fetch): Promise<string> {
@@ -241,8 +284,8 @@ export async function closeStale(db: D1Database, now: number, send: Send = fetch
 	try {
 		await ready(db);
 		const { results } = await db
-			.prepare("SELECT * FROM checkouts WHERE status = 'open' AND session <> '' AND ends > ? ORDER BY at DESC LIMIT ?")
-			.bind(now, FEW)
+			.prepare("SELECT * FROM checkouts WHERE status = 'open' AND session <> '' AND ends > ? ORDER BY at DESC")
+			.bind(now)
 			.all<Attempt>();
 		if (results.length === 0) return;
 		const account = await kept(db);
@@ -361,10 +404,12 @@ export async function cameBack(db: D1Database, order: number, session: string, n
 
 /** Keep what became of a page. The same thing told again changes nothing. */
 const settle = (...asked: Parameters<typeof settled>): Promise<void> => inEnglish(() => settled(...asked));
-async function settled(db: D1Database, { ref, state, payment, amount, currency, at }: Checkout, now: number): Promise<void> {
+async function settled(db: D1Database, { session, ref, state, payment, amount, currency, at }: Checkout, now: number): Promise<void> {
 	// Whatever else is sold through the same account isn't ours.
 	const one = /^[a-f0-9]{32}$/.test(ref) ? await db.prepare("SELECT * FROM checkouts WHERE ref = ?").bind(ref).first<Attempt>() : null;
-	if (!one || one.status === state || one.status === "paid" || state === "open") return;
+	// Its number isn't enough: another page of the account can carry it too.
+	if (!one || (one.session !== "" && one.session !== session)) return;
+	if (one.status === state || one.status === "paid" || state === "open") return;
 	const id = one.order_id;
 	if (state === "expired") return void (await db.prepare("UPDATE checkouts SET status = 'expired' WHERE ref = ? AND status = 'open'").bind(ref).run());
 
@@ -585,9 +630,11 @@ export async function lookForPayments(db: D1Database, now: number, hourly: boole
 			.run();
 }
 
+const sayMoment = (at: number): string => `${new Date(at * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+
 /** For the operator, when nobody can say any more what happened between two moments. */
 function gap(from: number, to: number): { subject: string; text: string } {
-	const [first, last] = [from, to].map((one) => `${new Date(one * 1000).toISOString().slice(0, 16).replace("T", " ")} UTC`);
+	const [first, last] = [from, to].map(sayMoment);
 	return {
 		subject: "Look at your refunds and disputes in Stripe",
 		text: `This server couldn’t read what happened in Stripe from ${first} to ${last}. Stripe keeps that for 30 days. Payments and refunds from those days can be missing on their orders, and so can disputes. Compare them in Stripe, and record what is missing on the order’s screen.`,
@@ -600,10 +647,10 @@ async function lookAtOld(db: D1Database, account: Kept, now: number, send: Send)
 		.prepare("SELECT * FROM checkouts WHERE (status = 'open' AND ends < ?1) OR (status = 'sent' AND at < ?2) ORDER BY status, at LIMIT ?3")
 		.bind(now - AGAIN, now - ON_ITS_WAY * 86400, FEW)
 		.all<Attempt>();
-	const over = (one: Attempt) => db.prepare("UPDATE checkouts SET status = 'expired' WHERE ref = ? AND status <> 'paid'").bind(one.ref).run();
+	const over = (one: Attempt) => db.prepare("UPDATE checkouts SET status = 'expired' WHERE ref = ? AND status <> 'paid'").bind(one.ref);
 	for (const one of results) {
 		if (one.session === "") {
-			await over(one);
+			await over(one).run();
 			continue;
 		}
 		try {
@@ -611,9 +658,19 @@ async function lookAtOld(db: D1Database, account: Kept, now: number, send: Send)
 			// No bank takes a month.
 			await settle(db, found.state === "sent" && one.at < now - MONTH ? { ...found, state: "failed" } : found, now);
 		} catch (error) {
-			// It was opened in another account.
+			// It was opened in another account, which this key can't ask.
 			if (!(error instanceof Refused) || error.kind !== "wrong") throw error;
-			await over(one);
+			await db.batch([
+				over(one),
+				alerting(
+					db,
+					{
+						subject: `Look whether order #${one.order_id} was paid in your other Stripe account`,
+						text: `A sponsor opened a page to pay ${fromUnits(one.amount, one.currency)} ${one.currency} for order #${one.order_id} on ${sayMoment(one.at)}. It was in the Stripe account that was connected here before, so this server can’t see what came of it. Look for that payment there. If the money came, record it on the order’s screen.`,
+					},
+					now,
+				),
+			]);
 		}
 	}
 }

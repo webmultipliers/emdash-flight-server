@@ -41,6 +41,15 @@ test("both name the same Worker and the same runtime", () => {
 	assert.ok(config.includes(`compatibilityFlags: ${JSON.stringify(wrangler.compatibility_flags)}`));
 });
 
+test("the Worker and what it is bound to keep their names, because a deploy to another one starts empty", () => {
+	assert.equal(wrangler.name, "emdash-flight-server");
+	assert.match(config, /\bDB: !isPreview && bindings\.d1\(\),/);
+	assert.match(config, /\bFLIGHT_DB: !isPreview && bindings\.d1\(\),/);
+	assert.match(config, /\bMEDIA: !isPreview && bindings\.r2\(\),/);
+	assert.match(config, /\bSESSION: !isPreview && bindings\.kv\(\),/);
+	assert.match(config, /\bEmDashRoom: exports\.durableObject\(/);
+});
+
 test("a deploy goes through cf, with --force", () => {
 	assert.match(pack.scripts.deploy, /cf deploy --prebuilt --force$/);
 	assert.doesNotMatch(pack.scripts.deploy, /wrangler/);

@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
+import { heard } from "../src/admin/answers.ts";
 import { grouped, said, sayWhat } from "../src/admin/form.ts";
 import { canChoose } from "../src/admin/table.ts";
 import { fields } from "../src/flight/screens/forms.ts";
@@ -101,4 +102,16 @@ test("a closed part of a form says what is set in it, by name", () => {
 		sayWhat(part, { due: "2027-01-01", parts: "x", link: "https://pay.example", early: true }),
 		"Set: Payment due, Paid in parts, Payment link and 1 more.",
 	);
+});
+
+test("a save says what became of it, also when something else was pressed meanwhile", () => {
+	const save = { type: "form_submit" as const, block_id: "orders-1", action_id: "save", values: {} };
+	const open = { type: "block_action" as const, action_id: "go:orders", value: { view: "orders" } };
+	const refused = { blocks: [], toast: { type: "error" as const, message: "Its dates share no day." } };
+	for (const late of [false, true]) assert.deepEqual(heard(save, refused, late), refused.toast);
+	assert.equal(heard(open, refused, true), undefined);
+	// Without an answer nobody knows whether it was done. Its own screen has a banner for that.
+	assert.match(heard(save, new Error("The server didn’t answer."), true)?.message ?? "", /may not have been done.*didn’t answer/);
+	assert.equal(heard(save, new Error("The server didn’t answer."), false), undefined);
+	assert.equal(heard({ type: "page_load", page: "/orders" }, new Error("x"), true), undefined);
 });

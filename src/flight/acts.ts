@@ -11,7 +11,7 @@ import { answersOf, cardsOf } from "./inside.ts";
 import type { Ad } from "./creative.ts";
 import { ready } from "./schema.ts";
 import { Problem } from "./store.ts";
-import { written } from "./time.ts";
+import { dayIn, written } from "./time.ts";
 import { t } from "./words.ts";
 
 /** What a message may say was done. The names are public, and only grow. */
@@ -70,7 +70,7 @@ export interface Told {
 }
 
 /** What was done in one ad, in the words of whoever reads its results, or null for a kind in which there is nothing else to do. Pure. */
-export function tellActs(ad: Ad & { id: number }, acts: Act[]): Told | null {
+export function tellActs(ad: Ad & { id: number }, acts: Act[], zone = "UTC"): Told | null {
 	const times = (act: string) => acts.find((one) => one.creative_id === ad.id && one.act === act)?.times ?? 0;
 	if (ad.format === "cards")
 		return {
@@ -99,7 +99,7 @@ export function tellActs(ad: Ad & { id: number }, acts: Act[]): Told | null {
 				.filter((one) => one.creative_id === ad.id && one.act === `redeemed:${side}`)
 				.map((one) => ({
 					what: t`Redeemed`,
-					says: t`Typed by ${who} on ${written(new Date((one.at ?? 0) * 1000).toISOString().slice(0, 10))}`,
+					says: t`Typed by ${who} on ${written(dayIn(one.at ?? 0, zone))}`,
 					times: one.times,
 				}));
 		return {

@@ -23,7 +23,8 @@ import { leftOut, NOTE, sum } from "./report.ts";
 import { packageProblems } from "./requests.ts";
 import { sells, where } from "./screens/shared.ts";
 import type { Site } from "./sites.ts";
-import { adsOf, asking, esc, page } from "./sponsor.ts";
+import { adsOf, asking } from "./sponsor.ts";
+import { esc, page } from "./shell.ts";
 import { JOBS, type Person, reaches } from "./staff.ts";
 import {
 	contactsOf,
@@ -283,7 +284,7 @@ function websites(it: Now): string {
 						? `Its pages asked for ads ${said(many)} times in the last ${LATELY} days, so the script works.`
 						: `Its pages haven’t asked for an ad in the last ${LATELY} days. Check that the script is on them.`
 				}</p>
-				<h3>Its script</h3><p>Once on every page that shows ads:</p>${code(`<script async src="${homeOf(site, server)}/${site.key}/flight.js"></script>`)}
+				<h3>Its script</h3><p>Once on every page that shows ads:</p>${code(`<script async referrerpolicy="no-referrer" src="${homeOf(site, server)}/${site.key}/flight.js"></script>`)}
 				${slots.length > 0 ? `<h3>Its slots</h3><p>Each where its ad goes:</p>${code(slots.map((one) => `<div data-flight="${one.key}"${one.height > 0 ? ` style="min-height: ${one.height}px"` : ""}></div>`).join("\n"))}` : ""}
 				<h3>Its placements</h3>${
 					its.length === 0

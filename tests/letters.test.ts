@@ -13,6 +13,7 @@ import { readEvent, takeReturned } from "../src/flight/returned.ts";
 import { ask, bookRequest, declineRequest, deleteRequest } from "../src/flight/requests.ts";
 import { type Kind, type Letter, MOST_PEOPLE, recipients } from "../src/flight/sending.ts";
 import { stopPage } from "../src/flight/sponsor.ts";
+import { weWrote } from "../src/flight/talk.ts";
 import { contactsOf, forget, type Order, type Values } from "../src/flight/store.ts";
 import { everything, ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
 
@@ -107,6 +108,30 @@ test("an answered request is one email, for the operator to read, change and sen
 	assert.deepEqual([list().length, await letterDue(db, NOW + DAY)], [1, false], "left out, it isn’t written again");
 	await deleteRequest(db, yes, ACTOR, NOW);
 	assert.deepEqual(list(), []);
+});
+
+test("an email that waits for the operator stays for as long as it is true, also after days", async () => {
+	const { db, sqlite, list, change, creative, order, request } = await office();
+	const no = await request("Fabrikam");
+	await declineRequest(db, no, "Not a fit.", ACTOR, NOW);
+	await weWrote(db, creative, "Is the blue one better?", ACTOR, NOW);
+	sqlite.exec(`INSERT INTO order_changes (order_id, at, kind, status, tell, answered) VALUES (${order}, ${NOW - 60}, 'voice', 'done', 1, ${NOW})`);
+	await change({ status: "authorized" });
+	const kinds = () =>
+		list()
+			.map((one) => one.kind)
+			.filter((kind) => ["change", "declined", "talk"].includes(kind))
+			.sort();
+	assert.deepEqual(kinds(), ["change", "declined", "talk"]);
+	await correspond(db, NOW + 5 * DAY);
+	assert.deepEqual(kinds(), ["change", "declined", "talk"]);
+	// Something newer said under the ad takes the place of the old one.
+	await weWrote(db, creative, "Never mind.", ACTOR, NOW + 5 * DAY);
+	await correspond(db, NOW + 5 * DAY);
+	assert.deepEqual(kinds(), ["change", "declined", "talk"]);
+	assert.equal(list().filter((one) => one.kind === "talk")[0].at, NOW + 5 * DAY);
+	await change({ status: "cancelled" }, NOW + 6 * DAY);
+	assert.deepEqual(kinds(), ["declined"], "one that is no longer true goes");
 });
 
 test("an ad is asked about once for each wording, until they answer", async () => {

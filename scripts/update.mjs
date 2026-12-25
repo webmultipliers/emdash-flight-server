@@ -12,6 +12,8 @@
  * owner merges, unless updates.json says "automatic": true. Then the workflow
  * proposes a release once it is a few days old, and merges it on its next run
  * when the checks passed, nothing conflicts and there is nothing to do by hand.
+ * What was proposed is merged before anything newer is, so that releases that
+ * come every day don't take each other's turn.
  * With "stay": true nothing is proposed. scripts/version.mjs does what the
  * admin's Version screen asks for.
  */
@@ -56,11 +58,34 @@ export const mode = () => modeOf(settings());
 export const withSettings = (tree, { automatic, stay }) =>
 	withFile(tree, SETTINGS, `${JSON.stringify({ ...settings(), automatic, stay: stay || undefined }, null, "\t")}\n`);
 
+const versionOf = (release) => release.tag_name.replace(/^v/, "");
+
 /** The releases that are old enough to install by themselves. One marked as a pre-release was withdrawn. */
 export function ripe(releases, now) {
-	return releases
-		.filter((one) => !one.draft && !one.prerelease && Date.parse(one.published_at) <= now - AGE * 86400000)
-		.map((one) => one.tag_name.replace(/^v/, ""));
+	return releases.filter((one) => !one.draft && !one.prerelease && Date.parse(one.published_at) <= now - AGE * 86400000).map(versionOf);
+}
+
+/** The releases that were withdrawn, which nobody is offered. */
+export const withdrawn = (releases) => releases.filter((one) => one.prerelease).map(versionOf);
+
+/**
+ * The newest release this copy ever had, whatever branch brought it. When that is newer than the one it has now,
+ * its owner took it back, so neither it nor anything before it is offered again.
+ */
+export function newestEver(released) {
+	let newest = "0.0.0";
+	// Also what a merge brought and a later commit took back, which git leaves out unless it is asked.
+	for (const commit of lines(git("log", "--full-history", "--format=%H", "HEAD", "--", "package.json"))) {
+		const file = spawnSync("git", ["show", `${commit}:package.json`], { encoding: "utf8" });
+		try {
+			const { version } = JSON.parse(file.stdout);
+			// A number that was never released is the owner's own, or a slip.
+			if (released.includes(version) && isNewer(version, newest)) newest = version;
+		} catch {
+			// A commit that deleted the file, or broke it.
+		}
+	}
+	return newest;
 }
 
 /**
@@ -198,14 +223,27 @@ export function github({ repository, token, api = "https://api.github.com" }) {
 	return { call, must };
 }
 
+/** GitHub's issue with a title that a workflow made. New repositories don't let workflows open pull requests, so one can stand in for it. */
+const issueFor = async ({ must }, title) =>
+	(await must("GET", "/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100")).find((issue) => issue.title === title && !issue.pull_request);
+
+/** The pull request for a version, open or closed. */
+const pullFor = async ({ must }, repository, branch) => (await must("GET", `/pulls?state=all&head=${repository.split("/")[0]}:${branch}`))[0];
+
+const asProposed = (pull, issue) =>
+	pull
+		? { url: pull.html_url, isNew: false, isOpen: pull.state === "open", pull: pull.number }
+		: issue && { url: issue.html_url, isNew: false, isOpen: issue.state === "open", issue: issue.number };
+
 /** Push the branch and open a pull request, once for each version. */
 export async function propose(update, { repository, token, onto, automatic = false, api = "https://api.github.com", site = "https://github.com" }) {
-	const { call, must } = github({ repository, token, api });
+	const hub = github({ repository, token, api });
+	const { call, must } = hub;
 	const { branch, latest, conflicts } = update;
 	const title = titleOf(latest);
 	// Closed counts too: an owner who said no isn't asked again about the same version.
-	const [before] = await must("GET", `/pulls?state=all&head=${repository.split("/")[0]}:${branch}`);
-	if (before) return { url: before.html_url, isNew: false, isOpen: before.state === "open" };
+	const before = await pullFor(hub, repository, branch);
+	if (before) return asProposed(before);
 
 	// A branch left by an earlier run may hold the owner's work, so it is never replaced.
 	if (!git("ls-remote", "--heads", "origin", branch)) {
@@ -225,9 +263,8 @@ export async function propose(update, { repository, token, onto, automatic = fal
 	}
 	if (made.status !== 403) throw new Error(`GitHub answered ${made.status} to the pull request: ${made.data?.message ?? ""}`);
 
-	// New repositories don't let workflows open pull requests. An issue can carry the link instead.
-	const asked = (await must("GET", "/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100")).find((issue) => issue.title === title);
-	if (asked) return { url: asked.html_url, isNew: false, isOpen: asked.state === "open", issue: asked.number };
+	const asked = await issueFor(hub, title);
+	if (asked) return asProposed(null, asked);
 	const link = `${site}/${repository}/compare/${encodeURIComponent(onto)}...${branch}?expand=1`;
 	const settings = `${site}/${repository}/settings/actions`;
 	const issue = await must("POST", "/issues", {
@@ -270,13 +307,104 @@ export async function install(update, { isOpen, issue }, { repository, token, on
 	return "";
 }
 
-/** Every release of the template, as GitHub lists them. */
+const PAGE = 100;
+
+/** Every release of the template, as GitHub lists them. A hundred can be out within the days that one has to wait. */
 export async function releasesOf({ token, api = "https://api.github.com" }) {
-	const response = await fetch(`${api}/repos/${UPSTREAM}/releases?per_page=100`, {
-		headers: { authorization: `Bearer ${token}`, accept: "application/vnd.github+json", "user-agent": "emdash-flight-server-update" },
-	});
-	if (!response.ok) throw new Error(`GitHub answered ${response.status} to the list of releases.`);
-	return response.json();
+	const all = [];
+	for (let page = 1; ; page++) {
+		const response = await fetch(`${api}/repos/${UPSTREAM}/releases?per_page=${PAGE}&page=${page}`, {
+			headers: { ...(token && { authorization: `Bearer ${token}` }), accept: "application/vnd.github+json", "user-agent": "emdash-flight-server-update" },
+		});
+		if (!response.ok) throw new Error(`GitHub answered ${response.status} to the list of releases.`);
+		const list = await response.json();
+		all.push(...list);
+		if (list.length < PAGE) return all;
+	}
+}
+
+/** The versions that have a branch of an update here and are newer than this copy, the newest first. */
+function proposedSoFar(current) {
+	return lines(git("ls-remote", "--heads", "origin", "flight-update-v*"))
+		.map((line) => line.slice(line.indexOf("flight-update-v") + "flight-update-v".length))
+		.filter((version) => isNewer(version, current))
+		.sort((a, b) => (isNewer(a, b) ? -1 : 1));
+}
+
+/** Close what was proposed before its version was withdrawn. The branch stays, because it may hold the owner's work. */
+async function takeBack(versions, { repository, token, api }) {
+	const hub = github({ repository, token, api });
+	for (const version of versions) {
+		const pull = await pullFor(hub, repository, `flight-update-v${version}`);
+		const issue = await issueFor(hub, titleOf(version));
+		for (const open of [pull, issue].filter((one) => one?.state === "open")) {
+			await hub.call("POST", `/issues/${open.number}/comments`, {
+				body: `Version ${version} was withdrawn because something is wrong with it, so don't install it. A later one comes by itself.`,
+			});
+			await hub.must("PATCH", `/issues/${open.number}`, { state: "closed" });
+		}
+	}
+}
+
+/**
+ * What the workflow does each day, and the words about it: install what was proposed on an earlier day, where updates
+ * install by themselves, or else propose the newest version.
+ */
+export async function daily({ source, now = Date.now(), ...options }) {
+	const { repository, token, api } = options;
+	const automatic = mode() === "automatic";
+	const releases = await releasesOf({ token, api });
+	const [old, gone, ever] = [ripe(releases, now), withdrawn(releases), newestEver(releases.map(versionOf))];
+	const current = JSON.parse(git("show", "HEAD:package.json")).version;
+	const isOffered = (one) => !gone.includes(one) && isNewer(one, ever) && (!automatic || old.includes(one));
+	const sameMajor = (one) => one.split(".")[0] === current.split(".")[0];
+
+	const before = proposedSoFar(current);
+	await takeBack(
+		before.filter((one) => gone.includes(one)),
+		options,
+	);
+	const reasons = {};
+	if (automatic) {
+		const hub = github({ repository, token, api });
+		for (const version of before.filter((one) => isOffered(one) && sameMajor(one))) {
+			const update = prepare({ source, keepWorkflows: true, only: (one) => one === version });
+			if (!update) continue;
+			const pull = await pullFor(hub, repository, update.branch);
+			const proposed = asProposed(pull, pull ? null : await issueFor(hub, titleOf(version)));
+			// Never offered, because the run that pushed the branch stopped there.
+			if (!proposed) continue;
+			// Who closed one wants to stay on what they have until something newer is offered.
+			if (!proposed.isOpen) break;
+			const why = await install(update, proposed, options);
+			if (!why) return `Installed ${version}. Cloudflare deploys it now.`;
+			reasons[version] = why;
+			console.log(`${version} isn't installed. ${why} ${proposed.url}`);
+		}
+	}
+
+	const update =
+		(automatic && prepare({ source, keepWorkflows: true, only: (one) => isOffered(one) && sameMajor(one) })) ||
+		prepare({ source, keepWorkflows: true, only: isOffered });
+	if (!update)
+		return automatic
+			? `Nothing to install: this copy has the newest version, or what is newer isn't ${AGE} days old yet or was taken back.`
+			: "Nothing to offer: this copy has the newest version, or what is newer was taken back.";
+	const { url, isNew } = await propose(update, { ...options, automatic });
+	if (isNew) return `Proposed ${update.latest}: ${url}`;
+	return automatic
+		? `${update.latest} waits for you. ${reasons[update.latest] ?? (waitsFor(update) || "It was closed, so it isn't installed.")} ${url}`
+		: `Already proposed ${update.latest}: ${url}`;
+}
+
+/** The withdrawn versions, for someone at a computer. Without an answer from GitHub nobody can say, so they are told that. */
+async function withdrawnHere(options) {
+	try {
+		return withdrawn(await releasesOf(options));
+	} catch (error) {
+		console.log(`Couldn't ask GitHub whether a version was withdrawn (${error.message}). Look at https://github.com/${UPSTREAM}/releases before you merge.`);
+		return [];
+	}
 }
 
 async function main() {
@@ -287,34 +415,21 @@ async function main() {
 		.find((one) => /^v?\d/.test(one))
 		?.replace(/^v/, "");
 	if (!to && mode() === "stay") return say("This copy stays on its version: updates.json says so. Name a version to have it anyway.");
-	const automatic = proposing && mode() === "automatic";
-	let update;
-	if (automatic) {
-		const old = ripe(await releasesOf({ token, api }), Date.now());
-		const sameMajor = (one, current) => one.split(".")[0] === current.split(".")[0];
-		update =
-			prepare({ source, keepWorkflows: true, only: (one, current) => old.includes(one) && sameMajor(one, current) }) ??
-			prepare({ source, keepWorkflows: true, only: (one) => old.includes(one) });
-		if (!update) return say(`Nothing to install: this copy has the newest version, or the newest isn't ${AGE} days old yet.`);
-	} else update = prepare({ source, keepWorkflows: proposing, to });
+	if (proposing && !to)
+		return say(
+			await daily({
+				source,
+				repository: process.env.GITHUB_REPOSITORY,
+				token,
+				onto: process.env.GITHUB_REF_NAME,
+				api,
+				site: process.env.GITHUB_SERVER_URL,
+			}),
+		);
+	const gone = await withdrawnHere({ token, api });
+	if (gone.includes(to)) throw new Stop(`Version ${to} was withdrawn because something is wrong with it. Choose another one.`);
+	const update = prepare({ source, to, only: (one) => !gone.includes(one) });
 	if (!update) return say(to ? `This copy is at ${to}.` : "This copy has the newest version.");
-	if (proposing) {
-		const options = {
-			automatic,
-			repository: process.env.GITHUB_REPOSITORY,
-			token,
-			onto: process.env.GITHUB_REF_NAME,
-			api,
-			site: process.env.GITHUB_SERVER_URL,
-		};
-		const proposed = await propose(update, options);
-		const { url, isNew } = proposed;
-		if (automatic && !isNew) {
-			const why = await install(update, proposed, options);
-			return say(why ? `${update.latest} waits for you. ${why} ${url}` : `Installed ${update.latest}. Cloudflare deploys it now.`);
-		}
-		return say(`${isNew ? "Proposed" : "Already proposed"} ${update.latest}: ${url}`);
-	}
 	if (spawnSync("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${update.branch}`]).status === 0)
 		throw new Stop(`The branch ${update.branch} is already here. Delete or rename it to start again.`);
 	git("branch", update.branch, update.commit);

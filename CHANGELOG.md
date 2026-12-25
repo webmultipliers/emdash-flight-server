@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.71.0
+
+- **By hand:** If your updates install by themselves, merge this one yourself. An older version can't always install it while releases come every day. The ones after it install by themselves again.
+- **Updates install by themselves again when releases come often.** Each new release took the turn of the one before it, so with one every day none was ever installed, security fixes included. Now what was proposed is installed first, and only then is something newer proposed.
+- **A withdrawn version is offered to nobody.** Copies that don't update by themselves were still offered it. If it was offered already, that is closed with the reason.
+- **A version you took back stays away**, also when the Version screen brought it, and so does everything before it that you didn't have. The next release is offered as usual.
+
 ## 0.70.0
 
 - **Every other long page is shorter too.** On a phone, Deals was four screens and opens on what waits for you, in less than one. A creative is in tabs: the ad, the talk with its sponsor, where it runs, and its settings.

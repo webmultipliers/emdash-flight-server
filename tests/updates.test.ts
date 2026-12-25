@@ -10,7 +10,7 @@ import { test } from "node:test";
 
 import { getCoreMigrationIdentity } from "emdash/migrations";
 
-import { describe, install, mode, notesBetween, prepare, propose, ripe, waitsFor } from "../scripts/update.mjs";
+import { daily, describe, install, mode, notesBetween, prepare, propose, ripe, waitsFor } from "../scripts/update.mjs";
 import { answer } from "../scripts/version.mjs";
 import { screen } from "../src/flight/screens.ts";
 import { update } from "../src/flight/screens/overview.ts";
@@ -282,7 +282,8 @@ test("a workflow offers an update once, with what it can't do itself", async () 
 		// Open or closed, it isn't offered again.
 		answers["GET /pulls"] = [200, [{ html_url: "pull", state: "closed" }]];
 		const before = sent("/pulls").length;
-		assert.deepEqual(await propose(update, options), { url: "pull", isNew: false, isOpen: false });
+		const again = await propose(update, options);
+		assert.deepEqual([again.url, again.isNew, again.isOpen], ["pull", false, false]);
 		assert.equal(sent("/pulls").length, before);
 	});
 	github.close();
@@ -356,6 +357,175 @@ test("a copy that wants it has an update merged, once its checks passed", async 
 	} finally {
 		github.close();
 		rmSync(root, { recursive: true });
+	}
+});
+
+/** GitHub as a copy's daily run sees it: pull requests that stay, checks that pass, merges that happen, and the template's releases. */
+async function living(own: Record<string, string>) {
+	const { root, git, source, copy } = repositories(own);
+	const DAY = 86400000;
+	const start = Date.parse("2027-01-10T10:37:00Z");
+	const pulls: { number: number; html_url: string; state: string; title: string; ref: string }[] = [];
+	const releases: { tag_name: string; published_at: string; prerelease: boolean; draft: boolean }[] = [];
+	const checks = { conclusion: "success" };
+	const release = (version: string, day: number, text = "New.") => {
+		const file = (name: string, content: string) => writeFileSync(join(source, name), content);
+		file("package.json", `{\n\t"name": "flight",\n\t"private": true,\n\t"type": "module",\n\t"version": "${version}"\n}\n`);
+		const before = readFileSync(join(source, "CHANGELOG.md"), "utf8").replace("# Changelog\n\n", "");
+		file("CHANGELOG.md", `# Changelog\n\n## ${version}\n\n${text}\n\n${before}`);
+		git("template", "commit", "-qam", version);
+		git("template", "tag", `v${version}`);
+		releases.unshift({ tag_name: `v${version}`, published_at: new Date(start + day * DAY).toISOString(), prerelease: false, draft: false });
+	};
+	for (const version of ["1.1.0", "1.0.0"])
+		releases.push({ tag_name: `v${version}`, published_at: new Date(start - 30 * DAY).toISOString(), prerelease: false, draft: false });
+	const hub = createServer(async (request, response) => {
+		let text = "";
+		for await (const chunk of request) text += chunk;
+		const body = text ? JSON.parse(text) : {};
+		const url = new URL(request.url ?? "", "http://github");
+		const path = url.pathname.replace("/repos/someone/ads", "");
+		const say = (status: number, answer: unknown) => response.writeHead(status).end(status === 204 ? undefined : JSON.stringify(answer));
+		if (path.endsWith("/releases")) {
+			const page = Number(url.searchParams.get("page"));
+			return say(200, releases.slice((page - 1) * 100, page * 100));
+		}
+		if (path === "/pulls" && request.method === "GET") {
+			return say(
+				200,
+				pulls.filter((one) => `someone:${one.ref}` === url.searchParams.get("head")),
+			);
+		}
+		if (path === "/pulls") {
+			const made = { number: pulls.length + 1, html_url: `pull/${pulls.length + 1}`, state: "open", title: body.title, ref: body.head };
+			pulls.push(made);
+			return say(201, made);
+		}
+		if (path === "/actions/workflows/checks.yml/dispatches") return say(204, null);
+		if (path === "/actions/workflows/checks.yml/runs") return say(200, { workflow_runs: [{ conclusion: checks.conclusion, html_url: "run" }] });
+		if (path === "/merges") {
+			git("copy", "push", "-q", "origin", `${body.head}:refs/heads/main`);
+			git("copy", "reset", "-q", "--hard", body.head);
+			for (const one of pulls) if (git("origin", "rev-parse", one.ref) === body.head) one.state = "closed";
+			return say(201, {});
+		}
+		const number = Number(/^\/issues\/(\d+)$/.exec(path)?.[1]);
+		if (number && request.method === "PATCH") pulls[number - 1].state = body.state;
+		return say(200, []);
+	}).listen(0);
+	await new Promise((done) => hub.once("listening", done));
+	const options = { source, repository: "someone/ads", token: "test", onto: "main", api: `http://127.0.0.1:${(hub.address() as AddressInfo).port}` };
+	return {
+		root,
+		git,
+		pulls,
+		releases,
+		checks,
+		release,
+		/** The run of one day, a few hours after that day's release. */
+		run: (day: number) => inside(copy, () => daily({ ...options, now: start + (day + 0.2) * DAY })),
+		current: () => JSON.parse(git("copy", "show", "HEAD:package.json")).version as string,
+		end: () => {
+			hub.close();
+			rmSync(root, { recursive: true });
+		},
+	};
+}
+
+test("a copy that updates by itself keeps up with a release every day", async () => {
+	const it = await living({ "updates.json": '{ "automatic": true }\n' });
+	try {
+		const installed: number[] = [];
+		for (let day = 0; day < 13; day++) {
+			it.release(`1.${day + 2}.0`, day);
+			if (/^Installed/.test(await it.run(day))) installed.push(day);
+		}
+		assert.ok(installed[0] <= 4, `the first on day ${installed[0]}`);
+		for (const [index, day] of installed.entries()) if (index > 0) assert.ok(day - installed[index - 1] <= 4, `days ${installed}`);
+		assert.ok(installed.at(-1)! >= 9);
+		// What it has was out for three days before.
+		assert.ok(Number(it.current().split(".")[1]) - 2 <= 9);
+	} finally {
+		it.end();
+	}
+});
+
+test("an update whose checks fail doesn't keep the next one from being installed", async () => {
+	const it = await living({ "updates.json": '{ "automatic": true }\n' });
+	try {
+		assert.match(await it.run(0), /^Proposed 1\.1\.0/);
+		it.checks.conclusion = "failure";
+		assert.match(await it.run(1), /1\.1\.0 waits for you\. Its checks didn't pass/);
+		it.release("1.2.0", 1);
+		assert.match(await it.run(5), /^Proposed 1\.2\.0/);
+		it.checks.conclusion = "success";
+		assert.match(await it.run(6), /^Installed 1\.2\.0/);
+		assert.match(await it.run(7), /^Nothing to install/);
+
+		// Closed means no, for that one.
+		it.release("1.3.0", 8);
+		assert.match(await it.run(12), /^Proposed 1\.3\.0/);
+		it.pulls.at(-1)!.state = "closed";
+		assert.match(await it.run(13), /1\.3\.0 waits for you\. It was closed/);
+		assert.equal(it.current(), "1.2.0");
+	} finally {
+		it.end();
+	}
+});
+
+test("a withdrawn release is offered to nobody, and what offered it before is closed", async () => {
+	for (const automatic of [false, true]) {
+		const it = await living({ "updates.json": `{ "automatic": ${automatic} }\n` });
+		try {
+			it.release("1.2.0", 0);
+			assert.match(await it.run(4), /^Proposed 1\.2\.0/);
+			it.releases[0].prerelease = true;
+			assert.match(await it.run(5), /^Proposed 1\.1\.0/, "the one before it is still good");
+			assert.deepEqual(
+				it.pulls.map((one) => one.state),
+				["closed", "open"],
+			);
+			assert.equal(it.current(), "1.0.0");
+		} finally {
+			it.end();
+		}
+	}
+});
+
+test("the list of releases is read to its end", async () => {
+	const it = await living({ "updates.json": '{ "automatic": true }\n' });
+	try {
+		// More than one page of them in less than three days.
+		for (let index = 0; index < 120; index++)
+			it.releases.unshift({ tag_name: `v1.1.${index + 1}`, published_at: "2027-01-10T00:00:00Z", prerelease: false, draft: false });
+		assert.match(await it.run(0), /^Proposed 1\.1\.0/);
+	} finally {
+		it.end();
+	}
+});
+
+test("a version taken back by hand stays away, whatever brought it", async () => {
+	for (const automatic of [false, true]) {
+		const it = await living({ "updates.json": `{ "automatic": ${automatic} }\n` });
+		try {
+			it.release("1.2.0", 0);
+			// As the Version screen's button brings it, on a branch of its own that is deleted, and then reverted on GitHub.
+			const merge = await inside(join(it.root, "copy"), () => {
+				const update = prepare({ source: join(it.root, "template"), keepWorkflows: true, to: "1.2.0" });
+				assert.ok(update);
+				return it.git("copy", "commit-tree", update.tree, "-p", "HEAD", "-p", update.commit, "-m", "Merge");
+			});
+			it.git("copy", "reset", "-q", "--hard", merge);
+			it.git("copy", "revert", "--no-edit", "-m", "1", "HEAD");
+			it.git("copy", "push", "-q", "origin", "main");
+			assert.equal(it.current(), "1.0.0");
+			assert.match(await it.run(4), /^Nothing to/, "neither it nor the one before it");
+			assert.deepEqual(it.pulls, []);
+			it.release("1.3.0", 5);
+			assert.match(await it.run(9), /^Proposed 1\.3\.0/);
+		} finally {
+			it.end();
+		}
 	}
 });
 

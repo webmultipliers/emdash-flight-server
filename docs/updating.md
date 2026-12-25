@@ -40,6 +40,8 @@ To look right away, open **Actions**, **Update**, and press **Run workflow**.
 
 If you closed an update without merging, you aren't asked about that version again. The next version includes it, and the Version screen still has it.
 
+A version that was withdrawn is never offered. If it was offered before that, the pull request is closed and says so.
+
 ## By itself
 
 An update can install without you opening GitHub again. Turn it on once: in the admin, open **Server**, **Version**, press **Install by itself**, and create the issue that opens. The choice is kept in `updates.json` in your repository. `{ "automatic": true }` installs by itself, and `"stay": true` stays on the version you have. You can change the file yourself too.
@@ -49,6 +51,8 @@ A release then goes like this:
 1. It has to be out for three days, so that a bad one can be withdrawn before it reaches you.
 2. The **Update** workflow offers it as a pull request and starts its checks. Close it to stay on the version you have.
 3. The next day it is merged, if the checks passed, and Cloudflare deploys it. You get an email if your server can send them, and the Overview says it for a week.
+
+When releases come faster than that, your server doesn't get each of them. What was proposed is installed first, and then the newest one that has been out for three days is proposed. So every second day there is one to install, and your server is about four days behind. If one doesn't pass its checks, the next one gets its turn.
 
 It waits for you, and the pull request says why, when:
 
@@ -79,7 +83,7 @@ The oldest version the buttons go back to is 0.68.0, or a later one if a release
 
 ### By hand
 
-When the admin doesn't open, or for an older version: in Cloudflare, open the Worker, then Deployments, and roll back to the deployment before the update. That takes a minute. Then revert the merge in GitHub, or the next deploy brings it back. A version you reverted isn't offered or installed again. The next one is.
+When the admin doesn't open, or for an older version: in Cloudflare, open the Worker, then Deployments, and roll back to the deployment before the update. That takes a minute. Then revert the merge in GitHub, or the next deploy brings it back. A version you reverted isn't offered or installed again, whether a pull request or the Version screen brought it, and neither is one before it. The next one is.
 
 If only the admin doesn't open, you can also open an issue in your repository yourself, with the title `Flight: run version 0.68.0` and the version you want.
 

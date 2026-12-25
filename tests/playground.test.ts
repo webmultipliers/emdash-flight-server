@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { auditOf, countDay, decided, FIRST, PACKAGES, PAGES, priceOf, type Reader, readersOf, STARTS, storyOf, YOU } from "../playground/story.ts";
 import { kindsOn, PLACES } from "../playground/kinds.ts";
 import { KINDS_OF_AD } from "../src/flight/formats.ts";
-import { isAlone, isBeside, places } from "../src/flight/positions.ts";
+import { isAlone, isBeside, isEmail, places } from "../src/flight/positions.ts";
 import { creativeProblems } from "../src/flight/creative.ts";
 import { inspect } from "../src/flight/inspect.ts";
 import { ready } from "../src/flight/schema.ts";
@@ -95,7 +95,8 @@ test("every kind of ad and every place without a slot can be seen, each with an 
 			key,
 		);
 	for (const { name, ad } of kinds) assert.deepEqual(creativeProblems(ad), [], name);
-	for (const position of Object.keys(places("")).filter(isAlone))
+	// An email is no place on a page.
+	for (const position of Object.keys(places("")).filter((one) => isAlone(one) && !isEmail(one)))
 		assert.ok(
 			PLACES.some((one) => one.position === position),
 			position,

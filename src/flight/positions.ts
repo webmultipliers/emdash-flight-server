@@ -9,7 +9,23 @@ const ALONE: Record<string, string> = {
 	"edge:bottom": "At the bottom of the window, with a button that closes it",
 	"edge:corner": "In the bottom corner of the window, with a button that closes it",
 	leaving: "Over the page, once, as a reader leaves it. For house ads only",
+	email: "In an email, as a picture with a link. It takes banners of one size, and no page",
 };
+
+/** In an email: a picture this server answers when the email is opened, and a link. Nothing of it is on a page (mail.ts). */
+export const EMAIL = "email";
+export const isEmail = (position: string): boolean => position === EMAIL;
+/** What such a placement takes, because an email runs no script. */
+export const EMAIL_FORMAT = "banner";
+/** What shows there when nothing is sold: a house ad or an affiliate's, or nothing. Names to thank and another company's tag need a page. */
+export const inEmail = (step: string, position: string): string => (isEmail(position) && (step === "thanks" || step === "network") ? "" : step);
+/** Why a flight can't run in an email. decide.ts and standing() both ask. */
+export function mailProblems(political: boolean, tier: string): string[] {
+	return [
+		...(political ? ["A political ad doesn’t run in an email: its label and its notice need a page."] : []),
+		...(tier === "network" ? ["Another company’s tag is code, and an email shows only pictures."] : []),
+	];
+}
 
 /** Whether a placement goes there by itself, without an element. */
 export const isAlone = (position: string): boolean => Object.hasOwn(ALONE, position);
@@ -30,7 +46,8 @@ export function whereTo(position: string): string {
 /** The same with the element's selector, for a list. */
 export function placeOf({ selector, position }: { selector: string; position: string }): string {
 	const [kind, number] = position.split(":");
-	if (isAlone(position)) return { "edge:bottom": "Bottom of the window", "edge:corner": "Corner of the window" }[position] ?? "As a reader leaves";
+	if (isAlone(position))
+		return { "edge:bottom": "Bottom of the window", "edge:corner": "Corner of the window", email: "In an email" }[position] ?? "As a reader leaves";
 	if (selector === "") return "Marked by hand";
 	return kind === "paragraph"
 		? `After paragraph ${number} of ${selector}`

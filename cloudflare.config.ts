@@ -57,6 +57,14 @@ export default defineConfig(({ isPreview }) => ({
 					namespace: "1003",
 					simple: { limit: 3000, period: 60 },
 				}),
+			// The most pictures and links of one placement's emails that one network may ask for in a minute
+			// (src/flight/mail.ts). A mail service loads them for all its readers through a few addresses.
+			FLIGHT_MAIL:
+				!isPreview &&
+				bindings.rateLimit({
+					namespace: "1004",
+					simple: { limit: 20000, period: 60 },
+				}),
 			// The setup codes one sender may try in a minute (src/setup.ts).
 			SETUP_LIMIT:
 				!isPreview &&

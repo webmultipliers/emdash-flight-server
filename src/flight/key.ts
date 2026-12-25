@@ -89,6 +89,11 @@ export async function serverId(db: D1Database): Promise<string> {
 	const { hide, secret } = await keys(db);
 	return (await sign("server", hide || secret)).slice(0, CODE);
 }
+/** A key that is never replaced, for what has to come out the same for as long as this database is: which ad a reader of an email gets (mail.ts). */
+export async function lastingKey(db: D1Database): Promise<string> {
+	const { hide, secret } = await keys(db);
+	return hide || secret;
+}
 /** Whether something is such a name. */
 export const isCode = (one: unknown): one is string => typeof one === "string" && /^[0-9a-f]{16}$/.test(one);
 

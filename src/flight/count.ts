@@ -28,6 +28,7 @@ import { FORGET } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { allows, type Site, type SiteRow, toSite } from "./sites.ts";
 import { addDays, dayIn } from "./time.ts";
+import { forgetMail } from "./mail.ts";
 import { forgetWaiting } from "./waiting.ts";
 import { hash, LIFE, OPEN, rowOf, SERVED_WITHIN, type Showing } from "./tokens.ts";
 
@@ -268,6 +269,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 				.prepare("DELETE FROM used_tokens WHERE hash < 't' AND issued < ?")
 				.bind(now - REMEMBER)
 				.run(),
+		"readers of emails": () => forgetMail(db, now),
 		"used tokens": () => forgetTokens(db, now),
 		"used tokens from before 0.83.0": () => forgetAlone(db, now),
 	};

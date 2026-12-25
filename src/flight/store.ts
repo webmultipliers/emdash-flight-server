@@ -45,7 +45,7 @@ import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.t
 import { readCountries } from "./countries.ts";
 import { readGoals } from "./goals.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
-import { HOUSE_ONLY, isAlone, isBeside, takesHouseOnly } from "./positions.ts";
+import { EMAIL_FORMAT, HOUSE_ONLY, inEmail, isAlone, isBeside, isEmail, mailProblems, takesHouseOnly } from "./positions.ts";
 import { LANGUAGES, locale, t } from "./words.ts";
 
 /** Something the operator has to put right before it can be saved. */
@@ -1018,7 +1018,12 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		// The window's edge is beside no element.
 		const selector = isAlone(position) ? "" : text(values, "selector");
 		if (selector !== "" && !isBeside(position)) throw new Problem("Choose where the placement goes, next to its element.");
-		const formats = values.formats === undefined ? DEFAULT_FORMATS.join(",") : several(values, "formats", (one) => Object.hasOwn(FORMATS, one));
+		// An email runs no script, so all it can show is a picture.
+		const formats = isEmail(position)
+			? EMAIL_FORMAT
+			: values.formats === undefined
+				? DEFAULT_FORMATS.join(",")
+				: several(values, "formats", (one) => Object.hasOwn(FORMATS, one));
 		if (formats === "") throw new Problem("Choose at least one kind of ad the placement takes.");
 		const others = text(values, "other_sizes")
 			.toLowerCase()
@@ -1026,6 +1031,14 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			.filter(Boolean);
 		const sizes = several({ sizes: [...parts(several(values, "sizes", (one) => SIZE.test(one))), ...others] }, "sizes", (one) => SIZE.test(one));
 		if (parts(formats).includes("banner") && sizes === "") throw new Problem("Choose at least one size for its banners.");
+		// The picture's size is written in the email, which can't be changed once it is sent.
+		if (isEmail(position) && parts(sizes).length !== 1) throw new Problem("A placement in an email takes one size. Choose only that one.");
+		if (old && isEmail(old.position) !== isEmail(position))
+			throw new Problem(
+				isEmail(position)
+					? "A placement on a website can’t move into an email. Add a new one."
+					: "A placement in an email stays one. Add a new one for the website.",
+			);
 		return {
 			site_id: site,
 			key: old?.key ?? key(values, "placement", all.placements),
@@ -1035,12 +1048,12 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			formats,
 			sizes,
 			height: height(values),
-			fill_1: step(values, "fill_1", "house"),
-			fill_2: step(values, "fill_2"),
-			fill_3: step(values, "fill_3"),
+			fill_1: inEmail(step(values, "fill_1", "house"), position),
+			fill_2: inEmail(step(values, "fill_2"), position),
+			fill_3: inEmail(step(values, "fill_3"), position),
 			thanks: thankful(values),
 			consent: values.consent === false ? 0 : 1,
-			autoplay: values.autoplay === true ? 1 : 0,
+			autoplay: values.autoplay === true && !isEmail(position) ? 1 : 0,
 			enabled: on(values),
 		};
 	},
@@ -2291,6 +2304,7 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	if (!kindFits(flight.tier, order.kind)) problems.push(`A ${TIER_NAMES[flight.tier]} flight can’t run under a ${KINDS[order.kind]} order.`);
 	problems.push(...noticeProblems(order));
 	if (takesHouseOnly(placement.position) && flight.tier !== "house") problems.push(HOUSE_ONLY);
+	if (isEmail(placement.position)) problems.push(...mailProblems(order.political === 1, flight.tier));
 	else if (isFilling(flight.tier) && !stepsOf(placement).includes(flight.tier))
 		problems.push(
 			`Its placement doesn’t show ${{ house: "house ads", affiliate: "an affiliate’s ad" }[flight.tier] ?? "another company’s tag"} when nothing is sold.`,

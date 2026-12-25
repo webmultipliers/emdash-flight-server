@@ -43,7 +43,7 @@ import { speaking } from "./speaking.ts";
 import { addDays, dayIn, isTimeZone, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, linked } from "./utm.ts";
-import { HOUSE_ONLY, takesHouseOnly } from "./positions.ts";
+import { HOUSE_ONLY, isEmail, mailProblems, takesHouseOnly } from "./positions.ts";
 
 export const MOST_PLACEMENTS = 20;
 const MOST_SHOWN = 60;
@@ -261,6 +261,7 @@ function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site, 
 				...(kindFits(flight.tier, flight.kind) ? [] : ["Its order is the wrong kind for its tier."]),
 				...(flight.political === null ? [] : noticeProblems(JSON.parse(flight.political) as Political)),
 				...(takesHouseOnly(flight.position) && flight.tier !== "house" ? [HOUSE_ONLY] : []),
+				...(isEmail(flight.position) ? mailProblems(flight.political !== null, flight.tier) : []),
 			],
 		};
 	});
@@ -271,6 +272,39 @@ export async function booked(db: D1Database, site: Site, placement: string, toda
 	const [flights, sponsors] = await db.batch([db.prepare(FLIGHTS(1)).bind("", site.key, placement), db.prepare(CATEGORIES)]);
 	return candidates(flights.results as FlightRow[], today, sellsOf(sponsors.results), site, reader);
 }
+
+/** A placement in an email, as its row. */
+export interface MailPlacement extends Fills {
+	id: number;
+	key: string;
+	sizes: string;
+}
+
+/**
+ * A placement in an email with its site and the flights booked in it, by the
+ * rules of any other request, or null when there is none to answer for
+ * (mail.ts). Nobody can be asked anything in an email, so the reader is anyone.
+ */
+export async function mailable(db: D1Database, site: string, placement: string, now: number) {
+	await ready(db);
+	const [sites, placements, flights] = await db.batch([
+		db.prepare("SELECT * FROM sites WHERE key = ?").bind(site),
+		db
+			.prepare(
+				"SELECT id, key, sizes, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND position = 'email' AND key = ?2 AND site_id = (SELECT id FROM sites WHERE key = ?1)",
+			)
+			.bind(site, placement),
+		db.prepare(FLIGHTS(1)).bind(dayIn(now - 86400, "UTC"), site, placement),
+	]);
+	const row = (sites.results as SiteRow[])[0];
+	const spot = (placements.results as unknown as MailPlacement[])[0];
+	if (!row || !spot) return null;
+	const its = toSite(row);
+	if (!its.enabled) return null;
+	const today = dayIn(now, its.time_zone);
+	return { site: its, placement: spot, today, flights: candidates(flights.results as FlightRow[], today, new Map(), its, ANYONE) };
+}
+export type Mailable = NonNullable<Awaited<ReturnType<typeof mailable>>>;
 
 /** The most values D1 takes in one statement. */
 const MOST_VALUES = 100;
@@ -325,7 +359,8 @@ export async function decide(
 		db.prepare(FLIGHTS(names.length)).bind(dayIn(now - 86400, "UTC"), asked.site, ...names),
 		db
 			.prepare(
-				`SELECT id, key, fill_1, fill_2, fill_3, thanks FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) AND key IN (${names.map(() => "?").join(", ")})`,
+				// A placement in an email is never a page's to ask about (mail.ts).
+				`SELECT id, key, fill_1, fill_2, fill_3, thanks FROM placements WHERE enabled = 1 AND position <> 'email' AND site_id = (SELECT id FROM sites WHERE key = ?) AND key IN (${names.map(() => "?").join(", ")})`,
 			)
 			.bind(asked.site, ...names),
 		// Only a page with more than one ad can show competitors.
@@ -355,7 +390,7 @@ export async function decide(
 		const spot = spots.get(key);
 		return spot ? stepsOf(spot) : [];
 	};
-	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key);
+	const inPlacement = (key: string) => rows.filter((flight) => flight.placement_key === key && !isEmail(flight.position));
 	// Only a site that lets readers ask about an ad gives sponsors a name for their browsers, and hears which ones a reader hid.
 	const codes = new Map<number, string | null>();
 	if (site.why) for (const sponsor of new Set(rows.map((flight) => flight.sponsor))) codes.set(sponsor, await codeOf(db, sponsor));

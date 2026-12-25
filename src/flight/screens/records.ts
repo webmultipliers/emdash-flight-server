@@ -114,7 +114,8 @@ import {
 } from "./shared.ts";
 import { codeState, codeTable, creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable, prospectTable } from "./tables.ts";
 import { pitching } from "./prospects.ts";
-import { isMarked, placeOf, whereTo } from "../positions.ts";
+import { isEmail, isMarked, placeOf, whereTo } from "../positions.ts";
+import { NOT_YET, SERVICES, tagOf } from "../mail.ts";
 
 /** The most days that are listed openly below their chart. */
 const MOST_DAYS = 7;
@@ -1166,6 +1167,30 @@ function stopped(server: string): Block[] {
 		: [];
 }
 
+/** What goes in the email: the tag for each newsletter service, and what to know before a send. */
+function mailPanel(one: Placement, all: Records, server: string): { label: string; blocks: Block[] } {
+	const site = all.sites.find((each) => each.id === one.site_id);
+	const home = homeOf(site, server);
+	return {
+		label: "In your email",
+		blocks: [
+			{
+				type: "context",
+				text: "Paste this where the ad goes in your email. It is a picture in a link: this server chooses the ad when the email is opened, and each reader keeps theirs. Write “Sponsored” over it yourself.",
+			},
+			...SERVICES.flatMap(({ name, email, reader, says }): Block[] => [
+				{ type: "section", text: `${name}. ${says}` },
+				{ type: "code", language: "jsonc", code: tagOf(home, site?.key ?? "", one, email, reader) },
+			]),
+			{ type: "context", text: NOT_YET },
+			{
+				type: "context",
+				text: "Every load of the picture is counted, and a load is not a person: Apple Mail loads pictures before anyone opens the email, and Gmail loads them again. Where a reader’s mail program blocks pictures, nothing is counted until they click.",
+			},
+		],
+	};
+}
+
 /** What goes on the website: the script, a slot for each placement, and what a page can add. */
 export function implementation(site: Records["sites"][number], all: Records, server: string, developers = true): Block[] {
 	const slots = all.placements.filter((one) => one.site_id === site.id && isMarked(one)).map(slot);
@@ -1796,23 +1821,30 @@ function tabbed(
 							...lateness(one, all, details.lately ?? new Map(), day),
 						],
 					},
-					{
-						label: "Spot",
-						blocks: [
-							...(isMarked(one)
-								? []
-								: [
-										{
-											type: "context",
-											text: `It finds its spot by itself: ${placeOf(one).replace(/^./, (first) => first.toLowerCase())}. Choose another by clicking, or write it under Settings, Where it goes.`,
-										} as Block,
-									]),
-							...picking(one, all, details.pick, given),
-							...(isMarked(one)
-								? [{ type: "section", text: "Or put this slot where the ad goes:" } as Block, { type: "code", language: "jsonc", code: slot(one) } as Block]
-								: []),
-						],
-					},
+					...(isEmail(one.position)
+						? [mailPanel(one, all, server)]
+						: [
+								{
+									label: "Spot",
+									blocks: [
+										...(isMarked(one)
+											? []
+											: [
+													{
+														type: "context",
+														text: `It finds its spot by itself: ${placeOf(one).replace(/^./, (first) => first.toLowerCase())}. Choose another by clicking, or write it under Settings, Where it goes.`,
+													} as Block,
+												]),
+										...picking(one, all, details.pick, given),
+										...(isMarked(one)
+											? [
+													{ type: "section", text: "Or put this slot where the ad goes:" } as Block,
+													{ type: "code", language: "jsonc", code: slot(one) } as Block,
+												]
+											: []),
+									],
+								},
+							]),
 					{
 						label: "When nothing is sold",
 						blocks: [
@@ -1834,6 +1866,7 @@ function tabbed(
 				],
 				// Until it has a spot or an ad, that is what is left to do.
 				...((details.pick || (isMarked(one) && its.length === 0)) && { first: "Spot" }),
+				...(isEmail(one.position) && its.length === 0 && { first: "In your email" }),
 			};
 		}
 		case "sites": {

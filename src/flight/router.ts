@@ -71,6 +71,7 @@ import { type Fills, stepsOf } from "./engine.ts";
 import { feed } from "./feeds.ts";
 import { serveHtml } from "./html.ts";
 import { isLinkKind } from "./links.ts";
+import { picture, pressed, readCode } from "./mail.ts";
 import { CAME_FROM, finder, isAddress, isWord, matcher, parts } from "./pages.ts";
 import { isTopic, TOPIC } from "./topics.ts";
 import { reach, SALES, sold, type Taken } from "./outcomes.ts";
@@ -101,6 +102,8 @@ export interface FlightEnv {
 	FLIGHT_CROWD: RateLimit;
 	/** Few tries a minute: setup codes (setup.ts), and discount codes. */
 	SETUP_LIMIT: RateLimit;
+	/** The most pictures and links of one placement's emails that one network may ask for in a minute. A mail service asks for all its readers at once, so it is far more than a reader's. A server from before 0.95.0 has none until it is deployed again. */
+	FLIGHT_MAIL?: RateLimit;
 	/** The media library's files. */
 	MEDIA: R2Bucket;
 }
@@ -166,6 +169,8 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	if (teller) return onSold(request, env, teller);
 	const read = /^\/data\/([a-f0-9]{32})\/([a-z]{1,20})\.(csv|json)$/.exec(pathname);
 	if (read) return feed(request, env.FLIGHT_DB, read[1], read[2], read[3], () => tooMany(request, env, "data"), clock());
+	const mail = /^\/v1\/e\/([a-z][a-z0-9-]{0,39})\/([a-z][a-z0-9-]{0,39})\/(img|go)$/.exec(pathname);
+	if (mail) return inEmail(request, env, mail[1], mail[2], mail[3] as "img" | "go");
 	if (pathname.startsWith("/v1/image/")) return serveImage(env.MEDIA, pathname.slice("/v1/image/".length));
 	if (pathname.startsWith("/v1/film/")) return serveFilm(env.MEDIA, pathname.slice("/v1/film/".length), request.headers.get("Range"));
 	if (pathname.startsWith("/v1/html/")) return htmlAd(request, env, pathname.slice("/v1/html/".length), origin);
@@ -440,6 +445,44 @@ async function htmlAd(request: Request, env: FlightEnv, path: string, server: st
 	}
 }
 
+/**
+ * An email's picture, or its link (mail.ts). Mail services ask for all their
+ * readers through a few addresses, so the limit is by network and placement,
+ * and by reader where the email names one. What is over it is still answered,
+ * because a missing picture breaks someone's email, and isn't counted.
+ */
+async function inEmail(request: Request, env: FlightEnv, site: string, placement: string, what: "img" | "go"): Promise<Response> {
+	if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 405, headers: { Allow: "GET, HEAD" } });
+	const { searchParams } = new URL(request.url);
+	const asked = { site, placement, email: searchParams.get("e"), reader: searchParams.get("r") };
+	// What an email's ads use is known from what the database says of each query (usage.ts).
+	const db = metered(env.FLIGHT_DB, "ads");
+	noteRequest(env.FLIGHT_DB, "ads");
+	const network = String((request.cf as { asn?: unknown } | undefined)?.asn ?? "");
+	const reader = readCode(asked.reader);
+	const name = reader && hex(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${readCode(asked.email)}.${reader}`))).slice(0, 16);
+	const allowed = await Promise.all([
+		(env.FLIGHT_MAIL ?? env.FLIGHT_CROWD).limit({ key: `mail:${site}/${placement}:${network}` }),
+		...(name ? [env.FLIGHT_LIMIT.limit({ key: `mail:${site}/${placement}:${name}` })] : []),
+	]);
+	const agent = request.headers.get("User-Agent") ?? "";
+	const sender = {
+		bot: isBot(agent),
+		// Apple Mail loads an email's pictures ahead of its reader, through a relay that says nothing else about itself.
+		ahead: agent === "Mozilla/5.0",
+		hosted: hosted(request),
+		flood: allowed.some((one) => !one.success),
+		only: request.method === "HEAD",
+	};
+	if (what === "img") return picture(db, env.MEDIA, asked, clock(), sender, later);
+	try {
+		return await pressed(db, asked, clock(), sender, later);
+	} catch (error) {
+		console.error("[flight]", error);
+		return say(503, "Something went wrong", "Try again in a few minutes.");
+	}
+}
+
 interface PlacementRow extends Fills {
 	consent: number;
 	key: string;
@@ -475,7 +518,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
 			db
 				.prepare(
-					"SELECT key, selector, position, formats, sizes, height, autoplay, consent, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id",
+					"SELECT key, selector, position, formats, sizes, height, autoplay, consent, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND position <> 'email' AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id",
 				)
 				.bind(key),
 			// The companies the ads on this site need, and not those of another site: the script asks the site's consent tool about.

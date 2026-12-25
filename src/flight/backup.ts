@@ -24,6 +24,8 @@ export const KEPT: Record<string, string[]> = {
 	// The counts come first, so every record they name is in the file.
 	totals: ["day", "placement_id", "flight_id"],
 	ad_totals: ["day", "placement_id", "flight_id", "creative_id"],
+	email_totals: ["day", "placement_id", "flight_id", "creative_id"],
+	emails: ["id"],
 	acts: ["creative_id", "flight_id", "act"],
 	redeemed: ["creative_id", "side"],
 	order_figures: ["id"],
@@ -107,6 +109,8 @@ export const LEFT_OUT = [
 	"account_invites",
 	"account_sessions",
 	"account_answers",
+	// Which reader of an email got which ad: gone after 30 days anyway, and made with a key no backup has (mail.ts).
+	"email_marks",
 ];
 
 /** The rows in one file of a backup. */

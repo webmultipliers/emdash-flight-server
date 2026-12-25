@@ -98,6 +98,8 @@ async function orders(db: D1Database, which: string, values: (string | number)[]
 			invoiced: amount(one.invoiced, one.currency),
 			traded: amount(one.traded, one.currency),
 			given_free: amount(one.given_free, one.currency),
+			tags: one.labels,
+			...(people && { fields: one.facts }),
 		};
 	});
 }
@@ -302,7 +304,23 @@ const COLUMNS: Record<string, string[]> = {
 	figures: ["id", "order_id", "sponsor", "name", "number", "starts", "ends", "source"],
 	orders: [
 		...["id", "name", "sponsor_id", "sponsor", "website", "contact", "site", "kind", "status", "starts", "ends", "amount", "currency", "paid", "owed"],
-		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited", "next_due", "next_owed", "invoiced", "traded", "given_free"],
+		...[
+			"payment",
+			"due",
+			"reference",
+			"renews",
+			"archived",
+			"trade",
+			"trade_value",
+			"credited",
+			"next_due",
+			"next_owed",
+			"invoiced",
+			"traded",
+			"given_free",
+			"tags",
+			"fields",
+		],
 	],
 	credits: ["id", "day", "what", "credit_id", "sponsor_id", "sponsor", "order_id", "amount", "currency", "why", "until"],
 	earned: ["month", "order_id", "order", "sponsor", "amount", "currency", "of_month", "why", "closed"],
@@ -330,7 +348,7 @@ const COLUMNS: Record<string, string[]> = {
 		],
 	],
 };
-const PERSONAL = ["contact", "email", "note", "brief"];
+const PERSONAL = ["contact", "email", "note", "brief", "fields"];
 
 /** How often a read is written down, in seconds. */
 const NOTED = 3600;

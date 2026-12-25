@@ -37,6 +37,7 @@ import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, readRises, readSeasons, writeR
 import { divide, PAYS } from "./prices.ts";
 import { overOn } from "./days.ts";
 import { deadProblems, notesOn } from "./found.ts";
+import { type Labeled, readFacts, readLabels } from "./labels.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
 import { readGoals } from "./goals.ts";
@@ -294,7 +295,7 @@ export interface SponsorRequest {
 	answered: number;
 }
 
-export interface Sponsor {
+export interface Sponsor extends Labeled {
 	id: number;
 	name: string;
 	website: string;
@@ -350,7 +351,7 @@ export function contactsOf(contact: string): Contact[] {
 		.filter((one) => one.email !== "" || one.who !== "");
 }
 
-export interface Creative extends Ad {
+export interface Creative extends Ad, Labeled {
 	id: number;
 	sponsor_id: number;
 	name: string;
@@ -367,7 +368,7 @@ export interface Creative extends Ad {
 	archived: number;
 }
 
-export interface Order {
+export interface Order extends Labeled {
 	id: number;
 	sponsor_id: number;
 	name: string;
@@ -866,6 +867,14 @@ function paper(values: Values, name: keyof typeof PAPER, what: string): string {
 	return said;
 }
 
+/** Its tags and the operator's own fields. */
+function labeled(values: Values): { labels: string; facts: string } {
+	const [labels, facts] = [readLabels(text(values, "labels")), readFacts(text(values, "facts"))];
+	if (typeof labels === "string") throw new Problem(labels);
+	if (typeof facts === "string") throw new Problem(facts);
+	return { ...labels, ...facts };
+}
+
 const on = (values: Values): number => (values.enabled === false ? 0 : 1);
 
 /**
@@ -1109,7 +1118,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (website !== "" && !isWebAddress(website)) throw new Problem("The website isn’t a full web address, such as https://example.com/.");
 		const [contact, notes] = ["contact", "notes"].map((one) => text(values, one).replace(/\r\n?/g, "\n"));
 		const billing = paper(values, "billing", "Whom their invoices are to");
-		return { name, website, contact, billing, notes, categories: categories(values), listed: values.listed === true ? 1 : 0 };
+		return { name, website, contact, billing, notes, categories: categories(values), listed: values.listed === true ? 1 : 0, ...labeled(values) };
 	},
 	creatives(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
@@ -1170,6 +1179,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			companies,
 			needs,
 			tags: values.tags === false ? 0 : 1,
+			...labeled(values),
 		};
 	},
 	orders(values, all, old) {
@@ -1228,6 +1238,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			deposit: values.deposit === true ? 1 : 0,
 			renew_days: renewDays(values),
 			shares: values.shares === true ? 1 : 0,
+			...labeled(values),
 		};
 	},
 	flights(values, all, old) {
@@ -1457,6 +1468,7 @@ const LABELS: Record<string, string> = {
 	opens: "how many opened it",
 	reach: "how many it reached",
 	price: "price",
+	labels: "tags",
 };
 
 /** What changed, in words: each field, from what to what. */
@@ -1483,6 +1495,7 @@ function difference(old: Row, row: Row): string {
 				// What is personal isn't repeated in the log.
 				if (name === "contact") return "the contacts";
 				if (name === "notes") return "the notes";
+				if (name === "facts") return "fields of your own";
 				if (name === "billing") return "whom their invoices are to";
 				if (name === "business") return "the business on its invoices";
 				if (name === "pay_to") return "how its invoices are paid";
@@ -1646,10 +1659,19 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 	}
 }
 
+/** What some new values change in a record that is there: the columns, and the words for the log. Null when they change nothing. */
+export function changed(table: Table, old: Records[Table][number], values: Values, all: Records): { set: Row; what: string } | null {
+	const row = (CLEAN[table] as (values: Values, all: Records, old: unknown) => Row)({ ...typed(table, old), ...values }, all, old);
+	const before = old as unknown as Row;
+	const set = Object.fromEntries(Object.entries(row).filter(([name, value]) => value !== before[name]));
+	const what = sentence(difference(before, set));
+	return what === "" ? null : { set, what };
+}
+
 /** Keep what an ad said until now, for reports of the days before (report.ts). It follows the change log's row, and is kept only with it. */
 function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1PreparedStatement[] {
 	// Its name in the operator's lists is no part of what readers saw.
-	const { name: _, sponsor_id: __, tags: ___, companies: ____, needs: _____, ...seen } = row;
+	const { name: _, sponsor_id: __, tags: ___, companies: ____, needs: _____, labels: ______, facts: _______, ...seen } = row;
 	const names = Object.keys(seen) as (keyof Ad)[];
 	if (names.every((name) => old[name] === row[name])) return [];
 	const ad = JSON.stringify(Object.fromEntries(names.map((name) => [name, old[name]])));
@@ -1853,7 +1875,8 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 		// The log says what each field was before.
 		db.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND what LIKE '%contact from%'").bind(id),
 		// A sponsor can be a person, and their name is then no longer said to readers.
-		db.prepare("UPDATE sponsors SET contact = '', billing = '', notes = '', listed = 0 WHERE id = ?").bind(id),
+		db.prepare("UPDATE sponsors SET contact = '', billing = '', notes = '', facts = '', listed = 0 WHERE id = ?").bind(id),
+		...["orders", "creatives"].map((one) => db.prepare(`UPDATE ${one} SET facts = '' WHERE sponsor_id = ?`).bind(id)),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'sponsor', ?, 'Personal details removed')")
 			.bind(now, actor.name, actor.via, id),

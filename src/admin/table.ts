@@ -38,6 +38,12 @@ export function wordsOf(value: unknown): string {
 	return value === undefined || value === null ? "" : String(value);
 }
 
+/** The record a row of a list opens, or 0. */
+export function tickedOf(row: Row): number {
+	const { id } = ((row.open as { value?: unknown } | undefined)?.value ?? {}) as { id?: unknown };
+	return Number.isSafeInteger(id) ? (id as number) : 0;
+}
+
 /** What a cell is sorted by: what its row says, its number, or its words without the record's number. */
 function sortedBy(row: Row, key: string): string | number {
 	const said = row.by?.[key];
@@ -71,9 +77,9 @@ export function nextSort(sort: string, { key, format }: Column): string {
 export const canSort = (key: string, list?: Listing): boolean => !list || list.sorts.length === 0 || list.sorts.includes(key);
 
 /** Where a list goes when something about it changes: to its first page, unless that is the change. */
-export function placeOf(list: Listing, change: { page?: number; search?: string; show?: string; sort?: string; site?: number }) {
-	const { search, show, sort, site, page } = { ...list, page: 1, ...change };
-	const given = { search, show, sort, site: site > 0 ? String(site) : "", page: page > 1 ? String(page) : "" };
+export function placeOf(list: Listing, change: { page?: number; search?: string; show?: string; sort?: string; site?: number; tag?: string }) {
+	const { search, show, sort, site, tag, page } = { ...list, page: 1, ...change };
+	const given = { search, show, sort, site: site > 0 ? String(site) : "", tag, page: page > 1 ? String(page) : "" };
 	return { view: list.view, given: Object.fromEntries(Object.entries(given).filter(([, value]) => value !== "")) };
 }
 

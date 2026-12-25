@@ -4,7 +4,7 @@
  * paged by the server, and a short one here.
  */
 
-import { Badge, Button, Dialog, DropdownMenu, Input, LayerCard, Pagination, Select, Switch, Table as Kumo, Tabs } from "@cloudflare/kumo";
+import { Badge, Button, Checkbox, Dialog, DropdownMenu, Input, LayerCard, Pagination, Select, Switch, Table as Kumo, Tabs } from "@cloudflare/kumo";
 import { type BlockInteraction, formatRelativeTime } from "@emdash-cms/blocks";
 import { ArrowDownIcon, ArrowUpIcon, BookmarkSimpleIcon, ColumnsIcon } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
@@ -24,6 +24,7 @@ import {
 	canChoose,
 	shownOf,
 	sortRows,
+	tickedOf,
 	toneOf,
 	wordsOf,
 } from "./table.ts";
@@ -42,6 +43,8 @@ export interface TableBlock {
 const ROWS = 25;
 /** How long after the last letter a search starts, in milliseconds. */
 const TYPING = 400;
+/** How many records one change can be for, as many.ts has it. */
+const MOST = 100;
 /** How many records a list needs before it has a search. */
 const SHORT = 10;
 
@@ -256,6 +259,10 @@ export function Table({ block, send }: { block: TableBlock; send: Send }) {
 	const [chosen, choose] = useChosen(name);
 	const [own, setOwn] = useState({ sort: "", page: 1 });
 	const scroll = useRef<HTMLDivElement>(null);
+	// What is ticked stays as the pages turn, until it is another list.
+	const [picked, setPicked] = useState({ name, ids: [] as number[] });
+	const ticks = picked.name === name ? picked.ids : [];
+	const tick = (ids: number[]) => setPicked({ name, ids });
 
 	// The server sorts and pages what is too long to come whole.
 	const served = list !== undefined && list.sorts.length > 0;
@@ -280,6 +287,10 @@ export function Table({ block, send }: { block: TableBlock; send: Send }) {
 		if (served) move({ sort: next });
 		else setOwn({ sort: next, page: 1 });
 	};
+	const here = list?.ticks ? drawn.map(tickedOf).filter((id) => id > 0) : [];
+	const allHere = here.length > 0 && here.every((id) => ticks.includes(id));
+	const change = (given: Record<string, string>) =>
+		list && send({ type: "block_action", action_id: `go:${list.view}`, value: { view: list.view, id: "many", given } });
 	const all = list?.shows.find((one) => one.key === "")?.many ?? total;
 	const choosable = canChoose(columns, name, list !== undefined, total);
 
@@ -312,17 +323,41 @@ export function Table({ block, send }: { block: TableBlock; send: Send }) {
 							items={{ 0: "Every site", ...Object.fromEntries(list.sites.map((one) => [one.id, one.name])) }}
 						/>
 					)}
+					{/* No tag has a comma, so that is every one. */}
+					{list && (list.tags.length > 0 || list.tag !== "") && (
+						<Select
+							aria-label="Tag"
+							value={list.tag || ","}
+							onValueChange={(tag) => move({ tag: tag === "," ? "" : String(tag) })}
+							items={{ ",": "Every tag", ...Object.fromEntries([...new Set([...list.tags, ...(list.tag ? [list.tag] : [])])].map((tag) => [tag, tag])) }}
+						/>
+					)}
 					<div className="flight-choose">
 						{list?.saved && <Views list={list} chosen={chosen} choose={choose} send={send} />}
 						{choosable && <Columns columns={columns} chosen={chosen} choose={choose} />}
 					</div>
 				</div>
 			)}
+			{ticks.length > 0 && list && (
+				<div className="flight-ticked">
+					<span aria-live="polite">{ticks.length === 1 ? "1 ticked" : `${ticks.length} ticked`}</span>
+					<Button variant="primary" disabled={ticks.length > MOST} onClick={() => change({ ids: ticks.join(",") })}>
+						Change {ticks.length === 1 ? "it" : "them"}
+					</Button>
+					{allHere && total > ticks.length && total <= MOST && (
+						<Button onClick={() => change({ ...keptOf(list), all: "1" })}>Change all {total.toLocaleString("en-US")} in this list</Button>
+					)}
+					<Button variant="ghost" onClick={() => tick([])}>
+						Clear
+					</Button>
+					{ticks.length > MOST && <span>Change {MOST} at a time.</span>}
+				</div>
+			)}
 			{rows.length === 0 ? (
 				<p className="flight-none">
 					{list?.search
 						? `Nothing here has “${list.search}” in its name.`
-						: list && (list.show || list.site) && all > 0
+						: list && (list.show || list.site || list.tag) && all > 0
 							? "Nothing is in this view."
 							: empty || "Nothing yet."}
 				</p>
@@ -349,14 +384,24 @@ export function Table({ block, send }: { block: TableBlock; send: Send }) {
 												sticky={at === 0 ? "left" : undefined}
 												aria-sort={on ? (sort.startsWith("-") ? "descending" : "ascending") : undefined}
 											>
-												{column.label !== "" && canSort(column.key, list) ? (
-													<button type="button" className="flight-sort" onClick={() => by(column)}>
-														{column.label}
-														<Arrow className={on ? "flight-arrow" : "flight-arrow flight-off"} aria-hidden="true" />
-													</button>
-												) : (
-													column.label
-												)}
+												<div className={at === 0 && here.length > 0 ? "flight-tick" : undefined}>
+													{at === 0 && here.length > 0 && (
+														<Checkbox
+															aria-label="Tick all on this page"
+															checked={allHere}
+															indeterminate={!allHere && here.some((id) => ticks.includes(id))}
+															onCheckedChange={() => tick(allHere ? ticks.filter((id) => !here.includes(id)) : [...new Set([...ticks, ...here])])}
+														/>
+													)}
+													{column.label !== "" && canSort(column.key, list) ? (
+														<button type="button" className="flight-sort" onClick={() => by(column)}>
+															{column.label}
+															<Arrow className={on ? "flight-arrow" : "flight-arrow flight-off"} aria-hidden="true" />
+														</button>
+													) : (
+														column.label
+													)}
+												</div>
 											</Kumo.Head>
 										);
 									})}
@@ -367,7 +412,16 @@ export function Table({ block, send }: { block: TableBlock; send: Send }) {
 									<Kumo.Row key={row.open ? wordsOf(row.open) + String(at) : at}>
 										{shown.map((column, first) => (
 											<Kumo.Cell key={column.key} data-format={column.format} data-long={column.long} sticky={first === 0 ? "left" : undefined}>
-												<Cell column={column} value={row[column.key]} send={send} />
+												<div className={first === 0 && list?.ticks ? "flight-tick" : undefined}>
+													{first === 0 && list?.ticks && tickedOf(row) > 0 && (
+														<Checkbox
+															aria-label={`Tick ${wordsOf(row.open)}`}
+															checked={ticks.includes(tickedOf(row))}
+															onCheckedChange={(on: boolean) => tick(on ? [...ticks, tickedOf(row)] : ticks.filter((id) => id !== tickedOf(row)))}
+														/>
+													)}
+													<Cell column={column} value={row[column.key]} send={send} />
+												</div>
 											</Kumo.Cell>
 										))}
 									</Kumo.Row>

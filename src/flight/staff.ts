@@ -82,6 +82,7 @@ const TAKES: Record<string, Job> = {
 	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell", move: "sell" },
 	...{ pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
 	advertise: "sell",
+	...{ many: "sell", "many-do": "sell" },
 };
 /** The least that a change to each kind of record takes. A site is an administrator's. */
 const CHANGES: Partial<Record<Listed, Job>> = {
@@ -193,6 +194,11 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "placements", id: id(about.id), uses: true };
 		case "move":
 			return { verb, table: "flights", id: id(about.id) };
+		// Which records those are, and whether each is theirs to change, is looked at where it is worked out (many.ts).
+		case "many":
+			return { verb, table: table as Listed, added: true };
+		case "many-do":
+			return { verb, table: about.view, added: true };
 		case "pick-drop":
 			return { verb, table: "placements", id: id(value) };
 		default:
@@ -207,7 +213,7 @@ export function may({ job }: Person, action: string, value?: unknown): boolean {
 	if (!enough(job, TAKES[verb])) return false;
 	if (verb === "go") {
 		const { view, id } = (value ?? {}) as { view?: View; id?: unknown };
-		return OPEN.includes(view as View) && (id !== "new" || enough(job, CHANGES[view as Listed]));
+		return OPEN.includes(view as View) && ((id !== "new" && id !== "many") || enough(job, CHANGES[view as Listed]));
 	}
 	return table === undefined || uses || enough(job, CHANGES[table]);
 }

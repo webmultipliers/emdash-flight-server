@@ -146,7 +146,7 @@ test("a key does something only while nobody types and no other key is held", ()
 });
 
 test("a list knows which view it is showing", () => {
-	const list = { view: "orders", page: 4, search: "north", show: "running", sort: "", site: 0 } as unknown as Listing;
+	const list = { view: "orders", page: 4, search: "north", show: "running", sort: "", site: 0, tag: "" } as unknown as Listing;
 	const kept = keptOf(list);
 	assert.deepEqual(kept, { search: "north", show: "running" });
 	assert.ok(isAsSaved({ given: { show: "running", search: "north" }, columns: {} }, kept, {}));

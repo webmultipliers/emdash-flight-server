@@ -104,6 +104,8 @@ import {
 	extra,
 	listing,
 	without,
+	yours,
+	yoursIn,
 } from "./shared.ts";
 import { codeState, codeTable, creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable, prospectTable } from "./tables.ts";
 import { pitching } from "./prospects.ts";
@@ -166,6 +168,7 @@ export function list(
 					{ key: "creatives", label: "Creatives", format: "number" },
 					...NUMBERS,
 					...extra(RATED.filter((one) => one.key.endsWith("_rate"))),
+					...yours(onPage(all.sponsors, all.part)),
 				],
 				onPage(all.sponsors, all.part).map((one) => {
 					const orders = all.orders.filter((order) => order.sponsor_id === one.id);
@@ -176,6 +179,7 @@ export function list(
 						orders: orders.length,
 						creatives: all.creatives.filter((creative) => creative.sponsor_id === one.id).length,
 						...counts(total(flights)),
+						...yoursIn(one),
 					};
 				}),
 				"No sponsors yet.",

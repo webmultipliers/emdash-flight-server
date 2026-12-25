@@ -6,7 +6,10 @@ What each version changes for someone who runs a server, and anything to do afte
 
 - **Find any record from the keyboard.** Press `/` on any screen, type a part of a name or a number, and press Enter. The same window adds records and opens every page. `N` adds to the list you are on, and `U` goes back to it. The keys can be turned off. [All of them](docs/admin.md#find-anything-without-the-mouse).
 - **Save a list the way you use it.** **Views**, beside **Columns**, keeps the search, the tab, the site, the sorting and the columns under a name, for you or for everyone who works on the server. [How views work](docs/admin.md#lists).
-- **Going back:** An older version shows no saved views. They are there again when you update.
+- **Change up to 100 records at once.** Tick them in a list and press **Change them**: move orders or flights by some days, set their last day, pause or resume, turn on or off, add a tag, or archive what is over. You see what each one is now and would be, and why some can't change, before anything is saved. Each gets its own line under **Changes**, and what a colleague changed meanwhile is left alone. [How to](docs/admin.md#change-many-at-once).
+- **Tags, and fields of your own.** Sponsors, orders and creatives take tags such as "spring" and fields such as "Account manager: Ada". Lists can show both as columns, search them, and show only one tag. Sponsors never see them. [How to](docs/admin.md#tags-and-fields-of-your-own).
+- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools now know tags.
+- **Going back:** An older version shows no saved views, tags or own fields. They are there again when you update.
 
 ## 0.88.0
 

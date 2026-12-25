@@ -136,6 +136,8 @@ test("a change to a list goes to its first page and keeps the rest", () => {
 		site: 2,
 		shows: [],
 		sites: [],
+		tag: "",
+		tags: [],
 	};
 	assert.deepEqual(placeOf(list, { sort: "" }), { view: "flights", given: { search: "acme", show: "live", site: "2" } });
 	assert.deepEqual(placeOf(list, { page: 4 }).given, { search: "acme", show: "live", sort: "-served", site: "2", page: "4" });

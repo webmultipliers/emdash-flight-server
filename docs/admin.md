@@ -76,6 +76,28 @@ Click a column's head to sort by it. **Columns** adds and hides columns, and you
 
 **Views** keeps a long list the way you use it. Search, choose a tab and a site, sort it and pick its columns, then press **Views**, **Save this view** and name it, such as "Ends this month". It is yours alone unless you turn on **For everyone here**. Only an administrator deletes one that is for everyone. A view keeps no records: it shows what fits when you open it.
 
+## Change many at once
+
+Tick orders, flights, creatives or sponsors in their list, and press **Change them**. The ticks stay while you turn pages. **Change all** takes everything that a search or a tab shows, up to 100 records.
+
+| What | What you can change |
+| --- | --- |
+| Orders | Move by some days, last day, pause, resume, tags, your own fields, archive |
+| Flights | Move by some days, last day, turn on, turn off |
+| Creatives and sponsors | Tags, your own fields |
+
+Press **See what changes** first. It lists what each record is now and what it would be, which bookings would then clash, and which records stay as they are and why. Nothing is saved until you press the button under that list.
+
+An order takes its flights along when it moves, and its posts and episodes stay on their days. A flight shows only on its order's days, so its order moves with it. Where the order has other flights that aren't ticked, the flight stays, and the list says so.
+
+If a colleague changes one of them while you look, that one is left as they left it. Each record gets its own line under **Changes**.
+
+## Tags and fields of your own
+
+On a sponsor, an order or a creative, open **Tags and fields of your own** in its form. Tags have commas between them: "spring, q2". Fields go one on a line, with a colon: "Account manager: Ada". They are for whoever works here: no sponsor or reader sees them.
+
+A list then has a choice of tags beside its sites, and **Columns** offers **Tags** and each of your fields. Search finds both. A flight has the tags of its order. In a spreadsheet, [the file of orders](connections.md#a-spreadsheet) has a column for each of the two.
+
 ## Find anything, without the mouse
 
 **Find** is at the top of every screen, and the key `/` opens it. Type a part of a name, or a number such as `#36`, choose with the arrow keys and press Enter. It finds sponsors, orders, flights, creatives, requests, prospects, packages, placements, sites and discount codes, the newest first, and only on the sites you work on. Before you type, it lists what you can add and every page.

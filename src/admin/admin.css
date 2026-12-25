@@ -141,6 +141,18 @@
 	gap: 0.5rem;
 	margin-inline-start: auto;
 }
+/* What is ticked in a list, and what can be done with it. */
+.flight-ticked {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 0.75rem;
+}
+.flight-tick {
+	display: flex;
+	align-items: center;
+	gap: 0.625rem;
+}
 .flight-dialog {
 	display: flex;
 	flex-direction: column;

@@ -5,6 +5,7 @@
  */
 
 import { ADS_OF, adsOf, HOLDS, holds, readMore } from "./ads.ts";
+import { everyLabel } from "./labels.ts";
 import { COUNTS, CREDITED, FOLLOWED, INVOICED, RECEIVED } from "./orders.ts";
 import { ready } from "./schema.ts";
 import { listOf, within } from "./scope.ts";
@@ -52,6 +53,8 @@ export interface Asking {
 	show?: string;
 	/** The column to sort by, and a minus before it for the most first. */
 	sort?: string;
+	/** Only what has this tag (labels.ts). */
+	tag?: string;
 	/** Which records are in the views that only the rules can tell, by the view's name. */
 	among?: Record<string, number[]>;
 	size?: number;
@@ -100,6 +103,11 @@ export interface Part {
 	/** What the list can be sorted by. Without any, all of it is here. */
 	sorts: string[];
 	site: number;
+	tag: string;
+	/** The tags in use on this kind of record. */
+	tags: string[];
+	/** Whether whoever looks can change several at once (many.ts). */
+	ticks?: boolean;
 	/** How whoever looks, or everyone, has saved this list (views.ts). */
 	saved?: Saved[];
 	/** Whether whoever looks can save one for everyone. */
@@ -207,7 +215,7 @@ const LISTS: Record<Listed, List> = {
 		shows: { due: "next <> '' AND next <= ?2", planned: "next > ?2", none: "next = ''" },
 	},
 	sponsors: {
-		search: ["name", "website", "contact", "categories"],
+		search: ["name", "website", "contact", "categories", "labels", "facts"],
 		by: "name",
 		sorts: {
 			open: NAME("name"),
@@ -219,7 +227,7 @@ const LISTS: Record<Listed, List> = {
 		shows: { archived: PUT_AWAY },
 	},
 	creatives: {
-		search: ["name", "sponsored", "title", '"desc"', "url", SPONSOR],
+		search: ["name", "sponsored", "title", '"desc"', "url", "labels", "facts", SPONSOR],
 		by: "id DESC",
 		// Not by its flights or what it served: a flight isn't found by its creative without reading them all.
 		sorts: {
@@ -230,7 +238,7 @@ const LISTS: Record<Listed, List> = {
 		shows: { archived: PUT_AWAY },
 	},
 	orders: {
-		search: ["name", "reference", "campaign", SPONSOR],
+		search: ["name", "reference", "campaign", "labels", "facts", SPONSOR],
 		by: "id DESC",
 		sorts: {
 			open: NAME(`COALESCE(NULLIF(name, ''), ${SPONSOR})`),
@@ -300,10 +308,28 @@ const OWNED: Partial<Record<Listed, string>> = {
 	letters: ORDER("o.sponsor_id"),
 };
 
+/** In SQL: the tags of a record. A flight and a mention have their order's. */
+const TAGS: Partial<Record<Listed, string>> = {
+	...{ sponsors: "x.labels", creatives: "x.labels", orders: "x.labels" },
+	...{ flights: ORDER("o.labels"), mentions: ORDER("o.labels") },
+};
+
 /** One page of a list: its IDs, and how many there are. */
 async function listed(
 	db: D1Database,
-	{ table, page = 1, search = "", archived = false, sponsor = 0, site = 0, show = "", sort = "", among = {}, size = FEW.includes(table) ? ALL : PAGE }: Asking,
+	{
+		table,
+		page = 1,
+		search = "",
+		archived = false,
+		sponsor = 0,
+		site = 0,
+		show = "",
+		sort = "",
+		tag = "",
+		among = {},
+		size = FEW.includes(table) ? ALL : PAGE,
+	}: Asking,
 	day: string,
 	sites?: number[],
 ): Promise<Part> {
@@ -324,6 +350,7 @@ async function listed(
 		...(table === "letters" ? ["status <> 'skipped'"] : []),
 		...(sites ? [`id IN (${within(table, sites)})`] : []),
 		...(site > 0 ? [`id IN (${within(table, [site])})`] : []),
+		TAGS[table] ? `(?7 = '' OR instr(',' || lower(${TAGS[table]}) || ',', ',' || lower(?7) || ',') > 0)` : "?7 = ?7",
 	];
 	const which = [
 		...ours,
@@ -334,27 +361,39 @@ async function listed(
 	].join(" AND ");
 	const from = `FROM ${TABLE(table)} x WHERE ${which}`;
 	const at = Math.max(1, Math.trunc(page) || 1);
-	const values = [words, day, id, sponsor, Number(away), JSON.stringify(among)];
+	const values = [words, day, id, sponsor, Number(away), JSON.stringify(among), tag.trim()];
 	const order = sorted ? `${sorts[column]} ${sorted.startsWith("-") ? "DESC" : "ASC"}, id DESC` : by;
 	const here = puts ? "archived = 0" : "1 = 1";
 	const counted = Object.entries(shows).map(
 		([name, is]) => `COALESCE(SUM(CASE WHEN ${is === PUT_AWAY ? is : `${here} AND (${is})`} THEN 1 ELSE 0 END), 0) AS "${name}"`,
 	);
-	const [ids, many, each] = await db.batch([
-		db.prepare(`SELECT id ${from} ORDER BY ${order} LIMIT ?7 OFFSET ?8`).bind(...values, size, (at - 1) * size),
+	const tagged = ["flights", "mentions"].includes(table) ? "orders" : table;
+	const [ids, many, each, tags] = await db.batch([
+		db.prepare(`SELECT id ${from} ORDER BY ${order} LIMIT ?8 OFFSET ?9`).bind(...values, size, (at - 1) * size),
 		db.prepare(`SELECT COUNT(*) AS many ${from}`).bind(...values),
 		db
 			.prepare(
 				`SELECT ${[`COALESCE(SUM(CASE WHEN ${here} THEN 1 ELSE 0 END), 0) AS "all"`, ...counted].join(", ")} FROM ${TABLE(table)} x WHERE ?5 = ?5 AND ${ours.join(" AND ")}`,
 			)
 			.bind(...values),
+		TAGS[table]
+			? db.prepare(`SELECT DISTINCT labels FROM ${tagged} WHERE labels <> ''${sites ? ` AND id IN (${within(tagged as Listed, sites)})` : ""}`)
+			: db.prepare("SELECT 1 LIMIT 0"),
 	]);
 	return {
+		...{ tag: TAGS[table] ? tag.trim() : "", tags: everyLabel((tags.results as { labels: string }[]).map((one) => one.labels)) },
 		...{ table, page: at, search: words, archived: away, show: away ? "archived" : shown, sort: sorted, sorts: Object.keys(sorts), site },
 		ids: (ids.results as { id: number }[]).map((one) => one.id),
 		total: (many.results as { many: number }[])[0].many,
 		shows: (each.results as Record<string, number>[])[0],
 	};
+}
+
+/** The first of what a list shows, however many pages that is. */
+export async function firstOf(db: D1Database, { list, sites, now }: Want, many: number): Promise<number[]> {
+	await ready(db);
+	const today = new Date(now * 1000).toISOString().slice(0, 10);
+	return list ? (await listed(db, { ...list, page: 1, size: many }, today, sites)).ids : [];
 }
 
 /** What can be found by its name from anywhere, in the order it is listed. */
@@ -622,13 +661,16 @@ export const naming = (values: Record<string, unknown>): Ids => {
 	};
 };
 
+/** IDs with commas between. */
+export const idsIn = (typed = ""): number[] => [...new Set(typed.split(",").map(Number))].filter((id) => Number.isSafeInteger(id) && id > 0);
+
 /** What a list, a record's own screen or the form for a new one needs. */
 export function wantOf({ view, id, given = {} }: { view: Listed; id?: number | "new"; given?: Record<string, string> }, now: number): Want {
 	if (id === undefined) {
-		const { search = "", page = "1", archived = "", show = "", sort = "", site = "" } = given;
+		const { search = "", page = "1", archived = "", show = "", sort = "", site = "", tag = "" } = given;
 		return {
 			now,
-			list: { table: view, search, page: Number(page), archived: archived === "1", show, sort, site: Number(site) || 0 },
+			list: { table: view, search, page: Number(page), archived: archived === "1", show, sort, tag, site: Number(site) || 0 },
 			owed: view === "orders" && show === "owed",
 		};
 	}

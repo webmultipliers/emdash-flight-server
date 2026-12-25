@@ -21,8 +21,12 @@ import { addDays, brief, written } from "./time.ts";
 const SIGN_IN = "/_emdash/admin";
 const said = (many: number): string => many.toLocaleString("en-US");
 
-/** The kit, for one of the sites. Someone who is signed in can look at one that isn't open yet. */
-export async function mediaKit(db: D1Database, key: string | null, now: number, person?: Person): Promise<Response> {
+/**
+ * The kit, for one of the sites. Someone who is signed in can look at one that isn't open yet.
+ *
+ * @param alone At the site's own address: nothing there leads to another site, or to this server's admin.
+ */
+export async function mediaKit(db: D1Database, key: string | null, now: number, person?: Person, alone = false): Promise<Response> {
 	await ready(db);
 	const signedIn = person !== undefined;
 	const which = signedIn ? (person.sites ? `AND (selling = 1 OR id IN ${listOf(person.sites)})` : "") : "AND selling = 1";
@@ -49,7 +53,7 @@ export async function mediaKit(db: D1Database, key: string | null, now: number, 
 	return page(200, `Sponsor ${shop.site.name}: media kit`, kit(shop), shop.site, {
 		style: STYLE,
 		script: shop.sold.length > 0 ? script : "",
-		before: bar + note,
+		before: alone ? "" : bar + note,
 	});
 }
 

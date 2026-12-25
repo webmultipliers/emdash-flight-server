@@ -29,7 +29,7 @@ import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts"
 import { fromUnits, KINDS, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule, TIER_NAMES } from "../orders.ts";
 import { pricedLines } from "../prices.ts";
 import { disputesOf, renewsOn } from "../billing.ts";
-import { offerProblems, type Site, stoppedWord } from "../sites.ts";
+import { homeOf, offerProblems, type Site, stoppedWord } from "../sites.ts";
 import { isWaiting, lacking, type Need, needsOf, timeLeft } from "../needs.ts";
 import { isPayableHere } from "../pay.ts";
 import { paymentPage } from "../stripe.ts";
@@ -66,6 +66,7 @@ import {
 	type Sponsor,
 	type Table,
 	siteOf,
+	homeFor,
 } from "../store.ts";
 import { ROLES } from "../sending.ts";
 import { accountTable } from "./accounts.ts";
@@ -1171,9 +1172,9 @@ export function implementation(site: Records["sites"][number], all: Records, ser
 	const number = (step: number) => (developers ? `${step}. ` : "");
 	const added = all.placements.some((one) => one.site_id === site.id);
 	return [
-		...stopped(server),
+		...stopped(homeOf(site, server)),
 		{ type: "section", text: `${number(1)}Put this script on every page that shows ads:` },
-		code(`<script async src="${server}/${site.key}/flight.js"></script>`),
+		code(`<script async src="${homeOf(site, server)}/${site.key}/flight.js"></script>`),
 		...(slots.length > 0
 			? [{ type: "section", text: `${number(2)}Put each slot where its ad goes:` } as Block, code(slots.join("\n"))]
 			: added
@@ -1662,6 +1663,7 @@ function tabbed(
 			const needs = details.said ? needsOf(order, all, details.said, day) : [];
 			const ready = all.placements.length > 0 && all.creatives.some((one) => one.sponsor_id === order.sponsor_id);
 			const letters = all.letters.filter((one) => one.order_id === id);
+			const home = homeFor(order, all, server);
 			return {
 				panels: [
 					{
@@ -1700,19 +1702,19 @@ function tabbed(
 							...paying(order, details, all, given, day),
 							...lining(order, all, given),
 							...(details.credits ? makingUp(order, details.credits, details.audit?.all ?? [], all, given, day) : []),
-							...(details.invoices ? invoicing(order, details.invoices, all, given, server) : []),
+							...(details.invoices ? invoicing(order, details.invoices, all, given, home) : []),
 							...earning(order, all, day),
 						],
 					},
 					{
 						label: "For the sponsor",
 						blocks: [
-							...(details.links ? sharing(order, details.links, server, all.version) : []),
-							...(details.teller !== undefined && order.kind !== "house" ? telling(order, details.teller, server, all.version) : []),
+							...(details.links ? sharing(order, details.links, home, all.version) : []),
+							...(details.teller !== undefined && order.kind !== "house" ? telling(order, details.teller, home, all.version) : []),
 							...(details.figures && order.kind !== "house" ? figuring(order, details.figures, all.version, given, day) : []),
-							...(details.showcase && order.kind !== "house" ? showing(order, details.showcase, all, server) : []),
+							...(details.showcase && order.kind !== "house" ? showing(order, details.showcase, all, home) : []),
 							...(details.papers ? agreeing(order, details.papers, all, given, day) : []),
-							...(details.proposals ? proposing("orders", id, details.proposals, all, given, server, day) : []),
+							...(details.proposals ? proposing("orders", id, details.proposals, all, given, home, day) : []),
 							...(letters.length > 0 ? [heading("Emails to its sponsor"), letterTable(letters)] : []),
 						],
 					},
@@ -1872,6 +1874,23 @@ function tabbed(
 											text: "Its page that names its sponsors is on. It lists the sponsors whose own screen says to name them. Link to it from the website, such as from your privacy policy:",
 										} as Block,
 										{ type: "code", language: "jsonc", code: namedAddress(one, server) } as Block,
+									]
+								: []),
+							...(one.address
+								? [
+										heading("Its own address"),
+										{
+											type: "section",
+											text: `Its sponsors get links with ${one.address}. The front page there is this site’s media kit${one.enabled && one.selling ? "" : ", once its page for sponsors is on"}. The admin stays where it is.`,
+										} as Block,
+										...stopped(homeOf(one, server)),
+										{
+											type: "actions",
+											elements: [
+												{ type: "link", label: "Open it", appearance: "secondary", target: { kind: "external", url: `${homeOf(one, server)}/` } },
+												{ type: "button", action_id: "address-check", label: "Check that it leads here", value: String(one.id) },
+											],
+										} as Block,
 									]
 								: []),
 						],

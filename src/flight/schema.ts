@@ -1014,6 +1014,10 @@ export const MIGRATIONS: string[][] = [
 			waits INTEGER NOT NULL DEFAULT 0
 		)`,
 	],
+	// 0.91.0: a site's own CSS on the pages sponsors see, and whether it is used (styles.ts).
+	["ALTER TABLE sites ADD COLUMN styles TEXT NOT NULL DEFAULT ''", "ALTER TABLE sites ADD COLUMN styled INTEGER NOT NULL DEFAULT 1"],
+	// 0.91.0: a site's own address on this server, as its host (own.ts).
+	["ALTER TABLE sites ADD COLUMN address TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

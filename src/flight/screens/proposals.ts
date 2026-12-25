@@ -6,6 +6,7 @@ import { fromUnits } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { askingPrice } from "../pricing.ts";
 import { type Doing, HOLDS_FOR, isOffered, LONGEST, type Proposal, proposalAddress, type Source, stateOf } from "../proposals.ts";
+import { homeOf } from "../sites.ts";
 import type { Order, Package, Records } from "../store.ts";
 import { addDays, brief } from "../time.ts";
 import { heading, named, open, opens, pageNames, table, typed } from "./shared.ts";
@@ -38,7 +39,21 @@ export function proposing(view: Source, id: number, some: Proposal[], all: Recor
 			const until = state === "Open" ? `holds until ${brief(one.ends)}` : state === "Ended" ? `ended on ${brief(one.ends)}` : "its link is off";
 			return [
 				{ type: "section", text: `For ${one.sponsor}: ${one.price}, ${until}. Made on ${brief(new Date(one.at * 1000).toISOString().slice(0, 10))}.` },
-				...(one.key ? [{ type: "code", language: "jsonc", code: proposalAddress(server, one.key) } as Block] : []),
+				...(one.key
+					? [
+							{
+								type: "code",
+								language: "jsonc",
+								code: proposalAddress(
+									homeOf(
+										all.sites.find((each) => each.id === one.site_id),
+										server,
+									),
+									one.key,
+								),
+							} as Block,
+						]
+					: []),
 				{
 					type: "actions",
 					elements: [

@@ -64,7 +64,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	sites: [
 		["Ads on the site", ["label", "pages", "utm", "goals", "ceiling", "why", "timing", "stops"]],
 		["Consent", ["holds", "waits"]],
-		["Selling", ["selling", "tries", "try_page", "listing", "logo", "color", "pitch", "terms"]],
+		["Selling", ["selling", "tries", "try_page", "listing", "address", "logo", "color", "styles", "styled", "pitch", "terms"]],
 		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
 		["Invoices", ["business", "pay_to", "tax_label", "invoice_prefix", "invoice_first"]],
 	],
@@ -872,8 +872,25 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					max: 99_999_999,
 					initial_value: Number(value("invoice_first", "1")),
 				},
+				input(
+					"address",
+					"Address of its own for its sponsors (optional), such as one on its own domain. Add it to this Worker in Cloudflare first. Left empty, it is this server’s",
+					{
+						placeholder: "sponsors.example.com",
+					},
+				),
 				picture("logo", "Logo on the pages sponsors see, from the media library (optional)", "No logo"),
 				input("color", "Color of the buttons on those pages (optional)", { placeholder: "#0a7d4b" }),
+				input("styles", "Your own styles for those pages (optional), as CSS. It can load nothing from elsewhere, so there is no url() and no @import", {
+					multiline: true,
+					placeholder: "body { font-family: Georgia, serif; }",
+				}),
+				toggle(
+					"Use your own styles",
+					"Turn it off when a page can’t be read. The styles stay here, and the pages look as they do without them.",
+					"styled",
+					"1",
+				),
 				input("pitch", "What that page says first, such as who reads the site and how to pay (optional)", { multiline: true }),
 				input(
 					"terms",

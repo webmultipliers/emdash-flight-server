@@ -24,9 +24,9 @@ import { adsIn, isOwn, lacking, type Need, needsOf, remindable, timeLeft } from 
 import { isPayableHere, payAccount } from "./pay.ts";
 import { ready } from "./schema.ts";
 import { addressesIn, blankIn, type Kind, type Letter, LETTERS, MOST_PEOPLE, recipients } from "./sending.ts";
-import type { Site } from "./sites.ts";
+import { homeOf, type Site } from "./sites.ts";
 import { load } from "./load.ts";
-import { contactsOf, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
+import { contactsOf, homeFor, type Order, Problem, type Records, type SponsorRequest, siteOf, standing } from "./store.ts";
 import type { Note } from "./talk.ts";
 import { addDays, dayIn, hourIn, span, written } from "./time.ts";
 
@@ -214,7 +214,7 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 		const held =
 			booked?.status === "draft" ? `Your ad doesn’t run yet.${booked.held_until ? ` Your days are held until ${written(booked.held_until)}.` : ""}` : "";
 		const pays = booked && (booked.pay_url ? owing(booked, dayIn(now, site.time_zone)).owed > 0 : stripe && isPayableHere(booked, dayIn(now, site.time_zone)));
-		const own = `${server}/${site.key}/sponsor/${request.key}`;
+		const own = `${homeOf(site, server)}/${site.key}/sponsor/${request.key}`;
 		const said = request.reply ? `They wrote:\n${request.reply}` : "";
 		return kind === "booked"
 			? letter(`${name} accepted your request`, [
@@ -227,8 +227,9 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 	}
 	if (!order) return null;
 	const links = await linksOf(db, order.id);
-	const page = links.order ? linkAddress(server, "order", links.order) : "";
-	const results = links.results ? linkAddress(server, "results", links.results) : "";
+	const home = homeFor(order, all, server);
+	const page = links.order ? linkAddress(home, "order", links.order) : "";
+	const results = links.results ? linkAddress(home, "results", links.results) : "";
 	const dates = span(order.starts, order.ends);
 	if (kind === "approve") {
 		const ad = all.creatives.find((each) => each.id === one.creative);
@@ -279,7 +280,7 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 			what === "invoice"
 				? `Here is invoice ${code}, for your ad on ${name} (${dates}). It comes to ${said}${due ? `, and is due on ${written(due)}` : ""}.`
 				: `Here is credit note ${code}. It takes ${said} off an invoice for your ad on ${name} (${dates}).`,
-			`Read it, print it or save it as a PDF. You can pass this link on:\n${invoiceAddress(server, key ?? "")}`,
+			`Read it, print it or save it as a PDF. You can pass this link on:\n${invoiceAddress(home, key ?? "")}`,
 		]);
 	}
 	if (kind === "live")
@@ -294,7 +295,7 @@ async function compose(db: D1Database, one: Wanted, all: Records, server: string
 			`If you want to go on, you come first: the days after it aren’t offered to anyone else until ${written(renewsUntil(order))}. Reply to this email to keep them.`,
 			results ? `How it is doing so far:\n${results}` : "",
 		]);
-	return report(db, one, order, all, results, server, now, letter);
+	return report(db, one, order, all, results, home, now, letter);
 }
 
 /** An order's results for some days, and since it started. */

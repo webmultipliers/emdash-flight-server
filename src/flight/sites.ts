@@ -41,6 +41,11 @@ export interface Site {
 	/** What its pages for sponsors show: a picture's key and a color, or empty. */
 	logo: string;
 	color: string;
+	/** An address of its own on this server, such as sponsors.example.com, or empty for the main one (own.ts). */
+	address: string;
+	/** Its own CSS on those pages, and whether they use it (styles.ts). */
+	styles: string;
+	styled: boolean;
 	/** Whether its sponsors are emailed (letters.ts): empty, check or auto. And where their replies go. */
 	letters: string;
 	reply_to: string;
@@ -63,7 +68,7 @@ export interface Site {
 
 export type SiteRow = Omit<
 	Site,
-	"domains" | "enabled" | "pages" | "selling" | "listing" | "why" | "timing" | "stops" | "holds" | "unasked" | "waits" | "tries"
+	"domains" | "enabled" | "pages" | "selling" | "listing" | "why" | "timing" | "stops" | "holds" | "unasked" | "waits" | "tries" | "styled"
 > & {
 	domains: string;
 	enabled: number;
@@ -74,6 +79,7 @@ export type SiteRow = Omit<
 	timing: number;
 	stops: number;
 	tries: number;
+	styled: number;
 	holds: number;
 	waits: number;
 };
@@ -102,6 +108,7 @@ export function toSite(row: SiteRow): Site {
 		timing: row.timing === 1,
 		stops: row.stops === 1,
 		tries: row.tries === 1,
+		styled: row.styled === 1,
 		holds: row.holds === 1,
 		unasked: row.holds === 2,
 		waits: row.waits === 1,
@@ -115,6 +122,19 @@ export function toSite(row: SiteRow): Site {
  * December 23, 2026. Such as sponsors. and flight. weren't on them.
  */
 const STOPPED = ["ads", "adserver", "adsrv", "adv", "advert", "adverts", "affiliate", "affiliates", "banner", "banners", "promo"];
+
+/** Where a site's links lead: its own address, or else this server's main one. */
+export const homeOf = (site: Pick<Site, "address"> | undefined, server: string): string => (site?.address ? `https://${site.address}` : server);
+
+/** An address as it is typed, as its host alone. Null when it can't be one that a certificate is made for. */
+export function readHost(typed: string): string | null {
+	const text = typed.trim().toLowerCase();
+	const whole = /^https?:\/\//.test(text) ? text : `https://${text}`;
+	if (text === "" || !URL.canParse(whole)) return text === "" ? "" : null;
+	const { hostname, port, username, pathname, search } = new URL(whole);
+	const isName = hostname.length <= 253 && /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z][a-z0-9-]*[a-z0-9]$/.test(hostname);
+	return isName && port === "" && username === "" && pathname === "/" && search === "" ? hostname : null;
+}
 
 /** The word an address starts with that gets it stopped, or empty. */
 export function stoppedWord(hostname: string): string {

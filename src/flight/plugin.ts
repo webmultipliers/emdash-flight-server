@@ -41,6 +41,7 @@ import type { Shelf } from "./pictures.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { dropPayment, payments, recordPayment, renew, setPrices, splitOrder } from "./billing.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
+import { sayAnswers } from "./own.ts";
 import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, redeem } from "./acts.ts";
@@ -410,7 +411,13 @@ async function act(
 		if (verb !== "save" || !isTable(table)) return { place: page };
 		const known = which === "new" ? null : Number(which);
 		const values = table === "creatives" ? await sized(library, bucket, await coded(db, known, interaction.values, now)) : interaction.values;
+		const was =
+			table === "sites" && known !== null ? await db.prepare("SELECT address FROM sites WHERE id = ?").bind(known).first<{ address: string }>() : null;
 		const id = await save(db, table, known, values, actor, now, drawnAt(interaction.block_id));
+		if (table === "sites") {
+			const its = await db.prepare("SELECT address FROM sites WHERE id = ?").bind(id).first<{ address: string }>();
+			if (its?.address && its.address !== was?.address) return { place: { view: table, id }, done: `Saved. ${await sayAnswers(db, its.address)}` };
+		}
 		if (table === "placements" && [values.fill_1, values.fill_2, values.fill_3].includes("network"))
 			return {
 				place: { view: table, id },
@@ -437,6 +444,11 @@ async function act(
 		case "view-save": {
 			const { list, given } = await saveView(db, who, (value ?? {}) as Record<string, unknown>, now);
 			return { place: { view: list, given }, done: "Saved. It is under Views." };
+		}
+		case "address-check": {
+			const its = await db.prepare("SELECT address FROM sites WHERE id = ?").bind(Number(value)).first<{ address: string }>();
+			if (!its?.address) throw new Problem("That site has no address of its own.");
+			return { place: { view: "sites", id: Number(value), tab: "For sponsors" }, done: await sayAnswers(db, its.address) };
 		}
 		case "template-keep": {
 			const { view: from, id } = (value ?? {}) as { view?: unknown; id?: unknown };
@@ -1149,7 +1161,16 @@ export function createPlugin() {
 							acts: one?.view === "creatives" ? await actsIn(db, [one.id], { sites }) : undefined,
 							worn: one?.view === "creatives" ? await wornOf(db, one.id, now, sites) : undefined,
 							talk: one?.view === "creatives" ? await talkOn(db, [one.id]) : undefined,
-							followed: opening && (await followed(db, opening, server, now)),
+							followed:
+								opening &&
+								(await followed(
+									db,
+									opening,
+									server,
+									now,
+									fetch,
+									all.sites.map((one) => one.address),
+								)),
 							pick: spot,
 							tags,
 							links,

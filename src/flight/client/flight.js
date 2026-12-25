@@ -434,7 +434,7 @@
 			drafted =
 				drafted ??
 				load("draft").then(
-					({ draft }) => draft({ server: config.server, token: previewing }),
+					({ draft }) => draft({ server: config.server, from: shown.from, token: previewing }),
 					() => ({}),
 				);
 			const its = await drafted;

@@ -75,7 +75,7 @@ import { isTopic, TOPIC } from "./topics.ts";
 import { reach, SALES, sold, type Taken } from "./outcomes.ts";
 import { pick } from "./pick.ts";
 import { drafting, preview } from "./preview.ts";
-import { keyOf } from "./key.ts";
+import { keyOf, serverId } from "./key.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
 import { type SiteRow, toSite } from "./sites.ts";
@@ -166,6 +166,7 @@ function route(request: Request, env: FlightEnv): Promise<Response> | null {
 	if (pathname.startsWith("/v1/html/")) return htmlAd(request, env, pathname.slice("/v1/html/".length), origin);
 	// For the daily look from outside (scripts/update.mjs). It says nothing else.
 	if (pathname === "/v1/version") return Promise.resolve(Response.json({ version: VERSION }, { headers: { "Cache-Control": "no-store" } }));
+	if (pathname === "/v1/here") return serverId(env.FLIGHT_DB).then((server) => Response.json({ server }, { headers: { "Cache-Control": "no-store" } }));
 	if (pathname === "/v1/decide") return answer(request, env, onDecide);
 	if (pathname === "/v1/preview") return answer(request, env, onPreview);
 	if (pathname === "/v1/pick") return answer(request, env, onPick);

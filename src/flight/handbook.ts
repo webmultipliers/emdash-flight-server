@@ -7,7 +7,7 @@
  * What someone with a job sees here is what staff.ts lets them see there.
  */
 
-import { TALLIED } from "./sites.ts";
+import { homeOf, TALLIED } from "./sites.ts";
 import { adsOf as turnsOf } from "./ads.ts";
 import { isFilling, stepsOf, THANKS, voiceOf } from "./engine.ts";
 import { saySteps } from "./fills.ts";
@@ -40,6 +40,7 @@ import {
 	type Standing,
 	standing,
 	type Flight,
+	homeFor,
 } from "./store.ts";
 import { dayIn, span, written } from "./time.ts";
 import { toOffer } from "./waiting.ts";
@@ -282,7 +283,7 @@ function websites(it: Now): string {
 						? `Its pages asked for ads ${said(many)} times in the last ${LATELY} days, so the script works.`
 						: `Its pages haven’t asked for an ad in the last ${LATELY} days. Check that the script is on them.`
 				}</p>
-				<h3>Its script</h3><p>Once on every page that shows ads:</p>${code(`<script async src="${server}/${site.key}/flight.js"></script>`)}
+				<h3>Its script</h3><p>Once on every page that shows ads:</p>${code(`<script async src="${homeOf(site, server)}/${site.key}/flight.js"></script>`)}
 				${slots.length > 0 ? `<h3>Its slots</h3><p>Each where its ad goes:</p>${code(slots.map((one) => `<div data-flight="${one.key}"${one.height > 0 ? ` style="min-height: ${one.height}px"` : ""}></div>`).join("\n"))}` : ""}
 				<h3>Its placements</h3>${
 					its.length === 0
@@ -414,7 +415,7 @@ async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
 		const links = person.job === "read" || (await reaches(db, person, "orders", order.id)) ? null : await linksOf(db, order.id);
 		const link = (kind: "order" | "results", label: string) =>
 			links?.[kind]
-				? `<li><a href="/${kind}/${links[kind]}">${label}</a>${code(linkAddress(server, kind, links[kind]))}</li>`
+				? `<li><a href="/${kind}/${links[kind]}">${label}</a>${code(linkAddress(homeFor(order, all, server), kind, links[kind]))}</li>`
 				: `<li>${label}: turned off</li>`;
 		return `<section id="order-${order.id}"><h3>${esc(order.name || `Order #${order.id}`)}</h3><p>${esc(terms(order, today).replace(/^./, (first) => first.toUpperCase()))}. ${to("orders", "Open the order", order.id)}</p>
 			${
@@ -469,7 +470,7 @@ function selling({ all, server, person, now }: Now): string {
 				const on = site.enabled && site.selling;
 				return `<section id="${esc(site.key)}">${named(site, all)}
 					<p>${on ? "Its media kit is open. Link to it from the website:" : `Its media kit is closed: visitors don’t see ${esc(site.name)} here at all. To open it, turn on <strong>Page for sponsors</strong> on the site’s screen.`}</p>
-					${on ? code(`${server}/${all.sites.length > 1 ? `?site=${site.key}` : ""}`) + `<p>Or straight to the form:</p>${code(`${server}/${site.key}/sponsor`)}` : ""}
+					${on ? code(site.address ? `${homeOf(site, server)}/` : `${server}/${all.sites.length > 1 ? `?site=${site.key}` : ""}`) + `<p>Or straight to the form:</p>${code(`${homeOf(site, server)}/${site.key}/sponsor`)}` : ""}
 					${
 						its.length === 0
 							? "<p>It has no package yet. A package says what a sponsor gets, for how many days, at what price.</p>"
@@ -480,7 +481,7 @@ function selling({ all, server, person, now }: Now): string {
 									})
 									.join("")}</ul>`
 					}
-					<p>${site.enabled && site.listing ? `Its page that tells readers who sponsors it is on, for the sponsors you chose to name:</p>${code(`${server}/${site.key}/sponsors`)}<p class="quiet">` : "It can tell its readers who sponsors it, on a page of its own. Turn on <strong>Page that names its sponsors</strong> on the site’s screen, and <strong>Name them to readers</strong> for each sponsor who agrees."}</p>
+					<p>${site.enabled && site.listing ? `Its page that tells readers who sponsors it is on, for the sponsors you chose to name:</p>${code(`${homeOf(site, server)}/${site.key}/sponsors`)}<p class="quiet">` : "It can tell its readers who sponsors it, on a page of its own. Turn on <strong>Page that names its sponsors</strong> on the site’s screen, and <strong>Name them to readers</strong> for each sponsor who agrees."}</p>
 					<p class="open">${person.job ? "" : `${to("sites", "Open its settings", site.id)}, `}${to("packages", "Packages")}</p>${all.sites.length > 1 ? "</details>" : ""}</section>`;
 			})
 			.join("")}

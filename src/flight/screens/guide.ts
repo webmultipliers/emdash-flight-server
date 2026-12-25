@@ -5,6 +5,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import type { Checked } from "../check.ts";
 import { parts } from "../pages.ts";
 import type { Place } from "../screens.ts";
+import { homeOf } from "../sites.ts";
 import type { Placement, Records } from "../store.ts";
 import { isOpen } from "../advertise.ts";
 import { packageProblems } from "../requests.ts";
@@ -208,7 +209,13 @@ export function sell(all: Records, stood: Stood[], server: string, today: string
 			? [
 					text("Link to it from your website, or send it to someone who may want to sponsor you:"),
 					{ type: "code", language: "jsonc", code: address } as Block,
-					{ type: "actions", elements: [link("See it as a sponsor does", address), link("See the media kit", `${server}/?site=${site.key}`)] } as Block,
+					{
+						type: "actions",
+						elements: [
+							link("See it as a sponsor does", address),
+							link("See the media kit", site.address ? `${homeOf(site, server)}/` : `${server}/?site=${site.key}`),
+						],
+					} as Block,
 					...(spot ? offerBlocks(spot, all, stood, server, today, "overview") : []),
 					{ type: "context", text: "You can sell now. These make it better, and none of them has to be done first:" } as Block,
 					{

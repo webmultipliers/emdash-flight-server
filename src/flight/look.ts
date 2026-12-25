@@ -73,7 +73,8 @@ async function links(db: D1Database, ad: Creative, now: number, open: (url: stri
 export async function lookAtAds(db: D1Database, bucket: R2Bucket, now: number, get: typeof fetch = fetch): Promise<void> {
 	await ready(db);
 	const { results: servers } = await db.prepare("SELECT value FROM meta WHERE key IN ('main', 'server') ORDER BY key").all<{ value: string }>();
-	const own = new Set(servers.map((one) => new URL(one.value).host));
+	const { results: sites } = await db.prepare("SELECT address FROM sites WHERE address <> ''").all<{ address: string }>();
+	const own = new Set([...servers.map((one) => new URL(one.value).host), ...sites.map((one) => one.address)]);
 	let opened = 0;
 	const counted: typeof fetch = (input, init) => {
 		opened++;
@@ -84,7 +85,7 @@ export async function lookAtAds(db: D1Database, bucket: R2Bucket, now: number, g
 	const open = async (url: string) => {
 		// A server can't open itself, and says elsewhere when its own page is off.
 		if (!URL.canParse(url) || own.has(new URL(url).host)) return null;
-		const its = known.get(url) ?? follow(url, servers[0]?.value ?? "https://localhost", counted);
+		const its = known.get(url) ?? follow(url, servers[0]?.value ?? "https://localhost", counted, own);
 		known.set(url, its);
 		return its;
 	};

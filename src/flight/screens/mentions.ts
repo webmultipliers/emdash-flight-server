@@ -5,6 +5,7 @@ import type { Block } from "@emdash-cms/blocks/server";
 import { type Clicked, type ClickDay, CLICKS_NOTE, goAddress } from "../clicks.ts";
 import { lapsed, STATUSES } from "../orders.ts";
 import { creativeProblems } from "../creative.ts";
+import { homeOf } from "../sites.ts";
 import { type Mention, mentionLink, type Records } from "../store.ts";
 import { brief } from "../time.ts";
 import { extra, type Listing, named, open, opens, stats, table } from "./shared.ts";
@@ -55,7 +56,17 @@ export function linking(mention: Mention, all: Records, server: string, days: Cl
 			type: "section",
 			text: to ? `Its tracked link opens ${to}` : "Its tracked link has nowhere to go yet. Choose an ad above, or write the address it leads to.",
 		},
-		{ type: "code", language: "jsonc", code: goAddress(server, mention.key) },
+		{
+			type: "code",
+			language: "jsonc",
+			code: goAddress(
+				homeOf(
+					all.sites.find((one) => one.id === mention.site_id),
+					server,
+				),
+				mention.key,
+			),
+		},
 		stats([
 			{ label: "Clicks (estimate)", value: sum("clicks") },
 			{ label: "Look automatic", value: sum("automatic") },

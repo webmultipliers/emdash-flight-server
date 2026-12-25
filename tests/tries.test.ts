@@ -1,6 +1,7 @@
 /** Seeing an ad on the website while it is still typed: the link, which page it opens, and that only the window it came from can fill it. */
 
 import assert from "node:assert/strict";
+import { rememberServer } from "../src/flight/address.ts";
 import { afterEach, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
@@ -51,14 +52,19 @@ async function selling() {
 test("the form gives a link to its own website that lasts a short while, and nothing is written for it", async () => {
 	const { db, ask, link, sqlite, site } = await selling();
 	const written = () => (sqlite.prepare("SELECT total_changes() AS n").get() as { n: number }).n;
-	const before = written();
+	let before = written();
 	const { address, places, token } = await link();
 	const [{ domains }] = (await everything(db)).sites;
 	assert.ok(address.startsWith(`https://${domains[0]}/#flight-preview=d${site}.`));
 	assert.equal(places.length, 1);
 	const body = { v: 1, site: "shop", token };
 	const home = `https://${domains[0]}`;
-	assert.deepEqual(await drafting(db, body, home, NOW), { ok: true, draft: true });
+	assert.deepEqual(await drafting(db, body, home, NOW), { ok: true, draft: true, from: [] });
+	// The form can be at the site's own address, and its script come from the main one.
+	await rememberServer(db, "https://ads.example");
+	await add(db, "sites", { address: "sponsors.shop.example" }, site);
+	assert.deepEqual((await drafting(db, body, home, NOW))?.from, ["https://sponsors.shop.example", "https://ads.example"]);
+	before = written();
 	assert.equal(await preview(db, body, home, NOW), null, "it is a link to no ad");
 	assert.equal(await drafting(db, body, "https://evil.example", NOW), null);
 	assert.equal(await drafting(db, body, home, NOW + DRAFT_MINUTES * 60), null);
@@ -99,7 +105,7 @@ const AD = {
 };
 
 /** The page a form opened, and what it asked the window that opened it. */
-async function website({ opener = true } = {}) {
+async function website({ opener = true, from = [] as string[] } = {}) {
 	const { window } = new JSDOM('<p>Words</p><div data-flight="top"></div><div data-flight="other"></div>', {
 		url: "https://shop.example/#flight-preview=d1.2.abc",
 		runScripts: "outside-only",
@@ -124,7 +130,7 @@ async function website({ opener = true } = {}) {
 		},
 		fetch: async (url: string) => {
 			posted.push(new URL(url).pathname);
-			return { json: async () => ({ ok: true, draft: true }) };
+			return { json: async () => ({ ok: true, draft: true, from }) };
 		},
 	});
 	window.Element.prototype.scrollIntoView = () => {};
@@ -165,6 +171,19 @@ test("only the ad server's own page, in the window that opened this one, can put
 	assert.equal(root?.querySelector("a")?.href, "https://shop.example/", "a link never runs anything");
 	assert.deepEqual([...new Set(posted)], ["/v1/preview"], "nothing is asked for or counted");
 	assert.equal(document.querySelector("flight-note"), null);
+});
+
+test("a form at another address of this server is heard too, and no other", async () => {
+	const own = "https://sponsors.shop.example";
+	const { asked, hear, ads } = await website({ from: [own, SERVER] });
+	assert.deepEqual(
+		asked.map(([, to]) => to),
+		[SERVER, own],
+	);
+	await hear(AD, "https://partners.bakery.example");
+	assert.equal(ads().length, 0);
+	await hear(AD, own);
+	assert.equal(ads().length, 1);
 });
 
 test("without the window it was opened from, the link shows no ad and says why", async () => {

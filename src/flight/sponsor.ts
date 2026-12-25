@@ -61,6 +61,7 @@ import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./she
 import { draftLink, FRAGMENT, previewToken } from "./preview.ts";
 import { type Act, actsIn, redeem, tellActs } from "./acts.ts";
 import { type Figure, FIGURES_NOTE, figuresOf, sayNumber } from "./figures.ts";
+import { stylesOf } from "./styles.ts";
 import { agreeToShow, namedOn, type Showcase, type Shown, showcaseAddress, showcaseOf, shownFor, takeDown } from "./showcase.ts";
 import { GOALS_NOTE, type Outcome, outcomes, SALES, SALES_NOTE, type Teller, tellerAddress, tellerOf } from "./outcomes.ts";
 import { type AdDid, adsDid, inView, fromHosts, leftOut, NOTE, percent, sum } from "./report.ts";
@@ -94,7 +95,7 @@ import {
 } from "./requests.ts";
 import { askingPrice, isMoving, isRising, POSTS, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
 import { ready } from "./schema.ts";
-import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
+import { COLOR, homeOf, type Site, type SiteRow, toSite } from "./sites.ts";
 import { loadOrder } from "./load.ts";
 import { changeBox, changePage, changeSent } from "./changing.ts";
 import { known } from "./follow.ts";
@@ -1098,7 +1099,7 @@ export async function shownPage(request: Request, db: D1Database, key: string, t
 			`What an ad on ${it.site} did`,
 			`${shownWords(it, await namedOn(db, booked.orders[0]?.sponsor_id ?? 0))}
 			<p class="hint">${esc(it.site)} shows this with the sponsor’s consent, given on ${esc(date(dayIn(one.at, site?.time_zone ?? "UTC")))}. The numbers were counted by the server that shows the ads.</p>
-			${site?.selling ? `<p><a href="/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`,
+			${site?.selling ? `<p><a href="${homeOf(site, "")}/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`,
 			site,
 		);
 	} catch (error) {
@@ -1572,7 +1573,7 @@ function againBox({ key, page: own, pictures, ads: every }: Theirs, sites: Site[
 	const open = sites.filter((site) => site.enabled && site.selling);
 	if (open.length === 0 && pictures.length === 0) return "";
 	const ads = every.filter((ad) => saying(ad) !== "");
-	const form = (site: Site, more = "") => `/${site.key}/sponsor?with=${key}${more}`;
+	const form = (site: Site, more = "") => `${homeOf(site, "")}/${site.key}/sponsor?with=${key}${more}`;
 	return `<details class="part" id="again"${wanted ? " open" : ""}><summary><h2>Use it again</h2></summary>
 		<p>Your pictures and words are kept for your next ad. Only you and the website can see them.</p>
 		${open.map((site) => `<p><a class="button" href="${form(site)}">Sponsor ${esc(site.name)} again</a></p>`).join("")}
@@ -1999,11 +2000,14 @@ function over(color: string): string {
 }
 
 /** A site's own look. Its values are checked again here, because a backup can bring any. */
-function look(site: Site | undefined): { style: string; icon: string; logo: string } {
+function look(site: Site | undefined): { style: string; own: string; icon: string; logo: string } {
 	const color = site && COLOR.test(site.color) ? site.color : "";
+	const own = stylesOf(site);
 	const file = site && IMAGE_KEY.test(site.logo) ? `/v1/image/${esc(site.logo)}` : "";
 	return {
 		style: color ? `:root { --brand: ${color}; --over: ${over(color)}; } @media screen { body { border-block-start: 0.375rem solid var(--brand); } }` : "",
+		// In an element of its own, so that a mistake in it ends there.
+		own: own && `<style>${own}</style>`,
 		icon: file ? `<link rel="icon" href="${file}">` : "",
 		logo: file ? `<p class="logo"><img src="${file}" alt="${esc(site?.name ?? "")}"></p>` : "",
 	};
@@ -2030,7 +2034,7 @@ export function page(
 	{ head = "", style: more = "", script = "", before = "", after = "" }: Extra = {},
 ): Response {
 	const once = script && newKey();
-	const { style, icon, logo } = look(site);
+	const { style, own, icon, logo } = look(site);
 	return new Response(
 		`<!doctype html>
 <html lang="en">
@@ -2040,7 +2044,7 @@ export function page(
 		<meta name="robots" content="noindex">
 		<title>${esc(title)}</title>
 		${icon}${head}
-		<style>${STYLE}${more}${style}</style>
+		<style>${STYLE}${more}${style}</style>${own}
 	</head>
 	<body>
 		${before}<main>${logo}${body}</main>${after}${script && `<script nonce="${once}">${script}</script>`}

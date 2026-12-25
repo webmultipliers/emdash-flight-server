@@ -7,7 +7,7 @@ import { load } from "./load.ts";
 import { parts } from "./pages.ts";
 import { packageProblems } from "./requests.ts";
 import { esc } from "./sponsor.ts";
-import { isOffer, type Site } from "./sites.ts";
+import { homeOf, isOffer, type Site } from "./sites.ts";
 import { type Actor, book, type Flight, type Placement, Problem, type Records, save } from "./store.ts";
 import { dayIn } from "./time.ts";
 
@@ -71,7 +71,7 @@ export async function advertise(db: D1Database, id: number, server: string, acto
 		.run();
 
 	const words = offerWords(site);
-	const url = `${server}/${site.key}/sponsor`;
+	const url = `${homeOf(site, server)}/${site.key}/sponsor`;
 	const [size = ""] = parts(spot.sizes);
 	const made = all.creatives.find((one) => one.url === url && one.format === format && !one.archived && (format === "text" || one.size === size));
 	const values = { booking, ...words, name: "Advertise here", url, kind: "house", starts: today, ends: "", share: 1, placements: [spot.id] };

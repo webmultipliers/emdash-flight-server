@@ -50,7 +50,7 @@
 		:host { display: block; font: var(--flight-font, inherit); color: var(--flight-color, inherit); }
 		.box { padding: var(--flight-padding, 0.75em 1em); border: var(--flight-border, 1px solid currentColor); background: var(--flight-background, transparent); line-height: 1.5; }
 		.preview { display: block; margin-bottom: 0.5em; padding: 0.25em 0.5em; background: #ffe08a; color: #000; }
-		.label { display: block; font-size: 0.8em; color: var(--flight-label-color, inherit); }
+		.label, .notice { display: block; font-size: 0.8em; color: var(--flight-label-color, inherit); }
 		button.label { padding: 0; border: 0; background: none; font-family: inherit; text-align: inherit; cursor: pointer; }
 		button.label::after { content: "i"; display: inline-block; box-sizing: border-box; width: 1.25em; height: 1.25em; margin-inline-start: 0.375em; border: 1px solid; border-radius: 50%; font: italic bold 0.75em/1.1 Georgia, serif; text-align: center; vertical-align: 0.1em; }
 		.ad { display: flex; flex-wrap: wrap; gap: 0.75em 1em; margin-top: 0.25em; }
@@ -64,6 +64,7 @@
 		.box.banner { padding: 0; border: 0; background: none; }
 		.banner a { display: block; width: fit-content; max-width: 100%; }
 		.banner img { display: block; max-width: 100%; height: auto; }
+		.notice a { display: inline; color: inherit; font-weight: bold; }
 		.frame { display: block; max-width: 100%; border: 0; color-scheme: light; }
 	`;
 
@@ -926,6 +927,16 @@
 			box.prepend(make("span", `Preview: only ${drafted ? "you see" : "this link shows"} it, and nothing is counted.`, "preview"));
 		}
 
+		// A political ad says who is behind it, on every kind of ad, and links to the public notice. That isn't a click on the ad.
+		const { notice } = fields;
+		if (notice) {
+			const line = make("span", notice.by + " ", "notice");
+			const more = make("a", notice.link);
+			more.href = config.server + "/notice/" + notice.key;
+			line.append(more);
+			label.after(line);
+		}
+
 		const about = { format, sponsor: fields.sponsored ?? "", size: fields.size };
 		const showing = {
 			token,
@@ -962,7 +973,7 @@
 			one.addEventListener("click", () => happened(showing, "click", one.act));
 			one.addEventListener("auxclick", (event) => event.button === 1 && happened(showing, "click", one.act));
 		};
-		root.querySelectorAll("a").forEach(listen);
+		root.querySelectorAll("a:not(.notice a)").forEach(listen);
 
 		element.append(message);
 		element.hidden = false;

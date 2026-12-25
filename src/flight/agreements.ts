@@ -191,6 +191,7 @@ export function orderLines(order: Order, all: Records, bill?: { taxed: string })
 			];
 		}),
 		...mentions.map((one): [string, string] => [MENTIONED[one.kind] ?? "Mention", [name.mention(one), cost(one)].filter(Boolean).join("\n")]),
+		["Label", order.political ? "Political advertisement, with a public notice that names who pays, how much and for what" : ""] as [string, string],
 		["In return", traded ? order.trade : ""] as [string, string],
 		["Payment", paidHow(order)] as [string, string],
 		["Renewing", flights.length > 0 && long > 0 ? renewing(renewTime(long, order.renew_days)) : ""] as [string, string],
@@ -219,6 +220,7 @@ export function dealOf(order: Order, all: Records): string {
 			order.renew_days,
 			...(order.kind === "comp" && order.trade ? [order.trade] : []),
 			...(partsOf(order).length > 0 ? [order.parts, order.deposit] : []),
+			...(order.political ? ["political"] : []),
 		],
 		flights.map((one) => [
 			...[one.placement_id, voiceOf(one), one.starts, one.ends, one.goal],

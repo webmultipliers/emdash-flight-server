@@ -7,6 +7,8 @@ import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
 import { NOTES, noting } from "./activity.ts";
 import { figuring } from "./figures.ts";
+import { noticing } from "./political.ts";
+import { gapsIn } from "../political.ts";
 import { showing } from "./showcase.ts";
 import { cameHere, telling } from "./outcomes.ts";
 import { type Act, tellActs } from "../acts.ts";
@@ -1664,7 +1666,9 @@ function tabbed(
 			const ready = all.placements.length > 0 && all.creatives.some((one) => one.sponsor_id === order.sponsor_id);
 			const letters = all.letters.filter((one) => one.order_id === id);
 			const home = homeFor(order, all, server);
+			const gaps = gapsIn(order);
 			return {
+				first: gaps.length > 0 ? "Notice" : undefined,
 				panels: [
 					{
 						label: "Booking",
@@ -1718,6 +1722,7 @@ function tabbed(
 							...(letters.length > 0 ? [heading("Emails to its sponsor"), letterTable(letters)] : []),
 						],
 					},
+					...(order.political ? [{ label: "Notice", blocks: noticing(order, all, given, home) }] : []),
 					{ label: "Settings", blocks: [form] },
 				],
 			};

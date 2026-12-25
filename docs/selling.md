@@ -125,6 +125,19 @@ A package for one page, topic or word of your list says it about those pages: "T
 
 It never says what is to come, so don't sell it as a promise. The line isn't there when its share can't be known: for a package without a share of its own, for several pages at once, because one page can be more than one of them, or with a placement in use for less than 30 days.
 
+## Try a change before you sell it
+
+What would another 25% have done to everyone else? **Try a change**, under **Delivery**, takes a day of the last 30 that is over, with the bookings you had then, and splits it again with one change:
+
+- a new booking, with a share of voice or a part of what is left, or
+- another share for one you have, or the day without it. One that is still to come is tried as if it ran that day.
+
+You see each sponsor's part as it was and as it would have been, and about how many views that is. Sell more than 100%, and you see how much less everyone gets.
+
+Nothing is saved, counted or sent. **Keep it as a new flight** opens the form with the share filled in, and it is kept when you save it there. Put it in a draft order, and nothing runs until you authorize that.
+
+It looks at days that have been, and is no forecast: the next month can have more readers or fewer. For a booking on some pages or for some readers only, it says the most it could have had, because requests are counted by placement and not by page. Sponsors who are never [on one page together](admin.md#sales) are split as if they were.
+
 ## Find a first price
 
 Open a package that has a share of voice. Under **A price from the last 30 days** is a sum, one step on each line:
@@ -247,6 +260,24 @@ The sponsor reads it on their booking page and types their name. You get an emai
 A missing acceptance stops nothing: the ad runs when you authorize the order. It is a record of what was agreed, not a certified signature, and nobody checks who types the name. If you need more than that, ask someone who knows the law where you are.
 
 Each accepted document has a **fingerprint**, the SHA-256 of its exact words. The page links to those words, so anyone can work it out again and see that no letter changed.
+
+## Sell a political ad
+
+In the EU, whoever publishes a political ad has to say on it that it is one, who is behind it and where to read more ([Regulation (EU) 2024/900](https://eur-lex.europa.eu/eli/reg/2024/900/oj), Articles 11 and 12). That counts when the ad is shown in the EU, wherever you and the sponsor are. It is about ads by or for a party, a candidate or another political actor, and about any ad made to influence an election, a vote or a law. Some countries, and some websites and companies, don't allow such ads at all. Before you take one, ask someone who knows the law where you are.
+
+1. On the order, under **Settings**, **Political ad**, turn on **It is a political ad**, and save.
+2. The order opens on **Notice**. Fill in what only you and the sponsor know: who they are, where the money is from, how the amount was worked out, what vote or law the ad is about, and where readers report a problem with it. The days, the price, the places and the counts come from the order.
+3. Press **Save the notice**.
+
+Each ad of the order then has the label **Political advertisement**, the sponsor's name and a link to the **Transparency notice**, a public page. The page has a version for programs too, as JSON.
+
+**While something is missing in the notice, its ads don't run**, and the order and its flights say what it is. Everyone can read what you write there, so write nothing that isn't meant for them. Correct it as soon as something changes: the page always shows the newest words.
+
+- **Readers' places.** In the EU, a political ad may be aimed at readers by personal data only with their explicit consent to just that. A reader's place comes from their IP address, and this server doesn't ask for such consent. So the **Notice** screen warns you when one of the order's flights is for some countries, regions or cities, or on the reader's own clock.
+- **Posts and episodes.** You write those yourself, so the label and the link in them are yours to add.
+- **How long.** The notice stays for seven years after the order's last day, and is then deleted. **Remove personal details** of its sponsor deletes it at once, so save a copy first if your law asks you to keep it.
+
+This gives you the label and the page. It doesn't check who the sponsor is, whether you may show the ad, or whether what you wrote is true and enough.
 
 ## Give an ad away or trade it
 

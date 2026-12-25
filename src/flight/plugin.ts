@@ -46,6 +46,7 @@ import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from ".
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, redeem } from "./acts.ts";
 import { dropFigure, figuresOf, keepFigure } from "./figures.ts";
+import { gapsIn, type Marked, writeNotice } from "./political.ts";
 import { askToShow, showcaseOf, shownFor, takeDown } from "./showcase.ts";
 import { outcomes, setTeller, tellerOf } from "./outcomes.ts";
 import { type AdDid, adsDid, eachDid, readAsked, report } from "./report.ts";
@@ -56,6 +57,7 @@ import { isSource, propose, proposalsFrom, proposalsOn, setProposal } from "./pr
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } from "./requests.ts";
 import type { FlightEnv } from "./router.ts";
 import { adminPages, PAGES, type Place, screen, type View } from "./screens.ts";
+import { trial } from "./trial.ts";
 import { type Guide, guided, guiding, testable } from "./screens/guide.ts";
 import { onSites } from "./sites.ts";
 import { toLibrary } from "./pictures.ts";
@@ -192,6 +194,7 @@ async function act(
 		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
 		if (action === "activity") return { place: { view: "activity", given: typedBack(interaction.values) } };
 		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
+		if (action === "trial") return { place: { view: "trial", given: typedBack(interaction.values) } };
 		if (action.startsWith("staff:")) return { place: { view: "staff" }, done: await setJob(db, library, action.slice(6), interaction.values, actor, now) };
 		if (action === "check") return { place: { view: "overview", given: typedText(interaction.values) } };
 		const [verb, table, which, about] = action.split(":");
@@ -264,6 +267,10 @@ async function act(
 			const { amount = "", day = "", reference = "" } = typedText(interaction.values);
 			await recordPayment(db, Number(which), { amount, day, reference, back: interaction.values.back === true }, actor, now, drawnAt(interaction.block_id));
 			return { place: { view: "orders", id: Number(which) }, done: "Recorded." };
+		}
+		if (verb === "notice") {
+			const id = await save(db, "orders", Number(which), { notice: writeNotice(interaction.values) }, actor, now, drawnAt(interaction.block_id));
+			return { place: { view: "orders", id, tab: "Notice" }, done: "Saved. Anyone with its link reads it like this now." };
 		}
 		if (verb === "figure") {
 			const [, , , one] = interaction.action_id.split(":");
@@ -423,6 +430,11 @@ async function act(
 				place: { view: table, id },
 				done: "Saved. The company behind the tag learns the IP address and browser of readers who get it. Words for your privacy policy are under “When nothing is sold”.",
 			};
+		if (table === "orders" && values.political === true) {
+			const its = await db.prepare("SELECT political, notice, kind, amount, trade_value FROM orders WHERE id = ?").bind(id).first<Marked>();
+			if (its && gapsIn(its).length > 0)
+				return { place: { view: table, id, tab: "Notice" }, done: "Saved. Fill in its public notice next: its ads don’t run before that." };
+		}
 		// What the steps on the Overview asked for leads back to them.
 		if (which === "new" && about === "overview") return { place: { view: "overview" }, done: "Added. Here is the next step." };
 		return { place: { view: table, id }, done: which === "new" ? "Added." : "Saved." };
@@ -764,7 +776,7 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	if (isListed(view)) return wantOf({ view, id, given }, now);
 	const sponsor = (name: string) => [Number(given[name]) || 0];
 	if (view === "overview" || view === "deals") return { now, current: true, refused: view === "overview" };
-	if (view === "availability") return { now, current: true };
+	if (view === "availability" || view === "trial") return { now, current: true };
 	if (view === "accounts") return { now, choices: ["sponsors"], ids: { sponsors: sponsor("sponsor") } };
 	if (view === "test") return { now, current: true, choices: ["sponsors"], ids: { sponsors: sponsor("beside") } };
 	if (view === "reports") {
@@ -836,6 +848,7 @@ function same(interaction: BlockInteraction): Place {
 			verb.startsWith("invoice")
 		)
 			return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "notice") return { view: "orders", id: Number(id), tab: "Notice", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "figure") return { view: "orders", id: Number(id), tab: "For the sponsor", given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "agree") return { view: "orders", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
@@ -1039,6 +1052,7 @@ export function createPlugin() {
 									: undefined;
 					const mine = view === "overview" && who.id ? await waitingFor(db, who.id, sites) : undefined;
 					const tested = view === "test" ? await inspect(db, all, place.given ?? {}, now) : undefined;
+					const tried = view === "trial" ? await trial(db, all, place.given ?? {}, now) : undefined;
 					const emails =
 						view === "requests" || view === "letters" || (view === "overview" && !person.job)
 							? { on: ctx.email !== undefined, error: await alertError(db) }
@@ -1142,6 +1156,7 @@ export function createPlugin() {
 							books: kept,
 							audit: audits,
 							tested,
+							trial: tried,
 							preview: token,
 							news,
 							ran,

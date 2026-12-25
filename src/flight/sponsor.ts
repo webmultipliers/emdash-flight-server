@@ -1798,6 +1798,7 @@ async function standingPage(
 		${booked && order ? await resultsOf(db, booked, now, "<h2>Results</h2>") : ""}
 		${teller ? tellerBox(teller, server) : ""}
 		${order ? showBox(await showcaseOf(db, order.id), name, pathname, server) : ""}
+		${order?.political && order.notice ? `<p class="box"><strong>Your ad is marked as political.</strong> Its label names who is behind it and links to <a href="/notice/${order.notice_key}">a public notice</a>. Tell ${esc(name)} at once if anything there is wrong or has changed.</p>` : ""}
 		${ads.length > 0 ? `<h2>Your ad</h2>${ads.join("")}` : ""}
 		${theirs ? againBox(theirs, booked?.sites ?? [], pathname, searchParams.has("kept") || (ends !== "" && ends < today)) : ""}
 		<h2>Booking</h2>

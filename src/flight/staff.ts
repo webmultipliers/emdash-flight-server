@@ -36,7 +36,7 @@ export interface Someone extends Person {
 const RANK: Job[] = ["read", "sell", "manage"];
 /** The least that each press or form takes. */
 const TAKES: Record<string, Job> = {
-	...{ go: "read", report: "read", test: "read", find: "read", activity: "read", "view-save": "read", "view-drop": "read" },
+	...{ go: "read", report: "read", test: "read", trial: "read", find: "read", activity: "read", "view-save": "read", "view-drop": "read" },
 	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", credit: "sell", "credit-use": "sell", split: "sell", prices: "sell" },
 	...{ invoice: "sell", "invoice-note": "sell", "invoice-new": "sell", "invoice-off": "sell" },
 	...{
@@ -58,6 +58,7 @@ const TAKES: Record<string, Job> = {
 		offered: "sell",
 		unlist: "sell",
 		agree: "sell",
+		notice: "sell",
 		touch: "sell",
 		enlist: "sell",
 		"agree-stop": "sell",
@@ -94,7 +95,7 @@ const CHANGES: Partial<Record<Listed, Job>> = {
 };
 /** The screens everyone with a job opens. Any other is about the server itself, and takes an administrator. */
 const OPEN: View[] = [
-	...(["overview", "requests", "deals", "letters", "templates", "availability", "test", "reports", "activity"] as const),
+	...(["overview", "requests", "deals", "letters", "templates", "availability", "test", "trial", "reports", "activity"] as const),
 	...(["orders", "flights", "creatives", "sponsors", "mentions", "placements", "packages", "codes", "prospects", "sites"] as const),
 ];
 
@@ -142,6 +143,7 @@ function read(action: string, value?: unknown): Asked {
 		case "invoice":
 		case "invoice-note":
 		case "figure":
+		case "notice":
 		case "renew":
 			return { verb, table: "orders", id: id(which) };
 		case "agree":
@@ -263,7 +265,8 @@ export async function permit(db: D1Database, person: Person, interaction: BlockI
 	const { action_id: action } = interaction;
 	const value = interaction.type === "block_action" ? interaction.value : undefined;
 	if (!may(person, action, value)) throw new Problem(NOT_YOURS);
-	if (!person.sites || ["go", "find", "report", "test", "activity", "note-done", "note-drop", "view-save", "view-drop"].includes(action.split(":")[0])) return;
+	if (!person.sites || ["go", "find", "report", "test", "trial", "activity", "note-done", "note-drop", "view-save", "view-drop"].includes(action.split(":")[0]))
+		return;
 
 	const asked = read(action, value);
 	const about: [Listed, number][] = asked.table && asked.id ? [[asked.table, asked.id]] : [];
@@ -317,7 +320,7 @@ export function fitting(blocks: Block[], person: Person, closed: boolean): Block
 			switch (block.type) {
 				case "form": {
 					const { action_id: action } = block.submit;
-					const looks = ["report", "test", "activity"].includes(action.split(":")[0]);
+					const looks = ["report", "test", "trial", "activity"].includes(action.split(":")[0]);
 					if (looks || (may(person, action) && !closed)) return [block];
 					return /^save:\w+:\d+$/.test(action) ? [said(block)] : [];
 				}

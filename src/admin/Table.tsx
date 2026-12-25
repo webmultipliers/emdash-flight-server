@@ -69,7 +69,7 @@ function useChosen(name: string): [Chosen, (chosen: Chosen) => void] {
 function Cell({ column, value, send }: { column: Column; value: unknown; send: Send }) {
 	const words = wordsOf(value);
 	if (words === "") return null;
-	if (column.format === "element") {
+	if (column.format === "element" && typeof value === "object") {
 		const { action_id, value: place } = value as { action_id: string; value: unknown };
 		return (
 			<button type="button" className="flight-open" onClick={() => send({ type: "block_action", action_id, value: place })}>

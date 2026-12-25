@@ -14,6 +14,7 @@ export type View =
 	| "reports"
 	| "activity"
 	| "test"
+	| "trial"
 	| "claude"
 	| "staff"
 	| "version"
@@ -52,6 +53,7 @@ export const PAGES: MenuPage[] = [
 		{ view: "flights", label: "Flights", icon: "paper-plane-tilt" },
 		{ view: "creatives", label: "Creatives", icon: "image" },
 		{ view: "test", label: "Test a request", icon: "search" },
+		{ view: "trial", label: "Try a change", icon: "flask" },
 	]),
 	...folder("Inventory", [
 		{ view: "sites", label: "Sites", icon: "globe" },

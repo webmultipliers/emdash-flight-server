@@ -9,7 +9,7 @@
 
 	currentScript.looks = `
 		.box:has(.native) { padding: 0; border: 0; background: none; line-height: inherit; }
-		.box:has(.native) .label { display: block !important; visibility: visible !important; opacity: 1 !important; }
+		.box:has(.native) :is(.label, .notice) { display: block !important; visibility: visible !important; opacity: 1 !important; }
 		.native { display: flex; gap: 0.75em; }
 		.native .picture { flex: 0 0 auto; width: var(--flight-image-width, 7em); }
 		.native .picture img { aspect-ratio: var(--flight-image-shape, 1.91); }

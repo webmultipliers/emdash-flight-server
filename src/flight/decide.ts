@@ -32,6 +32,7 @@ import { kindFits } from "./orders.ts";
 import { AIMS, type Aims, DEVICES, type Neighbor, opens, parts, readKeys, rulesOf, SOURCES, type Visit, WEEK } from "./pages.ts";
 import { LANGUAGE } from "./languages.ts";
 import type { Place } from "./regions.ts";
+import { isAimed, labelOf, type Marked, noticeProblems } from "./political.ts";
 import { ready } from "./schema.ts";
 import { TOTAL } from "./sums.ts";
 import { sampled } from "./traffic.ts";
@@ -118,6 +119,12 @@ function readAbout(sent: unknown): Question["about"] {
 	};
 }
 
+/** The label of a political ad. */
+export const marked = (political: string, aimed: boolean) => {
+	const its = JSON.parse(political) as Political;
+	return labelOf(its, its.sponsor, aimed);
+};
+
 interface FlightRow extends Ad, Delivery, Aims {
 	id: number;
 	order: number;
@@ -146,6 +153,8 @@ interface FlightRow extends Ad, Delivery, Aims {
 	needs: string;
 	consent: number;
 	holds: number;
+	/** Of a political ad only (POLITICAL). */
+	political: string | null;
 }
 
 /** What an ad is, by its columns. */
@@ -171,6 +180,11 @@ const AD = [
 const asJson = (table: string, ...parts: string[][]): string =>
 	`json_patch(${parts.map((names) => `json_object(${names.map((name) => `'${name}', ${table}.${name}`).join(", ")})`).join(", ")})`;
 
+/** What of an order its political ad's label is made of, as JSON, and nothing for any other order. */
+export const POLITICAL = `CASE WHEN o.political = 1 THEN json_object('political', 1, 'notice', o.notice, 'notice_key', o.notice_key, 'kind', o.kind,
+	'amount', o.amount, 'trade_value', o.trade_value, 'sponsor', (SELECT name FROM sponsors WHERE id = o.sponsor_id)) END`;
+export type Political = Marked & { notice_key: string; sponsor: string };
+
 /**
  * The flights in some placements whose order lets them run. A flight runs
  * only on days inside both its own dates and its order's, and only when its
@@ -180,7 +194,7 @@ const asJson = (table: string, ...parts: string[][]): string =>
  * looked for where a flight has none.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, c.needs, p.id AS placement, p.consent, (SELECT holds FROM sites WHERE id = p.site_id) AS holds, p.key AS placement_key, p.position, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, ${AIMS.map((name) => `f.${name}`).join(", ")}, f.goal,
+	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, ${POLITICAL} AS political, c.tags, c.needs, p.id AS placement, p.consent, (SELECT holds FROM sites WHERE id = p.site_id) AS holds, p.key AS placement_key, p.position, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, ${AIMS.map((name) => `f.${name}`).join(", ")}, f.goal,
 		CASE WHEN f.goal > 0 THEN ${TOTAL("served", "= f.id")} ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
@@ -244,6 +258,7 @@ function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site, 
 			spent: spentBy(flight, flight.ends, today, flight.weekdays),
 			problems: [
 				...(kindFits(flight.tier, flight.kind) ? [] : ["Its order is the wrong kind for its tier."]),
+				...(flight.political === null ? [] : noticeProblems(JSON.parse(flight.political) as Political)),
 				...(takesHouseOnly(flight.position) && flight.tier !== "house" ? [HOUSE_ONLY] : []),
 			],
 		};
@@ -434,8 +449,11 @@ export async function decide(
 			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative, issued: now }, await keyOf(db)),
 			format: row.format,
 			...(codes.get(winner.sponsor) && { sponsor: codes.get(winner.sponsor) as string }),
-			// The page behind an ad of the site's own can say what came of it.
-			fields: winner.tier === "house" ? tracedAll(fields, site, winner.id, creative) : fields,
+			fields: {
+				// The page behind an ad of the site's own can say what came of it.
+				...(winner.tier === "house" ? tracedAll(fields, site, winner.id, creative) : fields),
+				...(winner.political !== null && marked(winner.political, isAimed(winner))),
+			},
 		};
 	}
 

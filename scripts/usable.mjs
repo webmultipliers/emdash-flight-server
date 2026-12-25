@@ -1,6 +1,6 @@
 /**
  * Looks at every kind of ad as someone does who can't see it, or not well: in
- * the playground, on a light page and on a dark one, with the rules of axe
+ * the playground and in the gallery, on a light page and on a dark one, with the rules of axe
  * (WCAG 2.2, AA). It needs Chrome, whose place can be said in CHROME.
  *
  *   pnpm playground && pnpm usable
@@ -26,11 +26,23 @@ const CHROME = [
 ].find((one) => one !== "" && existsSync(one));
 const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css" };
 
-/** Runs in the browser: opens the playground, takes each kind in both colors, and writes down what axe finds. */
+/** Runs in the browser: opens both pages, takes each kind in both colors, and writes down what axe finds. */
 async function look() {
 	const rest = (ms) => new Promise((done) => setTimeout(done, ms));
-	const frame = document.querySelector("iframe");
+	const [frame, side] = document.querySelectorAll("iframe");
 	const page = frame.contentDocument;
+	const axe = await (await fetch("/axe.js")).text();
+	const RULES = { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"], iframes: false };
+	/** What axe finds in one page, or in a part of it. */
+	async function check(name, inside, part = inside.document) {
+		if (!inside.axe) {
+			const script = inside.document.createElement("script");
+			script.textContent = axe;
+			inside.document.head.append(script);
+		}
+		const { violations } = await inside.axe.run(part, RULES);
+		for (const one of violations) found.push(`${name}: ${one.help} (${one.id}), ${one.nodes.map((node) => node.html).join(" ")}`);
+	}
 	const kinds = [...page.querySelectorAll("#kind .choice")];
 	const found = [];
 	for (const dark of [false, true])
@@ -40,12 +52,6 @@ async function look() {
 			page.querySelector("#kinds").dispatchEvent(new Event("input"));
 			await rest(700);
 			const shop = page.querySelector("#shop");
-			const inside = shop.contentWindow;
-			if (!inside.axe) {
-				const script = shop.contentDocument.createElement("script");
-				script.textContent = await (await fetch("/axe.js")).text();
-				shop.contentDocument.head.append(script);
-			}
 			const name = `${kind.querySelector("strong").textContent}, ${dark ? "dark" : "light"}`;
 			for (let tries = 0; tries < 20 && !shop.contentDocument.querySelector("flight-message"); tries++) await rest(200);
 			const ad = shop.contentDocument.querySelector("flight-message");
@@ -53,13 +59,33 @@ async function look() {
 				found.push(`${name}: it doesn’t show`);
 				continue;
 			}
-			const { violations } = await inside.axe.run(shop.contentDocument.querySelector("[data-flight]"), {
-				runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa", "best-practice"],
-				iframes: false,
-			});
-			for (const one of violations) found.push(`${name}: ${one.help} (${one.id}), ${one.nodes.map((node) => node.html).join(" ")}`);
+			await check(name, shop.contentWindow, shop.contentDocument.querySelector("[data-flight]"));
 		}
-	document.body.replaceChildren(Object.assign(document.createElement("pre"), { textContent: JSON.stringify({ looked: kinds.length * 2, found }) }));
+	// The page with all of them: each shows, with what a newsletter gets of it.
+	const gallery = side.contentDocument;
+	const names = [...gallery.querySelectorAll("#all h3")].map((one) => one.textContent);
+	for (const kind of kinds) {
+		const name = kind.querySelector("strong").textContent;
+		if (!names.includes(name)) found.push(`${name} isn’t in the gallery`);
+	}
+	let more = 0;
+	for (const light of ["light", "dark"]) {
+		gallery.querySelector(`[name=light][value=${light}]`).click();
+		await rest(300);
+		await check(`The gallery, ${light}`, side.contentWindow);
+		for (const article of gallery.querySelectorAll("article")) {
+			const name = `${article.querySelector("h3").textContent} in the gallery, ${light}`;
+			// What shows as a reader leaves waits for that.
+			if (article.querySelector("#leaving")) article.querySelector("button").click();
+			for (let tries = 0; tries < 20 && !article.querySelector("iframe").contentDocument.querySelector("flight-message"); tries++) await rest(200);
+			more++;
+			if (!article.querySelector("iframe").contentDocument.querySelector("flight-message")) found.push(`${name}: it doesn’t show`);
+			const mail = article.querySelector(".pair figure + figure iframe");
+			if (mail && mail.contentDocument.querySelectorAll("p").length < 2 && !mail.contentDocument.querySelector("img"))
+				found.push(`${name}: a newsletter gets nothing`);
+		}
+	}
+	document.body.replaceChildren(Object.assign(document.createElement("pre"), { textContent: JSON.stringify({ looked: kinds.length * 2 + more, found }) }));
 }
 
 if (!CHROME) {
@@ -70,8 +96,8 @@ if (!existsSync(join(BUILT, "index.html"))) {
 	console.error("There is no playground yet. Run pnpm playground first.");
 	process.exit(1);
 }
-const driver = `<!doctype html><title>Usable</title><body><iframe src="/index.html" width="1200" height="2400"></iframe><script>
-	document.querySelector("iframe").addEventListener("load", () => (${look})().catch((error) => { document.body.innerHTML = "<pre></pre>"; document.querySelector("pre").textContent = JSON.stringify({ looked: 0, found: [String(error)] }); }));
+const driver = `<!doctype html><title>Usable</title><body><iframe src="/index.html" width="1200" height="2400"></iframe><iframe src="/gallery.html" width="1200" height="12000"></iframe><script>
+	window.addEventListener("load", () => (${look})().catch((error) => { document.body.innerHTML = "<pre></pre>"; document.querySelector("pre").textContent = JSON.stringify({ looked: 0, found: [String(error)] }); }));
 </script>`;
 const server = createServer(({ url }, response) => {
 	const path = normalize(new URL(url, "http://localhost").pathname);
@@ -94,7 +120,7 @@ try {
 		CHROME,
 		[
 			...["--headless=new", "--no-sandbox", "--disable-gpu", "--no-proxy-server", `--user-data-dir=${profile}`],
-			...["--window-size=1280,2600", "--virtual-time-budget=60000", "--dump-dom", `http://127.0.0.1:${server.address().port}/look`],
+			...["--window-size=1280,14600", "--virtual-time-budget=120000", "--dump-dom", `http://127.0.0.1:${server.address().port}/look`],
 		],
 		{ timeout: 120_000, maxBuffer: 50_000_000 },
 	);

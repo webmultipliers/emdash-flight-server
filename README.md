@@ -21,6 +21,8 @@ Sign-in and the admin come from [EmDash](https://github.com/emdash-cms/emdash), 
 
 **[Open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy a made-up ad on a made-up website, watch a day of readers decide who sees it, and check that you got your share. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
 
+**[See every kind of ad](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, live and side by side: on a website and in a newsletter, in the light and in the dark, and the places they can go.
+
 ## Documentation
 
 Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and needs no code.

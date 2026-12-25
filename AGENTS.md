@@ -170,12 +170,12 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
 | `scripts/proof.mjs`           | Counts 1,000 showings, pauses an order during traffic and times decisions, against a dev server (`pnpm proof`) |
 | `scripts/preview-output.mjs`  | Puts a branch's build where Cloudflare's preview finds it. Never on main                       |
-| `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `drawings.ts` its pictures, `main.ts` the page. It is a page of the website |
+| `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `drawings.ts` its pictures, `main.ts` the page. `gallery.ts` is a second one, with every kind of ad side by side and the places they can go, and `kinds.ts` is what both show (pure). They are pages of the website |
 | `website/`                    | The project's public website: the home page, the guides, the sitemap and `llms.txt`, made with Astro. `scripts/website.mjs` builds it and checks every link, and `pages.yml` puts it on GitHub Pages |
-| `scripts/usable.mjs`          | Opens each kind of ad in the built playground, on a light page and a dark one, and checks it with axe (`pnpm usable`) |
+| `scripts/usable.mjs`          | Opens each kind of ad in the built playground and its gallery, on a light page and a dark one, and checks it with axe (`pnpm usable`) |
 | `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |
 
-A new format is an entry in `KINDS_OF_AD` (`formats.ts`) and a function that draws it in `client/kinds.js`, which only the pages that get one load; each placement says which ones it takes. Everything else about a kind is asked of its entry with `formatOf()`, never by its name. `tests/formats.test.ts` fails when a part of the entry is missing, `tests/workerd.test.ts` when a showing writes more rows than it says, and the table in `docs/costs.md` and the playground's examples are made from it.
+A new format is an entry in `KINDS_OF_AD` (`formats.ts`) and a function that draws it in `client/kinds.js`, which only the pages that get one load; each placement says which ones it takes. Everything else about a kind is asked of its entry with `formatOf()`, never by its name. `tests/formats.test.ts` fails when a part of the entry is missing, `tests/workerd.test.ts` when a showing writes more rows than it says, and the table in `docs/costs.md`, the playground's examples and its gallery are made from it. A new place for an ad goes in `PLACES` (`playground/kinds.ts`) too, which a test asks for.
 
 A new field needs a migration in `schema.ts`, its check in `CLEAN` (`store.ts`) and its input in `fields()` (`screens/forms.ts`).
 

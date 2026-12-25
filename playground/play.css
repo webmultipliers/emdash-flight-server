@@ -90,3 +90,18 @@ th:first-child, td:first-child { padding-left: 0; text-align: left; }
 #shop { height: 32rem; }
 #costs { margin-top: 1rem; color: var(--soft); font-size: 0.95rem; }
 #costs p { margin-bottom: 0.25rem; }
+.looks { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; gap: 0.25rem 2.5rem; margin: 2rem -1.25rem 0; padding: 0.6rem 1.25rem; border-bottom: 1px solid var(--line); background: var(--paper); }
+.looks fieldset { display: flex; flex-wrap: wrap; gap: 0 1.25rem; align-items: center; margin: 0; }
+.looks legend { float: left; margin: 0 0.25rem 0 0; }
+.looks label { display: flex; gap: 0.4rem; align-items: center; min-height: 2.25rem; margin: 0; }
+.looks input { width: 1.1rem; height: 1.1rem; margin: 0; accent-color: var(--main); }
+.gallery { display: grid; gap: 3rem; margin-top: 1.5rem; }
+.gallery h3 { margin: 0 0 0.25rem; font-size: 1.35rem; scroll-margin-top: 5rem; }
+.gallery p { margin-bottom: 0.75rem; }
+.gallery article > .pair { display: grid; gap: 1.25rem 2rem; align-items: start; margin-bottom: 0.75rem; }
+.gallery article > p:last-child { color: var(--soft); font-size: 0.95rem; }
+.gallery iframe { height: 20rem; }
+.spots iframe { height: 28rem; }
+.gallery button { margin-top: 0.75rem; }
+.phone .gallery iframe { max-width: 24.5rem; }
+@media (min-width: 48rem) { .gallery article > .pair { grid-template-columns: 3fr 2fr; } .spots { grid-template-columns: 1fr 1fr; } }

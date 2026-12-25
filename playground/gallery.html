@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+	<head>
+		<meta charset="utf-8" />
+		<meta name="viewport" content="width=device-width, initial-scale=1" />
+		<!-- Nothing here can ask another address for anything, and nothing typed here can leave. -->
+		<meta
+			http-equiv="Content-Security-Policy"
+			content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src data:; media-src data:; frame-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'"
+		/>
+		<title>Every kind of ad: EmDash Flight Server</title>
+		<meta name="description" content="Every kind of ad that EmDash Flight Server shows, live and side by side: on a website, in a newsletter, in the light and in the dark." />
+		<meta property="og:type" content="website" />
+		<meta property="og:site_name" content="EmDash Flight Server" />
+		<meta property="og:title" content="Every kind of ad, side by side" />
+		<meta property="og:description" content="Text, pictures, cards, coupons, polls, video and audio, on a website and in a newsletter." />
+		<meta property="og:url" content="https://webmultipliers.github.io/emdash-flight-server/playground/gallery" />
+		<meta property="og:image" content="https://webmultipliers.github.io/emdash-flight-server/share.png" />
+		<meta property="og:image:alt" content="EmDash Flight Server: an ad server for any website" />
+		<meta name="twitter:card" content="summary_large_image" />
+		<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect x='1' y='1' width='14' height='14' rx='3' fill='none' stroke='%23c2410c' stroke-width='2'/%3E%3Cpath d='M4 8h8' stroke='%23c2410c' stroke-width='2'/%3E%3C/svg%3E" />
+		<link rel="stylesheet" href="./play.css" />
+	</head>
+	<body>
+		<header>
+			<p class="home"><a href="../">EmDash Flight Server</a> <a href="../docs">Guides</a></p>
+			<p class="made-up"><strong>Everything here is made up:</strong> the website, the sponsors and their ads. Nothing you press here is sent anywhere.</p>
+			<h1>Every kind of ad, side by side</h1>
+			<p class="lead">
+				Each one is live, drawn by the same script that websites load. Beside it is what a newsletter gets, because nothing moves in an email.
+			</p>
+			<p>None of them sets a cookie. Each works with a keyboard, and with a screen reader.</p>
+			<noscript><p class="note">The ads are drawn in your browser, so this page needs JavaScript.</p></noscript>
+		</header>
+		<main>
+			<form id="looks" class="looks" aria-label="How the website looks">
+				<fieldset>
+					<legend>Website</legend>
+					<label><input type="radio" name="light" value="light" checked /> Light</label>
+					<label><input type="radio" id="dark" name="light" value="dark" /> Dark</label>
+				</fieldset>
+				<fieldset>
+					<legend>Width</legend>
+					<label><input type="radio" name="width" value="full" checked /> All there is</label>
+					<label><input type="radio" name="width" value="phone" /> A phone’s</label>
+				</fieldset>
+			</form>
+			<section aria-labelledby="kinds-title">
+				<h2 id="kinds-title">The kinds of ad</h2>
+				<div id="all" class="gallery"></div>
+			</section>
+			<section aria-labelledby="places-title">
+				<h2 id="places-title">The places they can go</h2>
+				<p>Most ads stand in a slot of the page, or after a paragraph. These places need no slot.</p>
+				<div id="spots" class="gallery spots"></div>
+			</section>
+			<section aria-labelledby="own-title">
+				<h2 id="own-title">Show them on your own website</h2>
+				<p>The server runs in your own Cloudflare account, and sponsors pay you directly.</p>
+				<p class="actions">
+					<a class="main" href="https://deploy.workers.cloudflare.com/?url=https://github.com/webmultipliers/emdash-flight-server">Deploy to Cloudflare</a>
+					<a href="./">Buy a made-up ad and watch who sees it</a>
+					<a href="../docs/ads">More about each kind</a>
+				</p>
+			</section>
+		</main>
+		<script type="module" src="./gallery.ts"></script>
+	</body>
+</html>

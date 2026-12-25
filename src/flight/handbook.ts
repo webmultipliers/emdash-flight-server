@@ -608,6 +608,7 @@ pre + button { margin-block: 0.25rem 0.75rem; padding: 0.125rem 0.625rem; backgr
 .topics dt { color: inherit; font-weight: 600; }
 .topics dd { color: var(--quiet); }
 .keys { columns: 16rem; }
+main > table { display: block; max-width: 100%; overflow-x: auto; }
 main td, main th { padding-inline-end: 1rem; text-align: start; vertical-align: top; overflow-wrap: normal; }
 main img { max-width: 100%; max-height: 40rem; width: auto; height: auto; }
 @media (min-width: 60rem) {

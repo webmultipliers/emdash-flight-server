@@ -278,7 +278,6 @@ export interface Listing extends Pick<Part, "page" | "total" | "search" | "show"
 	sites: { id: number; name: string }[];
 }
 
-/** A list. Opening a record comes first, so it stays in reach on a phone. With a name, whoever looks can choose its columns. */
 /** What could be better about an ad and whether its link opens, for whoever approves it. It is advice, so it never looks like a problem. */
 export function looking(ad: Ad, html: string | null, sizes: string[], links?: Map<string, Followed>): Block {
 	const { spots, unsure } = weakSpots(ad, html, sizes);
@@ -299,6 +298,7 @@ export function looking(ad: Ad, html: string | null, sizes: string[], links?: Ma
 	);
 }
 
+/** A list. Opening a record comes first, so it stays in reach on a phone. With a name, whoever looks can choose its columns. */
 export function table(columns: Column[], rows: Record<string, unknown>[], empty: string, name = "", list?: Listing): Block {
 	const says = ({ key }: Column) => rows.some((row) => row[key] !== undefined && row[key] !== null && row[key] !== "");
 	return {

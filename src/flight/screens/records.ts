@@ -1279,7 +1279,6 @@ function together(sponsor: Sponsor, all: Records, day: string): Block[] {
 	];
 }
 
-/** What belongs with a record, under its form. */
 /** A flight's ads: how often each shows, what each did, and the form that changes them. */
 function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
 	const name = named(all);
@@ -1362,6 +1361,7 @@ function turning(flight: Flight, all: Records, did: AdDid[]): Block[] {
 	];
 }
 
+/** What belongs with a record, under its form. */
 function related(view: Table, id: number, all: Records, details: Details, server: string, day: string): Block[] {
 	switch (view) {
 		case "mentions":

@@ -55,6 +55,17 @@ Turning it off in Cloudflare doesn't last either: the next update turns it on ag
 
 **If you add the domain to `cloudflare.config.ts` instead** of in Cloudflare, write `workersDev: true` beside `domains`. Without it, the deploy turns the old address off. A domain you added in Cloudflare needs no line there, and stays through updates.
 
+## Slow down a flood
+
+A domain on Cloudflare's free plan gets [one rate limiting rule](https://developers.cloudflare.com/waf/rate-limiting-rules/). With it, Cloudflare stops an address that asks too often before your server is asked, so what is stopped isn't one of the requests you have or pay for.
+
+1. In Cloudflare, open your domain, then **Security rules**, and choose **Create rule**, **Rate limiting rules**.
+2. Give it a name, and set the field **URI Path**, the operator **starts with** and the value `/v1/`.
+3. Let it count by **IP**, and enter 500 requests in 10 seconds. An office or a school can have one address for everybody, and the server itself allows a network that many.
+4. Choose **Block**, for 10 seconds, and press **Deploy**.
+
+It slows a flood down and doesn't end one. Whoever is blocked can go on after 10 seconds, and [Cloudflare's data centers count by themselves](https://developers.cloudflare.com/waf/rate-limiting-rules/request-rate/). It also stops nothing at your old `workers.dev` address. These steps follow Cloudflare's documentation of December 2026 and weren't tried on a server.
+
 ## Several websites
 
 One server can have several addresses, and answers the same at each. So a website can load its script from an address under its own domain. Emails and the media kit don't know that yet: emails to every website's sponsors have one address, and the media kit shows all websites that are open to sponsors. [Giving each its own](https://github.com/webmultipliers/emdash-flight-server/issues/236) is planned.

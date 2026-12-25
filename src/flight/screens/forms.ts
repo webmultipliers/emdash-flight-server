@@ -19,7 +19,6 @@ import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
 import { named, options, pageNames } from "./shared.ts";
 
-/** The fields of a record's form, filled in from the record or from what a new one was given. */
 /** The parts of a long form, by its fields. A field no part names stays on top, and each part keeps the order its fields are written in below. */
 const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	orders: [
@@ -76,6 +75,7 @@ export function fields(view: Table, all: Records, id: number | "new", given: Rec
 	];
 }
 
+/** The fields of a record's form, filled in from the record or from what a new one was given. */
 function written(view: Table, all: Records, id: number | "new", given: Record<string, string>, today: string, images: Image[]): FormField[] {
 	const name = named(all);
 	const record = id === "new" ? undefined : (all[view] as { id: number }[]).find((one) => one.id === id);

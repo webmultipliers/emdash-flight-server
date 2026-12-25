@@ -157,7 +157,7 @@ export const MOST_AUDITED = 200;
 const FEW = 50;
 
 /** What the change log calls a field (LABELS in store.ts). An old line is never rewritten, so a new name for one is added here beside the old. */
-const FLIGHT_WORDS: Partial<Record<keyof FlightThen, string>> = {
+export const FLIGHT_WORDS: Partial<Record<keyof FlightThen, string>> = {
 	placement_id: "placement",
 	tier: "tier",
 	voice: "share of voice",
@@ -172,12 +172,12 @@ const FLIGHT_WORDS: Partial<Record<keyof FlightThen, string>> = {
 	weekdays: "weekdays",
 	hours: "hours",
 };
-const PLACEMENT_WORDS: Partial<Record<keyof Fills, string>> = {
+export const PLACEMENT_WORDS: Partial<Record<keyof Fills, string>> = {
 	fill_1: "what fills it first",
 	fill_2: "what fills it second",
 	fill_3: "what fills it third",
 };
-const ORDER_WORDS: Partial<Record<keyof OrderThen, string>> = { kind: "kind", status: "status", starts: "first day", ends: "last day" };
+export const ORDER_WORDS: Partial<Record<keyof OrderThen, string>> = { kind: "kind", status: "status", starts: "first day", ends: "last day" };
 
 /** A record as it was before a line of the change log. */
 export function undone<T extends object>(record: T, what: string, words: Partial<Record<keyof T, string>>): T {

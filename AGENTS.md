@@ -44,7 +44,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/middleware.ts`           | Opens the admin on Flight, gives each person their menu (`menu.ts`), answers with a sponsor's file, limits what a connecting app can ask for, and answers with the backup and takes one, takes a file to import, and takes and shows an HTML ad |
 | `src/menu.ts`                 | What each person's menu leaves out, and replacing the one a server before 0.28.0 kept. Pure      |
 | `src/setup.ts`                | Keeps a new installation closed to anyone without its setup code                                |
-| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `POST /v1/report`, `GET /v1/image/<key>`, `GET /v1/html/<code>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, the page that names a site's sponsors, a proposal's page `GET /proposal/<key>`, the five sponsor pages, and `/account` |
+| `src/flight/router.ts`        | The public addresses: `GET /<site>/flight.js`, `POST /v1/decide`, `POST /v1/count`, `POST /v1/preview`, `POST /v1/pick`, `POST /v1/report`, `GET /v1/image/<key>`, `GET /v1/html/<code>`, the tracked links `GET /go/<key>`, the files other tools read `GET /data/<key>/<file>`, the page that names a site's sponsors, a proposal's page `GET /proposal/<key>`, an invoice's `GET /invoice/<key>`, the page that stops results `/stop/<key>`, the five sponsor pages, `/account`, and `why.js` and `pick.js` under `/v1/` where they aren't files |
 | `src/flight/schema.ts`        | The tables in `FLIGHT_DB` (a D1 database of its own) and their migrations                       |
 | `src/flight/engine.ts`        | How a request is split between flights, pure, and the only copy                                 |
 | `src/flight/advertise.ts`     | The "Advertise here" ad, opening the page it leads to, and hiding the first steps on the Overview |
@@ -144,7 +144,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/updates.ts`       | Which version this is, the daily look for a newer one, how far back a server can go (`BACK_TO`), and what the Version screen can ask for |
 | `scripts/update.mjs`          | Merges a newer version into a copy, as a branch or a pull request, or by itself (`docs/updating.md`) |
 | `scripts/version.mjs`         | Does what the Version screen asks for, from an issue in the copy's repository: a version, newer or older, or what happens with new ones |
-| `updates.json`                | Whether a copy installs updates by itself (`automatic`) or stays on its version (`stay`). Both off here, and always |
+| `updates.json`                | Whether a copy installs updates by itself: `automatic`, off here and always. A copy that stays on its version has `"stay": true` in it too |
 | `src/flight/client/flight.js` | The script a website loads. Plain browser JavaScript, sent without its comments and spaces      |
 | `scripts/smaller.mjs`         | Takes those out when the server is built, and puts out `why.js` and `pick.js` as files. The tests run what it makes |
 | `scripts/menu.mjs`            | Puts Flight's pages first in the admin's menu, by changing EmDash's code as the server is built |
@@ -179,6 +179,7 @@ By subject. Read the ones for what you change.
 - Two more lines in `CHANGELOG.md` are read by the Version screen. `- **Security:**` starts a fix that someone on an older version should know they lack. `- **Going back:**` starts what someone loses who goes back to before this version. Say them as they read there: "HTML ads don't show in an older version."
 - The Version screen's buttons only open an issue with a title (`titleFor()`), and `scripts/version.mjs` takes exact titles, from people who can change the repository. Copies keep the script of the version they run, so a title never changes. The server never gets a key to GitHub.
 - The Update and Version workflows run their scripts without installing anything, so what they import from `src/` can't import a package.
+- An action in a workflow is named by its commit, with its version behind it, because a tag can be moved. To take a newer one, change both: `tests/deploy.test.ts` refuses a tag. The review of new packages (`checks.yml`) runs only in this repository, because a private copy on a free plan can't have it.
 - An update can't change a copy's workflows, so `update.yml` and `version.yml` only start their scripts. A copy's own changes merge line by line: don't move or reformat files without a reason.
 - `tests/fixtures/explain.json` holds cases for the deciding rules.
 

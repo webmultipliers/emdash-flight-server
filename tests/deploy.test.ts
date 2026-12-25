@@ -1,7 +1,7 @@
 /** The Deploy button reads wrangler.jsonc, and the server is deployed from cloudflare.config.ts. The two have to agree. */
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 
 const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -44,4 +44,10 @@ test("both name the same Worker and the same runtime", () => {
 test("a deploy goes through cf, with --force", () => {
 	assert.match(pack.scripts.deploy, /cf deploy --prebuilt --force$/);
 	assert.doesNotMatch(pack.scripts.deploy, /wrangler/);
+});
+
+test("a workflow names each action by its commit, because its owner can move a tag", () => {
+	const folder = ".github/workflows/";
+	for (const name of readdirSync(new URL(`../${folder}`, import.meta.url)))
+		for (const [, action] of read(folder + name).matchAll(/uses:\s*(.+)/g)) assert.match(action, /^[\w/-]+@[a-f0-9]{40} # v\d+\.\d+\.\d+$/, name);
 });

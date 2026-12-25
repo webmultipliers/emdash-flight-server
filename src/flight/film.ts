@@ -35,7 +35,10 @@ export function cuesOf(text = ""): Cue[] {
 }
 
 /** A size in words, such as 1.4 MB. */
-export const megabytes = (bytes: number): string => `${Math.max(0.1, bytes / 1_000_000).toFixed(1).replace(/\.0$/, "")} MB`;
+export const megabytes = (bytes: number): string =>
+	`${Math.max(0.1, bytes / 1_000_000)
+		.toFixed(1)
+		.replace(/\.0$/, "")} MB`;
 
 const heavy = ({ film_size: size }: Ad): string[] =>
 	Number(size) > MOST_FILM ? [`Its file is ${megabytes(Number(size))}, and ${megabytes(MOST_FILM)} is the most. Readers pay for every byte.`] : [];

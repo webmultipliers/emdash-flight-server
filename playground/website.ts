@@ -79,7 +79,11 @@ function pretend(inside: Window & typeof globalThis): void {
 	Object.defineProperty(inside, "sessionStorage", { configurable: true, value: storage });
 	// The same holds for the sponsors a reader hides: nothing is kept in the browser of whoever looks at this.
 	const hid = new Map<string, string>();
-	const lasting = { getItem: (name: string) => hid.get(name) ?? null, setItem: (name: string, value: string) => hid.set(name, value), removeItem: (name: string) => hid.delete(name) };
+	const lasting = {
+		getItem: (name: string) => hid.get(name) ?? null,
+		setItem: (name: string, value: string) => hid.set(name, value),
+		removeItem: (name: string) => hid.delete(name),
+	};
 	Object.defineProperty(inside, "localStorage", { configurable: true, value: lasting });
 	swap(inside.HTMLIFrameElement, (element) => {
 		(element as HTMLIFrameElement).srcdoc = framed({ html: HTML, opens: 1 }, frame);

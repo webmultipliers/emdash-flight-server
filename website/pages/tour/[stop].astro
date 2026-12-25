@@ -42,41 +42,10 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 			{
 				stop.surface && (
 					<>
-						<iframe src={frame(stop.surface)} title={stop.shows} loading="lazy" />
+						<iframe src={frame(stop.surface) + (stop.at ? `#${stop.at}` : "")} title={stop.shows} loading="lazy" />
 						<p class="small">
 							{stop.shows}, as the server made it. <a href={frame(stop.surface)}>Open it on its own</a>
 						</p>
-					</>
-				)
-			}
-			{
-				stop.key === "run" && (
-					<>
-						{facts.splits.map(({ says, parts }) => (
-							<table class="split">
-								<caption>{says}</caption>
-								<thead>
-									<tr>
-										<th scope="col">Booking</th>
-										<th scope="col">Sold</th>
-										<th scope="col">Chance</th>
-									</tr>
-								</thead>
-								<tbody>
-									{parts.map(({ name, sold, chance }) => (
-										<tr>
-											<th scope="row">{name}</th>
-											<td>{sold}</td>
-											<td>
-												<span class="bar" style={`--part: ${chance}%`} />
-												{chance}%
-											</td>
-										</tr>
-									))}
-								</tbody>
-							</table>
-						))}
-						<p class="small">Worked out as this page was built, by the code that splits every request on a server.</p>
 					</>
 				)
 			}

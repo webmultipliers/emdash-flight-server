@@ -4,13 +4,25 @@
  * and every address outside the tour. The build stops when a page no longer says what the tour says about it.
  */
 
+import { drawn } from "./admin.tsx";
 import { SERVER, tell, type Told } from "./story.ts";
 
-export type Surface = "kit" | "shop" | "asked" | "proposed" | "agreed" | "results" | "booking" | "invoice";
+export type Surface = "kit" | "shop" | "asked" | "proposed" | "agreed" | "results" | "booking" | "invoice" | "overview" | "test";
 
 /** The stop that shows each page, for a link from one page to another. */
 const SHOWN_AT: Record<Surface, string> = {
-	...{ kit: "offer", shop: "ask", asked: "ask", proposed: "agree", agreed: "agree", results: "prove", booking: "settle", invoice: "settle" },
+	...{
+		kit: "offer",
+		shop: "ask",
+		asked: "ask",
+		proposed: "agree",
+		agreed: "agree",
+		results: "prove",
+		booking: "settle",
+		invoice: "settle",
+		overview: "run",
+		test: "run",
+	},
 };
 
 /** Which page an address of the made-up server is, if the tour has it. */
@@ -55,6 +67,9 @@ function safe({ html, path }: Told, name: Surface): string {
 	);
 }
 
+/** What a drawing in a page calls its own language. It is a name, and nothing is asked there. */
+const NAMESPACE = "www.w3.org";
+
 /** What has to be true of a page of the tour, whatever its words become. */
 function check(name: Surface, html: string, markers: string[]): void {
 	const wrong: string[] = [];
@@ -68,13 +83,13 @@ function check(name: Surface, html: string, markers: string[]): void {
 	for (const [host] of html.matchAll(/\b[\w.-]+@[\w-]+(?:\.[\w-]+)+\b/g))
 		if (!host.endsWith(".example")) wrong.push(`has an address that isn't made up: ${host}`);
 	for (const [, host] of html.matchAll(/https?:\/\/([a-z0-9.-]+)/gi))
-		if (!host.endsWith(".example") && host !== "example.com") wrong.push(`names a real website: ${host}`);
+		if (!host.endsWith(".example") && host !== "example.com" && host !== NAMESPACE) wrong.push(`names a real website: ${host}`);
 	if (/\b[a-f0-9]{32}\b/.test(html)) wrong.push("prints a private key");
 	if (wrong.length > 0) throw new Error(`The tour's page “${name}” ${wrong.join(", and ")}.`);
 }
 
 async function make() {
-	const { facts, pages } = await tell();
+	const { facts, pages, screens } = await tell();
 	const money = facts.price;
 	const says: Record<Surface, string[]> = {
 		kit: [facts.site, facts.pack, money],
@@ -85,10 +100,17 @@ async function make() {
 		results: [facts.sponsor, facts.got, facts.served.toLocaleString("en-US"), facts.seen.toLocaleString("en-US")],
 		booking: [facts.pack, facts.got],
 		invoice: [facts.invoice, facts.sponsor, money],
+		overview: ["Live now", facts.sponsor, `${facts.share}%`],
+		test: [facts.sponsor, `Shows ${facts.share}% of the time`],
+	};
+	const told: Record<Surface, Told> = {
+		...pages,
+		overview: { path: "/_emdash/admin/plugins/flight/overview", html: drawn("Overview", screens.overview) },
+		test: { path: "/_emdash/admin/plugins/flight/test", html: drawn("Test a request", screens.test) },
 	};
 	const made = {} as Record<Surface, string>;
 	for (const name of Object.keys(says) as Surface[]) {
-		made[name] = safe(pages[name], name);
+		made[name] = safe(told[name], name);
 		check(name, made[name], says[name]);
 	}
 	return { facts, pages: made };

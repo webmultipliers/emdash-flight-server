@@ -14,6 +14,8 @@ export interface Stop {
 	title: string;
 	/** The product's page, and what a frame around it is called. */
 	surface?: Surface;
+	/** Where in that page its frame opens, when what matters isn't on top. */
+	at?: string;
 	shows: string;
 	who: string;
 	what: string;
@@ -70,14 +72,15 @@ export const stopsOf = (facts: Facts): Stop[] => {
 			},
 		},
 		{
-			...{ key: "run", name: "Run", turn: "The server decides, reader by reader", title: "The order is what the server reads" },
-			shows: "",
+			...{ key: "run", name: "Run", turn: "The server decides, reader by reader", title: "The order is what the server reads", surface: "test", at: "answer" },
+			shows: `“Test a request” in the admin of ${facts.site}, on the fourth day`,
 			who: `Whoever runs ${facts.site}, signed in to the admin.`,
-			what: `Five bookings want the place in the article that week. Every time a page asks, the server splits the chance between those that can show there and draws one.`,
+			what: `Five bookings want the place in the article that week. This screen asks for an ad as a recipe page would, on a phone, and says what each booking gets of such a request and why. Every time a page asks, the server splits the chance this way and draws one.`,
 			rule: `${facts.sponsor} was sold ${facts.share}% of the views, so it gets that chance on every request, however many readers come. Others have a share of some pages or some hours only, and the website’s own ad has what nobody bought.`,
 			next: "A reader opens an article.",
 			deeper: {
-				says: "The playground decides this very week reader by reader, with the server’s own code, and plays the harder cases: a competitor on the page, one sponsor with the whole page, a goal that is reached, and a reader who didn’t let another company in.",
+				...{ surface: "overview", shows: `The Overview of the same admin, that afternoon` },
+				says: "The Overview is what opens first: what is live, what needs attention and what ends soon, with the counts so far. Its chart is drawn by a script, so it is left out here, and nothing on these two screens can be pressed. The playground decides this very week reader by reader, with the server’s own code, and plays the harder cases: a competitor on the page, one sponsor with the whole page, a goal that is reached, and a reader who didn’t let another company in.",
 				links: [
 					["playground/#day", "Watch the first day"],
 					["playground/#hard", "Try a harder day"],

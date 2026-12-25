@@ -10,13 +10,16 @@ import { decided, FIRST, PACKAGES, PLACEMENT, readersOf, SITE, storyOf, TODAY } 
 import { mediaKit } from "../../src/flight/kit.ts";
 import { askFor } from "../../src/flight/agreements.ts";
 import { invoicePage, writeInvoice } from "../../src/flight/invoices.ts";
+import { inspect } from "../../src/flight/inspect.ts";
+import { screen } from "../../src/flight/screens.ts";
+import { dayIn } from "../../src/flight/time.ts";
 import { linksOf } from "../../src/flight/links.ts";
 import { load } from "../../src/flight/load.ts";
 import { proposalPage, propose } from "../../src/flight/proposals.ts";
 import { bookRequest } from "../../src/flight/requests.ts";
 import { orderPage, sponsorPage } from "../../src/flight/sponsor.ts";
 import { priceIn } from "../../src/flight/orders.ts";
-import { type Actor, book, save, type Table, type Values } from "../../src/flight/store.ts";
+import { type Actor, book, lately, save, type Table, type Values } from "../../src/flight/store.ts";
 
 /** The address the made-up server would have. Nothing answers there. */
 export const SERVER = "https://ads.loaf.example";
@@ -25,6 +28,17 @@ const at = (day: string, hour = 15): number => Date.parse(`${day}T${String(hour)
 /** When each part of the story happens. */
 export const WHEN = { asks: at(TODAY), agrees: at("2027-03-02"), runs: at("2027-03-11"), over: at("2027-03-15", 9) };
 const OWNER: Actor = { name: "owner@loaf.example", via: "screen" };
+
+/** Two screens of the admin on a day of the week, as the blocks the server answers with: what is live, and a test of one request. */
+async function admin(db: D1Database, now: number) {
+	const all = await load(db, { now, current: true, refused: true });
+	const bare = { changes: [], days: [], images: [], lately: await lately(db, dayIn(now, all.sites[0]?.time_zone ?? "UTC")) };
+	const given = { targeting: "topic:recipes", device: "phone" };
+	return {
+		overview: screen({ view: "overview" }, all, bare, SERVER, now),
+		test: screen({ view: "test", given }, all, { ...bare, tested: await inspect(db, all, given, now) }, SERVER, now),
+	};
+}
 
 /** The part of D1 that Flight uses, over a SQLite database in memory. */
 function d1(sqlite: DatabaseSync): D1Database {
@@ -196,6 +210,7 @@ export async function tell() {
 	const agreed = await told(paper.pathname + paper.search, ask(paper.pathname + paper.search, WHEN.agrees + 3600));
 	await save(db, "orders", order, { status: "authorized" }, OWNER, WHEN.agrees + 7200);
 
+	let screens: Awaited<ReturnType<typeof admin>> | undefined;
 	// What the week counted: every reader of the playground's days, decided by the server's own code.
 	const flights = sqlite.prepare("SELECT id, order_id, creative_id FROM flights").all() as { id: number; order_id: number; creative_id: number }[];
 	const flightOf = (sponsor: number) => flights.find((one) => one.order_id === (sponsor === 1 ? order : others.get(sponsor))) as (typeof flights)[number];
@@ -213,7 +228,10 @@ export async function tell() {
 		sqlite.prepare("INSERT INTO requests (day, placement_id, requests, filled) VALUES (?, ?, ?, ?)").run(day, placement, readers.length, readers.length);
 		const [served, seen, clicks] = did.get(1) ?? [0, 0, 0];
 		counted.push({ day, served, seen, clicks, readers: readers.length });
+		// 4. Run: the fourth day, at three in the afternoon. What the admin shows whoever is signed in then.
+		if (dayIn(WHEN.runs, "UTC") === story.days[counted.length]) screens = await admin(db, WHEN.runs);
 	}
+	if (!screens) throw new Error("The tour's week has no day on which its admin is looked at.");
 
 	// 6 and 7. Prove, settle and renew: the week is over.
 	const links = await linksOf(db, order);
@@ -236,16 +254,6 @@ export async function tell() {
 		words,
 		/** The website's own ad, which a reader gets who hid the sponsor. */
 		house: story.sponsors[story.sponsors.length - 1].ads[0].words,
-		/** How the server splits one request, for two readers of the week's fourth day. */
-		splits: (
-			[
-				["A recipe, at 10 in the morning", "recipes", 10],
-				["The news, at 9 in the evening", "news", 21],
-			] as const
-		).map(([says, page, hour]) => {
-			const { chances } = decided(story, { ...readersOf(story.days[3])[0], page, minute: hour * 60 }, story.days[3]);
-			return { says, parts: story.sponsors.map(({ id, name, sold }) => ({ name, sold, chance: Math.round((chances.get(id) ?? 0) * 100) })) };
-		}),
 	};
-	return { facts, pages: { kit, shop, asked, proposed, agreed, results, booking, invoice } };
+	return { facts, screens, pages: { kit, shop, asked, proposed, agreed, results, booking, invoice } };
 }

@@ -4,4 +4,8 @@ import { website } from "../../playground/website.ts";
 
 const frame = document.querySelector<HTMLIFrameElement>("#reader");
 // This website lets its readers ask why they see an ad, so the label is a button: it reports the ad, or hides its sponsor, as on a real page.
-if (frame) website(frame, undefined, ["article"], { code: "made-up-name", instead: JSON.parse(frame.dataset.house as string) }).show("recipes", JSON.parse(frame.dataset.words as string));
+if (frame)
+	website(frame, undefined, ["article"], { code: "made-up-name", instead: JSON.parse(frame.dataset.house as string) }).show(
+		"recipes",
+		JSON.parse(frame.dataset.words as string),
+	);

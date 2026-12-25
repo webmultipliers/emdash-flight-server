@@ -12,7 +12,9 @@ import { fileURLToPath } from "node:url";
 
 import { createTestHarness } from "wrangler";
 
+import { count } from "../src/flight/count.ts";
 import { decide } from "../src/flight/decide.ts";
+import { exampleOf, KINDS_OF_AD } from "../src/flight/formats.ts";
 import { importing, importNow, readImport, undoImport } from "../src/flight/import.ts";
 import { codeOf } from "../src/flight/key.ts";
 import { load, wantOf } from "../src/flight/load.ts";
@@ -20,7 +22,7 @@ import { DECIMALS, decimals, priceIn, toUnits } from "../src/flight/orders.ts";
 import { sumUp } from "../src/flight/sums.ts";
 import { addDays } from "../src/flight/time.ts";
 import { TALLIED } from "../src/flight/sites.ts";
-import { remove, type Table } from "../src/flight/store.ts";
+import { remove, type Table, type Values } from "../src/flight/store.ts";
 import { ACTOR, add, everything, fill, NOW, storage } from "./helpers.ts";
 import { env } from "./platform.ts";
 
@@ -124,11 +126,14 @@ test("an import can be undone, and what is in use is named", async () => {
 
 /** The same database as a Worker that just started finds it, with how often it is asked and how many rows that reads. */
 function counting(real: D1Database) {
-	const did = { trips: 0, rows: 0 };
+	const did = { trips: 0, rows: 0, wrote: 0 };
 	const trip = async <T>(asking: Promise<T>): Promise<T> => {
 		did.trips++;
 		const answer = await asking;
-		for (const one of [answer].flat() as D1Result[]) did.rows += one.meta.rows_read;
+		for (const one of [answer].flat() as D1Result[]) {
+			did.rows += one.meta.rows_read;
+			did.wrote += one.meta.rows_written;
+		}
 		return answer;
 	};
 	const wrap = (statement: D1PreparedStatement): object => ({
@@ -157,6 +162,32 @@ test("the first ad of a Worker that just started waits for two trips to the data
 	};
 	assert.equal(await waited(), 2);
 	assert.equal(await waited(), 1);
+});
+
+test("no kind of ad writes more rows for a showing than it says", async () => {
+	const { db: watched, did } = counting(db);
+	const site = await add(db, "sites", { name: "Kinds", key: "kinds", domains: "kinds.example", time_zone: "UTC" });
+	const order = String(await add(db, "orders", its.orderValues));
+	const origin = "https://kinds.example";
+	/** One showing that is seen, and its code forgotten a day later. */
+	const showing = async (key: string, now: number) => {
+		did.wrote = 0;
+		const work: Promise<unknown>[] = [];
+		const answer = await decide(watched, { v: 1, site: "kinds", placements: [{ id: key, sizes: ["300x250"] }] }, origin, now, (one) => work.push(one));
+		const { token } = (answer?.placements[0] ?? {}) as { token?: string };
+		assert.ok(token, `${key} shows`);
+		await Promise.all(work);
+		await count(watched, { v: 1, token, events: ["served", "seen"] }, origin, now + 2);
+		return did.wrote + 1;
+	};
+	for (const [format, { most }] of Object.entries(KINDS_OF_AD)) {
+		const placement = await add(db, "placements", { site_id: String(site), name: format, key: format, formats: [format], sizes: ["300x250"] });
+		const creative = await add(db, "creatives", { ...exampleOf(format), sponsor_id: String(its.sponsor) } as unknown as Values);
+		await add(db, "flights", { ...its.flightValues, order_id: order, creative_id: String(creative), placement_id: String(placement) });
+		// The first of a day also starts the day's rows.
+		await showing(format, NOW);
+		assert.equal(await showing(format, NOW + 1), most.rows, format);
+	}
 });
 
 test("with a year of counts for 60 flights, an order's screen and a results page read a few of them", async () => {

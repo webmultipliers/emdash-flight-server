@@ -51,7 +51,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/fills.ts`         | What a placement shows when nobody bought it: its steps in words, and how each is counted. Pure  |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
 | `src/flight/consent.ts`       | Whether a reader lets in the companies whose code an ad has: what the script says, what an ad needs, and the words about it. Pure |
-| `src/flight/creative.ts`      | The formats (text ad, image ad, banner, HTML ad), their limits, and what is wrong with a message                 |
+| `src/flight/formats.ts`       | What each kind of ad is, in one list: its words, what it needs so that everyone can use it, its picture for dark pages, what stands for it in a newsletter, the most it may cost, and an example. Pure |
+| `src/flight/creative.ts`      | The limits of an ad's words, what a website is told about one, and what is wrong with it         |
 | `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
 | `src/flight/countries.ts`     | Countries, as they are typed and as Cloudflare says them. Pure                                  |
 | `src/flight/decide.ts`        | Reads one placement's candidates and answers                                                    |
@@ -157,11 +158,11 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/admin/admin.css`         | How it all looks: lists, the colors of states, forms                                            |
 | `scripts/proof.mjs`           | Counts 1,000 showings, pauses an order during traffic and times decisions, against a dev server (`pnpm proof`) |
 | `scripts/preview-output.mjs`  | Puts a branch's build where Cloudflare's preview finds it. Never on main                       |
-| `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `main.ts` the page. It is a page of the website |
+| `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `drawings.ts` its pictures, `main.ts` the page. It is a page of the website |
 | `website/`                    | The project's public website: the home page, the guides, the sitemap and `llms.txt`, made with Astro. `scripts/website.mjs` builds it and checks every link, and `pages.yml` puts it on GitHub Pages |
 | `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |
 
-A new format goes in `FORMATS` and `served()` (`creative.ts`) and in `DRAWN` (`client/flight.js`); each placement says which ones it takes.
+A new format is an entry in `KINDS_OF_AD` (`formats.ts`) and a function in `DRAWN` (`client/flight.js`); each placement says which ones it takes. Everything else about a kind is asked of its entry with `formatOf()`, never by its name. `tests/formats.test.ts` fails when a part of the entry is missing, `tests/workerd.test.ts` when a showing writes more rows than it says, and the table in `docs/costs.md` and the playground's examples are made from it.
 
 A new field needs a migration in `schema.ts`, its check in `CLEAN` (`store.ts`) and its input in `fields()` (`screens/forms.ts`).
 

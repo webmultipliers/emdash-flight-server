@@ -4,7 +4,11 @@
  * place, so an ad is drawn exactly as it is elsewhere.
  */
 
+import frame from "../src/flight/client/frame.js?raw";
 import script from "../src/flight/client/flight.js?raw";
+import { type Ad, served } from "../src/flight/creative.ts";
+import { framed } from "../src/flight/html.ts";
+import { drawing, HTML } from "./drawings.ts";
 import { PAGES, SITE, type Words } from "./story.ts";
 
 const STYLE = `
@@ -14,14 +18,39 @@ const STYLE = `
 	h1 { font-size: 1.35rem; line-height: 1.2; margin: 0 0 0.5rem; }
 	i { display: block; height: 0.55rem; margin: 0.5rem 0; border-radius: 1rem; background: #eadfcd; }
 	i:nth-of-type(3n) { width: 70%; }
-	[data-flight] { margin: 1rem 0; min-height: 5.5rem; --flight-border: 1px solid #c9a227; --flight-background: #fff; --flight-label-color: #6b5a48; font-family: system-ui, sans-serif; font-size: 0.95rem; }`;
+	[data-flight] { margin: 1rem 0; min-height: 5.5rem; --flight-border: 1px solid #c9a227; --flight-background: #fff; --flight-label-color: #6b5a48; font-family: system-ui, sans-serif; font-size: 0.95rem; }
+	:root.dark { color-scheme: dark; }
+	.dark body { background: #1d1712; color: #efe4d6; }
+	.dark i { background: #3a2f26; }
+	.dark [data-flight] { --flight-background: #14100c; --flight-label-color: #c9b8a4; }`;
 
 export interface Website {
 	show(page: keyof typeof PAGES, words: Words): void;
+	/** Any kind of ad, on the page as it is or on a dark one. */
+	draw(ad: Ad, dark: boolean): void;
+}
+
+/** What the page would load from the server is drawn here, because this page asks nobody for anything. */
+function pretend(inside: Window & typeof globalThis): void {
+	const swap = (of: { prototype: object }, set: (element: HTMLElement, address: string) => void) => {
+		const { set: real } = Object.getOwnPropertyDescriptor(of.prototype, "src") as Required<PropertyDescriptor>;
+		Object.defineProperty(of.prototype, "src", {
+			configurable: true,
+			set(this: HTMLElement, address: string) {
+				if (address.startsWith("/v1/")) set(this, address);
+				else real.call(this, address);
+			},
+		});
+		return real;
+	};
+	const image = swap(inside.HTMLImageElement, (element, address) => image.call(element, drawing(address.slice("/v1/image/".length))));
+	swap(inside.HTMLIFrameElement, (element) => {
+		(element as HTMLIFrameElement).srcdoc = framed({ html: HTML, opens: 1 }, frame);
+	});
 }
 
 export function website(frame: HTMLIFrameElement): Website {
-	let ad: Words | null = null;
+	let ad: { format: string; fields: object } | null = null;
 	let shown = 0;
 	const page = frame.contentDocument as Document;
 	page.open();
@@ -32,10 +61,9 @@ export function website(frame: HTMLIFrameElement): Website {
 	const inside = frame.contentWindow as Window & typeof globalThis & { flight: { request(): void } };
 	inside.fetch = async (address) =>
 		Response.json(
-			String(address).endsWith("/v1/decide")
-				? { ok: true, again: 86400, placements: [ad ? { token: `made-up-${++shown}`, format: "text", fields: { ...ad, url: "https://example.com/" } } : {}] }
-				: { ok: true },
+			String(address).endsWith("/v1/decide") ? { ok: true, again: 86400, placements: [ad ? { token: `made-up-${++shown}`, ...ad } : {}] } : { ok: true },
 		);
+	pretend(inside);
 	// The ad leads nowhere here.
 	page.addEventListener("click", (event) => event.preventDefault(), true);
 	const config = {
@@ -49,12 +77,18 @@ export function website(frame: HTMLIFrameElement): Website {
 		element.textContent = script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config));
 		page.head.appendChild(element);
 	};
+	const again = () => (inside.flight ? inside.flight.request() : start());
 	return {
 		show(which, words) {
 			heading.textContent = PAGES[which].title;
-			ad = words;
-			if (inside.flight) inside.flight.request();
-			else start();
+			ad = { format: "text", fields: { ...words, url: "https://example.com/" } };
+			again();
+		},
+		draw(its, dark) {
+			heading.textContent = PAGES.recipes.title;
+			page.documentElement.classList.toggle("dark", dark);
+			ad = { format: its.format, fields: served(its) };
+			again();
 		},
 	};
 }

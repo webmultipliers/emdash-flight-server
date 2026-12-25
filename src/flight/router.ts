@@ -49,6 +49,7 @@ import { isBot } from "./bots.ts";
 import { count } from "./count.ts";
 import { follow, TRAP } from "./clicks.ts";
 import { IMAGE_KEY, IMAGE_TYPES, isWorded } from "./creative.ts";
+import { formatOf } from "./formats.ts";
 import { MOST_COMPANIES } from "./consent.ts";
 import { read, decide } from "./decide.ts";
 import { type Fills, stepsOf } from "./engine.ts";
@@ -388,7 +389,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 						id,
 						selector,
 						position,
-						sizes: parts(formats).some((format) => format === "banner" || format === "html") ? parts(sizes) : [],
+						sizes: parts(formats).some((format) => formatOf(format).sized) ? parts(sizes) : [],
 						onlyBanners: !parts(formats).some(isWorded),
 						height,
 					}))

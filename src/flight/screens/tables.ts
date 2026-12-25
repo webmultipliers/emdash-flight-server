@@ -4,6 +4,7 @@ import { holds } from "../ads.ts";
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { creativeProblems, FORMATS } from "../creative.ts";
+import { formatOf } from "../formats.ts";
 import { isDue } from "../deals.ts";
 import { KINDS, lapsed, owing, PAYMENTS, priceIn, shared, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
@@ -208,13 +209,7 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 							? `After paragraph ${one.position.split(":")[1]} of ${one.selector}`
 							: `Next to ${one.selector}`,
 				takes: parts(one.formats)
-					.map((format) =>
-						format === "banner"
-							? `Banner ${parts(one.sizes).join(", ")}`
-							: format === "html"
-								? `HTML ad ${parts(one.sizes).join(", ")}`.trim()
-								: FORMATS[format],
-					)
+					.map((format) => (formatOf(format).sized ? `${FORMATS[format]} ${parts(one.sizes).join(", ")}`.trim() : FORMATS[format]))
 					.join(", "),
 				state: one.enabled ? "On" : "Off",
 				requests: did.get(one.id)?.requests ?? "",

@@ -38,6 +38,7 @@
 					<li><a href="#book">Book your week</a></li>
 					<li><a href="#day">Watch the first day</a></li>
 					<li><a href="#result">See what you got</a></li>
+					<li><a href="#ads">Try every kind of ad</a></li>
 				</ol>
 			</nav>
 		</header>
@@ -102,6 +103,27 @@
 			<section id="result" aria-labelledby="result-title" tabindex="-1">
 				<h2 id="result-title"><span>3</span> See what you got</h2>
 				<div id="results"></div>
+			</section>
+
+			<section id="ads" aria-labelledby="ads-title">
+				<h2 id="ads-title">Every kind of ad</h2>
+				<p>What a sponsor can book, on the same made-up website. A placement says which of them it takes.</p>
+				<div class="two">
+					<form id="kinds">
+						<fieldset>
+							<legend>Kind</legend>
+							<div id="kind" class="choices"></div>
+						</fieldset>
+						<label class="check"><input type="checkbox" name="dark" /> Show the website in the dark</label>
+					</form>
+					<div>
+						<figure>
+							<iframe id="shop" title="This kind of ad on the website" sandbox="allow-same-origin allow-scripts"></iframe>
+							<figcaption>Drawn by the script that websites load.</figcaption>
+						</figure>
+						<div id="costs" role="status"></div>
+					</div>
+				</div>
 			</section>
 
 			<section id="own" aria-labelledby="own-title">

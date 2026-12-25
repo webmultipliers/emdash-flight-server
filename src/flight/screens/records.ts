@@ -13,7 +13,8 @@ import { sayCompanies, TAG_WORDS } from "../consent.ts";
 import { type Code, codeNotes, outside } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { auditOf, audits } from "./audit.ts";
-import { creativeProblems, IMAGE_KEY, isWorded } from "../creative.ts";
+import { creativeProblems, IMAGE_KEY, wordsIn } from "../creative.ts";
+import { formatOf } from "../formats.ts";
 import type { Clicked } from "../clicks.ts";
 import { fitsOn } from "../credits.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
@@ -1429,12 +1430,10 @@ function tabbed(
 	switch (view) {
 		case "creatives": {
 			const one = all.creatives.find((each) => each.id === id) as Creative;
-			const words = !isWorded(one.format)
-				? []
-				: one.format === "image"
-					? [one.sponsored, one.title, one.desc, one.ctatext]
-					: [one.sponsored, one.desc, one.ctatext];
-			const read = words.filter(Boolean).join(" ");
+			const read = wordsIn(one.format)
+				.map((name) => one[name])
+				.filter(Boolean)
+				.join(" ");
 			const mentions = all.mentions.filter((each) => each.creative_id === id);
 			return {
 				// One that can't run yet has something to be filled in.
@@ -1443,7 +1442,9 @@ function tabbed(
 					{
 						label: "The ad",
 						blocks: [
-							...(one.format !== "text" && IMAGE_KEY.test(one.img) ? [{ type: "image", url: `${server}/v1/image/${one.img}`, alt: one.alt } as Block] : []),
+							...(formatOf(one.format).picture !== "none" && IMAGE_KEY.test(one.img)
+								? [{ type: "image", url: `${server}/v1/image/${one.img}`, alt: one.alt } as Block]
+								: []),
 							...(read ? [{ type: "fields", fields: [{ label: "How it reads", value: read }] } as Block] : []),
 							...answered(one, all, details, given, sizesFor(one, all), server),
 							...previewing(one, all, details.preview, given),

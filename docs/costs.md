@@ -17,6 +17,19 @@ So the free plan runs out at about 25,000 ads a day, and the $5 plan's included 
 - **On the free plan**, Cloudflare refuses more until midnight UTC. No ad shows or counts until then, and slots stay closed.
 - **On the $5 plan**, another million requests cost $0.30, so another million ads cost about $0.90.
 
+## What each kind of ad uses
+
+For one showing that a reader sees, with everything it loads for the first time. What it is made of is in one list in the code, and the tests write each kind down in Cloudflare’s own database to count its rows.
+
+| Kind of ad | Requests, at most | Rows written | Answer, at most |
+| --- | --- | --- | --- |
+| Text ad | 3 | 4 | 0.8 KB |
+| Image ad | 5 | 4 | 1.4 KB |
+| Banner | 4 | 4 | 0.8 KB |
+| HTML ad | 4 | 4 | 0.8 KB |
+
+The requests are the script, the question and the count, and the ad’s files. A browser keeps those, so a returning reader costs fewer. A click is one more request and writes 2 rows.
+
 ## Set a spending limit
 
 On the $5 plan, set one, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter the lowest amount it takes, such as $0.01, to pay nothing but the subscription. It counts what comes on top of what the plan includes. Choose more if ads should go on showing on a month with more readers than that. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, the storage or anything else, and Cloudflare says it isn't an exact maximum. So the server limits by itself what a flood can write: see [the limits](#how-busy-a-website-can-be).

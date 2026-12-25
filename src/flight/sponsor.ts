@@ -59,7 +59,7 @@ import { attemptsOf, cameBack, isPayableHere, openPayment, payAccount, type Send
 import { ACCEPTED, ASKED_KEY, type Cut, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, readPrivate, readSizes, showPicture } from "./pictures.ts";
 import { addPicture, dropPicture, MOST_KEPT, type Theirs, theirsBy } from "./shelf.ts";
 import { FRAGMENT, previewToken } from "./preview.ts";
-import { type Act, actsIn, tellActs } from "./acts.ts";
+import { type Act, actsIn, redeem, tellActs } from "./acts.ts";
 import { type AdDid, adsDid, inView, leftOut, NOTE, percent, sum } from "./report.ts";
 import {
 	AHEAD,
@@ -1383,6 +1383,15 @@ async function bookingPage(
 			return standing({ creative: ad.id, words, problems: [error.message] });
 		}
 	}
+	if (sent.get("do") === "redeemed") {
+		try {
+			await redeem(db, ad.id, "sponsor", sent.get("redeemed") ?? "", now);
+			return back;
+		} catch (error) {
+			if (!(error instanceof Problem)) throw error;
+			return say(422, "That isn’t a number", `Nothing was kept. ${error.message}`);
+		}
+	}
 	if (sent.get("mark") !== (await termsMark(shownAd(ad))))
 		return say(409, "The ad has changed", "It was changed after you opened the page, so nothing was sent. Go back and reload the page to see it as it is now.");
 	const change = sent.get("do") === "change" ? readChange(sent, ad) : null;
@@ -1471,6 +1480,15 @@ function talkBox(ad: Creative, answers: Answer[], talk: Talk, name: string, path
 		${write}</div>`;
 }
 
+/** Where a sponsor types how often a coupon's code was used in their shop. */
+const redeemBox = (ad: Creative, name: string, path: string): string =>
+	ad.format === "coupon"
+		? `<details><summary>Say how often the code was redeemed</summary><form method="post" action="${esc(path)}"><input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="do" value="redeemed">
+			<div class="field"><label for="redeemed-${ad.id}">Redeemed so far, in all</label><input id="redeemed-${ad.id}" name="redeemed" inputmode="numeric" required></div>
+			<p class="hint">${esc(name)} sees it too. The results show it beside how often the code was copied, and say that it comes from you.</p>
+			<button class="quiet">Keep this number</button></form></details>`
+		: "";
+
 /** One of the sponsor's ads, what they said about it, and the ways to say more. */
 async function answering(
 	db: D1Database,
@@ -1548,6 +1566,7 @@ async function answering(
 				<button>Send the change</button>
 			</form>
 		</details>
+		${redeemBox(ad, name, path)}
 		${talkBox(ad, answers, talk, name, path, unkept)}</section>`;
 	// It is open as long as something about it is to be done or read.
 	const quiet = alike && (good || own) && !change && !dropped && !unkept && story(ad, answers, talk).length === 0;

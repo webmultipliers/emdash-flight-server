@@ -32,7 +32,7 @@ import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from
 import { ready } from "./schema.ts";
 import { TOTAL } from "./sums.ts";
 import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
-import { versionOn } from "./days.ts";
+import { overOn, versionOn } from "./days.ts";
 import { addDays, dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, linked } from "./utm.ts";
@@ -170,7 +170,7 @@ const FLIGHTS = (count: number) => `
 	ORDER BY f.id`;
 
 /** One ad of a flight, as the rules see it. */
-function contender(row: FlightRow, turns: number, site: Site, reader: Reader) {
+function contender(row: FlightRow, turns: number, today: string, site: Site, reader: Reader) {
 	const size = slotSize(row, parts(row.sizes));
 	const tag = row.tier === "network";
 	// A placement's own tag waits as the placement says, also when its code names nobody. Any other ad waits as the site says.
@@ -183,6 +183,7 @@ function contender(row: FlightRow, turns: number, site: Site, reader: Reader) {
 		held: (tag ? row.consent : row.holds) === 1 && !lets(needs, reader),
 		problems: [
 			...creativeProblems(row),
+			...overOn(row, today),
 			...(parts(row.formats).includes(row.format) ? [] : ["Its placement doesn’t take its format."]),
 			...(!isSized(row) || size !== "" ? [] : ["Its placement doesn’t take its size."]),
 			...offerProblems(row.url, row.tier, site),
@@ -206,7 +207,7 @@ function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site, 
 			owner: neighbor(flight.sponsor, flight.whole, sells),
 			ads: adsOf({ ...flight, creative_id: flight.creative }).flatMap(({ creative, turns }) => {
 				const row = its.find((ad) => ad.creative === creative);
-				return row ? [contender(row, turns, site, reader)] : [];
+				return row ? [contender(row, turns, today, site, reader)] : [];
 			}),
 			rules: {
 				pages: parts(flight.pages),

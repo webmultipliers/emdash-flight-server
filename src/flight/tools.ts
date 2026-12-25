@@ -18,6 +18,7 @@ import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, VERDICTS } from
 import { mailHtml, mailText } from "./block.ts";
 import { clickDays, CLICKS_NOTE, goAddress, PLACES } from "./clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
+import { MOST_COUPON } from "./limits.ts";
 import { answerAmendment, readPrice, sayAmendment, sayPrice, waitingOn } from "./amend.ts";
 import { type Answer, answerChange, answersOn, saidOf } from "./approvals.ts";
 import { deals } from "./deals.ts";
@@ -232,6 +233,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		dark: "another image's key, of the same size, for an image ad or a banner on a page that is dark; empty shows the first one everywhere",
 		cards:
 			'the second to the sixth card of a cards ad, as JSON: [{"title": "", "url": "", "img": "an image\'s key", "alt": "what it shows", "dark": "another image\'s key, or empty"}]; the first card is the ad\'s own title, url, img and alt',
+		coupon: `a coupon's code to copy, ${MOST_COUPON} characters`,
+		coupon_ends: "the last day a coupon's code works, such as 2027-03-01, or empty; it doesn't show after it",
 		stretches: `what a text ad or an image ad says from other days on, up to five, as JSON: [{"from": "2027-03-01", "title": "", "desc": "", "ctatext": "", "img": "", "alt": "", "dark": ""}]; what is empty stays as it was`,
 		counts_to: `the last day of a countdown, such as 2027-03-01, in the time zone of the website. ${LEFT} in the title or the desc becomes the days left, such as in 12 days, tomorrow or today`,
 		after: "what the text with the countdown says once that day is over",

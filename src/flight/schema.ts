@@ -867,6 +867,18 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE creatives ADD COLUMN counts_to TEXT NOT NULL DEFAULT ''",
 		"ALTER TABLE creatives ADD COLUMN after TEXT NOT NULL DEFAULT ''",
 	],
+	// A coupon's code and its last day, and how often it was redeemed: the newest number that each side typed.
+	[
+		"ALTER TABLE creatives ADD COLUMN coupon TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN coupon_ends TEXT NOT NULL DEFAULT ''",
+		`CREATE TABLE IF NOT EXISTS redeemed (
+			creative_id INTEGER NOT NULL,
+			side TEXT NOT NULL,
+			times INTEGER NOT NULL,
+			at INTEGER NOT NULL,
+			PRIMARY KEY (creative_id, side)
+		) WITHOUT ROWID`,
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

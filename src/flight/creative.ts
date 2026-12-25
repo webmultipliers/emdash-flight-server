@@ -18,7 +18,7 @@ export { IMAGE_KEY, IMAGE_TYPES, isWebAddress, LIMITS } from "./limits.ts";
 
 /** Kinds of ad as a sentence lists them, such as “a text ad or an image ad”. */
 export const listKinds = (formats = Object.keys(FORMATS)): string => {
-	const names = formats.map((one) => `${/^[AEIO]|^HTML/.test(FORMATS[one]) ? "an" : "a"} ${inWords(one)}`);
+	const names = formats.map((one) => (/s$/.test(FORMATS[one]) ? "" : /^[AEIO]|^HTML/.test(FORMATS[one]) ? "an " : "a ") + inWords(one));
 	return names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
 };
 /** A kind of ad in the middle of a sentence. */
@@ -52,7 +52,7 @@ export const CODE = /^(0|[a-f0-9]{32})\/([a-f0-9]{32})$/;
 
 /** A message, whatever its format. A text ad has no title and no pictures, and a banner is only a picture. */
 /** What only some ads have, each in a column of its own that is empty for the others. */
-export const OWN = ["dark", "cards", ...BY_DAY] as const;
+export const OWN = ["dark", "cards", "coupon", "coupon_ends", ...BY_DAY] as const;
 export type Own = (typeof OWN)[number];
 
 /** The ones a kind of ad can have. */

@@ -193,6 +193,7 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["change-use", () => sam.press("change-use", { id: creative, change: 1 })],
 		["choose", () => sam.submit("choose:versions:1:1", { use: ["1"], reply: "" })],
 		["talk", () => sam.submit(`talk:creatives:${theirs.creatives}`, { words: "Hello" })],
+		["redeemed", () => sam.submit(`redeemed:creatives:${theirs.creatives}`, { redeemed: "5" })],
 		["take", () => sam.submit(`take:sponsors:${theirs.sponsors}`, { pictures: ["1"] })],
 		["link-again", () => sam.press("link-again", theirs.creatives)],
 		["letter", () => sam.submit("letter:send:1", { address: "me@example.com", subject: "x", text: "x" })],

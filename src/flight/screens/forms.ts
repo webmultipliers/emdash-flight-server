@@ -6,6 +6,7 @@ import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
 import { TAG_CHANGES } from "../consent.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
+import { MOST_COUPON } from "../limits.ts";
 import { type Format, formatOf } from "../formats.ts";
 import { TIERS } from "../engine.ts";
 import { STEP_NAMES, THANK_WORDS } from "../fills.ts";
@@ -226,6 +227,11 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				{ ...input("other_size", "Another size (optional)", { placeholder: "600x120" }), ...coded },
 				...say("title", "Headline"),
 				...say("desc", "Message", { multiline: true }),
+				{ ...input("coupon", `Code to copy (${MOST_COUPON} characters)`, { placeholder: "BREAD20" }), ...only((kind) => kind.fields.includes("coupon")) },
+				{
+					...date("coupon_ends", "Last day of the code (optional). The ad says it, and doesn’t show after it"),
+					...only((kind) => kind.fields.includes("coupon")),
+				},
 				...say("ctatext", "Link text"),
 				input("url", "Link", { placeholder: "https://" }),
 				{

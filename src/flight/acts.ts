@@ -10,9 +10,11 @@
 import { cardsOf } from "./inside.ts";
 import type { Ad } from "./creative.ts";
 import { ready } from "./schema.ts";
+import { Problem } from "./store.ts";
+import { written } from "./time.ts";
 
 /** What a message may say was done. The names are public, and only grow. */
-export const ACT = /^card:[1-6]$/;
+export const ACT = /^(card:[1-6]|copy)$/;
 
 /** What one showing counts once: each card by itself. */
 export const markOf = (act: string): string => act;
@@ -21,6 +23,26 @@ export interface Act {
 	creative_id: number;
 	act: string;
 	times: number;
+	/** When it was typed, in seconds, for what this server didn't count. */
+	at?: number;
+}
+
+/** Who says how often a code was redeemed. This server can't know it. */
+export type Side = "sponsor" | "us";
+const MOST_REDEEMED = 1_000_000_000;
+
+/** Keep how often a code was redeemed so far, as one side typed it. Their earlier number is replaced. */
+export async function redeem(db: D1Database, creative: number, side: Side, typed: string, now: number): Promise<void> {
+	await ready(db);
+	const times = Number(typed.replace(/[,\s]/g, "") || Number.NaN);
+	if (!Number.isInteger(times) || times < 0 || times > MOST_REDEEMED) throw new Problem("Write how often it was redeemed so far, as a whole number.");
+	await db
+		.prepare(
+			`INSERT INTO redeemed (creative_id, side, times, at) SELECT ?1, ?2, ?3, ?4 WHERE EXISTS (SELECT 1 FROM creatives WHERE id = ?1 AND format = 'coupon')
+			ON CONFLICT DO UPDATE SET times = excluded.times, at = excluded.at`,
+		)
+		.bind(creative, side, times, now)
+		.run();
 }
 
 /** What was done in some ads, in all or only in the flights of one order or on some sites. */
@@ -28,9 +50,10 @@ export async function actsIn(db: D1Database, creatives: number[], { order = 0, s
 	await ready(db);
 	const { results } = await db
 		.prepare(
-			`SELECT creative_id, act, SUM(times) AS times FROM acts WHERE creative_id IN (SELECT value FROM json_each(?1))
+			`SELECT creative_id, act, SUM(times) AS times, 0 AS at FROM acts WHERE creative_id IN (SELECT value FROM json_each(?1))
 			AND (?2 = 0 OR flight_id IN (SELECT id FROM flights WHERE order_id = ?2))
-			AND (?3 IS NULL OR flight_id IN (SELECT f.id FROM flights f JOIN placements p ON p.id = f.placement_id WHERE p.site_id IN (SELECT value FROM json_each(?3)))) GROUP BY creative_id, act`,
+			AND (?3 IS NULL OR flight_id IN (SELECT f.id FROM flights f JOIN placements p ON p.id = f.placement_id WHERE p.site_id IN (SELECT value FROM json_each(?3)))) GROUP BY creative_id, act
+			UNION ALL SELECT creative_id, 'redeemed:' || side, times, at FROM redeemed WHERE creative_id IN (SELECT value FROM json_each(?1))`,
 		)
 		.bind(JSON.stringify(creatives), order, sites ? JSON.stringify(sites) : null)
 		.all<Act>();
@@ -54,5 +77,20 @@ export function tellActs(ad: Ad & { id: number }, acts: Act[]): Told | null {
 			rows: cardsOf(ad).map((one, at) => ({ what: `Card ${at + 1}`, says: one.title, times: times(`card:${at + 1}`) })),
 			note: "Clicks on each card. A reader who opens two cards counts once for each, and once for the ad.",
 		};
+	if (ad.format === "coupon") {
+		const typed = (side: Side, who: string) =>
+			acts
+				.filter((one) => one.creative_id === ad.id && one.act === `redeemed:${side}`)
+				.map((one) => ({
+					what: "Redeemed",
+					says: `Typed by ${who} on ${written(new Date((one.at ?? 0) * 1000).toISOString().slice(0, 10))}`,
+					times: one.times,
+				}));
+		return {
+			title: "What became of its code",
+			rows: [{ what: "Copied", says: "Counted on the website", times: times("copy") }, ...typed("sponsor", "the sponsor"), ...typed("us", "the website")],
+			note: "A copy counts once for each time the ad was shown. A code can also be typed without copying it, so more can be redeemed than were copied. Only the shop knows how many were redeemed.",
+		};
+	}
 	return null;
 }

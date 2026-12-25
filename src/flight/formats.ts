@@ -7,6 +7,8 @@
 
 import type { Ad } from "./creative.ts";
 import { cardProblems } from "./inside.ts";
+import { MOST_COUPON } from "./limits.ts";
+import { written } from "./time.ts";
 
 export type Written = "sponsored" | "title" | "desc" | "ctatext";
 
@@ -72,6 +74,8 @@ const worded = ({ img, alt, title, desc, ctatext }: Ad, more: Partial<Still> = {
 	...{ img, alt, fits: "wide", alone: false, title, says: desc, ctatext },
 	...more,
 });
+/** A coupon's code where nobody can press anything. */
+const codeOf = ({ coupon, coupon_ends: ends }: Ad): string => `The code is ${coupon}${ends ? `, until ${written(ends)}` : ""}.`;
 /** The cards of the made-up one: what each says and shows. */
 const CARDS = [
 	["Bread knives", "A knife cuts a loaf"],
@@ -136,6 +140,27 @@ export const KINDS_OF_AD = {
 		example: {
 			...{ sponsored: "Acme Tools", title: CARDS[0][0], img: picture("A"), img_width: 1200, img_height: 628, alt: CARDS[0][1] },
 			cards: JSON.stringify(CARDS.slice(1).map(([title, alt], at) => ({ title, url: `https://example.com/${at + 2}`, img: picture("GH"[at]), dark: "", alt }))),
+		},
+	},
+	coupon: {
+		name: "Coupon",
+		what: "an offer with a code to copy, and the day it ends",
+		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
+		picture: "none",
+		sized: false,
+		dark: "Its words take the page’s own colors.",
+		days: true,
+		asked: false,
+		fields: ["sponsored", "title", "desc", "ctatext", "url", "coupon", "coupon_ends"],
+		saying: "title",
+		access: { coupon: "It has no code to copy." },
+		keyboard: "The button that copies the code, and then the link.",
+		lacks: ({ coupon = "" }) => ([...coupon].length > MOST_COUPON ? [`Its code is over ${MOST_COUPON} characters.`] : []),
+		still: (ad) => worded(ad, { img: "", says: [ad.desc, codeOf(ad)].filter(Boolean).join(" ") }),
+		most: { requests: 4, rows: 4, bytes: 1600 },
+		example: {
+			...{ sponsored: "Acme Tools", title: "20% off every knife", desc: "One code for each order.", ctatext: "See the knives" },
+			...{ coupon: "BREAD20", coupon_ends: "2099-12-31" },
 		},
 	},
 	banner: {

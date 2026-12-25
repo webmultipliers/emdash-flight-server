@@ -9,6 +9,7 @@ The [playground](https://webmultipliers.github.io/emdash-flight-server/playgroun
 | **Text ad** | The sponsor's name, a message and a link | The same |
 | **Image ad** | A picture beside a headline, a message and a link | The same, with the picture on top |
 | **Cards** | Two to six pictures to go through, each with its own link | The first card |
+| **Coupon** | An offer, its code with a button to copy it, and the day it ends | The offer with its code |
 | **Banner** | A picture in a fixed size | The picture |
 | **HTML ad** | A small page of its own, in a frame | The picture you chose for it |
 
@@ -44,3 +45,13 @@ For several products, or one thing from several sides. Each card has a picture, 
 The reader moves the row: by touch, with the keyboard, or with the two small buttons under it. It never moves by itself. A picture loads once its card comes into view.
 
 A press on any card counts as one click of the ad. **What each card did**, on the creative's screen and on the sponsor's results page, says how often each was pressed. Someone who opens two cards counts once for each of them, and once for the ad, so the cards can add up to more than the ad's clicks.
+
+## Coupon
+
+An offer with a code. Readers press **Copy code**, or mark the code themselves.
+
+- **Last day of the code** is optional. The ad says it, and stops by itself once it is over.
+- **Copied** is counted here, once for each time the ad was shown.
+- **Redeemed** is something only the shop knows. The sponsor types it on the page of their booking, or you type it on the creative's screen. The results say who typed it and when, and never add it to what was counted.
+
+A newsletter shows the code in words. To know which readers came from the newsletter, give it a creative and a code of its own.

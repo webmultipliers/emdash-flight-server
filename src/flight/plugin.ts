@@ -39,7 +39,7 @@ import { planIssues } from "./newsletters.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
-import { actsIn } from "./acts.ts";
+import { actsIn, redeem } from "./acts.ts";
 import { type AdDid, adsDid, eachDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
 import { askFor, lastParties, papersOf, stopAsking } from "./agreements.ts";
@@ -287,6 +287,10 @@ async function act(
 		if (verb === "talk") {
 			await weWrote(db, Number(which), typedText(interaction.values).words ?? "", actor, now);
 			return { place: { view: "creatives", id: Number(which) }, done: "It is on their page." };
+		}
+		if (verb === "redeemed") {
+			await redeem(db, Number(which), "us", typedText(interaction.values).redeemed ?? "", now);
+			return { place: { view: "creatives", id: Number(which) }, done: "Kept. Its results say that you typed it." };
 		}
 		if (verb === "take") {
 			const ids = Array.isArray(interaction.values.pictures) ? interaction.values.pictures.map(Number) : [];
@@ -688,7 +692,7 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "touch") return { view: "prospects", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "propose") return toPlace({ view, id: Number(id), given: typedIn(interaction.action_id, interaction.values) });
 		if (verb === "take") return { view: "sponsors", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
-		if (verb === "talk") return { view: "creatives", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
+		if (verb === "talk" || verb === "redeemed") return { view: "creatives", id: Number(id), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "change" || verb === "choose") return { view: "creatives", id: Number(on), given: typedIn(interaction.action_id, interaction.values) };
 		if (verb === "save")
 			return toPlace({ view, id: id === "new" ? id : Number(id), given: { ...typedBack(interaction.values), ...(on === "overview" && { back: on }) } });

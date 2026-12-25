@@ -5,7 +5,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 import type { Own } from "../shelf.ts";
 import { NEWEST, onPage, PAGE } from "../load.ts";
 import { type Answer, NAMES, saidOf, sentTogether, wordsOf } from "../approvals.ts";
-import { tellActs } from "../acts.ts";
+import { type Act, tellActs } from "../acts.ts";
 import { asRead, insideOf, turnsOf } from "../days.ts";
 import { story, talkedOn } from "../talk.ts";
 import { amending } from "./amending.ts";
@@ -1041,6 +1041,26 @@ function previewing(creative: Creative, all: Records, token: string | undefined,
 /** The height is in the page itself too, so the room is there before the script is. */
 const slot = (one: Placement): string => `<div data-flight="${one.key}"${one.height > 0 ? ` style="min-height: ${one.height}px"` : ""}></div>`;
 
+/** Where the operator types how often a coupon's code was redeemed. */
+function redeeming(ad: Creative, acts: Act[], given: Record<string, string>): Block {
+	const action = `redeemed:creatives:${ad.id}`;
+	const kept = acts.find((one) => one.act === "redeemed:us")?.times;
+	return {
+		type: "form",
+		block_id: `redeemed-${ad.id}-${kept ?? ""}`,
+		fields: [
+			{
+				type: "text_input",
+				action_id: "redeemed",
+				label: "Redeemed so far, in all. The sponsor can type it too, on their page",
+				placeholder: "0",
+				initial_value: typed(given, action, "redeemed") ?? String(kept ?? ""),
+			},
+		],
+		submit: { label: "Keep this number", action_id: action },
+	};
+}
+
 /** Choosing a placement's spot by clicking on its website: a link that opens it, and what was clicked. */
 function picking(one: Placement, all: Records, pick: Details["pick"], given: Record<string, string>): Block[] {
 	const site = all.sites.find((each) => each.id === one.site_id);
@@ -1470,6 +1490,7 @@ function tabbed(
 											"",
 										),
 										{ type: "context", text: acted.note } as Block,
+										...(one.format === "coupon" ? [redeeming(one, details.acts ?? [], given)] : []),
 									]
 								: []),
 							...answered(one, all, details, given, sizesFor(one, all), server),

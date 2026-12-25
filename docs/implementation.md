@@ -107,7 +107,7 @@ An ad has styles of its own that the page can't break. Change them with CSS vari
 flight-message::part(box) { border-radius: 8px; }
 ```
 
-The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`, and in a cards ad `cards` for the row, `card` for each one, `shape` for the box around its picture, and `moves` for the line with its two buttons, each a `move`. An HTML ad looks as its own code says: from outside you can only style its `frame`.
+The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`, and in a cards ad `cards` for the row, `card` for each one, `shape` for the box around its picture, and `moves` for the line with its two buttons, each a `move`. A coupon has `coupon` for the line with its `code`, the button `copy` and the word `copied`, and `ends` for its last day. An HTML ad looks as its own code says: from outside you can only style its `frame`.
 
 ### Dark pages
 
@@ -271,6 +271,8 @@ What `fields` holds depends on `format`:
 
 A text ad or an image ad that counts down has `countdown`, with the `days` left and the `seconds` until midnight where the site is, and `after`. Its `title` or its `desc` has `{countdown}` where the days left go. Once no day is left, `after` takes that text's place.
 
+`coupon` has `sponsored`, `title`, maybe `desc`, `ctatext` and `url`, with the code in `coupon` and maybe its last day in `coupon_ends`, such as `2027-03-01`.
+
 One more `format`, `thanks`, comes only where a placement [thanks its sponsors](selling.md#when-nobody-bought-a-place). It is no ad: `fields` has `words`, to show in place of the label, and `sponsors`, each with a `name` and a `url` that can be empty. Its `token` keeps it in place when you ask again. Send no counts for it.
 
 Show an HTML ad only in a frame with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"`. It sends your page messages, each `{ "flight": 1, "step": "..." }`: `ready` once it has loaded, which is when it counts as served, `height` with its `height` in pixels, and `click`. Take them only from that frame's own window.
@@ -306,6 +308,7 @@ Send `served` once the ad is really drawn, within five minutes of the answer. Ea
 | `act` | When |
 | --- | --- |
 | `card:1` to `card:6` | That card of a cards ad was pressed. Send it with `click` |
+| `copy` | A coupon's code was copied. Send it with `seen` |
 
 Each counts once for a showing, and only what is in this table counts.
 

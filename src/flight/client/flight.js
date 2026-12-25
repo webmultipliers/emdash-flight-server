@@ -384,7 +384,7 @@
 			return;
 		}
 		// The server may refuse a click this soon after its answer, so it isn't kept as counted: what comes later is sent again.
-		const early = event === "click" && Date.now() - showing.drawn < SEEN_AFTER;
+		const early = (event === "click" || act) && Date.now() - showing.drawn < SEEN_AFTER;
 		// How long it has been in view, with the message that says it was seen.
 		const timed = showing.since && !early && !showing.events.has("seen") && events.includes("seen");
 		const time = timed ? Math.max(1, Math.floor(Math.min(MOST_TIME, Date.now() - showing.since) / 1000)) : 0;
@@ -790,6 +790,8 @@
 			picture,
 			/** A link of the ad's, and what its press is counted as besides a click. */
 			link: (words, url, act) => Object.assign(linkTo(words, url), { act }),
+			/** Something else a reader did in the ad. */
+			did: (act) => count(showing, "seen", act),
 		};
 		box.append(label, DRAWN[format](fields, link, tools));
 		root.append(box);

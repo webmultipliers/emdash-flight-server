@@ -89,15 +89,24 @@ export function dayProblems(ad: Daily): string[] {
 
 /** What an ad holds besides its own words and first picture, in words for whoever looks at it. */
 export function insideOf(ad: Ad): { name: string; says: string }[] {
+	if (ad.format === "coupon" && ad.coupon)
+		return [{ name: "Code", says: `${ad.coupon}${ad.coupon_ends ? `, until ${written(ad.coupon_ends)}` : ""}` }, ...laterIn(ad)];
 	return ad.format === "cards"
 		? cardsOf(ad)
 				.slice(1)
 				.map((one, at) => ({ name: `Card ${at + 2}`, says: [one.title, one.url].filter(Boolean).join(", opens ") }))
-		: [
-				...changes(ad).map((one) => ({
-					name: `From ${written(one.from)}`,
-					says: [one.title, one.desc, one.ctatext, one.img && "another image"].filter(Boolean).join(" · "),
-				})),
-				...(isDay(ad.counts_to ?? "") ? [{ name: "Countdown", says: `to ${written(ad.counts_to as string)}, and then “${ad.after ?? ""}”` }] : []),
-			];
+		: laterIn(ad);
 }
+
+/** What it says later, and what it counts down to. */
+const laterIn = (ad: Ad): { name: string; says: string }[] => [
+	...changes(ad).map((one) => ({
+		name: `From ${written(one.from)}`,
+		says: [one.title, one.desc, one.ctatext, one.img && "another image"].filter(Boolean).join(" · "),
+	})),
+	...(isDay(ad.counts_to ?? "") ? [{ name: "Countdown", says: `to ${written(ad.counts_to as string)}, and then “${ad.after ?? ""}”` }] : []),
+];
+
+/** What keeps an ad from showing on a day, though nothing is wrong with it: a code that no longer works. */
+export const overOn = (ad: Ad, day: string): string[] =>
+	ad.format === "coupon" && ad.coupon_ends && ad.coupon_ends < day ? [`Its code ended on ${written(ad.coupon_ends)}.`] : [];

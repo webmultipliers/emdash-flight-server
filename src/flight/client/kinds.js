@@ -20,6 +20,10 @@
 		.moves[hidden] { display: none; }
 		.moves button { min-width: 2em; min-height: 2em; padding: 0; border: 1px solid; border-radius: 50%; background: none; color: inherit; font: inherit; cursor: pointer; }
 		.moves button[aria-disabled="true"] { opacity: 0.4; cursor: default; }
+		.coupon { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; margin: 0.5em 0; }
+		.code { padding: 0.35em 0.75em; border: 1px dashed; font: bold 1.1em ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
+		.copy { min-height: 2em; padding: 0.35em 0.75em; border: 1px solid; background: none; color: inherit; font: inherit; cursor: pointer; }
+		.ends { font-size: 0.9em; }
 	`;
 
 	/** Several cards in a row, which only the reader moves: by touch, with the keyboard, or with two buttons where not all fit. */
@@ -88,5 +92,47 @@
 		return ad;
 	}
 
-	currentScript.kinds = { cards };
+	/** A day in the page's language. */
+	function dated(day) {
+		const say = (language) => new Date(day).toLocaleDateString(language, { timeZone: "UTC", dateStyle: "long" });
+		try {
+			return say(document.documentElement.lang || undefined);
+		} catch {
+			return say();
+		}
+	}
+
+	/** An offer, its code with a button that copies it, and the day it ends. */
+	function coupon({ sponsored, title, desc, coupon: code, coupon_ends: ends }, link, { make, did }) {
+		const ad = make("div", "", "words");
+		const row = make("div", "", "coupon");
+		const words = make("code", code, "code");
+		const copy = make("button", "Copy code", "copy");
+		const said = make("span", "", "copied");
+		said.setAttribute("role", "status");
+		copy.type = "button";
+		copy.addEventListener("click", async () => {
+			try {
+				await navigator.clipboard.writeText(code);
+				said.textContent = "Copied";
+				did("copy");
+			} catch {
+				// Where the browser doesn't let a page copy, the code is marked, for the reader to do it.
+				getSelection().selectAllChildren(words);
+			}
+		});
+		words.addEventListener("copy", () => did("copy"));
+		row.append(words, " ", copy, " ", said);
+		ad.append(
+			make("span", sponsored, "sponsor"),
+			make("strong", title, "title"),
+			...(desc ? [make("span", desc, "desc")] : []),
+			row,
+			...(ends ? [make("span", `Until ${dated(ends)}`, "ends")] : []),
+			link,
+		);
+		return ad;
+	}
+
+	currentScript.kinds = { cards, coupon };
 })();

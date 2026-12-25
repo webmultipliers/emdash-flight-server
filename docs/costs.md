@@ -26,10 +26,11 @@ For one showing that a reader sees, with everything it loads for the first time.
 | Text ad | 3 | 4 | 1.2 KB |
 | Image ad | 5 | 4 | 1.7 KB |
 | Cards | 9 | 4 | 4.8 KB |
+| Coupon | 4 | 4 | 1.6 KB |
 | Banner | 4 | 4 | 0.8 KB |
 | HTML ad | 4 | 4 | 0.8 KB |
 
-The requests are the script, the question and the count, and the ad’s files. A browser keeps those, so a returning reader costs fewer. A click is one more request and writes 2 rows. One on a card of a cards ad writes 1 more, for that card. A cards ad loads a picture only when its card comes into view, so most readers load two or three.
+The requests are the script, the question and the count, and the ad’s files. A browser keeps those, so a returning reader costs fewer. A click is one more request and writes 2 rows. One on a card of a cards ad writes 1 more, for that card. Copying a coupon's code is one request and writes 2 rows. A cards ad loads a picture only when its card comes into view, so most readers load two or three.
 
 ## Set a spending limit
 

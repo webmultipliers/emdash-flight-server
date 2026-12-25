@@ -2,6 +2,8 @@
 
 /** In characters. Short enough for a phone. */
 export const LIMITS = { sponsored: 25, title: 90, desc: 140, ctatext: 25 };
+/** The longest code of a coupon. */
+export const MOST_COUPON = 30;
 
 /** The pictures a website may be sent, by what their names end in. EmDash names an upload by one or two IDs. */
 export const IMAGE_TYPES: Record<string, string> = {

@@ -14,6 +14,7 @@ import { type SiteRow, toSite } from "./sites.ts";
 import type { Code, Creative, Flight, Mention, Order, Package, Placement, Prospect, Records, Sponsor, SponsorRequest, Table, Waiting } from "./store.ts";
 import { LATELY, USED_CODE } from "./store.ts";
 import { addDays } from "./time.ts";
+import type { Saved } from "./views.ts";
 
 /** The kinds of record there can be thousands of. The others are always read whole. */
 type Many = "sponsors" | "creatives" | "orders" | "flights" | "mentions" | "requests" | "letters" | "prospects";
@@ -99,6 +100,10 @@ export interface Part {
 	/** What the list can be sorted by. Without any, all of it is here. */
 	sorts: string[];
 	site: number;
+	/** How whoever looks, or everyone, has saved this list (views.ts). */
+	saved?: Saved[];
+	/** Whether whoever looks can save one for everyone. */
+	shares?: boolean;
 }
 
 /** The records of a page, in its order. Without one, all of them. */
@@ -350,6 +355,29 @@ async function listed(
 		total: (many.results as { many: number }[])[0].many,
 		shows: (each.results as Record<string, number>[])[0],
 	};
+}
+
+/** What can be found by its name from anywhere, in the order it is listed. */
+export const FINDS = ["sponsors", "orders", "flights", "creatives", "requests", "prospects", "packages", "placements", "sites", "codes"] as const;
+export type Finds = (typeof FINDS)[number];
+/** How many of each kind are listed. */
+const FOUND = 5;
+
+/** The newest records of each kind with some words in them, or with that number. */
+export async function search(db: D1Database, typed: string, sites?: number[]): Promise<Record<Finds, number[]>> {
+	await ready(db);
+	const words = typed.trim().slice(0, 200);
+	const id = /^#?\d+$/.test(words) ? Number(words.replace("#", "")) : 0;
+	const rows = await db.batch<{ id: number }>(
+		FINDS.map((table) => {
+			const has = LISTS[table].search.map((one) => `instr(lower(${one}), lower(?1)) > 0`).join(" OR ");
+			// By its number first. Without one, the newest are found without reading the rest.
+			const by = id > 0 ? "id = ?2 DESC, id DESC" : "id DESC";
+			const ours = sites ? `id IN (${within(table, sites)}) AND ` : "";
+			return db.prepare(`SELECT id FROM ${TABLE(table)} x WHERE ${ours}(id = ?2 OR ${has}) ORDER BY ${by} LIMIT ${FOUND}`).bind(words, id);
+		}),
+	);
+	return Object.fromEntries(FINDS.map((table, at) => [table, words === "" ? [] : rows[at].results.map((one) => one.id)])) as Record<Finds, number[]>;
 }
 
 /** Every kind's records by ID, while they are gathered. */

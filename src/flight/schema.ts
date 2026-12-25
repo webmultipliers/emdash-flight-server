@@ -965,6 +965,19 @@ export const MIGRATIONS: string[][] = [
 			at INTEGER NOT NULL DEFAULT 0
 		)`,
 	],
+	// 0.89.0: how someone left a list, under a name (views.ts). `person` is EmDash's ID of whose it is, or empty for everyone's.
+	[
+		`CREATE TABLE IF NOT EXISTS views (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			list TEXT NOT NULL,
+			name TEXT NOT NULL,
+			person TEXT NOT NULL DEFAULT '',
+			made_by TEXT NOT NULL,
+			given TEXT NOT NULL,
+			columns TEXT NOT NULL,
+			at INTEGER NOT NULL
+		)`,
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

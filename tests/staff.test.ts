@@ -140,6 +140,7 @@ test("nobody sees anything of a site they don't work on", async () => {
 		}
 		for (const [view, id] of [...Object.entries(theirs), ["requests", 1], ["letters", 1]] as [string, number][])
 			assert.doesNotMatch(JSON.stringify(await sam.visit(view, id)), /SECRET|secret\.example/, `${name}: ${view} ${id}`);
+		assert.doesNotMatch(JSON.stringify(await sam.press("find", { words: "secret" })), /SECRET|secret\.example/, `${name}: find`);
 		for (const view of MINE) assert.match(JSON.stringify(await sam.visit(view, ids[view.slice(0, -1) as keyof typeof ids])), /Shop|Northwind/, view);
 		for (const view of ["backup", "connections", "claude", "staff", "accounts", "version"]) assert.equal((await sam.visit(view)).blocks[0].text, "Overview");
 	}

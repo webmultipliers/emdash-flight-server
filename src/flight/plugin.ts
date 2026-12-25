@@ -61,8 +61,9 @@ import { toLibrary } from "./pictures.ts";
 import { type Own, picturesOf } from "./shelf.ts";
 import { talkOn, weWrote } from "./talk.ts";
 import { stuck } from "./jobs.ts";
-import { canSee, fitting, jobLog, people, permit, reaches, setJob, whoIs } from "./staff.ts";
-import { load, isListed, type Want, wantOf } from "./load.ts";
+import { canSee, fitting, jobLog, people, type Person, permit, may, reaches, setJob, whoIs, works } from "./staff.ts";
+import { load, isListed, search, type Want, wantOf } from "./load.ts";
+import { commands, finding, type Found } from "./screens/find.ts";
 import {
 	type Actor,
 	book,
@@ -94,6 +95,7 @@ import { run, TOOLS } from "./tools.ts";
 import { offered, unlist } from "./waiting.ts";
 import { newsOf, VERSION, versionsRun } from "./updates.ts";
 import { isPlan, metered, setPlan, usage } from "./usage.ts";
+import { dropView, type Looks, saveView, viewsFor } from "./views.ts";
 
 const isTable = (value: unknown): value is Table => typeof value === "string" && Object.hasOwn(ONE, value);
 const isView = (value: unknown): value is View => isTable(value) || PAGES.some((page) => page.view === value);
@@ -172,6 +174,7 @@ async function act(
 	actor: Actor,
 	now: number,
 	server: string,
+	who: Looks,
 ): Promise<Outcome> {
 	const page: Place = toPlace({ view: interaction.page?.split("/").filter(Boolean).at(-1) });
 	if (interaction.type === "page_load") return { place: page };
@@ -397,6 +400,12 @@ async function act(
 	const { value } = interaction;
 	if (action.startsWith("go:")) return { place: toPlace(value) };
 	switch (action) {
+		case "view-save": {
+			const { list, given } = await saveView(db, who, (value ?? {}) as Record<string, unknown>, now);
+			return { place: { view: list, given }, done: "Saved. It is under Views." };
+		}
+		case "view-drop":
+			return { place: { view: await dropView(db, who, Number((value as { id?: unknown } | null)?.id)) }, done: "The view is gone. The records in it stay." };
 		case "tags-off": {
 			const many = await dropTags(db, actor, now);
 			return {
@@ -716,6 +725,15 @@ async function look(db: D1Database, all: Records, page: string | undefined, serv
 const currencyOf = async (db: D1Database, order: number): Promise<string> =>
 	(await db.prepare("SELECT currency FROM orders WHERE id = ?").bind(order).first<{ currency: string }>())?.currency ?? "";
 
+/** What the search of the whole admin answers: records with these words, or without any what there is to do. */
+async function find(db: D1Database, value: unknown, person: Person, now: number): Promise<Found[]> {
+	const words = String((value as { words?: unknown } | null)?.words ?? "").trim();
+	if (words === "") return commands().filter(({ place }) => canSee(person, place.view) && may(person, `go:${place.view}`, place));
+	const { sites } = person;
+	const ids = await search(db, words, sites);
+	return finding(await load(db, { now, sites, ids }), ids);
+}
+
 /** Whether "Advertise here" was pressed on a placement's own screen. */
 const isOnPlacement = ({ action_id: action, value }: { action_id: string; value?: unknown }): boolean =>
 	action === "advertise" && (value as { from?: unknown } | undefined)?.from === "placements";
@@ -757,6 +775,10 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "ads") return { view: "flights", id: Number(id) };
 		if (verb === "unlist") return { view: "requests" };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedBack(interaction.values) };
+	}
+	if (interaction.type === "block_action" && interaction.action_id.startsWith("view-")) {
+		const { list, given } = (interaction.value ?? {}) as { list?: unknown; given?: unknown };
+		return toPlace({ view: list, given });
 	}
 	if (interaction.type === "block_action" && ["delete", "archive", "bring-back"].includes(interaction.action_id)) return toPlace(interaction.value);
 	if (interaction.type === "block_action" && interaction.action_id.startsWith("proposal-")) return toPlace(interaction.value);
@@ -853,12 +875,15 @@ export function createPlugin() {
 					const server = await settleAddress(db, bindings.DB, opened);
 					const { sites } = person;
 					const read = async (where: Place) => load(db, { ...(await wanting(db, where, now, sites)), sites });
+					const who = { id: ctx.user?.id ?? "", name: ctx.user?.email ?? "unknown", administrator: person.job === undefined, shares: works(person) };
 					let place: Place;
 					let toast: BlockResponse["toast"];
 					let key: string | undefined;
 					try {
 						await permit(db, person, interaction, now);
-						const outcome = await act(bindings, interaction, { name: ctx.user?.email ?? "unknown", via: "screen", sites }, now, server);
+						if (interaction.type === "block_action" && interaction.action_id === "find")
+							return { blocks: [], found: await find(db, interaction.value, person, now) } as BlockResponse;
+						const outcome = await act(bindings, interaction, { name: who.name, via: "screen", sites }, now, server, who);
 						place = outcome.place;
 						key = outcome.key;
 						if (outcome.done) toast = { type: "success", message: outcome.done };
@@ -883,6 +908,7 @@ export function createPlugin() {
 						place = { view: place.view };
 						all = await read(place);
 					}
+					if (all.part && all.part.sorts.length > 0) Object.assign(all.part, { saved: await viewsFor(db, all.part.table, who), shares: who.shares });
 					// Getting the first ad to show, and the first one sold, is an administrator's work.
 					if (person.job) Object.assign(all.has, { served: 1, sold: 1 });
 					const { view, id } = place;

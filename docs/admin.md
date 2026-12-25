@@ -74,6 +74,20 @@ A website, a placement, a package, a sponsor, an order, a flight and a creative 
 
 Click a column's head to sort by it. **Columns** adds and hides columns, and your browser remembers your choice. Long lists have a search and come in pages of 50. A link you send to someone has a button beside it that copies it. What is over can be archived: it leaves the lists, and still counts in reports.
 
+**Views** keeps a long list the way you use it. Search, choose a tab and a site, sort it and pick its columns, then press **Views**, **Save this view** and name it, such as "Ends this month". It is yours alone unless you turn on **For everyone here**. Only an administrator deletes one that is for everyone. A view keeps no records: it shows what fits when you open it.
+
+## Find anything, without the mouse
+
+**Find** is at the top of every screen, and the key `/` opens it. Type a part of a name, or a number such as `#36`, choose with the arrow keys and press Enter. It finds sponsors, orders, flights, creatives, requests, prospects, packages, placements, sites and discount codes, the newest first, and only on the sites you work on. Before you type, it lists what you can add and every page.
+
+| Key | What it does |
+| --- | --- |
+| `/` | Find a record or a page |
+| `N` | Add a record to the list you are on |
+| `U` | Go back to the list |
+
+The keys do nothing while you type in a field. If they get in the way of a screen reader or a voice program, turn off **Keys** at the bottom of the window that **Find** opens. Your browser remembers it.
+
 ## Letting others in
 
 An administrator does everything. Anyone else gets one of three jobs, for every site or for some:

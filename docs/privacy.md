@@ -92,7 +92,7 @@ The server never sees a card or bank detail. If you connect Stripe, a sponsor wh
 
 ## The people who run it
 
-The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under **Server**, **People**, **Open Users**. What someone can do in Flight is kept under People, until you set it to Nothing or the server is gone.
+The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under **Server**, **People**, **Open Users**. What someone can do in Flight is kept under People, until you set it to Nothing or the server is gone. So are the views they saved for themselves, which hold the words they searched for.
 
 ## Copies
 

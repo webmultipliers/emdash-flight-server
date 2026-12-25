@@ -11,6 +11,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PAGES } from "../flight/places.ts";
 import { Blocks } from "./Blocks.tsx";
+import { Find } from "./Find.tsx";
 import "./admin.css";
 
 interface Place {
@@ -112,7 +113,9 @@ function Screen({ page }: { page: string }) {
 	return (
 		<div ref={top} className="flight-page" aria-busy={pending || undefined}>
 			{error && <Banner variant="error" title="That didn’t work" description={error} />}
-			{blocks && <Blocks key={titleOf(blocks)} blocks={blocks} send={send} />}
+			{blocks && (
+				<Blocks key={titleOf(blocks)} blocks={blocks} send={send} beside={page.startsWith("widget:") ? undefined : <Find blocks={blocks} send={send} />} />
+			)}
 		</div>
 	);
 }

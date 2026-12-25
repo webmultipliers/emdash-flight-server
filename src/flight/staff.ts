@@ -35,7 +35,7 @@ export interface Someone extends Person {
 const RANK: Job[] = ["read", "sell", "manage"];
 /** The least that each press or form takes. */
 const TAKES: Record<string, Job> = {
-	...{ go: "read", report: "read", test: "read" },
+	...{ go: "read", report: "read", test: "read", find: "read", "view-save": "read", "view-drop": "read" },
 	...{ book: "sell", renew: "sell", payment: "sell", "payment-off": "sell", credit: "sell", "credit-use": "sell", split: "sell", prices: "sell" },
 	...{ invoice: "sell", "invoice-note": "sell", "invoice-new": "sell", "invoice-off": "sell" },
 	...{
@@ -201,7 +201,7 @@ function read(action: string, value?: unknown): Asked {
 }
 
 /** Whether a job takes this, whatever the record. */
-function may({ job }: Person, action: string, value?: unknown): boolean {
+export function may({ job }: Person, action: string, value?: unknown): boolean {
 	if (job === undefined) return true;
 	const { verb, table, uses } = read(action, value);
 	if (!enough(job, TAKES[verb])) return false;
@@ -211,6 +211,9 @@ function may({ job }: Person, action: string, value?: unknown): boolean {
 	}
 	return table === undefined || uses || enough(job, CHANGES[table]);
 }
+
+/** Whether someone changes anything here, or only reads. */
+export const works = ({ job }: Person): boolean => job !== "read";
 
 /** Who is asking, or a refusal when nobody gave them a job. */
 export async function whoIs(db: D1Database, user: { id: string; role: number } | undefined): Promise<Person | null> {
@@ -245,7 +248,7 @@ export async function permit(db: D1Database, person: Person, interaction: BlockI
 	const { action_id: action } = interaction;
 	const value = interaction.type === "block_action" ? interaction.value : undefined;
 	if (!may(person, action, value)) throw new Problem(NOT_YOURS);
-	if (!person.sites || ["go", "find", "report", "test"].includes(action.split(":")[0])) return;
+	if (!person.sites || ["go", "find", "report", "test", "view-save", "view-drop"].includes(action.split(":")[0])) return;
 
 	const asked = read(action, value);
 	const about: [Listed, number][] = asked.table && asked.id ? [[asked.table, asked.id]] : [];
@@ -374,6 +377,8 @@ export async function setJob(db: D1Database, users: D1Database, id: string, valu
 	if (job !== "" && !every && chosen.length === 0) throw new Problem(sites.length === 0 ? "Add a site first." : "Choose their sites, or turn on every site.");
 	const where = every ? "every site" : chosen.map((one) => one.name).join(", ");
 	await db.batch([
+		// The views someone saved for themselves are of no use to anyone else.
+		...(job === "" ? [db.prepare("DELETE FROM views WHERE person = ?").bind(id)] : []),
 		job === ""
 			? db.prepare("DELETE FROM staff WHERE person = ?").bind(id)
 			: db

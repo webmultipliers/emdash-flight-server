@@ -289,7 +289,7 @@ export interface Column {
 }
 
 /** A page of a list: what it is part of, and what there is to choose from. */
-export interface Listing extends Pick<Part, "page" | "total" | "search" | "show" | "sort" | "sorts" | "site"> {
+export interface Listing extends Pick<Part, "page" | "total" | "search" | "show" | "sort" | "sorts" | "site" | "saved" | "shares"> {
 	view: Place["view"];
 	size: number;
 	/** The views of the list, with how many are in each. */
@@ -392,12 +392,12 @@ const VIEWS: Partial<Record<Listed, [key: string, label: string, rare?: true][]>
 export function listing(all: Records): Listing | undefined {
 	const { part } = all;
 	if (!part) return undefined;
-	const { table: view, page, total: many, search, show, sort, sorts, site, shows } = part;
+	const { table: view, page, total: many, search, show, sort, sorts, site, shows, saved, shares } = part;
 	const others = (VIEWS[view] ?? [])
 		.filter(([key, , rare]) => !rare || shows[key] > 0 || show === key)
 		.map(([key, label]) => ({ key, label, many: shows[key] ?? 0 }));
 	return {
-		...{ view, page, total: many, search, show, sort, sorts, site, size: PAGE },
+		...{ view, page, total: many, search, show, sort, sorts, site, size: PAGE, saved, shares },
 		shows: others.length > 0 ? [{ key: "", label: "All", many: shows.all }, ...others] : [],
 		sites: view !== "sites" && all.sites.length > 1 ? all.sites.map(({ id, name }) => ({ id, name })) : [],
 	};

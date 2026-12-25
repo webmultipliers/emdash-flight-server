@@ -2,6 +2,12 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.89.0
+
+- **Find any record from the keyboard.** Press `/` on any screen, type a part of a name or a number, and press Enter. The same window adds records and opens every page. `N` adds to the list you are on, and `U` goes back to it. The keys can be turned off. [All of them](docs/admin.md#find-anything-without-the-mouse).
+- **Save a list the way you use it.** **Views**, beside **Columns**, keeps the search, the tab, the site, the sorting and the columns under a name, for you or for everyone who works on the server. [How views work](docs/admin.md#lists).
+- **Going back:** An older version shows no saved views. They are there again when you update.
+
 ## 0.88.0
 
 - **Add numbers of your own to a sponsor's results.** You know things the server can't count, such as how many people read the article an ad was in. On the order, under **For the sponsor**, say what the number is, for which days and where it is from. The sponsor sees it apart from what was counted, with your website's name on it. It changes no total, share or price. [How to add one](docs/selling.md#add-numbers-of-your-own).

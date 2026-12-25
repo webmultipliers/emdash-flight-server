@@ -2,7 +2,7 @@
 
 import { ClipboardText, Collapsible, Tabs } from "@cloudflare/kumo";
 import { type AccordionBlock, type Block, BlockRenderer, type LinkTarget, renderElement, type TabBlock } from "@emdash-cms/blocks";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 
 import type { CalendarBlock } from "../flight/calendar.ts";
 import { Calendar } from "./Calendar.tsx";
@@ -110,18 +110,22 @@ function Part({ block, send }: { block: Block; send: Send }) {
 	return <BlockRenderer blocks={[block]} onAction={send} resolveLinkTarget={addressOf} />;
 }
 
-export function Blocks({ blocks, send }: { blocks: Block[]; send: Send }) {
+export function Blocks({ blocks, send, beside }: { blocks: Block[]; send: Send /** What every screen has beside its title. */; beside?: ReactNode }) {
 	const [title, can] = blocks;
-	const top = title?.type === "header" && can?.type === "actions";
+	const acts = can?.type === "actions";
+	const top = title?.type === "header" && (acts || beside !== undefined);
 	return (
 		<div className="flight-screen">
 			{top && (
 				<div className="flight-top" data-block="header">
 					<Part block={title} send={send} />
-					<Part block={can} send={send} />
+					<div className="flight-acts">
+						{acts && <Part block={can} send={send} />}
+						{beside}
+					</div>
 				</div>
 			)}
-			{(top ? blocks.slice(2) : blocks).map((block, at) => (
+			{blocks.slice(top ? (acts ? 2 : 1) : 0).map((block, at) => (
 				<div
 					// A form keeps what was typed for as long as its ID stays the same.
 					key={block.type === "table" ? `table-${at}` : (block.block_id ?? at)}

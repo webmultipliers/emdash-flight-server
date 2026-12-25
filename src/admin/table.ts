@@ -2,6 +2,7 @@
 
 import type { Mark, Shown } from "../flight/calendar.ts";
 import type { Column, Listing, Sorted } from "../flight/screens/shared.ts";
+import type { Saved } from "../flight/views.ts";
 
 export type Row = Record<string, unknown> & { by?: Sorted };
 /** The columns someone turned on or off themselves. The others follow what the list shows at first. */
@@ -74,6 +75,21 @@ export function placeOf(list: Listing, change: { page?: number; search?: string;
 	const { search, show, sort, site, page } = { ...list, page: 1, ...change };
 	const given = { search, show, sort, site: site > 0 ? String(site) : "", page: page > 1 ? String(page) : "" };
 	return { view: list.view, given: Object.fromEntries(Object.entries(given).filter(([, value]) => value !== "")) };
+}
+
+/** The name its columns are remembered by where a list goes: what isn't paid has columns of its own (screens/tables.ts). */
+export const namedList = (view: string, given: Record<string, string>): string => (view === "orders" && given.show === "owed" ? "orders-owed" : view);
+
+/** Where a list is, as a saved view remembers it. */
+export const keptOf = (list: Listing): Record<string, string> => {
+	const { page: _, ...given } = placeOf(list, {}).given as Record<string, string>;
+	return given;
+};
+
+/** Whether a list is as a saved view left it. */
+export function isAsSaved(saved: Pick<Saved, "given" | "columns">, given: Record<string, string>, chosen: Chosen): boolean {
+	const said = (some: object) => JSON.stringify(Object.entries(some).sort(([a], [b]) => (a < b ? -1 : 1)));
+	return said(saved.given) === said(given) && said(saved.columns) === said(chosen);
 }
 
 /** Named as Kumo names its badges. */

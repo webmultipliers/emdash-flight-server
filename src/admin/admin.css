@@ -68,6 +68,12 @@
 }
 
 /* What can be done on a screen is beside its title, where there is room. */
+.flight-acts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
 .flight-top {
 	display: flex;
 	flex-wrap: wrap;
@@ -130,7 +136,54 @@
 	max-width: 22rem;
 }
 .flight-choose {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
 	margin-inline-start: auto;
+}
+.flight-dialog {
+	display: flex;
+	flex-direction: column;
+	gap: 1rem;
+	padding: 1.5rem;
+}
+.flight-dialog-title {
+	font-size: 1.125rem;
+	font-weight: 600;
+}
+.flight-dialog-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 0.5rem;
+}
+
+/* The search of everything, beside a screen's title. */
+.flight-find span[aria-hidden],
+.flight-keys kbd {
+	padding: 0.05rem 0.35rem;
+	border: 1px solid var(--color-kumo-hairline);
+	border-radius: 0.25rem;
+	background: var(--color-kumo-elevated);
+	font-size: 0.75rem;
+}
+.flight-found {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	gap: 0 1rem;
+	width: 100%;
+}
+.flight-found small {
+	color: var(--text-color-kumo-subtle);
+	font-size: 0.8125rem;
+}
+.flight-keys {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem 1rem;
+	width: 100%;
+	font-size: 0.8125rem;
 }
 .flight-columns {
 	max-height: min(24rem, 60vh);
@@ -884,4 +937,12 @@ p.flight-more {
 /* A link or a key to copy takes the room it has, and no more than it can use. */
 .flight-copy {
 	max-width: min(100%, 44rem);
+}
+
+/* Without a keyboard, its keys are only in the way. */
+@media (hover: none) and (pointer: coarse) {
+	.flight-find span[aria-hidden],
+	.flight-keys {
+		display: none;
+	}
 }

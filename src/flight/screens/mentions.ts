@@ -1,8 +1,9 @@
-/** Sponsored posts and podcast episodes, as a list and as what belongs to one of them. */
+/** Sponsored posts, podcast episodes and whatever else is sold by the date, as a list and as what belongs to one of them. */
 
 import type { Block } from "@emdash-cms/blocks/server";
 
 import { type Clicked, type ClickDay, CLICKS_NOTE, goAddress } from "../clicks.ts";
+import { dateProblem, PUTTING } from "../channels.ts";
 import { lapsed, STATUSES } from "../orders.ts";
 import { creativeProblems } from "../creative.ts";
 import { homeOf } from "../sites.ts";
@@ -21,6 +22,7 @@ export function mentionTable(mentions: Mention[], all: Records, day: string, cli
 			{ key: "clicks", label: "Clicks (estimate)", format: "number" },
 			...extra([
 				{ key: "order", label: "Order" },
+				{ key: "channel", label: "Channel" },
 				{ key: "automatic", label: "Look automatic", format: "number" },
 			]),
 		],
@@ -31,26 +33,34 @@ export function mentionTable(mentions: Mention[], all: Records, day: string, cli
 				open: open("mentions", one.id, order ? name.sponsor(order.sponsor_id) : ""),
 				where: name.mention(one),
 				order: order ? name.order(order) : "",
+				channel: all.channels.find((each) => each.id === one.channel_id)?.name ?? "",
 				status: order ? (lapsed(order, day) ? "Hold ended" : (STATUSES[order.status] ?? order.status)) : "",
 				ad: creative ? name.creative(creative) : "None yet",
 				...(clicked.get(one.id) ?? { clicks: 0, automatic: 0 }),
 			};
 		}),
-		"No posts or episodes yet.",
+		"Nothing yet.",
 		"mentions",
 		list,
 	);
 }
 
 /** A mention's tracked link, and what came of it. */
-export function linking(mention: Mention, all: Records, server: string, days: ClickDay[]): Block[] {
+export function linking(mention: Mention, all: Records, server: string, days: ClickDay[], today: string): Block[] {
 	const its = all.creatives.find((one) => one.id === mention.creative_id);
 	const to = mentionLink(mention, all);
 	if (mention.key === "")
 		return [{ type: "section", text: "Its tracked link isn’t made yet, because the server was just updated. Open this again in a minute." }];
 	const wrong = its ? creativeProblems(its) : [];
 	const sum = (what: "clicks" | "automatic") => days.reduce((so, one) => so + one[what], 0);
+	const late = dateProblem(
+		all.channels.find((one) => one.id === mention.channel_id),
+		mention.day,
+		all.spots,
+		today,
+	);
 	return [
+		...(late && mention.day >= today ? [{ type: "banner", variant: "alert", title: "Look at its date", description: late } as Block] : []),
 		...(wrong.length > 0 ? [{ type: "banner", variant: "alert", title: "Look at its ad again", description: wrong.join(" ") } as Block] : []),
 		{
 			type: "section",
@@ -67,6 +77,7 @@ export function linking(mention: Mention, all: Records, server: string, days: Cl
 				mention.key,
 			),
 		},
+		{ type: "context", text: PUTTING[mention.kind] },
 		stats([
 			{ label: "Clicks (estimate)", value: sum("clicks") },
 			{ label: "Look automatic", value: sum("automatic") },

@@ -7,7 +7,8 @@
 
 import { BY_AD, DID } from "./sums.ts";
 import { TALLIED } from "./sites.ts";
-import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
+import { CHANNEL_KINDS } from "./channels.ts";
+import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, saying } from "./creative.ts";
 import { bringing, BRINGS, fromUnits, owing, partOf, shared } from "./orders.ts";
 import { asideOf, earnedBy, isPaid, type Lines, pricedLines, sumOf } from "./prices.ts";
@@ -321,11 +322,11 @@ export function csv(name: string, { from, to, rows, total, more, refused, hosted
 		...(links.length > 0
 			? [
 					[],
-					["Posts and episodes", CLICKS_NOTE],
+					["Posts and other dates", CLICKS_NOTE],
 					["Day", "Kind", "Name", "Address", "Reached", "Clicks (estimate)", "Clicks that look automatic"],
 					...[...links]
 						.reverse()
-						.map((one) => [...[one.day, PLACES[one.kind] ?? one.kind, one.name, one.url, one.reach || ""], ...[one.clicks, one.automatic]]),
+						.map((one) => [...[one.day, CHANNEL_KINDS[one.kind] ?? one.kind, one.name, one.url, one.reach || ""], ...[one.clicks, one.automatic]]),
 				]
 			: []),
 	];

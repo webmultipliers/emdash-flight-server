@@ -6,13 +6,13 @@ import type { Block } from "@emdash-cms/blocks/server";
 import { creativeProblems, FORMATS } from "../creative.ts";
 import { formatOf } from "../formats.ts";
 import { isDue } from "../deals.ts";
-import { KINDS, lapsed, owing, PAYMENTS, priceIn, shared, STATUSES } from "../orders.ts";
+import { lapsed, owing, PAYMENTS, priceIn, shared, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
-import { POSTS } from "../pricing.ts";
+import { type Channel, CHANNEL_KINDS, datesOf, readCounts, takenOn } from "../channels.ts";
 import { type AdDid, rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import { type Code, contactsOf, type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Prospect, type Records } from "../store.ts";
-import { brief } from "../time.ts";
+import { addDays, brief } from "../time.ts";
 import {
 	type Column,
 	counts,
@@ -131,7 +131,7 @@ export function orderTable(orders: Order[], all: Records, day: string, list?: Li
 				payment: one.kind === "paid" && state !== PAYMENTS[""] ? state : "",
 				...days,
 				sponsor: name.sponsor(one.sponsor_id),
-				kind: KINDS[one.kind] ?? one.kind,
+				kind: CHANNEL_KINDS[one.kind] ?? one.kind,
 				flights: flights.length,
 				held: hold ? brief(one.held_until) : "",
 				owed: units > 0 ? priceIn(units, one.currency) : "",
@@ -226,6 +226,39 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 	);
 }
 
+/** What a site sells by the date, each with its next date and how much room is left. */
+export function channelTable(channels: Channel[], all: Records, day: string, list?: Listing): Block {
+	return table(
+		[
+			opens("Channel"),
+			{ key: "state", label: "Status", format: "badge" },
+			...(all.sites.length > 1 ? [{ key: "site", label: "Site" }] : []),
+			{ key: "kind", label: "What it is" },
+			{ key: "next", label: "Next date" },
+			{ key: "taken", label: "Sold on it", format: "number" },
+			{ key: "free", label: "Free spots, next 90 days", format: "number" },
+		],
+		channels.map((one) => {
+			const dates = datesOf(one, day, addDays(day, 90));
+			const taken = dates.map((each) => takenOn(one.id, each.day, all.spots, day));
+			const free = dates.reduce((so, each, at) => so + Math.max(0, each.spots - taken[at]), 0);
+			return {
+				open: open("channels", one.id, one.name),
+				state: one.enabled ? "On" : "Off",
+				site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
+				kind: CHANNEL_KINDS[one.kind],
+				next: dates.length > 0 ? brief(dates[0].day) : "None",
+				taken: dates.length > 0 ? `${taken[0]} of ${dates[0].spots}` : "",
+				free,
+				by: { next: dates[0]?.day ?? "9", taken: taken[0] ?? 0 },
+			};
+		}),
+		"No channels yet. Add one for a podcast, a video show, social posts, a community, an event or print, and sell its dates.",
+		"channels",
+		list,
+	);
+}
+
 export function codeTable(codes: Code[], all: Records, day: string, list?: Listing): Block {
 	return table(
 		[
@@ -314,7 +347,7 @@ export function packageTable(packages: Package[], all: Records, day: string, lis
 			{ key: "placements", label: "Placements", long: true },
 			{ key: "problems", label: "Problem", long: true },
 			...extra([
-				{ key: "post", label: "Post or episode" },
+				{ key: "post", label: "Post and other dates" },
 				{ key: "pages", label: "Pages", long: true },
 				{ key: "voice", label: "Share of voice" },
 				{ key: "offers", label: "Offers until" },
@@ -332,7 +365,12 @@ export function packageTable(packages: Package[], all: Records, day: string, lis
 				.filter((placement) => parts(one.placements).includes(String(placement.id)))
 				.map((placement) => placement.name)
 				.join(", "),
-			post: POSTS[one.post] ?? "",
+			post: [
+				CHANNEL_KINDS[one.post] ?? "",
+				...readCounts(one.channels).map(({ channel, dates }) => `${dates} × ${all.channels.find((each) => each.id === channel)?.name ?? "?"}`),
+			]
+				.filter(Boolean)
+				.join(", "),
 			pages:
 				one.placements === ""
 					? ""
@@ -346,7 +384,7 @@ export function packageTable(packages: Package[], all: Records, day: string, lis
 											.join(", ")
 							}`,
 			voice: one.placements === "" ? "" : `${one.voice > 0 ? `${one.voice}%` : "Splits the rest"}${one.whole ? ", the whole page" : ""}`,
-			problems: packageProblems(one, all.placements, day).join(" "),
+			problems: packageProblems(one, all.placements, day, all.channels).join(" "),
 		})),
 		"No packages yet.",
 		"packages",

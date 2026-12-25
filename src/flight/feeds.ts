@@ -17,13 +17,14 @@ import { COUNTS, fromUnits, KINDS, owing, STATUSES } from "./orders.ts";
 import { cell, MOST_ROWS, report } from "./report.ts";
 import { ready } from "./schema.ts";
 import { FOR_SITE } from "./scope.ts";
+import { readTaking } from "./channels.ts";
 import { contactsOf, type Order, type SponsorRequest } from "./store.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
 
 /** The files, and what the screens call them. The names are in addresses, so they never change. */
 export const FILES: Record<string, string> = {
 	results: "Results by day: served, seen and clicks of each ad",
-	links: "Posts and episodes, with their clicks",
+	links: "Posts, episodes and other dates, with their clicks",
 	outcomes: "What came of the clicks: sales sponsors report, and what your own ads led to",
 	figures: "Numbers of your own that you added to orders",
 	orders: "Orders, with what was paid and is owed",
@@ -128,6 +129,9 @@ async function requests(db: D1Database, which: string, values: (string | number)
 		amount: amount(one.amount, one.currency),
 		currency: one.currency,
 		post: one.post,
+		dates: readTaking(one.dates)
+			.map((each) => each.day)
+			.join(" "),
 		...(people && { brief: one.brief }),
 	}));
 }
@@ -344,6 +348,7 @@ const COLUMNS: Record<string, string[]> = {
 			"amount",
 			"currency",
 			"post",
+			"dates",
 			"brief",
 		],
 	],

@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.94.0
+
+- **Sell your podcast, videos and social posts by the date.** The new page **Channels**, under **Inventory**, takes whatever you sell by the date: a podcast, a video show, posts on a social account, a community, events or print. Say when it is out and how many sponsors one date has room for. A package can have some of its dates beside ad space, a sponsor gets the next free ones and reads which before asking, and one order and one results page cover all of it. The calendar shows which dates are free, and a date with too many sponsors says so. [How to set one up](docs/selling.md#sell-a-podcast-a-video-or-anything-else-by-the-date).
+- An ad costs what it did.
+- **By hand:** If Claude works on your server, open **Plugins** and turn **Agent access** off and on again: its tools know channels.
+- **Going back:** The Version screen doesn't go back to before this version, because an older one would sell such a package without its dates.
+
 ## 0.93.0
 
 - **Your sponsors read their own language.** Under a site’s **Settings**, **Selling**, choose English, Spanish or Arabic. The media kit, the request form, private pages, proposals, insertion orders, invoices, results and emails are then in it, with its dates, numbers and prices, and Arabic runs from right to left. Your own words stay as you write them, and the admin stays in English. The translations were written by an AI: have someone who speaks the language read your pages first. [What changes and what doesn’t](docs/selling.md#speak-your-sponsors-language).

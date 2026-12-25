@@ -35,7 +35,7 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 
 Flight decides what shows in the sponsored placements of other websites, and counts it. It is in `src/flight/`. EmDash gives it sign-in, users and the frame its screens sit in; its records are its own, in a database of its own, and none of them are EmDash content types.
 
-The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts a creative of an order, or a few that take turns, in one placement, for some days, in a tier. A **mention** is an order's sponsored post or podcast episode, with a tracked link. A **prospect** is someone to pitch. A **package** is what a site offers sponsors, a **code** takes something off its price, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
+The records: a **site** has **placements**. A **sponsor** has **creatives** (what readers see) and **orders** (what was agreed). A **flight** puts a creative of an order, or a few that take turns, in one placement, for some days, in a tier. A **channel** is what a site sells by the date, such as a podcast. A **mention** is an order's sponsored post, podcast episode or other thing on a date, with a tracked link. A **prospect** is someone to pitch. A **package** is what a site offers sponsors, a **code** takes something off its price, and a **request** is what one asked for; booking a request makes the records it needs, as a draft.
 
 | File                          | Purpose                                                                                         |
 | ----------------------------- | ----------------------------------------------------------------------------------------------- |
@@ -105,6 +105,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |
 | `src/flight/availability.ts`  | Which days are sold and which bookings clash, by putting them through `engine.ts`. Pure          |
 | `src/flight/calendar.ts`      | The calendar on the Availability screen: its months and quarters, its rows and what a day holds. Pure |
+| `src/flight/channels.ts`      | Channels: what a site sells by the date and doesn't draw itself, their dates, the room on each and the dates a package gets. Pure |
 | `src/flight/clicks.ts`        | Tracked links: where one goes, which clicks look like a person's, and adding them up            |
 | `src/flight/billing.ts`       | Renews an order, and records its payments                                                       |
 | `src/flight/credits.ts`       | Credit: what a sponsor is owed for a booking that fell short, as lines that are never changed, and using it once |
@@ -398,6 +399,7 @@ By subject. Read the ones for what you change.
 - A sponsor's file never holds money, a tier, a share, a name from the operator's own lists or another sponsor. Money of different kinds is never added together.
 - UTM tags are public. They never hold an order's name, which is for the operator's own lists: only its campaign or number.
 - A post or an episode is a line of an order, and never goes through `engine.ts`. An order can have only mentions and no flight: ask `siteOf()` (`store.ts`) whose site it is for.
+- What a channel sells is `CHANNEL_KINDS` (`channels.ts`), whose names are stored and only grow. Its room is never enforced on the operator: `dateProblem()` says that a date is full or isn't one. A stranger can only ask for first days with enough free dates (`packageOpenings()`), and gets the ones `datesFor()` names, which the page shows before they ask. `taking()` says what holds a date.
 - Nothing here goes into an email. There is no ad to paste, no newsletter, no issue and no spot in one: the tables `newsletters` and `issues` and the columns about them are left from before 0.84.0, and nothing reads them. Email ads, when they come, are served: a picture that this server answers when the email is opened. Never add an ad that is pasted and stays as it was.
 - A sponsor's change to an ad never goes live by itself, and a missing yes never stops an ad.
 - A sponsor changes a running order only as its package allows (`changing`), and `make()` (`amend.ts`) is the one place that does it: one batch, whose first statement takes the change only if nothing was booked or changed since `fits()` looked, and every other one hangs on that. A new kind of change goes through both. `fits()` counts the sponsor's own other bookings as somebody else's. What was paid for and no longer fits waits for the operator (`paid`), and never makes room by itself.

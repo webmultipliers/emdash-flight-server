@@ -476,7 +476,7 @@ function selling({ all, server, person, now }: Now): string {
 							? "<p>It has no package yet. A package says what a sponsor gets, for how many days, at what price.</p>"
 							: `<ul>${its
 									.map((one) => {
-										const problems = packageProblems(one, all.placements, dayIn(now, site.time_zone));
+										const problems = packageProblems(one, all.placements, dayIn(now, site.time_zone), all.channels);
 										return `<li><strong>${to("packages", one.name, one.id)}</strong>, ${esc(asking(one))}. ${!one.enabled ? "It is off." : problems.length > 0 ? `<b>Sponsors can’t see it:</b> ${esc(problems.join(" "))}` : one.history ? "The kit says what its placements did lately." : "The kit doesn’t say what its placements did. You can turn that on in the package."}</li>`;
 									})
 									.join("")}</ul>`

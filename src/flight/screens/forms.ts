@@ -23,6 +23,7 @@ import { TAGS } from "../utm.ts";
 import { LEFT } from "../days.ts";
 import { fieldsOf, numbersOf, scatter } from "../inside.ts";
 import { named, options, pageNames } from "./shared.ts";
+import { places } from "../positions.ts";
 
 /** The parts of a long form, by its fields. A field no part names stays on top, and each part keeps the order its fields are written in below. */
 const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
@@ -461,7 +462,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				input("selector", "Element it goes next to, as a CSS selector (leave empty to mark the spot by hand)", { placeholder: "article h2" }),
 				select(
 					"position",
-					"Where, next to that element or in it. After a paragraph is for articles: one that is too short gets no ad",
+					"Where: next to that element, in it, or at the edge of the window, which needs no element. After a paragraph is for articles: one that is too short gets no ad. After every few items is for lists: up to five ads in each",
 					options(places(value("position"))),
 					"afterend",
 				),
@@ -917,16 +918,6 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 		}
 	}
 }
-
-/** Where a placement goes, next to its element. */
-const WHERE: Record<string, string> = { afterend: "After it", beforebegin: "Before it", afterbegin: "Inside it, first", beforeend: "Inside it, last" };
-const PARAGRAPHS = [1, 2, 3, 4, 5, 6, 8, 10, 15, 20];
-export const whereTo = (position: string): string => WHERE[position] ?? `Inside it, after paragraph ${position.split(":")[1]}`;
-/** The places to choose from, with the one it has. */
-const places = (now: string): Record<string, string> =>
-	Object.fromEntries(
-		[...new Set([...Object.keys(WHERE), ...PARAGRAPHS.map((one) => `paragraph:${one}`), ...(now ? [now] : [])])].map((one) => [one, whereTo(one)]),
-	);
 
 /** Which pages, devices and hours a flight is for. A page that was chosen stays on the list after its site stops naming it. */
 export function ruleFields(all: Records, flight: Partial<Flight>): FormField[] {

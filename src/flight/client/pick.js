@@ -29,7 +29,9 @@
 		.frame[hidden] { display: none; }
 	`;
 
-	const POSITIONS = { beforebegin: "Before it", afterend: "After it", afterbegin: "Inside it, first", beforeend: "Inside it, last", paragraph: "" };
+	const POSITIONS = { beforebegin: "Before it", afterend: "After it", afterbegin: "Inside it, first", beforeend: "Inside it, last", paragraph: "", every: "" };
+	/** How many items of a list are between two ads. Another number is chosen in the admin. */
+	const EVERY = 4;
 	/** A name someone chose, not one a build tool made: words, without numbers or capitals. */
 	const CHOSEN = /^[a-z]{2,}(?:[-_]+[a-z]+)*$/;
 	/** Names that say how an element is now, not what it is. */
@@ -44,6 +46,8 @@
 	let position = "afterend";
 	/** The article the chosen part is a paragraph of, and which one it is, or null. */
 	let article = null;
+	/** The list the chosen part is an item of, or is in one, and where its first ad goes, or null. */
+	let list = null;
 	/** The elements inside the chosen one that "Smaller" goes back to. */
 	let smaller = [];
 
@@ -119,6 +123,8 @@
 		where.append(choice);
 	}
 	const inArticle = where.querySelector('[value="paragraph"]').parentElement;
+	const inList = where.querySelector('[value="every"]').parentElement;
+	inList.lastChild.textContent = `Between the items of this list, after every ${EVERY}`;
 	const wider = button("Larger part", () => {
 		smaller.push(chosen);
 		choose(chosen.parentElement, smaller);
@@ -146,6 +152,22 @@
 		return null;
 	}
 
+	/** The list an element is in: the nearest part of the page that holds a few of the same kind, or that is one itself. */
+	function listOf(element) {
+		for (let item = element; item?.parentElement && item !== document.body; item = item.parentElement) {
+			const parent = item.parentElement;
+			const same = [...parent.children].filter((one) => one.localName === item.localName && !one.dataset.flight && one.checkVisibility?.() !== false);
+			if (
+				same.length > 2 &&
+				!/^(?:p|h[1-6]|script|style|link|br|dt|dd|td|th|tr|option|span|a|b|i|em|strong)$/.test(item.localName) &&
+				!/^(?:tbody|dl)$/.test(parent.localName)
+			) {
+				return { parent, item: same[Math.min(EVERY, same.length - 1) - 1] };
+			}
+		}
+		return null;
+	}
+
 	function choose(element, inside = []) {
 		// The box is a paragraph's neighbour while it is there.
 		sample.remove();
@@ -159,7 +181,9 @@
 		article = articleOf(element);
 		inArticle.hidden = !article;
 		inArticle.lastChild.textContent = article ? `After paragraph ${article.number}, in every article like this` : "";
-		const allowed = { beforebegin: outside, afterend: outside, afterbegin: holds, beforeend: holds, paragraph: Boolean(article) };
+		list = listOf(element);
+		inList.hidden = !list;
+		const allowed = { beforebegin: outside, afterend: outside, afterbegin: holds, beforeend: holds, paragraph: Boolean(article), every: Boolean(list) };
 		if (!allowed[position]) {
 			position = outside ? "afterend" : "afterbegin";
 		}
@@ -183,6 +207,8 @@
 				if (beside) {
 					putAfter(beside, sample);
 				}
+			} else if (position === "every") {
+				list.item.after(sample);
 			} else {
 				chosen.insertAdjacentElement(position, sample);
 			}
@@ -222,8 +248,9 @@
 		}
 		// Named without the sample, which isn't there on a real page.
 		sample.remove();
-		const selector = selectorFor(position === "paragraph" ? article.parent : chosen);
-		const spot = position === "paragraph" ? `paragraph:${article.number}` : position;
+		const inside = { paragraph: () => [article.parent, `paragraph:${article.number}`], every: () => [list.parent, `every:${EVERY}`] };
+		const [element, spot] = inside[position]?.() ?? [chosen, position];
+		const selector = selectorFor(element);
 		show();
 		use.disabled = true;
 		said.textContent = "Sending…";

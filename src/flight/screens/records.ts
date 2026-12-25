@@ -67,7 +67,7 @@ import { ROLES } from "../sending.ts";
 import { accountTable } from "./accounts.ts";
 import { agreeing } from "./agreements.ts";
 import { crediting, makingUp, using } from "./credits.ts";
-import { fields, ruleFields, whereTo } from "./forms.ts";
+import { fields, ruleFields } from "./forms.ts";
 import { letterTable } from "./letters.ts";
 import { inside, issueTable, linking, mentionTable, newsletterTable, planning } from "./newsletters.ts";
 import { invoicing } from "./invoices.ts";
@@ -103,6 +103,7 @@ import {
 } from "./shared.ts";
 import { codeState, codeTable, creativeTable, flightTable, orderTable, owedSums, packageTable, placementTable, prospectTable } from "./tables.ts";
 import { pitching } from "./prospects.ts";
+import { isMarked, placeOf, whereTo } from "../positions.ts";
 
 /** The most days that are listed openly below their chart. */
 const MOST_DAYS = 7;
@@ -1119,7 +1120,7 @@ function picking(one: Placement, all: Records, pick: Details["pick"], given: Rec
 			type: "accordion",
 			label: "Choose the spot by clicking on your page",
 			block_id: `pick-${one.id}-${all.version}-${pick?.ends ?? 0}`,
-			default_open: Boolean(pick) || one.selector === "",
+			default_open: Boolean(pick) || isMarked(one),
 			blocks: [
 				...link,
 				{
@@ -1158,7 +1159,7 @@ function stopped(server: string): Block[] {
 
 /** What goes on the website: the script, a slot for each placement, and what a page can add. */
 export function implementation(site: Records["sites"][number], all: Records, server: string, developers = true): Block[] {
-	const slots = all.placements.filter((one) => one.site_id === site.id && one.selector === "").map(slot);
+	const slots = all.placements.filter((one) => one.site_id === site.id && isMarked(one)).map(slot);
 	const code = (text: string): Block => ({ type: "code", language: "jsonc", code: text });
 	// The first-run guide has numbers of its own.
 	const number = (step: number) => (developers ? `${step}. ` : "");
@@ -1671,16 +1672,16 @@ function tabbed(
 					{
 						label: "Spot",
 						blocks: [
-							...(one.selector === ""
+							...(isMarked(one)
 								? []
 								: [
 										{
 											type: "context",
-											text: `It finds its spot by itself: ${whereTo(one.position).toLowerCase()} ${one.selector}. Choose another by clicking, or write it under Settings, Where it goes.`,
+											text: `It finds its spot by itself: ${placeOf(one).replace(/^./, (first) => first.toLowerCase())}. Choose another by clicking, or write it under Settings, Where it goes.`,
 										} as Block,
 									]),
 							...picking(one, all, details.pick, given),
-							...(one.selector === ""
+							...(isMarked(one)
 								? [{ type: "section", text: "Or put this slot where the ad goes:" } as Block, { type: "code", language: "jsonc", code: slot(one) } as Block]
 								: []),
 						],
@@ -1705,7 +1706,7 @@ function tabbed(
 					{ label: "Settings", blocks: [form] },
 				],
 				// Until it has a spot or an ad, that is what is left to do.
-				...((details.pick || (one.selector === "" && its.length === 0)) && { first: "Spot" }),
+				...((details.pick || (isMarked(one) && its.length === 0)) && { first: "Spot" }),
 			};
 		}
 		case "sites": {

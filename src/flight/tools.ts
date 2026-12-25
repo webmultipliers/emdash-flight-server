@@ -137,7 +137,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		name: "",
 		key: "only when it is made; left out, it comes from the name",
 		selector: "the element it goes next to, as a CSS selector; empty to mark the slot by hand",
-		position: "beforebegin, afterbegin, beforeend or afterend, or paragraph:3 for after the third paragraph in it, with a selector",
+		position:
+			"beforebegin, afterbegin, beforeend or afterend, paragraph:3 for after the third paragraph in it, or every:4 for after every four items of it, with a selector; or edge:bottom, edge:corner, or leaving for as a reader leaves (house ads only), without one",
 		formats: `a list of ${words(FORMATS)}; ${DEFAULT_FORMATS.join(" and ")} unless given`,
 		sizes: `a list of sizes for banners and HTML ads, such as ${Object.keys(SIZES)[0]}`,
 		height: "the room kept for the ad, in pixels; 0 is none",

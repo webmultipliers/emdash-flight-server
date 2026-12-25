@@ -10,9 +10,10 @@
  */
 
 import { keyOf, ours } from "./key.ts";
+import { isBeside } from "./positions.ts";
 import { ready } from "./schema.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
-import { type Actor, isPosition, Problem, save } from "./store.ts";
+import { type Actor, Problem, save } from "./store.ts";
 import { sign } from "./tokens.ts";
 
 export const PICK_MINUTES = 60;
@@ -90,7 +91,7 @@ export async function pick(db: D1Database, body: unknown, origin: string | null,
 	if (!row || its?.site_id !== row.id || !allows(toSite(row), origin)) return null;
 	if (selector === undefined) return { ok: true, name: its.name };
 
-	if (!short(selector) || selector.trim() === "" || !short(page) || typeof position !== "string" || !isPosition(position)) return null;
+	if (!short(selector) || selector.trim() === "" || !short(page) || typeof position !== "string" || !isBeside(position)) return null;
 	const kept = await db
 		.prepare("UPDATE picks SET selector = ?, position = ?, page = ? WHERE placement_id = ? AND ends = ?")
 		.bind(selector.trim(), position, page, placement, ends)

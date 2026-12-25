@@ -37,6 +37,7 @@ import {
 	USED_CODE,
 } from "./store.ts";
 import { addDays, dayIn, isDay, written } from "./time.ts";
+import { takesHouseOnly } from "./positions.ts";
 
 /** The most one sender may ask for in a day. */
 export const DAILY = 10;
@@ -118,6 +119,7 @@ export function packageProblems(one: Package, placements: Placement[], newslette
 	const its = placements.filter((placement) => parts(one.placements).includes(String(placement.id)));
 	const newsletter = newsletters.find((each) => each.id === one.newsletter_id);
 	const problems = [...its, ...(newsletter ? [newsletter] : [])].filter((each) => !each.enabled).map((each) => `${each.name} is off.`);
+	problems.push(...its.filter(({ position }) => takesHouseOnly(position)).map(({ name }) => `${name} shows as a reader leaves, which is for house ads only.`));
 	if (one.offers_until !== "" && one.offers_until < today)
 		problems.push(`Offers for it ended on ${written(one.offers_until)}. Choose one under Requests. To sell it again, change that day or empty it.`);
 	if (isPost(one) || kindsOf(one, placements).formats.length > 0) return problems;

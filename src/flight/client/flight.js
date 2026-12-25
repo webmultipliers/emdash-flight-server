@@ -123,9 +123,11 @@
 	/** The sizes a placement takes that its slot has room for, and allows. */
 	function sizes(element) {
 		const room = element.clientWidth || element.parentElement?.clientWidth || 0;
-		const all = config.placements.find(({ id }) => id === element.dataset.flight)?.sizes ?? [];
+		const { sizes: all = [], position } = config.placements.find(({ id }) => id === element.dataset.flight) ?? {};
 		const own = element.dataset.flightSizes;
-		return all.filter((size) => parseInt(size, 10) <= room && (own === undefined || read(own).includes(size)));
+		// At the edge of the window an ad takes a third of its height at most.
+		const tall = /^edge/.test(position) ? window.innerHeight * 0.3 : Infinity;
+		return all.filter((size) => parseInt(size, 10) <= room && Number(size.split("x")[1]) <= tall && (own === undefined || read(own).includes(size)));
 	}
 
 	/** By the width of the window. */
@@ -1096,6 +1098,10 @@
 		}
 	}
 
+	/** The places that places.js puts slots in: between a list's items, at the window's edge, and as a reader leaves. */
+	const PLACED = /^(?:every:|edge:|leaving$)/;
+	let placer;
+
 	const signature = (element) => JSON.stringify([element.dataset.flight, element.dataset.flightSizes, keys(element)]);
 
 	/** What an ad never goes into, however many paragraphs it holds. */
@@ -1161,7 +1167,14 @@
 		looking = 0;
 		for (const { id, selector, position, onlyBanners, height } of config.placements) {
 			const marked = () => [...document.querySelectorAll(`[data-flight="${id}"]`)];
-			if (selector && !marked().length) {
+			if (PLACED.test(position)) {
+				// Once it can't be loaded, it isn't tried again on this page.
+				placer = placer ?? load("places");
+				placer.then(
+					({ place }) => place({ id, selector, position }, previewing !== undefined),
+					() => {},
+				);
+			} else if (selector && !marked().length) {
 				try {
 					const anchor = document.querySelector(selector);
 					const [, paragraph] = position.split(":");

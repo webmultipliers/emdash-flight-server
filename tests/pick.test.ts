@@ -174,3 +174,19 @@ test("a paragraph of an article can stand for the same one in every article", as
 	assert.equal((await everything(db)).placements[0].position, "paragraph:2");
 	await assert.rejects(add(db, "placements", { position: "paragraph:0" }, placement), /Choose where/);
 });
+
+test("an item stands for the list it is in, with an ad after every few", async () => {
+	const items = Array.from({ length: 6 }, (_, at) => `<li><a href="/${at}">Story ${at + 1}</a></li>`).join("");
+	const { document, bar, sent, click, press } = await open(true, `<main><h1>News</h1><ul class="stories">${items}</ul></main>`);
+	const choice = bar.querySelector<HTMLInputElement>('input[value="every"]');
+	click(document.querySelector("h1"));
+	assert.equal(choice?.parentElement?.hidden, true);
+	click(document.querySelectorAll("a")[1]);
+	assert.equal(choice?.parentElement?.hidden, false);
+	choice?.click();
+	assert.equal(document.querySelectorAll("li")[3].nextElementSibling?.textContent, "Your ad goes here");
+	await press("Use this spot");
+	assert.deepEqual([sent[1].selector, sent[1].position], ["ul.stories", "every:4"]);
+	const { db, placement } = await setUp();
+	assert.ok(await pick(db, { ...sent[1], token: await openPick(db, placement, NOW) }, HOME, NOW));
+});

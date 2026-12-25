@@ -82,7 +82,7 @@ Until you change it, a placement shows house ads and then nothing, as it always 
 
 Turning the page on also opens a media kit at the server's own address. It has your packages and when they are free, what an ad needs, and an ad to try in place on a computer and a phone. What a sponsor writes there goes along to the form. It says what your placements did lately only for packages where you turned that on.
 
-With several sites, `/?site=<site>` is the address of each. While you are signed in, `/media-kit` shows what visitors see, and sites that aren't open yet.
+With several sites, `/?site=<site>` is the address of each, or give each [an address of its own](own-domain.md#several-websites). While you are signed in, `/media-kit` shows what visitors see, and sites that aren't open yet.
 
 ## What is free
 

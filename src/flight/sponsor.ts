@@ -95,7 +95,7 @@ import {
 } from "./requests.ts";
 import { askingPrice, isMoving, isRising, POSTS, type Quote, quote, sayQuote, sayRules, works } from "./pricing.ts";
 import { ready } from "./schema.ts";
-import { COLOR, type Site, type SiteRow, toSite } from "./sites.ts";
+import { COLOR, homeOf, type Site, type SiteRow, toSite } from "./sites.ts";
 import { loadOrder } from "./load.ts";
 import { changeBox, changePage, changeSent } from "./changing.ts";
 import { known } from "./follow.ts";
@@ -1099,7 +1099,7 @@ export async function shownPage(request: Request, db: D1Database, key: string, t
 			`What an ad on ${it.site} did`,
 			`${shownWords(it, await namedOn(db, booked.orders[0]?.sponsor_id ?? 0))}
 			<p class="hint">${esc(it.site)} shows this with the sponsor’s consent, given on ${esc(date(dayIn(one.at, site?.time_zone ?? "UTC")))}. The numbers were counted by the server that shows the ads.</p>
-			${site?.selling ? `<p><a href="/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`,
+			${site?.selling ? `<p><a href="${homeOf(site, "")}/${esc(site.key)}/sponsor">Sponsor ${esc(site.name)}</a></p>` : ""}`,
 			site,
 		);
 	} catch (error) {
@@ -1573,7 +1573,7 @@ function againBox({ key, page: own, pictures, ads: every }: Theirs, sites: Site[
 	const open = sites.filter((site) => site.enabled && site.selling);
 	if (open.length === 0 && pictures.length === 0) return "";
 	const ads = every.filter((ad) => saying(ad) !== "");
-	const form = (site: Site, more = "") => `/${site.key}/sponsor?with=${key}${more}`;
+	const form = (site: Site, more = "") => `${homeOf(site, "")}/${site.key}/sponsor?with=${key}${more}`;
 	return `<details class="part" id="again"${wanted ? " open" : ""}><summary><h2>Use it again</h2></summary>
 		<p>Your pictures and words are kept for your next ad. Only you and the website can see them.</p>
 		${open.map((site) => `<p><a class="button" href="${form(site)}">Sponsor ${esc(site.name)} again</a></p>`).join("")}

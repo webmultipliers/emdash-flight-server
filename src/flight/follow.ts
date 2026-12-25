@@ -46,7 +46,8 @@ export function isPublic(address: string, server: string): boolean {
 }
 
 /** Whether an address is this server's own, which can't open itself. */
-const isOwn = (address: string, server: string): boolean => new URL(address).host.toLowerCase() === new URL(server).host.toLowerCase();
+const isOwn = (address: string, server: string, others: Iterable<string>): boolean =>
+	[new URL(server).host, ...others].includes(new URL(address).host.toLowerCase());
 
 const plain = (address: string): string =>
 	new URL(address).hostname
@@ -56,10 +57,12 @@ const plain = (address: string): string =>
 /** Whether two addresses are of one website, as far as their names say. */
 const isSame = (one: string, other: string): boolean => one === other || one.endsWith(`.${other}`) || other.endsWith(`.${one}`);
 
-/** Open a link and say what became of it. */
-export async function follow(address: string, server: string, get: typeof fetch = fetch): Promise<Followed> {
+/** Open a link and say what became of it. @param others The hosts of this server's other addresses. */
+export async function follow(address: string, server: string, get: typeof fetch = fetch, others: Iterable<string> = []): Promise<Followed> {
 	const said = (state: State, says: string): Followed => ({ state, says });
 	if (!isPublic(address, server)) return said("unsure", "Its link wasn’t opened, because its address isn’t one on the public web.");
+	const own = said("unsure", "Its link leads to this server, which can’t open its own pages. Open it yourself.");
+	if (isOwn(address, server, others)) return own;
 	const signal = AbortSignal.timeout(TIME_LIMIT);
 	let at = address;
 	for (let step = 0; step < MOST_STEPS; step++) {
@@ -83,7 +86,7 @@ export async function follow(address: string, server: string, get: typeof fetch 
 		if (status >= 300 && status < 400 && next) {
 			if (!URL.canParse(next, at)) return said("broken", "Its link sends readers on to an address that doesn’t exist.");
 			at = new URL(next, at).href;
-			if (isOwn(at, server)) return said("unsure", "Its link leads to this server, which can’t open its own pages. Open it yourself.");
+			if (isOwn(at, server, others)) return own;
 			if (!isPublic(at, server)) return said("broken", "Its link sends readers on to an address that isn’t on the public web.");
 			continue;
 		}
@@ -124,7 +127,14 @@ export async function forgetFollowed(db: D1Database, now: number): Promise<void>
  * What is known about some links. One that is new, or was opened over a week
  * ago, is opened now, because someone is looking at its ad.
  */
-export async function followed(db: D1Database, links: string[], server: string, now: number, get: typeof fetch = fetch): Promise<Map<string, Followed>> {
+export async function followed(
+	db: D1Database,
+	links: string[],
+	server: string,
+	now: number,
+	get: typeof fetch = fetch,
+	others: string[] = [],
+): Promise<Map<string, Followed>> {
 	const wanted = [...new Set(links)].filter(isWebAddress);
 	if (wanted.length === 0) return new Map();
 	const found = await known(db, wanted, now);
@@ -132,7 +142,7 @@ export async function followed(db: D1Database, links: string[], server: string, 
 		wanted
 			.filter((one) => !found.has(one))
 			.slice(0, AT_ONCE)
-			.map(async (url) => ({ url, ...(await follow(url, server, get)) })),
+			.map(async (url) => ({ url, ...(await follow(url, server, get, others)) })),
 	);
 	if (fresh.length > 0)
 		await db.batch([

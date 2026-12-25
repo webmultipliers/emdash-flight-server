@@ -12,6 +12,7 @@ import { parts } from "../pages.ts";
 import { ASKED_KEY, type Cut, readSizes } from "../pictures.ts";
 import { type Agreed, FORGET, HOLD, isPost, nameKey, rivalsOf, sayPost } from "../requests.ts";
 import type { Details, Place } from "../screens.ts";
+import { homeOf } from "../sites.ts";
 import { contactsOf, type Records, type SponsorRequest, type Waiting } from "../store.ts";
 import { addDays, brief, dayIn } from "../time.ts";
 import { placeInLine } from "../waiting.ts";
@@ -118,10 +119,10 @@ function waitingList(all: Records, server: string, now: number): Block[] {
 }
 
 /** Where a site tells its readers who sponsors it. */
-export const namedAddress = (site: Records["sites"][number], server: string): string => `${server}/${site.key}/sponsors`;
+export const namedAddress = (site: Records["sites"][number], server: string): string => `${homeOf(site, server)}/${site.key}/sponsors`;
 
 /** Where sponsors ask, for a site that takes requests. */
-export const sponsorAddress = (site: Records["sites"][number], server: string): string => `${server}/${site.key}/sponsor`;
+export const sponsorAddress = (site: Records["sites"][number], server: string): string => `${homeOf(site, server)}/${site.key}/sponsor`;
 
 /** What sponsors asked for, or one request and the two answers to it. */
 export function requests(
@@ -226,7 +227,11 @@ export function requests(
 			.filter(Boolean)
 			.join(", ");
 	const pictures = [one, ...readSizes(one.sizes)].flatMap((cut: Cut, at) =>
-		ASKED_KEY.test(cut.img) ? [`${address}?picture${at === 0 ? "" : `=${at}`}`] : IMAGE_KEY.test(cut.img) ? [`${server}/v1/image/${cut.img}`] : [],
+		ASKED_KEY.test(cut.img)
+			? [`${server}/${site.key}/sponsor/${one.key}?picture${at === 0 ? "" : `=${at}`}`]
+			: IMAGE_KEY.test(cut.img)
+				? [`${server}/v1/image/${cut.img}`]
+				: [],
 	);
 	const [picture] = pictures;
 	/** Whose private page it came from, which nobody else has. */

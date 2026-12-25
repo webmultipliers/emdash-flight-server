@@ -32,7 +32,7 @@ import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
 import { dated, type Part as PagePart, partsOn } from "./traffic.ts";
 import { NEW_KEY, ready } from "./schema.ts";
-import { allows, offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
+import { allows, offerProblems, CEILING, COLOR, KEY, PAPER, type Site, homeOf, readHost } from "./sites.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { divide, PAYS } from "./prices.ts";
 import { overOn } from "./days.ts";
@@ -528,6 +528,22 @@ export function siteOf(order: Order, all: Records): Site | undefined {
 	return all.sites.find((one) => one.id === site);
 }
 
+/** Where the links of an order's sponsor lead: its site's own address, or the main one when it is for several sites. */
+export function homeFor(order: Pick<Order, "id"> | undefined, all: Pick<Records, "flights" | "mentions" | "placements" | "sites">, server: string): string {
+	const its = <T extends { order_id: number }>(some: T[]) => some.filter((one) => one.order_id === order?.id);
+	const on = new Set([
+		...its(all.flights).map((one) => all.placements.find((each) => each.id === one.placement_id)?.site_id),
+		...its(all.mentions).map((one) => one.site_id),
+	]);
+	const [only] = on;
+	return on.size === 1
+		? homeOf(
+				all.sites.find((one) => one.id === only),
+				server,
+			)
+		: server;
+}
+
 /** Where and when a mention is: its site, its name and the day it is out. */
 export const placeOf = (mention: Mention): { site_id: number; name: string; day: string } => ({
 	site_id: mention.site_id,
@@ -913,6 +929,12 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			.replace(/^#?([0-9a-f])([0-9a-f])([0-9a-f])$/, "#$1$1$2$2$3$3")
 			.replace(/^(?=[0-9a-f]{6}$)/, "#");
 		if (color !== "" && !COLOR.test(color)) throw new Problem("Write the color as # and six letters or numbers, such as #0a7d4b.");
+		const address = readHost(text(values, "address"));
+		if (address === null) throw new Problem("Write its own address as a name, such as sponsors.example.com, without anything after it.");
+		const other = address && all.sites.find((one) => one.address === address && one.id !== old?.id);
+		if (other) throw new Problem(`${address} is the address of ${other.name} already. Each site needs its own.`);
+		if (address && [...domains, ...all.sites.flatMap((one) => one.domains)].some((one) => [one, `www.${one}`].includes(address)))
+			throw new Problem(`${address} is the website itself. Use a name beside it that leads to this server, such as sponsors.${address.replace(/^www\./, "")}.`);
 		const { css: styles, bad: unsafe } = readStyles(text(values, "styles"));
 		if (unsafe) throw new Problem(`Your own styles can’t be used. ${unsafe}`);
 		const [letters, reply] = [text(values, "letters"), text(values, "reply_to")];
@@ -962,6 +984,7 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			terms,
 			logo,
 			color,
+			address,
 			styles,
 			styled: values.styled === false ? 0 : 1,
 			letters,
@@ -1375,6 +1398,7 @@ function categories(values: Values): string {
 /** A flight's and an order's are read again by audit.ts, to know how they were on a day. One that changes is added there. */
 const LABELS: Record<string, string> = {
 	time_zone: "time zone",
+	address: "own address",
 	site_id: "site",
 	sponsor_id: "sponsor",
 	order_id: "order",
@@ -1605,6 +1629,12 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 	if (id === null && table === "prospects") row.at = now;
 	if (table === "sites")
 		row.pages = JSON.stringify(dated(JSON.parse(String(row.pages)), (old as unknown as Site | undefined)?.pages ?? [], dayIn(now, String(row.time_zone))));
+	if (table === "sites" && row.address) {
+		// At a site's own address there is no admin, so the one people sign in at can't be one.
+		const { results } = await db.prepare("SELECT value FROM meta WHERE key IN ('main', 'server')").all<{ value: string }>();
+		if (results.some((one) => new URL(one.value).host === row.address))
+			throw new Problem(`${row.address} is this server’s main address, where its admin is. Leave the field empty to use that, or give the site another one.`);
+	}
 	const columns = Object.keys(row);
 
 	const before =

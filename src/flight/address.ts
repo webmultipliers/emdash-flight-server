@@ -59,7 +59,15 @@ export async function settleAddress(db: D1Database, library: D1Database, opened:
 /** The main address for a page that was opened at some address: that one, where nobody chose another. */
 export async function mainOf(db: D1Database, opened: string): Promise<string> {
 	await ready(db);
-	return (await db.prepare("SELECT value FROM meta WHERE key = 'main'").first<{ value: string }>())?.value ?? opened;
+	// A site's own address (own.ts) is never the main one, so there it is the one the admin was last opened at.
+	const kept = await db
+		.prepare(
+			`SELECT COALESCE((SELECT value FROM meta WHERE key = 'main'),
+				(SELECT value FROM meta WHERE key = 'server' AND EXISTS (SELECT 1 FROM sites WHERE address = ?))) AS value`,
+		)
+		.bind(new URL(opened).host)
+		.first<{ value: string | null }>();
+	return kept?.value ?? opened;
 }
 
 /**

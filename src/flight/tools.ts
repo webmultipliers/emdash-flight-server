@@ -45,7 +45,7 @@ import { type Figure, FIGURES_NOTE, figuresOf } from "./figures.ts";
 import { GOALS_NOTE, type Outcome, outcomes, SALES_NOTE } from "./outcomes.ts";
 import { type AdDid, adsDid, fromHosts, leftOut, money, rates, readAsked, report } from "./report.ts";
 import { type Agreed, bookRequest, declineRequest } from "./requests.ts";
-import { CEILING, onSites } from "./sites.ts";
+import { CEILING, homeOf, onSites } from "./sites.ts";
 import { load, onPage, type Want, wantOf } from "./load.ts";
 import {
 	type Actor,
@@ -72,6 +72,7 @@ import {
 	typed,
 	type Values,
 	setArchived,
+	homeFor,
 } from "./store.ts";
 import { story, type Talk, talkOn } from "./talk.ts";
 import { LEFT } from "./days.ts";
@@ -123,6 +124,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		pitch: "what that page says first",
 		logo: "an image's key, from the images tool, for the pages sponsors see",
 		color: "of the buttons on those pages, such as #0a7d4b",
+		address: "an address of its own on this server for its sponsors, such as sponsors.example.com, added in Cloudflare first; empty is the server's main one",
 		styles: "its own CSS on those pages; nothing in it can load a file, so no url(), @import or @font-face",
 		styled: "true or false: whether those pages use it",
 		letters: `whether its sponsors are emailed about their request, ad and payments: ${words(SENDING)}, or empty for no`,
@@ -502,7 +504,13 @@ async function linkOfMention(db: D1Database, server: string, all: Records, id: n
 	const mention = all.mentions.find((one) => one.id === id) as Mention;
 	if (mention.key === "") return { tracked_link: "Not made yet, because the server was just updated. Ask again in a minute." };
 	return {
-		tracked_link: goAddress(server, mention.key),
+		tracked_link: goAddress(
+			homeOf(
+				all.sites.find((one) => one.id === mention.site_id),
+				server,
+			),
+			mention.key,
+		),
 		clicks: await clickDays(db, id),
 		clicks_note: CLICKS_NOTE,
 	};
@@ -633,7 +641,14 @@ export const TOOLS: Record<string, Tool> = {
 				...(table === "orders" && {
 					flights: flightsOf(all, now, (order) => order === which),
 					mentions: mentionsOf(all, now, which),
-					links: shared(server, await linksOf(db, which)),
+					links: shared(
+						homeFor(
+							all.orders.find((one) => one.id === which),
+							all,
+							server,
+						),
+						await linksOf(db, which),
+					),
 					came_of_clicks: came(await outcomes(db, { order: which })),
 					own_numbers: ownNumbers(await figuresOf(db, { order: which })),
 					sponsor_asks: (await waitingOn(db, which, now)).map((one) => ({
@@ -990,7 +1005,7 @@ export const TOOLS: Record<string, Tool> = {
 						amount: said(each.amount, each.currency),
 						tax: each.tax > 0 ? said(each.tax, each.currency) : undefined,
 					},
-					link: each.key ? invoiceAddress(server, each.key) : undefined,
+					link: each.key ? invoiceAddress(homeFor(order, all, server), each.key) : undefined,
 				})),
 				next_part: left?.part ? { amount: said(left.part.amount, order.currency), due: left.part.due } : undefined,
 				not_billed_yet: left ? said(left.rest.amount, order.currency) : undefined,
@@ -1186,7 +1201,10 @@ export const TOOLS: Record<string, Tool> = {
 		input: z.object({ order_id: id, link: z.enum(["results", "order"]), action: z.enum(["replace", "off"]) }),
 		destructive: true,
 		run: async ({ db, actor, now, server }, { order_id: order, link, action }) => ({
-			links: shared(server, await setLink(db, order, link, action === "replace", actor, now)),
+			links: shared(
+				homeFor({ id: order }, await load(db, { now, whole: { orders: [order] } }), server),
+				await setLink(db, order, link, action === "replace", actor, now),
+			),
 		}),
 	}),
 	archive: tool({

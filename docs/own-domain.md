@@ -68,4 +68,19 @@ It slows a flood down and doesn't end one. Whoever is blocked can go on after 10
 
 ## Several websites
 
-One server can have several addresses, and answers the same at each. So a website can load its script from an address under its own domain. Emails and the media kit don't know that yet: emails to every website's sponsors have one address, and the media kit shows all websites that are open to sponsors. [Giving each its own](https://github.com/webmultipliers/emdash-flight-server/issues/236) is planned.
+One server can have several addresses, and each website can have its own: sponsors of one see `sponsors.one.com`, and sponsors of the other `sponsors.two.com`.
+
+1. In Cloudflare, add each address to your Worker, as [above](#add-it). Each has to be under a domain in the same Cloudflare account.
+2. In the admin, under **Inventory**, **Sites**, open a website. Under **Settings**, **Selling**, write its address under **Address of its own** and save. The admin says whether that address leads to this server. **Check that it leads here**, under **For sponsors**, asks again.
+
+What it changes:
+
+- **Emails to that website's sponsors, its script and every link the admin gives you for it** have its address.
+- **The address itself is that website's media kit.** It has no link to your other websites or to your admin, and their pages for sponsors aren't found there.
+- **What is out already goes on working.** Private links, tracked links and scripts open at every address your server has.
+- **An order for several websites** uses the server's main address.
+- **The admin stays at the main address**, and so do [sponsors who sign in](selling.md#let-a-sponsor-or-an-agency-sign-in): a passkey works at one address only, and an agency can sponsor several of your websites. Whoever opens either at a website's address is sent to the main one. A passkey that a sponsor made at that address before it was the website's own doesn't work any more: make their account a new link.
+
+"Advertise here" ads that you made before go on leading to the old address, which works. To change one, edit its link.
+
+A website without an address of its own uses the main one, as before. Two websites can't share one, and neither the website's own domain nor the main address can be chosen. Tried in December 2026 on a computer, with two addresses, not yet on Cloudflare.

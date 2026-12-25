@@ -84,6 +84,11 @@ export async function codeOf(db: D1Database, sponsor: number): Promise<string | 
 	return hide === "" ? null : (await sign(`sponsor.${sponsor}`, hide)).slice(0, CODE);
 }
 const CODE = 16;
+/** What this server is called when it asks whether an address leads to itself (own.ts). It names nobody. */
+export async function serverId(db: D1Database): Promise<string> {
+	const { hide, secret } = await keys(db);
+	return (await sign("server", hide || secret)).slice(0, CODE);
+}
 /** Whether something is such a name. */
 export const isCode = (one: unknown): one is string => typeof one === "string" && /^[0-9a-f]{16}$/.test(one);
 

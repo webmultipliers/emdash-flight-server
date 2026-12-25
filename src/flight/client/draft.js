@@ -35,8 +35,8 @@
 		}, 100);
 	}
 
-	/** Ask the window this page was opened from for the ad. Only the ad server's own page is believed. */
-	const ask = (server) =>
+	/** Ask the window this page was opened from for the ad. Only the ad server's own pages are believed, at any of its addresses. */
+	const ask = (servers) =>
 		new Promise((done) => {
 			const { opener } = window;
 			if (!opener) {
@@ -44,7 +44,7 @@
 				return;
 			}
 			const heard = ({ source, origin, data }) => {
-				if (source === opener && origin === server && data?.flight === "ad") {
+				if (source === opener && servers.includes(origin) && data?.flight === "ad") {
 					stop(data);
 				}
 			};
@@ -55,7 +55,10 @@
 			};
 			const waiting = setTimeout(() => stop(null), PATIENCE);
 			window.addEventListener("message", heard);
-			opener.postMessage({ flight: "ask" }, server);
+			// A browser gives it only to the one that the window is on.
+			for (const server of servers) {
+				opener.postMessage({ flight: "ask" }, server);
+			}
 		});
 
 	/** A link that opens a website, or this page: never one that runs something. */
@@ -117,8 +120,8 @@
 		}
 	}
 
-	document.currentScript.draft = async ({ server, token }) => {
-		const ad = await ask(server);
+	document.currentScript.draft = async ({ server, from = [], token }) => {
+		const ad = await ask([...new Set([server, ...from])]);
 		if (!ad || !Object.hasOwn(WORDS, ad.format)) {
 			say("This link shows an ad only when it is opened from the form where the ad was typed. Go back to that form and open it from there.");
 			return {};

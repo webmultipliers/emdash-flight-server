@@ -2,7 +2,8 @@ import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
 import { due, sendAlerts } from "./flight/alerts.ts";
 import { letterDue, sendLetters } from "./flight/letters.ts";
-import { handleFlight, type FlightEnv, isAd } from "./flight/router.ts";
+import { atOwn, isPlaced } from "./flight/own.ts";
+import { handleFlight, type FlightEnv, isAd, tooMany } from "./flight/router.ts";
 import { takeReturned } from "./flight/returned.ts";
 import { trigger } from "./flight/trigger.ts";
 import { metered, noteRequest, writeUsed } from "./flight/usage.ts";
@@ -18,6 +19,24 @@ export { EmDashRoom, EmDashRoomSite, PluginBridge } from "@emdash-cms/cloudflare
  */
 export default class extends EmDashWorker {
 	fetch(request: Request): Response | Promise<Response> {
+		const env = this.env as FlightEnv;
+		if (env.FLIGHT_DB && isPlaced(request)) return this.placed(request, env);
+		return this.answer(request);
+	}
+
+	/** At a site's own address (own.ts), some pages are others. */
+	private async placed(request: Request, env: FlightEnv): Promise<Response> {
+		const its = await atOwn(request, metered(env.FLIGHT_DB, "pages"), () => tooMany(request, env, "sponsor"), Math.floor(Date.now() / 1000)).catch((error) => {
+			// It is then answered as at any address.
+			console.error("[flight] Whose address this is couldn't be read:", error);
+			return null;
+		});
+		if (!its) return this.answer(request);
+		noteRequest(env.FLIGHT_DB, "pages");
+		return this.noted(its);
+	}
+
+	private answer(request: Request): Response | Promise<Response> {
 		const ad = handleFlight(request, this.env as FlightEnv);
 		if (ad) return isAd(request) ? ad : this.noted(ad);
 		const { FLIGHT_DB: db } = this.env as FlightEnv;

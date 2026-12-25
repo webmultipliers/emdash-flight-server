@@ -5,7 +5,7 @@
  */
 
 import type { Placement } from "./store.ts";
-import { allows, type Site } from "./sites.ts";
+import { allows, homeOf, type Site } from "./sites.ts";
 import type { Page } from "./pages.ts";
 import { isMarked } from "./positions.ts";
 import { topicsIn } from "./topics.ts";
@@ -32,14 +32,15 @@ export function faults(html: string, site: Site, placements: Placement[], server
 		host: origin.replace(/^(https?:)?\/\//, ""),
 		key,
 	}));
-	const { host } = new URL(server);
-	const own = `${server}/${site.key}/flight.js`;
+	// Its script works at each address the server has. The one to copy has the site's own.
+	const hosts = [new URL(server).host, site.address];
+	const own = `${homeOf(site, server)}/${site.key}/flight.js`;
 	if (scripts.length === 0)
 		problems.push("The script isn’t on this page. Paste it in the page’s code, or in your theme’s header or footer so that every page has it.");
-	else if (!scripts.some((one) => one.host === host && one.key === site.key)) {
+	else if (!scripts.some((one) => hosts.includes(one.host) && one.key === site.key)) {
 		const [found] = scripts;
 		problems.push(
-			found.host === host
+			hosts.includes(found.host)
 				? `The page has another site’s script, “${found.key}”. This site’s is ${own}.`
 				: `The page’s script comes from another address, ${found.host}. This site’s is ${own}.`,
 		);

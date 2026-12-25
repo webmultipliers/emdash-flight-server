@@ -14,7 +14,7 @@ import { HOLDS } from "./ads.ts";
 import { type Ad, type Fields, served } from "./creative.ts";
 import { keyOf, ours } from "./key.ts";
 import { isAddress, keysAt } from "./pages.ts";
-import { allows, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
+import { allows, homeOf, KEY, type Site, type SiteRow, toSite } from "./sites.ts";
 import { sign } from "./tokens.ts";
 import { dayIn, isDay, leftToday } from "./time.ts";
 import { campaignOf, linked } from "./utm.ts";
@@ -60,14 +60,17 @@ export function tryPage(site: Pick<Site, "domains" | "pages" | "try_page">, keys
 }
 
 /** Whether such a link is good on this site. The page then asks the window that opened it for the ad. */
-export async function drafting(db: D1Database, body: unknown, origin: string | null, now: number): Promise<{ ok: true; draft: true } | null> {
+export async function drafting(db: D1Database, body: unknown, origin: string | null, now: number): Promise<{ ok: true; draft: true; from: string[] } | null> {
 	const { v, site: key, token } = (body ?? {}) as Record<string, unknown>;
 	const [, id, ends, sign] = (typeof token === "string" && /^d(\d{1,15})\.(\d{1,12})\.([a-f0-9]{64})$/.exec(token)) || [];
 	if (v !== 1 || typeof key !== "string" || !KEY.test(key) || !sign) return null;
 	if (Number(ends) <= now || !(await ours(db, `draft.${id}.${ends}`, sign))) return null;
 	const row = await db.prepare("SELECT * FROM sites WHERE id = ? AND key = ?").bind(Number(id), key).first<SiteRow>();
 	const site = row && toSite(row);
-	return site?.enabled && site.selling && site.tries && allows(site, origin) ? { ok: true, draft: true } : null;
+	if (!site?.enabled || !site.selling || !site.tries || !allows(site, origin)) return null;
+	// The form can be at another address of this server than the script came from.
+	const { results } = await db.prepare("SELECT DISTINCT value FROM meta WHERE key IN ('main', 'server')").all<{ value: string }>();
+	return { ok: true, draft: true, from: [...(site.address ? [homeOf(site, "")] : []), ...results.map((one) => one.value)] };
 }
 
 /** The creative a link shows on this site, or null when the link or the asker isn't good. */

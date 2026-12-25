@@ -106,6 +106,9 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		listing: "true or false: whether it has a public page that tells readers who sponsors it; only sponsors with listed are on it",
 		timing: "true or false: whether its ads are timed, so reports say how many seconds an ad stayed in view on average once it was seen, up to 10",
 		why: "true or false: whether readers can press an ad's label to learn why they see it, to report it, and to stop seeing its sponsor, which their own browser remembers",
+		holds:
+			"true or false: whether an ad with another company's code waits until the site's consent tool says that the reader let that company in; true for a new site",
+		waits: "true or false: whether no ad at all is asked for before the consent tool or the page says yes",
 		pitch: "what that page says first",
 		logo: "an image's key, from the images tool, for the pages sponsors see",
 		color: "of the buttons on those pages, such as #0a7d4b",
@@ -131,9 +134,10 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		formats: `a list of ${words(FORMATS)}; ${DEFAULT_FORMATS.join(" and ")} unless given`,
 		sizes: `a list of sizes for banners and HTML ads, such as ${Object.keys(SIZES)[0]}`,
 		height: "the room kept for the ad, in pixels; 0 is none",
-		fill_1: `what shows when nothing is sold: ${STEPS.join(", ")}, or empty for nothing. house and affiliate are flights of that tier; thanks names the sponsors listed for readers who have an ad there now`,
+		fill_1: `what shows when nothing is sold: ${STEPS.join(", ")}, or empty for nothing. house, affiliate and network are flights of that tier, and network is another company's tag, for what is left only; thanks names the sponsors listed for readers who have an ad there now`,
 		fill_2: "what shows when that has nothing, the same way",
 		fill_3: "and after that",
+		consent: "true or false: whether another company's tag waits here until the reader let that company in; true unless changed",
 		thanks: `the words before the names in a thank-you, ${MOST_WORDS} characters at most; empty is "${THANK_WORDS}"`,
 		enabled: "true or false",
 	},
@@ -221,7 +225,9 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		img: "an image's key, from the images tool",
 		alt: "what the image or the HTML ad shows",
 		icon: "a square image's key",
-		html: "an HTML ad's own page, with its CSS in <style>. It runs in a sandboxed frame and can load from any https address, so a third-party tag works. {{click}} as a link's href is the url field; clickTag works too",
+		html: "an HTML ad's own page, with its CSS in <style>. It runs in a sandboxed frame and can load from any https address, so a third-party tag works. {{click}} as a link's href is the url field; clickTag works too, and the IAB's macros GDPR, GDPR_CONSENT_123, GPP_STRING and GPP_SID, written as the IAB says, become what the reader chose",
+		companies:
+			"of an HTML ad: each website its code loads from and that company's number on the IAB's vendor list, or none when it needs no consent, such as ads.example 755, fonts.example none. One without a number shows only to readers who allow everyone",
 		size: "an HTML ad's size, such as 300x250; empty is as wide as its slot and as tall as it needs",
 		tags: "true or false: whether its link gets the site's UTM tags",
 	},
@@ -258,7 +264,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		turns: `1 to ${MOST_TURNS}: how often that creative shows against the ones in more`,
 		more: "other creatives of the same sponsor that take turns with it, each with its turns, such as 15:2,18:1; empty is none. Its share of the traffic stays the same",
 		placement_id: "",
-		tier: `${TIERS.join(", ")}. Paid is the usual one. House and affiliate go under a house order and fill what sponsors leave, in the order their placement says. Exclusive is paid with a voice of 100`,
+		tier: `${TIERS.join(", ")}. Paid is the usual one. House, affiliate and network (another company's tag, as an HTML ad) go under a house order and fill what sponsors leave, in the order their placement says. Exclusive is paid with a voice of 100`,
 		voice: "the part of the available traffic it was sold, in percent, such as 25; 0 splits what is left",
 		share: "1 to 100, its weight against the others that split what is left",
 		goal: "times served; 0 is none",
@@ -630,6 +636,12 @@ export const TOOLS: Record<string, Tool> = {
 			country: z.string().default("").describe("Where the reader is, such as US. Empty is not known"),
 			width: z.number().int().min(0).default(1200).describe("The slot's width in pixels, for banners"),
 			beside: z.number().int().min(0).default(0).describe("The ID of a sponsor whose ad another placement of the page shows, to see who steps aside for them"),
+			consent: z
+				.string()
+				.default("any")
+				.describe(
+					"What the reader said of other companies: any (yes to all), no, none (the page has no consent tool), gpc (Global Privacy Control), or the vendor number of the one company they allow",
+				),
 		}),
 		destructive: false,
 		async run({ db, now }, { placement_id: placement, ...asked }) {
@@ -639,7 +651,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				reasons:
-					"in: it can show, by its chance. page, except, device, country, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. hidden: the reader asked their browser not to show this sponsor. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so what fills the rest waits. step: a step before it in the placement's order has it. unused: the placement doesn't show this when nothing is sold. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
+					"in: it can show, by its chance. page, except, device, country, hours, size: its rules. alone: another sponsor is on the page, and one of the two has the whole page. rival: a competitor's ad is on the page. consent: it has another company's code, and the reader didn't let that company in. hidden: the reader asked their browser not to show this sponsor. full: sponsors with a share of voice have all of the traffic. house: sponsors have it, so what fills the rest waits. step: a step before it in the placement's order has it. unused: the placement doesn't show this when nothing is sold. smaller, shown: another flight goes first. goal, pace: it has served enough. Without a reason, its state says why it isn't considered.",
 				sent: tested?.sent,
 				when_nothing_is_sold: tested && { steps: tested.steps, thank_you: tested.steps.includes("thanks") ? tested.thanks : undefined },
 				flights: tested?.flights.map(({ id: flight, ...one }) => ({ ...one, flight: told("flights", flight, all, now) })),
@@ -719,7 +731,7 @@ export const TOOLS: Record<string, Tool> = {
 				...(asked.sponsor === 0 && {
 					placements: path,
 					placements_note:
-						"requests is how often each was asked for an ad, filled how often one was chosen, and thanks how often a thank-you to sponsors was the answer. The rest showed nothing. did has the counts by what ran: cash, trade and free were sold to sponsors, house and affiliate are the site's own.",
+						"requests is how often each was asked for an ad, filled how often one was chosen, and thanks how often a thank-you to sponsors was the answer. The rest showed nothing. did has the counts by what ran: cash, trade and free were sold to sponsors, house, affiliate and network (another company's tag) are the site's own.",
 				}),
 				newsletters_posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
 				not_counted: leftOut(refused),

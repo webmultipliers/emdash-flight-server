@@ -6,6 +6,7 @@
  */
 
 import { adsOf, EACH_AD } from "./ads.ts";
+import { ANYONE, lets, type Reader, readSaid, type Said, UNKNOWN } from "./consent.ts";
 import { type Ad, creativeProblems, type Fields, isSized, served, slotSize } from "./creative.ts";
 import {
 	adOf,
@@ -49,6 +50,8 @@ interface Question {
 	placements: { id: string; token: string; keys: string[]; sizes: string[] }[];
 	device: string;
 	shown: string[];
+	/** Whom the reader lets in, as the website's own consent tool says. */
+	said: Said;
 	/** The sponsors the reader hid, by the names their browser was given for them. */
 	hidden: string[];
 }
@@ -68,7 +71,7 @@ export interface Decision {
 /** What the script asked, or null when it can't be read. Pure. */
 export function read(body: unknown): Question | null {
 	if (typeof body !== "object" || body === null) return null;
-	const { v, site, keys, device, placements, shown = [], hidden } = body as Record<string, unknown>;
+	const { v, site, keys, device, placements, shown = [], hidden, consent } = body as Record<string, unknown>;
 	if (v !== 1 || typeof site !== "string" || !KEY.test(site)) return null;
 	if (!Array.isArray(placements) || placements.length === 0 || placements.length > MOST_PLACEMENTS || !Array.isArray(shown)) return null;
 
@@ -90,6 +93,7 @@ export function read(body: unknown): Question | null {
 		placements: asked,
 		device: typeof device === "string" && Object.hasOwn(DEVICES, device) ? device : "",
 		shown: shown.filter((token): token is string => typeof token === "string").slice(0, MOST_SHOWN),
+		said: readSaid(consent),
 		hidden: Array.isArray(hidden) ? hidden.slice(0, MOST_HIDDEN).filter(isCode) : [],
 	};
 }
@@ -123,10 +127,14 @@ interface FlightRow extends Ad, Delivery {
 	countries: string;
 	weekdays: string;
 	hours: string;
+	/** What a reader has to allow for its ad, and whether the placement's tag and the site's ads wait for that. */
+	needs: string;
+	consent: number;
+	holds: number;
 }
 
 /** What an ad is, by its columns. */
-const AD = ["format", "sponsored", "title", "desc", "ctatext", "url", "img", "img_width", "img_height", "alt", "icon", "code", "size", "tags"];
+const AD = ["format", "sponsored", "title", "desc", "ctatext", "url", "img", "img_width", "img_height", "alt", "icon", "code", "size", "tags", "needs"];
 
 /**
  * The flights in some placements whose order lets them run. A flight runs
@@ -137,7 +145,7 @@ const AD = ["format", "sponsored", "title", "desc", "ctatext", "url", "img", "im
  * looked for where a flight has none.
  */
 const FLIGHTS = (count: number) => `
-	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, p.id AS placement, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours, f.goal,
+	SELECT f.id, o.id AS "order", o.sponsor_id AS sponsor, o.whole, o.campaign, c.tags, c.needs, p.id AS placement, p.consent, (SELECT holds FROM sites WHERE id = p.site_id) AS holds, p.key AS placement_key, p.formats, p.sizes, f.tier, o.kind, f.voice, f.share, f.pages, f.except_pages, f.devices, f.countries, f.weekdays, f.hours, f.goal,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id) ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
@@ -157,13 +165,17 @@ const FLIGHTS = (count: number) => `
 	ORDER BY f.id`;
 
 /** One ad of a flight, as the rules see it. */
-function contender(row: FlightRow, turns: number, site: Site) {
+function contender(row: FlightRow, turns: number, site: Site, reader: Reader) {
 	const size = slotSize(row, parts(row.sizes));
+	const tag = row.tier === "network";
+	// A placement's own tag waits as the placement says, also when its code names nobody. Any other ad waits as the site says.
+	const needs = tag && row.needs === "" && row.format === "html" ? UNKNOWN : row.needs;
 	return {
 		row,
 		creative: row.creative,
 		turns,
 		size,
+		held: (tag ? row.consent : row.holds) === 1 && !lets(needs, reader),
 		problems: [
 			...creativeProblems(row),
 			...(parts(row.formats).includes(row.format) ? [] : ["Its placement doesn’t take its format."]),
@@ -180,7 +192,7 @@ const sellsOf = (rows: unknown[]): Sells => new Map((rows as { id: number; categ
 const neighbor = (sponsor: number, whole: number, sells: Sells): Neighbor => ({ sponsor, categories: sells.get(sponsor) ?? [], whole: whole === 1 });
 
 /** The flights as the rules see them on a day. */
-function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site) {
+function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site, reader: Reader) {
 	return rows.map((flight) => {
 		const others = flight.others === null ? [] : (JSON.parse(flight.others) as Partial<FlightRow>[]);
 		const its = [flight, ...others.map((ad) => ({ ...flight, ...ad }))];
@@ -189,7 +201,7 @@ function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site) 
 			owner: neighbor(flight.sponsor, flight.whole, sells),
 			ads: adsOf({ ...flight, creative_id: flight.creative }).flatMap(({ creative, turns }) => {
 				const row = its.find((ad) => ad.creative === creative);
-				return row ? [contender(row, turns, site)] : [];
+				return row ? [contender(row, turns, site, reader)] : [];
 			}),
 			rules: {
 				pages: parts(flight.pages),
@@ -207,9 +219,9 @@ function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site) 
 }
 
 /** The flights that one placement's request is matched against, with the ended ones, to say so. */
-export async function booked(db: D1Database, site: Site, placement: string, today: string) {
+export async function booked(db: D1Database, site: Site, placement: string, today: string, reader = ANYONE) {
 	const [flights, sponsors] = await db.batch([db.prepare(FLIGHTS(1)).bind("", site.key, placement), db.prepare(CATEGORIES)]);
-	return candidates(flights.results as FlightRow[], today, sellsOf(sponsors.results), site);
+	return candidates(flights.results as FlightRow[], today, sellsOf(sponsors.results), site, reader);
 }
 
 /** Work that may finish after the answer is sent. */
@@ -227,6 +239,8 @@ export async function decide(
 	bot = false,
 	/** Where the request comes from, as Cloudflare says. It is used here and kept nowhere. */
 	country = "",
+	/** Whether the browser sends Global Privacy Control. It is kept nowhere either. */
+	gpc = false,
 ): Promise<Decision | null> {
 	const asked = read(body);
 	if (!asked) return null;
@@ -264,7 +278,7 @@ export async function decide(
 	const today = dayIn(now, site.time_zone);
 	const hour = weekHourIn(now, site.time_zone);
 	const sells = sellsOf(sponsors?.results ?? []);
-	const rows = candidates(flights.results as FlightRow[], today, sells, site);
+	const rows = candidates(flights.results as FlightRow[], today, sells, site, { said: asked.said, gpc, country });
 	const beside = ((owners?.results ?? []) as { id: number; whole: number }[]).map((one) => neighbor(one.id, one.whole, sells));
 	const spots = new Map((placements.results as ({ id: number; key: string; thanks: string } & Fills)[]).map((one) => [one.key, one]));
 	const stepsIn = (key: string) => {

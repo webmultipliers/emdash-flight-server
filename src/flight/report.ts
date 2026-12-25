@@ -75,15 +75,23 @@ export interface Path {
 }
 
 /** What can run in a placement. The first three are sold space, and never one sum with the rest. */
-export const RAN = { cash: "Paid", trade: "Traded", free: "Given free", house: "House ads", affiliate: "Affiliate’s ads" };
-const OURS = ["house", "affiliate"];
+export const RAN = { cash: "Paid", trade: "Traded", free: "Given free", house: "House ads", affiliate: "Affiliate’s ads", network: "Other companies’ tags" };
+const OURS = ["house", "affiliate", "network"];
 
 /** What became of every time a placement was asked for an ad: sold, the site's own, a thank-you or nothing, and what was chosen and never counted. */
-export function splitOf(one: Path): { sold: number; house: number; affiliate: number; thanks: number; nothing: number; lost: number } {
+export function splitOf(one: Path): { sold: number; house: number; affiliate: number; network: number; thanks: number; nothing: number; lost: number } {
 	const sold = Object.entries(one.did).reduce((sum, [kind, did]) => sum + (OURS.includes(kind) ? 0 : did.served), 0);
-	const [house, affiliate] = [one.did.house?.served ?? 0, one.did.affiliate?.served ?? 0];
+	const [house, affiliate, network] = (["house", "affiliate", "network"] as const).map((kind) => one.did[kind]?.served ?? 0);
 	const nothing = Math.max(0, one.requests - one.filled - one.thanks);
-	return { sold, house, affiliate, thanks: one.thanks, nothing, lost: Math.max(0, one.requests - sold - house - affiliate - one.thanks - nothing) };
+	return {
+		sold,
+		house,
+		affiliate,
+		network,
+		thanks: one.thanks,
+		nothing,
+		lost: Math.max(0, one.requests - sold - house - affiliate - network - one.thanks - nothing),
+	};
 }
 
 export const MOST_ROWS = 5000;
@@ -189,7 +197,7 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 			.bind(Date.parse(`${from}T00:00:00Z`) / 1000 - 14 * 3600, sponsor),
 		db
 			.prepare(
-				`SELECT t.placement_id, CASE WHEN f.tier = 'affiliate' THEN f.tier WHEN o.kind = 'house' THEN o.kind WHEN o.kind = 'paid' THEN 'cash' WHEN o.trade <> '' OR o.trade_value IS NOT NULL THEN 'trade' ELSE 'free' END AS ran,
+				`SELECT t.placement_id, CASE WHEN f.tier IN ('affiliate', 'network') THEN f.tier WHEN o.kind = 'house' THEN o.kind WHEN o.kind = 'paid' THEN 'cash' WHEN o.trade <> '' OR o.trade_value IS NOT NULL THEN 'trade' ELSE 'free' END AS ran,
 					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks
 				FROM totals t JOIN flights f ON f.id = t.flight_id JOIN orders o ON o.id = f.order_id
 				WHERE t.day BETWEEN ?1 AND ?2 AND ${of("t.site_id")} GROUP BY 1, 2`,

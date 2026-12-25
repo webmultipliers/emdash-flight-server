@@ -73,7 +73,7 @@ Everything the markup does can be done from JavaScript, and the two can be mixed
 
 | Call | What it does |
 | --- | --- |
-| `flight.setConfig( { targeting, load } )` | Sets the page's targeting, and when slots ask: `lazy` (the default) when a slot is within a screen of being seen, `now` at once, `manual` only when the page calls `request()` |
+| `flight.setConfig( { targeting, load, consent } )` | Sets the page's targeting, and when slots ask: `lazy` (the default) when a slot is within a screen of being seen, `now` at once, `manual` only when the page calls `request()`. `consent` is `true` or `false`: what the reader answered, where the script can't read your [consent tool](consent.md) itself |
 | `flight.defineSlot( { placement, element, sizes, targeting } )` | Makes an element, or the first that fits a selector, a slot. Returns the element, or `null` when it or the placement isn't there |
 | `flight.request( slots )` | Asks for a new ad, for one slot, a list, or all of them |
 | `flight.destroySlots( slots )` | Empties slots and stops using them |
@@ -140,6 +140,8 @@ A link with an address of its own opens that address, so an ad can have several.
 **The size.** Choose one, or let the ad say it: `<meta name="ad.size" content="width=300,height=250">` sets it when the ad is saved. Without a size, the ad is as wide as its slot and as tall as what is in it, up to 1,200 pixels. Use CSS media queries for phones: they see the frame's width.
 
 **Tags of other companies.** Paste a third-party tag as it is. Scripts, pictures, frames and trackers load from any `https://` address. Where the tag wants a click macro, such as `click=%%CLICK_URL_ESC%%`, it is left empty, so the tag's link goes straight to where it leads, and the click is still counted here. `%%CACHEBUSTER%%`, `={random}` and `=[timestamp]` become a new number each time. Whoever's tag it is learns your readers' IP addresses: [privacy.md](privacy.md#your-readers) says what that means for you.
+
+**Consent.** An ad with another company's code can wait until the reader let that company in, and `${GDPR}`, `${GDPR_CONSENT_755}`, `${GPP_STRING}` and `${GPP_SID}` in a tag become what the reader chose: [consent.md](consent.md).
 
 **What it can't do.** An ad runs in a sandboxed frame. It can't read or change your page, or send readers anywhere without a click. It has no cookies or browser storage of its own, and a script that needs them stops with an error. So a tag that only works with cookies doesn't here. An ad that opens another page in its own frame by itself is taken down.
 
@@ -208,6 +210,7 @@ POST /v1/decide
 | `placements[].keys` | What the page is: which of the site's listed addresses it is at, and its targeting. At most 40 |
 | `placements[].sizes` | The sizes there is room for. Without them, no banner is chosen, and no HTML ad with a size |
 | `placements[].token` | When asking again about a slot that shows an ad: that ad's token |
+| `consent` | Whom the reader lets in, for ads with another company's code: `"any"`, `"no"`, `"none"` when the page has no consent tool, or a list of the companies' numbers on the IAB's vendor list, such as `[755]`. Without it, it is `"no"`. It matters only where [such ads wait](consent.md), and is kept nowhere |
 | `shown` | The tokens of ads in the page's other slots, so the same creative isn't chosen twice while there is another |
 
 The reader's country isn't sent: the server knows it from where the request comes from. So ask from the reader's browser. A request from your own server gets ads for the country that is in.
@@ -240,7 +243,7 @@ What `fields` holds depends on `format`:
 | `img`, `alt` | | yes | yes | yes | The picture, at `/v1/image/<img>`, and its description. An HTML ad's `img` can be empty: it is for where the ad can't load |
 | `icon` | | yes | | | The sponsor's square icon, at `/v1/image/<icon>`, or empty |
 | `size` | | | yes | yes | The size to show it in, such as `300x250`. A banner's picture may be twice as large. Empty for an HTML ad that is as wide as its slot |
-| `code` | | | | yes | The ad's page, at `/v1/html/<code>#?clickTag=<url, encoded>` |
+| `code` | | | | yes | The ad's page, at `/v1/html/<code>#?clickTag=<url, encoded>`. For a tag that asks for the reader's choice, add `&gdpr=`, `&gdpr_consent=`, `&gpp=` and `&gpp_sid=` behind it |
 
 A fifth `format`, `thanks`, comes only where a placement [thanks its sponsors](selling.md#when-nobody-bought-a-place). It is no ad: `fields` has `words`, to show in place of the label, and `sponsors`, each with a `name` and a `url` that can be empty. Its `token` keeps it in place when you ask again. Send no counts for it.
 

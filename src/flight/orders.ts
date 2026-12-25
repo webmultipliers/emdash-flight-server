@@ -6,7 +6,13 @@ import { addDays, isDay } from "./time.ts";
 export const KINDS: Record<string, string> = { paid: "Paid", house: "House", comp: "Comp or barter" };
 export const STATUSES: Record<string, string> = { draft: "Draft", authorized: "Authorized", paused: "Paused", completed: "Completed", cancelled: "Cancelled" };
 export const PAYMENTS: Record<string, string> = { "": "Not set", unpaid: "Unpaid", paid: "Paid", overdue: "Overdue" };
-export const TIER_NAMES: Record<string, string> = { exclusive: "Exclusive", paid: "Paid", house: "House", affiliate: "Affiliate" };
+export const TIER_NAMES: Record<string, string> = {
+	exclusive: "Exclusive",
+	paid: "Paid",
+	house: "House",
+	affiliate: "Affiliate",
+	network: "Another company’s tag",
+};
 
 /** What an order brings: money, something else, nothing, or it is the site's own. Each is told apart, and never added to another. */
 export const BRINGS = { cash: "Cash", trade: "Trades", free: "Given free", house: "House" };

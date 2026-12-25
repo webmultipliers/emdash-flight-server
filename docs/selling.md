@@ -32,6 +32,7 @@ Each placement has an order of steps for the times nobody bought. Choose them on
 | --- | --- | --- |
 | **House ads** | Your own ads, such as **Advertise here** or a course of yours | Served, seen and clicked, like any ad |
 | **An affiliate's ad** | An ad with your affiliate link. Make it as a flight in a house order, and choose **Affiliate** as its tier | Served, seen and clicked here. What you earn is in the affiliate program's own reports |
+| **Another company's tag** | A tag of an ad network or another ad server, for what is left only. Paste it as an HTML ad, make it a flight in a house order, and choose **Another company's tag** as its tier | Served, seen and clicked here, apart from everything else. What you earn, and how it counts, is in that company's own reports |
 | **A thank-you to sponsors** | One line with the names of sponsors who have an ad on the website now, each with a link to their website | Only how often it was the answer. It is no ad of anyone's, so nothing in it is counted |
 | **Nothing** | The slot closes | How often nothing showed |
 
@@ -42,9 +43,12 @@ Until you change it, a placement shows house ads and then nothing, as it always 
 - **A house ad in a placement without that step doesn't show**, and its flight says so.
 - **An affiliate's ad is an ad**, so it has your label like every other one. Many programs and countries also want you to say that you earn from it: put that in its words.
 
+- **Another company's tag changes something for your readers.** That company learns the IP address and browser of whoever gets it. So it is off until you choose it in a placement, and the placement's screen says what it means, with words for your privacy policy. It waits until your site's consent tool says that the reader let the company in, and never loads for a browser that sends Global Privacy Control. Until then the next step has its turn. [Consent](consent.md) says how that works.
+- **One press turns such tags off everywhere:** **Turn off other companies' tags everywhere**, on the Placements screen while any placement has one. Only an administrator can.
+
 **Test a request**, under **Delivery**, shows each step, which one fills the rest, and why the others don't.
 
-**Reports**, **Placements** then says for the days you choose how often each placement was asked for an ad, and how that splits: sold, your own ads, a thank-you, or nothing. Below it, sold ads and your own are side by side with how often they were served, seen and clicked. Ads that were traded or given free count as sold, and have a row of their own. It says what was, and puts no price on what wasn't sold.
+**Reports**, **Placements** then says for the days you choose how often each placement was asked for an ad, and how that splits: sold, your own ads, another company's tags, a thank-you, or nothing. Below it, sold ads and your own are side by side with how often they were served, seen and clicked. Ads that were traded or given free count as sold, and have a row of their own. It says what was, and puts no price on what wasn't sold.
 
 ## The media kit
 

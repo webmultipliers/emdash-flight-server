@@ -334,7 +334,7 @@ function ads({ all, stood }: Now): string {
 		<ol><li><strong>Who fits.</strong> A flight counts only if its order is authorized, today is one of its days, and the page, device, country, hour and size are ones it is for.</li>
 			<li><strong>Who was sold a share.</strong> A flight with a share of voice gets that part of the views: 25% is every fourth one.</li>
 			<li><strong>Who splits the rest.</strong> Other paid flights share what is left.</li>
-			<li><strong>What you show instead.</strong> When no paid flight splits it, the placement’s own steps have what is left, in your order: house ads, an affiliate’s ad or a thank-you to sponsors. The first that has something shows. If none has, whoever was sold a share has it too. A house ad that says “Advertise here” stops while the page for sponsors it leads to is off.</li></ol>
+			<li><strong>What you show instead.</strong> When no paid flight splits it, the placement’s own steps have what is left, in your order: house ads, an affiliate’s ad, another company’s tag or a thank-you to sponsors. The first that has something shows. If none has, whoever was sold a share has it too. A house ad that says “Advertise here” stops while the page for sponsors it leads to is off.</li></ol>
 		<p>Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. A pause works at the next request.</p>
 		<h2>Your placements now</h2>${placed.join("") || "<p>There is no placement yet.</p>"}
 		<h2>Why this ad, and not that one?</h2><p>Ask as one of your pages would, and see why each flight wins or loses.</p>${open("test", "Test a request")}
@@ -498,6 +498,11 @@ function counting({ all, did }: Now): string {
 				? `Readers of ${asking.join(", ")} can press an ad’s label to learn who it is from, and report it with one of four reasons. A report reaches you by email and is on the Overview. Only how often each reason came is kept. They can also stop seeing a sponsor: their browser remembers that, and the server is never told who asked.`
 				: "Readers can ask why they see an ad, report it, and stop seeing a sponsor, once you turn on <strong>Readers can ask why they see an ad</strong> on a site’s screen.";
 		})()}</p>
+		<p>An HTML ad can load code from other companies. ${(() => {
+			const names = (some: typeof all.sites) => some.map((one) => esc(one.name)).join(", ");
+			const [hold, wait] = [all.sites.filter((one) => one.holds), all.sites.filter((one) => one.waits)];
+			return `${hold.length > 0 ? `On ${names(hold)} it shows only once your consent tool says that the reader let them in.` : "None of your sites waits for the reader’s consent to that yet: a site’s screen has it under <strong>Consent</strong>."}${wait.length > 0 ? ` On ${names(wait)} no ad at all is asked for before that.` : ""}`;
+		})()} <a href="/guide/docs/consent">Which ads need consent, and how to ask for it</a></p>
 		${open("reports", "Reports, and a file for each sponsor")}`;
 }
 

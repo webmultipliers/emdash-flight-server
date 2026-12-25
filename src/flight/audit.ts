@@ -11,6 +11,7 @@
  * Everything but audit() is pure.
  */
 
+import { EACH_AD } from "./ads.ts";
 import { type Candidate, compete, explain, type Fills, spentBy, stepsOf, voiceOf } from "./engine.ts";
 import { kindFits, shared, SOLD } from "./orders.ts";
 import { opens, parts } from "./pages.ts";
@@ -35,6 +36,7 @@ export type Why =
 	| "full"
 	| "rival"
 	| "own"
+	| "consent"
 	| "hidden"
 	| "spare"
 	| "unknown";
@@ -123,7 +125,8 @@ export interface Facts {
 	/** The first and the last day, both over. */
 	from: string;
 	to: string;
-	site: { id: number; enabled: number; time_zone: string };
+	/** Holds is whether its ads with another company's code wait for the reader's consent. */
+	site: { id: number; enabled: number; time_zone: string; holds?: number };
 	placements: ({ id: number; enabled: number } & Partial<Fills>)[];
 	/** Every flight of those placements that could show on these days, and their orders, as they are now. */
 	flights: FlightThen[];
@@ -140,6 +143,8 @@ export interface Facts {
 	ceiling: { day: string; flight_id: number }[];
 	/** The days on which a reader's browser had been asked not to show its sponsor. */
 	hidden: { day: string; flight_id: number }[];
+	/** The flights with an ad that a reader has to let another company in for, as their ads are now. */
+	needing?: number[];
 }
 
 /** The longest an audit looks back, in days. */
@@ -181,6 +186,10 @@ export function undone<T extends object>(record: T, what: string, words: Partial
 	}
 	const turned = /(?:^|, )turned (on|off)(?:,|$)/i.exec(what);
 	if (turned && "enabled" in before) before.enabled = turned[1] === "on" ? 0 : 1;
+	if ("holds" in before) {
+		const [found, not] = /(?:^|, )ads with other companies’ code (no longer )?wait for consent/i.exec(what) ?? [];
+		if (found !== undefined) before.holds = not ? 1 : 0;
+	}
 	if ("status" in before) {
 		if (what === "Paused") before.status = "authorized";
 		else if (what === "Resumed") before.status = "paused";
@@ -242,6 +251,7 @@ export function audited(facts: Facts): Audited[] {
 	const asked = new Map(facts.requests.map((one) => [`${one.day} ${one.placement_id}`, one]));
 	const busy = new Set([...facts.requests.filter((one) => one.requests > 0), ...facts.totals].map((one) => one.day));
 	const over = new Set(facts.ceiling.map((one) => `${one.day} ${one.flight_id}`));
+	const needing = new Set(facts.needing);
 	const unwanted = new Set(facts.hidden.map((one) => `${one.day} ${one.flight_id}`));
 	const sells = new Map(facts.categories.map((one) => [one.id, parts(one.categories)]));
 	const neighbor = ({ sponsor_id: sponsor, whole }: OrderThen) => ({ sponsor, whole: whole === 1, categories: sells.get(sponsor) ?? [] });
@@ -319,7 +329,7 @@ export function audited(facts: Facts): Audited[] {
 			// Where nothing changes in a day, one hour stands for all of them.
 			const hours = hourly || changed.has(hourOf(day) / 24) ? Array.from({ length: 24 }, (_, hour) => hour) : [12];
 			const why = new Set<Why>();
-			let [due, spare, crowd] = [0, false, false];
+			let [due, spare, crowd, held] = [0, false, false, false];
 			let ran = false;
 			for (const clock of hours) {
 				const hour = hourOf(day, clock);
@@ -344,6 +354,9 @@ export function audited(facts: Facts): Audited[] {
 				const chance = chanceOf(one, near, hour, day);
 				const others = near.filter((each) => each !== one && each.at(hour).placement_id === flight.placement_id && runs(each, hour) && isAimed(each.at(hour)));
 				if (isAimed(flight)) aimed = true;
+				if (open.at(hour).holds === 1 && needing.has(one.id)) held = true;
+				// Where a reader didn't let its company in, a tag took nothing.
+				if (near.some((each) => each.at(hour).tier === "network" && each.at(hour).placement_id === flight.placement_id && runs(each, hour))) spare = true;
 				if (voice > 0) {
 					voices.push(voice);
 					due += voice / 100 / hours.length;
@@ -375,6 +388,7 @@ export function audited(facts: Facts): Audited[] {
 			else if (spent && less) why.add(spent);
 			if (over.has(`${day} ${one.id}`)) why.add("ceiling");
 			if (crowd && less) why.add("crowd");
+			if (less && held) why.add("consent");
 			if (less && unwanted.has(`${day} ${one.id}`)) why.add("hidden");
 			if (spare && got !== null && got > due) why.add("spare");
 			const sponsors: string[] = [];
@@ -442,6 +456,10 @@ const SAYS: Record<Why, [string, string]> = {
 	aimed: ["Bookings for some pages, devices or countries only were sold on top", "The spot was shared with more advertisers on some pages"],
 	full: ["All of it was sold to others, so nothing was left to split", "Nothing was left to share"],
 	rival: ["A sponsor it is never beside was on the website", "An advertiser yours is never shown beside was on the website"],
+	consent: [
+		"It waits for readers to agree to another company’s code, and not all of them did",
+		"Your ad loads files from another company, and not every reader agreed to that",
+	],
 	hidden: ["Readers had asked their browser not to show this sponsor", "Some readers chose not to see your ads"],
 	own: ["Another flight of its order showed there", "Another of your ads showed there"],
 	spare: ["Nobody else took the rest", "Part of the spot wasn’t sold, and you had it too"],
@@ -505,15 +523,15 @@ export async function audit(db: D1Database, about: About, now: number, sites?: n
 	const period = "from" in about ? about : null;
 	const { results: asked } = await db
 		.prepare(
-			`SELECT f.id, f.placement_id, MAX(f.starts, o.starts) AS starts, s.id AS site, s.enabled, s.time_zone
+			`SELECT f.id, f.placement_id, MAX(f.starts, o.starts) AS starts, s.id AS site, s.enabled, s.time_zone, s.holds
 			FROM flights f JOIN orders o ON o.id = f.order_id JOIN placements p ON p.id = f.placement_id JOIN sites s ON s.id = p.site_id
 			WHERE ${of} AND ${SOLD("f.tier")} AND o.status <> 'draft' ${sites ? `AND s.id IN ${listOf(sites)}` : ""} ORDER BY f.id DESC LIMIT ${MOST_AUDITED + 1}`,
 		)
 		.bind("flight" in about ? about.flight : "order" in about ? about.order : about.sponsor, ...(period ? [period.from, period.to] : []))
-		.all<{ id: number; placement_id: number; starts: string; site: number; enabled: number; time_zone: string }>();
+		.all<{ id: number; placement_id: number; starts: string; site: number; enabled: number; time_zone: string; holds: number }>();
 	const some = asked.slice(0, MOST_AUDITED);
 	const all: Audited[] = [];
-	for (const site of [...new Map(some.map((one) => [one.site, { id: one.site, enabled: one.enabled, time_zone: one.time_zone }])).values()]) {
+	for (const site of [...new Map(some.map((one) => [one.site, { id: one.site, enabled: one.enabled, time_zone: one.time_zone, holds: one.holds }])).values()]) {
 		const its = some.filter((one) => one.site === site.id);
 		const yesterday = addDays(dayIn(now, site.time_zone), -1);
 		const to = period && period.to < yesterday ? period.to : yesterday;
@@ -536,7 +554,7 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 	const days = Array.from({ length: Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1 }, (_, index) => addDays(from, index));
 	const ids = JSON.stringify(about);
 	const PLACES = "(SELECT id FROM placements WHERE site_id = ?1)";
-	const [placements, requests, totals, categories, ceiling, hidden] = await db.batch([
+	const [placements, requests, totals, categories, ceiling, hidden, needing] = await db.batch([
 		db.prepare("SELECT id, enabled, fill_1, fill_2, fill_3 FROM placements WHERE site_id = ?1").bind(site.id),
 		// Each day and placement is found by its key, so other sites' rows aren't read.
 		db
@@ -558,6 +576,11 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 		db
 			.prepare(`SELECT day, flight_id FROM hidden_totals WHERE day BETWEEN ?2 AND ?3 AND site_id = ?1 AND flight_id IN (SELECT value FROM json_each(?4))`)
 			.bind(site.id, from, to, ids),
+		db
+			.prepare(
+				`SELECT f.id FROM flights f WHERE f.id IN (SELECT value FROM json_each(?1)) AND EXISTS (SELECT 1 FROM creatives c WHERE c.needs <> '' AND c.id IN (SELECT CAST(value AS INTEGER) FROM ${EACH_AD("f")}))`,
+			)
+			.bind(ids),
 	]);
 	const counted = totals.results as Facts["totals"];
 	const there = JSON.stringify([...new Set([...about, ...counted.map((one) => one.flight_id)])]);
@@ -609,5 +632,6 @@ async function factsOf(db: D1Database, site: Facts["site"], about: number[], fro
 		before: before.results as Facts["before"],
 		ceiling: ceiling.results as Facts["ceiling"],
 		hidden: hidden.results as Facts["hidden"],
+		needing: (needing.results as { id: number }[]).map((one) => one.id),
 	};
 }

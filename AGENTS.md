@@ -47,6 +47,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/advertise.ts`     | The "Advertise here" ad, opening the page it leads to, and hiding the first steps on the Overview |
 | `src/flight/fills.ts`         | What a placement shows when nobody bought it: its steps in words, and how each is counted. Pure  |
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
+| `src/flight/consent.ts`       | Whether a reader lets in the companies whose code an ad has: what the script says, what an ad needs, and the words about it. Pure |
 | `src/flight/creative.ts`      | The formats (text ad, image ad, banner, HTML ad), their limits, and what is wrong with a message                 |
 | `src/flight/pages.ts`         | Page addresses and targeting keys, and which pages, devices and spaces a flight is for          |
 | `src/flight/countries.ts`     | Countries, as they are typed and as Cloudflare says them. Pure                                  |
@@ -202,6 +203,7 @@ By subject. Read the ones for what you change.
 - Who is never beside whom is decided by `apart()` (`engine.ts`), from the owners of what the page shows (`beside`): two sponsors with a category in common, or anyone and an order that has the whole page (`whole`). The placements of a page choose in the order of `inOrder()`, or an ad would lose a part of what it was sold. Categories are read only when a page has more than one ad.
 - A `whole` order is drawn once for a page, in its first placement. What it wins there it has everywhere, so its share of voice is a share of pages.
 - What shows where nothing is sold is the placement's steps (`fill_1` to `fill_3`, `stepsOf()` in `engine.ts`), which `explain()` takes one after the other. A step that is a tier has flights under a house order (`isFilling()`); a new one goes in `STEPS`, and its words and how it is counted in `fills.ts`. Ask `SOLD()` or `isFilling()` whether a tier is sold, never `tier <> 'house'`. When no step has anything, sponsors with a share have all of it.
+- The step `network` is another company's tag: an HTML ad in a house order, for what is left only, off until a placement names it. `dropTags()` (`store.ts`) takes it out of every placement at once, and stays one press.
 - A thank-you to sponsors is an answer without a flight (`THANKS_ID`), so nothing about it is counted but how often it was given, in the row a request writes anyway. It names only `listed` sponsors who may stand beside what the page shows (`thanked()` in `named.ts`), in under 1 KB.
 - Availability has no rules of its own: it asks `explain()`. It only warns and advises, and never changes what a request is answered. Drafts and paused orders hold their days. The page for sponsors says which days are free, never who has the others.
 - A goal counts served impressions. `spentBy()` (`engine.ts`) stops a flight at its goal, and for the day at today's part of it; a message already drawn stays past today's part.
@@ -212,6 +214,14 @@ By subject. Read the ones for what you change.
 - A reader's country comes from Cloudflare with each request (`countryIn()` in `router.ts`). It is used to choose an ad, and is never stored, logged or sent back. A flight for some countries doesn't show where the country isn't known.
 - `standing()` in `store.ts` says in words what `decide.ts` does. Change both; `tests/records.test.ts` holds them together.
 - A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
+
+### Consent
+
+- Flight is no consent tool: it asks no reader, keeps no answer and never says that an ad needs no consent. `flight.js` reads the page's own tool (TCF, GPP, or `setConfig({ consent })`) and sends one word (`consent`), which `lets()` (`consent.ts`) judges with Global Privacy Control and the country. It is used to choose and never stored. Anything unclear is a no, and no page waits for an answer.
+- What an ad needs (`needs`) follows from its code and from the companies the operator typed. Only `coded()` and `upload()` (`html.ts`) write it, and one from a form or a tool is dropped. `weighAll()` fills it in for old records.
+- An ad is held back where its site says so (`holds`), a tag as a step where its placement does (`consent`). `holds` is 2 for a site from before 0.67.0 where nobody has said, and its ads don't wait: an update never stops a sold ad. The Overview says so while such an ad is live.
+- A reader's choice as the tools write it goes from the page into an ad's frame after the `#`, so this server never gets it (`choice()` in `client/flight.js`, `client/frame.js`). The frame's sandbox stays as it is.
+- A site that waits (`waits`) asks for nothing before a yes: `may()` in `client/flight.js` is the one place that says so.
 
 ### Counting
 

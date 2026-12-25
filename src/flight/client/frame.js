@@ -16,7 +16,8 @@
 	const PATIENCE = 5000;
 	const NAMES = ["clickTag", "clickTAG", "ClickTag", "clicktag"];
 
-	const given = new URLSearchParams(window.location.hash.slice(2)).get("clickTag") ?? "";
+	const sent = new URLSearchParams(window.location.hash.slice(2));
+	const given = sent.get("clickTag") ?? "";
 	// Opened by itself, it is nobody's ad and leads nowhere.
 	const url = window.parent !== window && /^https?:\/\//i.test(given) ? given : "";
 	const tell = (step, more) => window.parent.postMessage({ flight: 1, step, ...more }, "*");
@@ -102,4 +103,18 @@
 		new ResizeObserver(measure).observe(page);
 		arrive();
 	});
+
+	/** The ad's own page, where the reader's choice goes into it, or null when it follows this script as it is. */
+	const page = __FLIGHT_PAGE__;
+	if (page !== null) {
+		// Nothing but what those strings are made of, because this becomes HTML.
+		const choice = (name) => (sent.get(name) ?? "").replace(/[^\w.~,-]/g, "");
+		document.write(
+			page
+				.replace(/\$\{GDPR\}/g, () => choice("gdpr"))
+				.replace(/\$\{GDPR_CONSENT_\d+\}/g, () => choice("gdpr_consent"))
+				.replace(/\$\{GPP_STRING(?:_\d+)?\}/g, () => choice("gpp"))
+				.replace(/\$\{GPP_SID\}/g, () => choice("gpp_sid")),
+		);
+	}
 })();

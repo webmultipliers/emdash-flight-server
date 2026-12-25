@@ -21,6 +21,12 @@ export interface Site {
 	why: boolean;
 	/** Whether its ads are timed: how long each stayed in view once it was seen, up to a few seconds (count.ts). */
 	timing: boolean;
+	/** Whether an ad with another company's code waits until the reader lets that company in (consent.ts). */
+	holds: boolean;
+	/** Whether nobody has said so yet, because the site is from before there was a choice. Its ads don't wait then. */
+	unasked: boolean;
+	/** Whether no ad at all is asked for before the reader said yes. */
+	waits: boolean;
 	/** The UTM tags its ads' links get, or empty. */
 	utm: string;
 	/** What a sponsor accepts with a request, or empty. */
@@ -48,7 +54,7 @@ export interface Site {
 	ceiling: number;
 }
 
-export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "listing" | "why" | "timing"> & {
+export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "listing" | "why" | "timing" | "holds" | "unasked" | "waits"> & {
 	domains: string;
 	enabled: number;
 	pages: string;
@@ -56,6 +62,8 @@ export type SiteRow = Omit<Site, "domains" | "enabled" | "pages" | "selling" | "
 	listing: number;
 	why: number;
 	timing: number;
+	holds: number;
+	waits: number;
 };
 
 /** The least, the usual and the most a site's daily limit can be. The usual is far above most sites' days, so it only stops a flood. */
@@ -78,6 +86,9 @@ export function toSite(row: SiteRow): Site {
 		listing: row.listing === 1,
 		why: row.why === 1,
 		timing: row.timing === 1,
+		holds: row.holds === 1,
+		unasked: row.holds === 2,
+		waits: row.waits === 1,
 		pages: JSON.parse(row.pages) as Page[],
 	};
 }

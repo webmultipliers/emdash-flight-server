@@ -4,6 +4,7 @@ import type { Block, FormField } from "@emdash-cms/blocks/server";
 
 import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
+import { TAG_CHANGES } from "../consent.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
 import { TIERS } from "../engine.ts";
 import { STEP_NAMES, THANK_WORDS } from "../fills.ts";
@@ -27,7 +28,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 		["Payment", ["payment", "due", "parts", "pay_url", "reference", "prepaid", "deposit"]],
 		["For the sponsor", ["reports", "shares", "campaign"]],
 	],
-	placements: [["When nothing is sold", ["fill_1", "fill_2", "fill_3", "thanks"]]],
+	placements: [["When nothing is sold", ["fill_1", "fill_2", "fill_3", "consent", "thanks"]]],
 	packages: [
 		["What it sells", ["placements", "pages", "choose", "whole", "voice", "newsletter_id", "issues", "days", "post", "site_id"]],
 		["Price", ["amount", "currency", "post_price", "issues_price", "offers_until", "prepaid"]],
@@ -37,6 +38,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	],
 	sites: [
 		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing"]],
+		["Consent", ["holds", "waits"]],
 		["Selling", ["selling", "listing", "logo", "color", "pitch", "terms"]],
 		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
 		["Invoices", ["business", "pay_to", "tax_label", "invoice_prefix", "invoice_first"]],
@@ -208,6 +210,14 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				},
 				{ ...input("alt", "What the image or the HTML ad shows, for people who can’t see it"), condition: pictured },
 				{ ...picture("icon", "Sponsor’s icon, square (optional)", "No icon"), condition: image },
+				{
+					...input(
+						"companies",
+						"Companies its code loads from (optional): each website, then the company’s number on the IAB’s vendor list, or none if it needs no consent. An ad with a company that has no number shows only to readers who allow everyone",
+						{ placeholder: "ads.example 755, fonts.example none" },
+					),
+					condition: coded,
+				},
 				toggle(
 					"UTM tags on its link",
 					"Adds the site’s tags, so the sponsor finds the visits in their analytics. A link with UTM tags of its own keeps those.",
@@ -377,6 +387,12 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				select("fill_1", "First", steps, "house"),
 				{ ...select("fill_2", "If there is none", steps, ""), condition: { field: "fill_1", neq: "" } },
 				{ ...select("fill_3", "And then", steps, ""), condition: { field: "fill_2", neq: "" } },
+				...["fill_1", "fill_2", "fill_3"].map(
+					(field): FormField => ({
+						...toggle("The tag waits for the reader’s consent", TAG_CHANGES, "consent"),
+						condition: { field, eq: "network" },
+					}),
+				),
 				input("thanks", "Words of the thank-you (optional). It names sponsors with an ad on the website now, if their own screen lets readers know them", {
 					placeholder: THANK_WORDS,
 				}),
@@ -713,6 +729,19 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"Count how long ads stay in view",
 					"Reports then say how many seconds an ad stayed in view on average, once it was seen, up to 10. An ad that was seen is counted when it leaves view, after 10 seconds or when the page goes, instead of after one second, so a few may be lost where a browser closes at that moment.",
 					"timing",
+					"0",
+				),
+				toggle(
+					"Ads with another company’s code wait for consent",
+					"An HTML ad that loads something from another company shows only once the reader let that company in, with the site’s own consent tool. Until then the next ad shows. In Europe, a page without such a tool counts as a no.",
+					"holds",
+					// A new site waits. One from before does what it did.
+					site ? "false" : "true",
+				),
+				toggle(
+					"No ad before the reader agrees",
+					"The script asks for no ad at all until the consent tool, or the page itself, says yes. Without either, no ad ever shows.",
+					"waits",
 					"0",
 				),
 				input("utm", "UTM tags for its ads’ links. {site}, {placement} and {order} are filled in (leave empty for none)", { or: record ? "" : TAGS }),

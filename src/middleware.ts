@@ -234,7 +234,7 @@ async function htmlAd(request: Request, url: URL, user: { id: string; role: numb
 		await permit(db, person, { type: "form_submit", action_id: `save:creatives:${id}`, values: {} }, now);
 		if (!posted) return page(htmlPage(ad));
 		if (ad.archived) throw new Problem("This creative is archived. Bring it back first.");
-		const { values, left } = await upload(db, bucket, new Uint8Array(await request.arrayBuffer()), now);
+		const { values, left } = await upload(db, bucket, new Uint8Array(await request.arrayBuffer()), now, ad.companies);
 		await save(db, "creatives", id, values, { name: user.email, via: "screen", sites: person.sites }, now);
 		return left.length === 0
 			? say(200, "Uploaded. Showing it.", `${HTML_PAGE}?creative=${id}`)

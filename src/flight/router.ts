@@ -48,7 +48,9 @@ import { isBot } from "./bots.ts";
 import { count } from "./count.ts";
 import { follow, TRAP } from "./clicks.ts";
 import { IMAGE_KEY, IMAGE_TYPES, isWorded } from "./creative.ts";
+import { MOST_COMPANIES } from "./consent.ts";
 import { decide } from "./decide.ts";
+import { type Fills, stepsOf } from "./engine.ts";
 import { feed } from "./feeds.ts";
 import { serveHtml } from "./html.ts";
 import { isLinkKind } from "./links.ts";
@@ -165,7 +167,17 @@ const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => consol
 
 async function onDecide(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await flooding(request, env, "decide")) return refused();
-	const decision = await decide(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), later, undefined, bot(request), countryIn(request));
+	const decision = await decide(
+		env.FLIGHT_DB,
+		body,
+		request.headers.get("Origin"),
+		clock(),
+		later,
+		undefined,
+		bot(request),
+		countryIn(request),
+		request.headers.get("Sec-GPC") === "1",
+	);
 	return decision ? Response.json(decision) : refused();
 }
 
@@ -288,7 +300,8 @@ async function htmlAd(request: Request, env: FlightEnv, path: string, server: st
 	}
 }
 
-interface PlacementRow {
+interface PlacementRow extends Fills {
+	consent: number;
 	key: string;
 	selector: string;
 	position: string;
@@ -317,17 +330,21 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 	if (before && clock() - before.at < SCRIPT_HERE) return send(before);
 	try {
 		await ready(db);
-		const [sites, placements] = await db.batch([
+		const [sites, placements, needing] = await db.batch([
 			db.prepare("SELECT * FROM sites WHERE key = ?").bind(key),
 			db
 				.prepare(
-					"SELECT key, selector, position, formats, sizes, height FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id",
+					"SELECT key, selector, position, formats, sizes, height, consent, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND site_id = (SELECT id FROM sites WHERE key = ?) ORDER BY id",
 				)
 				.bind(key),
+			// The companies its ads can need, which the script asks the site's consent tool about.
+			db.prepare("SELECT DISTINCT needs FROM creatives WHERE needs <> ''"),
 		]);
 		const row = (sites.results as SiteRow[])[0];
 		if (!row) return new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...SCRIPT, "Cache-Control": "no-store" } });
 		const site = toSite(row);
+		const needs = [...new Set((needing.results as { needs: string }[]).flatMap((one) => parts(one.needs)))];
+		const tags = (placements.results as PlacementRow[]).some((one) => one.consent === 1 && stepsOf(one).includes("network"));
 		const config = {
 			server,
 			site: site.key,
@@ -336,6 +353,15 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 			...(site.why && { why: site.name }),
 			// Whether to say how long each ad stayed in view.
 			...(site.timing && { time: true }),
+			// Whether to say whom the reader lets in, and which companies to ask about.
+			...((tags || (site.holds && needs.length > 0)) && {
+				consent: needs
+					.map(Number)
+					.filter((one) => one > 0)
+					.slice(0, MOST_COMPANIES),
+			}),
+			// Whether to ask for nothing before the reader said yes.
+			...(site.waits && { wait: true }),
 			pages: site.pages
 				.map((page) => page.key)
 				.filter(isAddress)

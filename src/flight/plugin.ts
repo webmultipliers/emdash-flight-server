@@ -66,6 +66,7 @@ import {
 	remove,
 	requestsOf,
 	save,
+	dropTags,
 	setPaused,
 	setPreview,
 	type Table,
@@ -355,6 +356,11 @@ async function act(
 		const known = which === "new" ? null : Number(which);
 		const values = table === "creatives" ? await sized(library, await coded(db, known, interaction.values, now)) : interaction.values;
 		const id = await save(db, table, known, values, actor, now, drawnAt(interaction.block_id));
+		if (table === "placements" && [values.fill_1, values.fill_2, values.fill_3].includes("network"))
+			return {
+				place: { view: table, id },
+				done: "Saved. The company behind the tag learns the IP address and browser of readers who get it. Words for your privacy policy are below.",
+			};
 		// What the steps on the Overview asked for leads back to them.
 		if (which === "new" && about === "overview") return { place: { view: "overview" }, done: "Added. Here is the next step." };
 		return { place: { view: table, id }, done: which === "new" ? "Added." : "Saved." };
@@ -363,6 +369,13 @@ async function act(
 	const { value } = interaction;
 	if (action.startsWith("go:")) return { place: toPlace(value) };
 	switch (action) {
+		case "tags-off": {
+			const many = await dropTags(db, actor, now);
+			return {
+				place: page,
+				done: many === 0 ? "No placement shows another company’s tag." : `Off in ${many === 1 ? "1 placement" : `${many} placements`}, at once.`,
+			};
+		}
 		case "pause":
 		case "resume":
 			await setPaused(db, Number(value), action === "pause", actor, now);

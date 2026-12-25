@@ -299,6 +299,7 @@ test("a question is read or refused", () => {
 		placements: [{ id: "sidebar", token: "", keys: [], sizes: [] }],
 		device: "",
 		shown: ["a"],
+		said: "no",
 		hidden: [],
 	});
 	assert.deepEqual(
@@ -322,6 +323,7 @@ test("a question is read or refused", () => {
 			],
 			device: "phone",
 			shown: [],
+			said: "no",
 			hidden: [],
 		},
 	);

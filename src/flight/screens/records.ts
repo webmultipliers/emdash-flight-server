@@ -9,7 +9,8 @@ import { story, talkedOn } from "../talk.ts";
 import { amending } from "./amending.ts";
 import { lining } from "./prices.ts";
 import { VERSIONS_PAGE } from "../versions.ts";
-import { type Code, codeNotes } from "../html.ts";
+import { sayCompanies, TAG_WORDS } from "../consent.ts";
+import { type Code, codeNotes, outside } from "../html.ts";
 import { adsOf, holds, MOST_ADS, MOST_TURNS, split } from "../ads.ts";
 import { auditOf, audits } from "./audit.ts";
 import { creativeProblems, IMAGE_KEY, isWorded } from "../creative.ts";
@@ -17,7 +18,7 @@ import type { Clicked } from "../clicks.ts";
 import { fitsOn } from "../credits.ts";
 import { LINK_KINDS, linkAddress, type LinkKind, type Links } from "../links.ts";
 import { issueProblems } from "../newsletters.ts";
-import { fromUnits, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule } from "../orders.ts";
+import { fromUnits, lapsed, MOST_PARTS, owing, type Part, priceIn, renewed, renewsUntil, schedule, TIER_NAMES } from "../orders.ts";
 import { pricedLines } from "../prices.ts";
 import { renewsOn } from "../billing.ts";
 import { offerProblems, stoppedWord } from "../sites.ts";
@@ -226,9 +227,39 @@ const putAway: Block = {
 /** The page that takes an HTML ad's files and shows the ad. */
 export const HTML_PAGE = "/_emdash/admin/flight-html";
 
+/** One press that takes other companies' tags out of every placement. It is there while one shows them. */
+const tagsOff = (all: Records): Block[] =>
+	all.placements.some((one) => stepsOf(one).includes("network"))
+		? [
+				{
+					type: "actions",
+					elements: [
+						{
+							type: "button",
+							action_id: "tags-off",
+							label: "Turn off other companies’ tags everywhere",
+							value: "",
+							style: "danger",
+							confirm: {
+								title: "Turn them off everywhere?",
+								text: "Every placement stops showing another company’s tag at once, and goes on with its other steps. To bring one back, choose it in its placement again.",
+								confirm: "Turn them off",
+								deny: "Cancel",
+								style: "danger",
+							},
+						},
+					],
+				},
+			]
+		: [];
+
+/** The vendor list of the IAB's consent framework, where companies have their numbers. */
+const VENDORS = "https://iabeurope.eu/vendor-list-tcf/";
+
 /** What an HTML ad is made of, and the way to its files. */
 function made(creative: Creative, code: Code | undefined, server: string): Block[] {
 	const files = code ? (JSON.parse(code.files) as [string, number][]) : [];
+	const hosts = code ? outside(code.html) : [];
 	return [
 		{
 			type: "section",
@@ -249,6 +280,15 @@ function made(creative: Creative, code: Code | undefined, server: string): Block
 				target: { kind: "external", url: `${server}${HTML_PAGE}?creative=${creative.id}` },
 			},
 		},
+		...(hosts.length > 0
+			? [
+					{
+						type: "section",
+						text: `The companies a reader has to allow for it, where the site or the placement waits for that: ${sayCompanies(hosts, creative.companies).join(", ")}. Say below what is missing. A script can bring more companies than its own, so ask whoever made the ad.`,
+						accessory: { type: "link", label: "Look up a number", appearance: "secondary", target: { kind: "external", url: VENDORS } },
+					} as Block,
+				]
+			: []),
 	];
 }
 
@@ -1424,6 +1464,16 @@ function related(view: Table, id: number, all: Records, stood: Stood[], details:
 				...by,
 				...offerBlocks(one, all, stood, server, day, "placements"),
 				...unsold(one, stood),
+				...(stepsOf(one).includes("network")
+					? [
+							{
+								type: "context",
+								text: `Paste the tag as an HTML ad, and put it here as a flight in a house order with the tier “${TIER_NAMES.network}”. Words for your privacy policy, to finish and check:`,
+							} as Block,
+							{ type: "code", language: "jsonc", code: TAG_WORDS } as Block,
+							...tagsOff(all),
+						]
+					: []),
 				...lateness(one, all, details.lately ?? new Map(), day),
 				{ type: "actions", elements: [go("Test a request", { view: "test", given: { placement: String(id) } })] },
 				heading(all.flights.length < NEWEST ? "Flights" : `Its newest ${NEWEST} flights`),

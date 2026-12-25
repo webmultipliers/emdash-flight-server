@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.2
+
+The two longest guides are two pages each now. Nothing else changes, and an ad costs what it did.
+
+- [Running a booking](docs/bookings.md) goes from a sponsor's request to their results: getting the ad ready, changes while it runs, renewing, accounts for sponsors, and whether they got what they bought. [Selling to sponsors](docs/selling.md) keeps your page for them, prices and offers.
+- [Ads without the script](docs/client.md) is for whoever writes an app or a client of their own. [For developers](docs/implementation.md) keeps what a website needs.
+
 ## 0.99.1
 
 Three fixes, and the guides were checked against the code. An ad costs what it did.

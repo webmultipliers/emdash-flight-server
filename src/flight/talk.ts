@@ -9,7 +9,7 @@
 import { alerting } from "./alerts.ts";
 import { type Answer, DAILY, sentTogether } from "./approvals.ts";
 import type { Ad } from "./creative.ts";
-import { insideOf } from "./inside.ts";
+import { insideOf } from "./days.ts";
 import { load } from "./load.ts";
 import { adsIn } from "./needs.ts";
 import { clean, LONGEST } from "./requests.ts";

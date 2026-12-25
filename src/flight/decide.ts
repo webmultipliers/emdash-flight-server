@@ -32,7 +32,8 @@ import { DEVICES, type Neighbor, opens, parts, readKeys, type Visit, WEEK } from
 import { ready } from "./schema.ts";
 import { TOTAL } from "./sums.ts";
 import { TALLIED, allows, KEY, offerProblems, type Site, type SiteRow, toSite } from "./sites.ts";
-import { dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
+import { versionOn } from "./days.ts";
+import { addDays, dayIn, leftThisHour, leftToday, weekHourIn } from "./time.ts";
 import { issue, LIFE, type Showing } from "./tokens.ts";
 import { campaignOf, linked } from "./utm.ts";
 
@@ -314,9 +315,11 @@ export async function decide(
 	const visit = (one: Question["placements"][number]): Visit => ({ keys: one.keys, device: asked.device, country, sizes: one.sizes, hour, beside, hidden });
 	let again = ASK_AGAIN;
 	// A message whose last day is today, or whose hours end, is asked about again as they do.
-	const until = (flight: Candidate) => {
+	const until = (flight: Candidate, row?: FlightRow) => {
 		if (flight.rules.times && !opens(flight.rules.times, (hour + 1) % WEEK)) again = Math.min(again, leftThisHour(now, site.time_zone) + 1);
-		if (flight.ends === today) again = Math.min(again, leftToday(now, site.time_zone) + 1);
+		// What an ad says from tomorrow on is another answer.
+		if (flight.ends === today || (row && versionOn(row, today) !== versionOn(row, addDays(today, 1))))
+			again = Math.min(again, leftToday(now, site.time_zone) + 1);
 	};
 
 	const answers: Answer[] = [];
@@ -336,11 +339,12 @@ export async function decide(
 		const ad = flight?.ads.find((each) => each.creative === showing?.creative);
 		const out = flight && ad && outBy(withAd(flight, ad), today, visit(one));
 		// Past today's part of its goal, one already drawn stays. After a day nothing it does counts any more, so a page left open that long gets a new one.
-		if (flight && ad && now - showing.issued <= LIFE && (!out || out === "pace") && !hidden.includes(flight.sponsor)) {
+		const same = ad && showing && versionOn(ad.row, dayIn(showing.issued, site.time_zone)) === versionOn(ad.row, today);
+		if (flight && ad && same && now - showing.issued <= LIFE && (!out || out === "pace") && !hidden.includes(flight.sponsor)) {
 			answers[index] = { keep: true };
 			shown.push(ad.creative);
 			beside.push(flight.owner);
-			until(flight);
+			until(flight, ad.row);
 		}
 	}
 
@@ -382,13 +386,13 @@ export async function decide(
 		const { row, size } = winner.ads.find((ad) => ad.creative === creative) ?? winner.ads[0];
 		shown.push(creative);
 		beside.push(winner.owner);
-		until(winner);
+		until(winner, row);
 		answers[index] = {
 			keep: false,
 			token: await issue({ site: site.id, placement: winner.placement, flight: winner.id, creative, issued: now }, await keyOf(db)),
 			format: row.format,
 			...(codes.get(winner.sponsor) && { sponsor: codes.get(winner.sponsor) as string }),
-			fields: linked(served(row, size), row.tags ? site.utm : "", {
+			fields: linked(served(row, size, { day: today, left: leftToday(now, site.time_zone) }), row.tags ? site.utm : "", {
 				site: site.key,
 				placement: one.id,
 				order: campaignOf({ id: winner.order, campaign: winner.campaign }),

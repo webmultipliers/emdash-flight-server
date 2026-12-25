@@ -1,5 +1,6 @@
 /** What the tests of records and tools share. */
 
+import { LEFT } from "../src/flight/days.ts";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import { type Ad, type Fields, LIMITS } from "../src/flight/creative.ts";
@@ -107,8 +108,8 @@ export async function fill(db: D1Database) {
 		ends: "",
 	};
 	const flight = await add(db, "flights", flightValues);
-	const shows = async () =>
-		(await decide(db, { v: 1, site: "shop", placements: [{ id: "top" }] }, "https://shop.example", NOW))?.placements[0] as Shown | undefined;
+	const shows = async (now = NOW, token?: string) =>
+		(await decide(db, { v: 1, site: "shop", placements: [{ id: "top", token }] }, "https://shop.example", now))?.placements[0] as Shown | undefined;
 	const state = async () => {
 		const all = await everything(db);
 		return standing(all.flights.find((one) => one.id === flight)!, all, NOW);
@@ -195,6 +196,7 @@ export function longest(format: string): Ad {
 		...ad,
 		...Object.fromEntries(Object.keys(formatOf(format).words).map((name) => [name, "é".repeat(LIMITS[name as keyof typeof LIMITS])])),
 		...{ url: `https://example.com/${"a".repeat(180)}`, alt: ad.alt && "é".repeat(120) },
+		...(formatOf(format).days && { desc: LEFT + "é".repeat(LIMITS.desc - LEFT.length), counts_to: "2099-12-31", after: "é".repeat(LIMITS.desc) }),
 		...(ad.cards && { cards: JSON.stringify(Array(5).fill(LONG)) }),
 	};
 }

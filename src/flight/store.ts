@@ -19,7 +19,7 @@ import {
 	slotSize,
 } from "./creative.ts";
 import { NEEDS, readCompanies } from "./consent.ts";
-import { gather, isSeveral, keysIn } from "./inside.ts";
+import { gather, isSeveral, keysIn, piecesIn } from "./inside.ts";
 import { daysOn, isFilling, type Spent, spentBy, STEPS, stepsOf, TIERS } from "./engine.ts";
 import { MOST_WORDS } from "./fills.ts";
 import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
@@ -1153,8 +1153,10 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const fits = (text(values, "other_size") || text(values, "size")).toLowerCase().replace(/\s*[x×]\s*/, "x");
 		if (fits !== "" && !SIZE.test(fits)) throw new Problem("Write the size as width and height in pixels, such as 300x250.");
 		const [img, icon, dark] = [text(values, "img"), text(values, "icon"), text(values, "dark")];
-		const cards = gather("cards", values);
-		if ([img, icon, dark, ...keysIn({ cards })].some((one) => one !== "" && !IMAGE_KEY.test(one)))
+		const [cards, stretches] = [gather("cards", values), gather("stretches", values)];
+		const to = text(values, "counts_to");
+		if ([to, ...piecesIn(stretches).map((one) => one.from)].some((day) => day !== "" && !isDay(day))) throw new Problem("Write each day like 2027-03-01.");
+		if ([img, icon, dark, ...keysIn({ cards, stretches })].some((one) => one !== "" && !IMAGE_KEY.test(one)))
 			throw new Problem("Choose a PNG, JPEG, GIF, WebP or AVIF from the media library.");
 		const words = Object.fromEntries(["name", "sponsored", "title", "desc", "ctatext", "url", "alt"].map((name) => [name, text(values, name)]));
 		const size = (name: string) => (img === "" ? 0 : Math.round(Number(values[name])) || 0);
@@ -1168,6 +1170,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			icon,
 			dark,
 			cards,
+			stretches,
+			counts_to: to,
+			after: text(values, "after"),
 			code,
 			size: fits,
 			companies,
@@ -1402,6 +1407,9 @@ const LABELS: Record<string, string> = {
 	img: "image",
 	dark: "image for dark pages",
 	cards: "other cards",
+	stretches: "changes on set days",
+	counts_to: "day it counts down to",
+	after: "words after its countdown",
 	size: "size",
 	alt: "image description",
 	pitch: "words for sponsors",

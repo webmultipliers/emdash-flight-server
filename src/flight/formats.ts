@@ -46,6 +46,8 @@ export interface Format {
 	sized: boolean;
 	/** Whether it can have another picture for dark pages, by its `dark`. If not, why it needs none. */
 	dark: true | string;
+	/** Whether its words can change on set days and count down to one (days.ts). */
+	days?: true;
 	/** Whether a stranger can send one with a request. */
 	asked: boolean;
 	/** What a website is told about it, in this order. One of `OWN` (creative.ts) only when the ad has it. */
@@ -86,13 +88,14 @@ export const KINDS_OF_AD = {
 		picture: "none",
 		sized: false,
 		dark: "Its words take the page’s own colors.",
+		days: true,
 		asked: true,
 		fields: ["sponsored", "desc", "ctatext", "url"],
 		saying: "desc",
 		access: {},
 		keyboard: "The link.",
 		still: (ad) => worded(ad, { img: "", title: "" }),
-		most: { requests: 3, rows: 4, bytes: 800 },
+		most: { requests: 3, rows: 4, bytes: 1200 },
 		example: { sponsored: "Acme Tools", desc: "Bread knives that stay sharp for years.", ctatext: "See the knives" },
 	},
 	image: {
@@ -102,13 +105,14 @@ export const KINDS_OF_AD = {
 		picture: "shaped",
 		sized: false,
 		dark: true,
+		days: true,
 		asked: true,
 		fields: ["sponsored", "title", "desc", "ctatext", "url", "img", "alt", "icon", "dark"],
 		saying: "title",
 		access: { alt: NOT_SEEN },
 		keyboard: "The link. The picture opens the same address, so the keyboard passes it by.",
 		still: (ad) => worded(ad),
-		most: { requests: 5, rows: 4, bytes: 1400 },
+		most: { requests: 5, rows: 4, bytes: 1700 },
 		example: {
 			...{ sponsored: "Acme Tools", title: "A knife that knows bread", desc: "Sharp for years.", ctatext: "See the knives" },
 			...{ img: picture("A"), img_width: 1200, img_height: 628, alt: "A bread knife beside a loaf", icon: picture("B"), dark: picture("C") },

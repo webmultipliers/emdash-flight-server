@@ -8,6 +8,7 @@ import { type Clicked, type ClickDay, CLICKS_NOTE, goAddress } from "../clicks.t
 import { lapsed, STATUSES } from "../orders.ts";
 import { creativeProblems } from "../creative.ts";
 import { type Issue, type Mention, mentionLink, type Newsletter, placeOf, type Records } from "../store.ts";
+import { asRead } from "../days.ts";
 import { addDays, brief } from "../time.ts";
 import { extra, go, heading, type Listing, named, open, opens, options, stats, table } from "./shared.ts";
 
@@ -164,13 +165,14 @@ export function inside(issue: Issue, all: Records, day: string, clicked?: Map<nu
 
 /** A mention's tracked link, what to paste where it goes, and what came of it. */
 export function linking(mention: Mention, all: Records, server: string, days: ClickDay[]): Block[] {
-	const ad = all.creatives.find((one) => one.id === mention.creative_id);
+	const its = all.creatives.find((one) => one.id === mention.creative_id);
+	const ad = its && asRead(its, placeOf(mention, all).day, true);
 	const label = all.sites.find((one) => one.id === placeOf(mention, all).site_id)?.label ?? "Sponsored";
 	const to = mentionLink(mention, all);
 	if (mention.key === "")
 		return [{ type: "section", text: "Its tracked link isn’t made yet, because the server was just updated. Open this again in a minute." }];
 	const code = (text: string, language: "jsonc" = "jsonc"): Block => ({ type: "code", language, code: text });
-	const wrong = ad ? [...creativeProblems(ad), ...(mention.kind === "issue" ? mailProblems(ad) : [])] : [];
+	const wrong = its && ad ? [...creativeProblems(its), ...(mention.kind === "issue" ? mailProblems(ad) : [])] : [];
 	const sum = (what: "clicks" | "automatic") => days.reduce((so, one) => so + one[what], 0);
 	const paste: Block[] =
 		mention.kind !== "issue" || !ad || to === ""

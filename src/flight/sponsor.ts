@@ -46,7 +46,7 @@ import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { balances, type Credit, creditsOf, sayBalance, usable } from "./credits.ts";
 import { codeOf as htmlOf, frameAddress, hasCode, SANDBOX } from "./html.ts";
-import { insideOf } from "./inside.ts";
+import { asRead, insideOf, LEFT, turnsOf } from "./days.ts";
 import { FORMATS, IMAGE_KEY, SHAPE, isWebAddress, LIMITS, picturesOf, saying, served } from "./creative.ts";
 import { invoicesOf } from "./invoices.ts";
 import { linkAddress, type LinkKind, linksOf, newKey, orderAt } from "./links.ts";
@@ -861,7 +861,7 @@ export async function showOrder(
 		`Results: ${sponsor} on ${where}`,
 		`${homeward(by)}<header><p class="hint">${esc(sponsor)} on ${esc(where)}</p><h1>Results</h1><p>${esc(stage.is)}. ${esc(span(booked.orders[0].starts, booked.orders[0].ends))}.</p></header>
 			${results || "<p>The ad hasn’t started, so there are no results yet.</p>"}
-			<h2>The ad</h2>${adsOf(booked).join("")}
+			<h2>The ad</h2>${adsOf(booked, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")).join("")}
 			${results ? `<p class="hint shown">To keep this or send it on, print the page, or save it as a PDF from your browser’s print screen.</p><p class="hint printed">From ${esc(where)}, ${esc(date(dayIn(now, booked.sites[0]?.time_zone ?? "UTC")))}.</p>` : ""}`,
 		booked.sites[0],
 	);
@@ -999,10 +999,10 @@ function askedAd(one: SponsorRequest, site: Site | undefined): string {
 
 const libraryPicture = (key: string | undefined): string => (key ? `/v1/image/${key}` : "");
 
-/** An order's ads, each with the link its readers open. */
-export const adsOf = (booked: Records): string[] =>
+/** An order's ads as they are on a day, each with the link its readers open. */
+export const adsOf = (booked: Records, day: string): string[] =>
 	booked.creatives.map((creative) => {
-		const { sponsored, title, desc, ctatext, img, alt } = served(creative);
+		const { sponsored, title, desc, ctatext, img, alt } = served(asRead(creative, day));
 		const flight = booked.flights.find((one) => holds(one, creative.id));
 		const url = flight ? linkOf(flight, booked, creative.id) : creative.url;
 		// The first picture is in the ad. The others are said for what they are.
@@ -1492,10 +1492,12 @@ async function answering(
 	const mark = await termsMark(shownAd(ad));
 	const hidden = `<input type="hidden" name="ad" value="${ad.id}"><input type="hidden" name="mark" value="${mark}">`;
 	const id = (field: string) => `${field}-${ad.id}`;
-	const place =
-		ad.preview_ends > now && isWebAddress(ad.preview_page)
-			? `<p><a href="${esc(`${ad.preview_page}#${FRAGMENT}=${await previewToken(db, ad.id, ad.preview_ends)}`)}" rel="noreferrer">See it in place on ${esc(name)}</a></p>`
-			: "";
+	const sight =
+		ad.preview_ends > now && isWebAddress(ad.preview_page) ? `${ad.preview_page}#${FRAGMENT}=${await previewToken(db, ad.id, ad.preview_ends)}` : "";
+	const turns = turnsOf(ad).map((day) => `<a href="${esc(`${sight}.${day}`)}" rel="noreferrer">${esc(date(day))}</a>`);
+	const place = sight
+		? `<p><a href="${esc(sight)}" rel="noreferrer">See it in place on ${esc(name)}</a>${turns.length > 0 ? `, or as it is on ${turns.join(", ")}` : ""}</p>`
+		: "";
 	const refused = dropped ? `<p class="box"><strong>${esc(name)} didn’t use your change.</strong>${dropped.reply ? ` ${esc(dropped.reply)}` : ""}</p>` : "";
 	const stands = change
 		? `<p class="box"><strong>${versions.length > 1 ? `Your ${versions.length} versions were sent.` : "Your change was sent."}</strong> The ad stays as it is until ${esc(name)} answers.</p>`
@@ -1512,7 +1514,7 @@ async function answering(
 			name === "desc"
 				? `<textarea id="${id(key)}" name="${key}" rows="3">${value}</textarea>`
 				: `<input id="${id(key)}" name="${key}" type="${name === "url" ? "url" : "text"}" value="${value}">`
-		}</div>`;
+		}${value.includes(LEFT) ? `<p class="hint">${LEFT} becomes the days that are left. Keep it where they should be read.</p>` : ""}</div>`;
 	};
 	const isAsked = (version: number) => {
 		const one = asked[version - 1];
@@ -1575,7 +1577,7 @@ async function standingPage(
 			: one?.status === "declined"
 				? { is: "Declined", means: `${name} can’t run this one.` }
 				: stageOf(booked, name, now);
-	const ads = booked?.creatives.length ? adsOf(booked) : one ? [askedAd(one, by ? undefined : site)] : [];
+	const ads = booked?.creatives.length ? adsOf(booked, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")) : one ? [askedAd(one, by ? undefined : site)] : [];
 	const today = dayIn(now, booked?.sites[0]?.time_zone ?? "UTC");
 	let needs: Need[] = [];
 	if (booked && order && answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today)) {

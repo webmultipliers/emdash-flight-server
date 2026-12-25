@@ -861,6 +861,12 @@ export const MIGRATIONS: string[][] = [
 			PRIMARY KEY (creative_id, flight_id, act)
 		) WITHOUT ROWID`,
 	],
+	// What an ad says from some days on, and the day it counts down to with what it says afterwards.
+	[
+		"ALTER TABLE creatives ADD COLUMN stretches TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN counts_to TEXT NOT NULL DEFAULT ''",
+		"ALTER TABLE creatives ADD COLUMN after TEXT NOT NULL DEFAULT ''",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

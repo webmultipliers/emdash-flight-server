@@ -74,6 +74,7 @@ import {
 } from "./store.ts";
 import { filled, issueProblems, takers } from "./newsletters.ts";
 import { story, type Talk, talkOn } from "./talk.ts";
+import { asRead, LEFT } from "./days.ts";
 import { dayIn } from "./time.ts";
 import { toOffer } from "./waiting.ts";
 
@@ -231,6 +232,9 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		dark: "another image's key, of the same size, for an image ad or a banner on a page that is dark; empty shows the first one everywhere",
 		cards:
 			'the second to the sixth card of a cards ad, as JSON: [{"title": "", "url": "", "img": "an image\'s key", "alt": "what it shows", "dark": "another image\'s key, or empty"}]; the first card is the ad\'s own title, url, img and alt',
+		stretches: `what a text ad or an image ad says from other days on, up to five, as JSON: [{"from": "2027-03-01", "title": "", "desc": "", "ctatext": "", "img": "", "alt": "", "dark": ""}]; what is empty stays as it was`,
+		counts_to: `the last day of a countdown, such as 2027-03-01, in the time zone of the website. ${LEFT} in the title or the desc becomes the days left, such as in 12 days, tomorrow or today`,
+		after: "what the text with the countdown says once that day is over",
 		icon: "a square image's key",
 		html: "an HTML ad's own page, with its CSS in <style>. It runs in a sandboxed frame and can load from any https address, so a third-party tag works. {{click}} as a link's href is the url field; clickTag works too, and the IAB's macros GDPR, GDPR_CONSENT_123, GPP_STRING and GPP_SID, written as the IAB says, become what the reader chose",
 		companies:
@@ -480,7 +484,8 @@ function flightsOf(all: Records, now: number, of: (order: number, sponsor: numbe
 /** A mention's tracked link, what to paste into a newsletter, and what came of it. */
 async function linkOfMention(db: D1Database, server: string, all: Records, id: number) {
 	const mention = all.mentions.find((one) => one.id === id) as Mention;
-	const ad = all.creatives.find((one) => one.id === mention.creative_id);
+	const its = all.creatives.find((one) => one.id === mention.creative_id);
+	const ad = its && asRead(its, placeOf(mention, all).day, true);
 	const label = all.sites.find((one) => one.id === placeOf(mention, all).site_id)?.label ?? "Sponsored";
 	if (mention.key === "") return { tracked_link: "Not made yet, because the server was just updated. Ask again in a minute." };
 	return {
@@ -1053,7 +1058,7 @@ export const TOOLS: Record<string, Tool> = {
 		},
 	}),
 	preview_link: tool({
-		description: `Make a link that shows a creative in place on a real page, for its sponsor to approve. It works for ${PREVIEW_DAYS} days and replaces the creative's last one. Nothing on it is counted.`,
+		description: `Make a link that shows a creative in place on a real page, for its sponsor to approve. It works for ${PREVIEW_DAYS} days and replaces the creative's last one. A day behind it, such as .2027-03-01, shows the ad as it is on that day. Nothing on it is counted.`,
 		input: z.object({ creative_id: id, page: z.string().describe("The full address of a page with a placement on it") }),
 		destructive: false,
 		async run({ db, actor, now }, { creative_id: creative, page }) {

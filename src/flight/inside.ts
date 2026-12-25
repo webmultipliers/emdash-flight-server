@@ -25,6 +25,8 @@ interface Kind {
 
 export const SEVERAL = {
 	cards: { field: "card", name: "Card", first: 2, last: 6, has: ["title", "url", "img", "dark", "alt"] },
+	// What the ad says from another day on. What is empty stays as it was (days.ts).
+	stretches: { field: "then", name: "Change", first: 1, last: 5, has: ["from", "title", "desc", "ctatext", "img", "dark", "alt"] },
 } satisfies Record<string, Kind>;
 export type Several = keyof typeof SEVERAL;
 
@@ -92,15 +94,6 @@ export function cardProblems(ad: Ad): string[] {
 			one.img && !one.alt && `The image of card ${at + 2} has no description for people who can’t see it.`,
 		].filter((problem): problem is string => Boolean(problem));
 	});
-}
-
-/** What an ad holds besides its own words and first picture, in words for whoever looks at it. */
-export function insideOf(ad: Ad): { name: string; says: string }[] {
-	return ad.format === "cards"
-		? cardsOf(ad)
-				.slice(1)
-				.map((one, at) => ({ name: `Card ${at + 2}`, says: [one.title, one.url].filter(Boolean).join(", opens ") }))
-		: [];
 }
 
 /** Every link of an ad, each with what it is called. */

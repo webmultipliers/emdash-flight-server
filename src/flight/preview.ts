@@ -5,7 +5,9 @@
  * The link's token rides after the #, which browsers send to no server. It
  * names the creative and when it ends, and is signed. A creative has one link
  * at a time: its token works only while the creative still holds the same end,
- * and until the key that signed it is dropped (key.ts).
+ * and until the key that signed it is dropped (key.ts). A day behind the token
+ * shows the ad as it is on that day. It isn't signed, because every day is part
+ * of the ad that the link shows.
  */
 
 import { HOLDS } from "./ads.ts";
@@ -13,6 +15,7 @@ import { type Ad, type Fields, served } from "./creative.ts";
 import { keyOf, ours } from "./key.ts";
 import { allows, KEY, type SiteRow, toSite } from "./sites.ts";
 import { sign } from "./tokens.ts";
+import { dayIn, isDay, leftToday } from "./time.ts";
 import { campaignOf, linked } from "./utm.ts";
 
 export const PREVIEW_DAYS = 14;
@@ -37,7 +40,7 @@ export async function lookToken(db: D1Database, kind: "a" | "c", id: number, end
 export async function preview(db: D1Database, body: unknown, origin: string | null, now: number): Promise<{ ok: true; format: string; fields: Fields } | null> {
 	if (typeof body !== "object" || body === null) return null;
 	const { v, site: key, token } = body as Record<string, unknown>;
-	const found = typeof token === "string" ? /^([ac]?)(\d{1,15})\.(\d{1,12})\.([a-f0-9]{64})$/.exec(token) : null;
+	const found = typeof token === "string" ? /^([ac]?)(\d{1,15})\.(\d{1,12})\.([a-f0-9]{64})(?:\.(\d{4}-\d{2}-\d{2}))?$/.exec(token) : null;
 	if (v !== 1 || typeof key !== "string" || !KEY.test(key) || !found) return null;
 	const [named, ends] = [Number(found[2]), Number(found[3])];
 	const kind = found[1];
@@ -69,6 +72,7 @@ export async function preview(db: D1Database, body: unknown, origin: string | nu
 	const ad = its && wanted ? { ...its, ...(JSON.parse(wanted.ad) as Partial<Ad>) } : its;
 	const booked = (flights.results as { placement: string; id: number; campaign: string }[])[0];
 	if (!row || !ad || !allows(toSite(row), origin)) return null;
+	const clock = { day: found[5] && isDay(found[5]) ? found[5] : dayIn(now, row.time_zone), left: leftToday(now, row.time_zone) };
 	const filling = { site: row.key, placement: booked?.placement ?? "preview", order: booked ? campaignOf(booked) : "preview" };
-	return { ok: true, format: ad.format, fields: linked(served(ad), ad.tags ? row.utm : "", filling) };
+	return { ok: true, format: ad.format, fields: linked(served(ad, "", clock), ad.tags ? row.utm : "", filling) };
 }

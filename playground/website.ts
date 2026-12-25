@@ -93,7 +93,7 @@ export function website(frame: HTMLIFrameElement): Website {
 		draw(its, dark) {
 			heading.textContent = PAGES.recipes.title;
 			page.documentElement.classList.toggle("dark", dark);
-			ad = { format: its.format, fields: served(its) };
+			ad = { format: its.format, fields: served(its, "", { day: new Date().toISOString().slice(0, 10), left: 86400 }) };
 			again();
 		},
 	};

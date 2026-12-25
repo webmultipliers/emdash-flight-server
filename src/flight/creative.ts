@@ -1,7 +1,9 @@
 /** What a message holds, and what keeps a booking from running. What sets each kind of ad apart is in formats.ts. Pure. */
 
 import { IMAGE_KEY, isWebAddress, LIMITS } from "./limits.ts";
+import { BY_DAY, countdown, dayProblems, LEFT, onDay, stretchesOf } from "./days.ts";
 import { formatOf, KINDS_OF_AD, type Written } from "./formats.ts";
+import { brief } from "./time.ts";
 import { isSeveral, type Piece, piecesIn, SEVERAL, type Several } from "./inside.ts";
 
 export const FORMATS: Record<string, string> = Object.fromEntries(Object.entries(KINDS_OF_AD).map(([format, { name }]) => [format, name]));
@@ -50,8 +52,14 @@ export const CODE = /^(0|[a-f0-9]{32})\/([a-f0-9]{32})$/;
 
 /** A message, whatever its format. A text ad has no title and no pictures, and a banner is only a picture. */
 /** What only some ads have, each in a column of its own that is empty for the others. */
-export const OWN = ["dark", "cards"] as const;
+export const OWN = ["dark", "cards", ...BY_DAY] as const;
 export type Own = (typeof OWN)[number];
+
+/** The ones a kind of ad can have. */
+export const ownFor = (format: string): Own[] => {
+	const { fields, days } = formatOf(format);
+	return OWN.filter((name) => fields.includes(name) || (days && (BY_DAY as readonly string[]).includes(name)));
+};
 
 export interface Ad extends Partial<Record<Own, string>> {
 	format: string;
@@ -84,27 +92,47 @@ export const slotSize = (ad: Ad, sizes: string[]): string =>
 export const isSized = ({ format, size }: Pick<Ad, "format" | "size">): boolean => formatOf(format).picture === "sized" || (format === "html" && Boolean(size));
 
 /** What a report calls a message: the words of it that say the most. */
-export const saying = (ad: Pick<Ad, "format" | "title" | "alt" | "desc">): string => String(ad[formatOf(ad.format).saying as "title"] ?? "");
+export const saying = (ad: Pick<Ad, "format" | "title" | "alt" | "desc">): string =>
+	String(ad[formatOf(ad.format).saying as "title"] ?? "").replaceAll(LEFT, "…");
 
-export type Fields = Partial<Omit<Ad, Several>> & Partial<Record<Several, Piece[]>>;
+export type Fields = Partial<Omit<Ad, Several>> &
+	Partial<Record<Several, Piece[]>> & {
+		/** How many days are left, today included, and the seconds until today ends where the site is. */
+		countdown?: { days: number; seconds: number };
+	};
 
 /** One of the things only some ads have, as a website is told it: a list as a list, without what is empty in it. */
 const told = (name: keyof Ad, value: Ad[keyof Ad]) =>
 	isSeveral(name) ? piecesIn(value).map((one) => Object.fromEntries(Object.entries(one).filter(([, each]) => each !== ""))) : (value ?? "");
 
-/** What a website is told about a message: only what its format shows. A banner is shown in a size. */
-export function served(ad: Ad, size = ""): Fields {
-	const { fields, picture } = formatOf(ad.format);
+/** The day it is where an ad shows, and the seconds until that is over. */
+export interface Clock {
+	day: string;
+	left: number;
+}
+
+/** What a website is told about a message: only what its format shows, as it is on that day. A banner is shown in a size. */
+export function served(its: Ad, size = "", clock?: Clock): Fields {
+	const now = clock ? onDay(its, clock.day) : its;
+	const { fields, picture } = formatOf(now.format);
+	const count = clock ? countdown(now, clock.day) : null;
+	const ad = count && count.days < 0 ? { ...now, [count.field]: now.after ?? "" } : now;
 	return {
 		// What it doesn't have isn't said, so that no other ad's answer grows.
 		...Object.fromEntries(fields.filter((name) => ad[name] || !OWN.includes(name as Own)).map((name) => [name, told(name, ad[name])])),
 		...(picture === "sized" && { size: size || bannerSize(ad, Object.keys(SIZES)) || `${ad.img_width}x${ad.img_height}` }),
+		// The browser counts on by itself, so a page that stays open is right after midnight too.
+		...(clock && count && count.days >= 0 && { countdown: { days: count.days, seconds: clock.left }, after: ad.after }),
 	};
 }
 
 /** What it has of its own, by name, for whoever compares two. */
 export const ownOf = (ad: Ad): Partial<Record<Own, string>> =>
-	Object.fromEntries(OWN.filter((name) => ad[name] && formatOf(ad.format).fields.includes(name)).map((name) => [name, ad[name]]));
+	Object.fromEntries(
+		ownFor(ad.format)
+			.filter((name) => ad[name])
+			.map((name) => [name, ad[name]]),
+	);
 
 export interface Shown {
 	key: string;
@@ -121,24 +149,38 @@ export function picturesOf(ad: Ad): Shown[] {
 	return [
 		...(fields.includes("img") ? [{ key: ad.img, what: "", alt: ad.alt }] : []),
 		...(fields.includes("dark") ? [{ key: ad.dark ?? "", what: "On a dark page", alt: ad.alt, dark: true }] : []),
-		...OWN.filter((name) => isSeveral(name) && fields.includes(name)).flatMap((name) =>
-			piecesIn(ad[name]).flatMap((one, at) => {
-				const { name: called, first } = SEVERAL[name as Several];
-				const its = `${called} ${first + at}`;
-				return [
-					{ key: one.img ?? "", what: its, alt: one.alt ?? "" },
-					{ key: one.dark ?? "", what: `${its} on a dark page`, alt: one.alt ?? "", dark: true },
-				];
-			}),
-		),
+		...ownFor(ad.format)
+			.filter(isSeveral)
+			.flatMap((name) =>
+				(name === "stretches" ? stretchesOf(ad) : piecesIn(ad[name])).flatMap((one, at) => {
+					const { name: called, first } = SEVERAL[name];
+					const its = name === "stretches" ? `From ${brief(one.from)}` : `${called} ${first + at}`;
+					return [
+						{ key: one.img ?? "", what: its, alt: one.alt ?? "" },
+						{ key: one.dark ?? "", what: `${its} on a dark page`, alt: one.alt ?? "", dark: true },
+					];
+				}),
+			),
 	].filter((one) => IMAGE_KEY.test(one.key));
 }
 
 /** Where a sponsor pays: a web address, and only over https. */
 export const isPayLink = (value: string): boolean => value.startsWith("https://") && isWebAddress(value);
 
-/** What is wrong with a message, in plain words. */
+/** What is wrong with a message, in plain words, on any day it runs. */
 export function creativeProblems(ad: Ad): string[] {
+	const first = problemsOf(ad);
+	const later = formatOf(ad.format).days
+		? stretchesOf(ad).flatMap(({ from }) =>
+				problemsOf(onDay(ad, from))
+					.filter((one) => !first.includes(one))
+					.map((one) => `From ${brief(from)}: ${one}`),
+			)
+		: [];
+	return [...first, ...later, ...dayProblems(ad)];
+}
+
+function problemsOf(ad: Ad): string[] {
 	const problems: string[] = [];
 	const { words, picture, access, lacks } = formatOf(ad.format);
 	for (const field of wordsIn(ad.format)) {

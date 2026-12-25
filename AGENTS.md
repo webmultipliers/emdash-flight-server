@@ -53,6 +53,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/ads.ts`           | The ads of one flight, and how often each takes its turn. Pure                                  |
 | `src/flight/consent.ts`       | Whether a reader lets in the companies whose code an ad has: what the script says, what an ad needs, and the words about it. Pure |
 | `src/flight/inside.ts`        | What some ads hold several of, such as cards: as one list in a column, as fields of a form, and in words. Pure |
+| `src/flight/days.ts`          | An ad that says something else from a day on, and one that counts down to a day. Pure |
 | `src/flight/limits.ts`        | What an ad's words, pictures and links can be. Pure |
 | `src/flight/acts.ts`          | What readers did in an ad besides opening it, such as pressing its second card, as totals |
 | `src/flight/client/kinds.js`  | What draws the kinds of ad that are more than words and a picture. `flight.js` loads it when a page gets the first one |
@@ -239,6 +240,7 @@ By subject. Read the ones for what you change.
 
 - What only some ads have, such as a picture for dark pages, is a column in `OWN` (`creative.ts`). `served()` leaves it out of the answer where it is empty, so the other ads cost nothing more. A reader's page is dark by what is behind the slot (`onDark()` in `client/flight.js`), never by the device's setting alone.
 - What an ad has several of is one list in a column (`SEVERAL` in `inside.ts`), and the first is the ad itself. A new list with pictures or links in it goes in `picturesOf()`, `linksIn()` and `linked()` (`utm.ts`) too, or a picture can be deleted under it, and a link has no tags.
+- What an ad says can depend on the day (`days.ts`): ask `asRead()` for its words, or `served()` with a clock, never `title` or `desc` alone where somebody reads them. `creativeProblems()` checks every day of it at once, so no ad stops at midnight. Nobody but its sponsor and the operator is told what comes.
 - What an ad needs so that everyone can use it is `lacks` in its entry (`formats.ts`), and an ad without it doesn't show. So a need that is added to a kind of ad that exists begins as advice in `spots.ts`, and becomes one only in a later release that says so: an update never stops a sold ad.
 
 ### Counting

@@ -18,12 +18,17 @@ import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
 import { type Code, type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Prospect, type Records, type Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
+import { LEFT } from "../days.ts";
 import { fieldsOf, numbersOf, scatter } from "../inside.ts";
 import { named, options, pageNames } from "./shared.ts";
 
 /** The parts of a long form, by its fields. A field no part names stays on top, and each part keeps the order its fields are written in below. */
 const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
-	creatives: numbersOf("cards").map((number): [string, string[]] => [`Card ${number}`, fieldsOf("cards", number).map(([field]) => field)]),
+	creatives: [
+		...numbersOf("cards").map((number): [string, string[]] => [`Card ${number}`, fieldsOf("cards", number).map(([field]) => field)]),
+		["Countdown", ["counts_to", "after"]],
+		...numbersOf("stretches").map((number): [string, string[]] => [`Change ${number}, on a set day`, fieldsOf("stretches", number).map(([field]) => field)]),
+	],
 	orders: [
 		["Days", ["starts", "ends", "whole"]],
 		["Price", ["amount", "trade", "trade_value", "currency"]],
@@ -259,6 +264,24 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 						input(names.alt, "What the image shows, for people who can’t see it"),
 					].map((one) => ({ ...one, ...only((kind) => kind.fields.includes("cards")) }));
 				}),
+				...[
+					date("counts_to", `Last day it counts to. Write ${LEFT} in the headline or the message: it becomes “in 12 days”, “tomorrow” and “today”`),
+					input("after", "What that text says once the day is over", { placeholder: "The sale is over. See what is new." }),
+					...numbersOf("stretches").flatMap((number) => {
+						const names = Object.fromEntries(fieldsOf("stretches", number).map(([field, part]) => [part, field]));
+						return [
+							date(names.from, "From this day on, in the website’s time zone. What you leave empty below stays as it was"),
+							{ ...input(names.title, `Headline (${LIMITS.title} characters)`), ...only((kind) => Boolean(kind.days && kind.words.title)) },
+							input(names.desc, `Message (${LIMITS.desc} characters)`, { multiline: true }),
+							input(names.ctatext, `Link text (${LIMITS.ctatext} characters)`),
+							...[
+								picture(names.img, "Image, in the shape of the first one", "The same image"),
+								picture(names.dark, "Image for dark pages (optional)", "The same image"),
+								input(names.alt, "What the image shows, for people who can’t see it"),
+							].map((one) => ({ ...one, ...only((kind) => Boolean(kind.days && kind.picture !== "none")) })),
+						];
+					}),
+				].map((one) => ({ ...only((kind) => Boolean(kind.days)), ...one })),
 				toggle(
 					"UTM tags on its link",
 					"Adds the site’s tags, so the sponsor finds the visits in their analytics. A link with UTM tags of its own keeps those.",

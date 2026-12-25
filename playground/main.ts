@@ -9,7 +9,7 @@ import { sayQuote } from "../src/flight/pricing.ts";
 import { percent } from "../src/flight/report.ts";
 import { WHY } from "../src/flight/screens/test.ts";
 import { weakSpots } from "../src/flight/spots.ts";
-import { written } from "../src/flight/time.ts";
+import { addDays, written } from "../src/flight/time.ts";
 import {
 	auditOf,
 	type Booking,
@@ -312,13 +312,21 @@ function playWeek(): void {
 
 // 4. The kinds of ad.
 
+const COUNTING = {
+	...exampleOf("text"),
+	...{ desc: "20% off every bread knife. It ends {countdown}.", counts_to: addDays(new Date().toISOString().slice(0, 10), 12), after: "The sale is over." },
+};
 const shop = website(at<HTMLIFrameElement>("shop"));
-const kinds = Object.entries(KINDS_OF_AD as Record<string, Format>);
+/** Each kind, and an ad that counts down, which any ad with words can. */
+const kinds = [
+	...Object.entries(KINDS_OF_AD as Record<string, Format>).map(([name, format]) => ({ ...format, ad: exampleOf(name) })),
+	{ ...KINDS_OF_AD.text, name: "Countdown", what: "a text ad that says how many days are left, and changes at midnight", ad: COUNTING },
+];
 
 function showKind(): void {
 	const values = new FormData(at<HTMLFormElement>("kinds"));
-	const [name, { what, keyboard, most }] = kinds[Number(values.get("kind"))];
-	shop.draw(exampleOf(name), values.get("dark") !== null);
+	const { ad, what, keyboard, most } = kinds[Number(values.get("kind"))];
+	shop.draw(ad, values.get("dark") !== null);
 	at("costs").replaceChildren(
 		...[`It is ${what}.`, `With the keyboard: ${keyboard}`, `One showing is at most ${most.requests} requests and ${most.rows} rows in the database.`].map(
 			(one) => make("p", one),
@@ -378,7 +386,7 @@ at("again").addEventListener("click", begin);
 choices(
 	"kind",
 	"kind",
-	kinds.map(([, { name, what }]) => ({ label: name, note: `${what[0].toUpperCase()}${what.slice(1)}` })),
+	kinds.map(({ name, what }) => ({ label: name, note: `${what[0].toUpperCase()}${what.slice(1)}` })),
 	0,
 );
 at("kinds").addEventListener("input", showKind);

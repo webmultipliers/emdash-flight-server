@@ -23,8 +23,8 @@ For one showing that a reader sees, with everything it loads for the first time.
 
 | Kind of ad | Requests, at most | Rows written | Answer, at most |
 | --- | --- | --- | --- |
-| Text ad | 3 | 4 | 0.8 KB |
-| Image ad | 5 | 4 | 1.4 KB |
+| Text ad | 3 | 4 | 1.2 KB |
+| Image ad | 5 | 4 | 1.7 KB |
 | Cards | 9 | 4 | 4.8 KB |
 | Banner | 4 | 4 | 0.8 KB |
 | HTML ad | 4 | 4 | 0.8 KB |

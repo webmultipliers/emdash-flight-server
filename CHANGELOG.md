@@ -5,9 +5,10 @@ What each version changes for someone who runs a server, and anything to do afte
 ## 0.78.0
 
 - **A new kind of ad: cards.** Two to six pictures to go through, each with a few words and its own link. The reader moves them, by touch, with the keyboard or with two small buttons, and they never move by themselves. The results say how often each card was pressed. A newsletter gets the first one.
+- **An ad can say something else from a day on, and count down to one.** Text ads and image ads take up to five changes, each with its day. Write `{countdown}` in the words and readers see "in 12 days", "tomorrow", "today", and after that the words you chose for it. The preview shows any day, and the report says what the ad said on each.
 - **[The kinds of ad](docs/ads.md)** is a new page: what each is good for, what it needs, and what you see of it afterwards. Tick a new kind in a placement's settings before you book it there.
 - If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can write the new kinds of ad too.
-- **Going back:** ads of the new kinds don't show in an older version.
+- **Going back:** Ads of the new kinds don't show in an older version, and one that changes on set days shows its first words there, with `{countdown}` as it is written.
 
 ## 0.77.0
 

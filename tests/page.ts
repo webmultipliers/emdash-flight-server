@@ -22,12 +22,24 @@ export interface Sent {
  *
  * @param format The kind of ad.
  * @param fields What the server says about it.
- * @param more The token, which a preview has none of, what the browser says to a question about media, and what the server answers elsewhere.
+ * @param more The token, which a preview has none of, what the browser says to a question about media, what the server answers elsewhere, and what else to change in the browser first.
  */
 export async function shownOn(
 	format: string,
 	fields: object,
-	{ token = "t", media = {}, site = {}, serve = {} }: { token?: string; media?: Record<string, boolean>; site?: object; serve?: Record<string, object> } = {},
+	{
+		token = "t",
+		media = {},
+		site = {},
+		serve = {},
+		prepare,
+	}: {
+		token?: string;
+		media?: Record<string, boolean>;
+		site?: object;
+		serve?: Record<string, object>;
+		prepare?: (window: Window & typeof globalThis) => void;
+	} = {},
 ) {
 	const { window } = new JSDOM('<p>Words</p><div data-flight="top"></div>', { url: "https://shop.example/", runScripts: "outside-only" });
 	const { document } = window;
@@ -62,6 +74,7 @@ export async function shownOn(
 			return { json: async () => serve[to] ?? { ok: true, again: 300, placements: [{ token, format, fields }] } };
 		},
 	});
+	prepare?.(window as unknown as Window & typeof globalThis);
 	Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
 	const placements = [{ id: "top", selector: "", position: "", sizes: [], onlyBanners: false }];
 	const config = { server: "https://ads.example", site: "shop", label: "Sponsored", pages: [], placements, ...site };

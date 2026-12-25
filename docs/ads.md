@@ -20,6 +20,19 @@ None of them sets a cookie. What each one costs in requests and database rows is
 
 **Newsletters.** Nothing moves in an email, and nothing can be counted there but clicks. So every kind has something that stands for it, and [the block to paste](selling.md) has it already.
 
+## Words for set days, and a countdown
+
+A text ad and an image ad can say something else from a day on, without anyone awake at midnight.
+
+- **Change 1** to **Change 5** in the creative's form each have a day, and the words and image from that day on. What you leave empty stays as it was. The days are days in the website's time zone.
+- **Countdown** needs three things. Write `{countdown}` in the headline or the message, such as "The sale ends {countdown}". Choose the last day. Then write what that text says once the day is over. Readers see "in 12 days", "tomorrow" and "today", in the language of the page.
+
+Every change is checked before the ad runs, as the ad itself is, and the sponsor sees all of them on their page when they approve it. The preview link has one for each day something changes, and any other day works too: write it behind the link, such as `.2027-03-01`.
+
+A page that stays open past midnight counts on by itself. The report says what the ad said on each day. A newsletter names the day itself, "on Mar 10, 2027", because nobody knows when an email is read.
+
+For a banner, make a creative for each stretch of days, and a flight for each with those days.
+
 ## Cards
 
 For several products, or one thing from several sides. Each card has a picture, a few words and its own link.

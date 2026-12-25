@@ -296,7 +296,7 @@
 
 	/** The link from the admin this page was opened with, to preview an ad or to pick a spot, taken out of the address so that it isn't shared by accident. */
 	function opened() {
-		const [, what, token] = /^#flight-(preview|pick)=([0-9a-f.]+)$/.exec(window.location.hash) ?? [];
+		const [, what, token] = /^#flight-(preview|pick)=([0-9a-f.-]+)$/.exec(window.location.hash) ?? [];
 		if (token) {
 			window.history.replaceState(window.history.state, "", window.location.pathname + window.location.search);
 		}
@@ -744,6 +744,17 @@
 		return link;
 	}
 
+	const LEFT = "{countdown}";
+	/** Days from today as the page's language says them, such as “in 12 days”, “tomorrow” or “today”. */
+	function relative(days, element) {
+		const say = (language) => new Intl.RelativeTimeFormat(language, { numeric: "auto" }).format(days, "day");
+		try {
+			return say(element.closest("[lang]")?.lang || undefined);
+		} catch {
+			return say();
+		}
+	}
+
 	/** Draw a message: the label first, every word as text, in styles of its own. */
 	function draw(element, { token, format, fields, sponsor: code }) {
 		const message = document.createElement("flight-message");
@@ -802,6 +813,21 @@
 			unwatch() {},
 			stop() {},
 		};
+		const { countdown } = fields;
+		if (countdown) {
+			const at = ["title", "desc"].find((one) => fields[one]?.includes(LEFT));
+			const words = root.querySelector("." + at);
+			const tick = () => {
+				const left = countdown.days - Math.floor((Date.now() - showing.drawn) / 1000 / 86400 + 1 - countdown.seconds / 86400);
+				const now = left < 0 ? fields.after : fields[at].replaceAll(LEFT, relative(left, element));
+				if (words.textContent !== now) {
+					words.textContent = now;
+				}
+			};
+			tick();
+			const ticking = setInterval(tick, 60000);
+			showing.stop = () => clearInterval(ticking);
+		}
 		// A click, the keyboard, or the middle button, on the words or the picture.
 		const listen = (one) => {
 			one.addEventListener("click", () => happened(showing, "click", one.act));

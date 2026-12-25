@@ -2,20 +2,20 @@
 
 What each kind of ad is good for, what it needs, and what you see of it afterwards. You choose the kind when you add a creative. A placement shows only the kinds that are ticked under **Kinds of ad** in its settings, and a new one starts with text ads and image ads, so tick a new kind there first.
 
-**[See all of them live, side by side](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, on a light website and on a dark one, with what a newsletter gets of each and the places they can go.
+**[See all of them live, side by side](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, on a light website and on a dark one, with the places they can go and which of them an email can carry.
 
-| Kind | What a reader sees | In a newsletter |
+| Kind | What a reader sees on a website | Can an email carry it? |
 | --- | --- | --- |
-| **Text ad** | The sponsor's name, a message and a link | The same |
-| **Image ad** | A picture beside a headline, a message and a link | The same, with the picture on top |
-| **Native ad** | A picture, a headline and one line that look like the rest of your page | The same, with the picture on top |
-| **Cards** | Two to six pictures to go through, each with its own link | The first card |
-| **Coupon** | An offer, its code with a button to copy it, and the day it ends | The offer with its code |
-| **Poll** | A question with two to five answers, and then how others answered | The question, its answers and the link |
-| **Video** | A short film with its captions, and a link | Its first picture, with the words and the link |
-| **Audio** | A recording with a player, and the words that are said | The words and the link |
-| **Banner** | A picture in a fixed size | The picture |
-| **HTML ad** | A small page of its own, in a frame | The picture you chose for it |
+| **Text ad** | The sponsor's name, a message and a link | Yes, as words with a link |
+| **Image ad** | A picture beside a headline, a message and a link | Yes, the picture over the words |
+| **Native ad** | A picture, a headline and one line that look like the rest of your page | Yes, the picture over the words |
+| **Cards** | Two to six pictures to go through, each with its own link | No. Only its first card, as one picture with one link |
+| **Coupon** | An offer, its code with a button to copy it, and the day it ends | As words only. The offer and its code: no button copies it, and a sent email doesn't end on the last day |
+| **Poll** | A question with two to five answers, and then how others answered | No. Only the question and its answers as words, with the link: nobody can answer, and nothing is counted |
+| **Video** | A short film with its captions, and a link | No. Only its first picture, with the words and the link |
+| **Audio** | A recording with a player, and the words that are said | No. Only the words that are said, with the link |
+| **Banner** | A picture in a fixed size | Yes, the picture with a link |
+| **HTML ad** | A small page of its own, in a frame | No. Only the picture you chose for it, with the link |
 
 None of them sets a cookie. What each one costs in requests and database rows is in [Costs and limits](costs.md#what-each-kind-of-ad-uses).
 
@@ -25,7 +25,9 @@ None of them sets a cookie. What each one costs in requests and database rows is
 
 **Videos, recordings and pictures** come from the media library. **Upload a file** on a creative's screen opens it.
 
-**Newsletters.** Nothing moves in an email, and nothing can be counted there but clicks. So every kind has something that stands for it, and [the block to paste](selling.md) has it already.
+**Newsletters.** An email holds words, pictures and links. Nothing in it can be pressed, played or filled in, and no mail app runs an ad's code. So a text ad, an image ad, a native ad and a banner go into a newsletter as they are, and the other kinds lose what makes them what they are: the table says what is left. Book those for a website.
+
+The server doesn't choose an ad when an email is opened. You paste [the block for one issue](selling.md), every reader gets the same, and once the issue is sent nothing in it changes or stops. Its picture comes from this server, and isn't counted, because mail apps load pictures ahead. Only clicks on its link are counted, as an estimate. Where your newsletter tool takes no HTML, paste the words and the link instead, and add the picture by hand.
 
 ## Words for set days, and a countdown
 

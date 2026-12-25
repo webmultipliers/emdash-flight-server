@@ -2,6 +2,12 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.81.1
+
+- **A newsletter spot says what an email can really carry.** An email holds words, pictures and links, and nothing in it can be pressed or played. A text ad, an image ad, a native ad and a banner go in as they are. For any other kind, the screen of a newsletter spot now says what is left of it before you paste it, such as a poll that nobody can answer. It also says that what you paste is the same for every reader, and can't be changed or stopped once the issue is sent.
+- The guide to the kinds of ad says the same, and no longer reads as if every kind had a newsletter version.
+- Nothing about what is pasted has changed.
+
 ## 0.81.0
 
 - **Sponsors can see their ad on your website before they ask for it.** The form on your page for sponsors has a button, **See it on the website**, that opens your site with their words and picture in the place they chose, also on a phone's width. Only the browser that typed the ad can see it: what they typed goes from one window to the other and never to the server. Nothing is counted, booked or kept. [How it works](docs/selling.md#a-sponsor-sees-their-ad-on-your-website-first).

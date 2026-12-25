@@ -1,4 +1,4 @@
-/** What a file from another ad server says, the same whichever server it is from. Records name each other by where they were. Pure. */
+/** What a file from another ad server or a spreadsheet says, the same wherever it is from. Records name each other by where they were. Pure. */
 
 /** Something that isn't imported as it was, and why, in words. */
 export interface Remark {
@@ -7,12 +7,14 @@ export interface Remark {
 }
 
 export interface Source {
-	from: "revive";
-	sites: { ref: string; name: string; domains: string[] }[];
+	from: "revive" | "sheet";
+	/** `here` is the ID of one the server has already, which is used as it is. */
+	sites: { ref: string; name: string; domains: string[]; here?: number }[];
 	/** The pages flights are for, to be chosen on their site. */
 	pages: { site: string; key: string; name: string }[];
-	placements: { ref: string; site: string; key: string; name: string; formats: string[]; sizes: string[] }[];
-	sponsors: { ref: string; name: string; website: string; contact: string; notes: string }[];
+	placements: { ref: string; site: string; key: string; name: string; formats: string[]; sizes: string[]; here?: number }[];
+	/** `at` says where in the file a record is, such as Row 12. */
+	sponsors: { ref: string; name: string; website: string; contact: string; notes: string; at?: string }[];
 	creatives: {
 		ref: string;
 		sponsor: string;
@@ -27,6 +29,7 @@ export interface Source {
 		/** Where its pictures are: whole addresses, or a file's name in Revive's folder. */
 		img: string;
 		icon: string;
+		at?: string;
 	}[];
 	orders: {
 		ref: string;
@@ -44,6 +47,7 @@ export interface Source {
 		payment: string;
 		due: string;
 		reference: string;
+		at?: string;
 	}[];
 	flights: {
 		ref: string;
@@ -51,6 +55,8 @@ export interface Source {
 		placement: string;
 		ads: { creative: string; turns: number }[];
 		tier: string;
+		/** Its share of voice in percent, where the file says one. */
+		voice?: number;
 		share: number;
 		goal: number;
 		starts: string;
@@ -63,6 +69,7 @@ export interface Source {
 		hours: string;
 		/** The limits it had that can't be kept. With any, it comes turned off, so that it never shows where it shouldn't. */
 		lost: string[];
+		at?: string;
 	}[];
 	left: Remark[];
 }

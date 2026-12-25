@@ -93,8 +93,8 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/connections.ts`   | Other tools: messages to them about requests and orders, signed, and who can read what          |
 | `src/flight/feeds.ts`         | Orders, requests, payments and results as flat rows, for those messages and for the read-only addresses |
 | `src/flight/backup.ts`        | Everything in one file, and an empty server made from one                                       |
-| `src/flight/import.ts`        | Bringing another ad server's records here: keeping what a file says, importing it, its pictures, and undoing it |
-| `src/flight/imports/`         | Reading those files (`revive.ts`) as one shape (`source.ts`), and what it becomes here (`plan.ts`). Pure |
+| `src/flight/import.ts`        | Bringing another ad server's records or a spreadsheet's bookings here: keeping what a file says, importing it, its pictures, and undoing it |
+| `src/flight/imports/`         | Reading those files (`revive.ts`, and `sheet.ts` for a spreadsheet and what is asked about it) as one shape (`source.ts`), and what it becomes here (`plan.ts`). Pure |
 | `src/flight/zip.ts`           | Writes and reads that file. Pure                                                                |
 | `src/flight/report.ts`        | Results by day, a sponsor's file (CSV) and what orders are worth                                |
 | `src/flight/pricing.ts`       | What a package costs on some days, rule by rule, and the price that is suggested to the operator. Pure |
@@ -189,7 +189,7 @@ By subject. Read the ones for what you change.
 - A form's `block_id` ends with the newest change's ID, and `save()` refuses one whose record changed since. A form without it could undo a pause.
 - Archiving hides a record from lists and forms, and nothing else: reports, results pages and links go on. Only what is over is archived, and nothing under an archived record is saved until it is brought back.
 - A new table goes in `KEPT` or `LEFT_OUT` (`backup.ts`), and `tests/backup.test.ts` fails until it does. A secret never goes in a backup. A backup only becomes a server with nothing in it, and numbers go on from where they were: a new record never gets a deleted one's.
-- An import puts nothing live and emails nobody: what ran comes as a draft, and a flight that loses a limit comes turned off with the reason. What doesn't come is always said. Its records are checked by `clean()` (`store.ts`), so a new rule or field in `CLEAN` holds there too, and another program is read by a new file in `imports/` that returns a `Source`.
+- An import puts nothing live and emails nobody: what ran comes as a draft, and a flight that loses a limit comes turned off with the reason. What doesn't come is always said. Its records are checked by `clean()` (`store.ts`), so a new rule or field in `CLEAN` holds there too, and another program is read by a new file in `imports/` that returns a `Source`. What a spreadsheet says in a way that can be read two ways is asked, never guessed, and its cells are kept as they are until then.
 
 ### Choosing an ad
 

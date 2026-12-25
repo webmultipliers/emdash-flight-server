@@ -1,16 +1,20 @@
-/** The parts of the Backup screen that bring records from another ad server: what a file would become, and what came from earlier ones. */
+/** The parts of the Backup screen that bring records from another ad server or a spreadsheet: what a file would become, and what came from earlier ones. */
 
 import type { ActionElement, Block, FormField } from "@emdash-cms/blocks/server";
 
 import { type Finished, type Importing, originOf } from "../import.ts";
 import { MADE, type Made } from "../imports/plan.ts";
+import { FIELD_NAMES, FIELDS, placeKey, type Sheet, type SheetAsks, type SheetChoices } from "../imports/sheet.ts";
 import type { Remark } from "../imports/source.ts";
 import { KINDS, STATUSES, TIER_NAMES } from "../orders.ts";
-import type { Row } from "../store.ts";
+import type { Site } from "../sites.ts";
+import type { Placement, Row } from "../store.ts";
+import type { Placed } from "./forms.ts";
 import { heading, money, when } from "./shared.ts";
 
 /** Where the middleware answers. */
 export const IMPORT = "/_emdash/admin/flight-import";
+export const EXAMPLE = `${IMPORT}-example.csv`;
 const GUIDE = "https://github.com/webmultipliers/emdash-flight-server/blob/main/docs/importing.md";
 
 /** The most rows of one kind that are shown. */
@@ -88,16 +92,97 @@ function said(table: Made, row: Row, name: (table: Made, id: unknown) => string)
 	};
 }
 
+/** What is asked about a spreadsheet: first what it can't be read without, then which column is which. */
+function sheetFields(sheet: Sheet, { columns, ...choices }: SheetChoices, asks: SheetAsks, sites: Site[], placements: Placement[]): Placed[] {
+	const [days, cols] = ["What the file doesn’t say", "Which column is which"];
+	const siteName = (id: number) => (sites.length > 1 ? ` on ${sites.find((one) => one.id === id)?.name}` : "");
+	const there = placements.map((one) => ({ label: `${one.name}${siteName(one.site_id)}`, value: String(one.id) }));
+	/** A column by its name, with the first thing in it, because names alone can say little. */
+	const column = (at: number) => {
+		const first = sheet.rows.find((one) => one.cells[at])?.cells[at] ?? "";
+		return `${sheet.names[at] || `Column ${at + 1}`}${first ? ` (${first.length > 30 ? `${first.slice(0, 29)}…` : first})` : ""}`;
+	};
+	const wide = Math.max(sheet.names.length, ...sheet.rows.slice(0, SHOWN).map((one) => one.cells.length));
+	const all = Array.from({ length: wide }, (_, at) => ({ label: column(at), value: String(at) })).filter(
+		({ value }) => sheet.names[Number(value)] || sheet.rows.some((one) => one.cells[Number(value)]),
+	);
+	const questions: Placed[] = [
+		...(asks.order || choices.order
+			? [
+					{
+						...{ type: "select" as const, action_id: "order", group: days, initial_value: choices.order },
+						label: asks.order ? `How its days are written, because “${asks.order}” can be read two ways` : "How its days are written",
+						options: [
+							...(choices.order ? [] : [{ label: "Choose one", value: "" }]),
+							{ label: "Day first: 03/04 is April 3", value: "day" },
+							{ label: "Month first: 03/04 is March 4", value: "month" },
+						],
+					},
+				]
+			: []),
+		...(asks.year || choices.year
+			? [
+					{
+						...{ type: "text_input" as const, action_id: "year", group: days, initial_value: choices.year, placeholder: "2027" },
+						label: asks.year ? `Year of the days without one, such as “${asks.year}”` : "Year of the days without one",
+					},
+				]
+			: []),
+		...(asks.days
+			? [
+					{
+						...{ type: "text_input" as const, action_id: "days", group: days, initial_value: choices.days, placeholder: "7" },
+						label: "How many days a booking runs, where the file has no last day",
+					},
+				]
+			: []),
+		...asks.places.map((name) => ({
+			...{ type: "select" as const, action_id: `place:${placeKey(name)}`, group: days, initial_value: choices.places[placeKey(name)] ?? "" },
+			label: name ? `“${name}”: the file names it, and you have no such placement` : "Placement of the rows that name none",
+			options: [
+				{ label: "Leave its bookings out", value: "" },
+				...(name ? sites.map((site) => ({ label: `Make this placement${siteName(site.id)}`, value: `new:${site.id}` })) : []),
+				...there,
+			],
+		})),
+		{
+			...{ type: "text_input", action_id: "voice", group: days, initial_value: choices.voice },
+			label: "Share of voice of each booking, in percent, where the file has none. 100 is all of the placement, and 25 is one of four sponsors",
+		},
+	];
+	const which = FIELD_NAMES.map(
+		(field): Placed => ({
+			...{ type: "select" as const, action_id: `column:${field}`, label: FIELDS[field][0], group: cols },
+			options: [{ label: "Not in the file", value: "" }, ...all],
+			initial_value: columns[field] === undefined ? "" : String(columns[field]),
+		}),
+	);
+	// Without these two nothing is read yet, so they come first.
+	return columns.sponsor === undefined || columns.starts === undefined ? [...which, ...questions] : [...questions, ...which];
+}
+
 /** The file that waits, above everything else on the screen. */
 export function waiting({ waiting: one }: Importing): Block[] {
 	if (!one) return [];
-	const { id, origin, choices, plan } = one;
+	const { id, origin, choices, plan, sheet, sites = [], placements = [] } = one;
 	const { rows, used, left, pictures, asks } = plan;
 	const names = new Map(MADE.flatMap((table) => rows[table].map((row) => [`${table}:${row.id}`, String(row.name || `#${row.id}`)])));
 	const name = (table: Made, which: unknown) => names.get(`${table}:${which}`) ?? "one you have";
 	const many = MADE.reduce((sum, table) => sum + rows[table].length, 0);
+	const needs = asks.sheet && (asks.sheet.order || asks.sheet.year) ? "how the days in it are read" : "";
+	const lacks = choices.sheet && (["sponsor", "starts"] as const).filter((field) => choices.sheet?.columns[field] === undefined).length > 0;
 	const fields: FormField[] = [
-		{ type: "text_input", action_id: "time_zone", label: "Time zone of the days in it, such as Europe/Paris", initial_value: choices.time_zone },
+		...(sheet && choices.sheet && asks.sheet ? sheetFields(sheet, choices.sheet, asks.sheet, sites, placements) : []),
+		...(sheet
+			? []
+			: [
+					{
+						type: "text_input" as const,
+						action_id: "time_zone",
+						label: "Time zone of the days in it, such as Europe/Paris",
+						initial_value: choices.time_zone,
+					},
+				]),
 		...(asks.currency
 			? [{ type: "text_input" as const, action_id: "currency", label: "Currency of its prices, such as USD", initial_value: choices.currency }]
 			: []),
@@ -117,12 +202,37 @@ export function waiting({ waiting: one }: Importing): Block[] {
 		{ type: "header", text: `Import from ${originOf(origin)}` },
 		{
 			type: "section",
-			text: `Nothing is imported yet. This is what the file becomes: ${MADE.map((table) => `${KINDS_OF[table].toLowerCase()} ${rows[table].length.toLocaleString("en-US")}`).join(", ")}${pictures.length > 0 ? `, pictures ${new Set(pictures.map((each) => each.url)).size}` : ""}.`,
+			text: lacks
+				? `Nothing is imported yet. The file has ${sheet?.rows.length.toLocaleString("en-US")} rows below the names of its columns.`
+				: `Nothing is imported yet. This is what the file becomes: ${
+						MADE.filter((table) => !sheet || rows[table].length > 0)
+							.map((table) => `${KINDS_OF[table].toLowerCase()} ${rows[table].length.toLocaleString("en-US")}`)
+							.join(", ") || "nothing, until you answer what is asked here"
+					}${pictures.length > 0 ? `, pictures ${new Set(pictures.map((each) => each.url)).size}` : ""}.`,
 		},
 		{
 			type: "context",
-			text: "Nothing goes live by itself. Orders that were running come as drafts, so you decide when each one starts. Your old server isn’t touched, and what it counted stays there.",
+			text: sheet
+				? "Nothing goes live by itself. Every booking comes as a draft that holds its days, and nobody is emailed."
+				: "Nothing goes live by itself. Orders that were running come as drafts, so you decide when each one starts. Your old server isn’t touched, and what it counted stays there.",
 		},
+		...(needs || lacks
+			? [
+					{
+						...{ type: "banner", variant: "alert" },
+						title: lacks ? "Say which column has the sponsor, and which has the first day" : `Say ${needs}`,
+						description: "Choose it here, and press Show it with these. Then you can import the file.",
+					} as Block,
+				]
+			: asks.sheet?.without
+				? [
+						{
+							...{ type: "banner", variant: "alert" },
+							title: "Some bookings are for placements you don’t have",
+							description: "They are left out until you choose a placement here, or have it made, and press Show it with these.",
+						} as Block,
+					]
+				: []),
 		{ type: "form", block_id: `import-${id}`, fields, submit: { label: "Show it with these", action_id: `import:${id}` } },
 		...(left.length > 0 ? [remarks(`import-left-${id}`, "What doesn’t come, or comes changed", left, true)] : []),
 		...(used.length > 0 ? [remarks(`import-used-${id}`, "What you have already", used, true)] : []),
@@ -149,7 +259,7 @@ export function waiting({ waiting: one }: Importing): Block[] {
 		{
 			type: "actions",
 			elements: [
-				...(many > 0
+				...(many > 0 && !needs
 					? [
 							button("import-now", "Import this", id, "primary", {
 								title: `Import ${many.toLocaleString("en-US")} records?`,
@@ -198,12 +308,15 @@ function finished({ id, origin, done, undone, made }: Finished): Block {
 /** How to bring one, and the ones that came. */
 export function bringing({ finished: done }: Importing, server: string): Block[] {
 	return [
-		heading("Come from another ad server"),
+		heading("Bring your bookings here"),
 		{
 			type: "context",
-			text: "Bring your sponsors, creatives, orders and flights from Revive Adserver. You see what would come before anything does.",
+			text: "From a spreadsheet with a row for each booking, saved as CSV, or from Revive Adserver. You see what would come before anything does.",
 		},
-		{ type: "actions", elements: [open("Choose a file", `${server}${IMPORT}`), open("How to get the file", GUIDE)] },
+		{
+			type: "actions",
+			elements: [open("Choose a file", `${server}${IMPORT}`), open("Example spreadsheet", `${server}${EXAMPLE}`), open("How it works", GUIDE)],
+		},
 		...done.map(finished),
 	];
 }

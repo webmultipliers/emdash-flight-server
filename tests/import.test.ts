@@ -223,9 +223,9 @@ test("a file that can't be read says what to send instead, and one that waits is
 	const wrong: [Uint8Array, RegExp][] = [
 		[new Uint8Array([0x1f, 0x8b, 8]), /compressed/],
 		[typed("PK\u0003\u0004"), /\.zip/],
-		[typed("<rss><channel>"), /isn’t an export/],
-		[typed("INSERT INTO `wp_posts` VALUES (1);"), /isn’t an export/],
-		[typed("id,name\n1,x"), /isn’t an export/],
+		[typed("<rss><channel>"), /isn’t one this can read/],
+		[typed("INSERT INTO `wp_posts` VALUES (1);"), /isn’t one this can read/],
+		[typed("id\n1\n2"), /isn’t one this can read/],
 	];
 	for (const [data, why] of wrong) await assert.rejects(readImport(db, data, ACTOR, NOW), why);
 	const waits = () => (sqlite.prepare("SELECT COUNT(*) AS n FROM imports").get() as { n: number }).n;

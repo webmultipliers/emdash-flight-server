@@ -55,7 +55,7 @@ A tool you connect under **Connections** can get orders, payments, credit, invoi
 
 If you connect [Claude](claude.md) or another app to run the server with you, it can read what you can, sponsors' contact details and your notes included. What it does with them is under its own policy.
 
-A file you choose to import from another ad server is read, and what it says about sponsors is kept until you import it, put it away or a week has passed. The file itself isn’t kept.
+A file you choose to import is read, and what it says about sponsors is kept until you import it, put it away or a week has passed. Of a spreadsheet that is every cell, and of another ad server's file only its records.
 
 When you look at a new or changed ad, the server opens its link, so the sponsor's website sees one visit. It comes from Cloudflare's network and calls itself `LinkCheck`, with no name of yours or of your server in it.
 

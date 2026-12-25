@@ -18,12 +18,12 @@ import { ADMINISTRATOR } from "./flight/alerts.ts";
 import { booksFile } from "./flight/books.ts";
 import { backup, isEmpty, MOST_FILE, restore } from "./flight/backup.ts";
 import { frameAddress, hasCode, MOST_ZIP, SANDBOX, upload } from "./flight/html.ts";
-import { MOST_IMPORT, readImport } from "./flight/import.ts";
+import { exampleFile, MOST_IMPORT, readImport } from "./flight/import.ts";
 import { keeps } from "./flight/library.ts";
 import { csv, readAsked, report } from "./flight/report.ts";
 import type { FlightEnv } from "./flight/router.ts";
 import { EXPORT, RESTORE } from "./flight/screens/backup.ts";
-import { IMPORT } from "./flight/screens/import.ts";
+import { EXAMPLE, IMPORT } from "./flight/screens/import.ts";
 import { HTML_PAGE } from "./flight/screens/records.ts";
 import { answersOn } from "./flight/approvals.ts";
 import { FRAGMENT, LOOK_DAYS, lookToken } from "./flight/preview.ts";
@@ -146,11 +146,11 @@ const restorePage = (empty: boolean): string =>
 
 const importPage = (): string =>
 	filePage({
-		title: "Import from another ad server",
-		before: `<p>Choose a copy of Revive Adserver’s database as SQL (.sql). It takes a file of up to ${MOST_IMPORT / 1_000_000} MB.</p>`,
+		title: "Import your bookings",
+		before: `<p>Choose a spreadsheet with a row for each booking, saved as CSV (.csv), or a copy of Revive Adserver’s database as SQL (.sql). It takes a file of up to ${MOST_IMPORT / 1_000_000} MB.</p><p>Your columns can have any names and order. <a href="${EXAMPLE}">An example to fill in</a> needs no choosing afterwards.</p>`,
 		after: "<p>Nothing is imported yet. You see first what the file would become.</p>",
 		label: "The file",
-		accept: ".sql,application/sql",
+		accept: ".csv,.tsv,.txt,.sql,text/csv,application/sql",
 		button: "Read it",
 		busy: "Reading. Keep this page open.",
 		failed: "Something went wrong, and nothing was kept. Try again.",
@@ -325,6 +325,12 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 		return offer.ok ? new Response(JSON.stringify({ ...(await offer.json<object>()), scopes_supported: SCOPES }), offer) : offer;
 	}
 	const { emdash, user } = locals;
+	if (path === EXAMPLE && request.method === "GET" && emdash && user)
+		return user.role >= ADMINISTRATOR
+			? new Response(await exampleFile((env as unknown as Bindings).FLIGHT_DB, Math.floor(Date.now() / 1000)), {
+					headers: { ...PRIVATE, "Content-Type": "text/csv; charset=utf-8", "Content-Disposition": 'attachment; filename="bookings.csv"' },
+				})
+			: new Response(null, { status: 403 });
 	if (path === IMPORT && ["GET", "POST"].includes(request.method) && emdash && user)
 		return user.role >= ADMINISTRATOR ? reading(request, url, user) : new Response(null, { status: 403 });
 	if (path === HTML_PAGE && ["GET", "POST"].includes(request.method) && emdash && user) return htmlAd(request, url, user);

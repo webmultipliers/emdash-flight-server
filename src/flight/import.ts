@@ -1,5 +1,5 @@
 /**
- * Bringing the records of another ad server here. A file is read and kept, and
+ * Bringing the records of another ad server, or of a spreadsheet, here. A file is read and kept, and
  * nothing is imported until the operator has seen what it would become. Then
  * everything is written at once, or nothing is, and it can be taken back until
  * something of it is used.
@@ -8,13 +8,16 @@
 import { inserts } from "./backup.ts";
 import { type Choices, type Fetching, MADE, type Made, type Plan, plan } from "./imports/plan.ts";
 import { readRevive } from "./imports/revive.ts";
-import type { Remark, Source } from "./imports/source.ts";
+import { example, FIELD_NAMES, firstChoices, fromSheet, readSheet, readText, type Sheet, type SheetChoices } from "./imports/sheet.ts";
+import { emptySource, type Remark, type Source } from "./imports/source.ts";
 import { load } from "./load.ts";
 import { toUnits } from "./orders.ts";
 import { addToLibrary, MOST_PICTURE, MOST_SIDE, type Picture, readPicture, type Shelf } from "./pictures.ts";
+import { cell } from "./report.ts";
 import { ready } from "./schema.ts";
-import { type Actor, inUse, ONE, Problem, type Sponsor, type Values } from "./store.ts";
-import { isTimeZone } from "./time.ts";
+import type { Site } from "./sites.ts";
+import { type Actor, inUse, ONE, type Placement, Problem, type Sponsor, type Values } from "./store.ts";
+import { dayIn, isTimeZone } from "./time.ts";
 
 /** The largest file, in bytes. It is read whole, and a Worker has 128 MB of memory for everything. */
 export const MOST_IMPORT = 20_000_000;
@@ -29,7 +32,7 @@ const TIME_LIMIT = 10_000;
 const LATEST = 5;
 
 /** What the servers that can be read are called. */
-const ORIGINS: Record<Source["from"], string> = { revive: "Revive Adserver" };
+const ORIGINS: Record<Source["from"], string> = { revive: "Revive Adserver", sheet: "a spreadsheet" };
 /** What the server a file came from is called. One kept by an older version can be from a server that isn’t read any more. */
 export const originOf = (origin: string): string => (Object.hasOwn(ORIGINS, origin) ? ORIGINS[origin as Source["from"]] : "another ad server");
 
@@ -57,22 +60,37 @@ export type Finished = Pick<Stored, "id" | "origin" | "done" | "undone"> & { mad
 
 export interface Importing {
 	/** The file that waits, and what it would become. */
-	waiting?: { id: number; origin: string; choices: Choices; plan: Plan };
+	waiting?: { id: number; origin: string; choices: Choices; plan: Plan; sheet?: Sheet; sites?: Site[]; placements?: Placement[] };
 	finished: Finished[];
 }
+
+/** What is kept of a file: what it says, or a spreadsheet as it is, because what that says depends on what the operator says about it. */
+type Waiting = Source & { sheet?: Sheet };
 
 /** Read a file and keep what it says, in place of one that waited. */
 export async function readImport(db: D1Database, file: Uint8Array, actor: Actor, now: number): Promise<void> {
 	await ready(db);
 	if (file[0] === 0x1f && file[1] === 0x8b) throw new Problem("That file is compressed. Unpack it first, and send the .sql file.");
-	if (file[0] === 0x50 && file[1] === 0x4b) throw new Problem("That file is a .zip. Unpack it first, and send the .sql file in it.");
-	const source = readRevive(new TextDecoder().decode(file));
-	if (!source) throw new Problem("That file isn’t an export this can read. It takes a copy of Revive’s database as SQL (.sql).");
+	if (file[0] === 0x50 && file[1] === 0x4b) {
+		const inside = new TextDecoder("latin1").decode(file);
+		throw new Problem(
+			inside.includes("xl/workbook")
+				? "That is an Excel file. In Excel, choose Save As and CSV UTF-8, and send that one. It holds one sheet at a time."
+				: "That file is a .zip. Unpack it first, and send the file in it.",
+		);
+	}
+	const text = readText(file);
+	const sheet = /^\s*(INSERT INTO|CREATE TABLE)\b/im.test(text) ? null : readSheet(text);
+	// A version before 0.64.0 reads what waits as a source with nothing in it.
+	const source: Waiting | null = sheet ? { ...emptySource("sheet"), sheet } : readRevive(text);
+	if (!source)
+		throw new Problem("That file isn’t one this can read. It takes a spreadsheet saved as CSV (.csv), or a copy of Revive’s database as SQL (.sql).");
 	const kept = JSON.stringify(source);
 	if (new TextEncoder().encode(kept).length > MOST_KEPT) throw new Problem("That file has more records than can be imported at once.");
 	const { sites } = await load(db, { now });
+	if (sheet && sites.length === 0) throw new Problem("Add your website under Sites first, so that this file’s bookings have a place to go.");
 	const same = sites.find((one) => source.sites.some((site) => site.domains.some((domain) => one.domains.includes(domain))));
-	const choices: Choices = { time_zone: (same ?? sites[0])?.time_zone ?? "UTC", currency: "USD", pictures: "" };
+	const choices: Choices = { time_zone: (same ?? sites[0])?.time_zone ?? "UTC", currency: "USD", pictures: "", ...(sheet && { sheet: firstChoices(sheet) }) };
 	await db.batch([
 		db.prepare("DELETE FROM imports WHERE done = 0"),
 		db
@@ -89,10 +107,12 @@ async function waitingOne(db: D1Database, id?: number): Promise<Stored | null> {
 		.first<Stored>();
 }
 
-async function planned(db: D1Database, one: Stored, now: number): Promise<Plan> {
-	const source = JSON.parse(one.source) as Source;
-	const [{ sites, placements }, given, named] = await Promise.all([
-		load(db, { now }),
+/** What a file becomes, and what the form about a spreadsheet is made of. */
+async function planned(db: D1Database, one: Stored, now: number): Promise<{ plan: Plan; sheet?: Sheet; sites: Site[]; placements: Placement[] }> {
+	const [kept, choices] = [JSON.parse(one.source) as Waiting, JSON.parse(one.choices) as Choices];
+	const { sites, placements } = await load(db, { now });
+	const { source, asks } = kept.sheet && choices.sheet ? fromSheet(kept.sheet, choices.sheet, { sites, placements }) : { source: kept, asks: undefined };
+	const [given, named] = await Promise.all([
 		db.prepare("SELECT name, seq FROM sqlite_sequence").all<{ name: string; seq: number }>(),
 		db
 			.prepare("SELECT * FROM sponsors WHERE name IN (SELECT value FROM json_each(?))")
@@ -100,7 +120,8 @@ async function planned(db: D1Database, one: Stored, now: number): Promise<Plan> 
 			.all<Sponsor>(),
 	]);
 	const highest = Object.fromEntries(given.results.map(({ name, seq }) => [name, seq]));
-	return plan(source, JSON.parse(one.choices) as Choices, { sites, placements, sponsors: named.results }, highest, now);
+	const its = plan(source, choices, { sites, placements, sponsors: named.results }, highest, now);
+	return { plan: asks ? { ...its, asks: { ...its.asks, sheet: asks } } : its, sheet: kept.sheet, sites, placements };
 }
 
 /** What the screen shows. */
@@ -108,19 +129,45 @@ export async function importing(db: D1Database, now: number): Promise<Importing>
 	const one = await waitingOne(db);
 	const { results } = await db.prepare("SELECT id, origin, made, done, undone FROM imports WHERE done > 0 ORDER BY id DESC LIMIT ?").bind(LATEST).all<Stored>();
 	return {
-		waiting: one ? { id: one.id, origin: one.origin, choices: JSON.parse(one.choices) as Choices, plan: await planned(db, one, now) } : undefined,
+		waiting: one ? { id: one.id, origin: one.origin, choices: JSON.parse(one.choices) as Choices, ...(await planned(db, one, now)) } : undefined,
 		finished: results.map(({ made, ...rest }) => ({ ...rest, made: JSON.parse(made) as Kept })),
 	};
 }
 
 const GONE = "That file was imported or put away already.";
 
+/** What the form says about a spreadsheet, over what was said before. */
+function chosenFor(old: SheetChoices, values: Values): SheetChoices {
+	const said = (name: string, or = "") => (typeof values[name] === "string" ? (values[name] as string).trim() : or);
+	const columns: SheetChoices["columns"] = {};
+	for (const field of FIELD_NAMES) if (/^\d{1,2}$/.test(said(`column:${field}`))) columns[field] = Number(said(`column:${field}`));
+	// What the form didn't ask stays as it was.
+	const [order, year, days, voice] = (["order", "year", "days", "voice"] as const).map((name) => said(name, old[name]));
+	if (year !== "" && !/^20\d\d$/.test(year)) throw new Problem("Write the year as four numbers, such as 2027.");
+	if (days !== "" && !(/^\d{1,3}$/.test(days) && Number(days) > 0)) throw new Problem("Write how many days a booking runs as a number, such as 7.");
+	if (!/^\d{1,3}$/.test(voice) || Number(voice) > 100) throw new Problem("Write the share of voice as a number from 0 to 100.");
+	const places = { ...old.places };
+	for (const name of Object.keys(values)) if (name.startsWith("place:")) places[name.slice(6)] = said(name);
+	return { columns, order: order === "day" || order === "month" ? order : "", year, days, voice, places };
+}
+
+/** The spreadsheet to fill in, with this server's own placements in it. */
+export async function exampleFile(db: D1Database, now: number): Promise<string> {
+	const { sites, placements } = await load(db, { now });
+	const names = placements.filter((one) => one.enabled && placements.filter((other) => other.name === one.name).length === 1).map((one) => one.name);
+	const rows = example(names, dayIn(now, sites[0]?.time_zone ?? "UTC"));
+	// The mark at the start tells Excel that the file is UTF-8.
+	return `\uFEFF${rows.map((row) => row.map(cell).join(",")).join("\r\n")}\r\n`;
+}
+
 /** Save what the file doesn't say, so that what it becomes is shown again. */
 export async function chooseFor(db: D1Database, id: number, values: Values): Promise<void> {
 	const said = (name: string) => (typeof values[name] === "string" ? values[name].trim() : "");
 	const one = await waitingOne(db, id);
 	if (!one) throw new Problem(GONE);
-	const choices = { ...(JSON.parse(one.choices) as Choices), time_zone: said("time_zone") };
+	const old = JSON.parse(one.choices) as Choices;
+	// The days in a spreadsheet are days, and need no time zone.
+	const choices = { ...old, ...(old.sheet ? { sheet: chosenFor(old.sheet, values) } : { time_zone: said("time_zone") }) };
 	if (!isTimeZone(choices.time_zone)) throw new Problem("That time zone isn’t known. Use one such as America/New_York.");
 	if ("currency" in values) choices.currency = said("currency").toUpperCase();
 	if (toUnits("1", choices.currency) === null) throw new Problem("Write the currency as its three letters, such as USD.");
@@ -149,7 +196,8 @@ export async function tidyImports(db: D1Database, now: number): Promise<void> {
 export async function importNow(db: D1Database, id: number, actor: Actor, now: number): Promise<number> {
 	const one = await waitingOne(db, id);
 	if (!one) throw new Problem(GONE);
-	const { rows, left, pictures } = await planned(db, one, now);
+	const { rows, left, pictures, asks } = (await planned(db, one, now)).plan;
+	if (asks.sheet?.order || asks.sheet?.year) throw new Problem("Say first how the days in the file are read.");
 	const many = MADE.reduce((sum, table) => sum + rows[table].length, 0);
 	if (many === 0) throw new Problem("Nothing in that file can be imported.");
 	const made: Kept = {

@@ -61,7 +61,7 @@ const rules = JSON.parse(readFileSync(new URL("./fixtures/explain.json", import.
 	now: number;
 	cases: RuleCase[];
 };
-const portable = rules.cases.filter((one) => Object.values(one.out ?? {}).every((why) => why === "goal"));
+const portable = rules.cases.filter((one) => Object.values(one.out ?? {}).every((why) => why === "goal" || why === "pace"));
 const rulesOf = (each: RuleCase["flights"][number]): Rules => ({
 	pages: [...(each.rules?.on ?? []), ...(each.target === "any" ? [] : [`term:${each.target}`])],
 	except: each.rules?.except ?? [],
@@ -88,7 +88,7 @@ for (const one of portable) {
 					starts: firstDay(each.from),
 					ends: lastDay(each.to),
 					rules: rulesOf(each),
-					spent: one.out?.[each.id] ? "goal" : null,
+					spent: (one.out?.[each.id] as "goal" | "pace") ?? null,
 				}),
 			);
 		const target = one.target ?? rules.target;

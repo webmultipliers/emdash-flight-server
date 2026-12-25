@@ -31,8 +31,8 @@
 	};
 
 	/** Open what is behind a label, or close it when it is open. Every word is written as text. */
-	document.currentScript.open = ({ server, site, others, label, box, token, sponsor, code, hidden, hide }) => {
-		/** What the reader hid while this was open. Its ad goes when the panel closes, so that what was pressed can be read and undone. */
+	document.currentScript.open = ({ server, site, others, label, box, token, sponsor, code, hidden, keep = () => {}, hide }) => {
+		/** What the reader hid while this was open. It is kept at once, because they may leave. Its ad goes when the panel closes, so that what was pressed can be read and undone. */
 		let pressed = null;
 		const close = () => {
 			box.querySelector(".why")?.remove();
@@ -104,11 +104,14 @@
 			);
 		};
 		const stop = () => {
-			pressed = [...hidden().filter((one) => one.code !== code), { code, name }];
+			const before = hidden();
+			pressed = [...before.filter((one) => one.code !== code), { code, name }];
+			keep(pressed);
 			said.textContent = `You won’t see ${name} on ${site} in this browser. Only your browser remembers that.`;
 			buttons.replaceChildren(
 				button("Undo", () => {
 					pressed = null;
+					keep(before);
 					said.textContent = "";
 					first();
 					buttons.firstChild.focus();

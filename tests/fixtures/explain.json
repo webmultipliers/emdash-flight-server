@@ -5,6 +5,17 @@
 	"now": 1800000000,
 	"cases": [
 		{
+			"name": "a flight done for today is out for its page first, because that also takes away an ad that is drawn",
+			"shown": [],
+			"out": { "1": "pace", "2": "pace" },
+			"flights": [
+				{ "id": 1, "zone": "category-header", "target": "142", "from": 1799996400, "to": 1800003600, "tier": "paid", "weight": 1, "creative": 101, "sponsor": "s", "name": "S", "goal": 0 },
+				{ "id": 2, "zone": "category-header", "target": "7", "from": 1799996400, "to": 1800003600, "tier": "paid", "weight": 1, "creative": 102, "sponsor": "s", "name": "S", "goal": 0 },
+				{ "id": 3, "zone": "category-header", "target": "142", "from": 1799996400, "to": 1800003600, "tier": "paid", "weight": 1, "creative": 103, "sponsor": "s", "name": "S", "goal": 0 }
+			],
+			"expect": { "reasons": { "1": "pace", "2": "target", "3": "in" }, "tier": "paid", "pool": [3], "shares": { "3": 100 } }
+		},
+		{
 			"name": "the highest tier with any wins; the rest are a lower tier",
 			"shown": [],
 			"flights": [

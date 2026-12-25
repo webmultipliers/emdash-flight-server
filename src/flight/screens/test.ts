@@ -4,7 +4,7 @@ import type { Block, FormField } from "@emdash-cms/blocks/server";
 
 import { type Reason, THANKS } from "../engine.ts";
 import { saySteps, STEP_COUNTS, STEP_NAMES } from "../fills.ts";
-import type { Tested } from "../inspect.ts";
+import type { Shut, Tested } from "../inspect.ts";
 import { DEVICES, parts } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Placement, Records } from "../store.ts";
@@ -12,7 +12,10 @@ import type { Placed } from "./forms.ts";
 import { go, heading as part, named, open, opens, options, sells, type Stood, table } from "./shared.ts";
 
 /** Why a flight didn't win a request. */
-export const WHY: Record<Reason, string> = {
+export const WHY: Record<Reason | Shut, string> = {
+	"site-off": "Its site is turned off, so every page is refused",
+	"placement-off": "Its placement is turned off",
+	waits: "The website asks for no ad until the reader says yes",
 	in: "Can show",
 	invalid: "Has a problem",
 	"not-started": "Its first day is still to come",
@@ -54,11 +57,13 @@ function unsold(tested: Tested, all: Records): Block {
 			const part = chance(step);
 			const before = tested.steps.slice(0, at).some((one) => chance(one) > 0);
 			const held = tested.flights.some((one) => one.reason === "consent" && all.flights.find((each) => each.id === one.id)?.tier === step);
-			const empty = held
-				? "The reader didn’t let the company in"
-				: step === THANKS
-					? "No sponsor you name to readers has an ad here now"
-					: "None of its ads fits this request";
+			const empty = tested.shut
+				? WHY[tested.shut]
+				: held
+					? "The reader didn’t let the company in"
+					: step === THANKS
+						? "No sponsor you name to readers has an ad here now"
+						: "None of its ads fits this request";
 			// A step that has something and shows nothing was kept out by what was sold.
 			const has =
 				step === THANKS
@@ -197,7 +202,7 @@ export function testing(all: Records, stood: Stood[], tested: Tested | null | un
 					creative:
 						ads.length > 1 ? ads.map((one) => `${said(one.creative)} (${percent(one.part, 1)})`).join(", ") : said(ads[0]?.creative ?? flight.creative_id),
 					tier: sells(flight),
-					why: state || WHY[reason as Reason],
+					why: state || WHY[reason as Reason | Shut],
 				};
 			}),
 			tested.thanks.chance > 0 ? "No flight is booked in this placement." : "No flight is booked in this placement, so it stays empty.",

@@ -83,3 +83,30 @@ test("two sponsors can each have all of the voice at other hours", async () => {
 	// Without a share of voice, something is left to split outside those hours.
 	assert.equal(taken({ ...want, voice: 0 }, bookings).length, 0);
 });
+
+test("an ad that is drawn stays past today's part of its goal, and still goes when its hours end or a competitor is there", async () => {
+	const { db, sqlite, site, placement, sponsor, orderValues, flightValues, flight, creative, shows, state } = await setUp();
+	await add(db, "flights", { hours: "9-13", goal: 100 }, flight);
+	const { token = "" } = (await shows()) ?? {};
+	sqlite.exec(
+		`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) VALUES ('2027-01-10', ${placement}, ${flight}, ${site}, ${creative}, 60)`,
+	);
+	const keeps = async (now: number, shown: string[] = []) =>
+		(await decide(db, { v: 1, site: "shop", placements: [{ id: "top", token }], shown }, "https://shop.example", now))?.placements[0].keep;
+	assert.equal((await state()).state, "Done for today");
+	assert.equal((await shows())?.token, undefined, "nobody new gets it");
+	assert.equal(await keeps(NOW + 1800), true);
+	// It is one o'clock there.
+	assert.equal(await keeps(NOW + 3600), false);
+	const all = await everything(db);
+	assert.equal(standing(all.flights[0], all, NOW + 3600).state, "Waits for its hours");
+
+	await add(db, "sponsors", { categories: "hosting" }, sponsor);
+	const rival = await add(db, "sponsors", { name: "Contoso", categories: "hosting" });
+	const theirs = await add(db, "creatives", { sponsor_id: String(rival), sponsored: "Contoso", desc: "x", ctatext: "x", url: "https://contoso.example/" });
+	const order = await add(db, "orders", { ...orderValues, sponsor_id: String(rival) });
+	const side = await add(db, "placements", { site_id: String(site), name: "Side", key: "side" });
+	await add(db, "flights", { ...flightValues, order_id: order, creative_id: theirs, placement_id: side });
+	const other = await decide(db, { v: 1, site: "shop", placements: [{ id: "side" }] }, "https://shop.example", NOW);
+	assert.equal(await keeps(NOW + 1800, [(other?.placements[0] as { token: string }).token]), false);
+});

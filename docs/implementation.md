@@ -73,7 +73,7 @@ Everything the markup does can be done from JavaScript, and the two can be mixed
 
 | Call | What it does |
 | --- | --- |
-| `flight.setConfig( { targeting, load, consent } )` | Sets the page's targeting, and when slots ask: `lazy` (the default) when a slot is within a screen of being seen, `now` at once, `manual` only when the page calls `request()`. `consent` is `true` or `false`: what the reader answered, where the script can't read your [consent tool](consent.md) itself |
+| `flight.setConfig( { targeting, load, consent } )` | Sets the page's targeting, and when slots ask: `lazy` (the default) when a slot is within a screen of being seen, `now` at once, or once someone can see a page that was loaded ahead or in a background tab, `manual` only when the page calls `request()`. `consent` is `true` or `false`: what the reader answered, where the script can't read your [consent tool](consent.md) itself |
 | `flight.defineSlot( { placement, element, sizes, targeting } )` | Makes an element, or the first that fits a selector, a slot. Returns the element, or `null` when it or the placement isn't there |
 | `flight.request( slots )` | Asks for a new ad, for one slot, a list, or all of them |
 | `flight.destroySlots( slots )` | Empties slots and stops using them |
@@ -179,6 +179,7 @@ If Test a request shows an ad and the page doesn't, check these:
 
 - **The domain.** The page's address has to be one of the site's domains. `example.com` covers `www.example.com` too, but no other subdomain. A port counts, so a local page needs `localhost:3000` on the list. A page on another domain gets no ads, and the browser's console says that the server refused it.
 - **The script's age.** Browsers keep it for up to five minutes, so a new placement can take that long to appear.
+- **What the reader said.** A site that waits for a yes asks for nothing until its consent tool says so. In Test a request, choose what the reader said.
 - **Who else is on the page.** Two sponsors who sell the same kind of thing are never on one page together, and nobody is beside an order that has the whole page. In Test a request, choose whose ad the page shows already.
 - **The size.** A banner, or an HTML ad with a size, needs a slot at least as wide as it is, and a placement that takes that size.
 - **An ad blocker.** Try a window without one.
@@ -273,6 +274,6 @@ POST /v1/count
 
 Send every event so far each time. Repeats count once, and the answer is always `{ "ok": true }`, so it says nothing about whether something counted.
 
-Send `served` once the ad is really drawn, within five minutes of the answer. Each request counts toward your Cloudflare plan, so the script waits up to 30 seconds to send it together with `seen`, and sends it at once when the page or the ad goes. A `seen` or `click` less than a second after it isn't counted; send it again later if it still holds.
+Send `served` once the ad is really drawn, within five minutes of the answer. Each request counts toward your Cloudflare plan, so the script waits up to 30 seconds to send it together with `seen`, and sends it at once when the page or the ad goes. An ad on a page nobody can see, such as in a background tab, isn't served: the script asks for none there, and one that arrives after the reader left counts only once they are back. A `seen` or `click` less than a second after it isn't counted; send it again later if it still holds.
 
 Where the site turned on **Count how long ads stay in view**, add `"time"` to the first message that has `seen`: the whole seconds the ad has been in view, from 1 to 10. The script waits with that message until the ad leaves view, 10 seconds have passed, its link is clicked or the page goes. The page's own `seen` event still comes after one second. A message without `time` counts as seen as before, and a time that comes after an ad was counted as seen isn't added. Everything counts on the day of the answer, in the site's time zone, so an ad served before midnight and clicked after it is one day's.

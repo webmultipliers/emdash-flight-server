@@ -2184,8 +2184,9 @@ export function standing(flight: Flight, all: Records, now: number): Standing {
 	else if (!site.enabled) state = "Site off";
 	else if (!placement.enabled) state = "Placement off";
 	else if (days.starts > today) state = "Scheduled";
-	else if (spent) state = spent === "goal" ? "Goal reached" : "Done for today";
+	else if (spent === "goal") state = "Goal reached";
 	else if (!opens(flight, weekHourIn(now, site.time_zone))) state = "Waits for its hours";
+	else if (spent) state = "Done for today";
 	return { state, problems, some, ends: days.ends, spent };
 }
 

@@ -210,19 +210,19 @@ By subject. Read the ones for what you change.
 - The step `network` is another company's tag: an HTML ad in a house order, for what is left only, off until a placement names it. `dropTags()` (`store.ts`) takes it out of every placement at once, and stays one press.
 - A thank-you to sponsors is an answer without a flight (`THANKS_ID`), so nothing about it is counted but how often it was given, in the row a request writes anyway. It names only `listed` sponsors who may stand beside what the page shows (`thanked()` in `named.ts`), in under 1 KB.
 - Availability has no rules of its own: it asks `explain()`. It only warns and advises, and never changes what a request is answered. Drafts and paused orders hold their days. The page for sponsors says which days are free, never who has the others.
-- A goal counts served impressions. `spentBy()` (`engine.ts`) stops a flight at its goal, and for the day at today's part of it; a message already drawn stays past today's part.
+- A goal counts served impressions. `spentBy()` (`engine.ts`) stops a flight at its goal, and for the day at today's part of it; a message already drawn stays past today's part, which `outBy()` therefore names after everything about the visit: not past its hours, or beside a competitor.
 - A flight's hours are whole hours of the week in its site's time zone (`opens()` in `pages.ts`). Decisions, tests of a request and availability all ask it. Availability takes every week as a whole, so it can warn about a short booking that falls between two others' hours.
 - A draft holds its days until `held_until`, and `lapsed()` (`orders.ts`) is the one place that says when it no longer does. It never changes what is served.
 - A sponsor who may renew first (`renew_days`) has the days after their order kept until `renewsUntil()` (`orders.ts`), as a `Held` with `kept` after the real ones (`holding()` in `availability.ts`). It is no booking: it can't be moved, isn't there without a day (`held(all, "")`), and never changes what is served. A renewal takes its place (`followed`). To sponsors it is a hold like any other, without a name or a reason.
 - What a page is has two sources (`pages.ts`): its address, matched in the browser against the site's list (`matcher()`), and targeting it sets (`topic:cooking`). Only the keys that fit are sent, never the address. Flights store keys, so a site never renames one.
 - A reader's country comes from Cloudflare with each request (`countryIn()` in `router.ts`). It is used to choose an ad, and is never stored, logged or sent back. A flight for some countries doesn't show where the country isn't known.
 - `standing()` in `store.ts` says in words what `decide.ts` does. Change both; `tests/records.test.ts` holds them together.
-- A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`).
+- A new reason in `engine.ts` needs its words in `WHY` (`screens/test.ts`). What stops a request before any flight is looked at, as a site that is off, is `Shut` (`inspect.ts`).
 
 ### Consent
 
 - Flight is no consent tool: it asks no reader, keeps no answer and never says that an ad needs no consent. `flight.js` reads the page's own tool (TCF, GPP, or `setConfig({ consent })`) and sends one word (`consent`), which `lets()` (`consent.ts`) judges with Global Privacy Control and the country. It is used to choose and never stored. Anything unclear is a no, and no page waits for an answer.
-- What an ad needs (`needs`) follows from its code and from the companies the operator typed. Only `coded()` and `upload()` (`html.ts`) write it, and one from a form or a tool is dropped. `weighAll()` fills it in for old records.
+- What an ad needs (`needs`) follows from its code and from the companies the operator typed. Only `coded()` and `upload()` (`html.ts`) write it, and one from a form or a tool is dropped. `weighAll()` fills it in for old records. A site's script names only the companies of ads that can show on that site (`serveScript()`).
 - An ad is held back where its site says so (`holds`), a tag as a step where its placement does (`consent`). `holds` is 2 for a site from before 0.67.0 where nobody has said, and its ads don't wait: an update never stops a sold ad. The Overview says so while such an ad is live.
 - A reader's choice as the tools write it goes from the page into an ad's frame after the `#`, so this server never gets it (`choice()` in `client/flight.js`, `client/frame.js`). The frame's sandbox stays as it is.
 - A site that waits (`waits`) asks for nothing before a yes: `may()` in `client/flight.js` is the one place that says so.
@@ -231,7 +231,7 @@ By subject. Read the ones for what you change.
 
 - Everything about a showing counts on the day it was decided, in its site's time zone, however late it comes.
 - A banner counts once its picture has loaded. A `seen` or `click` within a second of the answer isn't counted (`count.ts`).
-- `flight.js` sends `served` with `seen`, or alone when the page or the ad goes, or after 30 seconds.
+- `flight.js` sends `served` with `seen`, or alone when the page or the ad goes, or after 30 seconds. On a page nobody can see, such as one loaded ahead or in a background tab (`open()`), it asks for nothing and counts nothing as served.
 - Where a site turned on `timing`, `seen` waits until the ad leaves view, a click, the page going or `MOST_TIME`, and carries the whole seconds in view. `count.ts` adds them where that `seen` counts (`TIMED`), so once for a showing, in the row written anyway: `seconds`, and `timed` for how many showings they are of, because a message without a time still counts as seen. The average is `inView()` (`report.ts`) everywhere. A later `seen` can be lost with its page, so it stays a switch, off by default.
 - `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`report.ts`), and nothing else needs it.
 - Reports show what an ad said on each day. `save()` keeps the old words in `creative_words` with every change, and `report()` reads them.
@@ -252,7 +252,7 @@ By subject. Read the ones for what you change.
 ### On the website
 
 - The page's side is public: the `data-flight*` attributes, `window.flight`, the `flight:*` events and the two POST addresses. Websites depend on them, so they only grow. `docs/implementation.md` is their guide: change it with them.
-- The script writes a creative's words as text, never as HTML, and sets no cookie. It stores one thing on the reader's device, and only what the reader pressed: the sponsors they hid (`unwanted` in `client/flight.js`, under `flight:hidden`). Anything else that would be kept there is the owner's decision first.
+- The script writes a creative's words as text, never as HTML, and sets no cookie. It stores one thing on the reader's device, and only what the reader pressed: the sponsors they hid (`unwanted` in `client/flight.js`, under `flight:hidden`), as soon as it is pressed. Anything else that would be kept there is the owner's decision first.
 - A reader hides a sponsor only where the site turned on `why`. The answer then names the winner's sponsor by `codeOf()` (`key.ts`), which says no number of ours and outlasts a replaced key, and the script sends the hidden ones back with each question. They are used to choose and never stored: `hidden_totals` only counts how often a flight was left out. It is the last reason in `outBy()` (`engine.ts`), so that it is counted only where the ad could have shown, and the audit names it (`hidden` in `audit.ts`). What the names are made with is in no backup, so a server made from one gives new ones, and what readers hid there shows again.
 - An ad isn't replaced while the keyboard is on its link (`hold()` in `client/flight.js`).
 - A site styles an ad through CSS variables (`--flight-*`) and named parts (`flight-message::part(box)`: `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview`, `why`). Sites depend on those names, so they never change.

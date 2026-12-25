@@ -10,7 +10,7 @@ We looked at their own pages on **December 24, 2026**, and each claim about them
 
 | | This server | Sponsy | Broadstreet | Revive Adserver |
 | --- | --- | --- | --- | --- |
-| Made for | Websites that sell to their own sponsors, and their newsletters | [Newsletters and media companies](https://www.getsponsy.com/) that sell and organize sponsorships | [Local and B2B publishers](https://broadstreetads.com/) who sell to their own clients | [Anyone who runs an ad server](https://github.com/revive-adserver/revive-adserver), also with ad networks |
+| Made for | Websites that sell to their own sponsors | [Newsletters and media companies](https://www.getsponsy.com/) that sell and organize sponsorships | [Local and B2B publishers](https://broadstreetads.com/) who sell to their own clients | [Anyone who runs an ad server](https://github.com/revive-adserver/revive-adserver), also with ad networks |
 | Puts ads on your website | Yes | We found nothing that says so. It [reads numbers from an ad server](https://www.getsponsy.com/integrations), Google Ad Manager | Yes | Yes |
 | Takes a sponsor from asking to paying | Yes | [Yes](https://www.getsponsy.com/features/storefront) | We found nothing that says so | We found nothing that says so |
 | Who runs it | You, on Cloudflare | They do | They do | You, or [they do](https://www.revive-adserver.net/faq/) |
@@ -21,7 +21,7 @@ We looked at their own pages on **December 24, 2026**, and each claim about them
 
 [Sponsy](https://www.getsponsy.com/) is a calendar, a list of customers and a workflow for sponsorships, above all in newsletters.
 
-- **Better at:** newsletters and teams. It [connects to more than twenty email services](https://www.getsponsy.com/integrations), such as beehiiv, Kit and Mailchimp, and brings in their numbers by itself. Here you type a newsletter's opens yourself. It also connects to HubSpot and Pipedrive, and has reminders and tasks for a sales team.
+- **Better at:** newsletters and teams. It [connects to more than twenty email services](https://www.getsponsy.com/integrations), such as beehiiv, Kit and Mailchimp, and brings in their numbers by itself. This server sells nothing in a newsletter. It also connects to HubSpot and Pipedrive, and has reminders and tasks for a sales team.
 - **What you would miss there:** the ads on your website. You would need an ad server next to it.
 - **Choose it when** newsletters are most of what you sell, or several people sell and prepare them together.
 
@@ -29,7 +29,7 @@ We looked at their own pages on **December 24, 2026**, and each claim about them
 
 [Broadstreet](https://broadstreetads.com/) is an ad server for publishers with local or trade advertisers, with people who help you.
 
-- **Better at:** ads that look like something, and help. It has [many ready-made ad formats](https://information.broadstreetads.com/), and its people [plan your move, train you and stay for questions](https://broadstreetads.com/). Its ads can also go [in a newsletter through a fixed code](https://information.broadstreetads.com/zones-in-email-newsletters/) that you paste once. Here you paste each newsletter's ad. There is nobody to call here.
+- **Better at:** ads that look like something, and help. It has [many ready-made ad formats](https://information.broadstreetads.com/), and its people [plan your move, train you and stay for questions](https://broadstreetads.com/). Its ads can also go [in a newsletter through a fixed code](https://information.broadstreetads.com/zones-in-email-newsletters/) that you paste once. This server puts no ad in an email. There is nobody to call here.
 - **What you would miss there:** running it yourself, and its code. We also found nothing on its pages about sponsors who book and pay by themselves. Ask them, because most of it is behind a demo.
 - **Choose it when** you want a company to call, you have a sales team, and $299 a month or more is worth that.
 
@@ -55,4 +55,4 @@ We looked at their own pages on **December 24, 2026**, and each claim about them
 
 **About privacy:** the server sets no cookies and counts totals, not readers. That is about the server. An HTML ad can hold another company's code, and that code can load files from their computers and tell them that somebody is there. Text ads, image ads and banners load nothing from anyone else. [Privacy](privacy.md) has the details.
 
-**Choose it when** you sell to your own sponsors, your website matters at least as much as your newsletter, and you would rather own the program than rent it.
+**Choose it when** you sell to your own sponsors, your website is what you sell, and you would rather own the program than rent it.

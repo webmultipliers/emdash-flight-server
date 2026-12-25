@@ -21,9 +21,6 @@
 		"saying": "Sharp for years.",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong>Acme Tools</strong> Sharp for years.</p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">See the knives</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: Sharp for years.\nSee the knives: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"text\",\"sponsored\":\"Acme Tools\",\"desc\":\"Sharp for years.\",\"ctatext\":\"See the knives\",\"url\":\"https://example.com/knives\",\"img\":\"\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -63,9 +60,6 @@
 		"saying": "",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong></strong></p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\n: \nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"text\",\"sponsored\":\"\",\"desc\":\"\",\"ctatext\":\"\",\"url\":\"\",\"img\":\"\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -104,9 +98,6 @@
 		"saying": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong>xxxxxxxxxxxxxxxxxxxxxxxxxx</strong> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">xxxxxxxxxxxxxxxxxxxxxxxxxx</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nxxxxxxxxxxxxxxxxxxxxxxxxxx: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxx: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"text\",\"sponsored\":\"xxxxxxxxxxxxxxxxxxxxxxxxxx\",\"desc\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"ctatext\":\"xxxxxxxxxxxxxxxxxxxxxxxxxx\",\"url\":\"https://example.com/knives\",\"img\":\"\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -154,9 +145,6 @@
 		"saying": "Sharp for years.",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong>Acme Tools</strong> Sharp for years.</p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">See the knives</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: Sharp for years.\nSee the knives: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"text\",\"sponsored\":\"Acme Tools\",\"desc\":\"Sharp for years.\",\"ctatext\":\"See the knives\",\"url\":\"https://example.com/knives\",\"img\":\"\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -191,9 +179,6 @@
 		"saying": "Sharp for years.",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong>Acme Tools</strong> Sharp for years.</p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">See the knives</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: Sharp for years.\nSee the knives: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"text\",\"sponsored\":\"Acme Tools\",\"desc\":\"Sharp for years.\",\"ctatext\":\"See the knives\",\"url\":\"https://example.com/knives\",\"img\":\"\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -230,9 +215,6 @@
 		"saying": "",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong>Acme Tools</strong></p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">See the knives</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: \nSee the knives: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"text\",\"sponsored\":\"Acme Tools\",\"desc\":\"\",\"ctatext\":\"See the knives\",\"url\":\"https://example.com/knives\",\"img\":\"\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -267,9 +249,6 @@
 		"saying": "A knife that knows bread",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.png\" width=\"600\" height=\"500\" alt=\"Acme Tools: bread knives\" border=\"0\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0;\"></a></p>\n<p style=\"margin:0 0 8px;font-size:20px;line-height:26px;font-weight:bold;\">A knife that knows bread</p>\n<p style=\"margin:0 0 8px;\"><strong>Acme Tools</strong> Sharp for years.</p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">See the knives</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nA knife that knows bread\nAcme Tools: Sharp for years.\nSee the knives: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"image\",\"sponsored\":\"Acme Tools\",\"title\":\"A knife that knows bread\",\"desc\":\"Sharp for years.\",\"ctatext\":\"See the knives\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.png\",\"icon\":\"01HYYYYYYYYYYYYYYYYYYYYYYY.png\"}",
 		"words": [
 			"sponsored",
@@ -319,9 +298,6 @@
 		"saying": "",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong></strong></p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\n: \nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"image\",\"sponsored\":\"\",\"title\":\"\",\"desc\":\"\",\"ctatext\":\"\",\"url\":\"\",\"alt\":\"\",\"img\":\"\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -370,9 +346,6 @@
 		"saying": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.png\" width=\"600\" height=\"500\" alt=\"Acme Tools: bread knives\" border=\"0\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0;\"></a></p>\n<p style=\"margin:0 0 8px;font-size:20px;line-height:26px;font-weight:bold;\">xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</p>\n<p style=\"margin:0 0 8px;\"><strong>xxxxxxxxxxxxxxxxxxxxxxxxxx</strong> xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx</p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">xxxxxxxxxxxxxxxxxxxxxxxxxx</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxx: xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\nxxxxxxxxxxxxxxxxxxxxxxxxxx: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"image\",\"sponsored\":\"xxxxxxxxxxxxxxxxxxxxxxxxxx\",\"title\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"desc\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"ctatext\":\"xxxxxxxxxxxxxxxxxxxxxxxxxx\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.png\",\"icon\":\"01HYYYYYYYYYYYYYYYYYYYYYYY.png\"}",
 		"words": [
 			"sponsored",
@@ -434,11 +407,6 @@
 		"saying": "A knife that knows bread",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.webp\" width=\"600\" height=\"500\" alt=\"\" border=\"0\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0;\"></a></p>\n<p style=\"margin:0 0 8px;font-size:20px;line-height:26px;font-weight:bold;\">A knife that knows bread</p>\n<p style=\"margin:0 0 8px;\"><strong>Acme Tools</strong> Sharp for years.</p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">See the knives</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nA knife that knows bread\nAcme Tools: Sharp for years.\nSee the knives: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [
-			"Some mail apps, such as Outlook, can’t show a WebP or AVIF picture. Use a PNG or JPEG in a newsletter."
-		],
 		"shown": "{\"format\":\"image\",\"sponsored\":\"Acme Tools\",\"title\":\"A knife that knows bread\",\"desc\":\"Sharp for years.\",\"ctatext\":\"See the knives\",\"url\":\"https://example.com/knives\",\"alt\":\"\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.webp\",\"icon\":\"01HYYYYYYYYYYYYYYYYYYYYYYY.png\"}",
 		"words": [
 			"sponsored",
@@ -488,9 +456,6 @@
 		"saying": "A knife that knows bread",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;font-size:20px;line-height:26px;font-weight:bold;\">A knife that knows bread</p>\n<p style=\"margin:0 0 8px;\"><strong>Acme Tools</strong> Sharp for years.</p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">See the knives</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nA knife that knows bread\nAcme Tools: Sharp for years.\nSee the knives: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"image\",\"sponsored\":\"Acme Tools\",\"title\":\"A knife that knows bread\",\"desc\":\"Sharp for years.\",\"ctatext\":\"See the knives\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -529,9 +494,6 @@
 		"saying": "A knife that knows bread",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.png\" width=\"600\" height=\"500\" alt=\"Acme Tools: bread knives\" border=\"0\" style=\"display:block;width:100%;max-width:600px;height:auto;border:0;\"></a></p>\n<p style=\"margin:0 0 8px;font-size:20px;line-height:26px;font-weight:bold;\">A knife that knows bread</p>\n<p style=\"margin:0 0 8px;\"><strong>Acme Tools</strong></p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">See the knives</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nA knife that knows bread\nAcme Tools: \nSee the knives: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"image\",\"sponsored\":\"Acme Tools\",\"title\":\"A knife that knows bread\",\"desc\":\"\",\"ctatext\":\"See the knives\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.png\",\"icon\":\"01HYYYYYYYYYYYYYYYYYYYYYYY.png\"}",
 		"words": [
 			"sponsored",
@@ -575,9 +537,6 @@
 		"saying": "Acme Tools: bread knives",
 		"slot": "300x250",
 		"isSized": true,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.png\" width=\"300\" height=\"250\" alt=\"Acme Tools: bread knives\" border=\"0\" style=\"display:block;width:100%;max-width:300px;height:auto;border:0;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: bread knives\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"banner\",\"sponsored\":\"Acme Tools\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.png\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -616,9 +575,6 @@
 		"saying": "",
 		"slot": "",
 		"isSized": true,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong></strong></p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\n\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"banner\",\"sponsored\":\"\",\"url\":\"\",\"alt\":\"\",\"img\":\"\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -659,9 +615,6 @@
 		"saying": "Acme Tools: bread knives",
 		"slot": "300x250",
 		"isSized": true,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.png\" width=\"300\" height=\"250\" alt=\"Acme Tools: bread knives\" border=\"0\" style=\"display:block;width:100%;max-width:300px;height:auto;border:0;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: bread knives\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"banner\",\"sponsored\":\"xxxxxxxxxxxxxxxxxxxxxxxxxx\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.png\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -699,11 +652,6 @@
 		"saying": "",
 		"slot": "300x250",
 		"isSized": true,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.webp\" width=\"300\" height=\"250\" alt=\"\" border=\"0\" style=\"display:block;width:100%;max-width:300px;height:auto;border:0;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\n\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [
-			"Some mail apps, such as Outlook, can’t show a WebP or AVIF picture. Use a PNG or JPEG in a newsletter."
-		],
 		"shown": "{\"format\":\"banner\",\"sponsored\":\"Acme Tools\",\"url\":\"https://example.com/knives\",\"alt\":\"\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.webp\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -746,9 +694,6 @@
 		"saying": "Acme Tools: bread knives",
 		"slot": "300x250",
 		"isSized": true,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong>Acme Tools</strong> Acme Tools: bread knives</p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">Acme Tools</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: bread knives\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"banner\",\"sponsored\":\"Acme Tools\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -784,9 +729,6 @@
 		"saying": "Acme Tools: bread knives",
 		"slot": "300x250",
 		"isSized": true,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.png\" width=\"300\" height=\"250\" alt=\"Acme Tools: bread knives\" border=\"0\" style=\"display:block;width:100%;max-width:300px;height:auto;border:0;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: bread knives\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"banner\",\"sponsored\":\"Acme Tools\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.png\",\"icon\":\"\"}",
 		"words": [
 			"sponsored",
@@ -822,9 +764,6 @@
 		"saying": "Acme Tools: bread knives",
 		"slot": "300x250",
 		"isSized": true,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.png\" width=\"300\" height=\"250\" alt=\"Acme Tools: bread knives\" border=\"0\" style=\"display:block;width:100%;max-width:300px;height:auto;border:0;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: bread knives\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"html\",\"sponsored\":\"Acme Tools\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.png\",\"icon\":\"\",\"code\":\"0/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":\"300x250\"}",
 		"words": [
 			"sponsored",
@@ -864,11 +803,6 @@
 		"saying": "",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong></strong></p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\n\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [
-			"Mail apps can’t run an HTML ad, so a newsletter shows its picture instead, and it has none. Choose one on its creative."
-		],
 		"shown": "{\"format\":\"html\",\"sponsored\":\"\",\"url\":\"\",\"alt\":\"\",\"img\":\"\",\"icon\":\"\",\"code\":\"\",\"size\":\"\"}",
 		"words": [
 			"sponsored",
@@ -909,9 +843,6 @@
 		"saying": "Acme Tools: bread knives",
 		"slot": "300x250",
 		"isSized": true,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.png\" width=\"300\" height=\"250\" alt=\"Acme Tools: bread knives\" border=\"0\" style=\"display:block;width:100%;max-width:300px;height:auto;border:0;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: bread knives\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"html\",\"sponsored\":\"xxxxxxxxxxxxxxxxxxxxxxxxxx\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.png\",\"icon\":\"\",\"code\":\"0/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":\"300x250\"}",
 		"words": [
 			"sponsored",
@@ -949,11 +880,6 @@
 		"saying": "",
 		"slot": "300x250",
 		"isSized": true,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.webp\" width=\"300\" height=\"250\" alt=\"\" border=\"0\" style=\"display:block;width:100%;max-width:300px;height:auto;border:0;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\n\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [
-			"Some mail apps, such as Outlook, can’t show a WebP or AVIF picture. Use a PNG or JPEG in a newsletter."
-		],
 		"shown": "{\"format\":\"html\",\"sponsored\":\"Acme Tools\",\"url\":\"https://example.com/knives\",\"alt\":\"\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.webp\",\"icon\":\"\",\"code\":\"0/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":\"300x250\"}",
 		"words": [
 			"sponsored",
@@ -996,11 +922,6 @@
 		"saying": "Acme Tools: bread knives",
 		"slot": "",
 		"isSized": false,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><strong>Acme Tools</strong> Acme Tools: bread knives</p>\n<p style=\"margin:0;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\" style=\"font-weight:bold;text-decoration:underline;\">Acme Tools</a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: bread knives\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [
-			"Mail apps can’t run an HTML ad, so a newsletter shows its picture instead, and it has none. Choose one on its creative."
-		],
 		"shown": "{\"format\":\"html\",\"sponsored\":\"Acme Tools\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"\",\"icon\":\"\",\"code\":\"\",\"size\":\"\"}",
 		"words": [
 			"sponsored",
@@ -1036,9 +957,6 @@
 		"saying": "Acme Tools: bread knives",
 		"slot": "300x250",
 		"isSized": true,
-		"html": "<table role=\"presentation\" width=\"100%\" cellpadding=\"0\" cellspacing=\"0\" border=\"0\" style=\"border-collapse:collapse;\">\n<tr><td style=\"padding:16px 0;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:24px;\">\n<p style=\"margin:0 0 8px;font-size:12px;line-height:16px;\">Sponsored</p>\n<p style=\"margin:0 0 8px;\"><a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk\" target=\"_blank\" rel=\"sponsored noopener\"><img src=\"https://ads.example/v1/image/01HZZZZZZZZZZZZZZZZZZZZZZZ.png\" width=\"300\" height=\"250\" alt=\"Acme Tools: bread knives\" border=\"0\" style=\"display:block;width:100%;max-width:300px;height:auto;border:0;\"></a></p>\n<a href=\"https://ads.example/go/kkkkkkkkkkkkkkkk/more\" aria-hidden=\"true\" tabindex=\"-1\" style=\"display:none;font-size:0;line-height:0;mso-hide:all;\"></a>\n</td></tr></table>",
-		"text": "Sponsored\nAcme Tools: bread knives\nRead more: https://ads.example/go/kkkkkkkkkkkkkkkk",
-		"mail": [],
 		"shown": "{\"format\":\"html\",\"sponsored\":\"Acme Tools\",\"url\":\"https://example.com/knives\",\"alt\":\"Acme Tools: bread knives\",\"img\":\"01HZZZZZZZZZZZZZZZZZZZZZZZ.png\",\"icon\":\"\",\"code\":\"0/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"size\":\"300x250\"}",
 		"words": [
 			"sponsored",

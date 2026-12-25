@@ -17,20 +17,7 @@ import { type Pulse, takePulse } from "./pulse.ts";
 import { ready } from "./schema.ts";
 import { takeSight, type Unseen } from "./sight.ts";
 import { type Site, type SiteRow, toSite } from "./sites.ts";
-import {
-	type Creative,
-	type Flight,
-	type Order,
-	type Placement,
-	type Records,
-	type Issue,
-	type Mention,
-	type Newsletter,
-	RUNNING,
-	siteOf,
-	type Sponsor,
-	standing,
-} from "./store.ts";
+import { type Creative, type Flight, type Order, type Placement, type Records, type Mention, RUNNING, siteOf, type Sponsor, standing } from "./store.ts";
 import { addDays, dayIn, written } from "./time.ts";
 import { shopOf } from "./sponsor.ts";
 import { lookAgain, sitesWaiting } from "./waiting.ts";
@@ -40,7 +27,7 @@ async function running(db: D1Database, today: string): Promise<Records> {
 	const orders = "SELECT id FROM orders WHERE status = 'authorized' AND (ends = '' OR ends >= ?1)";
 	const flights = `FROM flights WHERE enabled = 1 AND (ends = '' OR ends >= ?1) AND order_id IN (${orders})`;
 	const day = addDays(today, -1);
-	const [its, sold, creatives, placements, sites, sponsors, after, newsletters, issues, mentions] = await db.batch([
+	const [its, sold, creatives, placements, sites, sponsors, after, mentions] = await db.batch([
 		db.prepare(`SELECT *, 0 AS served, 0 AS seen, 0 AS clicks, '' AS last_day, 0 AS last_served ${flights}`).bind(day),
 		db.prepare(`SELECT * FROM orders WHERE id IN (${orders})`).bind(day),
 		db.prepare(`SELECT * FROM creatives WHERE id IN (${ADS_OF(`f.id IN (SELECT id ${flights})`)})`).bind(day),
@@ -48,8 +35,6 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		db.prepare("SELECT * FROM sites"),
 		db.prepare(`SELECT * FROM sponsors WHERE id IN (SELECT sponsor_id FROM orders WHERE id IN (${orders}))`).bind(day),
 		db.prepare(`SELECT * FROM orders WHERE status <> 'cancelled' AND follows IN (${orders})`).bind(day),
-		db.prepare("SELECT * FROM newsletters"),
-		db.prepare(`SELECT * FROM issues WHERE id IN (SELECT issue_id FROM mentions WHERE order_id IN (${orders}))`).bind(day),
 		db.prepare(`SELECT * FROM mentions WHERE order_id IN (${orders})`).bind(day),
 	]);
 	return {
@@ -69,8 +54,6 @@ async function running(db: D1Database, today: string): Promise<Records> {
 		amending: [],
 		missed: [],
 		letters: [],
-		newsletters: newsletters.results as Newsletter[],
-		issues: issues.results as Issue[],
 		mentions: mentions.results as Mention[],
 		has: { sponsors: 0, creatives: 0, orders: 0, flights: 0, requests: 0, served: 0, sold: 0, hidden: 0 },
 		version: 0,
@@ -85,7 +68,7 @@ function rushed(placement: Placement, site: Site, { asked, usual }: { asked: num
 		subject: `Far more requests than usual for ${placement.name} on ${site.name}`,
 		text: `Pages asked for an ad there ${many(asked)} times between ${clock(now - 3600)} and ${clock(now)}, the website’s time. An hour like that has had ${many(usual)} at most in the last seven days.
 
-A popular article or a newsletter can be the reason. So can a program that calls itself a browser: then many ads are served, and hardly any are seen or clicked. Today’s numbers are under Reports, and your website’s own statistics say where the readers came from.
+A popular article or a link from somewhere else can be the reason. So can a program that calls itself a browser: then many ads are served, and hardly any are seen or clicked. Today’s numbers are under Reports, and your website’s own statistics say where the readers came from.
 
 Nothing was paused or left out of the counts. If these aren’t readers, pause the orders there, or turn the placement off, until it is over. You get no other email about it while it goes on.`,
 	};

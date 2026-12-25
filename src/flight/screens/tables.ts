@@ -308,7 +308,6 @@ export function packageTable(packages: Package[], all: Records, day: string, lis
 			{ key: "placements", label: "Placements", long: true },
 			{ key: "problems", label: "Problem", long: true },
 			...extra([
-				{ key: "newsletter", label: "Newsletter" },
 				{ key: "post", label: "Post or episode" },
 				{ key: "pages", label: "Pages", long: true },
 				{ key: "voice", label: "Share of voice" },
@@ -327,9 +326,6 @@ export function packageTable(packages: Package[], all: Records, day: string, lis
 				.filter((placement) => parts(one.placements).includes(String(placement.id)))
 				.map((placement) => placement.name)
 				.join(", "),
-			newsletter: one.newsletter_id
-				? `${one.issues === 1 ? "1 issue" : `${one.issues} issues`} of ${all.newsletters.find((each) => each.id === one.newsletter_id)?.name ?? "one that is gone"}`
-				: "",
 			post: POSTS[one.post] ?? "",
 			pages:
 				one.placements === ""
@@ -344,7 +340,7 @@ export function packageTable(packages: Package[], all: Records, day: string, lis
 											.join(", ")
 							}`,
 			voice: one.placements === "" ? "" : `${one.voice > 0 ? `${one.voice}%` : "Splits the rest"}${one.whole ? ", the whole page" : ""}`,
-			problems: packageProblems(one, all.placements, all.newsletters, day).join(" "),
+			problems: packageProblems(one, all.placements, day).join(" "),
 		})),
 		"No packages yet.",
 		"packages",

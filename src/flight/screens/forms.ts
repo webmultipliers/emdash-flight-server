@@ -13,11 +13,10 @@ import { TIERS } from "../engine.ts";
 import { STEP_NAMES, THANK_WORDS } from "../fills.ts";
 import { LATEST_STEP, REPORTS, SENDING } from "../sending.ts";
 import type { Image } from "../library.ts";
-import { filled, takers } from "../newsletters.ts";
 import { MOST_EARLY, MOST_LESS, POSTS } from "../pricing.ts";
 import { ENDS_SOON, fromUnits, KINDS, PAYMENTS, partsOf, STATUSES, TIER_NAMES, writeParts } from "../orders.ts";
 import { DEVICES, type Page, parts, WEEKDAYS, writePages } from "../pages.ts";
-import { type Code, type Flight, type Issue, type Mention, MOST_SPOTS, type Order, type Package, type Prospect, type Records, type Table } from "../store.ts";
+import type { Code, Flight, Mention, Order, Package, Prospect, Records, Table } from "../store.ts";
 import { CEILING } from "../sites.ts";
 import { TAGS } from "../utm.ts";
 import { LEFT } from "../days.ts";
@@ -47,7 +46,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	packages: [
 		["What it sells", ["placements", "voice", "days"]],
 		["Price", ["amount", "currency"]],
-		["With a newsletter, a post or an episode", ["newsletter_id", "issues", "issues_price", "post", "post_price", "site_id"]],
+		["With a post or an episode", ["post", "post_price", "site_id"]],
 		["Pages", ["pages", "choose", "whole"]],
 		["Offers and payment", ["offers_until", "prepaid"]],
 		["Price rules", ["rate", "seasons", "rises", "early_percent", "early_days", "bundle"]],
@@ -271,7 +270,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					condition: { field: "format", eq: "video" },
 				},
 				{
-					...input("spoken", `Every word that is said (${MOST_SPOKEN} characters). Readers can open it, and a newsletter shows it`, { multiline: true }),
+					...input("spoken", `Every word that is said (${MOST_SPOKEN} characters). Readers can open it`, { multiline: true }),
 					condition: { field: "format", eq: "audio" },
 				},
 				...say("ctatext", "Link text"),
@@ -279,7 +278,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				{
 					...picture(
 						"img",
-						"Image: 1200 by 628 for an image ad, or a banner at its own size or twice that. For a video, what shows before it plays. For an HTML ad it is optional: what shows where the ad can’t load, and in newsletters",
+						"Image: 1200 by 628 for an image ad, or a banner at its own size or twice that. For a video, what shows before it plays. For an HTML ad it is optional: what shows where the ad can’t load",
 						"No image yet",
 					),
 					...only((kind) => kind.picture !== "none"),
@@ -352,7 +351,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					[
 						amount("What it would have cost (optional). Reports show it apart from money", "750.00"),
 						input("trade", "What you got for it, for a trade (empty is given free). Its sponsor reads this on an insertion order", {
-							placeholder: "Two mentions in their newsletter",
+							placeholder: "Two mentions in their podcast",
 						}),
 						{
 							type: "text_input",
@@ -539,7 +538,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 						]
 					: []),
 				toggle(
-					"Take it from posts and newsletters too",
+					"Take it from posts and episodes too",
 					"Where a package says what each of its parts costs, a code takes only from its ad space unless this is on.",
 					"wide",
 					"0",
@@ -561,7 +560,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					multiline: true,
 					placeholder: "ada@example.com Ada, marketing",
 				}),
-				input("source", "Where you know them from", { placeholder: "Sponsors a newsletter like ours" }),
+				input("source", "Where you know them from", { placeholder: "Sponsors a podcast like ours" }),
 				input("pitch", "What you want to offer them", { placeholder: "The March slot" }),
 				...(its.length > 0
 					? [
@@ -577,81 +576,27 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				input("notes", "Notes, for you only", { multiline: true }),
 			];
 		}
-		case "newsletters":
-			return [
-				...(record ? [] : [records("site_id", "Site it belongs to. Its page for sponsors can sell it", all.sites, (one) => one.name)]),
-				input("name", "Name, as sponsors see it", { placeholder: "The Weekly Letter" }),
-				{
-					type: "number_input",
-					action_id: "spots",
-					label: "Sponsor spots in each new issue",
-					min: 1,
-					max: MOST_SPOTS,
-					initial_value: Number(value("spots", "1")),
-				},
-				toggle("On. Turned off, sponsors can’t ask for it", ""),
-			];
-		case "issues":
-			return [
-				...(record ? [] : [records("newsletter_id", "Newsletter", all.newsletters, (one) => one.name)]),
-				date("day", "Day it goes out", today),
-				input("name", "Subject or number, for your own lists (optional)"),
-				{
-					type: "number_input",
-					action_id: "spots",
-					label: "Sponsor spots",
-					min: 1,
-					max: MOST_SPOTS,
-					initial_value: Number(value("spots", String(all.newsletters.find((one) => String(one.id) === given.newsletter_id)?.spots ?? 1))),
-				},
-				input("time", "Time it goes out, where its site is (optional). Clicks in the first two minutes are then taken for a program’s", {
-					placeholder: "08:00",
-				}),
-				...(record
-					? [
-							many("sends", "Sent to, as your own tool says (0 is not known yet). Its sponsors see it"),
-							many("opens", "Opened by, as your own tool says (0 is not known). Its sponsors see it"),
-						]
-					: []),
-			];
 		case "mentions": {
-			const some = takers(all);
 			const order = all.orders.find((one) => String(one.id) === value("order_id"));
 			const creatives = order ? all.creatives.filter((one) => one.sponsor_id === order.sponsor_id) : all.creatives;
-			const issues = all.issues.filter((one) => one.day >= today || String(one.id) === value("issue_id")).reverse();
-			const room = (one: Issue) => {
-				const { open } = filled(one, some, today);
-				return `${name.issue(one)} (${open === 0 ? "no spot open" : `${open} open`})`;
-			};
 			const kept = record as Mention | undefined;
-			const kinds = Object.fromEntries(Object.entries(PLACES).filter(([kind]) => kind !== "issue" || issues.length > 0));
-			// One there already stays what it is, so its form has only what fits it.
-			const only = (kind: "issue" | "own", some: FormField[]): FormField[] => {
-				if (kept) return (kept.kind === "issue") === (kind === "issue") ? some : [];
-				return some.map((one) => ({ ...one, condition: kind === "issue" ? { field: "kind", eq: "issue" } : { field: "kind", neq: "issue" } }));
-			};
 			return [
 				...(kept
 					? []
 					: [
 							records("order_id", "Order", all.orders, (one) => `${name.sponsor(one.sponsor_id)}: ${name.order(one)}`),
-							select("kind", "What it is", options(kinds)),
+							select("kind", "What it is", options(PLACES)),
 						]),
-				...only("issue", issues.length > 0 ? [records("issue_id", "Issue", issues, room)] : []),
-				...only("own", [
-					records("site_id", "Site it is for", all.sites, (one) => one.name),
-					input("name", "Its title or number, as the sponsor sees it", { placeholder: "Episode 12" }),
-					date("day", "Day it is out", today),
-					input("url", "Its own address, once it is out (optional). The sponsor gets a link to it", { placeholder: "https://" }),
-				]),
+				records("site_id", "Site it is for", all.sites, (one) => one.name),
+				input("name", "Its title or number, as the sponsor sees it", { placeholder: "Episode 12" }),
+				date("day", "Day it is out", today),
+				input("url", "Its own address, once it is out (optional). The sponsor gets a link to it", { placeholder: "https://" }),
 				select("creative_id", "Ad, from the same sponsor. Its link is where the tracked link goes", [
 					{ value: "", label: "None yet" },
 					...creatives.map((one) => ({ value: String(one.id), label: `${name.sponsor(one.sponsor_id)}: ${name.creative(one)}` })),
 				]),
-				...only("own", [
-					input("link", "Without an ad: the sponsor’s address that the tracked link goes to", { placeholder: "https://" }),
-					...(kept ? [many("reach", "How many read or heard it, as your own tool says (0 is not known). The sponsor sees it")] : []),
-				]),
+				input("link", "Without an ad: the sponsor’s address that the tracked link goes to", { placeholder: "https://" }),
+				...(kept ? [many("reach", "How many read or heard it, as your own tool says (0 is not known). The sponsor sees it")] : []),
 				input(
 					"key",
 					`The last part of its tracked link, such as a word to say in a podcast${kept ? ". Change it only before you use the link: the old one stops working" : " (left empty, it is made for you)"}`,
@@ -674,7 +619,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				toggle("The sponsor picks one of these pages", "For selling pages one by one, such as one category for a month.", "choose", "0"),
 			];
 			const kept = record as Package | undefined;
-			const part = (field: "post_price" | "issues_price", label: string): FormField => ({
+			const part = (field: "post_price", label: string): FormField => ({
 				...{ type: "text_input", action_id: field, label, placeholder: "400.00" },
 				initial_value: given[field] ?? (kept && kept[field] !== null ? fromUnits(kept[field], kept.currency) : ""),
 			});
@@ -697,23 +642,6 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					max: 100,
 					initial_value: Number(value("voice", "0")),
 				},
-				...(all.newsletters.length > 0
-					? [
-							select("newsletter_id", "Newsletter it has a spot in, of the same site (optional). Without placements or a post, that is all it sells", [
-								{ value: "", label: "None" },
-								...all.newsletters.map((one) => ({ value: String(one.id), label: one.name })),
-							]),
-							{
-								type: "number_input",
-								action_id: "issues",
-								label: "In how many of its issues. A sponsor gets the next ones with a free spot",
-								min: 1,
-								max: 52,
-								initial_value: Number(value("issues", "1")) || 1,
-								condition: { field: "newsletter_id", neq: "" },
-							} as FormField,
-						]
-					: []),
 				{ type: "number_input", action_id: "days", label: "Days it runs in its placements", min: 1, max: 366, initial_value: Number(value("days", "30")) },
 				select("post", "Post or episode in it (optional). A sponsor writes what it should be about, and you write or record it. It is out on the first day", [
 					{ value: "", label: "None" },
@@ -722,7 +650,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				...(all.sites.length > 1
 					? [
 							select("site_id", "Site of the post or episode, when there is nothing else in the package", [
-								{ value: "", label: "The one of its placements or newsletter" },
+								{ value: "", label: "The one of its placements" },
 								...all.sites.map((one) => ({ value: String(one.id), label: one.name })),
 							]),
 						]
@@ -733,14 +661,6 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"post_price",
 					"What the post or episode costs of that price (optional). With it, price rules and discount codes change only the price of the ad space, and an order booked from it starts with each price",
 				),
-				...(all.newsletters.length > 0
-					? [
-							{
-								...part("issues_price", "What its spots in the newsletter cost of that price, all of them together. Needed when it has placements too"),
-								condition: { field: "newsletter_id", neq: "" },
-							},
-						]
-					: []),
 				date(
 					"offers_until",
 					"Take offers until (leave empty to sell it at its price). Sponsors name their share and price, from the price above on, and you choose after that day",
@@ -761,7 +681,7 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				}),
 				percent("early_percent", "Percent off for asking early (0 is none)", MOST_LESS),
 				percent("early_days", "How many days ahead is early", MOST_EARLY),
-				percent("bundle", "Percent off for taking all of it together, when it has more than one placement, or a newsletter or post too (0 is none)", MOST_LESS),
+				percent("bundle", "Percent off for taking all of it together, when it has more than one placement, or a post too (0 is none)", MOST_LESS),
 				{
 					type: "number_input",
 					action_id: "renew_days",

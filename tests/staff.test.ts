@@ -38,9 +38,7 @@ async function two() {
 	});
 	const order = await put("orders", { ...records.orderValues, sponsor_id: sponsor, name: "SECRET deal", starts: day(-5), ends: day(20) });
 	const flight = await put("flights", { ...records.flightValues, order_id: order, creative_id: creative, placement_id: placement });
-	const newsletter = await put("newsletters", { site_id: site, name: "SECRET letter", spots: 1 });
-	const issue = await put("issues", { newsletter_id: newsletter, day: day(4), name: "SECRET issue", spots: 1 });
-	const mention = await put("mentions", { order_id: order, kind: "issue", issue_id: issue, creative_id: creative });
+	const mention = await put("mentions", { order_id: order, kind: "post", site_id: site, name: "SECRET post", day: day(4), creative_id: creative });
 	const packaged = await put("packages", { site_id: site, name: "SECRET package", placements: [String(placement)], days: 7, amount: "10", currency: "USD" });
 	const prospect = await put("prospects", { site_id: site, name: "SECRET lead", contact: "SECRET <lead@secret.example>", pitch: "SECRET pitch", next: day(0) });
 	sqlite.exec(`
@@ -76,8 +74,6 @@ async function two() {
 		creatives: creative,
 		orders: order,
 		flights: flight,
-		newsletters: newsletter,
-		issues: issue,
 		mentions: mention,
 		packages: packaged,
 		prospects: prospect,
@@ -98,8 +94,6 @@ const VIEWS = [
 	"creatives",
 	"prospects",
 	"sponsors",
-	"newsletters",
-	"issues",
 	"mentions",
 	"placements",
 	"packages",
@@ -187,7 +181,6 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["pick-drop", () => sam.press("pick-drop", theirs.placements)],
 		["move", () => sam.press("move", { id: theirs.flights, starts: day(2), ends: day(9), seen: 1e9, sure: true })],
 		["ads", () => sam.submit(`ads:flights:${theirs.flights}`, { add: String(creative) })],
-		["plan", () => sam.submit(`plan:newsletters:${theirs.newsletters}`, { starts: day(9), every: "7", many: 2 })],
 		["change", () => sam.submit("change:leave:1", { reply: "No" })],
 		["amend", () => sam.submit(`amend:use:${theirs.orders}:1`, { price: "0" })],
 		["change-use", () => sam.press("change-use", { id: creative, change: 1 })],
@@ -218,7 +211,6 @@ test("nobody changes anything of a site they don't work on", async () => {
 		]),
 		["their proposal through an order", () => sam.press("proposal-off", { view: "orders", id: order, proposal: 1 })],
 		["delete request", () => sam.press("delete", { view: "requests", id: 1 })],
-		["plan by another name", () => sam.submit(`plan:placements:${theirs.newsletters}`, { starts: day(9), every: "7", many: 2 })],
 		["no record", () => sam.press("delete", { view: "orders", id: 1.5 })],
 		// Their own forms, with something of the other site in them.
 		["their sponsor", () => sam.submit("save:orders:new", { ...orderValues, sponsor_id: String(theirs.sponsors) })],
@@ -228,8 +220,16 @@ test("nobody changes anything of a site they don't work on", async () => {
 		["their ad in turns", () => sam.submit("save:flights:new", { ...flightValues, more: `${theirs.creatives}:1` })],
 		["their site", () => sam.submit("save:placements:new", { site_id: String(theirs.sites), name: "x", key: "x" })],
 		[
-			"their issue",
-			() => sam.submit("save:mentions:new", { order_id: String(order), kind: "issue", issue_id: String(theirs.issues), creative_id: String(creative) }),
+			"a post on their site",
+			() =>
+				sam.submit("save:mentions:new", {
+					order_id: String(order),
+					kind: "post",
+					site_id: String(theirs.sites),
+					name: "x",
+					day: day(4),
+					creative_id: String(creative),
+				}),
 		],
 		[
 			"book there",

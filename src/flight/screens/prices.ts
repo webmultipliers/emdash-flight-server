@@ -7,7 +7,7 @@ import { addsUp, asideOf, isPaid, PAID, PAYS, piecesOf, sayPrices, sumOf } from 
 import type { Order, Placement, Records } from "../store.ts";
 import { named, typed, when } from "./shared.ts";
 
-/** The form with a price for each flight, spot in an issue, post and episode of an order. One line alone costs what the order does. */
+/** The form with a price for each flight, post and episode of an order. One line alone costs what the order does. */
 export function lining(order: Order, all: Records, given: Record<string, string>): Block[] {
 	const flights = all.flights.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id);
 	const mentions = all.mentions.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id);
@@ -29,7 +29,7 @@ export function lining(order: Order, all: Records, given: Record<string, string>
 		...mentions.map((one) => ({
 			...one,
 			field: `mention-${one.id}`,
-			label: `${{ issue: "Newsletter", post: "Post", episode: "Episode" }[one.kind] ?? "Mention"} #${one.id}. ${name.mention(one)}`,
+			label: `${{ post: "Post", episode: "Episode" }[one.kind] ?? "Mention"} #${one.id}. ${name.mention(one)}`,
 		})),
 	];
 	const was = (field: string) => typed(given, action, field);
@@ -82,7 +82,7 @@ export function lining(order: Order, all: Records, given: Record<string, string>
 							type: "text_input" as const,
 							action_id: "trade",
 							label: "What you got for what is traded. The sponsor reads it on a proposal or an insertion order",
-							placeholder: "Two mentions in their newsletter",
+							placeholder: "Two mentions in their podcast",
 							initial_value: was("trade") ?? order.trade,
 						},
 						{
@@ -97,7 +97,7 @@ export function lining(order: Order, all: Records, given: Record<string, string>
 				},
 				{
 					type: "context",
-					text: "A flight’s price is earned over its days, and a newsletter’s, a post’s or an episode’s on its day. Suggested credit, shares and effective rates go by what is paid. Once they add up, the sponsor reads them too, on their page and on new papers. Whoever accepted an insertion order is asked to accept a new one.",
+					text: "A flight’s price is earned over its days, and a post’s or an episode’s on its day. Suggested credit, shares and effective rates go by what is paid. Once they add up, the sponsor reads them too, on their page and on new papers. Whoever accepted an insertion order is asked to accept a new one.",
 				},
 			],
 		} as Block,

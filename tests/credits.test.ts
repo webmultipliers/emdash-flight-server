@@ -153,7 +153,7 @@ test("credit ends with its last day, and a line says so", async () => {
 });
 
 /** An order without any lines. */
-const NONE = { flights: [], mentions: [], issues: [] };
+const NONE = { flights: [], mentions: [] };
 
 test("a shortfall is proposed as the part of the price it comes to, less what was given for it", async () => {
 	const { read, order, give, db, sponsor } = await owed();

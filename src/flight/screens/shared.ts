@@ -14,7 +14,7 @@ import { KINDS, priceIn, TIER_NAMES } from "../orders.ts";
 import { DEVICES, type Page, parts, timesOf } from "../pages.ts";
 import { percent } from "../report.ts";
 import type { Place } from "../screens.ts";
-import type { Creative, Flight, Issue, Mention, Order, Placement, Records, Standing } from "../store.ts";
+import type { Creative, Flight, Mention, Order, Placement, Records, Standing } from "../store.ts";
 import { brief, dayIn } from "../time.ts";
 
 /** The most letters of a record's name in a list. */
@@ -111,14 +111,8 @@ export function named(all: Records) {
 		(one.alt && `${one.alt}${one.format === "banner" && one.img_width ? ` (${one.img_width} × ${one.img_height})` : ""}`) ||
 		`Creative ${one.id}`;
 	const placement = (one: Placement) => `${all.sites.find((site) => site.id === one.site_id)?.name}: ${one.name}`;
-	const issue = (one: Issue) =>
-		`${all.newsletters.find((each) => each.id === one.newsletter_id)?.name ?? "Newsletter"}, ${brief(one.day)}${one.name ? `: ${one.name}` : ""}`;
-	const mention = (one: Mention) => {
-		if (one.kind !== "issue") return `${one.kind === "post" ? "Post" : "Episode"} ${brief(one.day)}: ${one.name}`;
-		const its = all.issues.find((each) => each.id === one.issue_id);
-		return its ? issue(its) : `Issue ${one.issue_id}`;
-	};
-	return { sponsor, order, creative, placement, issue, mention };
+	const mention = (one: Mention) => `${one.kind === "episode" ? "Episode" : "Post"} ${brief(one.day)}: ${one.name}`;
+	return { sponsor, order, creative, placement, mention };
 }
 
 export function money({ amount, currency }: Pick<Order, "amount" | "currency">): string {
@@ -352,10 +346,6 @@ const VIEWS: Partial<Record<Listed, [key: string, label: string, rare?: true][]>
 	],
 	sponsors: [["archived", "Archived", true]],
 	creatives: [["archived", "Archived", true]],
-	issues: [
-		["coming", "Coming up"],
-		["past", "Before today"],
-	],
 	requests: [
 		["waiting", "Waiting"],
 		["booked", "Booked"],

@@ -67,7 +67,7 @@ test("it names only the sponsors that were chosen, and nothing of what they boug
 	assert.deepEqual(await namedOn(db, site, "2027-01-10"), []);
 });
 
-test("a newsletter's sponsor is one of now for 30 days", async () => {
+test("a post's sponsor is one of now for 30 days", async () => {
 	const { db, site, sponsor, order } = await setUp();
 	await add(db, "sponsors", { listed: true }, sponsor);
 	const other = await add(db, "sponsors", { name: "Adatum", listed: true });
@@ -79,11 +79,9 @@ test("a newsletter's sponsor is one of now for 30 days", async () => {
 		ends: "2026-12-31",
 		currency: "usd",
 	});
-	const letter = await add(db, "newsletters", { site_id: String(site), name: "Weekly", spots: "2" });
-	const [old, last, next] = await Promise.all(
-		["2026-11-01", "2027-01-03", "2027-01-17"].map((day) => add(db, "issues", { newsletter_id: String(letter), day })),
-	);
-	await add(db, "mentions", { order_id: String(theirs), issue_id: String(old), kind: "issue" });
+	const [old, last, next] = ["2026-11-01", "2027-01-03", "2027-01-17"];
+	const post = (day: string) => add(db, "mentions", { order_id: String(theirs), kind: "post", site_id: String(site), name: "A post", day });
+	await post(old);
 	assert.deepEqual(
 		(await namedOn(db, site, "2027-01-10")).map((one) => [one.name, one.now]),
 		[
@@ -91,9 +89,9 @@ test("a newsletter's sponsor is one of now for 30 days", async () => {
 			["Adatum", 0],
 		],
 	);
-	await add(db, "mentions", { order_id: String(theirs), issue_id: String(next), kind: "issue" });
-	assert.equal((await namedOn(db, site, "2027-01-10")).find((one) => one.name === "Adatum")?.now, 0, "an issue to come says nothing yet");
-	await add(db, "mentions", { order_id: String(theirs), issue_id: String(last), kind: "issue" });
+	await post(next);
+	assert.equal((await namedOn(db, site, "2027-01-10")).find((one) => one.name === "Adatum")?.now, 0, "a post to come says nothing yet");
+	await post(last);
 	assert.equal((await namedOn(db, site, "2027-01-10")).find((one) => one.name === "Adatum")?.now, 1);
 	assert.equal(order > 0, true);
 });

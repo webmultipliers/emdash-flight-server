@@ -68,11 +68,7 @@ export function needsOf(order: Order, all: Pick<Records, "creatives" | "flights"
 	const ads = adsIn(order, all);
 	// A post or an episode is written by the publisher, so it only needs somewhere to lead.
 	const own = all.mentions.filter((one) => one.order_id === order.id);
-	const adless =
-		ads.length === 0 &&
-		own.length > 0 &&
-		own.every((one) => one.kind !== "issue" && isWebAddress(one.link)) &&
-		!all.flights.some((one) => one.order_id === order.id);
+	const adless = ads.length === 0 && own.length > 0 && own.every((one) => isWebAddress(one.link)) && !all.flights.some((one) => one.order_id === order.id);
 	const several = ads.length > 1;
 	const missing = [...new Set(ads.flatMap(wordless))];
 	const pictured = ads.filter((one) => formatOf(one.format).picture !== "none");

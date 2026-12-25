@@ -1,6 +1,6 @@
 /**
  * Shares: what the operator owes other people of what orders earned, such as
- * whoever writes a newsletter or sold a package. A share is a percent of one
+ * whoever writes for a site or sold a package. A share is a percent of one
  * placement or one package, from a day on. Paying it happens elsewhere.
  *
  * A share is never changed: another percent is another line with a later day,
@@ -82,7 +82,7 @@ export interface Placed {
 	package_id: number;
 	/** The placement of each of its flights that is paid for. */
 	placements: number[];
-	/** How many newsletters, posts and episodes it pays for. */
+	/** How many posts and episodes it pays for. */
 	mentions: number;
 }
 

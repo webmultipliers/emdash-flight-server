@@ -3,11 +3,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { mailHtml, mailProblems, mailText } from "../src/flight/block.ts";
-import { clickDays, follow, judge, momentIn, settle, tracked, type Visit } from "../src/flight/clicks.ts";
+import { clickDays, follow, judge, settle, tracked, type Visit } from "../src/flight/clicks.ts";
 import { correspond, reportDays } from "../src/flight/letters.ts";
 import { linksOf } from "../src/flight/links.ts";
-import { planIssues } from "../src/flight/newsletters.ts";
 import { renew } from "../src/flight/billing.ts";
 import { csv, report } from "../src/flight/report.ts";
 import { screen } from "../src/flight/screens.ts";
@@ -21,18 +19,16 @@ const SERVER = "https://ads.example";
 const BROWSER = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
 const DAY = 86400;
 
-/** An order with a spot in the issue of today, January 10. */
+/** An order with a sponsored post that is out today, January 10. */
 async function sent(values: Record<string, unknown> = {}) {
 	const its = await setUp();
 	const { db, site, order, creative } = its;
-	const newsletter = await add(db, "newsletters", { site_id: String(site), name: "The Letter", spots: 2 });
-	await planIssues(db, newsletter, { starts: "2027-01-10", every: "week", many: 3 }, ACTOR, NOW);
-	const issue = (await everything(db)).issues.at(-1)!.id;
-	const mention = await add(db, "mentions", { order_id: String(order), issue_id: String(issue), creative_id: String(creative), key: "acme", ...values });
+	const post = { order_id: String(order), kind: "post", site_id: String(site), name: "Ten tools", day: "2027-01-10" };
+	const mention = await add(db, "mentions", { ...post, creative_id: String(creative), key: "acme", ...values });
 	/** Follow a link as someone would. Says where it went, or null. */
-	const click = async (sender: string, at = NOW, { key = "acme", trap = false, agent = BROWSER, method = "GET", purpose = "" } = {}) => {
+	const click = async (sender: string, at = NOW, { key = "acme", agent = BROWSER, method = "GET", purpose = "" } = {}) => {
 		const headers = { "User-Agent": agent, ...(purpose && { "Sec-Purpose": purpose }) };
-		const found = await follow(db, key, trap, new Request(`${SERVER}/go/${key}`, { method, headers }), at);
+		const found = await follow(db, key, new Request(`${SERVER}/go/${key}`, { method, headers }), at);
 		await found?.keep?.(sender, agent.slice(0, 5));
 		return found?.to ?? null;
 	};
@@ -40,12 +36,12 @@ async function sent(values: Record<string, unknown> = {}) {
 		await settle(db, at);
 		return (await clickDays(db, mention)).map((one) => [one.day, one.clicks, one.automatic, one.repeats]);
 	};
-	return { ...its, newsletter, issue, mention, click, count };
+	return { ...its, mention, click, count };
 }
 
 test("a tracked link goes to the ad's address with the site's tags, whatever became of the order", async () => {
 	const { db, click, order, creative, mention } = await sent();
-	const to = "https://northwind.example/?utm_source=shop&utm_medium=sponsorship&utm_campaign=order-1&utm_content=the-letter-2027-01-10";
+	const to = "https://northwind.example/?utm_source=shop&utm_medium=sponsorship&utm_campaign=order-1&utm_content=ten-tools-2027-01-10";
 	assert.equal(await click("a"), to);
 	const all = await everything(db);
 	assert.equal(mentionLink(all.mentions[0], all), to, "the screens say the same");
@@ -83,7 +79,7 @@ test("an office that is never quiet is counted after two hours", async () => {
 	assert.ok(Number(clicks) + Number(repeats) >= 23, "all but the last ten minutes");
 });
 
-test("a click before the issue goes out isn't counted, but a day early is", async () => {
+test("a click before the post is out isn't counted, but a day early is", async () => {
 	const { click, count } = await sent();
 	assert.notEqual(await click("a", NOW - 3 * DAY), null);
 	assert.deepEqual(await count(), []);
@@ -92,65 +88,22 @@ test("a click before the issue goes out isn't counted, but a day early is", asyn
 });
 
 test("what looks automatic is counted apart", async () => {
-	const { db, click, count, issue } = await sent();
+	const { click, count } = await sent();
 	// It says so.
 	await click("bot", NOW, { agent: "Barracuda Sentinel (bot)" });
 	await click("ahead", NOW, { purpose: "prefetch;prerender" });
-	// It follows the link no reader sees, before or after.
-	await click("trap", NOW);
-	await click("trap", NOW + 5, { trap: true });
 	// Three within ten seconds.
 	for (const second of [0, 4, 9]) await click("burst", NOW + second);
 	// A person, twice in ten seconds.
 	await click("person", NOW);
 	await click("person", NOW + 9);
-	assert.deepEqual(await count(), [["2027-01-10", 1, 6, 1]]);
-	// Right after it was sent: NOW is noon in New York.
-	await add(db, "issues", { time: "12:00" }, issue);
-	await click("quick", NOW + 30);
-	await click("slow", NOW + 130);
-	assert.deepEqual(await count(), [["2027-01-10", 2, 7, 1]]);
+	assert.deepEqual(await count(), [["2027-01-10", 1, 5, 1]]);
 });
 
-test("a filter that opens every sponsor's link in an issue is a burst, and one after another isn't", () => {
-	const visit = (id: number, mention_id: number, at: number): Visit => ({
-		id,
-		mention_id,
-		issue_id: 7,
-		day: "2027-01-10",
-		at,
-		sender: "s",
-		browser: "b",
-		sign: "",
-	});
-	assert.deepEqual(
-		[...judge([visit(1, 1, 0), visit(2, 2, 1), visit(3, 3, 2), visit(4, 1, 60)], new Map()).values()],
-		["automatic", "automatic", "automatic", "click"],
-	);
-	assert.deepEqual([...judge([visit(1, 1, 0), visit(2, 2, 8), visit(3, 3, 16)], new Map()).values()], ["click", "click", "click"]);
-});
-
-test("a clock's time is found on a day, also when the clocks change", () => {
-	assert.equal(momentIn("2027-01-10", "12:00", "America/New_York"), NOW);
-	assert.equal(momentIn("2027-03-14", "08:00", "America/New_York"), Date.parse("2027-03-14T12:00:00Z") / 1000);
-	assert.equal(momentIn("2027-01-10", "", "UTC"), undefined);
-});
-
-test("the ad for a newsletter is plain HTML, escaped, with a link no reader sees", () => {
-	const ad = {
-		...{ format: "image", sponsored: "A & B", title: "<b>Hi</b>", desc: "Good.", ctatext: "Go", url: "https://a.example/" },
-		...{ img: `${"A".repeat(26)}.png`, img_width: 1200, img_height: 628, alt: 'A "cat"', icon: "" },
-	};
-	const html = mailHtml(ad, "acme", "Sponsored", SERVER);
-	assert.ok(html.includes('width="600" height="314" alt="A &#34;cat&#34;"') && html.includes("&#60;b&#62;Hi") && html.includes("A &#38; B"));
-	assert.equal(html.match(/href="https:\/\/ads\.example\/go\/acme"/g)?.length, 2);
-	assert.match(html, /href="https:\/\/ads\.example\/go\/acme\/more"[^>]*display:none[^>]*><\/a>/);
-	assert.doesNotMatch(html, /a\.example|<style|class=|<div|<script/);
-	const banner = mailHtml({ ...ad, format: "banner", img_width: 600, img_height: 500 }, "acme", "Sponsored", SERVER);
-	assert.ok(banner.includes('width="300" height="250"') && !banner.includes("Good."));
-	assert.match(mailText(ad, "acme", "Sponsored", SERVER), /^Sponsored\n<b>Hi<\/b>\nA & B: Good\.\nGo: https:\/\/ads\.example\/go\/acme$/);
-	assert.equal(mailProblems({ ...ad, img: `${"A".repeat(26)}.webp` }).length, 1);
-	assert.deepEqual(mailProblems(ad), []);
+test("three in ten seconds from one sender are a burst, and one after another isn't", () => {
+	const visit = (id: number, at: number): Visit => ({ id, mention_id: 1, day: "2027-01-10", at, sender: "s", browser: "b", sign: "" });
+	assert.deepEqual([...judge([visit(1, 0), visit(2, 1), visit(3, 2), visit(4, 60)]).values()], ["automatic", "automatic", "automatic", "click"]);
+	assert.deepEqual([...judge([visit(1, 0), visit(2, 8), visit(3, 16)]).values()], ["click", "repeat", "repeat"]);
 });
 
 test("an order can have a sponsored post and an episode, each with its own link", async () => {
@@ -187,13 +140,12 @@ test("an order can have a sponsored post and an episode, each with its own link"
 	assert.ok(order);
 });
 
-test("a sponsor sees the website and the newsletter on one page, never added together", async () => {
-	const { db, order, issue, click, count, sponsor, flight, sqlite } = await sent();
+test("a sponsor sees the website and a post on one page, never added together", async () => {
+	const { db, order, mention, click, count, sponsor, flight, sqlite } = await sent();
 	await click("a");
-	await click("trap", NOW, { trap: true });
-	await click("trap", NOW);
+	await click("bot", NOW, { agent: "Barracuda Sentinel (bot)" });
 	await count();
-	await add(db, "issues", { sends: 12000, opens: 5000 }, issue);
+	await add(db, "mentions", { reach: 12000 }, mention);
 	sqlite.exec(
 		`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks) VALUES ('2027-01-10', 1, ${flight}, 1, 1, 100, 50, 7)`,
 	);
@@ -204,20 +156,19 @@ test("a sponsor sees the website and the newsletter on one page, never added tog
 	const both = await page();
 	for (const words of [
 		"On the website",
-		"In the newsletter",
+		"Sponsored posts",
 		"12,000",
-		"5,000",
 		"Clicks (estimate)",
 		"are an estimate",
-		"January 10, 2027</th><td>12,000</td><td>5,000</td><td>1</td><td>1</td>",
+		"Ten tools, January 10, 2027</th><td>12,000</td><td>1</td><td>1</td>",
 	])
 		assert.ok(both.includes(words), words);
 	assert.equal(/<td>8<\/td>/.test(both), false);
 
 	const shown = await report(db, { sponsor, from: "2027-01-01", to: "2027-01-31" });
 	assert.equal(shown.links.length, 1);
-	assert.match(csv("Northwind", shown), /Total,,,,100,50,50%,7,7%\r\n\r\nNewsletters, posts|Total,,,,100,50,50%,7,7%\r\n\r\n"Newsletters, posts and episodes"/);
-	assert.match(csv("Northwind", shown), /2027-01-10,A spot in a newsletter issue,The Letter,,12000,5000,1,1/);
+	assert.match(csv("Northwind", shown), /Total,,,,100,50,50%,7,7%\r\n\r\nPosts and episodes,/);
+	assert.match(csv("Northwind", shown), /2027-01-10,A sponsored post,Ten tools,,12000,1,1/);
 	assert.deepEqual(await tracked(db, { sponsor: 99 }, "", "2027-12-31"), []);
 	const drawn = JSON.stringify(screen({ view: "reports" }, await everything(db), { changes: [], days: [], images: [], report: shown }, SERVER, NOW));
 	assert.ok(drawn.includes("counted their own way"));
@@ -226,50 +177,56 @@ test("a sponsor sees the website and the newsletter on one page, never added tog
 	assert.equal((await report(db, { sponsor, from: "2027-01-01", to: "2027-01-31" })).links.length, 0);
 });
 
-test("results by email tell of a newsletter too, and the last ones wait a week", async () => {
+test("results by email tell of a post too, and the last ones wait a week", async () => {
 	const order = { reports: "end", starts: "2027-01-01", ends: "2027-01-10" } as Order;
 	assert.equal(reportDays(order, "2027-01-11", 7), null);
 	assert.deepEqual(reportDays(order, "2027-01-18", 7), { starts: "2027-01-01", ends: "2027-01-10" });
 
-	const { db, sqlite, sponsor, issue, creative, orderValues, click, count } = await sent();
+	const { db, sqlite, site, sponsor, creative, orderValues, click, count } = await sent();
 	await add(db, "sponsors", { contact: "ada@northwind.example Ada" }, sponsor);
 	const only = await add(db, "orders", { ...orderValues, ends: "2027-01-10", reports: "end" });
-	await add(db, "mentions", { order_id: String(only), issue_id: String(issue), creative_id: String(creative), key: "only" });
+	await add(db, "mentions", {
+		order_id: String(only),
+		kind: "post",
+		site_id: String(site),
+		name: "Ten tools",
+		day: "2027-01-10",
+		creative_id: String(creative),
+		key: "only",
+	});
 	await click("a", NOW, { key: "only" });
 	await count();
 	sqlite.exec(`INSERT INTO meta (key, value) VALUES ('server', '${SERVER}')`);
 	await correspond(db, NOW + 8 * DAY);
 	const { text } = sqlite.prepare("SELECT text FROM letters WHERE order_id = ?").get(only) as { text: string };
-	assert.ok(text.includes("The Letter, January 10, 2027: about 1 click") && !text.includes("Served"), text);
+	assert.ok(text.includes("Ten tools, January 10, 2027: about 1 click") && !text.includes("Served"), text);
 });
 
-test("the screens and the tools give the link, the ad to paste and the clicks", async () => {
-	const { db, mention, order, issue, click, count } = await sent();
+test("the screens and the tools give the link and the clicks", async () => {
+	const { db, mention, order, click, count } = await sent();
 	await click("a");
 	await count();
 	const all = await everything(db);
 	const clicks = await clickDays(db, mention);
-	const draw = (view: "mentions" | "orders" | "issues", id: number | "new", given = {}) =>
+	const draw = (view: "mentions" | "orders", id: number | "new", given = {}) =>
 		JSON.stringify(
 			screen({ view, id, given }, all, { changes: [], days: [], images: [], clicks, clicked: new Map([[mention, { clicks: 1, automatic: 0 }]]) }, SERVER, NOW),
 		);
 	const its = draw("mentions", mention);
-	assert.ok(its.includes(`${SERVER}/go/acme`) && its.includes("paste into your newsletter") && its.includes("display:none"));
+	assert.ok(its.includes(`${SERVER}/go/acme`) && !its.includes("newsletter"));
 	assert.ok(draw("orders", order).includes("Add one, with a tracked link"));
-	assert.ok(draw("issues", issue).includes("Sent to, as your own tool says"));
-	assert.ok(draw("mentions", "new").includes('"condition":{"field":"kind","neq":"issue"}'));
+	assert.ok(!draw("mentions", "new").includes("issue"));
 
 	const desk = { db, library: storage().library, bucket: storage().bucket, server: SERVER, actor: ACTOR, now: NOW };
 	const got = (await run("get", desk, { kind: "mentions", id: mention })) as {
 		tracked_link: string;
-		html: string;
 		clicks: { clicks: number }[];
 		record: { opens: string };
 	};
-	assert.deepEqual([got.tracked_link, got.html.includes("/go/acme"), got.clicks[0].clicks], [`${SERVER}/go/acme`, true, 1]);
+	assert.deepEqual([got.tracked_link, "html" in got, got.clicks[0].clicks], [`${SERVER}/go/acme`, false, 1]);
 	assert.match(got.record.opens, /^https:\/\/northwind/);
-	const told = (await run("report", desk, { from: "2027-01-01", to: "2027-01-31" })) as { newsletters_posts_and_episodes: { rows: unknown[] } };
-	assert.equal(told.newsletters_posts_and_episodes.rows.length, 1);
+	const told = (await run("report", desk, { from: "2027-01-01", to: "2027-01-31" })) as { posts_and_episodes: { rows: unknown[] } };
+	assert.equal(told.posts_and_episodes.rows.length, 1);
 });
 
 test("a mention from before tracked links gets one when this version first runs", async () => {

@@ -61,7 +61,7 @@ export interface Report extends Asked {
 	hosted: number;
 	/** Each placement from request to click. Requests belong to no sponsor. */
 	path: Path[];
-	/** Newsletters, posts and episodes. They are counted in a way of their own, and never added to the rest. */
+	/** Posts and episodes. They are counted in a way of their own, and never added to the rest. */
 	links: Tracked[];
 }
 
@@ -305,14 +305,11 @@ export function csv(name: string, { from, to, rows, total, more, refused, hosted
 		...(links.length > 0
 			? [
 					[],
-					["Newsletters, posts and episodes", CLICKS_NOTE],
-					["Day", "Kind", "Name", "Address", "Sent to or reached", "Opened", "Clicks (estimate)", "Clicks that look automatic"],
+					["Posts and episodes", CLICKS_NOTE],
+					["Day", "Kind", "Name", "Address", "Reached", "Clicks (estimate)", "Clicks that look automatic"],
 					...[...links]
 						.reverse()
-						.map((one) => [
-							...[one.day, PLACES[one.kind] ?? one.kind, one.name, one.url, (one.kind === "issue" ? one.sends : one.reach) || "", one.opens || ""],
-							...[one.clicks, one.automatic],
-						]),
+						.map((one) => [...[one.day, PLACES[one.kind] ?? one.kind, one.name, one.url, one.reach || ""], ...[one.clicks, one.automatic]]),
 				]
 			: []),
 	];

@@ -4,7 +4,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { actsIn, redeem, tellActs } from "../src/flight/acts.ts";
-import { mailText } from "../src/flight/block.ts";
 import { count } from "../src/flight/count.ts";
 import { creativeProblems, type Fields } from "../src/flight/creative.ts";
 import { exampleOf } from "../src/flight/formats.ts";
@@ -34,7 +33,6 @@ test("a coupon needs a code, and doesn’t show once its last day is over", asyn
 	await add(db, "creatives", { coupon_ends: day(-1) }, creative);
 	assert.deepEqual(await shows(), { keep: false });
 	assert.match((await state()).problems.join(), /Its code ended on/);
-	assert.match(mailText(exampleOf("coupon"), "k".repeat(16), "Sponsored", "https://ads.example"), /The code is BREAD20, until December 31, 2099\./);
 });
 
 test("copies are counted here, and what was redeemed is named as typed, by each side", async () => {

@@ -157,7 +157,7 @@ export function sell(all: Records, stood: Stood[], server: string, today: string
 	const packages = all.packages.filter((one) => one.site_id === site.id);
 	const ready = isOpen({ ...site, selling: true }, all, today);
 	const open = isOpen(site, all, today);
-	const wrong = packages.find((one) => !one.enabled || packageProblems(one, all.placements, all.newsletters, today).length > 0);
+	const wrong = packages.find((one) => !one.enabled || packageProblems(one, all.placements, today).length > 0);
 	const address = sponsorAddress(site, server);
 	const title: Block[] =
 		packages.length === 0
@@ -175,9 +175,7 @@ export function sell(all: Records, stood: Stood[], server: string, today: string
 			? [text(`Done: ${packages.length === 1 ? `“${packages[0].name}” is ready to sell.` : "you have packages to sell."}`)]
 			: wrong
 				? [
-						text(
-							`Sponsors can’t buy “${wrong.name}” yet. ${wrong.enabled ? packageProblems(wrong, all.placements, all.newsletters, today).join(" ") : "It is off."}`,
-						),
+						text(`Sponsors can’t buy “${wrong.name}” yet. ${wrong.enabled ? packageProblems(wrong, all.placements, today).join(" ") : "It is off."}`),
 						{ type: "actions", elements: [go("Open the package", { view: "packages", id: wrong.id }, "primary")] } as Block,
 					]
 				: [

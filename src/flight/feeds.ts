@@ -21,7 +21,7 @@ import { addDays, dayIn, isDay } from "./time.ts";
 /** The files, and what the screens call them. The names are in addresses, so they never change. */
 export const FILES: Record<string, string> = {
 	results: "Results by day: served, seen and clicks of each ad",
-	links: "Newsletters, posts and episodes, with their clicks",
+	links: "Posts and episodes, with their clicks",
 	orders: "Orders, with what was paid and is owed",
 	payments: "Payments recorded",
 	credits: "Credit given to sponsors, used and ended",
@@ -264,8 +264,7 @@ async function rows(db: D1Database, file: string, { from, to }: Days, people: bo
 					kind: one.kind,
 					name: one.name,
 					address: one.url,
-					sent: (one.kind === "issue" ? one.sends : one.reach) || "",
-					opened: one.opens || "",
+					reached: one.reach || "",
 					clicks: one.clicks,
 					automatic: one.automatic,
 				}));

@@ -183,7 +183,7 @@ test("a tool says which days are taken, and a flight's record says what it is ov
 });
 
 /** An order without any lines. */
-const NONE = { flights: [], mentions: [], issues: [] };
+const NONE = { flights: [], mentions: [] };
 /** One with a flight that did this. */
 const did = (counts: { served: number; seen: number; clicks: number }) => ({ ...NONE, flights: [{ order_id: 1, price: null, pays: "", ...counts } as Flight] });
 

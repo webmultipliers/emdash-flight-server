@@ -30,7 +30,7 @@ import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
 import { NEW_KEY, ready } from "./schema.ts";
 import { allows, offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
-import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, pricesOf, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
+import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { divide, PAYS } from "./prices.ts";
 import { overOn } from "./days.ts";
 import { deadProblems, notesOn } from "./found.ts";
@@ -53,8 +53,7 @@ export interface Actor {
 	sites?: number[];
 }
 
-export type Table =
-	"sites" | "placements" | "packages" | "codes" | "prospects" | "sponsors" | "creatives" | "orders" | "flights" | "newsletters" | "issues" | "mentions";
+export type Table = "sites" | "placements" | "packages" | "codes" | "prospects" | "sponsors" | "creatives" | "orders" | "flights" | "mentions";
 
 /** Why a sponsor can't be booked by someone who can't see them. */
 export const ELSEWHERE = "A sponsor with that name belongs to a site you don’t work on. Ask an administrator to book this.";
@@ -70,8 +69,6 @@ export const ONE: Record<Table, string> = {
 	creatives: "creative",
 	orders: "order",
 	flights: "flight",
-	newsletters: "newsletter",
-	issues: "issue",
 	mentions: "mention",
 };
 
@@ -100,7 +97,7 @@ export interface Placement {
 	enabled: number;
 }
 
-/** Something a site sells on its page for sponsors: some placements for some days, spots in a newsletter, a post, or several of them. */
+/** Something a site sells on its page for sponsors: some placements for some days, a post, or both. */
 export interface Package {
 	id: number;
 	/** The site of all of it. */
@@ -146,14 +143,10 @@ export interface Package {
 	voice_least: number;
 	voice_most: number;
 	pause_most: number;
-	/** The newsletter it has a spot in, or 0, and in how many of its next issues. */
-	newsletter_id: number;
-	issues: number;
 	/** A sponsored post or a podcast episode that is a part of it, by its kind (POSTS in pricing.ts), or empty. */
 	post: string;
-	/** What the post and all of its issues cost of the price. The rest is for its ad space. Null where nobody said (pricesOf() in pricing.ts). */
+	/** What the post costs of the price. The rest is for its ad space. Null where nobody said (pricesOf() in pricing.ts). */
 	post_price: number | null;
-	issues_price: number | null;
 }
 
 /** A word that makes a site's packages cheaper for whoever types it on the page for sponsors. */
@@ -170,7 +163,7 @@ export interface Code {
 	percent: number;
 	amount: number | null;
 	currency: string;
-	/** Whether it also takes something off a package's posts and newsletters, where those have a price of their own. */
+	/** Whether it also takes something off a package's posts and episodes, where those have a price of their own. */
 	wide: number;
 	/** The last day it works, or empty. */
 	ends: string;
@@ -207,40 +200,13 @@ export interface Prospect {
 /** In SQL: how often a code was used, of a row c. A declined request gives its use back. */
 export const USED_CODE = "(c.spent + (SELECT COUNT(*) FROM sponsor_requests WHERE code_id = c.id AND code_id <> 0 AND status <> 'declined'))";
 
-/** A newsletter the operator sends with a tool of their own. Sponsors get spots in its issues. */
-export interface Newsletter {
-	id: number;
-	site_id: number;
-	name: string;
-	/** How many sponsors a new issue has room for. */
-	spots: number;
-	enabled: number;
-}
-
-export interface Issue {
-	id: number;
-	newsletter_id: number;
-	/** The day it goes out. */
-	day: string;
-	/** Its subject or number, or empty. */
-	name: string;
-	spots: number;
-	/** The time it goes out where its site is, such as 08:00, or empty. */
-	time: string;
-	/** How many it was sent to and who opened it, as the operator's own tool says, or 0. */
-	sends: number;
-	opens: number;
-}
-
-/** A sponsor's spot in an issue, their sponsored post or their part of a podcast episode. */
+/** A sponsor's sponsored post or their part of a podcast episode. */
 export interface Mention {
 	id: number;
 	order_id: number;
 	/** What it says, or 0 until there is an ad. */
 	creative_id: number;
-	/** Its issue, or 0 for a post or an episode. */
-	issue_id: number;
-	/** What it is: an issue, a post or an episode (clicks.ts). */
+	/** What it is: a post or an episode (clicks.ts). */
 	kind: string;
 	/** A post's or an episode's site, its title as the sponsor reads it, its day, and its address once it is out. */
 	site_id: number;
@@ -276,13 +242,12 @@ export interface SponsorRequest {
 	renew_days: number;
 	starts: string;
 	ends: string;
-	/** The issues it asked for, comma-separated, and the last day of its flights when that isn't its own. */
-	issues: string;
+	/** The last day of its flights when that isn't its own. */
 	placed_until: string;
 	/** A post or an episode it asked for, and what that should be about, in the sponsor's words. */
 	post: string;
 	brief: string;
-	/** What of its price is for that, and for its issues, or null where it has one price. */
+	/** What of its price is for that, or null where it has one price. */
 	post_price: number | null;
 	issues_price: number | null;
 	amount: number | null;
@@ -522,9 +487,7 @@ export interface Records {
 	creatives: Creative[];
 	orders: Order[];
 	flights: Flight[];
-	newsletters: Newsletter[];
 	/** The latest day first. */
-	issues: Issue[];
 	mentions: Mention[];
 	/** The ones waiting for an answer first. */
 	requests: SponsorRequest[];
@@ -562,21 +525,20 @@ export function siteOf(order: Order, all: Records): Site | undefined {
 	const first = <T extends { id: number; order_id: number }>(some: T[]) => some.filter((one) => one.order_id === order.id).sort((a, b) => a.id - b.id)[0];
 	const flight = first(all.flights);
 	const mention = first(all.mentions);
-	const site = flight ? all.placements.find((one) => one.id === flight.placement_id)?.site_id : mention && placeOf(mention, all).site_id;
+	const site = flight ? all.placements.find((one) => one.id === flight.placement_id)?.site_id : mention?.site_id;
 	return all.sites.find((one) => one.id === site);
 }
 
-/** Where and when a mention is: its site, the name of its newsletter or its own, and the day it goes out. */
-export function placeOf(mention: Mention, all: Pick<Records, "issues" | "newsletters">): { site_id: number; name: string; day: string } {
-	if (mention.kind !== "issue") return { site_id: mention.site_id, name: mention.name, day: mention.day };
-	const issue = all.issues.find((one) => one.id === mention.issue_id);
-	const newsletter = all.newsletters.find((one) => one.id === issue?.newsletter_id);
-	return { site_id: newsletter?.site_id ?? 0, name: newsletter?.name ?? "A newsletter", day: issue?.day ?? "" };
-}
+/** Where and when a mention is: its site, its name and the day it is out. */
+export const placeOf = (mention: Mention): { site_id: number; name: string; day: string } => ({
+	site_id: mention.site_id,
+	name: mention.name,
+	day: mention.day,
+});
 
 /** What a mention's tracked link opens, or empty until it has somewhere to go. */
 export function mentionLink(mention: Mention, all: Records): string {
-	const { site_id, name, day } = placeOf(mention, all);
+	const { site_id, name, day } = placeOf(mention);
 	const site = all.sites.find((one) => one.id === site_id);
 	const creative = all.creatives.find((one) => one.id === mention.creative_id);
 	const order = all.orders.find((one) => one.id === mention.order_id);
@@ -821,8 +783,6 @@ function offersUntil(values: Values): string {
 /** The time to renew first starts when an order nears its end, so more days than that would be cut off. */
 const renewDays = (values: Values): number => whole({ days: values.renew_days || 0 }, "days", 0, ENDS_SOON, "The days to renew first");
 
-/** The most sponsors one issue can have. */
-export const MOST_SPOTS = 50;
 const MOST_PEOPLE = 1_000_000_000;
 
 function goal(values: Values): number {
@@ -891,8 +851,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("amount" in record) values.amount = record.amount === null ? "" : fromUnits(record.amount, record.currency);
 	if ("trade_value" in record) values.trade_value = record.trade_value === null ? "" : fromUnits(record.trade_value, record.currency);
 	if ("wide" in record) values.wide = Boolean(record.wide);
-	if ("issues_price" in record)
-		for (const name of ["post_price", "issues_price"] as const) values[name] = record[name] === null ? "" : fromUnits(record[name], record.currency);
+	if ("post_price" in record) values.post_price = record.post_price === null ? "" : fromUnits(record.post_price, record.currency);
 	if ("rate" in record) values.rate = record.rate === null ? "" : fromUnits(record.rate, record.currency);
 	// A line's price is in its order's currency, which it doesn't know. Left out, it stays (linePrice()).
 	delete values.price;
@@ -1034,15 +993,12 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (name === "") throw new Problem("The package needs a name.");
 		const placements = several(values, "placements", (one) => all.placements.some((placement) => String(placement.id) === one));
 		const sites = new Set(all.placements.filter((one) => parts(placements).includes(String(one.id))).map((one) => one.site_id));
-		const newsletter = Number(values.newsletter_id ?? 0) === 0 ? undefined : chosen(all.newsletters, values, "newsletter_id", "a newsletter there is");
-		if (newsletter) sites.add(newsletter.site_id);
 		const post = text(values, "post");
 		if (post !== "" && !Object.hasOwn(POSTS, post)) throw new Problem("Choose a sponsored post, a podcast episode or neither.");
 		if (post !== "" && sites.size === 0)
 			sites.add(all.sites.length === 1 ? all.sites[0].id : chosen(all.sites, values, "site_id", "the site of its post or episode").id);
-		if (sites.size === 0) throw new Problem("Choose at least one placement, a newsletter, or a post.");
-		if (sites.size > 1) throw new Problem("Choose placements, and a newsletter, of one site. Another site needs a package of its own.");
-		const issues = newsletter ? whole(values, "issues", 1, 52, "The issues") : 0;
+		if (sites.size === 0) throw new Problem("Choose at least one placement, or a post.");
+		if (sites.size > 1) throw new Problem("Choose placements of one site. Another site needs a package of its own.");
 		const days = Number(values.days);
 		if (!Number.isInteger(days) || days < 1 || days > 366) throw new Problem("The days must be a whole number from 1 to 366.");
 		const site = [...sites][0];
@@ -1055,16 +1011,13 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		const share = (name: string, what: string) => whole({ [name]: values[name] || 0 }, name, 0, 100, what);
 		const { amount, currency } = price(values);
 		const priced = {
-			...{ amount, placements, newsletter_id: newsletter?.id ?? 0, post },
+			...{ amount, placements, post },
 			post_price: post === "" ? null : units(values, "post_price", currency, "what the post or episode costs"),
-			issues_price: newsletter && placements !== "" ? units(values, "issues_price", currency, "what its spots in the newsletter cost") : null,
 		};
-		if (priced.post_price !== null || priced.issues_price !== null) {
+		if (priced.post_price !== null) {
 			if (amount === null) throw new Problem("Write the price of all of it too, or leave the prices of its parts empty.");
-			if ((priced.post_price ?? 0) + (priced.issues_price ?? 0) > amount) throw new Problem("Its parts cost more than all of it together.");
+			if (priced.post_price > amount) throw new Problem("Its post or episode costs more than all of it together.");
 			// One thing alone is its whole price.
-			if (pricesOf(priced) === null && (placements !== "" || newsletter))
-				throw new Problem("Write what the post or episode and the spots in the newsletter each cost, or neither. The rest is for its ad space.");
 		}
 		const [least, most] = [share("voice_least", "The least share"), share("voice_most", "The most share")];
 		if (least > 0 && most > 0 && least > most) throw new Problem("The least share a sponsor can change to is over the most.");
@@ -1091,11 +1044,8 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			voice_least: least,
 			voice_most: most,
 			pause_most: whole({ pause_most: values.pause_most || 0 }, "pause_most", 0, 90, "The days of pause"),
-			newsletter_id: newsletter?.id ?? 0,
-			issues,
 			post,
 			post_price: priced.post_price,
-			issues_price: priced.issues_price,
 		};
 	},
 	codes(values, all, old) {
@@ -1296,44 +1246,15 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			...rules(values),
 		};
 	},
-	newsletters(values, all, old) {
-		const name = text(values, "name");
-		if (name === "") throw new Problem("The newsletter needs a name.");
-		return {
-			site_id: old?.site_id ?? chosen(all.sites, values, "site_id", "a site").id,
-			name,
-			spots: whole({ spots: 1, ...values }, "spots", 1, MOST_SPOTS, "The spots"),
-			enabled: on(values),
-		};
-	},
-	issues(values, all, old) {
-		const newsletter = old?.newsletter_id ?? chosen(all.newsletters, values, "newsletter_id", "a newsletter").id;
-		const day = text(values, "day");
-		if (!isDay(day)) throw new Problem("Choose the day the issue goes out.");
-		// Left out, an issue has as much room as its newsletter says.
-		const spots = values.spots ?? all.newsletters.find((one) => one.id === newsletter)?.spots;
-		const time = text(values, "time").replace(/^(\d):/, "0$1:");
-		if (time !== "" && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Problem("Write the time it goes out as hours and minutes, such as 08:00.");
-		return {
-			newsletter_id: newsletter,
-			day,
-			name: text(values, "name"),
-			spots: whole({ spots }, "spots", 1, MOST_SPOTS, "The spots"),
-			time,
-			sends: whole({ sends: 0, ...values }, "sends", 0, MOST_PEOPLE, "How many it was sent to"),
-			opens: whole({ opens: 0, ...values }, "opens", 0, MOST_PEOPLE, "How many opened it"),
-		};
-	},
 	mentions(values, all, old) {
 		const order = old ? all.orders.find((one) => one.id === old.order_id) : chosen(all.orders, values, "order_id", "an order");
-		const kind = old?.kind ?? (text(values, "kind") || "issue");
-		if (!Object.hasOwn(PLACES, kind)) throw new Problem("Choose an issue, a post or an episode.");
+		const kind = old?.kind ?? (text(values, "kind") || "post");
+		if (!Object.hasOwn(PLACES, kind)) throw new Problem("Choose a post or an episode.");
 		const creative = Number(values.creative_id ?? 0) === 0 ? undefined : chosen(all.creatives, values, "creative_id", "a creative");
 		if (creative && order && creative.sponsor_id !== order.sponsor_id) throw new Problem("The order and the creative belong to different sponsors.");
 		const key = text(values, "key").toLowerCase() || old?.key || crypto.randomUUID().replaceAll("-", "").slice(0, 12);
 		if (!LINK_KEY.test(key)) throw new Problem("The last part of its link has 3 to 40 small letters, numbers and dashes.");
 		const its = { order_id: (order as Order).id, creative_id: creative?.id ?? 0, kind, key, ...linePrice(values, order as Order, old) };
-		if (kind === "issue") return { ...its, issue_id: chosen(all.issues, values, "issue_id", "an issue").id };
 		const [day, name] = [text(values, "day"), text(values, "name")];
 		if (name === "") throw new Problem("It needs a title or a number, so the sponsor knows which one it is.");
 		if (!isDay(day)) throw new Problem("Choose the day it is out.");
@@ -1492,12 +1413,8 @@ const LABELS: Record<string, string> = {
 	chase: "days a late payment is followed up on",
 	chase_tell: "days until you are told of a late payment",
 	reports: "results by email",
-	newsletter_id: "newsletter",
-	issues: "issues it has a spot in",
 	post: "post or episode",
 	post_price: "price of its post or episode",
-	issues_price: "price of its newsletter spots",
-	issue_id: "issue",
 	key: "last part of its link",
 	link: "address it leads to",
 	time: "time it goes out",
@@ -1517,9 +1434,7 @@ function difference(old: Row, row: Row): string {
 		Object.fromEntries(
 			Object.entries(one).map(([name, value]) => [
 				name,
-				["amount", "rate", "trade_value", "price", "post_price", "issues_price"].includes(name) && value !== null
-					? fromUnits(Number(value), String(one.currency))
-					: value,
+				["amount", "rate", "trade_value", "price", "post_price"].includes(name) && value !== null ? fromUnits(Number(value), String(one.currency)) : value,
 			]),
 		);
 	const [from, to] = [amounts(old), amounts(row)];
@@ -1560,7 +1475,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "listed") return row.listed ? "named on pages for readers" : "no longer named on pages for readers";
 				if (name === "choose") return row.choose ? "the sponsor picks a page" : "the sponsor picks no page";
 				if (name === "history") return `the last 30 days ${row.history ? "shown to" : "hidden from"} sponsors`;
-				if (name === "wide") return row.wide ? "also takes from posts and newsletters" : "takes only from ad space where that has its own price";
+				if (name === "wide") return row.wide ? "also takes from posts and episodes" : "takes only from ad space where that has its own price";
 				if (name === "changing") return row.changing ? "sponsors can ask to change a booking" : "sponsors can no longer ask to change a booking";
 				if (name === "pictures") return row.pictures ? "sponsors can send pictures" : "sponsors can’t send pictures";
 				if (name === "whole") return row.whole ? "the whole page, with no other sponsor beside it" : "no longer the whole page";
@@ -1586,7 +1501,7 @@ export const sayChange = (old: object, row: object): string => sentence(differen
 export const clean = (table: Table, values: Values, all: Records): Row => CLEAN[table](values, all, undefined);
 
 /** What moves what a line earned, or the day it is earned on. */
-const EARNING = ["price", "pays", "starts", "ends", "day", "issue_id", "order_id"];
+const EARNING = ["price", "pays", "starts", "ends", "day", "order_id"];
 
 /**
  * Lines in the log of the orders whose priced lines a save changed. What an
@@ -1601,8 +1516,6 @@ function movedPrices(db: D1Database, table: Table, id: number | null, old: Row |
 			.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?1, ?2, ?3, 'order', ${order}`)
 			.bind(now, actor.name, actor.via, said, ...values);
 	if (!moved) return [];
-	if (table === "issues" && id !== null)
-		return [log("o, ?4 FROM (SELECT DISTINCT order_id AS o FROM mentions WHERE issue_id = ?5 AND price IS NOT NULL) WHERE changes() > 0", id)];
 	if (table !== "flights" && table !== "mentions") return [];
 	const price = "price" in row ? row.price : (old?.price ?? null);
 	// One that is traded now and wasn't is no longer shared, also where no line has a price.
@@ -1719,7 +1632,6 @@ const USED: Record<Table, string[]> = {
 		"waitlist WHERE site_id = ?1",
 		"proposals WHERE site_id = ?1",
 		"prospects WHERE site_id = ?1",
-		"newsletters WHERE site_id = ?1",
 		"mentions WHERE site_id = ?1",
 		"packages WHERE site_id = ?1",
 		"invoices WHERE site_id = ?1",
@@ -1752,8 +1664,6 @@ const USED: Record<Table, string[]> = {
 		"invoices WHERE order_id = ?1",
 	],
 	flights: ["totals WHERE flight_id = ?1"],
-	newsletters: ["issues WHERE newsletter_id = ?1", "packages WHERE newsletter_id = ?1"],
-	issues: ["mentions WHERE issue_id = ?1"],
 	mentions: ["link_totals WHERE mention_id = ?1", "link_visits WHERE mention_id = ?1"],
 };
 
@@ -1912,16 +1822,15 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 /** What a request can bring to a booking besides its ad: a post or an episode, and what each part costs. */
 export interface Extra {
 	post?: { kind: string; site: number; name: string; day: string; link: string };
-	prices?: { ads: number; issues: number; post: number } | null;
+	prices?: { ads: number; post: number } | null;
 }
 
 /** The newest order's ID, in the transaction that made it. */
 export const ORDER = "(SELECT MAX(id) FROM orders)";
 
 /**
- * Book one message in one or more placements, on any of the sites, and in some
- * issues of newsletters: a sponsor, its message, an order, one flight for each
- * placement and one mention for each issue, all or nothing. A request can come
+ * Book one message in one or more placements, on any of the sites: a sponsor,
+ * its message, an order and one flight for each placement, all or nothing. A request can come
  * with a post or an episode too, which is one mention more. A
  * sponsor with that name is used again, and so is a creative named by its ID.
  *
@@ -1940,8 +1849,7 @@ export async function book(
 	sizes: { img: string; img_width: number; img_height: number }[] = [],
 	{ post, prices }: Extra = {},
 ): Promise<{ id: number; again: boolean }> {
-	const wanted = Array.isArray(values.issues) ? values.issues.map(Number) : [];
-	const all = await load(db, { now, sites: actor.sites, ids: { ...naming(values), issues: wanted } });
+	const all = await load(db, { now, sites: actor.sites, ids: naming(values) });
 	const name = text(values, "booking");
 	const find = (booking: string) =>
 		db.prepare("SELECT o.id FROM bookings b JOIN orders o ON o.id = b.order_id WHERE b.name = ?").bind(booking).first<{ id: number }>();
@@ -1963,40 +1871,28 @@ export async function book(
 	const kind = text(values, "kind");
 	if (!Object.hasOwn(KINDS, kind)) throw new Problem("Choose the kind of order.");
 	const ids = new Set(Array.isArray(values.placements) ? values.placements.map(Number) : []);
-	const issues = all.issues.filter((one) => wanted.includes(one.id));
-	if (issues.length < new Set(wanted).size) throw new Problem("One of its issues was deleted. Choose another one.");
 	const days = term(values);
 	const { starts } = days;
-	// An order for issues alone is over with the last of them.
-	const ends =
-		days.ends ||
-		(ids.size === 0
-			? (issues
-					.map((one) => one.day)
-					.sort()
-					.at(-1) ?? "")
-			: "");
+	const { ends } = days;
 	const placed = text(values, "placed_until") || ends;
 	const { amount, currency } = price(values);
 	const until = holdEnd(values);
 	const [part, sold, count, aimed, tier] = [share(values), voice(values), goal(values), rules(values), kind === "house" ? "house" : "paid"];
 	const placements = all.placements.filter((one) => ids.has(one.id));
-	if (placements.length < ids.size || (placements.length + issues.length === 0 && !post)) throw new Problem("Choose at least one placement.");
+	if (placements.length < ids.size || (placements.length === 0 && !post)) throw new Problem("Choose at least one placement.");
 
 	const ad = { format: text(values, "format") || "text", img: text(values, "img") };
 	if (!Object.hasOwn(FORMATS, ad.format) || (ad.format === "html" && !creative))
 		throw new Problem("Choose a text ad, an image ad or a banner. An HTML ad is added under Creatives first.");
 	if (ad.img !== "" && !IMAGE_KEY.test(ad.img)) throw new Problem("Choose a picture from the media library.");
 	// A post alone has no ad: the operator writes it, and it only leads somewhere.
-	const bare = !creative && placements.length + issues.length === 0;
-	const [forPlacement, forIssue] = [placements, issues].map((some, at) =>
-		prices
-			? divide(
-					at === 0 ? prices.ads : prices.issues,
-					some.map(() => 1),
-				)
-			: [],
-	);
+	const bare = !creative && placements.length === 0;
+	const forPlacement = prices
+		? divide(
+				prices.ads,
+				placements.map(() => 1),
+			)
+		: [];
 	const cuts = [{ img: ad.img, img_width: Number(values.img_width) || 0, img_height: Number(values.img_height) || 0 }, ...(creative ? [] : sizes)];
 	/** In SQL: the ID of one of them. They are made one after the other, so the last one has the highest. */
 	const madeAs = (at: number) => `(SELECT MAX(id) - ${cuts.length - 1 - at} FROM creatives)`;
@@ -2061,11 +1957,6 @@ export async function book(
 						...[aimed.pages, aimed.except_pages, aimed.devices, aimed.countries, aimed.weekdays, aimed.hours, forPlacement[at] ?? null],
 					);
 			}),
-			...issues.map(({ id }, at) =>
-				db
-					.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, key, price) VALUES (${ORDER}, COALESCE(?, ${madeAs(0)}), ?, ${NEW_KEY}, ?)`)
-					.bind(creative?.id ?? null, id, forIssue[at] ?? null),
-			),
 			...(post
 				? [
 						db

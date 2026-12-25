@@ -1,9 +1,8 @@
-/** An ad that changes on set days and one that counts down: what it says on each, in an answer, in a report, in an email and on a page that stays open. */
+/** An ad that changes on set days and one that counts down: what it says on each, in an answer, in a report and on a page that stays open. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { mailText } from "../src/flight/block.ts";
 import { count } from "../src/flight/count.ts";
 import { type Ad, creativeProblems, picturesOf, served } from "../src/flight/creative.ts";
 import { asRead, dayProblems, insideOf, onDay, turnsOf, versionOn } from "../src/flight/days.ts";
@@ -71,7 +70,6 @@ test("a countdown is read as days left, then today, then what comes after", () =
 	const ad = { ...exampleOf("text"), desc: "Ends {countdown}", counts_to: "2027-03-10", after: "Over." };
 	const says = (day: string) => asRead(ad, day).desc;
 	assert.deepEqual(["2027-03-01", "2027-03-09", "2027-03-10", "2027-03-11"].map(says), ["Ends in 9 days", "Ends tomorrow", "Ends today", "Over."]);
-	assert.match(mailText(asRead(ad, "2027-03-01", true), "k".repeat(16), "Sponsored", "https://ads.example"), /Ends on Mar 10, 2027/);
 	assert.deepEqual(turnsOf(ad), ["2027-03-10", "2027-03-11"]);
 	assert.deepEqual(served(ad, "", { day: "2027-03-08", left: 60 }).countdown, { days: 2, seconds: 60 });
 	const over = served(ad, "", { day: "2027-03-11", left: 60 });

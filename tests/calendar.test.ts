@@ -58,7 +58,7 @@ test("a row says at a glance how much is free, and draws days that are the same 
 			[5, 5, "out"],
 		],
 	);
-	// An issue is something of its own: two beside each other stay two, and a week without one is left out.
+	// A post is something of its own: two beside each other stay two, and a week without one is left out.
 	assert.deepEqual(
 		runsOf([mark(100), mark(100), null, { ...mark(-1), long: "3 planned" }], false).map((one) => [one.from, one.to, one.is, one.short]),
 		[
@@ -97,10 +97,6 @@ test("one screen says what is free in a month, who has a day, and what ends befo
 		held_until: "2027-01-31",
 	});
 	await add(db, "flights", { ...flightValues, order_id: String(march), starts: "2027-01-01", ends: "", voice: 70 });
-	const newsletter = await add(db, "newsletters", { site_id: String(site), name: "The Letter", spots: 2 });
-	const issue = await add(db, "issues", { newsletter_id: String(newsletter), day: "2027-03-16", spots: 2 });
-	await add(db, "issues", { newsletter_id: String(newsletter), day: "2027-01-02", spots: 2 });
-	await add(db, "mentions", { order_id: String(march), kind: "issue", issue_id: String(issue), creative_id: String(creative) });
 	await add(db, "mentions", {
 		order_id: String(march),
 		kind: "post",
@@ -141,7 +137,6 @@ test("one screen says what is free in a month, who has a day, and what ends befo
 		{ name: "May", from: 31, to: 61 },
 		{ name: "June", from: 62, to: 91 },
 	]);
-	assert.equal(lanes.find((one) => one.key.startsWith("newsletters"))?.free, "Spots free: Mar 16 (1)");
 	assert.equal(lanes.find((one) => one.key.startsWith("mentions"))?.free, "One is planned");
 
 	// Its first month starts today, and what is over is neither free nor sold.
@@ -160,8 +155,7 @@ test("one screen says what is free in a month, who has a day, and what ends befo
 	assert.deepEqual(said({ from: "2027-03-01", day: "2027-03-16", lane: `placements-${placement}` }), [held]);
 	assert.deepEqual(said({ from: "2027-03-01", day: "2027-03-05", lane: `placements-${placement}` }), []);
 	const everywhere = said({ from: "2027-03-01", day: "2027-03-16" });
-	assert.equal(everywhere.length, 3, "the placement, the issue and who is in it");
-	assert.match(everywhere[1], /^The Letter\. 1 of 2 spots free, 0 sold, 1 on hold$/);
+	assert.equal(everywhere.length, 1, "the placement");
 	assert.match(said({ from: "2027-02-01", day: "2027-02-10" })[0], /Ends on this day$/);
 	assert.deepEqual(said({ day: "2027-01-05" }), [], "a day that is over is in the reports");
 
@@ -172,11 +166,11 @@ test("one screen says what is free in a month, who has a day, and what ends befo
 
 	// Someone who works on another site only sees nothing of this one.
 	const other = await add(db, "sites", { name: "Other", key: "other", domains: "other.example", time_zone: "UTC" });
-	const theirs = await load(db, { now: NOW, current: true, ahead: true, sites: [other] });
+	const theirs = await load(db, { now: NOW, current: true, sites: [other] });
 	const seen = JSON.stringify(
 		screen({ view: "availability", given: { from: "2027-03-01", day: "2027-03-16" } }, theirs, { changes: [], days: [], images: [] }, "", NOW),
 	);
-	for (const word of ["Northwind", "The Letter", "Ten tools", "Spring"]) assert.ok(!seen.includes(word), word);
+	for (const word of ["Northwind", "Ten tools", "Spring"]) assert.ok(!seen.includes(word), word);
 	assert.ok(sponsor > 0);
 });
 

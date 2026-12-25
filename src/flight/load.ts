@@ -6,34 +6,17 @@
 
 import { ADS_OF, adsOf, HOLDS, holds, readMore } from "./ads.ts";
 import { COUNTS, CREDITED, FOLLOWED, INVOICED, RECEIVED } from "./orders.ts";
-import { parts } from "./pages.ts";
 import { ready } from "./schema.ts";
 import { listOf, within } from "./scope.ts";
 import { TOTAL } from "./sums.ts";
 import type { Letter } from "./sending.ts";
 import { type SiteRow, toSite } from "./sites.ts";
-import type {
-	Code,
-	Creative,
-	Flight,
-	Issue,
-	Mention,
-	Newsletter,
-	Order,
-	Package,
-	Placement,
-	Prospect,
-	Records,
-	Sponsor,
-	SponsorRequest,
-	Table,
-	Waiting,
-} from "./store.ts";
+import type { Code, Creative, Flight, Mention, Order, Package, Placement, Prospect, Records, Sponsor, SponsorRequest, Table, Waiting } from "./store.ts";
 import { LATELY, USED_CODE } from "./store.ts";
 import { addDays } from "./time.ts";
 
 /** The kinds of record there can be thousands of. The others are always read whole. */
-type Many = "sponsors" | "creatives" | "orders" | "flights" | "issues" | "mentions" | "requests" | "letters" | "prospects";
+type Many = "sponsors" | "creatives" | "orders" | "flights" | "mentions" | "requests" | "letters" | "prospects";
 /** What has a list. */
 export type Listed = Table | "requests" | "letters";
 type Ids = Partial<Record<Listed, number[]>>;
@@ -43,7 +26,7 @@ export const isListed = (view: string): view is Listed => Object.hasOwn(LISTS, v
 /** How many rows a list shows at a time. */
 export const PAGE = 25;
 /** What there are few of comes as one page, and the browser sorts it. */
-const FEW: Listed[] = ["sites", "placements", "packages", "codes", "newsletters"];
+const FEW: Listed[] = ["sites", "placements", "packages", "codes"];
 const ALL = 1000;
 /** How many of the newest records a form offers to choose from. */
 export const CHOICES = 200;
@@ -94,8 +77,6 @@ export interface Want {
 	beside?: boolean;
 	/** Everything booked in some placements. */
 	booked?: number[];
-	/** The issues to come and who is in them. */
-	ahead?: boolean;
 	/** The newest of a kind, for a form to choose from. */
 	choices?: Many[];
 	/** Orders with a day in common with these. */
@@ -146,7 +127,6 @@ const READ: Record<Many, (which: string) => string> = {
 	creatives: (which) => `SELECT * FROM creatives ${which}`,
 	orders: billed,
 	flights: counted,
-	issues: (which) => `SELECT * FROM issues ${which}`,
 	mentions: (which) => `SELECT * FROM mentions ${which}`,
 	requests: (which) => `SELECT * FROM sponsor_requests ${which}`,
 	// The key of the link that stops them stays out.
@@ -206,7 +186,6 @@ const LISTS: Record<Listed, List> = {
 	placements: { search: ["name", "key", "(SELECT name FROM sites WHERE id = x.site_id)"], by: "site_id, name" },
 	packages: { search: ["name", "(SELECT name FROM sites WHERE id = x.site_id)"], by: "site_id, id" },
 	codes: { search: ["code", "note"], by: "id DESC" },
-	newsletters: { search: ["name"], by: "name" },
 	// The ones to follow up first. The month of the pitch can be searched for by its name.
 	prospects: {
 		search: ["name", "website", "contact", "source", "pitch", "notes", "(SELECT name FROM packages WHERE id = x.package_id)", MONTH("starts")],
@@ -288,13 +267,6 @@ const LISTS: Record<Listed, List> = {
 			...Object.fromEntries(["attention", "live", "coming", "drafts", "paused"].map((show) => [show, AMONG(show)])),
 			ended: `(${OVER} OR ${AMONG("ended")})`,
 		},
-	},
-	// The ones to come first, and the next of them at the top.
-	issues: {
-		search: ["name", "day", "(SELECT name FROM newsletters WHERE id = x.newsletter_id)"],
-		by: "day < ?2, CASE WHEN day < ?2 THEN '' ELSE day END, day DESC, id DESC",
-		sorts: { open: "day", spots: "spots" },
-		shows: { coming: "day >= ?2", past: "day < ?2" },
 	},
 	mentions: {
 		search: ["name", "url", "key", ORDER("s.name"), ORDER("o.name")],
@@ -382,8 +354,8 @@ async function listed(
 
 /** Every kind's records by ID, while they are gathered. */
 type Found = { sponsors: Map<number, Sponsor> } & { creatives: Map<number, Creative> } & { orders: Map<number, Order> } & { flights: Map<number, Flight> } & {
-	issues: Map<number, Issue>;
-} & { mentions: Map<number, Mention> } & { requests: Map<number, SponsorRequest> } & { letters: Map<number, Letter> } & { prospects: Map<number, Prospect> };
+	mentions: Map<number, Mention>;
+} & { requests: Map<number, SponsorRequest> } & { letters: Map<number, Letter> } & { prospects: Map<number, Prospect> };
 /** A statement, and the kind it reads. */
 type Reads = [Many, D1PreparedStatement][];
 
@@ -423,11 +395,6 @@ const PARTS: Partial<Record<Listed, [Many, string][]>> = {
 		],
 	],
 	placements: [["flights", `WHERE f.id IN (SELECT id FROM flights WHERE placement_id ${IN()} ORDER BY id DESC LIMIT ${NEWEST})`]],
-	issues: [["mentions", `WHERE issue_id ${IN()}`]],
-	newsletters: [
-		["issues", `WHERE newsletter_id ${IN()}`],
-		["mentions", `WHERE issue_id IN (SELECT id FROM issues WHERE newsletter_id ${IN()})`],
-	],
 	requests: [],
 	letters: [],
 	prospects: [],
@@ -447,7 +414,6 @@ const ROWS: Partial<Record<Listed, [Many, string][]>> = {
 			`WHERE f.id IN (SELECT flights.id FROM creatives c JOIN orders o ON o.sponsor_id = c.sponsor_id JOIN flights ON flights.order_id = o.id WHERE c.id ${IN()} AND ${HOLDS("c.id")})`,
 		],
 	],
-	issues: PARTS.issues,
 };
 
 /** The first records to read. What they name follows. */
@@ -485,10 +451,6 @@ function first(db: D1Database, want: Want, part: Part | undefined, today: string
 		add("flights", `WHERE f.order_id IN (SELECT o.id FROM orders o WHERE ${OWED})`);
 		add("mentions", `WHERE order_id IN (SELECT o.id FROM orders o WHERE ${OWED})`);
 	}
-	if (want.ahead) {
-		add("issues", "WHERE day >= ?1", addDays(today, -1));
-		add("mentions", "WHERE issue_id IN (SELECT id FROM issues WHERE day >= ?1)", addDays(today, -1));
-	}
 	const placed = want.booked ?? (part?.table === "placements" ? part.ids : []);
 	if (placed.length > 0) add("flights", `WHERE f.placement_id ${IN("?2")} AND ${BOOKED}`, addDays(today, -1), json(placed));
 	if (want.whole?.sites)
@@ -524,10 +486,6 @@ function namedBy(found: Found): Partial<Record<Many, Set<number>>> {
 			each(flights, (one) => adsOf(one).map((ad) => ad.creative)),
 			each(mentions, (one) => [one.creative_id]),
 		),
-		issues: ids(
-			each(mentions, (one) => [one.issue_id]),
-			each(requests, (one) => parts(one.issues).map(Number)),
-		),
 		requests: ids(each(letters, (one) => [one.request_id])),
 		sponsors: ids(
 			each(orders, (one) => [one.sponsor_id]),
@@ -539,7 +497,7 @@ function namedBy(found: Found): Partial<Record<Many, Set<number>>> {
 const byNewest = (a: { id: number }, b: { id: number }) => b.id - a.id;
 const byName = (a: { name: string }, b: { name: string }) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0);
 
-/** Read what is wanted. The sites, placements, packages, codes, newsletters and the waiting list come whole. */
+/** Read what is wanted. The sites, placements, packages, codes and the waiting list come whole. */
 export async function load(db: D1Database, want: Want): Promise<Records> {
 	await ready(db);
 	const today = new Date(want.now * 1000).toISOString().slice(0, 10);
@@ -553,13 +511,12 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 	const of = (column: string) => (want.sites ? `${column} IN ${listOf(want.sites)}` : "1 = 1");
 	const having = (table: Many, column = "id") => (want.sites ? `${column} IN (${within(table, want.sites)})` : "1 = 1");
 	const reads = first(db, want, part, today);
-	const [sites, placements, packages, codes, waiting, newsletters, refused, proposed, amending, missed, facts, ...seeds] = await db.batch([
+	const [sites, placements, packages, codes, waiting, refused, proposed, amending, missed, facts, ...seeds] = await db.batch([
 		db.prepare(`SELECT * FROM sites WHERE ${of("id")} ORDER BY name`),
 		db.prepare(`SELECT * FROM placements WHERE ${of("site_id")} ORDER BY site_id, name`),
 		db.prepare(`SELECT * FROM packages WHERE ${of("site_id")} ORDER BY site_id, id`),
 		db.prepare(`SELECT c.*, ${USED_CODE} AS used FROM codes c WHERE ${of("c.site_id")} ORDER BY c.id DESC`),
 		db.prepare(`SELECT * FROM waitlist WHERE ${of("site_id")} ORDER BY id`),
-		db.prepare(`SELECT * FROM newsletters WHERE ${of("site_id")} ORDER BY name`),
 		want.refused
 			? db
 					.prepare(`SELECT reason, SUM(refused) AS refused FROM refused WHERE day > ? AND ${of("site_id")} GROUP BY reason ORDER BY refused DESC`)
@@ -620,8 +577,6 @@ export async function load(db: D1Database, want: Want): Promise<Records> {
 		letters: [...found.letters.values()].sort(
 			(a, b) => Number(["draft", "failed"].includes(b.status)) - Number(["draft", "failed"].includes(a.status)) || byNewest(a, b),
 		),
-		newsletters: newsletters.results as Newsletter[],
-		issues: [...found.issues.values()].sort((a, b) => b.day.localeCompare(a.day) || byNewest(a, b)),
 		mentions: [...found.mentions.values()].sort(byNewest),
 		has,
 		part,
@@ -636,7 +591,6 @@ export const naming = (values: Record<string, unknown>): Ids => {
 		sponsors: id("sponsor_id"),
 		orders: id("order_id"),
 		creatives: [...id("creative_id"), ...(readMore(String(values.more ?? "")) ?? []).map((one) => one.creative)],
-		issues: id("issue_id"),
 	};
 };
 
@@ -648,7 +602,6 @@ export function wantOf({ view, id, given = {} }: { view: Listed; id?: number | "
 			now,
 			list: { table: view, search, page: Number(page), archived: archived === "1", show, sort, site: Number(site) || 0 },
 			owed: view === "orders" && show === "owed",
-			ahead: view === "newsletters",
 		};
 	}
 	const choices: Partial<Record<Listed, Many[]>> = {
@@ -680,13 +633,11 @@ export const loadOrder = (db: D1Database, id: number): Promise<Records> => loadO
 export function onlyOrder(all: Records, id: number): Records {
 	const flights = all.flights.filter((one) => one.order_id === id);
 	const mentions = all.mentions.filter((one) => one.order_id === id);
-	const issues = all.issues.filter((one) => mentions.some((each) => each.issue_id === one.id));
-	const newsletters = all.newsletters.filter((one) => issues.some((each) => each.newsletter_id === one.id));
 	const placements = all.placements.filter((one) => flights.some((each) => each.placement_id === one.id));
-	const sites = [...placements, ...newsletters, ...mentions].map((one) => one.site_id);
+	const sites = [...placements, ...mentions].map((one) => one.site_id);
 	return {
 		...all,
-		...{ flights, mentions, issues, newsletters, placements },
+		...{ flights, mentions, placements },
 		orders: all.orders.filter((one) => one.id === id),
 		sites: all.sites.filter((one) => sites.includes(one.id)),
 		creatives: all.creatives.filter((one) => flights.some((each) => holds(each, one.id)) || mentions.some((each) => each.creative_id === one.id)),
@@ -699,9 +650,7 @@ export async function loadOrders(db: D1Database, ids: number[]): Promise<Records
 	const these = "IN (SELECT value FROM json_each(?1))";
 	const id = JSON.stringify(ids);
 	const its = (column: string) => `(SELECT ${column} FROM flights WHERE order_id ${these})`;
-	const issuesOf = `SELECT issue_id FROM mentions WHERE order_id ${these}`;
-	const newslettersOf = `SELECT newsletter_id FROM issues WHERE id IN (${issuesOf})`;
-	const [orders, flights, creatives, placements, sites, newsletters, issues, mentions] = await db.batch([
+	const [orders, flights, creatives, placements, sites, mentions] = await db.batch([
 		db.prepare(billed(`WHERE id ${these}`)).bind(id),
 		db.prepare(counted(`WHERE f.order_id ${these}`)).bind(id),
 		db
@@ -710,11 +659,9 @@ export async function loadOrders(db: D1Database, ids: number[]): Promise<Records
 		db.prepare(`SELECT * FROM placements WHERE id IN ${its("placement_id")}`).bind(id),
 		db
 			.prepare(
-				`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")}) OR id IN (SELECT site_id FROM newsletters WHERE id IN (${newslettersOf})) OR id IN (SELECT site_id FROM mentions WHERE order_id ${these})`,
+				`SELECT * FROM sites WHERE id IN (SELECT site_id FROM placements WHERE id IN ${its("placement_id")}) OR id IN (SELECT site_id FROM mentions WHERE order_id ${these})`,
 			)
 			.bind(id),
-		db.prepare(`SELECT * FROM newsletters WHERE id IN (${newslettersOf})`).bind(id),
-		db.prepare(`SELECT * FROM issues WHERE id IN (${issuesOf}) ORDER BY day`).bind(id),
 		db.prepare(`SELECT * FROM mentions WHERE order_id ${these} ORDER BY id`).bind(id),
 	]);
 	return {
@@ -734,8 +681,6 @@ export async function loadOrders(db: D1Database, ids: number[]): Promise<Records
 		amending: [],
 		missed: [],
 		letters: [],
-		newsletters: newsletters.results as Newsletter[],
-		issues: issues.results as Issue[],
 		mentions: mentions.results as Mention[],
 		has: { sponsors: 0, creatives: 0, orders: 0, flights: 0, requests: 0, served: 0, sold: 0, hidden: 0 },
 		version: 0,

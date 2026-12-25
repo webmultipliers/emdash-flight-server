@@ -37,7 +37,6 @@ import { films, images, sized } from "./library.ts";
 import type { Shelf } from "./pictures.ts";
 import { isLinkKind, linksOf, setLink } from "./links.ts";
 import { dropPayment, payments, recordPayment, renew, setPrices, splitOrder } from "./billing.ts";
-import { planIssues } from "./newsletters.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
@@ -210,11 +209,6 @@ async function act(
 			const { starts = "", held_until: until = "" } = typedText(interaction.values);
 			const { id, again } = await renew(db, Number(which), { starts, until, free: interaction.values.free === true }, actor, now);
 			return { place: { view: "orders", id }, done: again ? "It was made before. This is it." : "A draft. Authorize the order to run it." };
-		}
-		if (verb === "plan") {
-			const { starts = "", every = "" } = typedText(interaction.values);
-			const many = await planIssues(db, Number(which), { starts, every, many: Number(interaction.values.many) }, actor, now);
-			return { place: { view: "newsletters", id: Number(which) }, done: many === 0 ? "Each of those days has an issue already." : `Planned: ${many}.` };
 		}
 		if (verb === "ads") {
 			const flight = (await load(db, { now, sites: actor.sites, ids: { flights: [Number(which)] } })).flights.find((one) => one.id === Number(which));
@@ -476,7 +470,7 @@ async function act(
 			if (days) await save(db, "orders", order.id, days, actor, now, Number(seen));
 			await save(db, "flights", flight.id, to, actor, now, Number(seen));
 			// The same words as the flight's own screen, when it is in another booking's way now.
-			const after = await load(db, { now, sites: actor.sites, current: true, ahead: true });
+			const after = await load(db, { now, sites: actor.sites, current: true });
 			const moved = after.flights.find((each) => each.id === flight.id);
 			return {
 				place: { ...toPlace({ view: "availability", given }), view: "availability" },
@@ -649,7 +643,7 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	if (isListed(view)) return wantOf({ view, id, given }, now);
 	const sponsor = (name: string) => [Number(given[name]) || 0];
 	if (view === "overview" || view === "deals") return { now, current: true, refused: view === "overview" };
-	if (view === "availability") return { now, current: true, ahead: true };
+	if (view === "availability") return { now, current: true };
 	if (view === "accounts") return { now, choices: ["sponsors"], ids: { sponsors: sponsor("sponsor") } };
 	if (view === "test") return { now, current: true, choices: ["sponsors"], ids: { sponsors: sponsor("beside") } };
 	if (view === "reports") {
@@ -716,7 +710,6 @@ function same(interaction: BlockInteraction): Place {
 		if (verb === "import") return { view: "backup" };
 		if (verb === "letter") return { view: "letters", id: Number(id), given: typedText(interaction.values) };
 		if (verb === "ads") return { view: "flights", id: Number(id) };
-		if (verb === "plan") return { view: "newsletters", id: Number(id) };
 		if (verb === "unlist") return { view: "requests" };
 		if (verb === "answer") return { view: "requests", id: Number(id), given: typedBack(interaction.values) };
 	}
@@ -932,7 +925,7 @@ export function createPlugin() {
 					const stripe = one?.view === "orders" || view === "connections" ? await payAccount(db) : undefined;
 					const did = ["placements", "packages", "sites", "overview"].includes(view) ? await lately(db, today) : undefined;
 					for (const id of did?.keys() ?? []) if (!all.placements.some((each) => each.id === id)) did?.delete(id);
-					const clicked = ["orders", "creatives", "issues", "mentions"].includes(view)
+					const clicked = ["orders", "creatives", "mentions"].includes(view)
 						? await clicksSoFar(
 								db,
 								all.mentions.map((each) => each.id),

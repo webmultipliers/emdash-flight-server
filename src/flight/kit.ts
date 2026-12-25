@@ -126,7 +126,7 @@ function trying({ site, spots, sold: all }: Shop): string {
 	const first = kinds.get(sold[0].id)?.formats[0] ?? "text";
 	const where = (one: Package) => {
 		const names = spots.filter((spot) => parts(one.placements).includes(String(spot.id))).map((spot) => spot.name);
-		return names.length > 0 ? names.join(", ") : "In the newsletter";
+		return names.length > 0 ? names.join(", ") : "A post or an episode";
 	};
 	const about = Object.fromEntries(sold.map((one) => [one.id, { ...kinds.get(one.id), where: where(one) }]));
 	const field = (name: keyof typeof LIMITS, label: string, example: string) =>
@@ -183,7 +183,7 @@ function trying({ site, spots, sold: all }: Shop): string {
 
 function card(one: Package, shop: Shop): string {
 	const { site, when } = shop;
-	const { offer, what, next, takes, free, rules, pays, renews, about, did } = telling(one, shop);
+	const { offer, what, takes, free, rules, pays, renews, about, did } = telling(one, shop);
 	const hint = (words: string) => (words ? `<p class="hint">${words}</p>` : "");
 	const pages = one.choose
 		? `<div class="field"><label for="page-${one.id}">Your page</label><select id="page-${one.id}" name="page-${one.id}"><option value="">Choose a page</option>${pageNames(
@@ -198,7 +198,7 @@ function card(one: Package, shop: Shop): string {
 		: "";
 	return `<form class="box" method="get" action="/${site.key}/sponsor"><input type="hidden" name="package" value="${one.id}">
 			<h3>${esc(one.name)}</h3><p class="price">${esc(asking(one))}</p>${hint(offer)}${hint(rules)}<p>${what}.</p>${about && `<p>${about}</p>`}
-			${hint(free || "Every day of the next year is free.")}${hint(next)}${hint(takes)}${hint(pays)}${hint(renews)}${hint(did)}${pages}
+			${hint(free || "Every day of the next year is free.")}${hint(takes)}${hint(pays)}${hint(renews)}${hint(did)}${pages}
 			<button>${one.offers_until ? "Make an offer" : "Ask for this"}</button></form>`;
 }
 

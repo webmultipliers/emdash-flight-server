@@ -8,7 +8,6 @@ Sign in at `/_emdash/admin` on your server's address. This page says what each s
 - A **sponsor** has **creatives**, the ads readers see, and **orders**, what was agreed.
 - A **flight** puts a creative of an order in one placement, for some days. It can hold a few that take turns.
 - A **package** is what a site offers sponsors. A **request** is a sponsor asking for one.
-- A **newsletter** has **issues**, and each has spots for sponsors.
 
 An ad shows when its order is **Authorized**, today is one of its flight's days, and the page fits the flight.
 
@@ -25,7 +24,7 @@ The menu has four folders, and Overview and Reports on their own.
 - **Deals**: where each one stands, from a prospect or a request to its last payment, and what waits for you, which has a tab of its own. The other tabs hold your proposals and what ended lately.
 - **Sponsors**: who they are for, who to write to, and what they sell. Two sponsors who sell the same kind of thing are never on one page together.
 - **Accounts**: one [sign-in](selling.md#let-a-sponsor-or-an-agency-sign-in) for a sponsor, or an agency with several of them. Only administrators see this.
-- **Packages**: some placements for some days, a spot in some issues of a newsletter, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
+- **Packages**: some placements for some days, a sponsored post or a podcast episode, alone or together, at a price or on request. A package can be for every page, for some, or for one the sponsor picks. It can also be the whole page, in every placement at once.
 - **Emails**: what is written to your sponsors, to send, change or leave, once a site has [emails](emails.md) on.
 
 ### Delivery
@@ -48,8 +47,7 @@ The menu has four folders, and Overview and Reports on their own.
 
 - **Sites**: your websites. A site's screen has the script and slots to put on it, its pages and targeting, its page for sponsors, and the UTM tags its ads' links get.
 - **Placements**: where ads can go, which kinds each takes, [what shows when nobody bought it](selling.md#when-nobody-bought-a-place), how often it was asked for an ad in the last 30 days, and how that compares with your usual placement.
-- **Newsletters**: their issues, how many sponsors each takes, and who is in it. You send the newsletter with your own tool. This keeps what is sold, makes the ad to paste in, and counts clicks on its link. Sponsored posts and podcast episodes are on their order's screen.
-- **Availability**: a calendar of what is sold, on hold and free in each placement and newsletter, by month or quarter, and what ends before then. [How to read it](selling.md#what-is-free).
+- **Availability**: a calendar of what is sold, on hold and free in each placement, by month or quarter, and what ends before then. [How to read it](selling.md#what-is-free).
 
 ### Reports
 
@@ -84,7 +82,7 @@ An administrator does everything. Anyone else gets one of three jobs, for every 
 | --- | --- |
 | Read only | See every screen about their sites, prices included, and change nothing |
 | Sell and book | Also requests, sponsors, creatives, orders, flights, payments and emails |
-| Sell, book and manage placements | Also placements, packages and newsletters |
+| Sell, book and manage placements | Also placements and packages |
 
 1. Open **Server**, **People** and press **Open Users**. Invite them there as a Contributor.
 2. Back under **People**, choose their job and their sites.

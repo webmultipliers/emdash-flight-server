@@ -67,18 +67,18 @@ const TAKES: Record<string, Job> = {
 		take: "sell",
 	},
 	...{ archive: "sell", "bring-back": "sell", save: "sell", delete: "sell", move: "sell" },
-	...{ plan: "manage", pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
+	...{ pick: "manage", "pick-use": "manage", "pick-drop": "manage" },
 	advertise: "sell",
 };
 /** The least that a change to each kind of record takes. A site is an administrator's. */
 const CHANGES: Partial<Record<Listed, Job>> = {
 	...{ sponsors: "sell", creatives: "sell", orders: "sell", flights: "sell", mentions: "sell", requests: "sell", letters: "sell" },
-	...{ placements: "manage", packages: "manage", codes: "manage", prospects: "sell", newsletters: "manage", issues: "manage" },
+	...{ placements: "manage", packages: "manage", codes: "manage", prospects: "sell" },
 };
 /** The screens everyone with a job opens. Any other is about the server itself, and takes an administrator. */
 const OPEN: View[] = [
 	...(["overview", "requests", "deals", "letters", "availability", "test", "reports"] as const),
-	...(["orders", "flights", "creatives", "sponsors", "newsletters", "issues", "mentions", "placements", "packages", "codes", "prospects", "sites"] as const),
+	...(["orders", "flights", "creatives", "sponsors", "mentions", "placements", "packages", "codes", "prospects", "sites"] as const),
 ];
 
 const enough = (job: Job, least: Job | undefined): boolean => least !== undefined && RANK.indexOf(job) >= RANK.indexOf(least);
@@ -111,8 +111,6 @@ function read(action: string, value?: unknown): Asked {
 			return { verb, table: "flights", id: id(which) };
 		case "take":
 			return { verb, table: "sponsors", id: id(which) };
-		case "plan":
-			return { verb, table: "newsletters", id: id(which) };
 		case "credit":
 			return { verb, table: table === "sponsors" ? "sponsors" : "orders", id: id(which) };
 		case "credit-end":

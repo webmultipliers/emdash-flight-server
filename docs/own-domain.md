@@ -39,7 +39,7 @@ The first two steps were tried on December 24, 2026, with EmDash 1.8.0 on a comp
 | What | What to do |
 | --- | --- |
 | The script on your websites | Nothing at once: it goes on working. Copy the new one when it suits you. If a page has a content security policy, add the new address to it first |
-| Links you sent to sponsors, and tracked links in newsletters | Nothing. They work for as long as the old address does |
+| Links you sent to sponsors, and tracked links in posts and episodes | Nothing. They work for as long as the old address does |
 | Emails that already wait to be sent | They keep the old address, which works too |
 | "Advertise here" ads | They lead to the old address. Change the link of each one |
 | People who help you in the admin | Each needs a passkey at the new address. With [emails](emails.md) set up, they sign in there with a link by email and add one. An administrator can also do step 2. Anyone else goes on at the old address until emails work |
@@ -49,7 +49,7 @@ The first two steps were tried on December 24, 2026, with EmDash 1.8.0 on a comp
 
 ## Leave the old address on
 
-Emails and newsletters stay in people's mailboxes, and their links have the old address. Turned off, they lead nowhere, and a website that still has the old script shows no ads. It costs nothing to keep.
+Emails stay in people's mailboxes, and their links have the old address. Turned off, they lead nowhere, and a website that still has the old script shows no ads. It costs nothing to keep.
 
 Turning it off in Cloudflare doesn't last either: the next update turns it on again.
 

@@ -107,7 +107,7 @@ An ad has styles of its own that the page can't break. Change them with CSS vari
 flight-message::part(box) { border-radius: 8px; }
 ```
 
-The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`, and in a cards ad `cards` for the row, `card` for each one, `shape` for the box around its picture, and `moves` for the line with its two buttons, each a `move`. A coupon has `coupon` for the line with its `code`, the button `copy` and the word `copied`, and `ends` for its last day. An HTML ad looks as its own code says: from outside you can only style its `frame`.
+The parts are `box`, `label`, `ad`, `picture`, `words`, `icon`, `sponsor`, `title`, `desc`, `link`, `frame`, `preview` and `why`, `names` for the names in a [thank-you to sponsors](selling.md#when-nobody-bought-a-place), each a `sponsor`, and in a cards ad `cards` for the row, `card` for each one, `shape` for the box around its picture, and `moves` for the line with its two buttons, each a `move`. A coupon has `coupon` for the line with its `code`, the button `copy` and the word `copied`, and `ends` for its last day. A poll has `answers` for the list, `answer` for each one, with `says` and `percent` in it once the reader chose, and `result` for what is said then. An HTML ad looks as its own code says: from outside you can only style its `frame`.
 
 ### Dark pages
 
@@ -273,6 +273,8 @@ A text ad or an image ad that counts down has `countdown`, with the `days` left 
 
 `coupon` has `sponsored`, `title`, maybe `desc`, `ctatext` and `url`, with the code in `coupon` and maybe its last day in `coupon_ends`, such as `2027-03-01`.
 
+`poll` has `sponsored`, `title`, maybe `desc`, `ctatext` and `url`, and its answers in `answers`, a list of words. Send what a reader chose [as below](#answers-to-a-poll).
+
 One more `format`, `thanks`, comes only where a placement [thanks its sponsors](selling.md#when-nobody-bought-a-place). It is no ad: `fields` has `words`, to show in place of the label, and `sponsors`, each with a `name` and a `url` that can be empty. Its `token` keeps it in place when you ask again. Send no counts for it.
 
 Show an HTML ad only in a frame with `sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-forms allow-top-navigation-by-user-activation"`. It sends your page messages, each `{ "flight": 1, "step": "..." }`: `ready` once it has loaded, which is when it counts as served, `height` with its `height` in pixels, and `click`. Take them only from that frame's own window.
@@ -309,7 +311,17 @@ Send `served` once the ad is really drawn, within five minutes of the answer. Ea
 | --- | --- |
 | `card:1` to `card:6` | That card of a cards ad was pressed. Send it with `click` |
 | `copy` | A coupon's code was copied. Send it with `seen` |
+| `answer:1` to `answer:5` | That answer of a poll was chosen. Send it with `seen`, to the address below |
 
 Each counts once for a showing, and only what is in this table counts.
 
 Where the site turned on **Count how long ads stay in view**, add `"time"` to the first message that has `seen`: the whole seconds the ad has been in view, from 1 to 10. The script waits with that message until the ad leaves view, 10 seconds have passed, its link is clicked or the page goes. The page's own `seen` event still comes after one second. A message without `time` counts as seen as before, and a time that comes after an ad was counted as seen isn't added. Everything counts on the day of the answer, in the site's time zone, so an ad served before midnight and clicked after it is one day's.
+
+### Answers to a poll
+
+```json
+POST /v1/answer
+{ "v": 1, "token": "...", "events": [ "served", "seen" ], "act": "answer:2" }
+```
+
+The same message as for a count, so it counts what is in it too. The answer says how others answered: `{ "ok": true, "percents": [ 62, 27, 11 ], "of": 1204 }`, one number for each answer in its order, and `of` how many answers that is. A quiz also says which one was `right`, counted from 1. `{ "ok": false }` means that it wasn't taken, and can be sent again.

@@ -6,7 +6,7 @@ import { CHOICES } from "../load.ts";
 import { PLACES } from "../clicks.ts";
 import { TAG_CHANGES } from "../consent.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "../creative.ts";
-import { MOST_COUPON } from "../limits.ts";
+import { ANSWERS, MOST_COUPON } from "../limits.ts";
 import { type Format, formatOf } from "../formats.ts";
 import { TIERS } from "../engine.ts";
 import { STEP_NAMES, THANK_WORDS } from "../fills.ts";
@@ -231,6 +231,14 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 				{
 					...date("coupon_ends", "Last day of the code (optional). The ad says it, and doesn’t show after it"),
 					...only((kind) => kind.fields.includes("coupon")),
+				},
+				{
+					...input(
+						"answers",
+						`Answers: ${ANSWERS.least} to ${ANSWERS.most}, one on each line (${ANSWERS.long} characters). The headline is the question, and the message is shown with the result. For a quiz, begin the right answer with a star`,
+						{ multiline: true, placeholder: "A bread knife\nWhatever is clean\nBy hand" },
+					),
+					...only((kind) => kind.fields.includes("answers")),
 				},
 				...say("ctatext", "Link text"),
 				input("url", "Link", { placeholder: "https://" }),

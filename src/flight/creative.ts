@@ -4,7 +4,7 @@ import { IMAGE_KEY, isWebAddress, LIMITS } from "./limits.ts";
 import { BY_DAY, countdown, dayProblems, LEFT, onDay, stretchesOf } from "./days.ts";
 import { formatOf, KINDS_OF_AD, type Written } from "./formats.ts";
 import { brief } from "./time.ts";
-import { isSeveral, type Piece, piecesIn, SEVERAL, type Several } from "./inside.ts";
+import { answersOf, isSeveral, type Piece, piecesIn, SEVERAL, type Several } from "./inside.ts";
 
 export const FORMATS: Record<string, string> = Object.fromEntries(Object.entries(KINDS_OF_AD).map(([format, { name }]) => [format, name]));
 
@@ -52,7 +52,7 @@ export const CODE = /^(0|[a-f0-9]{32})\/([a-f0-9]{32})$/;
 
 /** A message, whatever its format. A text ad has no title and no pictures, and a banner is only a picture. */
 /** What only some ads have, each in a column of its own that is empty for the others. */
-export const OWN = ["dark", "cards", "coupon", "coupon_ends", ...BY_DAY] as const;
+export const OWN = ["dark", "cards", "coupon", "coupon_ends", "answers", ...BY_DAY] as const;
 export type Own = (typeof OWN)[number];
 
 /** The ones a kind of ad can have. */
@@ -95,15 +95,18 @@ export const isSized = ({ format, size }: Pick<Ad, "format" | "size">): boolean 
 export const saying = (ad: Pick<Ad, "format" | "title" | "alt" | "desc">): string =>
 	String(ad[formatOf(ad.format).saying as "title"] ?? "").replaceAll(LEFT, "…");
 
-export type Fields = Partial<Omit<Ad, Several>> &
-	Partial<Record<Several, Piece[]>> & {
+export type Fields = Partial<Omit<Ad, Several | "answers">> & { answers?: string[] } & Partial<Record<Several, Piece[]>> & {
 		/** How many days are left, today included, and the seconds until today ends where the site is. */
 		countdown?: { days: number; seconds: number };
 	};
 
-/** One of the things only some ads have, as a website is told it: a list as a list, without what is empty in it. */
+/** One of the things only some ads have, as a website is told it: a list as a list, without what is empty in it, and never which answer is right. */
 const told = (name: keyof Ad, value: Ad[keyof Ad]) =>
-	isSeveral(name) ? piecesIn(value).map((one) => Object.fromEntries(Object.entries(one).filter(([, each]) => each !== ""))) : (value ?? "");
+	name === "answers"
+		? answersOf({ answers: String(value) }).map((one) => one.says)
+		: isSeveral(name)
+			? piecesIn(value).map((one) => Object.fromEntries(Object.entries(one).filter(([, each]) => each !== "")))
+			: (value ?? "");
 
 /** The day it is where an ad shows, and the seconds until that is over. */
 export interface Clock {

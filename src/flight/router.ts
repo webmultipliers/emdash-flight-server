@@ -12,6 +12,7 @@
  * - POST /v1/pick           the spot that was clicked there
  * - GET  /v1/kinds.js       what draws the kinds of ad that are more than words and a picture
  * - GET  /v1/why.js         what a pressed label runs, on a site whose readers can ask why they see an ad
+ * - POST /v1/answer         an answer to a poll, and how others answered
  * - POST /v1/report         what a reader says is wrong with an ad
  * - GET  /go/<key>          a tracked link, such as one in a newsletter
  * - GET  /data/<key>/<file>  what another program reads (feeds.ts)
@@ -68,6 +69,7 @@ import { type SiteRow, toSite } from "./sites.ts";
 import { namedPage } from "./named.ts";
 import { invoicePage } from "./invoices.ts";
 import { portal } from "./portal.ts";
+import { answer as answered } from "./poll.ts";
 import { proposalPage } from "./proposals.ts";
 import { report } from "./reports.ts";
 import { orderPage, say, sponsorPage, stopPage } from "./sponsor.ts";
@@ -135,6 +137,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (pathname === "/v1/pick") return answer(request, env, onPick);
 	if (pathname === "/v1/pick.js") return Promise.resolve(new Response(picker, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	if (pathname === "/v1/count") return answer(request, env, onCount);
+	if (pathname === "/v1/answer") return answer(request, env, onAnswer);
 	if (pathname === "/v1/report") return answer(request, env, onReport);
 	if (pathname === "/v1/kinds.js") return Promise.resolve(new Response(kinds, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	if (pathname === "/v1/why.js") return Promise.resolve(new Response(why, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
@@ -206,6 +209,12 @@ async function onCount(request: Request, env: FlightEnv, body: unknown): Promise
 		if (!(await flooding(request, env, "count"))) await count(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request));
 	}, "A message wasn't counted");
 	return Response.json({ ok: true });
+}
+
+/** An answer to a poll counts as anything else does, and gets how others answered. */
+async function onAnswer(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
+	if (await flooding(request, env, "count")) return refused();
+	return Response.json((await answered(env.FLIGHT_DB, body, request.headers.get("Origin"), clock(), bot(request))) ?? { ok: false });
 }
 
 /** The same answer whatever happened, as for a count. */

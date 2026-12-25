@@ -67,7 +67,11 @@ export function website(frame: HTMLIFrameElement): Website {
 	const inside = frame.contentWindow as Window & typeof globalThis & { flight: { request(): void } };
 	inside.fetch = async (address) =>
 		Response.json(
-			String(address).endsWith("/v1/decide") ? { ok: true, again: 86400, placements: [ad ? { token: `made-up-${++shown}`, ...ad } : {}] } : { ok: true },
+			String(address).endsWith("/v1/answer")
+				? { ok: true, percents: [62, 27, 11], of: 1204 }
+				: String(address).endsWith("/v1/decide")
+					? { ok: true, again: 86400, placements: [ad ? { token: `made-up-${++shown}`, ...ad } : {}] }
+					: { ok: true },
 		);
 	pretend(inside);
 	// The ad leads nowhere here.

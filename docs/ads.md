@@ -10,6 +10,7 @@ The [playground](https://webmultipliers.github.io/emdash-flight-server/playgroun
 | **Image ad** | A picture beside a headline, a message and a link | The same, with the picture on top |
 | **Cards** | Two to six pictures to go through, each with its own link | The first card |
 | **Coupon** | An offer, its code with a button to copy it, and the day it ends | The offer with its code |
+| **Poll** | A question with two to five answers, and then how others answered | The question, its answers and the link |
 | **Banner** | A picture in a fixed size | The picture |
 | **HTML ad** | A small page of its own, in a frame | The picture you chose for it |
 
@@ -55,3 +56,15 @@ An offer with a code. Readers press **Copy code**, or mark the code themselves.
 - **Redeemed** is something only the shop knows. The sponsor types it on the page of their booking, or you type it on the creative's screen. The results say who typed it and when, and never add it to what was counted.
 
 A newsletter shows the code in words. To know which readers came from the newsletter, give it a creative and a code of its own.
+
+## Poll
+
+One question. A reader presses an answer and sees how many in a hundred chose each.
+
+- The headline is the question. Write the **answers** one on each line, two to five of them.
+- The message is shown with the result, such as what the sponsor has to say about it.
+- For a quiz, begin the right answer with a star: `* A bread knife`. Readers are told which one it is once they answered, not before.
+
+Readers can only choose. Nobody can write anything. Only totals are kept, and nothing says who answered what, so whoever sees the ad again can answer again. The results say so: a poll is no survey, and its numbers are no proof of what people think.
+
+The answers are counted by their place in the list. For another question, add a new creative, or the old numbers would stand beside new words.

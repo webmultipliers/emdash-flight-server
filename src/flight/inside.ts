@@ -6,7 +6,7 @@
  */
 
 import type { Ad } from "./creative.ts";
-import { IMAGE_KEY, isWebAddress, LIMITS } from "./limits.ts";
+import { ANSWERS, IMAGE_KEY, isWebAddress, LIMITS } from "./limits.ts";
 
 /** One of them: words, pictures and links by name. What it doesn't have is empty. */
 export type Piece = Record<string, string>;
@@ -94,6 +94,26 @@ export function cardProblems(ad: Ad): string[] {
 			one.img && !one.alt && `The image of card ${at + 2} has no description for people who can’t see it.`,
 		].filter((problem): problem is string => Boolean(problem));
 	});
+}
+
+/** A poll's answers, one on each line. In a quiz the right one begins with a star. */
+export const answersOf = ({ answers = "" }: Pick<Ad, "answers">): { says: string; right: boolean }[] =>
+	answers
+		.split("\n")
+		.map((line) => line.trim())
+		.filter(Boolean)
+		.map((line) => ({ says: line.replace(/^\*\s*/, ""), right: line.startsWith("*") }));
+
+/** What is wrong with a poll's answers. */
+export function answerProblems(ad: Ad): string[] {
+	const all = answersOf(ad);
+	const { least, most, long } = ANSWERS;
+	return [
+		all.length > 0 && all.length < least && "It has only one answer to choose from. It needs two to five.",
+		all.length > most && `It has more than ${most} answers.`,
+		all.some((one) => [...one.says].length > long) && `One of its answers is over ${long} characters.`,
+		all.filter((one) => one.right).length > 1 && "More than one of its answers has a star. Only one can be right.",
+	].filter((problem): problem is string => Boolean(problem));
 }
 
 /** Every link of an ad, each with what it is called. */

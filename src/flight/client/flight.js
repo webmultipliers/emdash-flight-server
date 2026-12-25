@@ -372,7 +372,7 @@
 	}
 
 	/** Send everything that has happened to a showing so far, and what a reader did in it, such as pressing its second card. A preview counts nothing, and neither does a thank-you. */
-	function count(showing, event, act) {
+	function count(showing, event, act, to = "count") {
 		if (!showing.token || showing.about.format === "thanks") {
 			return;
 		}
@@ -392,7 +392,7 @@
 		if (act && !early) {
 			showing.acts.add(act);
 		}
-		fetch(config.server + "/v1/count", {
+		return fetch(config.server + "/v1/" + to, {
 			method: "POST",
 			keepalive: true,
 			credentials: "omit",
@@ -792,6 +792,18 @@
 			link: (words, url, act) => Object.assign(linkTo(words, url), { act }),
 			/** Something else a reader did in the ad. */
 			did: (act) => count(showing, "seen", act),
+			/** The same for an answer to a poll, which brings how others answered. A preview has nobody's, and a failure can be tried again. */
+			async answer(act) {
+				if (!token) {
+					return { percents: [], of: 0 };
+				}
+				const its = await (await count(showing, "seen", act, "answer"))?.json();
+				if (!its?.ok) {
+					showing.acts.delete(act);
+					throw new Error("Flight: that answer wasn’t taken.");
+				}
+				return its;
+			},
 		};
 		box.append(label, DRAWN[format](fields, link, tools));
 		root.append(box);

@@ -4,7 +4,7 @@ import { LEFT } from "../src/flight/days.ts";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
 import { type Ad, type Fields, LIMITS } from "../src/flight/creative.ts";
-import { MOST_COUPON } from "../src/flight/limits.ts";
+import { ANSWERS, MOST_COUPON } from "../src/flight/limits.ts";
 import { decide } from "../src/flight/decide.ts";
 import { exampleOf, formatOf } from "../src/flight/formats.ts";
 import { load, type Want } from "../src/flight/load.ts";
@@ -198,6 +198,7 @@ export function longest(format: string): Ad {
 		...Object.fromEntries(Object.keys(formatOf(format).words).map((name) => [name, "é".repeat(LIMITS[name as keyof typeof LIMITS])])),
 		...{ url: `https://example.com/${"a".repeat(180)}`, alt: ad.alt && "é".repeat(120) },
 		...(formatOf(format).days && { desc: LEFT + "é".repeat(LIMITS.desc - LEFT.length), counts_to: "2099-12-31", after: "é".repeat(LIMITS.desc) }),
+		...(ad.answers && { answers: Array(ANSWERS.most).fill("é".repeat(ANSWERS.long)).join("\n") }),
 		...(ad.coupon && { coupon: "é".repeat(MOST_COUPON) }),
 		...(ad.cards && { cards: JSON.stringify(Array(5).fill(LONG)) }),
 	};

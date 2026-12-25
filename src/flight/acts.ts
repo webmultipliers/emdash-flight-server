@@ -7,17 +7,17 @@
  * results reads a few rows and never more with the years.
  */
 
-import { cardsOf } from "./inside.ts";
+import { answersOf, cardsOf } from "./inside.ts";
 import type { Ad } from "./creative.ts";
 import { ready } from "./schema.ts";
 import { Problem } from "./store.ts";
 import { written } from "./time.ts";
 
 /** What a message may say was done. The names are public, and only grow. */
-export const ACT = /^(card:[1-6]|copy)$/;
+export const ACT = /^(card:[1-6]|copy|answer:[1-5])$/;
 
-/** What one showing counts once: each card by itself. */
-export const markOf = (act: string): string => act;
+/** What one showing counts once: each card by itself, and one answer. */
+export const markOf = (act: string): string => act.replace(/^(answer):.*/, "$1");
 
 export interface Act {
 	creative_id: number;
@@ -76,6 +76,12 @@ export function tellActs(ad: Ad & { id: number }, acts: Act[]): Told | null {
 			title: "What each card did",
 			rows: cardsOf(ad).map((one, at) => ({ what: `Card ${at + 1}`, says: one.title, times: times(`card:${at + 1}`) })),
 			note: "Clicks on each card. A reader who opens two cards counts once for each, and once for the ad.",
+		};
+	if (ad.format === "poll")
+		return {
+			title: "How readers answered",
+			rows: answersOf(ad).map((one, at) => ({ what: `Answer ${at + 1}`, says: one.says, times: times(`answer:${at + 1}`) })),
+			note: "This is no survey. Whoever sees the ad again can answer again, and only those who wanted to did.",
 		};
 	if (ad.format === "coupon") {
 		const typed = (side: Side, who: string) =>

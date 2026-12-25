@@ -6,7 +6,7 @@
  */
 
 import type { Ad } from "./creative.ts";
-import { cardProblems } from "./inside.ts";
+import { answerProblems, answersOf, cardProblems } from "./inside.ts";
 import { MOST_COUPON } from "./limits.ts";
 import { written } from "./time.ts";
 
@@ -161,6 +161,32 @@ export const KINDS_OF_AD = {
 		example: {
 			...{ sponsored: "Acme Tools", title: "20% off every knife", desc: "One code for each order.", ctatext: "See the knives" },
 			...{ coupon: "BREAD20", coupon_ends: "2099-12-31" },
+		},
+	},
+	poll: {
+		name: "Poll",
+		what: "one question with answers to choose from, and then how others answered",
+		words: { sponsored: "must", title: "must", desc: "may", ctatext: "must" },
+		picture: "none",
+		sized: false,
+		dark: "Its words take the page’s own colors.",
+		asked: false,
+		fields: ["sponsored", "title", "desc", "ctatext", "url", "answers"],
+		saying: "title",
+		access: { answers: "It has no answers to choose from." },
+		keyboard: "Each answer, which is a button, then the link. Once one is pressed, the keyboard is at the result.",
+		lacks: answerProblems,
+		still: (ad) =>
+			worded(ad, {
+				img: "",
+				says: answersOf(ad)
+					.map((one) => one.says)
+					.join(" · "),
+			}),
+		most: { requests: 4, rows: 4, bytes: 1600 },
+		example: {
+			...{ sponsored: "Acme Tools", title: "How do you cut bread?", desc: "A long knife with teeth makes the fewest crumbs.", ctatext: "See the knives" },
+			answers: "A bread knife\nWhatever is clean\nBy hand",
 		},
 	},
 	banner: {

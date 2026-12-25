@@ -23,6 +23,13 @@
 		.coupon { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5em; margin: 0.5em 0; }
 		.code { padding: 0.35em 0.75em; border: 1px dashed; font: bold 1.1em ui-monospace, monospace; overflow-wrap: anywhere; user-select: all; }
 		.copy { min-height: 2em; padding: 0.35em 0.75em; border: 1px solid; background: none; color: inherit; font: inherit; cursor: pointer; }
+		.answers { margin: 0.5em 0; padding: 0; list-style: none; }
+		.answers li { margin: 0.35em 0; }
+		.answer { display: flex; justify-content: space-between; gap: 1em; box-sizing: border-box; width: 100%; min-height: 2.25em; padding: 0.35em 0.75em; border: 1px solid; background: none; color: inherit; font: inherit; text-align: start; }
+		button.answer { cursor: pointer; }
+		span.answer { background: linear-gradient(currentColor, currentColor) left bottom / var(--part) 3px no-repeat; }
+		.chosen { font-weight: bold; }
+		.result { margin: 0.5em 0; }
 		.ends { font-size: 0.9em; }
 	`;
 
@@ -92,13 +99,12 @@
 		return ad;
 	}
 
-	/** A day in the page's language. */
-	function dated(day) {
-		const say = (language) => new Date(day).toLocaleDateString(language, { timeZone: "UTC", dateStyle: "long" });
+	/** The page's language, or the browser's own where the page names none that is one. */
+	function language() {
 		try {
-			return say(document.documentElement.lang || undefined);
+			return Intl.getCanonicalLocales(document.documentElement.lang)[0];
 		} catch {
-			return say();
+			return undefined;
 		}
 	}
 
@@ -128,11 +134,58 @@
 			make("strong", title, "title"),
 			...(desc ? [make("span", desc, "desc")] : []),
 			row,
-			...(ends ? [make("span", `Until ${dated(ends)}`, "ends")] : []),
+			...(ends ? [make("span", `Until ${new Date(ends).toLocaleDateString(language(), { timeZone: "UTC", dateStyle: "long" })}`, "ends")] : []),
 			link,
 		);
 		return ad;
 	}
 
-	currentScript.kinds = { cards, coupon };
+	/** One question. An answer is a button, and once one is pressed they all say how many chose them. */
+	function poll({ sponsored, title, desc, answers = [] }, link, { make, answer }) {
+		const ad = make("div", "", "words");
+		const list = make("ul", "", "answers");
+		const said = make("p", "", "result");
+		list.setAttribute("aria-label", title);
+		said.tabIndex = -1;
+		said.hidden = true;
+		let busy = false;
+		const press = async (chosen) => {
+			if (busy) {
+				return;
+			}
+			busy = true;
+			try {
+				const { percents, of, right } = await answer(`answer:${chosen}`);
+				answers.forEach((says, at) => {
+					const percent = percents[at] ?? 0;
+					const line = make("span", "", "answer");
+					const mark = right === at + 1 ? " ✓" : "";
+					line.append(make("span", says + mark, "says"), " ", make("span", `${percent}%`, "percent"));
+					line.style.setProperty("--part", `${percent}%`);
+					list.children[at].replaceChildren(line);
+					list.children[at].classList.toggle("chosen", chosen === at + 1);
+				});
+				const judged = right ? (right === chosen ? "That’s right. " : `The right answer is “${answers[right - 1]}”. `) : "";
+				said.textContent = `${judged}${desc ? `${desc} ` : ""}(${of === 1 ? "1 answer" : `${of.toLocaleString(language())} answers`})`;
+			} catch {
+				said.textContent = "Your answer didn’t get through. Try again.";
+				busy = false;
+			}
+			said.hidden = false;
+			// The button is gone, and a screen reader goes on with the result.
+			said.focus({ preventScroll: true });
+		};
+		answers.forEach((says, at) => {
+			const item = document.createElement("li");
+			const button = make("button", says, "answer");
+			button.type = "button";
+			button.addEventListener("click", () => press(at + 1));
+			item.append(button);
+			list.append(item);
+		});
+		ad.append(make("span", sponsored, "sponsor"), make("strong", title, "title"), list, said, link);
+		return ad;
+	}
+
+	currentScript.kinds = { cards, coupon, poll };
 })();

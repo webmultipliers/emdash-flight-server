@@ -879,6 +879,8 @@ export const MIGRATIONS: string[][] = [
 			PRIMARY KEY (creative_id, side)
 		) WITHOUT ROWID`,
 	],
+	// The answers of a poll, each on a line.
+	["ALTER TABLE creatives ADD COLUMN answers TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

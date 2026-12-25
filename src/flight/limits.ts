@@ -2,6 +2,8 @@
 
 /** In characters. Short enough for a phone. */
 export const LIMITS = { sponsored: 25, title: 90, desc: 140, ctatext: 25 };
+/** How many answers a poll has, and how long one is. */
+export const ANSWERS = { least: 2, most: 5, long: 40 };
 /** The longest code of a coupon. */
 export const MOST_COUPON = 30;
 

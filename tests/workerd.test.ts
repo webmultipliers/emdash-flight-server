@@ -18,13 +18,14 @@ import { exampleOf, KINDS_OF_AD } from "../src/flight/formats.ts";
 import { importing, importNow, readImport, undoImport } from "../src/flight/import.ts";
 import { codeOf } from "../src/flight/key.ts";
 import { load, wantOf } from "../src/flight/load.ts";
+import { forgetKept, KEPT, picture, pressed, write as writeMail } from "../src/flight/mail.ts";
 import { DECIMALS, decimals, priceIn, toUnits } from "../src/flight/orders.ts";
 import { sumUp } from "../src/flight/sums.ts";
 import { addDays } from "../src/flight/time.ts";
 import { TALLIED } from "../src/flight/sites.ts";
 import { takeUsage, usage } from "../src/flight/usage.ts";
 import { remove, type Table, type Values } from "../src/flight/store.ts";
-import { ACTOR, add, everything, fill, NOW, storage } from "./helpers.ts";
+import { ACTOR, add, everything, fill, NOW, r2, storage } from "./helpers.ts";
 import { env } from "./platform.ts";
 
 const { createPlugin } = await import("../src/flight/plugin.ts");
@@ -218,6 +219,82 @@ test("showings that are told twice, some of them at once, count once, and write 
 	await forgetAll(watched, now + 2 * 86400);
 	assert.ok(did.wrote - repeats <= many * 3.2, `${did.wrote - repeats} rows for ${many} showings`);
 	assert.equal((await db.prepare("SELECT COUNT(*) AS left FROM used_together").first<{ left: number }>())?.left, 0);
+});
+
+test("an email to 2,000 readers costs a request for each picture and hardly a row, also when an ad stops while they open it", async () => {
+	const { db: watched, did } = counting(db);
+	const { bucket } = r2();
+	const site = await add(db, "sites", { name: "Letters", key: "letters", domains: "letters.example", time_zone: "UTC" });
+	const spot = await add(db, "placements", { site_id: String(site), name: "Letter", key: "letter", position: "email", sizes: ["600x100"] });
+	const flights: number[] = [];
+	for (const [letter, tier] of [
+		["A", "paid"],
+		["B", "paid"],
+		["H", "house"],
+	]) {
+		const img = `${letter.repeat(26)}.png`;
+		await bucket.put(img, new TextEncoder().encode(letter));
+		const ad = await add(db, "creatives", {
+			sponsor_id: String(its.sponsor),
+			format: "banner",
+			img,
+			img_width: 600,
+			img_height: 100,
+			alt: "An ad",
+			url: "https://example.com/",
+		});
+		const order = await add(db, "orders", { ...its.orderValues, kind: tier, amount: tier === "house" ? "" : "100" });
+		flights.push(
+			await add(db, "flights", {
+				order_id: String(order),
+				creative_id: String(ad),
+				placement_id: String(spot),
+				tier,
+				voice: tier === "house" ? 0 : 50,
+				starts: "2027-01-01",
+			}),
+		);
+	}
+	const sender = { bot: false, ahead: false, hosted: false, flood: false, only: false };
+	const work: Promise<unknown>[] = [];
+	const asks = (reader: number) => ({ site: "letters", placement: "letter", email: "issue-1", reader: `reader-${reader}` });
+	let now = NOW;
+	/** Readers come 50 at once, a second apart, as a mail service loads pictures for many at a time. */
+	const burst = async (from: number, to: number, ask: (reader: number) => Promise<unknown>) => {
+		for (let at = from; at < to; at += 50) {
+			await Promise.all(Array.from({ length: Math.min(50, to - at) }, (_, one) => ask(at + one)));
+			await Promise.all(work.splice(0));
+			now += 1;
+		}
+	};
+	const open = (reader: number) => picture(watched, bucket, asks(reader), now, sender, (one) => work.push(one), 5);
+	forgetKept(watched, bucket);
+	[did.trips, did.wrote, did.rows] = [0, 0, 0];
+	await burst(0, 2000, open);
+	await writeMail(watched);
+	const calm = { ...did };
+	// 2,000 loads: a few rows for the email, and one write of the counts for each burst.
+	assert.ok(calm.wrote <= 2000 * 0.15, `${calm.wrote} rows written for 2,000 loads`);
+	assert.ok(calm.trips <= 2000 * 0.06, `${calm.trips} trips for 2,000 loads`);
+	assert.deepEqual(await db.prepare("SELECT SUM(served) AS served FROM totals WHERE placement_id = ?").bind(spot).first(), { served: 2000 });
+	assert.deepEqual(await db.prepare("SELECT COUNT(*) AS n FROM email_marks").first(), { n: 0 });
+
+	// One sponsor's flight is turned off, and half of the readers open the email again: those who had its ad get a mark.
+	await add(db, "flights", { enabled: false }, flights[0]);
+	now += KEPT + 1;
+	[did.trips, did.wrote, did.rows] = [0, 0, 0];
+	await burst(0, 1000, open);
+	await writeMail(watched);
+	const { n: marks } = (await db.prepare("SELECT COUNT(*) AS n FROM email_marks").first<{ n: number }>()) ?? { n: 0 };
+	assert.ok(marks > 350 && marks < 650, `${marks} marks`);
+	// A row for each reader who changed, and little more.
+	assert.ok(did.wrote <= marks + 1000 * 0.2, `${did.wrote} rows written for 1,000 loads with ${marks} marks`);
+	[did.trips, did.wrote, did.rows] = [0, 0, 0];
+	await burst(0, 200, (reader) => pressed(watched, asks(reader), now, sender, (one) => work.push(one), 5));
+	await writeMail(watched);
+	assert.ok(did.wrote <= 200 * 0.2, `${did.wrote} rows written for 200 clicks`);
+	assert.ok(did.rows <= 200 * 3, `${did.rows} rows read for 200 clicks`);
+	console.log(`An email: ${calm.wrote} rows written and ${calm.trips} trips for 2,000 loads; ${did.wrote} rows written and ${did.rows} read for 200 clicks`);
 });
 
 test("a day of traffic is estimated within a tenth of the rows the database says", async () => {

@@ -4,10 +4,11 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
-import { backup, KEPT, LEFT_OUT, restore } from "../src/flight/backup.ts";
+import { backup, KEPT, LEFT_OUT, restore, sizeOf } from "../src/flight/backup.ts";
 import { recordPayment, renew } from "../src/flight/billing.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { ready } from "../src/flight/schema.ts";
+import { backups } from "../src/flight/screens/backup.ts";
 import { remove } from "../src/flight/store.ts";
 import { unzip, zip } from "../src/flight/zip.ts";
 import { everything, ACTOR, add, d1, NOW, setUp, storage } from "./helpers.ts";
@@ -68,6 +69,24 @@ test("a server is the same again from its backup", async () => {
 	assert.equal(all.orders[0].received, 1000);
 	await add(next, "sponsors", { name: "After" });
 	await assert.rejects(restore(next, shelf.library, shelf.bucket, file, NOW), /has records already/);
+});
+
+test("the size of the last backup is kept, and one too big to restore is said before it is needed", async () => {
+	const { db, library, bucket, sqlite } = await full();
+	const said = async () => JSON.stringify(backups(await everything(db), "https://ads.example", undefined, await sizeOf(db, library, bucket)));
+	assert.match(await said(), /up to 50 MB\. The pictures and files here are 0\.1 MB of it/);
+	const file = await bytes(await backup(db, library, bucket, "0.12.0", NOW));
+	assert.deepEqual((await sizeOf(db, library, bucket)).last, { size: file.length, at: NOW });
+	assert.match(await said(), /The last one, from January 10, 2027, was [\d.]+ MB\./);
+	assert.doesNotMatch(await said(), /too big/);
+
+	// Three pictures of 20 MB, of which only one is in memory at a time.
+	const large = new Uint8Array(20_000_000);
+	for (const name of ["one", "two", "three"]) await bucket.put(`requests/${name}.png`, large);
+	assert.match(await said(), /too big to make a server from.*the pictures and files here are 60\.1 MB/);
+	sqlite.prepare("UPDATE meta SET value = ? WHERE key = 'backup'").run(JSON.stringify({ size: 61_000_000, at: NOW }));
+	for (const name of ["one", "two", "three"]) await bucket.delete(`requests/${name}.png`);
+	assert.match(await said(), /too big to make a server from.*the last one, from January 10, 2027, was 61 MB/);
 });
 
 test("a deleted record's number is never given out again, here or after a restore", async () => {

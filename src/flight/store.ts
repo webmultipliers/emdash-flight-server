@@ -1641,30 +1641,58 @@ function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1Prep
 	return [db.prepare("INSERT INTO creative_words (creative_id, ended, ad) SELECT ?, ?, ? WHERE changes() > 0 ON CONFLICT DO NOTHING").bind(old.id, now, ad)];
 }
 
-/** What keeps a record from being deleted: anything that uses it, and any count. */
-const USED: Record<Table, string> = {
-	sites:
-		"SELECT 1 FROM placements WHERE site_id = ?1 UNION ALL SELECT 1 FROM totals WHERE site_id = ?1 UNION ALL SELECT 1 FROM sponsor_requests WHERE site_id = ?1 UNION ALL SELECT 1 FROM codes WHERE site_id = ?1 UNION ALL SELECT 1 FROM waitlist WHERE site_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE site_id = ?1 UNION ALL SELECT 1 FROM prospects WHERE site_id = ?1 UNION ALL SELECT 1 FROM newsletters WHERE site_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE site_id = ?1 UNION ALL SELECT 1 FROM packages WHERE site_id = ?1 UNION ALL SELECT 1 FROM invoices WHERE site_id = ?1",
-	placements:
-		"SELECT 1 FROM flights WHERE placement_id = ?1 UNION ALL SELECT 1 FROM totals WHERE placement_id = ?1 UNION ALL SELECT 1 FROM packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM shares WHERE record = 'placement' AND record_id = ?1",
+/** What keeps a record from being deleted: anything that uses it, and any count. Each is asked by itself, because D1 joins five queries at most. */
+const USED: Record<Table, string[]> = {
+	sites: [
+		"placements WHERE site_id = ?1",
+		"totals WHERE site_id = ?1",
+		"sponsor_requests WHERE site_id = ?1",
+		"codes WHERE site_id = ?1",
+		"waitlist WHERE site_id = ?1",
+		"proposals WHERE site_id = ?1",
+		"prospects WHERE site_id = ?1",
+		"newsletters WHERE site_id = ?1",
+		"mentions WHERE site_id = ?1",
+		"packages WHERE site_id = ?1",
+		"invoices WHERE site_id = ?1",
+	],
+	placements: [
+		"flights WHERE placement_id = ?1",
+		"totals WHERE placement_id = ?1",
+		"packages WHERE ',' || placements || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
+		"shares WHERE record = 'placement' AND record_id = ?1",
+	],
 	// A request keeps what its package was.
-	packages:
-		"SELECT 1 FROM codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%' UNION ALL SELECT 1 FROM waitlist WHERE package_id = ?1 UNION ALL SELECT 1 FROM proposals WHERE package_id = ?1 AND package_id <> 0 UNION ALL SELECT 1 FROM prospects WHERE package_id = ?1 AND package_id <> 0 UNION ALL SELECT 1 FROM shares WHERE record = 'package' AND record_id = ?1",
-	codes: "SELECT 1 FROM sponsor_requests WHERE code_id = ?1",
-	prospects: "SELECT 1 WHERE 0",
-	sponsors:
-		"SELECT 1 FROM orders WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM creatives WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM credits WHERE sponsor_id = ?1 UNION ALL SELECT 1 FROM invoices WHERE sponsor_id = ?1",
-	creatives: `SELECT 1 FROM flights WHERE ${HOLDS("?1")} UNION ALL SELECT 1 FROM totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM ad_totals WHERE creative_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE creative_id = ?1`,
-	orders:
-		"SELECT 1 FROM flights WHERE order_id = ?1 UNION ALL SELECT 1 FROM mentions WHERE order_id = ?1 UNION ALL SELECT 1 FROM payments WHERE order_id = ?1 UNION ALL SELECT 1 FROM checkouts WHERE order_id = ?1 AND status IN ('open', 'sent') UNION ALL SELECT 1 FROM agreements WHERE order_id = ?1 UNION ALL SELECT 1 FROM credits WHERE order_id = ?1 UNION ALL SELECT 1 FROM invoices WHERE order_id = ?1",
-	flights: "SELECT 1 FROM totals WHERE flight_id = ?1",
-	newsletters: "SELECT 1 FROM issues WHERE newsletter_id = ?1 UNION ALL SELECT 1 FROM packages WHERE newsletter_id = ?1",
-	issues: "SELECT 1 FROM mentions WHERE issue_id = ?1",
-	mentions: "SELECT 1 FROM link_totals WHERE mention_id = ?1 UNION ALL SELECT 1 FROM link_visits WHERE mention_id = ?1",
+	packages: [
+		"codes WHERE ',' || packages || ',' LIKE '%,' || CAST(?1 AS INTEGER) || ',%'",
+		"waitlist WHERE package_id = ?1",
+		"proposals WHERE package_id = ?1 AND package_id <> 0",
+		"prospects WHERE package_id = ?1 AND package_id <> 0",
+		"shares WHERE record = 'package' AND record_id = ?1",
+	],
+	codes: ["sponsor_requests WHERE code_id = ?1"],
+	prospects: [],
+	sponsors: ["orders WHERE sponsor_id = ?1", "creatives WHERE sponsor_id = ?1", "credits WHERE sponsor_id = ?1", "invoices WHERE sponsor_id = ?1"],
+	creatives: [`flights WHERE ${HOLDS("?1")}`, "totals WHERE creative_id = ?1", "ad_totals WHERE creative_id = ?1", "mentions WHERE creative_id = ?1"],
+	orders: [
+		"flights WHERE order_id = ?1",
+		"mentions WHERE order_id = ?1",
+		"payments WHERE order_id = ?1",
+		"checkouts WHERE order_id = ?1 AND status IN ('open', 'sent')",
+		"agreements WHERE order_id = ?1",
+		"credits WHERE order_id = ?1",
+		"invoices WHERE order_id = ?1",
+	],
+	flights: ["totals WHERE flight_id = ?1"],
+	newsletters: ["issues WHERE newsletter_id = ?1", "packages WHERE newsletter_id = ?1"],
+	issues: ["mentions WHERE issue_id = ?1"],
+	mentions: ["link_totals WHERE mention_id = ?1", "link_visits WHERE mention_id = ?1"],
 };
 
 /** In SQL: whether a record of a table, in a statement about that table, is used or was counted. */
-export const inUse = (table: Table): string => `EXISTS (${USED[table].replaceAll("?1", `${table}.id`)})`;
+export const inUse = (table: Table): string => usedAs(table).replaceAll("?1", `${table}.id`);
+/** The same for the record with the ID ?1. */
+const usedAs = (table: Table): string => `(${["1 = 0", ...USED[table].map((one) => `EXISTS (SELECT 1 FROM ${one})`)].join(" OR ")})`;
 
 /** Delete a record nothing uses and nothing was counted for. Its change log stays. */
 export async function remove(db: D1Database, table: Table, id: number, actor: Actor, now: number): Promise<void> {
@@ -1676,12 +1704,12 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 			? [
 					db
 						.prepare(
-							`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?2, ?3, ?4, 'order', order_id, ?5 FROM ${table} WHERE id = ?1 AND price IS NOT NULL AND NOT EXISTS (${USED[table]})`,
+							`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?2, ?3, ?4, 'order', order_id, ?5 FROM ${table} WHERE id = ?1 AND price IS NOT NULL AND NOT ${usedAs(table)}`,
 						)
 						.bind(id, now, actor.name, actor.via, `Line prices changed: ${ONE[table]} #${id} is gone`),
 				]
 			: []),
-		db.prepare(`DELETE FROM ${table} WHERE id = ?1 AND NOT EXISTS (${USED[table]})`).bind(id),
+		db.prepare(`DELETE FROM ${table} WHERE id = ?1 AND NOT ${usedAs(table)}`).bind(id),
 		db
 			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, 'Deleted' WHERE changes() > 0")
 			.bind(now, actor.name, actor.via, ONE[table], id),

@@ -8,7 +8,7 @@ import { isDue } from "../deals.ts";
 import { KINDS, lapsed, owing, PAYMENTS, priceIn, shared, STATUSES } from "../orders.ts";
 import { parts } from "../pages.ts";
 import { POSTS } from "../pricing.ts";
-import { rates } from "../report.ts";
+import { type AdDid, rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import { type Code, contactsOf, type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Prospect, type Records } from "../store.ts";
 import { brief } from "../time.ts";
@@ -152,7 +152,7 @@ export function owedSums(all: Records, day: string): Block {
 	return stats([...sums].map(([currency, units]) => ({ label: `Owed to you, ${currency}`, value: priceIn(units, currency) })));
 }
 
-export function creativeTable(creatives: Creative[], all: Records, list?: Listing): Block {
+export function creativeTable(creatives: Creative[], all: Records, did: Map<number, AdDid>, list?: Listing): Block {
 	const name = named(all);
 	const [served, ...rates] = RATED;
 	return table(
@@ -165,18 +165,15 @@ export function creativeTable(creatives: Creative[], all: Records, list?: Listin
 			{ key: "problems", label: "Problem", long: true },
 			...extra([{ key: "link", label: "Link", long: true }, ...rates]),
 		],
-		creatives.map((one) => {
-			const flights = all.flights.filter((flight) => flight.creative_id === one.id);
-			return {
-				open: open("creatives", one.id, name.creative(one)),
-				format: FORMATS[one.format] ?? one.format,
-				sponsor: name.sponsor(one.sponsor_id),
-				link: one.url,
-				flights: all.flights.filter((flight) => holds(flight, one.id)).length,
-				...counts(total(flights)),
-				problems: creativeProblems(one).join(" "),
-			};
-		}),
+		creatives.map((one) => ({
+			open: open("creatives", one.id, name.creative(one)),
+			format: FORMATS[one.format] ?? one.format,
+			sponsor: name.sponsor(one.sponsor_id),
+			link: one.url,
+			flights: all.flights.filter((flight) => holds(flight, one.id)).length,
+			...counts(did.get(one.id) ?? { served: 0, seen: 0, clicks: 0 }),
+			problems: creativeProblems(one).join(" "),
+		})),
 		"No creatives yet.",
 		"creatives",
 		list,

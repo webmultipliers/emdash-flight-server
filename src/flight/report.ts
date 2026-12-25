@@ -5,6 +5,7 @@
  * added together.
  */
 
+import { TALLIED } from "./sites.ts";
 import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, saying } from "./creative.ts";
 import { bringing, BRINGS, fromUnits, owing, partOf, shared } from "./orders.ts";
@@ -70,6 +71,8 @@ export interface Path {
 	clicks: number;
 	/** How often a thank-you to sponsors was the answer. It isn't in what was filled, and nothing else about it is counted. */
 	thanks: number;
+	/** Whether it was asked for more often than is tallied on one of the days, so that the requests here are too few. */
+	full: boolean;
 	/** The same counts by what ran: sold for money, traded, given free, and the site's own. */
 	did: Partial<Record<keyof typeof RAN, Pick<Row, "served" | "seen" | "clicks">>>;
 }
@@ -157,6 +160,20 @@ export const adsDid = (db: D1Database, of: "flight" | "order", id: number): D1Pr
 		)
 		.bind(id);
 
+/** What some ads did themselves, by their IDs. An ad only ever ran in its sponsor's flights, so no other counts are read. */
+export async function eachDid(db: D1Database, creatives: number[], sites?: number[]): Promise<Map<number, AdDid>> {
+	if (creatives.length === 0) return new Map();
+	const { results } = await db
+		.prepare(
+			`SELECT creative_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM ${BY_AD}
+			WHERE flight_id IN (SELECT f.id FROM creatives c JOIN orders o ON o.sponsor_id = c.sponsor_id JOIN flights f ON f.order_id = o.id WHERE c.id IN (SELECT value FROM json_each(?1)))
+			AND creative_id IN (SELECT value FROM json_each(?1)) AND ${sites ? `site_id IN ${listOf(sites)}` : "1 = 1"} GROUP BY creative_id`,
+		)
+		.bind(JSON.stringify(creatives))
+		.all<AdDid>();
+	return new Map(results.map((one) => [one.creative_id, one]));
+}
+
 export async function report(db: D1Database, { sponsor, from, to }: Asked, sites?: number[]): Promise<Report> {
 	await ready(db);
 	const of = (column: string) => (sites ? `${column} IN ${listOf(sites)}` : "1 = 1");
@@ -182,9 +199,9 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 			.bind(from, to, sponsor),
 		db
 			.prepare(
-				`SELECT p.id, s.name AS site, p.name AS placement, COALESCE(r.thanks, 0) AS thanks, COALESCE(r.requests, 0) AS requests, COALESCE(r.filled, 0) AS filled, COALESCE(t.served, 0) AS served, COALESCE(t.seen, 0) AS seen, COALESCE(t.clicks, 0) AS clicks
+				`SELECT p.id, s.name AS site, p.name AS placement, COALESCE(r.thanks, 0) AS thanks, COALESCE(r.most, 0) >= s.ceiling * ${TALLIED} AS full, COALESCE(r.requests, 0) AS requests, COALESCE(r.filled, 0) AS filled, COALESCE(t.served, 0) AS served, COALESCE(t.seen, 0) AS seen, COALESCE(t.clicks, 0) AS clicks
 				FROM placements p JOIN sites s ON s.id = p.site_id
-				LEFT JOIN (SELECT placement_id, SUM(requests) AS requests, SUM(filled) AS filled, SUM(thanks) AS thanks FROM requests WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) r ON r.placement_id = p.id
+				LEFT JOIN (SELECT placement_id, SUM(requests) AS requests, SUM(filled) AS filled, SUM(thanks) AS thanks, MAX(requests) AS most FROM requests WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) r ON r.placement_id = p.id
 				LEFT JOIN (SELECT placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM totals WHERE day BETWEEN ?1 AND ?2 GROUP BY placement_id) t ON t.placement_id = p.id
 				WHERE (r.requests > 0 OR t.served > 0) AND ${of("p.site_id")} ORDER BY s.name, p.name`,
 			)
@@ -230,8 +247,9 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 		rows: all.slice(0, MOST_ROWS),
 		more: all.length > MOST_ROWS,
 		refused: refused.results as Report["refused"],
-		path: (path.results as (Omit<Path, "did"> & { id: number })[]).map(({ id, ...one }) => ({
+		path: (path.results as (Omit<Path, "did" | "full"> & { id: number; full: number })[]).map(({ id, full, ...one }) => ({
 			...one,
+			full: full === 1,
 			did: Object.fromEntries(did.filter((each) => each.placement_id === id).map(({ ran: kind, served, seen, clicks }) => [kind, { served, seen, clicks }])),
 		})),
 		links: await tracked(db, { sponsor, sites }, from, to),

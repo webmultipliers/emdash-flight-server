@@ -9,6 +9,7 @@
  * that was saved starts again from the record.
  */
 
+import type { Size } from "./backup.ts";
 import type { Asking } from "./screens/amending.ts";
 import type { Listed } from "./accounts.ts";
 import type { Papers } from "./agreements.ts";
@@ -81,6 +82,8 @@ export interface Details {
 	clicks?: ClickDay[];
 	/** On a flight's screen: what each of its ads did. */
 	ads?: AdDid[];
+	/** Where creatives are listed: what each did itself. */
+	each?: Map<number, AdDid>;
 	/** The media library's pictures, newest first, on a creative's screen. */
 	images: Image[];
 	/** On an HTML ad's screen: its code. */
@@ -129,6 +132,8 @@ export interface Details {
 	stripe?: PayAccount | null;
 	/** Where placements are listed or priced: what each did in the last 30 days. */
 	lately?: Map<number, Lately>;
+	/** On the Backup screen: how big a backup is. */
+	size?: Size;
 	/** On the Overview and a flight's screen: what readers reported lately. */
 	reported?: Reported[];
 	/** On a creative's screen: what its sponsor said about it. On an order's: about all their ads. */
@@ -178,7 +183,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 	}
 	if (view === "deals") return dealing(all, today, details.proposals);
 	if (view === "test") return testing(all, stood, details.tested);
-	if (view === "backup") return backups(all, server, details.imports);
+	if (view === "backup") return backups(all, server, details.imports, details.size);
 	if (view === "version") return version({ news: details.news, ran: details.ran });
 	if (view === "claude") return connecting(server);
 	if (view === "connections") return connections(all, details.connections ?? [], details.stripe ?? null, server);
@@ -218,5 +223,5 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 		];
 	}
 	if (id !== undefined && all[view].some((one) => one.id === id)) return record(view, id, all, stood, details, given, server, today, now, tab);
-	return list(view, all, stood, server, today, details.lately ?? new Map(), details.clicked);
+	return list(view, all, stood, server, today, details.lately ?? new Map(), details.clicked, details.each);
 }

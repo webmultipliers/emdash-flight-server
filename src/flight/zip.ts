@@ -20,8 +20,8 @@ function header(signature: number, size: number, fields: [at: number, bytes: 2 |
 	return bytes;
 }
 
-/** A zip of these files, one in memory at a time. */
-export function zip(entries: AsyncIterable<Entry>): ReadableStream<Uint8Array> {
+/** A zip of these files, one in memory at a time. `done` is told its size in bytes once all of it was read. */
+export function zip(entries: AsyncIterable<Entry>, done?: (size: number) => Promise<void>): ReadableStream<Uint8Array> {
 	async function* parts(): AsyncGenerator<Uint8Array> {
 		const index: Uint8Array[] = [];
 		let at = 0;
@@ -79,12 +79,13 @@ export function zip(entries: AsyncIterable<Entry>): ReadableStream<Uint8Array> {
 			],
 			new Uint8Array(),
 		);
+		await done?.(at + length + 22);
 	}
 	const running = parts();
 	return new ReadableStream({
 		async pull(controller) {
-			const { done, value } = await running.next();
-			if (done) controller.close();
+			const { done: over, value } = await running.next();
+			if (over) controller.close();
 			else controller.enqueue(value);
 		},
 		async cancel() {

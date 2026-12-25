@@ -2,8 +2,10 @@
 
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
+import { MOST_FILE, type Size } from "../backup.ts";
 import type { Importing } from "../import.ts";
 import type { Records } from "../store.ts";
+import { dayIn, written } from "../time.ts";
 import { bringing, waiting } from "./import.ts";
 import { heading } from "./shared.ts";
 
@@ -47,7 +49,25 @@ function signing(): Block[] {
 	];
 }
 
-export function backups(all: Records, server: string, imports: Importing = { finished: [] }): Block[] {
+/** Bytes as people say them, never less than there are. */
+const inMb = (bytes: number): string => `${(Math.ceil(bytes / 100_000) / 10).toLocaleString("en-US")} MB`;
+
+/** How big the file is, and whether a server can still be made from it. */
+function sized({ files, last }: Size, zone: string): Block {
+	const most = `A new server takes a file of up to ${inMb(MOST_FILE)}`;
+	const was = last && `the last one, from ${written(dayIn(last.at, zone))}, was ${inMb(last.size)}`;
+	const now = `the pictures and files here are ${inMb(files)} of it, before any record`;
+	if (files > MOST_FILE || (last && last.size > MOST_FILE))
+		return {
+			type: "banner",
+			variant: "alert",
+			title: "It is too big to make a server from",
+			description: `${most}, and ${files > MOST_FILE || !was ? now : was}. Go on downloading it: nothing is missing in it, and any program opens it. To make it smaller, delete pictures no ad uses from the media library.`,
+		};
+	return { type: "context", text: `${most}. ${was ? `${was[0].toUpperCase()}${was.slice(1)}.` : `${now[0].toUpperCase()}${now.slice(1)}.`}` };
+}
+
+export function backups(all: Records, server: string, imports: Importing = { finished: [] }, size?: Size): Block[] {
 	return [
 		...waiting(imports),
 		{ type: "header", text: "Backup" },
@@ -59,6 +79,7 @@ export function backups(all: Records, server: string, imports: Importing = { fin
 			type: "actions",
 			elements: [{ type: "link", label: "Download everything", appearance: "primary", target: { kind: "external", url: `${server}${EXPORT}` } }],
 		},
+		...(size ? [sized(size, all.sites[0]?.time_zone ?? "UTC")] : []),
 		{
 			type: "banner",
 			variant: "default",

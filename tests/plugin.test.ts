@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { save } from "../src/flight/store.ts";
 import { TOOLS } from "../src/flight/tools.ts";
 import { VERSION } from "../src/flight/updates.ts";
-import { everything, setUp } from "./helpers.ts";
+import { add, everything, r2, setUp } from "./helpers.ts";
 import { env } from "./platform.ts";
 
 const { createPlugin } = await import("../src/flight/plugin.ts");
@@ -19,9 +19,9 @@ interface Answer {
 async function admin() {
 	const records = await setUp();
 	records.sqlite.exec(
-		"CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, status TEXT, created_at TEXT); CREATE TABLE users (id TEXT, name TEXT, email TEXT, role INTEGER, disabled INTEGER, created_at TEXT)",
+		"CREATE TABLE media (id TEXT, storage_key TEXT, filename TEXT, mime_type TEXT, width INTEGER, height INTEGER, size INTEGER, status TEXT, created_at TEXT); CREATE TABLE users (id TEXT, name TEXT, email TEXT, role INTEGER, disabled INTEGER, created_at TEXT)",
 	);
-	Object.assign(env, { FLIGHT_DB: records.db, DB: records.db });
+	Object.assign(env, { FLIGHT_DB: records.db, DB: records.db, MEDIA: r2().bucket });
 	const route = createPlugin().routes?.admin as unknown as { handler: (ctx: object) => Promise<Answer> };
 	const send = (input: object) =>
 		route.handler({ input, user: { id: "ada", role: 50, email: "ada@example.com" }, request: { url: "https://ads.example/_emdash/api" } });
@@ -50,6 +50,37 @@ test("the plugin has the server's version, and a route for every tool", () => {
 	const { version, routes } = createPlugin();
 	assert.equal(version, VERSION);
 	assert.deepEqual(Object.keys(routes ?? {}).sort(), ["admin", ...Object.keys(TOOLS).map((name) => `tools/${name}`)].sort());
+});
+
+test("a list of ads says what each did itself, not what its flights did", async () => {
+	const { db, sqlite, press, sponsor, creative, flight, placement, ids } = await admin();
+	const second = await add(db, "creatives", {
+		sponsor_id: String(sponsor),
+		sponsored: "Northwind",
+		desc: "Boots.",
+		ctatext: "See",
+		url: "https://northwind.example/",
+	});
+	await add(db, "flights", { more: `${second}:1` }, flight);
+	sqlite.exec(`
+		INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks) VALUES
+			('2027-01-11', ${placement}, ${flight}, ${ids.site}, ${creative}, 100, 60, 6), ('2027-01-12', ${placement}, ${flight}, ${ids.site}, ${second}, 50, 30, 3);
+		INSERT INTO ad_totals (day, placement_id, flight_id, creative_id, served, seen, clicks) VALUES
+			('2027-01-11', ${placement}, ${flight}, ${second}, 40, 20, 2);
+	`);
+	const listed = (answer: Answer) =>
+		(flat(answer) as { block_id?: string; rows?: { open: { label: string }; served: number; seen: number; clicks: number }[] }[])
+			.flatMap((one) => (one.rows?.[0]?.open && "served" in one.rows[0] && one.rows.some((row) => /Boots/.test(JSON.stringify(row.open))) ? [one.rows] : []))[0]
+			?.map((row) => [/Boots/.test(JSON.stringify(row.open)) ? second : creative, row.served, row.seen, row.clicks].map(Number))
+			.sort((a, b) => a[0] - b[0]);
+	const apart = [
+		[creative, 60, 40, 4],
+		[second, 90, 50, 5],
+	];
+	assert.deepEqual(listed(await press("go:creatives", { view: "creatives" })), apart);
+	assert.deepEqual(listed(await press("go:sponsors", { view: "sponsors", id: sponsor })), apart);
+	// Found alone, it still has its own, though the ad its flight names first isn't read.
+	assert.deepEqual(listed(await press("go:creatives", { view: "creatives", given: { search: "boots" } })), [apart[1]]);
 });
 
 test("every record opens on its own screen", async () => {

@@ -154,6 +154,15 @@ test("reports put what was sold beside the site's own ads and what stayed empty,
 	assert.deepEqual(splitOf(one), { sold: 50, house: 27, affiliate: 0, network: 0, thanks: 5, nothing: 15, lost: 3 });
 	assert.deepEqual(one.did, { cash: { served: 50, seen: 30, clicks: 2 }, house: { served: 27, seen: 10, clicks: 1 } });
 	assert.equal(shown.total.served, 77, "the same days have the same numbers");
+	const drawn = async () => {
+		const all = await everything(db);
+		return JSON.stringify(
+			screen({ view: "reports" }, all, { changes: [], days: [], images: [], report: await report(db, readAsked({}, DAY)) }, "https://ads.example", NOW),
+		);
+	};
+	assert.doesNotMatch(await drawn(), /more often than is counted/);
+	sqlite.exec(`UPDATE requests SET requests = 100000 WHERE day = '${DAY}'`);
+	assert.match(await drawn(), /more often than is counted.*raise the daily limit/);
 	// A trade is sold space, and is named apart.
 	await add(db, "orders", { kind: "comp", trade: "Two mentions" }, sold.order_id);
 	const [traded] = (await report(db, readAsked({}, DAY))).path;

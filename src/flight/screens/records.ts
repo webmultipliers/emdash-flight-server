@@ -128,6 +128,7 @@ export function list(
 	day: string,
 	did: Map<number, Lately>,
 	clicked?: Map<number, Clicked>,
+	each: Map<number, AdDid> = new Map(),
 ): Block[] {
 	// A package sells either of two things.
 	const needs = view === "packages" && all.newsletters.length === 0 ? (["placements"] as Table[]) : (NEEDS[view] ?? []);
@@ -143,7 +144,7 @@ export function list(
 	const rows = {
 		orders: () => orderTable(onPage(all.orders, all.part), all, day, its),
 		flights: () => flightTable(onPage(stood, all.part), all, "No flights yet.", day, true, its),
-		creatives: () => creativeTable(onPage(all.creatives, all.part), all, its),
+		creatives: () => creativeTable(onPage(all.creatives, all.part), all, each, its),
 		placements: () => placementTable(onPage(all.placements, all.part), all, did, its),
 		packages: () => packageTable(onPage(all.packages, all.part), all, day, its),
 		codes: () => codeTable(onPage(all.codes, all.part), all, day, its),
@@ -1553,6 +1554,7 @@ function tabbed(
 								creativeTable(
 									all.creatives.filter((one) => one.sponsor_id === id),
 									all,
+									details.each ?? new Map(),
 								),
 							),
 							...(details.own?.pictures.length ? keeping(id, details.own, all, server) : []),

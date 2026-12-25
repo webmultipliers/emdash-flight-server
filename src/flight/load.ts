@@ -336,7 +336,6 @@ async function listed(
 	const sorted = known(sort) || known(first[shown]);
 	const column = sorted.replace(/^-/, "");
 	const words = search.trim();
-	const like = `%${words.replace(/[\\%_]/g, "\\$&")}%`;
 	const id = /^#?\d+$/.test(words) ? Number(words.replace("#", "")) : 0;
 	const puts = ARCHIVED.includes(table);
 	const away = puts && (archived || shown === "archived");
@@ -351,13 +350,14 @@ async function listed(
 	];
 	const which = [
 		...ours,
-		`(?1 = '%%' OR id = ?3 OR ${columns.map((one) => `${one} LIKE ?1 ESCAPE '\\'`).join(" OR ")})`,
+		// D1 takes no LIKE longer than 50 bytes, and what someone looks for can be a whole link.
+		`(?1 = '' OR id = ?3 OR ${columns.map((one) => `instr(lower(${one}), lower(?1)) > 0`).join(" OR ")})`,
 		puts ? "archived = ?5" : "?5 = ?5",
 		...(shown && !away ? [shows[shown]] : []),
 	].join(" AND ");
 	const from = `FROM ${TABLE(table)} x WHERE ${which}`;
 	const at = Math.max(1, Math.trunc(page) || 1);
-	const values = [like, day, id, sponsor, Number(away), JSON.stringify(among)];
+	const values = [words, day, id, sponsor, Number(away), JSON.stringify(among)];
 	const order = sorted ? `${sorts[column]} ${sorted.startsWith("-") ? "DESC" : "ASC"}, id DESC` : by;
 	const here = puts ? "archived = 0" : "1 = 1";
 	const counted = Object.entries(shows).map(
@@ -440,7 +440,13 @@ const ROWS: Partial<Record<Listed, [Many, string][]>> = {
 		["flights", `WHERE f.order_id ${IN()}`],
 		["mentions", `WHERE order_id ${IN()} AND (price IS NOT NULL OR pays <> '')`],
 	],
-	creatives: [["flights", `WHERE f.creative_id ${IN()}`]],
+	// Only its sponsor's flights can hold an ad, so no others are looked at.
+	creatives: [
+		[
+			"flights",
+			`WHERE f.id IN (SELECT flights.id FROM creatives c JOIN orders o ON o.sponsor_id = c.sponsor_id JOIN flights ON flights.order_id = o.id WHERE c.id ${IN()} AND ${HOLDS("c.id")})`,
+		],
+	],
 	issues: PARTS.issues,
 };
 

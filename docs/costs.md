@@ -19,7 +19,7 @@ So the free plan runs out at about 25,000 ads a day, and the $5 plan's included 
 
 ## Set a spending limit
 
-On the $5 plan, set one, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter an amount such as $5. It counts what comes on top of the subscription. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, and Cloudflare says it isn't an exact maximum.
+On the $5 plan, set one, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter the lowest amount it takes, such as $0.01, to pay nothing but the subscription. It counts what comes on top of what the plan includes. Choose more if ads should go on showing on a month with more readers than that. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, the storage or anything else, and Cloudflare says it isn't an exact maximum. So the server limits by itself what a flood can write: see [the limits](#how-busy-a-website-can-be).
 
 ## What uses more
 
@@ -55,5 +55,6 @@ Every ad was counted, at each of these. The time to reach Cloudflare comes on to
 
 The limits that are there on purpose:
 
-- One browser can ask for ads 300 times a minute, and everyone on one network together 3,000 times. Counting has the same limits.
+- One browser can ask for ads 300 times a minute, and everyone on one network together 3,000 times. A page that asks for several ads at once counts as that many. Counting has the same limits.
 - An ad counts 20,000 times a day in one placement, of each kind, unless you raise that on the site's screen.
+- How often a placement is asked for an ad is counted up to five times that in a day, so 100,000 times. After that ads still show, and nothing more is written for the question. **Reports** says so where it happened, because the numbers there are then too low.

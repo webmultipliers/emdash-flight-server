@@ -1,5 +1,6 @@
 /** Flight in EmDash: its pages in the admin, and what happens when something on them is pressed or saved. */
 
+import { sizeOf } from "./backup.ts";
 import { env } from "cloudflare:workers";
 import type { Block, BlockInteraction, BlockResponse } from "@emdash-cms/blocks/server";
 import { definePlugin } from "emdash";
@@ -37,7 +38,7 @@ import { planIssues } from "./newsletters.ts";
 import { approvePick, dropPick, openPick, pickOf } from "./pick.ts";
 import { attemptsOf, closeStale, connectPay, disconnectPay, payAccount } from "./pay.ts";
 import { PREVIEW_DAYS, previewToken } from "./preview.ts";
-import { type AdDid, adsDid, readAsked, report } from "./report.ts";
+import { type AdDid, adsDid, eachDid, readAsked, report } from "./report.ts";
 import { reported, REPORTED_DAYS } from "./reports.ts";
 import { askFor, lastParties, papersOf, stopAsking } from "./agreements.ts";
 import { enlist, touch } from "./prospects.ts";
@@ -959,6 +960,14 @@ export function createPlugin() {
 							attempts,
 							stripe,
 							lately: did,
+							each:
+								(view === "creatives" && !one) || sponsor
+									? await eachDid(
+											db,
+											sponsor ? all.creatives.filter((each) => each.sponsor_id === sponsor.id).map((each) => each.id) : (all.part?.ids ?? []),
+											sites,
+										)
+									: undefined,
 							reported:
 								view === "overview" || one?.view === "flights"
 									? await reported(db, addDays(today, -REPORTED_DAYS), one?.view === "flights" ? { flight: one.id } : { sites })
@@ -969,6 +978,7 @@ export function createPlugin() {
 							accounts: !person.job && (view === "accounts" || sponsor) ? await accountsOf(db, now, sponsor?.id) : undefined,
 							invite: key && inviteAddress(server, key),
 							imports: view === "backup" ? await importing(db, now) : undefined,
+							size: view === "backup" ? await sizeOf(db, bindings.DB, bindings.MEDIA) : undefined,
 							connections: view === "connections" ? await connectionsOf(db) : undefined,
 						},
 						server,

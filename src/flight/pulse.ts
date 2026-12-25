@@ -13,7 +13,8 @@
  */
 
 import { ready } from "./schema.ts";
-import { addDays } from "./time.ts";
+import { TALLIED } from "./sites.ts";
+import { addDays, dayIn } from "./time.ts";
 
 /** The days a placement is compared with. */
 const DAYS = 7;
@@ -33,7 +34,7 @@ const CALM = 24;
 const LOOKED = "looked";
 
 type Hour = { hour: number; placement_id: number; asked: number };
-type Counted = { day: string; placement_id: number; requests: number };
+type Counted = { day: string; placement_id: number; requests: number; full: number; time_zone: string };
 
 export interface Pulse {
 	/** How many hours some placements, taken together, have been quiet, or 0. */
@@ -84,7 +85,12 @@ export async function takePulse(db: D1Database, now: number): Promise<Pulse> {
 	// Days are the sites' own, and a day in any time zone is over within two days.
 	const since = addDays(new Date(now * 1000).toISOString().slice(0, 10), -2);
 	const [counted, last] = await db.batch([
-		db.prepare("SELECT day, placement_id, requests FROM requests WHERE day >= ? AND requests > 0").bind(since),
+		db
+			.prepare(
+				`SELECT r.day, r.placement_id, r.requests, r.requests >= s.ceiling * ${TALLIED} AS full, s.time_zone
+				FROM requests r JOIN placements p ON p.id = r.placement_id JOIN sites s ON s.id = p.site_id WHERE r.day >= ? AND r.requests > 0`,
+			)
+			.bind(since),
 		db.prepare("SELECT value FROM meta WHERE key = 'pulse'"),
 	]);
 	const before = JSON.parse((last.results as { value: string }[])[0]?.value ?? "null") as Record<string, number> | null;
@@ -99,6 +105,9 @@ export async function takePulse(db: D1Database, now: number): Promise<Pulse> {
 			const added = requests - (before[key] ?? 0);
 			if (added > 0) more.set(id, (more.get(id) ?? 0) + added);
 		}
+	// Past the most that is tallied in a day, nothing says whether it was asked for. That is no silence.
+	for (const one of counted.results as Counted[])
+		if (before && one.full && one.day === dayIn(now, one.time_zone) && !more.has(one.placement_id)) more.set(one.placement_id, 1);
 	const [, , , kept] = await db.batch([
 		db
 			.prepare("INSERT INTO meta (key, value) VALUES ('pulse', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value")

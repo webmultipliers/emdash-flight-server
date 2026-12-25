@@ -50,7 +50,7 @@ import { count } from "./count.ts";
 import { follow, TRAP } from "./clicks.ts";
 import { IMAGE_KEY, IMAGE_TYPES, isWorded } from "./creative.ts";
 import { MOST_COMPANIES } from "./consent.ts";
-import { decide } from "./decide.ts";
+import { read, decide } from "./decide.ts";
 import { type Fills, stepsOf } from "./engine.ts";
 import { feed } from "./feeds.ts";
 import { serveHtml } from "./html.ts";
@@ -175,7 +175,7 @@ async function finish(work: () => Promise<void>, wrong: string): Promise<void> {
 }
 
 async function onDecide(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
-	if (await flooding(request, env, "decide")) return refused();
+	if (await flooding(request, env, "decide", read(body)?.placements.length)) return refused();
 	const decision = await decide(
 		env.FLIGHT_DB,
 		body,
@@ -265,11 +265,18 @@ async function sender(request: Request, env: FlightEnv, groups?: 3): Promise<str
  * Whether a page's requests are too many: more than one reader makes in a
  * minute, or a large office together. An office shares an address, so its
  * readers are told apart by their browsers. Nothing about them is stored.
+ *
+ * @param many How much of it this request asks for, because one can ask for a page full of ads.
  */
-async function flooding(request: Request, env: FlightEnv, what: string): Promise<boolean> {
+async function flooding(request: Request, env: FlightEnv, what: string, many = 1): Promise<boolean> {
 	const who = await sender(request, env);
 	const browser = (request.headers.get("User-Agent") ?? "").slice(0, 300);
-	const allowed = await Promise.all([env.FLIGHT_LIMIT.limit({ key: `${what}:${who}:${browser}` }), env.FLIGHT_CROWD.limit({ key: `${what}:${who}` })]);
+	const allowed = await Promise.all(
+		Array.from({ length: many }, () => [
+			env.FLIGHT_LIMIT.limit({ key: `${what}:${who}:${browser}` }),
+			env.FLIGHT_CROWD.limit({ key: `${what}:${who}` }),
+		]).flat(),
+	);
 	return allowed.some((one) => !one.success);
 }
 

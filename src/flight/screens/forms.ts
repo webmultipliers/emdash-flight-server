@@ -58,7 +58,7 @@ const PARTS: Partial<Record<Table, [title: string, fields: string[]][]>> = {
 	sites: [
 		["Ads on the site", ["label", "pages", "utm", "ceiling", "why", "timing"]],
 		["Consent", ["holds", "waits"]],
-		["Selling", ["selling", "listing", "logo", "color", "pitch", "terms"]],
+		["Selling", ["selling", "tries", "try_page", "listing", "logo", "color", "pitch", "terms"]],
 		["Emails to sponsors", ["letters", "reply_to", "chase", "chase_tell"]],
 		["Invoices", ["business", "pay_to", "tax_label", "invoice_prefix", "invoice_first"]],
 	],
@@ -837,6 +837,15 @@ function written(view: Table, all: Records, id: number | "new", given: Record<st
 					"selling",
 					"0",
 				),
+				toggle(
+					"Sponsors see their ad in place while they type it",
+					"The form for sponsors gets a button that opens your website with their words and picture in the place they chose. Only the browser that typed the ad can see it, and nothing of it is sent or kept.",
+					"tries",
+					"1",
+				),
+				input("try_page", "Page they see it on (optional), one that has your placements, such as an article. Left empty, it is your home page", {
+					placeholder: "https://example.com/an-article",
+				}),
 				toggle(
 					"Page that names its sponsors",
 					"Anyone can see who sponsors this site, how their messages are labeled and what is counted. Only sponsors you chose to name are on it.",

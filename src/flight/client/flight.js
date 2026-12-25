@@ -315,6 +315,8 @@
 		document.head.append(picker);
 	}
 	let previewed;
+	/** What a sponsor is still typing, by placement (client/draft.js). */
+	let drafted;
 	/** Whether the console was told that the server refused this page. */
 	let refused = false;
 
@@ -332,6 +334,16 @@
 				.then((response) => response.json())
 				.catch(() => null);
 		const shown = await previewed;
+		if (shown?.draft) {
+			drafted =
+				drafted ??
+				load("draft").then(
+					({ draft }) => draft({ server: config.server, token: previewing }),
+					() => ({}),
+				);
+			const its = await drafted;
+			return { again: 86400, placements: elements.map((element) => its[element.dataset.flight] ?? {}) };
+		}
 		return shown?.ok === true ? { again: 86400, placements: elements.map(() => ({ format: shown.format, fields: shown.fields })) } : null;
 	}
 
@@ -532,7 +544,7 @@
 		const image = document.createElement("img");
 		const show = (one) => {
 			image.shows = one;
-			image.src = config.server + "/v1/image/" + encodeURIComponent(one);
+			image.src = one.startsWith("blob:") ? one : config.server + "/v1/image/" + encodeURIComponent(one);
 		};
 		image.alt = alt;
 		image.decoding = "async";
@@ -814,7 +826,7 @@
 		box.append(label, DRAWN[format](fields, link, tools));
 		root.append(box);
 		if (!token) {
-			box.prepend(make("span", "Preview: only this link shows it, and nothing is counted.", "preview"));
+			box.prepend(make("span", `Preview: only ${drafted ? "you see" : "this link shows"} it, and nothing is counted.`, "preview"));
 		}
 
 		const about = { format, sponsor: fields.sponsored ?? "", size: fields.size };
@@ -1317,6 +1329,10 @@
 		}
 		take();
 		look();
+		if (previewing?.startsWith("d")) {
+			// Also where the page has no slot, to say so.
+			preview([]);
+		}
 		if (config.wait || config.consent) {
 			// The tool may still be on its way.
 			let looks = 0;

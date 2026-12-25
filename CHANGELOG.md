@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.81.0
+
+- **Sponsors can see their ad on your website before they ask for it.** The form on your page for sponsors has a button, **See it on the website**, that opens your site with their words and picture in the place they chose, also on a phone's width. Only the browser that typed the ad can see it: what they typed goes from one window to the other and never to the server. Nothing is counted, booked or kept. [How it works](docs/selling.md#a-sponsor-sees-their-ad-on-your-website-first).
+- **It is on for every site with a page for sponsors, and opens your home page.** If your ads aren't there, choose a page that has them, such as an article: **Page they see it on**, in the site's settings under **Selling**. To turn it off, use the switch beside it.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating.
+- **Going back:** The button isn't there in an older version.
+
 ## 0.80.0
 
 - **More places for an ad**, under **Where it goes** in a placement's settings. [How they behave](docs/implementation.md#between-items-at-the-edge-of-the-window-and-as-a-reader-leaves), and what search engines think of the last two.

@@ -29,7 +29,7 @@ import { DEVICES, isPageKey, opens, parts, readHours, readPages, WEEKDAYS, write
 import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
 import { NEW_KEY, ready } from "./schema.ts";
-import { offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
+import { allows, offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, pricesOf, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
 import { divide, PAYS } from "./prices.ts";
 import { overOn } from "./days.ts";
@@ -866,7 +866,12 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if (table === "sites") Object.assign(values, { domains: (record as Site).domains.join(" "), pages: writePages((record as Site).pages) });
 	if (table === "sites")
 		Object.assign(values, { selling: (record as Site).selling, listing: (record as Site).listing, why: (record as Site).why, timing: (record as Site).timing });
-	if (table === "sites") Object.assign(values, { holds: (record as Site).unasked ? undefined : (record as Site).holds, waits: (record as Site).waits });
+	if (table === "sites")
+		Object.assign(values, {
+			holds: (record as Site).unasked ? undefined : (record as Site).holds,
+			waits: (record as Site).waits,
+			tries: (record as Site).tries,
+		});
 	if ("autoplay" in record) values.autoplay = Boolean(record.autoplay);
 	if ("consent" in record) values.consent = Boolean(record.consent);
 	if ("listed" in record) values.listed = Boolean(record.listed);
@@ -942,6 +947,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (start.length > PAPER.invoice_prefix || /[^A-Z0-9/.-]/.test(start))
 			throw new Problem(`Start invoice numbers with up to ${PAPER.invoice_prefix} letters, numbers, dashes, dots and slashes, such as INV-.`);
 		if (terms.length > MOST_TERMS) throw new Problem(`The terms are over ${MOST_TERMS.toLocaleString("en-US")} characters.`);
+		const tryPage = text(values, "try_page").split("#")[0];
+		if (tryPage && !(isWebAddress(tryPage) && allows({ domains }, new URL(tryPage).origin)))
+			throw new Problem("The page where sponsors see their ad has to be on one of the site’s own domains, such as https://example.com/an-article.");
 		const { pages, bad } = readPages(text(values, "pages"));
 		if (bad) throw new Problem(`The page “${bad}” can’t be read. Write an address and a name, such as /blog/* Blog.`);
 		return {
@@ -959,6 +967,9 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			// A site made from now on waits. One from before does what it did, until someone says.
 			holds: values.holds === undefined && old?.unasked ? 2 : (values.holds ?? !old) === true ? 1 : 0,
 			waits: values.waits === true ? 1 : 0,
+			// On from the start: only whoever types an ad can see it.
+			tries: values.tries === false ? 0 : 1,
+			try_page: tryPage,
 			pitch: text(values, "pitch"),
 			utm: tags,
 			terms,
@@ -1438,6 +1449,7 @@ const LABELS: Record<string, string> = {
 	size: "size",
 	alt: "image description",
 	pitch: "words for sponsors",
+	try_page: "page where sponsors see their ad in place",
 	about: "description",
 	utm: "UTM tags",
 	ceiling: "daily limit",
@@ -1526,6 +1538,8 @@ function difference(old: Row, row: Row): string {
 				if (name === "listing") return `page that names its sponsors ${row.listing ? "turned on" : "turned off"}`;
 				if (name === "why") return row.why ? "readers can ask why they see an ad" : "readers can no longer ask why they see an ad";
 				if (name === "timing") return row.timing ? "time in view is counted" : "time in view is no longer counted";
+				if (name === "tries")
+					return row.tries ? "sponsors can see an ad in place while they type it" : "sponsors can no longer see an ad in place while they type it";
 				if (name === "holds")
 					return row.holds
 						? "ads with other companies’ code wait for consent"
@@ -1629,6 +1643,7 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 					timing: Number((old as unknown as Site).timing),
 					holds: (old as unknown as Site).unasked ? 2 : Number((old as unknown as Site).holds),
 					waits: Number((old as unknown as Site).waits),
+					tries: Number((old as unknown as Site).tries),
 				}
 			: old);
 	// The price of a line is in the currency of its order.

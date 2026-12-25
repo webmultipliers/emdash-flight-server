@@ -12,6 +12,16 @@ There you can also choose a **Logo**, a **Color** for the buttons, and the terms
 
 The steps on the Overview do the same until something is sold, with one button that opens the page.
 
+## A sponsor sees their ad on your website first
+
+The form has a button, **See it on the website**. It opens a page of your site in a new window, with the words and the picture a sponsor typed in the place of the package they chose. A second button shows it on a phone's width. The ad says that it is a preview, and nothing is counted, booked or kept.
+
+- **Only they can see it.** What they typed never goes to the server and isn't in the link. The window with the form hands it to the window it opened, inside their own browser. The same link in another browser, or passed on to someone else, shows no ad. It stops working after half an hour, or when the form is closed.
+- **It opens your home page.** If your ads aren't there, write the address of a page that has them, such as an article, under **Page they see it on** in the site's settings, **Selling**. A package for some pages only opens one of those. On a page without a place for the ad, a line says so, and the ad shows once the sponsor goes on to a page that has one.
+- **To turn it off**, turn off **Sponsors see their ad in place while they type it** there. Links that are open then stop working too.
+
+If a page of your site cuts itself off from the window that opened it (a `Cross-Origin-Opener-Policy` of `same-origin`), it can't show the ad and says so. If it has a content security policy, pictures need `blob:` in its `img-src`.
+
 ## Advertise here
 
 A place nobody bought is seen by the readers most likely to buy it. Once the page is open and has a package, each placement, under **Inventory**, **Placements**, has a button under **When nothing is sold**: **Show “Advertise here”**. It puts an ad there with your website's name, a line of words and a link to the page.

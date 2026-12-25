@@ -182,6 +182,19 @@
 		into.files = all.files;
 	};
 
+	/** The pictures as they would be sent, for whoever wants to see them in place first (client/try.js). Nothing where they go as they are. */
+	form.cuts = async () => {
+		if (!source) return null;
+		if (box.hidden) return [source.file];
+		return Promise.all(
+			needed().map((size) => {
+				const canvas = document.createElement("canvas");
+				draw(canvas, size, timesOf(size));
+				return filed(canvas, HEAVY);
+			}),
+		);
+	};
+
 	let busy = false;
 	form.addEventListener("submit", async (event) => {
 		if (box.hidden || !source) return;

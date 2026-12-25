@@ -11,6 +11,7 @@
  * - GET  /v1/pick.js        what a page opened to choose a spot runs
  * - POST /v1/pick           the spot that was clicked there
  * - GET  /v1/kinds.js       what draws the kinds of ad that are more than words and a picture
+ * - GET  /v1/draft.js       what shows a sponsor the ad they are still typing
  * - GET  /v1/places.js      what puts ads between the items of a list, at the window's edge and as a reader leaves
  * - GET  /v1/why.js         what a pressed label runs, on a site whose readers can ask why they see an ad
  * - POST /v1/answer         an answer to a poll, and how others answered
@@ -48,6 +49,8 @@ import cutter from "./client/cut.js?raw";
 import pricer from "./client/price.js?raw";
 import kinds from "./client/kinds.js?raw";
 import placer from "./client/places.js?raw";
+import drafter from "./client/draft.js?raw";
+import trier from "./client/try.js?raw";
 import why from "./client/why.js?raw";
 import { ADS_OF } from "./ads.ts";
 import { readBody } from "./body.ts";
@@ -64,7 +67,7 @@ import { serveHtml } from "./html.ts";
 import { isLinkKind } from "./links.ts";
 import { isAddress, matcher, parts } from "./pages.ts";
 import { pick } from "./pick.ts";
-import { preview } from "./preview.ts";
+import { drafting, preview } from "./preview.ts";
 import { keyOf } from "./key.ts";
 import { ready } from "./schema.ts";
 import { shorten } from "./sender.ts";
@@ -113,6 +116,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 			pricer,
 			async () => !(await env.SETUP_LIMIT.limit({ key: `code:${await sender(request, env)}` })).success,
 			cutter,
+			trier,
 		);
 	const named = /^\/([a-z][a-z0-9-]{0,39})\/sponsors\/?$/.exec(pathname)?.[1];
 	if (named) return namedPage(request, env.FLIGHT_DB, named, () => tooMany(request, env, "sponsor"), clock());
@@ -145,6 +149,7 @@ export function handleFlight(request: Request, env: FlightEnv): Promise<Response
 	if (pathname === "/v1/report") return answer(request, env, onReport);
 	if (pathname === "/v1/kinds.js") return Promise.resolve(new Response(kinds, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	if (pathname === "/v1/places.js") return Promise.resolve(new Response(placer, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
+	if (pathname === "/v1/draft.js") return Promise.resolve(new Response(drafter, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	if (pathname === "/v1/why.js") return Promise.resolve(new Response(why, { headers: { ...SCRIPT, "Cache-Control": "public, max-age=300" } }));
 	return null;
 }
@@ -204,7 +209,8 @@ async function onDecide(request: Request, env: FlightEnv, body: unknown): Promis
 
 async function onPreview(request: Request, env: FlightEnv, body: unknown): Promise<Response> {
 	if (await tooMany(request, env, "preview")) return refused();
-	const shown = await preview(env.FLIGHT_DB, body, request.headers.get("Origin"), clock());
+	const asked = [env.FLIGHT_DB, body, request.headers.get("Origin"), clock()] as const;
+	const shown = (await preview(...asked)) ?? (await drafting(...asked));
 	return shown ? Response.json(shown) : refused();
 }
 

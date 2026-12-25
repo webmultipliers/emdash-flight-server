@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.6
+
+- **A sponsor's results begin with whether they got what they bought.** Where an order shows the share it was sold and got, that answer is now the first thing on the sponsor's pages, before the numbers. It still names nobody else.
+- **Each day is a bar in a chart.** Above the table of days, a sponsor sees how often their ad was served on each day, and in the same bar how often it was seen. The table under it has the same numbers, and a day without a count is a gap. It needs no script, and prints.
+
 ## 0.99.5
 
 - **The playground has four harder days.** After the made-up week, it now shows two competitors who are never on one page, a sponsor with a whole page, an ad that stops at a goal, and readers who don't let another company in. Each is decided by the server's own rules on a page with two places for an ad, reader by reader, and checked by the server's own audit, in the words for the website and for the sponsor. Nothing changes in a server.

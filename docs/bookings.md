@@ -107,7 +107,7 @@ A package's days go into each order booked from it, and into the summary of what
 Each order has two private links, also one you booked yourself. Whoever has a link can open it.
 
 - **The booking page** shows where it stands, the ad, what is owed and the results. The link a sponsor got with their request becomes this one.
-- **The results page** has only the numbers and the ad, so they can pass it on.
+- **The results page** has only the numbers and the ad, so they can pass it on. Each day is a bar in a chart, with the same numbers in a table under it.
 
 Neither shows a problem or another sponsor, and neither shows a share unless you turn that on for the order, [as below](#did-they-get-what-they-bought). On the order's screen, under **For the sponsor**, you can copy either link, replace it or turn it off.
 
@@ -153,7 +153,7 @@ The screen of an order and of a flight says so under **Did it get what it was so
 
 Only days that are over count, up to a year back. For a flight with hours of its own, its part is an estimate, because no two hours are as busy. Days when nobody asked for an ad are named, and don't count against the share. It never says how many views to expect.
 
-**To show it to the sponsor**, turn on **Its results page shows the part of the views it was sold and got** on the order. Both of their pages then have the same numbers, with the reasons in words that name nobody else. It is off until you do.
+**To show it to the sponsor**, turn on **Its results page shows the part of the views it was sold and got** on the order. Both of their pages then begin with whether they got what they bought, with the reasons in words that name nobody else, and the numbers under it. It is off until you do.
 
 ## What came of the clicks
 

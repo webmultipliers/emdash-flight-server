@@ -151,6 +151,11 @@ button { padding: 0.75rem 1.5rem; border: 0; border-radius: 0.375rem; background
 .button { display: inline-block; padding: 0.75rem 1.5rem; border-radius: 0.375rem; background: var(--brand); color: var(--over); font-weight: 600; text-decoration: none; }
 :focus-visible { outline: 3px solid Highlight; outline-offset: 2px; }
 .wide { overflow-x: auto; margin-block-end: 0.75rem; }
+.daily { display: block; width: 100%; height: 8rem; border-block-end: 1px solid var(--line); }
+.daily .of { fill: color-mix(in srgb, CanvasText 45%, Canvas); }
+.daily .in { fill: CanvasText; }
+.daily + .ends { display: flex; justify-content: space-between; margin-block: 0.25rem 0.75rem; }
+.verdicts { padding: 0; list-style: none; font-size: 1.125rem; }
 table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
 th, td { padding: 0.5rem 0.5rem 0.5rem 0; border-block-end: 1px solid var(--line); text-align: end; }
 th { font-weight: 400; overflow-wrap: normal; }

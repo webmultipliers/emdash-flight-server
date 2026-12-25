@@ -10,6 +10,7 @@ import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PAGES } from "../flight/places.ts";
+import { heard } from "./answers.ts";
 import { Blocks } from "./Blocks.tsx";
 import { Find } from "./Find.tsx";
 import "./admin.css";
@@ -37,7 +38,7 @@ function Screen({ page }: { page: string }) {
 	const latest = useRef({ toasts, toast: "" });
 	latest.current.toasts = toasts;
 	const top = useRef<HTMLDivElement>(null);
-	/** Which answer is waited for: an older one that comes late is dropped. */
+	/** Which answer the screen waits for: of an older one that comes late, only what became of a save is said. */
 	const asked = useRef(0);
 	/** What was sent and isn't answered yet. The same thing again is a button that was pressed twice. */
 	const under = useRef(new Set<string>());
@@ -61,6 +62,13 @@ function Screen({ page }: { page: string }) {
 				if (place.given) lists.current.set(place.view, place.given);
 				else body = { ...body, value: { ...place, given: lists.current.get(place.view) } };
 			}
+			const tell = (answer: BlockResponse | Error) => {
+				const toast = heard(interaction, answer, mine !== asked.current);
+				if (!toast) return;
+				const { message: title, type: variant } = toast;
+				// What went well goes once there was time to read it: on a phone it lies over the buttons of a question. What didn't stays.
+				latest.current.toast = latest.current.toasts.add({ title, variant, timeout: variant === "error" ? 0 : Math.max(5000, title.length * 80) });
+			};
 			quiet();
 			setPending(true);
 			try {
@@ -70,18 +78,16 @@ function Screen({ page }: { page: string }) {
 					body: JSON.stringify(body),
 				});
 				const answer = await parseApiResponse<BlockResponse>(response, "The server didn’t answer. Try again in a moment.");
+				tell(answer);
 				if (mine !== asked.current) return;
 				setBlocks(answer.blocks);
 				setError("");
-				if (answer.toast) {
-					const { message: title, type: variant } = answer.toast;
-					// What went well goes once there was time to read it: on a phone it lies over the buttons of a question. What didn't stays.
-					latest.current.toast = latest.current.toasts.add({ title, variant, timeout: variant === "error" ? 0 : Math.max(5000, title.length * 80) });
-				}
 				// Another screen starts at its top. A list that is only sorted or searched stays where it is.
 				if (place && !place.given) top.current?.scrollIntoView({ block: "start" });
 			} catch (problem) {
-				if (mine === asked.current) setError(problem instanceof Error ? problem.message : String(problem));
+				const wrong = problem instanceof Error ? problem : new Error(String(problem));
+				tell(wrong);
+				if (mine === asked.current) setError(wrong.message);
 			} finally {
 				under.current.delete(what);
 				if (mine === asked.current) setPending(false);

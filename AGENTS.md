@@ -197,6 +197,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/places.ts`        | The admin's pages (`PAGES`) and the shape of a place. Pure, because the admin in the browser reads it too |
 | `src/admin/index.tsx`         | Flight's pages in the admin, in React: gets a screen's blocks from the server, sends what is pressed, and remembers how a list was left |
 | `src/admin/Blocks.tsx`        | Draws those blocks. What isn't drawn here is drawn by EmDash's own Block Kit                    |
+| `src/admin/answers.ts`        | What is still said of a save that answers after something else was pressed. Pure                  |
 | `src/admin/Find.tsx`          | The window that finds any record or page, and the admin's keys. `keys.ts` holds their rules, pure |
 | `src/admin/Table.tsx`         | The table of every list, made of Kumo's parts. `table.ts` holds its rules, pure                 |
 | `src/admin/Calendar.tsx`      | Draws that calendar, for `Blocks.tsx`                                                            |

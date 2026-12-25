@@ -4,6 +4,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { adsOf } from "../ads.ts";
 import { leftOut } from "../report.ts";
+import { JOBS, type Stuck } from "../jobs.ts";
 import { type Reported, REPORTED_DAYS, sayReported } from "../reports.ts";
 import { brief } from "../time.ts";
 import type { Details } from "../screens.ts";
@@ -62,6 +63,37 @@ export function updated([is, was]: Ran[], now: number): Block[] {
 	];
 }
 
+/** What the server does by itself, and hasn't for hours. */
+export function halted(stopped: Stuck[], now: number): Block[] {
+	if (stopped.length === 0) return [];
+	const since = (at: number) => {
+		const hours = Math.floor((now - at) / 3600);
+		return hours < 48 ? `${hours} hours ago` : `${Math.floor(hours / 24)} days ago`;
+	};
+	const isAll = stopped.length === Object.keys(JOBS).length;
+	return [
+		{
+			type: "banner",
+			variant: "alert",
+			title: isAll ? "This server does nothing by itself any more" : "Something this server does by itself stopped",
+			description: isAll
+				? "Ads go on, but nothing below has worked for hours. In Cloudflare’s dashboard, look at the Worker’s triggers: it needs one that runs every minute."
+				: "Ads go on as they are. It is tried again every hour. If it doesn’t work by tomorrow, look for a newer version, or report what went wrong.",
+		},
+		table(
+			[
+				{ key: "what", label: "" },
+				{ key: "said", label: "" },
+			],
+			stopped.map(({ name, worked, error }) => ({
+				what: JOBS[name],
+				said: `Last worked ${since(worked)}. ${error ? `What went wrong: ${error}` : "It didn’t say what went wrong."}`,
+			})),
+			"",
+		),
+	];
+}
+
 /** What is live, what needs attention and what ends soon. */
 export function overview(
 	all: Records,
@@ -73,6 +105,7 @@ export function overview(
 	given: Record<string, string>,
 	did: Map<number, Lately> = new Map(),
 	emails?: Details["emails"],
+	stopped: Stuck[] = [],
 	reported: Reported[] = [],
 ): Block[] {
 	const title: Block = { type: "header", text: "Overview" };
@@ -80,7 +113,8 @@ export function overview(
 	// Hidden steps can be found again for as long as they matter.
 	const again = all.has.hidden && (guiding(all) || starting(all)) ? [steps(true)] : [];
 	// Until something is booked, the rest would only be empty lists.
-	if (all.has.flights === 0 && all.has.requests === 0) return [title, ...first, ...(all.placements.length > 0 ? [booking(all, today)] : []), ...again];
+	if (all.has.flights === 0 && all.has.requests === 0)
+		return [title, ...halted(stopped, now), ...first, ...(all.placements.length > 0 ? [booking(all, today)] : []), ...again];
 	const soon = new Date(Date.parse(`${today}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
 	const live = stood.filter((one) => RUNNING.includes(one.state));
 	const attention = stood.filter(needsAttention);
@@ -169,6 +203,7 @@ export function overview(
 	);
 	return [
 		title,
+		...halted(stopped, now),
 		...first,
 		...(emails?.error
 			? [
@@ -258,7 +293,7 @@ export function overview(
 						type: "banner",
 						variant: "alert",
 						title: "Some counts were left out",
-						description: `A flight counts only so many of a kind in one placement in a day, to stop a flood. ${over.refused.toLocaleString("en-US")} came after that, all time. If they were real readers, raise the limit on their site’s screen.`,
+						description: `A flight counts only so many of a kind in one placement in a day, to stop a flood. ${over.refused.toLocaleString("en-US")} came after that in the last ${LATELY} days. If they were real readers, raise the limit on their site’s screen.`,
 					} as Block,
 				]
 			: []),
@@ -267,6 +302,6 @@ export function overview(
 		...lists,
 		{ type: "actions", elements: [link("How this server works", `${server}/`)] },
 		...again,
-		...(all.refused.length > 0 ? [{ type: "context", text: leftOut(all.refused) } as Block] : []),
+		...(all.refused.length > 0 ? [{ type: "context", text: `Last ${LATELY} days. ${leftOut(all.refused)}` } as Block] : []),
 	];
 }

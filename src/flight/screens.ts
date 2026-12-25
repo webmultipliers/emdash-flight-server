@@ -33,6 +33,7 @@ import type { Image } from "./library.ts";
 import type { Links } from "./links.ts";
 import type { Attempt, PayAccount } from "./pay.ts";
 import type { Pick } from "./pick.ts";
+import type { Stuck } from "./jobs.ts";
 import type { Invoice } from "./invoices.ts";
 import type { Proposal } from "./proposals.ts";
 import type { Listing } from "./screens/invoices.ts";
@@ -97,6 +98,8 @@ export interface Details {
 	tested?: Tested | null;
 	/** On the Requests and Emails screens, and on an administrator’s Overview: whether emails can be sent, and why the latest to the administrators wasn't. */
 	emails?: { on: boolean; error: string };
+	/** On an administrator’s Overview: what the server does by itself, and hasn’t for hours. */
+	stopped?: Stuck[];
 	/** The creative's preview token, while its link works. */
 	preview?: string;
 	/** On a placement's screen: the link to choose its spot, and what was chosen. */
@@ -168,6 +171,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 			given,
 			details.lately,
 			details.emails,
+			details.stopped,
 			details.reported,
 		);
 		return [heading, ...(details.news?.length ? update(details.news) : updated(details.ran ?? [], now)), ...rest];

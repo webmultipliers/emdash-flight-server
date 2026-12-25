@@ -105,6 +105,14 @@ export async function known(db: D1Database, links: string[], now: number): Promi
 	return new Map(results.map(({ url, state, says }) => [url, { state, says }]));
 }
 
+/** Forget what was found out over a month ago. */
+export async function forgetFollowed(db: D1Database, now: number): Promise<void> {
+	await db
+		.prepare("DELETE FROM followed WHERE at < ?")
+		.bind(now - KEEP)
+		.run();
+}
+
 /**
  * What is known about some links. One that is new, or was opened over a week
  * ago, is opened now, because someone is looking at its ad.
@@ -121,7 +129,6 @@ export async function followed(db: D1Database, links: string[], server: string, 
 	);
 	if (fresh.length > 0)
 		await db.batch([
-			db.prepare("DELETE FROM followed WHERE at < ?").bind(now - KEEP),
 			...fresh.map(({ url, state, says }) =>
 				db
 					.prepare(

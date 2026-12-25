@@ -535,11 +535,13 @@ export async function lookForPayments(db: D1Database, now: number, hourly: boole
 			return;
 		}
 		let all = true;
+		const wrong: unknown[] = [];
 		const keep = async (step: () => Promise<void>) =>
 			step().catch((error) => {
 				all = false;
 				if (error instanceof Refused) throw error;
 				console.error("[flight] A payment wasn't kept:", error);
+				wrong.push(error);
 			});
 		// Payments first, also those nobody heard of, so that what went back finds its own.
 		for (const one of news.checkouts) await keep(() => settle(db, one, now));
@@ -567,6 +569,8 @@ export async function lookForPayments(db: D1Database, now: number, hourly: boole
 				.bind(all ? 1 : 0, until, account.secret, until < now ? account.reach * 2 : 0),
 			...(all && lost && (await db.prepare("SELECT 1 FROM payments WHERE source <> '' LIMIT 1").first()) ? [alerting(db, gap(lost[0], lost[1]), now)] : []),
 		]);
+		// The others are kept, and whoever asked hears that this one isn't (jobs.ts).
+		if (wrong.length > 0) throw wrong[0];
 	} catch (error) {
 		if (!(error instanceof Refused)) throw error;
 		await failed(db, account, error, now);

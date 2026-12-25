@@ -50,6 +50,7 @@ import { onSites } from "./sites.ts";
 import { toLibrary } from "./pictures.ts";
 import { type Own, picturesOf } from "./shelf.ts";
 import { talkOn, weWrote } from "./talk.ts";
+import { stuck } from "./jobs.ts";
 import { canSee, fitting, jobLog, people, permit, reaches, setJob, whoIs } from "./staff.ts";
 import { load, isListed, type Want, wantOf } from "./load.ts";
 import {
@@ -446,6 +447,8 @@ async function act(
 			const to = { starts: String(starts ?? ""), ends: String(ends ?? "") };
 			// A flight shows only on its order's days, so those go along, or the bar would stay where it was.
 			const days = orderDays(order, flight, to);
+			if (days && (await reaches(db, actor, "orders", order.id)))
+				throw new Problem("Nothing was moved. Its order is also used on a site you don’t work on, and its days would change. Ask an administrator.");
 			if (days && all.flights.some((each) => each.order_id === order.id && each.id !== flight.id))
 				throw new Problem(
 					`Nothing was moved. ${named(all).order(order)} runs ${when(order.starts, order.ends).replaceAll("\u00a0", " ").toLowerCase()} and has other flights, so change its days on the order first.`,
@@ -628,7 +631,7 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	}
 	if (isListed(view)) return wantOf({ view, id, given }, now);
 	const sponsor = (name: string) => [Number(given[name]) || 0];
-	if (view === "overview" || view === "deals") return { now, current: true };
+	if (view === "overview" || view === "deals") return { now, current: true, refused: view === "overview" };
 	if (view === "availability") return { now, current: true, ahead: true };
 	if (view === "accounts") return { now, choices: ["sponsors"], ids: { sponsors: sponsor("sponsor") } };
 	if (view === "test") return { now, current: true, choices: ["sponsors"], ids: { sponsors: sponsor("beside") } };
@@ -937,6 +940,7 @@ export function createPlugin() {
 							news,
 							ran,
 							emails,
+							stopped: view === "overview" && !person.job ? await stuck(db, now) : undefined,
 							guide,
 							asked,
 							said,

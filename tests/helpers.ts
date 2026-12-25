@@ -131,7 +131,7 @@ export async function everything(db: D1Database): Promise<Records> {
 		const { results } = await db.prepare(`SELECT id FROM ${table} ${kind === "letters" ? "WHERE status <> 'skipped'" : ""}`).all<{ id: number }>();
 		ids[kind] = results.map((one) => one.id);
 	}
-	return load(db, { now: NOW, ids });
+	return load(db, { now: NOW, ids, refused: true });
 }
 
 /** The part of R2 that Flight uses, in memory. Each file says when it was put there, in seconds. */

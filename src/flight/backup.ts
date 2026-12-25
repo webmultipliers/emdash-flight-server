@@ -79,6 +79,7 @@ export const LEFT_OUT = [
 	"request_senders",
 	"alerts",
 	"watched",
+	"jobs",
 	"picks",
 	"pulse",
 	"staff",

@@ -29,6 +29,7 @@ import { closePages, connectPay, lookForPayments, openPayment } from "../src/fli
 import { readPicture, tidyPictures } from "../src/flight/pictures.ts";
 import { ready } from "../src/flight/schema.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
+import { answering } from "../src/flight/speaking.ts";
 import { forget, history, remove, type Values } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
 import { ACTOR, add, d1, everything, NOW, setUp, storage } from "./helpers.ts";
@@ -516,6 +517,11 @@ test("the page says what a change comes to, and each press does what its button 
 	assert.match(menu, /From 20% to 60% needs no answer when the views are free\. Shop answers anything else\./);
 	assert.match(menu, /Up to 10 in all need no answer/);
 	assert.ok(!menu.includes("Another picture"), "a text ad has none");
+	sqlite.exec("UPDATE sites SET language = 'es'");
+	const spanish = await answering(() => words("?change"));
+	assert.match(spanish, /Ver cuánto cuesta/);
+	assert.ok(!spanish.includes("See what it costs"));
+	sqlite.exec("UPDATE sites SET language = 'en'");
 	assert.match(await words("?change=share&voice="), /role="alert">Write a share from 1 to 100/);
 	assert.match(await words("?change=share&voice=60"), /\$423\.56 more, for the 21 days after today[\s\S]*<button>Pay \$423\.56<\/button>/);
 	assert.match(await (await press("?change=share&voice=60")).text(), /To the payment page/);

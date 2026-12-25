@@ -47,7 +47,10 @@ test("a sponsor approves the ad as it is, once, and a later change asks them aga
 	assert.equal((await answersOn(db, creative)).length, 1);
 	assert.deepEqual(alerts(), ["A sponsor approved their ad (order #1)"]);
 	assert.deepEqual([(await latest()).actor, (await latest()).what], ["The sponsor", "Approved, on the page of order #1"]);
-	assert.match(await read(), /You approved this ad/);
+	assert.match(await read(), /You approved this ad<\/strong>, on January 10, 2027/);
+	// It is January 11 there already.
+	db.prepare("UPDATE sites SET time_zone = 'Pacific/Kiritimati'").run();
+	assert.match(await read(), /You approved this ad<\/strong>, on January 11, 2027/);
 	await add(db, "creatives", { desc: "Something else." }, creative);
 	assert.match(await read(), /Approve this ad/);
 });

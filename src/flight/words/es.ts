@@ -146,6 +146,7 @@ export default {
 	"Your ad has {0}% of the views{1}.": "Tu anuncio tiene el {0}% de las visualizaciones{1}.",
 	" until {0}": " hasta el {0}",
 	"New share, in percent": "Nuevo porcentaje",
+	"See what it costs": "Ver cuánto cuesta",
 	"Take a break": "Haz una pausa",
 	"Your ad stops for some days, and gets as many days more at the end. It costs nothing.":
 		"Tu anuncio para unos días y recibe otros tantos al final. No cuesta nada.",

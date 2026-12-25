@@ -1245,8 +1245,8 @@ async function soldAndGot(db: D1Database, booked: Records, now: number): Promise
 }
 
 /** What readers did in an ad besides opening it, such as pressing one of its cards. */
-function didBox(ad: Creative, acts: Act[], several: boolean): string {
-	const its = tellActs(ad, acts);
+function didBox(ad: Creative, acts: Act[], several: boolean, zone: string): string {
+	const its = tellActs(ad, acts, zone);
 	if (!its) return "";
 	return `<h3>${esc(its.title)}${several ? `: “${esc(saying(ad))}”` : ""}</h3>
 	<table><tbody>${its.rows.map((one) => `<tr><th scope="row">${esc([one.what, one.says].filter(Boolean).join(": "))}</th><td>${one.times.toLocaleString(locale())}</td></tr>`).join("")}</tbody></table>
@@ -1345,7 +1345,7 @@ async function onSite(db: D1Database, booked: Records, now: number): Promise<str
 						)
 					: ""
 			}
-			${booked.creatives.map((ad) => didBox(ad, acts, booked.creatives.length > 1)).join("")}
+			${booked.creatives.map((ad) => didBox(ad, acts, booked.creatives.length > 1, booked.sites[0]?.time_zone ?? "UTC")).join("")}
 			${short ? `<div class="shown">${days}</div><div class="printed">${short}</div>` : days}`
 	}
 	${folded(
@@ -1645,10 +1645,10 @@ function againBox({ key, page: own, pictures, ads: every }: Theirs, sites: Site[
 }
 
 /** What a sponsor and the website wrote to each other about an ad, and what became of each change, and a box to write more. */
-function talkBox(ad: Creative, answers: Answer[], talk: Talk, name: string, path: string, unkept?: Unkept): string {
+function talkBox(ad: Creative, answers: Answer[], talk: Talk, name: string, path: string, zone: string, unkept?: Unkept): string {
 	const lines = story(ad, answers, talk).map(
 		(one) =>
-			`<li><p class="hint">${one.side === "sponsor" ? t`You` : esc(name)}, ${esc(date(new Date(one.at * 1000).toISOString().slice(0, 10)))}</p>${one.what ? `<p><strong>${esc(one.what)}</strong></p>` : ""}${paragraphs(one.words)}</li>`,
+			`<li><p class="hint">${one.side === "sponsor" ? t`You` : esc(name)}, ${esc(date(dayIn(one.at, zone)))}</p>${one.what ? `<p><strong>${esc(one.what)}</strong></p>` : ""}${paragraphs(one.words)}</li>`,
 	);
 	const written = unkept?.words !== undefined;
 	const old = lines.length - RECENT;
@@ -1682,6 +1682,8 @@ async function answering(
 	name: string,
 	path: string,
 	now: number,
+	/** The site's time zone. */
+	zone: string,
 	sizes: string[],
 	talk: Talk,
 	/** Whether it is as they sent it with their request, which needs no second yes. */
@@ -1706,7 +1708,7 @@ async function answering(
 	const stands = change
 		? `<p class="box">${t`<strong>${versions.length > 1 ? t`Your ${versions.length} versions were sent.` : t`Your change was sent.`}</strong> The ad stays as it is until ${esc(name)} answers.`}</p>`
 		: good
-			? `<p class="box">${t`<strong>${good.status === "used" ? t`This is the ad as you wrote it${good.version > 1 || answers.some((one) => one !== good && sentTogether(one, good)) ? t` in version ${good.version}` : ""}` : t`You approved this ad`}</strong>, on ${esc(date(new Date(good.at * 1000).toISOString().slice(0, 10)))}.`}</p>`
+			? `<p class="box">${t`<strong>${good.status === "used" ? t`This is the ad as you wrote it${good.version > 1 || answers.some((one) => one !== good && sentTogether(one, good)) ? t` in version ${good.version}` : ""}` : t`You approved this ad`}</strong>, on ${esc(date(dayIn(good.at, zone)))}.`}</p>`
 			: own
 				? `<p class="box"><strong>${t`This is the ad as you sent it.`}</strong></p>`
 				: `
@@ -1769,7 +1771,7 @@ async function answering(
 			</form>
 		</details>
 		${redeemBox(ad, name, path)}
-		${talkBox(ad, answers, talk, name, path, unkept)}</section>`;
+		${talkBox(ad, answers, talk, name, path, zone, unkept)}</section>`;
 	// It is open as long as something about it is to be done or read.
 	const quiet = alike && (good || own) && !change && !dropped && !unkept && story(ad, answers, talk).length === 0;
 	return quiet ? `<details><summary>${t`The same ad in ${ad.img_width} × ${ad.img_height}`}</summary>${section}</details>` : section;
@@ -1801,7 +1803,8 @@ async function standingPage(
 				? { is: t`Declined`, means: t`${name} can’t run this one.` }
 				: stageOf(booked, name, now);
 	const ads = booked?.creatives.length ? adsOf(booked, dayIn(now, booked.sites[0]?.time_zone ?? "UTC")) : one ? [askedAd(one, by ? undefined : site)] : [];
-	const today = dayIn(now, booked?.sites[0]?.time_zone ?? "UTC");
+	const zone = booked?.sites[0]?.time_zone ?? "UTC";
+	const today = dayIn(now, zone);
 	let needs: Need[] = [];
 	if (booked && order && answerable(order) && !lapsed(order, today) && (order.ends === "" || order.ends >= today)) {
 		const ids = booked.creatives.map((ad) => ad.id);
@@ -1817,6 +1820,7 @@ async function standingPage(
 				name,
 				pathname,
 				now,
+				zone,
 				sizes,
 				talk,
 				isAsSent(order, ad, one ? [one] : []),
@@ -1913,7 +1917,7 @@ function agreementBox(papers: Papers, booked: Records | null, name: string, toda
 	}${papers.accepted
 		.map(
 			(one) =>
-				`<p><a href="${esc(path)}?agreement=${one.id}">${t`Insertion order ${esc((JSON.parse(one.words) as Words).number)}, accepted on ${esc(date(new Date(one.at * 1000).toISOString().slice(0, 10)))}`}</a></p>`,
+				`<p><a href="${esc(path)}?agreement=${one.id}">${t`Insertion order ${esc((JSON.parse(one.words) as Words).number)}, accepted on ${esc(date(dayIn(one.at, booked.sites[0]?.time_zone ?? "UTC")))}`}</a></p>`,
 		)
 		.join("")}`;
 }

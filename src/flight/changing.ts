@@ -93,7 +93,7 @@ function menuPage(booked: Records, pack: Package, name: string, path: string, to
 							alone,
 							`name="voice" type="number" inputmode="numeric" min="1" max="100" value="${value("share", "voice")}"`,
 						),
-						"See what it costs",
+						t`See what it costs`,
 					)}</section>`
 				: ""
 		}

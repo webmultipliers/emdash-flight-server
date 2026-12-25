@@ -12,7 +12,7 @@ import type { Audited } from "./audit.ts";
 import { authorizing } from "./billing.ts";
 import { load } from "./load.ts";
 import { CREDITED, decimals, fromUnits, owing, partOf, priceIn, toUnits } from "./orders.ts";
-import { type Lines, pricedLines } from "./prices.ts";
+import { isPaid, type Lines, pricedLines } from "./prices.ts";
 import { closePages } from "./pay.ts";
 import { ready } from "./schema.ts";
 import { beyond } from "./scope.ts";
@@ -84,11 +84,14 @@ export const fitsOn = (order: Order, lines: Credit[], today: string): number =>
 
 /**
  * What a booking that got less than it was sold fell short by, as a part of its
- * price. A proposal for the operator, who gives it or doesn't. Null where the
+ * price. A proposal for the operator, who gives it or doesn't. A flight that is
+ * traded or given free counts for nothing here. Null where the
  * price has no days to be spread over, nothing fell short, or a mention is in
  * the same price and nobody said how much of it that is.
  */
-export function shortfall(order: Order, found: Audited[], lines: Credit[], all: Lines): number | null {
+export function shortfall(order: Order, audited: Audited[], lines: Credit[], all: Lines): number | null {
+	const aside = new Set(all.flights.filter((one) => !isPaid(order, one)).map((one) => one.id));
+	const found = audited.filter((one) => !aside.has(one.flight));
 	if (order.kind !== "paid" || found.length === 0 || unknownPart(order, all)) return null;
 	const priced = pricedLines(order, all);
 	const lost = found.reduce((sum, one) => {
@@ -104,7 +107,10 @@ export function shortfall(order: Order, found: Audited[], lines: Credit[], all: 
 
 /** Whether an order's price is also for a newsletter, a post or an episode, and nothing says how much of it. */
 export const unknownPart = (order: Order, all: Lines): boolean =>
-	order.kind === "paid" && order.amount !== null && all.mentions.some((one) => one.order_id === order.id) && pricedLines(order, all) === null;
+	order.kind === "paid" &&
+	order.amount !== null &&
+	all.mentions.some((one) => one.order_id === order.id && isPaid(order, one)) &&
+	pricedLines(order, all) === null;
 
 /** Whoever works on some sites only can't change a balance that is also another site's. */
 async function allowed(db: D1Database, { sites }: Actor, sponsor: number): Promise<void> {

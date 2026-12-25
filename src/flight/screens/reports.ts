@@ -157,7 +157,7 @@ export function reports(
 ): Block[] {
 	const { sponsor, from, to, rows, total: totals } = shown;
 	const file = `${server}/_emdash/admin/flight-report.csv?${new URLSearchParams({ sponsor: String(sponsor), from, to })}`;
-	const traded = trades(all.orders, shown);
+	const traded = trades(all, shown);
 	const byDay = grouped(rows, (row) => ({ day: row.day })).sort((a, b) => b.day.localeCompare(a.day));
 	return [
 		{ type: "header", text: "Reports" },
@@ -255,7 +255,7 @@ export function reports(
 					blocks: [
 						{
 							type: "context",
-							text: "Orders that run on these days. Cash, trades and what you gave free are never added together: a value you stated is no money. Only you see this.",
+							text: "Orders that run on these days. Cash, trades and what you gave free are never added together: a value you stated is no money. An order that is paid and traded in parts is on the line of each. Only you see this.",
 						},
 						table(
 							[
@@ -280,12 +280,12 @@ export function reports(
 											{ key: "worth", label: "It is worth" },
 											{ key: "value", label: "Yours would have cost" },
 										],
-										traded.map((one) => ({
+										traded.map(({ order: one, amount }) => ({
 											open: open("orders", one.id, one.name || "Order"),
 											sponsor: all.sponsors.find((each) => each.id === one.sponsor_id)?.name ?? "",
 											trade: one.trade || "Not said",
 											worth: one.trade_value === null ? "No value stated" : priceIn(one.trade_value, one.currency),
-											value: one.amount === null ? "No value stated" : priceIn(one.amount, one.currency),
+											value: amount === null ? "No value stated" : priceIn(amount, one.currency),
 										})),
 										"",
 									),

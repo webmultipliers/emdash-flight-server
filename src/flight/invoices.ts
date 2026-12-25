@@ -224,7 +224,7 @@ export async function writeInvoice(db: D1Database, id: number, values: Values, a
 		site: site.name,
 		about: `Advertising on ${site.name}, ${span(order.starts, order.ends)}${amount < (order.amount ?? 0) ? `: ${priceIn(amount, order.currency)} of ${priceIn(order.amount ?? 0, order.currency)}` : ""}`,
 		// All of them on every invoice, with the tax in their prices: payments aren't tied to a line.
-		lines: orderLines(order, all, tax > 0 ? " with tax" : "").filter(([name]) => !["Dates", "Payment", "Renewing"].includes(name)),
+		lines: orderLines(order, all, { taxed: tax > 0 ? " with tax" : "" }).filter(([name]) => !["Dates", "Payment", "Renewing"].includes(name)),
 		tax: tax > 0 ? short(values, "tax_label", "the name of the tax") || site.tax_label || "Tax" : "",
 		reference: order.reference,
 		note: short(values, "note", "the note"),

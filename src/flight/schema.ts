@@ -823,6 +823,8 @@ export const MIGRATIONS: string[][] = [
 		"ALTER TABLE sites ADD COLUMN waits INTEGER NOT NULL DEFAULT 0",
 		"CREATE INDEX creatives_needs ON creatives (needs) WHERE needs <> ''",
 	],
+	// 0.68.0: a line of a paid order that is traded or given free (prices.ts). Empty is paid.
+	["ALTER TABLE flights ADD COLUMN pays TEXT NOT NULL DEFAULT ''", "ALTER TABLE mentions ADD COLUMN pays TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: the token secret, once the tables are there. */

@@ -435,7 +435,7 @@ const ROWS: Partial<Record<Listed, [Many, string][]>> = {
 	sponsors: PARTS.sponsors,
 	orders: [
 		["flights", `WHERE f.order_id ${IN()}`],
-		["mentions", `WHERE order_id ${IN()} AND price IS NOT NULL`],
+		["mentions", `WHERE order_id ${IN()} AND (price IS NOT NULL OR pays <> '')`],
 	],
 	creatives: [["flights", `WHERE f.creative_id ${IN()}`]],
 	issues: PARTS.issues,
@@ -493,8 +493,8 @@ function first(db: D1Database, want: Want, part: Part | undefined, today: string
 		const its = "starts <= ?1 AND (ends = '' OR ends >= ?2) AND (?3 = 0 OR sponsor_id = ?3)";
 		add("orders", `WHERE ${its}`, to, from, sponsor);
 		// What a part of a price comes to can depend on the prices of its lines.
-		add("flights", `WHERE f.price IS NOT NULL AND f.order_id IN (SELECT id FROM orders WHERE ${its})`, to, from, sponsor);
-		add("mentions", `WHERE price IS NOT NULL AND order_id IN (SELECT id FROM orders WHERE ${its})`, to, from, sponsor);
+		add("flights", `WHERE (f.price IS NOT NULL OR f.pays <> '') AND f.order_id IN (SELECT id FROM orders WHERE ${its})`, to, from, sponsor);
+		add("mentions", `WHERE (price IS NOT NULL OR pays <> '') AND order_id IN (SELECT id FROM orders WHERE ${its})`, to, from, sponsor);
 	}
 	return reads;
 }

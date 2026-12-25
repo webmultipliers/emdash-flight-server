@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.68.0
+
+- **One order can be part paid and part traded.** A sponsor pays $100 for the ad and mentions you in return for the post: that is one order now, with one page for them. Open the order, and under **What each line costs** say for each line whether it is paid, traded or given free. What a traded line would have cost is yours to state, and is never a part of the order's price. [How it works](docs/payments.md#pay-for-one-part-and-trade-for-another).
+- **Money goes by what is paid.** What the order owes, its invoices, suggested credit, what each month earned, effective rates and shares for other people leave the rest out. Reports has such an order under cash and under trades, each with its own part, and never a sum of the two.
+- **The sponsor reads which part is a trade**: on the page of their booking, and on a proposal or an insertion order together with what you get for it. The value you state is only for you. Whoever accepted an insertion order is asked again when a line of it becomes a trade.
+- **Orders for other tools have two more columns**, `traded` and `given_free`.
+- If Claude or another app uses this server, turn **Agent access** off and on again under **Plugins** after updating. It can say how a line is paid too.
+- **Going back:** a server can't go back to a version before this one, because an older one would take what a traded line would have cost for money.
+
 ## 0.67.1
 
 - **Three packages this server is made with are newer**, because their older versions have known problems. Only one of the three is in a running server, in EmDash's WordPress import, which only an administrator can open. Readers and sponsors never reached it, and your ads, records and pages stay as they are.

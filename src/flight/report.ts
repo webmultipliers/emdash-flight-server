@@ -8,7 +8,7 @@
 import { CLICKS_NOTE, PLACES, type Tracked, tracked } from "./clicks.ts";
 import { type Ad, saying } from "./creative.ts";
 import { bringing, BRINGS, fromUnits, owing, partOf, shared } from "./orders.ts";
-import { earnedBy, type Lines, pricedLines, sumOf } from "./prices.ts";
+import { asideOf, earnedBy, isPaid, type Lines, pricedLines, sumOf } from "./prices.ts";
 import { listOf } from "./scope.ts";
 import { ready } from "./schema.ts";
 import type { Order } from "./store.ts";
@@ -197,7 +197,7 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 			.bind(Date.parse(`${from}T00:00:00Z`) / 1000 - 14 * 3600, sponsor),
 		db
 			.prepare(
-				`SELECT t.placement_id, CASE WHEN f.tier IN ('affiliate', 'network') THEN f.tier WHEN o.kind = 'house' THEN o.kind WHEN o.kind = 'paid' THEN 'cash' WHEN o.trade <> '' OR o.trade_value IS NOT NULL THEN 'trade' ELSE 'free' END AS ran,
+				`SELECT t.placement_id, CASE WHEN f.tier IN ('affiliate', 'network') THEN f.tier WHEN o.kind = 'house' THEN o.kind WHEN o.kind = 'paid' THEN COALESCE(NULLIF(f.pays, ''), 'cash') WHEN o.trade <> '' OR o.trade_value IS NOT NULL THEN 'trade' ELSE 'free' END AS ran,
 					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks
 				FROM totals t JOIN flights f ON f.id = t.flight_id JOIN orders o ON o.id = f.order_id
 				WHERE t.day BETWEEN ?1 AND ?2 AND ${of("t.site_id")} GROUP BY 1, 2`,
@@ -313,7 +313,8 @@ export interface Worth {
  * given free and the site's own apart, and each currency too. Nothing is added
  * from one to another. Those without an amount have a line that says so, never
  * a 0. One without a last day has no part. A draft or a cancelled order isn't
- * worth anything yet.
+ * worth anything yet. A paid order that trades or gives away some of its lines
+ * is in each of those lines with that part of it.
  */
 export function money(all: Lines & { orders: Order[] }, { sponsor, from, to }: Asked): Worth[] {
 	const { orders } = all;
@@ -321,24 +322,33 @@ export function money(all: Lines & { orders: Order[] }, { sponsor, from, to }: A
 		const pieces = one.ends === "" ? null : pricedLines(one, all);
 		return pieces ? earnedBy(pieces, { starts: from, ends: to }) : partOf(one, { starts: from, ends: to });
 	};
-	const groups = new Map<string, Order[]>();
+	type Bit = Pick<Order, "amount" | "trade_value"> & { part: number | null; paid: number };
+	const groups = new Map<string, Bit[]>();
 	const kinds = Object.keys(BRINGS) as (keyof typeof BRINGS)[];
 	for (const one of orders) {
 		const days = shared(one, { starts: from, ends: to });
 		if ((sponsor !== 0 && one.sponsor_id !== sponsor) || !["authorized", "paused", "completed"].includes(one.status) || days.starts > days.ends) continue;
 		// The site's own ads need no price.
 		if (one.kind === "house" && one.amount === null) continue;
-		// A currency says nothing about an order without any amount.
-		const none = one.amount === null;
-		const key = JSON.stringify([kinds.indexOf(bringing(one)), Number(none), none && one.trade_value === null ? "" : one.currency]);
-		groups.set(key, [...(groups.get(key) ?? []), one]);
+		const add = (kind: keyof typeof BRINGS, bit: Bit) => {
+			// A currency says nothing about an order without any amount.
+			const none = bit.amount === null;
+			const key = JSON.stringify([kinds.indexOf(kind), Number(none), none && bit.trade_value === null ? "" : one.currency]);
+			groups.set(key, [...(groups.get(key) ?? []), bit]);
+		};
+		add(bringing(one), { amount: one.amount, trade_value: one.kind === "comp" ? one.trade_value : null, part: within(one), paid: owing(one, to).paid });
+		for (const { pays, amount, pieces } of asideOf(one, all))
+			add(pays, {
+				...{ amount, trade_value: pays === "trade" ? one.trade_value : null, paid: 0 },
+				part: one.ends === "" ? null : earnedBy(pieces, { starts: from, ends: to }),
+			});
 	}
 	return [...groups]
 		.sort(([a], [b]) => a.localeCompare(b))
 		.map(([key, some]): Worth => {
 			const [at, none, currency] = JSON.parse(key) as [number, number, string];
 			const kind = kinds[at];
-			const add = (of: (one: Order) => number | null) =>
+			const add = (of: (one: Bit) => number | null) =>
 				`${fromUnits(
 					some.reduce((so, one) => so + (of(one) ?? 0), 0),
 					currency,
@@ -349,8 +359,8 @@ export function money(all: Lines & { orders: Order[] }, { sponsor, from, to }: A
 				what: BRINGS[kind],
 				orders: some.length,
 				amount: none ? unsaid : add((one) => one.amount),
-				part: none ? unsaid : add(within),
-				paid: kind === "cash" && !none ? add((one) => owing(one, to).paid) : "",
+				part: none ? unsaid : add((one) => one.part),
+				paid: kind === "cash" && !none ? add((one) => one.paid) : "",
 				received:
 					kind !== "trade"
 						? ""
@@ -361,16 +371,13 @@ export function money(all: Lines & { orders: Order[] }, { sponsor, from, to }: A
 		});
 }
 
-/** The trades that run in these days, with what was received for each. */
-export const trades = (orders: Order[], { sponsor, from, to }: Asked): Order[] =>
-	orders.filter((one) => {
-		const days = shared(one, { starts: from, ends: to });
-		return (
-			bringing(one) === "trade" &&
-			(sponsor === 0 || one.sponsor_id === sponsor) &&
-			["authorized", "paused", "completed"].includes(one.status) &&
-			days.starts <= days.ends
-		);
+/** The trades that run in these days, with what was received for each. Of a paid order, only the lines that are traded. */
+export const trades = (all: Lines & { orders: Order[] }, { sponsor, from, to }: Asked): (Pick<Order, "amount"> & { order: Order })[] =>
+	all.orders.flatMap((order) => {
+		const days = shared(order, { starts: from, ends: to });
+		if ((sponsor !== 0 && order.sponsor_id !== sponsor) || !["authorized", "paused", "completed"].includes(order.status) || days.starts > days.ends) return [];
+		if (bringing(order) === "trade") return [{ order, amount: order.amount }];
+		return asideOf(order, all).flatMap(({ pays, amount }) => (pays === "trade" ? [{ order, amount }] : []));
 	});
 
 /** What an order's flat price came to so far, in its currency's smallest unit. Null where there is nothing to divide by. */
@@ -388,10 +395,14 @@ export interface Rates {
  * for a thousand seen, and for a click. Its price is spread evenly over its days,
  * so one that is still running isn't judged by days to come. Where its lines
  * have prices, only its flights' count, because only they are counted here.
- * Null without a price or a last day, or before it starts.
+ * A flight of a paid order that is traded or free has no part in it. Null
+ * without a price or a last day, or before it starts.
  */
-export function rates(order: Order, counts: { served: number; seen: number; clicks: number }, today: string, all: Lines): Rates | null {
+export function rates(order: Order, today: string, all: Lines): Rates | null {
+	const its = all.flights.filter((one) => one.order_id === order.id);
+	const bought = its.filter((one) => isPaid(order, one));
 	if (
+		(its.length > 0 && bought.length === 0) ||
 		order.amount === null ||
 		order.kind === "house" ||
 		!["authorized", "paused", "completed"].includes(order.status) ||
@@ -405,6 +416,7 @@ export function rates(order: Order, counts: { served: number; seen: number; clic
 	if (flights?.length === 0) return null;
 	const day = (flights ? sumOf(flights) : order.amount) / days(order.ends);
 	const earned = flights ? earnedBy(flights, { starts: order.starts, ends: last }) : day * days(last);
+	const counts = sum(bought);
 	const each = (count: number, by = 1) => (count > 0 ? Math.round((earned / count) * by) : null);
 	return { earned: Math.round(earned), day: Math.round(day), served: each(counts.served, 1000), seen: each(counts.seen, 1000), click: each(counts.clicks) };
 }

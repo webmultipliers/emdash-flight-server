@@ -115,7 +115,7 @@ export function orderTable(orders: Order[], all: Records, day: string, list?: Li
 		orders.map((one) => {
 			const flights = all.flights.filter((flight) => flight.order_id === one.id);
 			const sums = total(flights);
-			const come = rates(one, sums, day, all);
+			const come = rates(one, day, all);
 			const { state, owed: units, due } = owing(one, day);
 			const { by, ...days } = timing(one.starts, one.ends, day);
 			const hold = one.status === "draft" && one.held_until !== "";

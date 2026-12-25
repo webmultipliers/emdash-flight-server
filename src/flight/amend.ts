@@ -21,7 +21,7 @@ import { load } from "./load.ts";
 import { fromUnits, MOST_PARTS, owing, type Part, partsOf, priceIn, renewed, schedule, shared, toUnits } from "./orders.ts";
 import { closePages, openPayment, payAccount, toStripe } from "./pay.ts";
 import { fromLibrary, keepPicture, type Picture, type Shelf, toLibrary } from "./pictures.ts";
-import { divide, piecesOf, pricedLines, sumOf } from "./prices.ts";
+import { divide, isPaid, piecesOf, pricedLines, sumOf } from "./prices.ts";
 import { clean, LONGEST } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { type Actor, type Flight, type Order, type Package, Problem, type Records, save, sayChange, siteOf } from "./store.ts";
@@ -228,11 +228,19 @@ async function reading(db: D1Database, id: number, now: number, sites?: number[]
 }
 type Read = Awaited<ReturnType<typeof reading>>;
 
+/** Whether every flight of an order is a trade or free, or none is. Null when it has both, so that nobody knows what more of the views costs. */
+function isAside(order: Order, all: Records): boolean | null {
+	const its = all.flights.filter((one) => one.order_id === order.id && one.enabled);
+	const aside = its.filter((one) => !isPaid(order, one)).length;
+	return aside === 0 ? false : aside === its.length ? true : null;
+}
+
 /** What an order's flights cost: their own prices, or all of it when it is for nothing else. Null when nobody knows. */
 function adPrice(order: Order, all: Records): number | null {
+	if (isAside(order, all) !== false) return null;
 	const pieces = pricedLines(order, all);
 	if (pieces) return sumOf(pieces.filter((one) => one.flight !== 0));
-	return all.mentions.some((one) => one.order_id === order.id) ? null : order.amount;
+	return all.mentions.some((one) => one.order_id === order.id && isPaid(order, one)) ? null : order.amount;
 }
 
 /** What an order's price is for, or null when nothing can be worked out from it. */
@@ -279,7 +287,11 @@ export function weigh(read: Read, wish: Wish): Weighed | string {
 	if (left === 0) return "Today is your ad’s last day, so there is nothing left to change.";
 	const basis = basisOf(read, was);
 	const price =
-		order.kind !== "paid" ? 0 : basis === null || left === null ? null : Math.round((basis.amount * (wish.voice - was) * left) / (basis.voice * basis.days));
+		order.kind !== "paid" || isAside(order, all)
+			? 0
+			: basis === null || left === null
+				? null
+				: Math.round((basis.amount * (wish.voice - was) * left) / (basis.voice * basis.days));
 	const own = (): Weighed["way"] => {
 		if (price === null) return "ask";
 		// Money that went back is no money to give credit for.
@@ -519,7 +531,8 @@ export function partsWith(order: Order, more: number, paid: boolean, today: stri
 /** How often a change is tried again when something else was written meanwhile. */
 const TRIES = 5;
 const ORDER_COLUMNS = ["ends", "amount", "parts", "due"] as const;
-const COPIED = "order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, enabled, pages, except_pages, devices, countries, weekdays, hours";
+const COPIED =
+	"order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, enabled, pays, pages, except_pages, devices, countries, weekdays, hours";
 
 /**
  * Make a change of share or a pause: all of it or none, and only while nothing
@@ -567,16 +580,19 @@ async function make(db: D1Database, id: number, actor: Actor, now: number, by?: 
 			if (order.kind !== "paid" || order.amount === null) return stop("Give the order its price first. Then the change can add to it.");
 			if (!one.paid && order.payment === "paid")
 				return stop("This order is set to Paid by hand, so what is added would count as paid too. Record its payment first, and take that setting off.");
+			if (isAside(order, all))
+				return stop("Its ad is a trade or free, so nothing can be added to its price for it. Change that under “What each line costs” first.");
 			Object.assign(row, { amount: order.amount + price, ...partsWith(order, price, one.paid === 1, today) });
 		}
 		// What is added is for its flights, so their own prices go up by it. Credit leaves them as they are.
 		const priced = piecesOf(order, all).length > 0;
+		const bought = its.filter((flight) => isPaid(order, flight));
 		const added = divide(
 			priced ? Math.max(price, 0) : 0,
-			its.map((flight) => flight.price ?? 0),
+			bought.map((flight) => flight.price ?? 0),
 		);
 		const cost = (flight: Flight): number | null => {
-			const more = added[its.indexOf(flight)];
+			const more = added[bought.indexOf(flight)] ?? 0;
 			return more > 0 ? (flight.price ?? 0) + more : flight.price;
 		};
 		const ads = adPrice(order, all);

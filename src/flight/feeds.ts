@@ -40,13 +40,25 @@ const contact = (text: string): string =>
 		.map(({ who, email }) => (who && email ? `${who} <${email}>` : who || email))
 		.join("; ");
 
-type OrderRow = Order & { sponsor: string; website: string; contact: string; site: string | null; time_zone: string | null };
+type OrderRow = Order & {
+	traded: number | null;
+	given_free: number | null;
+	sponsor: string;
+	website: string;
+	contact: string;
+	site: string | null;
+	time_zone: string | null;
+};
+
+/** In SQL: what the lines of a paid order that are traded or free would have cost, or nothing while one of them has no value. */
+const ASIDE = (pays: string): string =>
+	`(SELECT CASE WHEN o.kind = 'paid' AND COUNT(*) = COUNT(price) THEN SUM(price) END FROM (SELECT price FROM flights WHERE order_id = o.id AND pays = '${pays}' UNION ALL SELECT price FROM mentions WHERE order_id = o.id AND pays = '${pays}'))`;
 
 /** Orders as they are told, the oldest first. `which` is the end of a statement about orders, as o. */
 async function orders(db: D1Database, which: string, values: (string | number)[], people: boolean, now: number): Promise<Told[]> {
 	const { results } = await db
 		.prepare(
-			`SELECT o.*, s.name AS sponsor, s.website, s.contact, ${FOR_SITE("name")} AS site, ${FOR_SITE("time_zone")} AS time_zone
+			`SELECT o.*, s.name AS sponsor, s.website, s.contact, ${FOR_SITE("name")} AS site, ${FOR_SITE("time_zone")} AS time_zone, ${ASIDE("trade")} AS traded, ${ASIDE("free")} AS given_free
 			FROM (${billed("")}) o JOIN sponsors s ON s.id = o.sponsor_id ${which}`,
 		)
 		.bind(...values)
@@ -80,6 +92,8 @@ async function orders(db: D1Database, which: string, values: (string | number)[]
 			next_due: due,
 			next_owed: amount(next, one.currency),
 			invoiced: amount(one.invoiced, one.currency),
+			traded: amount(one.traded, one.currency),
+			given_free: amount(one.given_free, one.currency),
 		};
 	});
 }
@@ -264,7 +278,7 @@ const COLUMNS: Record<string, string[]> = {
 	links: ["day", "sponsor", "kind", "name", "address", "sent", "opened", "clicks", "automatic"],
 	orders: [
 		...["id", "name", "sponsor_id", "sponsor", "website", "contact", "site", "kind", "status", "starts", "ends", "amount", "currency", "paid", "owed"],
-		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited", "next_due", "next_owed", "invoiced"],
+		...["payment", "due", "reference", "renews", "archived", "trade", "trade_value", "credited", "next_due", "next_owed", "invoiced", "traded", "given_free"],
 	],
 	credits: ["id", "day", "what", "credit_id", "sponsor_id", "sponsor", "order_id", "amount", "currency", "why", "until"],
 	earned: ["month", "order_id", "order", "sponsor", "amount", "currency", "of_month", "why", "closed"],

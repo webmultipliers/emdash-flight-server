@@ -91,6 +91,21 @@ One order can be for things that aren't worth the same, such as a sponsored post
 - If you change the order's price yourself, change its lines too.
 - You can change them at any time. For a month that is closed, the difference is a correction in the month that is open.
 
+## Pay for one part and trade for another
+
+A sponsor can pay for the ad and give you something else for the post, in one order.
+
+1. Give the order the price of what is paid, such as $100.
+2. Open **What each line costs**. For the post, choose **Traded** under how it is paid, or **Given free** if you get nothing for it. If only one line is left that is paid, it needs no price of its own.
+3. Next to a traded line you can write what it would have cost. That is the value you state, for your reports. It is never a part of the order's price.
+4. Write **What you got for what is traded**, such as "Two mentions in their newsletter", and what that is worth to you. Press **Save the prices**.
+
+- The order owes only its price. Invoices list only what is paid, and credit, months, effective rates and [shares for other people](accounting.md#shares-for-other-people) go by it too.
+- The page of the booking says which part is for a trade or free. A proposal and an insertion order also say what you get in return. The sponsor never reads the values.
+- **Reports**, **Money** has the order under cash and under trades, with the part of each. They are never added together. Without a value for each traded line, it says that none was stated.
+- When a sponsor asks for [more of the views](selling.md#changes-while-an-ad-runs) of an ad that is traded, it always waits for you.
+- For an order where nothing is paid, choose the kind **Comp or barter** instead. [Give an ad away or trade it](selling.md#give-an-ad-away-or-trade-it) has the steps.
+
 ## Credit for a sponsor
 
 When a booking got fewer views than it was sold, you can owe the sponsor a part of its price instead of money or a free renewal.

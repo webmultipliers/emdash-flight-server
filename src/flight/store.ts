@@ -27,7 +27,7 @@ import { isShared, within } from "./scope.ts";
 import { NEW_KEY, ready } from "./schema.ts";
 import { offerProblems, CEILING, COLOR, KEY, PAPER, type Site } from "./sites.ts";
 import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, pricesOf, readRises, readSeasons, writeRises, writeSeasons } from "./pricing.ts";
-import { divide } from "./prices.ts";
+import { divide, PAYS } from "./prices.ts";
 import { addDays, dayIn, isDay, isTimeZone, weekHourIn, written } from "./time.ts";
 import { readCountries } from "./countries.ts";
 import { campaignOf, readTags, tagged, TAGS } from "./utm.ts";
@@ -246,6 +246,8 @@ export interface Mention {
 	key: string;
 	/** Its own part of the order's price, in the currency's smallest unit, or null where nobody said (prices.ts). */
 	price: number | null;
+	/** Empty where it is paid as its order is, or "trade" or "free" for a line of a paid order that isn't (prices.ts). */
+	pays: string;
 }
 
 /** What a sponsor asked for on a site's page (requests.ts). A stranger wrote it. */
@@ -398,7 +400,7 @@ export interface Order {
 	/** Its price, or for one that isn't paid what it would have cost, as the operator says. */
 	amount: number | null;
 	currency: string;
-	/** What was received for one that isn't paid with money, and what that is worth to the operator, or null. */
+	/** What was received for one that isn't paid with money, or for the lines of a paid one that are traded, and what that is worth to the operator, or null. */
 	trade: string;
 	trade_value: number | null;
 	payment: string;
@@ -472,6 +474,8 @@ export interface Flight {
 	goal: number;
 	/** Its own part of the order's price, in the currency's smallest unit, or null where nobody said (prices.ts). */
 	price: number | null;
+	/** Empty where it is paid as its order is, or "trade" or "free" for a line of a paid order that isn't (prices.ts). */
+	pays: string;
 	last_day: string;
 	last_served: number;
 	served: number;
@@ -874,6 +878,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("rate" in record) values.rate = record.rate === null ? "" : fromUnits(record.rate, record.currency);
 	// A line's price is in its order's currency, which it doesn't know. Left out, it stays (linePrice()).
 	delete values.price;
+	delete values.pays;
 	return values;
 }
 
@@ -1296,10 +1301,15 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 	},
 };
 
-/** A line's own price, where it was said. One that moves to another order leaves its price there. */
-function linePrice(values: Values, order: Order, old?: { order_id: number }): { price?: number | null } {
-	if (values.price !== undefined) return { price: units(values, "price", order.currency, "what it costs") };
-	return old && old.order_id !== order.id ? { price: null } : {};
+/** A line's own price and how it is paid, where that was said. One that moves to another order leaves them there. */
+function linePrice(values: Values, order: Order, old?: { order_id: number }): { price?: number | null; pays?: string } {
+	const moved = old && old.order_id !== order.id;
+	const pays = text(values, "pays");
+	if (!Object.hasOwn(PAYS, pays)) throw new Problem("A line is paid, or it is a trade or free.");
+	return {
+		...(values.price !== undefined ? { price: units(values, "price", order.currency, "what it costs") } : moved && { price: null }),
+		...(values.pays !== undefined ? { pays } : moved && { pays: "" }),
+	};
 }
 
 /** A flight's other ads, and how often its first one shows against them. */
@@ -1489,6 +1499,7 @@ function difference(old: Row, row: Row): string {
 				if (name === "prepaid") return row.prepaid ? "goes live once it is paid" : "no longer goes live by being paid";
 				if (name === "deposit") return row.deposit ? "its first part is enough to go live" : "goes live only once all of it is paid";
 				if (name === "parts") return row.parts ? "the parts it is paid in" : "no longer paid in parts";
+				if (name === "pays") return row.pays === "" ? "paid for with money" : row.pays === "trade" ? "traded, not paid" : "given free, not paid";
 				if (name === "shares") return `the part sold and served ${row.shares ? "shown to" : "hidden from"} its sponsor`;
 				if (name === "tags") return `UTM tags on its link ${row.tags ? "turned on" : "turned off"}`;
 				if (name === "enabled") return row.enabled ? "turned on" : "turned off";
@@ -1507,7 +1518,7 @@ export const sayChange = (old: object, row: object): string => sentence(differen
 export const clean = (table: Table, values: Values, all: Records): Row => CLEAN[table](values, all, undefined);
 
 /** What moves what a line earned, or the day it is earned on. */
-const EARNING = ["price", "starts", "ends", "day", "issue_id", "order_id"];
+const EARNING = ["price", "pays", "starts", "ends", "day", "issue_id", "order_id"];
 
 /**
  * Lines in the log of the orders whose priced lines a save changed. What an
@@ -1526,7 +1537,12 @@ function movedPrices(db: D1Database, table: Table, id: number | null, old: Row |
 		return [log("o, ?4 FROM (SELECT DISTINCT order_id AS o FROM mentions WHERE issue_id = ?5 AND price IS NOT NULL) WHERE changes() > 0", id)];
 	if (table !== "flights" && table !== "mentions") return [];
 	const price = "price" in row ? row.price : (old?.price ?? null);
-	const orders = new Set([...(price !== null ? [Number(row.order_id)] : []), ...((old?.price ?? null) !== null ? [Number(old?.order_id)] : [])]);
+	// One that is traded now and wasn't is no longer shared, also where no line has a price.
+	const swapped = "pays" in row && row.pays !== (old?.pays ?? "");
+	const orders = new Set([
+		...(price !== null || swapped ? [Number(row.order_id)] : []),
+		...(old && (old.price !== null || swapped) ? [Number(old.order_id)] : []),
+	]);
 	return [...orders].map((order) => log("?5, ?4 WHERE changes() > 0", order));
 }
 

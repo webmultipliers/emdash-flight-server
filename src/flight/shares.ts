@@ -80,9 +80,9 @@ export interface Placed {
 	ends: string;
 	/** The package it was booked from, or 0. */
 	package_id: number;
-	/** The placement of each of its flights. */
+	/** The placement of each of its flights that is paid for. */
 	placements: number[];
-	/** How many newsletters, posts and episodes it is in. */
+	/** How many newsletters, posts and episodes it pays for. */
 	mentions: number;
 }
 
@@ -183,7 +183,7 @@ export async function duesOf(db: D1Database, lines: Line[]): Promise<Due[]> {
 	const { results } = await db
 		.prepare(
 			`SELECT o.id, o.starts, o.ends, o.package_id,
-			(SELECT GROUP_CONCAT(placement_id) FROM flights WHERE order_id = o.id) AS placements, (SELECT COUNT(*) FROM mentions WHERE order_id = o.id) AS mentions
+			(SELECT GROUP_CONCAT(placement_id) FROM flights WHERE order_id = o.id AND pays = '') AS placements, (SELECT COUNT(*) FROM mentions WHERE order_id = o.id AND pays = '') AS mentions
 			FROM orders o WHERE o.id IN (SELECT value FROM json_each(?))`,
 		)
 		.bind(JSON.stringify([...new Set(lines.map((one) => one.order_id))]))

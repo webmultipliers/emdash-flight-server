@@ -38,7 +38,7 @@ import { ENDS_SOON, fromUnits, KINDS, MOST_PARTS, owing, PAYMENTS, STATUSES } fr
 import { readSizes } from "./pictures.ts";
 import { DEVICES, WEEKDAYS } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
-import { type AdDid, adsDid, leftOut, money, rates, readAsked, report, sum } from "./report.ts";
+import { type AdDid, adsDid, leftOut, money, rates, readAsked, report } from "./report.ts";
 import { type Agreed, bookRequest, declineRequest } from "./requests.ts";
 import { CEILING, onSites } from "./sites.ts";
 import { load, onPage, type Want, wantOf } from "./load.ts";
@@ -90,7 +90,9 @@ export interface Desk {
 const words = (names: Record<string, string>) => Object.keys(names).filter(Boolean).join(", ");
 
 const LINE_PRICE =
-	"its own part of the order's price, such as 100.00, or empty. The prices of an order's flights and mentions count once they add up to its amount: for what each earned and when, for credit and for shares";
+	"its own part of the order's price, such as 100.00, or empty. The prices of an order's flights and mentions count once they add up to its amount: for what each earned and when, for credit and for shares. Of one that is traded or free, what it would have cost, which is never a part of the amount";
+const LINE_PAYS =
+	"in a paid order, how this line is paid: empty with the order's money, trade for something else, which the order's trade says, or free. Only what is paid is in the order's amount";
 
 /** What each kind of record is made of: the fields a tool may send. */
 const FIELDS: Record<Table, Record<string, string>> = {
@@ -240,7 +242,8 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		ends: "YYYY-MM-DD, or empty for no end",
 		amount: "such as 750.00",
 		currency: "",
-		trade: "for a comp order: what was received for it, in words; its sponsor reads it on an insertion order. Empty is given free",
+		trade:
+			"for a comp order, or a paid one with lines that are traded: what was received for it, in words; its sponsor reads it on an insertion order. Empty is given free",
 		trade_value: "what that is worth to the operator, such as 500.00, or empty when nobody said; only for reports",
 		payment: `${words(PAYMENTS)}, or empty`,
 		due: "YYYY-MM-DD",
@@ -269,6 +272,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		share: "1 to 100, its weight against the others that split what is left",
 		goal: "times served; 0 is none",
 		price: LINE_PRICE,
+		pays: LINE_PAYS,
 		starts: "YYYY-MM-DD",
 		ends: "YYYY-MM-DD, or empty for its order's end",
 		enabled: "true or false",
@@ -307,6 +311,7 @@ const FIELDS: Record<Table, Record<string, string>> = {
 		reach: "how many read or heard it, as the operator's own tool says; 0 is not known",
 		key: "the last part of its tracked link; left out, it is made; changing it breaks a link already used",
 		price: LINE_PRICE,
+		pays: LINE_PAYS,
 	},
 };
 
@@ -341,13 +346,14 @@ function told(table: Table, id: number, all: Records, now: number) {
 	const values = typed(table, record as Records[Table][number]);
 	const fields = Object.fromEntries(Object.keys(FIELDS[table]).map((name) => [name, values[name]]));
 	if ("price" in fields) {
-		const { order_id: whose, price } = record as Flight | Mention;
+		const { order_id: whose, price, pays } = record as Flight | Mention;
+		fields.pays = pays;
 		fields.price = price === null ? "" : fromUnits(price, all.orders.find((one) => one.id === whose)?.currency ?? "");
 	}
 	const archived = "archived" in record && record.archived ? true : undefined;
 	if (table === "orders") {
 		const order = record as Order;
-		const come = rates(order, sum(all.flights.filter((one) => one.order_id === id)), dayIn(now, all.sites[0]?.time_zone ?? "UTC"), all);
+		const come = rates(order, dayIn(now, all.sites[0]?.time_zone ?? "UTC"), all);
 		const owed = owing(order, dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
 		const price = (units: number | null) => (units === null ? null : fromUnits(units, order.currency));
 		return {
@@ -765,7 +771,7 @@ export const TOOLS: Record<string, Tool> = {
 					})),
 				},
 				money_note:
-					"part is what falls in these days when each price is spread evenly over its order's days, so months add up. amount is the same orders in full. For trades and what was given free, both are the value the operator stated, never money, and received is what they got for a trade. Never add cash, trades and what was given free together, or one currency to another. Money is for the operator only. Never put it in anything a sponsor is sent.",
+					"part is what falls in these days when each price is spread evenly over its order's days, so months add up. amount is the same orders in full. A paid order with lines that are traded or free is under each, with that part of it. For trades and what was given free, both are the value the operator stated, never money, and received is what they got for a trade. Never add cash, trades and what was given free together, or one currency to another. Money is for the operator only. Never put it in anything a sponsor is sent.",
 			};
 		},
 	}),

@@ -302,7 +302,7 @@ export const library = (server: string): ActionElement => ({
 
 /** What an order's flat price came to so far. */
 function earning(order: Order, all: Records, day: string): Block[] {
-	const come = rates(order, total(all.flights.filter((one) => one.order_id === order.id)), day, all);
+	const come = rates(order, day, all);
 	if (!come) return [];
 	const price = (units: number | null) => (units === null ? "Nothing yet" : priceIn(units, order.currency));
 	return [

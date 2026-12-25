@@ -89,7 +89,7 @@ test("a flight is earned over its days, and a post on its day", async () => {
 	const [cash] = money(all, { sponsor: 0, from: "2027-02-01", to: "2027-02-28" });
 	assert.deepEqual([cash.amount, cash.part], ["500.00 USD", "431.12 USD"]);
 	const its = all.orders.find((one) => one.id === order) as Order;
-	const come = rates(its, { served: 1000, seen: 500, clicks: 1 }, "2027-03-31", all);
+	const come = rates(its, "2027-03-31", { ...all, flights: all.flights.map((one) => ({ ...one, served: 1000, seen: 500, clicks: 1 })) });
 	assert.deepEqual([come?.earned, come?.served, come?.day], [10000, 10000, 111], "the ad space only");
 });
 

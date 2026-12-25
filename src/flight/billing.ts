@@ -3,9 +3,10 @@
 import { CREDITED, fromUnits, MOST_PARTS, splitPrice, toUnits, writeParts } from "./orders.ts";
 import { openIssues, takers } from "./newsletters.ts";
 import { NEW_KEY } from "./schema.ts";
+import { PRICED } from "./earned.ts";
 import { load } from "./load.ts";
-import { divide, pricedLines, sumOf } from "./prices.ts";
-import { type Actor, type Issue, type Mention, type Order, ORDER, Outdated, Problem, type Records, save, siteOf } from "./store.ts";
+import { divide, isPaid, PAID, PAYS, pricedLines, sumOf } from "./prices.ts";
+import { type Actor, type Issue, type Mention, type Order, ORDER, Outdated, Problem, type Records, save, sayChange, siteOf } from "./store.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
 
 /** The first day a renewal would have: right after the order it follows, or today when that is over. */
@@ -65,12 +66,18 @@ export async function renew(
 	// The price of a flight that was turned off goes to those that are copied, so that the lines still add up.
 	const own = all.flights.filter((one) => one.order_id === id).sort((a, b) => a.id - b.id);
 	const copied = own.filter((one) => one.enabled);
-	const gone = pricedLines(order, all) ? sumOf(own.filter((one) => !one.enabled).map((one) => ({ amount: one.price ?? 0 }))) : 0;
+	const gone = pricedLines(order, all) ? sumOf(own.filter((one) => !one.enabled && isPaid(order, one)).map((one) => ({ amount: one.price ?? 0 }))) : 0;
+	const bought = copied.filter((one) => isPaid(order, one));
 	const added = divide(
 		gone,
-		copied.map((one) => one.price ?? 0),
+		bought.map((one) => one.price ?? 0),
 	);
-	const prices = JSON.stringify(free ? [] : copied.map((one, at) => [one.id, gone > 0 ? (one.price ?? 0) + added[at] : one.price]));
+	const more = new Map(bought.map((one, at) => [one.id, added[at]]));
+	const prices = JSON.stringify(
+		free ? [] : copied.map((one) => [one.id, gone > 0 && more.has(one.id) ? (one.price ?? 0) + (more.get(one.id) ?? 0) : one.price]),
+	);
+	// What makes up for something is free as a whole.
+	const pays = free ? "''" : "pays";
 	const moved = (column: string) => `CASE ${column} WHEN '' THEN '' ELSE date(${column}, ?2) END`;
 	try {
 		await db.batch([
@@ -82,22 +89,22 @@ export async function renew(
 				.bind(id, later, until, last, Number(alone)),
 			db
 				.prepare(
-					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours, price)
-					SELECT ${ORDER}, creative_id, turns, more, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, pages, except_pages, devices, countries, weekdays, hours,
+					`INSERT INTO flights (order_id, creative_id, turns, more, placement_id, tier, voice, share, goal, starts, ends, pages, except_pages, devices, countries, weekdays, hours, pays, price)
+					SELECT ${ORDER}, creative_id, turns, more, placement_id, tier, voice, share, goal, ${moved("starts")}, ${moved("ends")}, pages, except_pages, devices, countries, weekdays, hours, ${pays},
 					(SELECT value->>1 FROM json_each(?3) WHERE value->>0 = flights.id)
 					FROM flights WHERE order_id = ?1 AND enabled = 1 ORDER BY id`,
 				)
 				.bind(id, later, prices),
 			...mentions.map(({ mention, issue }) =>
 				db
-					.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, price, key) VALUES (${ORDER}, ?, ?, ?, ${NEW_KEY})`)
-					.bind(mention.creative_id, issue.id, free ? null : mention.price),
+					.prepare(`INSERT INTO mentions (order_id, creative_id, issue_id, price, pays, key) VALUES (${ORDER}, ?, ?, ?, ?, ${NEW_KEY})`)
+					.bind(mention.creative_id, issue.id, free ? null : mention.price, free ? "" : mention.pays),
 			),
 			// A post or an episode is a new one, as much later.
 			db
 				.prepare(
-					`INSERT INTO mentions (order_id, creative_id, kind, site_id, name, day, link, price, key)
-					SELECT ${ORDER}, creative_id, kind, site_id, name, ${moved("day")}, link, ${free ? "NULL" : "price"}, ${NEW_KEY} FROM mentions WHERE order_id = ?1 AND kind <> 'issue' ORDER BY id`,
+					`INSERT INTO mentions (order_id, creative_id, kind, site_id, name, day, link, price, pays, key)
+					SELECT ${ORDER}, creative_id, kind, site_id, name, ${moved("day")}, link, ${free ? "NULL" : "price"}, ${pays}, ${NEW_KEY} FROM mentions WHERE order_id = ?1 AND kind <> 'issue' ORDER BY id`,
 				)
 				.bind(id, later),
 			db
@@ -181,38 +188,59 @@ export async function splitOrder(
 /**
  * Say what each line of an order costs: its flights, and its spots in
  * newsletters, its posts and its episodes. All of them at once, so that they
- * never add up only halfway. An empty one has no price of its own.
+ * never add up only halfway. An empty one has no price of its own. A line can
+ * be a trade or free instead, which is never a part of the order's price.
  *
- * @param prices What was typed, by the line, such as "flight-3".
+ * @param typed What was typed, by the line, such as "flight-3" and "flight-3-pays", and what was received for the trades.
  */
-export async function setPrices(db: D1Database, id: number, prices: Record<string, unknown>, actor: Actor, now: number, seen = Infinity): Promise<void> {
+export async function setPrices(db: D1Database, id: number, typed: Record<string, unknown>, actor: Actor, now: number, seen = Infinity): Promise<void> {
 	const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] } });
 	const order = all.orders.find((one) => one.id === id);
 	if (!order) throw new Problem("That order is gone.");
 	if (order.archived) throw new Problem("This order is archived. Bring it back first.");
 	if (order.kind !== "paid") throw new Problem("Only a paid order has prices.");
 	const lines = [
-		...all.flights.filter((one) => one.order_id === id).map((one) => ({ kind: "flight", id: one.id, price: one.price })),
-		...all.mentions.filter((one) => one.order_id === id).map((one) => ({ kind: "mention", id: one.id, price: one.price })),
+		...all.flights.filter((one) => one.order_id === id).map((one) => ({ kind: "flight", id: one.id, price: one.price, pays: one.pays })),
+		...all.mentions.filter((one) => one.order_id === id).map((one) => ({ kind: "mention", id: one.id, price: one.price, pays: one.pays })),
 	];
+	const amount = (name: string, or: number | null): number | null => {
+		const said = typed[name];
+		if (typeof said !== "string") return or;
+		const units = said.trim() === "" ? null : toUnits(said.trim(), order.currency);
+		if (said.trim() !== "" && units === null) throw new Problem(`Write each price as a number, such as 100.00. “${said.trim()}” isn’t one.`);
+		return units;
+	};
 	const changed = lines.flatMap((one) => {
-		const typed = prices[`${one.kind}-${one.id}`];
-		if (typeof typed !== "string") return [];
-		const price = typed.trim() === "" ? null : toUnits(typed.trim(), order.currency);
-		if (typed.trim() !== "" && price === null) throw new Problem(`Write each price as a number, such as 100.00. “${typed.trim()}” isn’t one.`);
-		return price === one.price ? [] : [{ ...one, price }];
+		const price = amount(`${one.kind}-${one.id}`, one.price);
+		const said = typed[`${one.kind}-${one.id}-pays`] ?? one.pays;
+		const pays = said === PAID ? "" : said;
+		if (typeof pays !== "string" || !Object.hasOwn(PAYS, pays)) throw new Problem("Choose whether each line is paid, a trade or free.");
+		return price === one.price && pays === one.pays ? [] : [{ ...one, price, pays }];
 	});
-	if (changed.length === 0) return;
-	const said = changed.map((one) => `${one.kind} #${one.id} ${one.price === null ? "without one" : fromUnits(one.price, order.currency)}`).join(", ");
+	const got = {
+		trade: typeof typed.trade === "string" ? typed.trade.trim() : order.trade,
+		trade_value: amount("trade_value", order.trade_value),
+		currency: order.currency,
+	};
+	const swapped = got.trade !== order.trade || got.trade_value !== order.trade_value;
+	if (changed.length === 0 && !swapped) return;
+	const what = changed.map(
+		(one) =>
+			`${one.kind} #${one.id} ${one.price === null ? "without one" : fromUnits(one.price, order.currency)}${one.pays === "" ? "" : one.pays === "trade" ? " for a trade" : " and free"}`,
+	);
+	const said = [...(what.length > 0 ? [`${PRICED} set: ${what.join(", ")}`] : []), ...(swapped ? [sayChange(order, got)] : [])].join(". ");
 	const same = "NOT EXISTS (SELECT 1 FROM changes WHERE record = 'order' AND record_id = ? AND id > ?)";
 	const since = [id, Math.min(seen, all.version)];
 	const results = await db.batch([
-		...changed.map((one) => db.prepare(`UPDATE ${one.kind}s SET price = ? WHERE id = ? AND order_id = ? AND ${same}`).bind(one.price, one.id, id, ...since)),
+		...changed.map((one) =>
+			db.prepare(`UPDATE ${one.kind}s SET price = ?, pays = ? WHERE id = ? AND order_id = ? AND ${same}`).bind(one.price, one.pays, one.id, id, ...since),
+		),
+		db.prepare(`UPDATE orders SET trade = ?, trade_value = ? WHERE id = ? AND ${same}`).bind(got.trade, got.trade_value, id, ...since),
 		db
 			.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE ${same}`)
-			.bind(now, actor.name, actor.via, id, `Line prices set: ${said}`, ...since),
+			.bind(now, actor.name, actor.via, id, said, ...since),
 	]);
-	if (results[changed.length].meta.changes === 0) throw new Outdated("This order was changed since you opened it, so nothing was saved. Look at it again.");
+	if (results[changed.length + 1].meta.changes === 0) throw new Outdated("This order was changed since you opened it, so nothing was saved. Look at it again.");
 }
 
 /** Record that money came in for an order, or was given back. */

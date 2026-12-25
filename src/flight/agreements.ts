@@ -13,7 +13,7 @@ import { alerting } from "./alerts.ts";
 import { answerable } from "./approvals.ts";
 import { voiceOf } from "./engine.ts";
 import { lapsed, partsOf, priceIn, renewTime } from "./orders.ts";
-import { pricedLines, sumOf } from "./prices.ts";
+import { isPaid, PAID_BY, pricedLines, sumOf } from "./prices.ts";
 import { clean } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { named, where } from "./screens/shared.ts";
@@ -95,28 +95,57 @@ function paidHow(order: Order): string {
 /**
  * What each line costs, as its sponsor reads it, or null where they read the
  * total alone. That is also so where a flight that is turned off has a part of
- * the price: what is shown always adds up to the total.
+ * the price: what is shown always adds up to the total. One line alone beside
+ * others that are traded or free costs what the order does.
  */
-function linePrices(order: Order, all: Records): { said: (one: Flight | Mention) => string; sold: (number | null)[] } | null {
-	if (!pricedLines(order, all)) return null;
+function linePrices(
+	order: Order,
+	all: Records,
+): {
+	said: (one: Flight | Mention) => string;
+	costs: (one: Flight | Mention) => number | null;
+	sold: (number | null)[];
+} | null {
 	const { flights, mentions } = soldIn(order, all);
-	const sold = [...flights, ...mentions].map((one) => one.price);
-	if (sumOf(sold.map((amount) => ({ amount: amount ?? 0 }))) !== order.amount) return null;
-	return { said: (one) => (one.price === null ? "" : priceIn(one.price, order.currency)), sold };
+	const lines = [...flights, ...mentions];
+	const bought = lines.filter((one) => isPaid(order, one));
+	const costs = (one: Flight | Mention) =>
+		!isPaid(order, one) ? null : lines.length > 1 && bought.length === 1 && one.price === null && order.kind === "paid" ? order.amount : one.price;
+	if (!pricedLines(order, all) && !(bought.length < lines.length && bought.length === 1 && bought[0].price === null)) return null;
+	const sold = lines.map(costs);
+	if (order.amount === null || sumOf(sold.map((amount) => ({ amount: amount ?? 0 }))) !== order.amount) return null;
+	return {
+		said: (one) => {
+			const amount = costs(one);
+			return amount === null ? "" : priceIn(amount, order.currency);
+		},
+		costs,
+		sold,
+	};
 }
+
+/** What a line that isn't paid is instead, as its sponsor reads it. Never what it would have cost. */
+const swap = (order: Order, one: Flight | Mention): string => (isPaid(order, one) ? "" : PAID_BY[one.pays]);
 
 /** The prices of an order's lines for its sponsor's own page, the total last. None where it has one price. */
 export function pricesTold(order: Order, all: Records): [string, string][] {
 	const prices = linePrices(order, all);
-	if (!prices) return [];
 	const { flights, mentions } = soldIn(order, all);
+	if (!prices && [...flights, ...mentions].every((one) => isPaid(order, one))) return [];
 	const name = named(all);
+	const cost = (one: Flight | Mention) => prices?.costs(one) ?? null;
 	// A break makes two flights of one, which is still one line to its sponsor.
 	const spots = new Map<number, number>();
-	for (const one of flights) if (one.price !== null) spots.set(one.placement_id, (spots.get(one.placement_id) ?? 0) + one.price);
+	const swapped = new Map<string, [string, string]>();
+	for (const one of flights) {
+		const amount = cost(one);
+		if (amount !== null) spots.set(one.placement_id, (spots.get(one.placement_id) ?? 0) + amount);
+		if (swap(order, one)) swapped.set(`${one.placement_id} ${one.pays}`, [placeNamed(one.placement_id, flights, all), swap(order, one)]);
+	}
 	return [
 		...[...spots].map(([id, amount]): [string, string] => [placeNamed(id, flights, all), priceIn(amount, order.currency)]),
-		...mentions.filter((one) => one.price !== null).map((one): [string, string] => [name.mention(one), priceIn(one.price as number, order.currency)]),
+		...swapped.values(),
+		...mentions.map((one): [string, string] => [name.mention(one), swap(order, one) || (prices?.said(one) ?? "")]).filter(([, said]) => said !== ""),
 		["Total", orderPrice(order)],
 	];
 }
@@ -129,13 +158,17 @@ function placeNamed(id: number, flights: Flight[], all: Records): string {
 	return (several && its ? named(all).placement(its) : its?.name) ?? "A placement";
 }
 
-/** What an order says to its sponsor, line by line. It holds nothing from the operator's own lists. `taxed` follows each price. */
-export function orderLines(order: Order, all: Records, taxed = ""): [string, string][] {
-	const { flights, mentions } = soldIn(order, all);
+/** What an order says to its sponsor, line by line. It holds nothing from the operator's own lists. A bill has only what is paid, and `taxed` follows each of its prices. */
+export function orderLines(order: Order, all: Records, bill?: { taxed: string }): [string, string][] {
+	const sold = soldIn(order, all);
+	const [flights, mentions] = bill
+		? [sold.flights.filter((one) => isPaid(order, one)), sold.mentions.filter((one) => isPaid(order, one))]
+		: [sold.flights, sold.mentions];
+	const traded = !bill && [...flights, ...mentions].some((one) => !isPaid(order, one) && one.pays === "trade");
 	const prices = linePrices(order, all);
 	const cost = (one: Flight | Mention) => {
 		const said = prices?.said(one);
-		return said ? said + taxed : "";
+		return said ? said + (bill?.taxed ?? "") : swap(order, one);
 	};
 	const name = named(all);
 	const long = order.ends === "" ? 0 : Math.round((Date.parse(order.ends) - Date.parse(order.starts)) / 86400000) + 1;
@@ -157,6 +190,7 @@ export function orderLines(order: Order, all: Records, taxed = ""): [string, str
 			];
 		}),
 		...mentions.map((one): [string, string] => [MENTIONED[one.kind] ?? "Mention", [name.mention(one), cost(one)].filter(Boolean).join("\n")]),
+		["In return", traded ? order.trade : ""] as [string, string],
 		["Payment", paidHow(order)] as [string, string],
 		["Renewing", flights.length > 0 && long > 0 ? renewing(renewTime(long, order.renew_days)) : ""] as [string, string],
 	].filter(([, said]) => said !== "");
@@ -169,6 +203,7 @@ export function orderLines(order: Order, all: Records, taxed = ""): [string, str
 export function dealOf(order: Order, all: Records): string {
 	const { flights, mentions } = soldIn(order, all);
 	const prices = linePrices(order, all);
+	const aside = [...flights, ...mentions].map((one) => swap(order, one) && one.pays);
 	return JSON.stringify([
 		[
 			order.sponsor_id,
@@ -191,6 +226,7 @@ export function dealOf(order: Order, all: Records): string {
 		mentions.map((one) => [one.kind, one.kind === "issue" ? one.issue_id : one.name, placeOf(one, all).day]),
 		// Only where there are some, so that what was accepted without them stays accepted.
 		...(prices ? [prices.sold] : []),
+		...(aside.some(Boolean) ? [aside, order.trade] : []),
 	]);
 }
 

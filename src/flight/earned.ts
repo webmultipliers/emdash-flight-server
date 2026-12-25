@@ -139,8 +139,8 @@ const KNOWN = `SELECT o.id, o.kind, o.status, o.starts, o.ends, o.amount, o.curr
 	(SELECT at FROM changes WHERE o.status = 'cancelled' AND ${CHANGE} AND what LIKE '%status from “%” to “cancelled”%' ORDER BY id DESC LIMIT 1) AS stopped,
 	COALESCE((SELECT substr(GROUP_CONCAT(what, '. '), 1, 500) FROM (SELECT what FROM changes WHERE ${CHANGE} AND id > ?1 AND (${MOVES}) ORDER BY id)), '') AS why,
 	COALESCE((SELECT MAX(i.done) FROM imports i, json_each(NULLIF(i.made, ''), '$.orders') m WHERE i.done > 0 AND m.value = o.id), 0) AS brought,
-	(SELECT json_group_array(json_array(price, id, placement_id, starts, ends)) FROM flights WHERE order_id = o.id AND price IS NOT NULL) AS flights,
-	(SELECT json_group_array(json_array(m.price, CASE m.kind WHEN 'issue' THEN COALESCE((SELECT day FROM issues WHERE id = m.issue_id), '') ELSE m.day END)) FROM mentions m WHERE m.order_id = o.id AND m.price IS NOT NULL) AS mentions
+	(SELECT json_group_array(json_array(price, id, placement_id, starts, ends)) FROM flights WHERE order_id = o.id AND pays = '' AND price IS NOT NULL) AS flights,
+	(SELECT json_group_array(json_array(m.price, CASE m.kind WHEN 'issue' THEN COALESCE((SELECT day FROM issues WHERE id = m.issue_id), '') ELSE m.day END)) FROM mentions m WHERE m.order_id = o.id AND m.pays = '' AND m.price IS NOT NULL) AS mentions
 	FROM orders o`;
 type Read = Omit<Known, "cancelled" | "since" | "pieces" | "priced"> & {
 	zone: string | null;
@@ -168,7 +168,7 @@ function known({ zone, stopped, brought, flights, mentions, ...one }: Read): Kno
 
 /** In SQL: orders with a priced mention on some days, which can be before or after their own. */
 const PRICED_IN = (from: string, to: string) =>
-	`SELECT m.order_id FROM mentions m LEFT JOIN issues i ON i.id = m.issue_id AND m.kind = 'issue' WHERE m.price IS NOT NULL AND CASE m.kind WHEN 'issue' THEN i.day ELSE m.day END BETWEEN ${from} AND ${to}`;
+	`SELECT m.order_id FROM mentions m LEFT JOIN issues i ON i.id = m.issue_id AND m.kind = 'issue' WHERE m.pays = '' AND m.price IS NOT NULL AND CASE m.kind WHEN 'issue' THEN i.day ELSE m.day END BETWEEN ${from} AND ${to}`;
 
 interface Closed {
 	month: string;

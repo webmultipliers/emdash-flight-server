@@ -220,6 +220,8 @@ Not every ad is paid with money. An order of the kind **Comp or barter** can say
 
 Cash, trades and what you gave free have lines of their own, and each currency too. They are never added together. Under them is what you got for each trade. An order without a price or a value is counted on a line that says so, and never as 0.
 
+An order that is paid can also have a part that is traded or free, such as a paid ad and a post for a mention. See [pay for one part and trade for another](payments.md#pay-for-one-part-and-trade-for-another).
+
 The sponsor reads what you get in return only on a proposal or an insertion order made from the order. The values are for you. What a trade means for your tax depends on where you are, so ask someone who knows.
 
 ## What happens to a request

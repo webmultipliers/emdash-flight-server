@@ -16,9 +16,10 @@ import { newKey } from "./links.ts";
 import { ready } from "./schema.ts";
 import { FOR_SITE, listOf } from "./scope.ts";
 import { allows, type SiteRow, toSite } from "./sites.ts";
-import { type Actor, Problem } from "./store.ts";
+import { type Actor, must, Problem } from "./store.ts";
 import { BY_AD } from "./sums.ts";
 import { dayIn } from "./time.ts";
+import { hash } from "./tokens.ts";
 import { asWords, told } from "./words.ts";
 
 /** What a sponsor's system can report, and what results call it. The names are public, and only grow. */
@@ -33,6 +34,9 @@ export const SALES: Record<string, string> = asWords({
 /** The most one message can report, and the most of one kind that counts for an order in a day: it only stops a flood. */
 const MOST_AT_ONCE = 1000;
 export const MOST_A_DAY = 10_000;
+/** For how long a message with an ID is known when it comes again, in days, and how long that ID can be. */
+const KNOWN = 7;
+const LONGEST_ID = 200;
 
 /** Where an order's sales are reported, and what proves that it is its sponsor. */
 export interface Teller {
@@ -68,13 +72,15 @@ export async function setTeller(db: D1Database, order: number, on: boolean, acto
 	if (changed.meta.changes === 0) throw new Problem("Nothing changed: that order is gone, or its address is already off.");
 }
 
-/** What a message says was sold, or null when it can't be read. Whatever else is in it is left where it is. Pure. */
-export function readSale(body: unknown): { what: string; times: number } | null {
-	const { what = "sale", times = 1 } = (body ?? {}) as Record<string, unknown>;
+/** What a message says was sold, and its ID if it has one, or null when it can't be read. Whatever else is in it is left where it is. Pure. */
+export function readSale(body: unknown): { what: string; times: number; id?: string } | null {
+	const { what = "sale", times = 1, id } = (body ?? {}) as Record<string, unknown>;
 	const many = typeof times === "string" ? Number(times) : times;
 	if (typeof what !== "string" || !Object.hasOwn(SALES, what)) return null;
 	if (typeof many !== "number" || !Number.isInteger(many) || many < 1 || many > MOST_AT_ONCE) return null;
-	return { what, times: many };
+	if (id === undefined || id === null || id === "") return { what, times: many };
+	if ((typeof id !== "string" && typeof id !== "number") || String(id).length > LONGEST_ID) return null;
+	return { what, times: many, id: String(id) };
 }
 
 export type Taken = "counted" | "unknown" | "unreadable" | "full";
@@ -89,14 +95,34 @@ export async function sold(db: D1Database, address: string, secret: string, body
 	if (!found) return "unknown";
 	const sale = readSale(body);
 	if (!sale) return "unreadable";
-	const { meta } = await db
+	const count = db
 		.prepare(
 			"INSERT INTO sales (order_id, what, day, times) VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE SET times = times + excluded.times WHERE times + excluded.times <= ?",
 		)
-		.bind(found.id, sale.what, dayIn(now, found.time_zone ?? "UTC"), sale.times, MOST_A_DAY)
-		.run();
-	return meta.changes > 0 ? "counted" : "full";
+		.bind(found.id, sale.what, dayIn(now, found.time_zone ?? "UTC"), sale.times, MOST_A_DAY);
+	if (sale.id === undefined) return (await count.run()).meta.changes > 0 ? "counted" : "full";
+	// An ID can be the number of somebody's order, so only what it scrambles to is kept.
+	const mark = await hash(`${address}:${sale.what}:${sale.id}`);
+	const known = () => db.prepare("SELECT 1 FROM told_sales WHERE order_id = ? AND mark = ?").bind(found.id, mark).first();
+	if (await known()) return "counted";
+	try {
+		// Both or neither, so one that isn't counted now can be sent again.
+		await db.batch([count, must(db), db.prepare("INSERT INTO told_sales (order_id, mark, at) VALUES (?, ?, ?)").bind(found.id, mark, now)]);
+		return "counted";
+	} catch (error) {
+		// The same message twice at one moment: the other one is counted.
+		if (await known()) return "counted";
+		if (String(error).includes("malformed JSON")) return "full";
+		throw error;
+	}
 }
+
+/** Forget the messages that nobody sends again. */
+export const forgetTold = (db: D1Database, now: number): Promise<unknown> =>
+	db
+		.prepare("DELETE FROM told_sales WHERE at < ?")
+		.bind(now - KNOWN * 86400)
+		.run();
 
 /** Count a goal that was reached on the page a house ad led to. Anything that doesn't fit counts nothing, and nobody is told. */
 export async function reach(db: D1Database, body: unknown, origin: string | null, now: number): Promise<void> {

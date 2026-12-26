@@ -20,6 +20,7 @@ import { tidyTemplates } from "./templates.ts";
 import { ACT, markOf } from "./acts.ts";
 import { THANKS_ID } from "./engine.ts";
 import { forgetFollowed } from "./follow.ts";
+import { forgetTold } from "./outcomes.ts";
 import { dropOldKeys, prove } from "./key.ts";
 import { KEPT_YEARS } from "./political.ts";
 import { forgetProposals } from "./proposals.ts";
@@ -268,6 +269,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 				.run(),
 		notes: () => tidyNotes(db),
 		templates: () => tidyTemplates(db, now),
+		"messages about sales": () => forgetTold(db, now),
 		"checked links": () => forgetFollowed(db, now),
 		"readers of emails": () => forgetMail(db, now),
 		"what was decided and never served": () => forgetDrawn(db, now),

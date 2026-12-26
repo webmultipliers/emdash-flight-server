@@ -1945,7 +1945,7 @@ export function removing(db: D1Database, table: Table, id: number, actor: Actor,
 		db.prepare(`DELETE FROM notes WHERE record = ?2 AND record_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id, ONE[table]),
 		...(table === "orders" ? [db.prepare("DELETE FROM checkouts WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)").bind(id)] : []),
 		...(table === "orders"
-			? ["sales", "tellers", "order_figures", "showcases"].map((its) =>
+			? ["sales", "tellers", "told_sales", "order_figures", "showcases"].map((its) =>
 					db.prepare(`DELETE FROM ${its} WHERE order_id = ?1 AND NOT EXISTS (SELECT 1 FROM orders WHERE id = ?1)`).bind(id),
 				)
 			: []),

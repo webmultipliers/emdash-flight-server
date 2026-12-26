@@ -7,7 +7,7 @@ import { KEPT, LEFT_OUT } from "../src/flight/backup.ts";
 import { decide } from "../src/flight/decide.ts";
 import { readGoals, traced } from "../src/flight/goals.ts";
 import { linksOf } from "../src/flight/links.ts";
-import { MOST_A_DAY, outcomes, readSale, setTeller, type Teller, tellerOf } from "../src/flight/outcomes.ts";
+import { forgetTold, MOST_A_DAY, outcomes, readSale, setTeller, type Teller, tellerOf } from "../src/flight/outcomes.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
@@ -72,6 +72,32 @@ test("a sponsor's system reports sales with its secret, and only the day's total
 	assert.equal(await sell(teller, { what: "refund" }), 400);
 	assert.equal((await ask(`/sold/${teller.address}`)).status, 405);
 	assert.equal(kept("sales").length, 2);
+});
+
+test("a sale that comes again with the same ID counts once, for a week", async () => {
+	const { sell, turnOn, kept, sqlite, db } = await world();
+	const teller = await turnOn();
+	const times = () => kept("sales").map((one) => [one.what, one.times]);
+	for (const id of ["1047", 1047, "1047"]) assert.equal(await sell(teller, { id, times: 2 }), 200);
+	assert.deepEqual(times(), [["sale", 2]]);
+	assert.equal(await sell(teller, { id: "1047", what: "lead" }), 200);
+	assert.equal(await sell(teller, { id: "1048" }), 200);
+	assert.deepEqual(times(), [
+		["sale", 3],
+		["lead", 1],
+	]);
+	assert.equal(await sell(teller, { id: "x".repeat(201) }), 400);
+	assert.equal(await sell(teller, { id: { a: 1 } }), 400);
+	assert.doesNotMatch(JSON.stringify(sqlite.prepare("SELECT * FROM told_sales").all()), /1047/);
+	// One that found the day full isn't remembered, so it can be sent again.
+	sqlite.exec(`UPDATE sales SET times = ${MOST_A_DAY}`);
+	assert.equal(await sell(teller, { id: "1049" }), 429);
+	assert.equal(await sell(teller, { id: "1048" }), 200);
+	sqlite.exec("UPDATE sales SET times = 1");
+	assert.equal(await sell(teller, { id: "1049" }), 200);
+	assert.equal(times()[0][1], 2);
+	await forgetTold(db, Date.now() / 1000 + 8 * 86400);
+	assert.equal(sqlite.prepare("SELECT 1 FROM told_sales").get(), undefined);
 });
 
 test("a flood of sales stops counting, and a new secret ends the old one", async () => {

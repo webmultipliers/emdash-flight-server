@@ -1100,6 +1100,11 @@ export const MIGRATIONS: string[][] = [
 	[
 		"CREATE TABLE IF NOT EXISTS drawn (flight_id INTEGER NOT NULL, minute INTEGER NOT NULL, so INTEGER NOT NULL, PRIMARY KEY (flight_id, minute)) WITHOUT ROWID",
 	],
+	// 0.99.12: the messages of sponsors' systems that came with an ID, scrambled, so that one that comes again counts once (outcomes.ts).
+	[
+		"CREATE TABLE IF NOT EXISTS told_sales (order_id INTEGER NOT NULL, mark TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (order_id, mark)) WITHOUT ROWID",
+		"CREATE INDEX IF NOT EXISTS told_sales_at ON told_sales (at)",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

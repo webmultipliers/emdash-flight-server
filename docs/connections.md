@@ -91,17 +91,17 @@ A sponsor sees clicks here, and sales in their own shop. Their system can say wh
      -d '{"what":"sale","times":1}'
    ```
 
-`what` is `sale`, `signup`, `trial`, `lead`, `download` or `other`, and a sale when it is left out. `times` is a whole number from 1 to 1,000, and 1 when it is left out, so a shop can also send one message a day with that day’s number. It counts on the day it arrives, in your website’s time zone. A tool that can’t send a header can put the secret in the message, as `"secret":"…"`.
+`what` is `sale`, `signup`, `trial`, `lead`, `download` or `other`, and a sale when it is left out. `times` is a whole number from 1 to 1,000, and 1 when it is left out, so a shop can also send one message a day with that day’s number. It counts on the day it arrives, in your website’s time zone. To be safe against counting one twice, add an `id` of your own, such as the number of the shop’s order: `"id":"1047"`. A message with the same `id` and `what` that comes again within a week counts once. A tool that can’t send a header can put the secret in the message, as `"secret":"…"`.
 
 | Answer | What it means |
 | --- | --- |
-| 200 | It is counted. Don’t send it again: each message counts |
+| 200 | It is counted. Without an `id`, don’t send it again: each message counts |
 | 400 | It can’t be read. The answer says how to write it |
 | 403 | The address or the secret is wrong, or was turned off or replaced |
 | 429 | Too many messages in a minute: try again in a minute. Or more than 10,000 of a kind in a day: the rest of that day isn’t counted |
-| 503 | Something went wrong. Try again in a few minutes |
+| 503 | Something went wrong. With an `id`, try again in a few minutes. Without one, it may have been counted already |
 
-**These numbers are the sponsor’s.** Your server can’t check them, and every table says who reported them. It keeps a total for each day and kind, and nothing else from the message: no name, order number or amount. A sale is never matched to a click or a reader, so nobody can say which sale came from the ad. Set beside each other for some weeks, they still show whether more clicks came with more sales.
+**These numbers are the sponsor’s.** Your server can’t check them, and every table says who reported them. It keeps a total for each day and kind, and nothing else from the message: no name or amount, and of an `id` only a scrambled form, for a week. A sale is never matched to a click or a reader, so nobody can say which sale came from the ad. Set beside each other for some weeks, they still show whether more clicks came with more sales.
 
 **The message should come from the sponsor’s server**, such as from the shop’s own “order paid” event, or through Zapier, Make or n8n. Another way, such as a line of code on the page that says thank you, works only by putting the secret in that page. Whoever opens the page can then read it and report what they like, and a page that is loaded again reports a second sale. Take such numbers as unproven.
 

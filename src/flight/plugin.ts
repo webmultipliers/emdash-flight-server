@@ -1269,7 +1269,9 @@ export function createPlugin() {
 							]
 						: [];
 					const [heading, ...rest] = person.job ? fitting(blocks, person, closed) : blocks;
-					return { blocks: [heading, ...(view === "overview" ? moved(server, opened) : []), ...note, ...rest], toast };
+					// Which screen it is, for its address. A change to several records has none, because it holds what was ticked.
+					const at = place.id === "many" ? undefined : { view: place.view, id: place.id };
+					return { blocks: [heading, ...(view === "overview" ? moved(server, opened) : []), ...note, ...rest], toast, at } as BlockResponse;
 				},
 			},
 		},

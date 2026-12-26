@@ -10,6 +10,7 @@ import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PAGES } from "../flight/places.ts";
+import { type At, placeAt, searchOf } from "./address.ts";
 import { heard } from "./answers.ts";
 import { Blocks } from "./Blocks.tsx";
 import { Find } from "./Find.tsx";
@@ -44,6 +45,28 @@ function Screen({ page }: { page: string }) {
 	const under = useRef(new Set<string>());
 	/** How each list was left, so that going back to it from a record finds it that way. */
 	const lists = useRef(new Map<string, Record<string, string>>());
+	/** What stands behind the page's address for the screen that shows. */
+	const shown = useRef("");
+	/** The Overview on EmDash's own dashboard has no address of its own. */
+	const isHere = useCallback(() => location.pathname.endsWith(`/flight${page}`), [page]);
+	/** Whether someone who changed a record's form may be taken away from it. */
+	const mayLeave = useCallback(
+		() =>
+			!new URLSearchParams(shown.current).has("id") ||
+			!top.current?.querySelector("[data-changed]") ||
+			window.confirm("Leave without saving? What you changed on this screen is lost."),
+		[],
+	);
+	/** Keep the screen in the address: a new entry for one that was opened, and the same one for what a save led to. */
+	const note = useCallback(
+		(at: At, given: Place["given"], opened: boolean) => {
+			const search = searchOf(at, page);
+			if (!isHere() || search === shown.current) return;
+			shown.current = search;
+			history[opened ? "pushState" : "replaceState"]({ ...history.state, flight: at.id === "new" ? given : undefined }, "", location.pathname + search);
+		},
+		[page, isHere],
+	);
 
 	const quiet = useCallback(() => {
 		if (latest.current.toast) latest.current.toasts.close(latest.current.toast);
@@ -51,12 +74,13 @@ function Screen({ page }: { page: string }) {
 	}, []);
 
 	const send = useCallback(
-		async (interaction: BlockInteraction) => {
+		async (interaction: BlockInteraction, returning = false) => {
 			const what = JSON.stringify(interaction);
 			if (interaction.type === "form_submit" && under.current.has(what)) return;
+			const place = placeIn(interaction);
+			if (place?.view && !returning && searchOf(place as At, page) !== shown.current && !mayLeave()) return;
 			under.current.add(what);
 			const mine = ++asked.current;
-			const place = placeIn(interaction);
 			let body: object = interaction.type === "page_load" ? interaction : { ...interaction, page };
 			if (place?.view && place.id === undefined) {
 				if (place.given) lists.current.set(place.view, place.given);
@@ -77,10 +101,11 @@ function Screen({ page }: { page: string }) {
 					headers: { "Content-Type": "application/json" },
 					body: JSON.stringify(body),
 				});
-				const answer = await parseApiResponse<BlockResponse>(response, "The server didn’t answer. Try again in a moment.");
+				const answer = await parseApiResponse<BlockResponse & { at?: At }>(response, "The server didn’t answer. Try again in a moment.");
 				tell(answer);
 				if (mine !== asked.current) return;
 				setBlocks(answer.blocks);
+				if (answer.at) note(answer.at, place?.given, place !== undefined && !returning);
 				setError("");
 				// Another screen starts at its top. A list that is only sorted or searched stays where it is.
 				if (place && !place.given) top.current?.scrollIntoView({ block: "start" });
@@ -93,22 +118,37 @@ function Screen({ page }: { page: string }) {
 				if (mine === asked.current) setPending(false);
 			}
 		},
-		[page, quiet],
+		[page, quiet, note, mayLeave],
 	);
 
 	useEffect(() => {
-		// The guide links to one record as ?id=12 (flight/handbook.ts). It is taken once, so that the menu leads to the list again.
-		const id = Number(new URLSearchParams(location.search).get("id"));
-		const view = page.slice(1);
-		if (Number.isInteger(id) && id > 0 && location.pathname.endsWith(`/flight${page}`)) {
-			history.replaceState(history.state, "", location.pathname);
-			send({ type: "block_action", action_id: `go:${view}`, value: { view, id } });
-		} else send({ type: "page_load", page });
+		/** Show what the address says. The guide links to one record as ?id=12 (flight/handbook.ts). */
+		const show = () => {
+			const at = placeAt(location.search, page);
+			shown.current = searchOf(at, page);
+			send({ type: "block_action", action_id: `go:${at.view}`, value: { ...at, given: history.state?.flight } }, true);
+		};
+		/** Back, Forward, or this page's own name in the menu. */
+		const onMove = () => {
+			if (!isHere() || searchOf(placeAt(location.search, page), page) === shown.current) return;
+			if (mayLeave()) show();
+			else history.pushState(history.state, "", location.pathname + shown.current);
+		};
+		if (isHere() && searchOf(placeAt(location.search, page), page) !== "") show();
+		else send({ type: "page_load", page });
+		// Only the newer of the two tells when the menu is pressed. A browser without it still goes back and forward.
+		const moves = (window as { navigation?: EventTarget }).navigation;
+		moves?.addEventListener("currententrychange", onMove);
+		window.addEventListener("popstate", onMove);
 		return () => {
+			moves?.removeEventListener("currententrychange", onMove);
+			window.removeEventListener("popstate", onMove);
 			asked.current++;
 			quiet();
 		};
-	}, [send, page, quiet]);
+	}, [send, page, quiet, isHere, mayLeave]);
+
+	const press = useCallback((interaction: BlockInteraction) => send(interaction), [send]);
 
 	if (blocks === null && !error)
 		return (
@@ -120,7 +160,7 @@ function Screen({ page }: { page: string }) {
 		<div ref={top} className="flight-page" aria-busy={pending || undefined}>
 			{error && <Banner variant="error" title="That didn’t work" description={error} />}
 			{blocks && (
-				<Blocks key={titleOf(blocks)} blocks={blocks} send={send} beside={page.startsWith("widget:") ? undefined : <Find blocks={blocks} send={send} />} />
+				<Blocks key={titleOf(blocks)} blocks={blocks} send={press} beside={page.startsWith("widget:") ? undefined : <Find blocks={blocks} send={press} />} />
 			)}
 		</div>
 	);

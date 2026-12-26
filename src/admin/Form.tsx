@@ -150,6 +150,11 @@ export function Form({ block, send, main }: { block: FormBlock; send: Send; main
 				.map((one) => [one.action_id, (one as { initial_value: unknown }).initial_value]),
 		),
 	);
+	const [began] = useState(values);
+	// Someone who leaves is asked first (index.tsx).
+	const changed = [...new Set([...Object.keys(began), ...Object.keys(values)])].some(
+		(one) => JSON.stringify(values[one] || "") !== JSON.stringify(began[one] || ""),
+	);
 
 	// The browser says what is wrong with a number or a day, at the field.
 	const fits = () => {
@@ -177,7 +182,15 @@ export function Form({ block, send, main }: { block: FormBlock; send: Send; main
 	const groups = grouped(all.filter((one) => shows(one, values)));
 	return (
 		// biome-ignore lint/a11y/useSemanticElements: a fieldset in a fieldset reads its name twice, and the parts below are fieldsets.
-		<div ref={within} role="group" aria-label={block.submit.label} className="flight-form" data-row={row || undefined} onKeyDown={onKeyDown}>
+		<div
+			ref={within}
+			role="group"
+			aria-label={block.submit.label}
+			className="flight-form"
+			data-row={row || undefined}
+			data-changed={changed || undefined}
+			onKeyDown={onKeyDown}
+		>
 			{groups.map((group, at) => {
 				const fields = group.fields.map((field) => (
 					<div key={field.action_id} className="flight-field" data-wide={wide(field) || undefined} data-kind={field.type}>

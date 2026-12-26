@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { mock, test } from "node:test";
 
-import { failed, failing, hasFailed, isMany, tellFailed, writeFailed } from "../src/flight/failed.ts";
+import { failed, failing, hasFailed, isMany, sayFailed, tellFailed, watched, writeFailed } from "../src/flight/failed.ts";
 import { purge } from "../src/flight/count.ts";
 import { unanswered } from "../src/flight/screens/overview.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
@@ -53,11 +53,12 @@ test("failures wait in memory while the database is what fails, and are one row 
 });
 
 test("a few of very many ads are no reason for an email", () => {
-	assert.ok(!isMany({ ads: 19, pages: 0 }, 0));
-	assert.ok(isMany({ ads: 20, pages: 0 }, 0));
-	assert.ok(!isMany({ ads: 200, pages: 0 }, 100_000));
-	assert.ok(isMany({ ads: 2000, pages: 0 }, 100_000), "2% of them are");
-	assert.ok(isMany({ ads: 0, pages: 20 }, 100_000), "pages aren't compared with ads");
+	assert.ok(!isMany({ ads: 19, pages: 0, admin: 0 }, 0));
+	assert.ok(isMany({ ads: 20, pages: 0, admin: 0 }, 0));
+	assert.ok(!isMany({ ads: 200, pages: 0, admin: 0 }, 100_000));
+	assert.ok(isMany({ ads: 2000, pages: 0, admin: 0 }, 100_000), "2% of them are");
+	assert.ok(isMany({ ads: 0, pages: 20, admin: 0 }, 100_000), "pages aren't compared with ads");
+	assert.ok(isMany({ ads: 0, pages: 0, admin: 20 }, 100_000), "nor are the admin and AI apps");
 });
 
 test("many failures are on the Overview and told once, and once more when they are over", async () => {
@@ -127,4 +128,24 @@ test("every public address that can't answer is counted, and one that answers as
 	await writeFailed(db, Math.floor(Date.now() / 1000) + 3600);
 	const all = rows() as { ads: number; pages: number }[];
 	assert.deepEqual([all.reduce((so, one) => so + one.ads, 0), all.reduce((so, one) => so + one.pages, 0)], [ads.length + 2, pages.length + others.length]);
+});
+
+test("what fails in the admin or for an AI app is counted too, and passed on as it was", async () => {
+	const { db, sqlite } = await server();
+	const all = () => ({ ...(sqlite.prepare("SELECT SUM(admin) AS admin, SUM(ads + pages) AS others FROM failures").get() as object) });
+	const path = "/_emdash/api/mcp";
+	const [fine, refused, broken] = [200, 404, 500].map((status) => new Response(null, { status }));
+	for (const one of [fine, refused]) assert.equal(await watched(one, path), one);
+	assert.ok(!hasFailed());
+	assert.equal(await watched(Promise.resolve(broken), path), broken);
+	await assert.rejects(watched(Promise.reject(new Error("down")), path), /down/);
+	const now = Math.floor(Date.now() / 1000) + 7200;
+	await writeFailed(db, now);
+	assert.deepEqual(all(), { admin: 2, others: 0 });
+	const shown = JSON.stringify(unanswered(await failing(db, now), false));
+	assert.match(shown, /At least 2 answers in the admin or to an AI app failed/);
+	assert.equal(
+		sayFailed({ ads: 2, pages: 1, admin: 1 }),
+		"2 answers to your websites, 1 answer on a page for sponsors, a link or to another program, and 1 answer in the admin or to an AI app",
+	);
 });

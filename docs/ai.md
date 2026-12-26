@@ -116,6 +116,12 @@ What it reads can hold sponsors' email addresses and your notes about them. It g
 - To change how your server works, give a coding agent your copy of the repository. [AGENTS.md](../AGENTS.md) tells it where things are, which rules break things, and how to check its work.
 - To ask an AI about this project, give it [llms.txt](https://webmultipliers.github.io/emdash-flight-server/llms.txt), which leads to every guide.
 
+## If it says the server is unavailable
+
+“Service Unavailable” or error 1102 means that Cloudflare stopped a request that took too much computing. Cloudflare’s free plan allows [10 milliseconds for each](https://developers.cloudflare.com/workers/platform/limits/#cpu-time), the $5 plan 30 seconds. Before version 0.100.3 each request of an AI app took far more than that, so update first. If it still happens now and then, ask again, or tell your app to call one tool at a time. If it happens often, the $5 plan ends it.
+
+The server can’t count what Cloudflare stopped, because it hears nothing of it. In Cloudflare’s dashboard, open the Worker’s **Metrics** and look for “Exceeded CPU limit”. What failed in the server itself is on the Overview, and an AI app gets it with the server’s status.
+
 ## If its tools are gone
 
-An update that changes a tool turns all of them off until you approve them again. [What changed](../CHANGELOG.md) says when. Wait until the new version is running, then switch **Agent access** off and on.
+An update that changes a tool turns all of them off until you approve them again. The Overview says so, administrators get [an email](emails.md), and [what changed](../CHANGELOG.md) says it beforehand. Wait until the new version is running, then switch **Agent access** off and on.

@@ -1,6 +1,8 @@
 import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
+import { lookAtTools, toolsDue } from "./flight/agent.ts";
 import { due, sendAlerts } from "./flight/alerts.ts";
+import { watched, writeFailed } from "./flight/failed.ts";
 import { letterDue, sendLetters } from "./flight/letters.ts";
 import { atOwn, isPlaced } from "./flight/own.ts";
 import { handleFlight, type FlightEnv, isAd, tooMany } from "./flight/router.ts";
@@ -42,17 +44,20 @@ export default class extends EmDashWorker {
 		const { FLIGHT_DB: db } = this.env as FlightEnv;
 		if (db) noteRequest(db, "admin");
 		// A server on your own computer needs no code.
-		return this.noted(import.meta.env.DEV ? super.fetch(request) : this.guarded(request));
+		return this.noted(watched(import.meta.env.DEV ? super.fetch(request) : this.guarded(request), new URL(request.url).pathname));
 	}
 
-	/** What an answer used is written down after it, where it wasn't an ad (usage.ts). */
+	/** What an answer used, and whether it failed, is written down after it, where it wasn't an ad (usage.ts, failed.ts). */
 	private async noted(answer: Response | Promise<Response>): Promise<Response> {
 		const { FLIGHT_DB: db } = this.env as FlightEnv;
 		try {
 			return await answer;
 		} finally {
-			if (db)
-				this.ctx.waitUntil(writeUsed(db, Math.floor(Date.now() / 1000)).catch((error) => console.error("[flight] What was used wasn't written down:", error)));
+			if (db) {
+				const now = Math.floor(Date.now() / 1000);
+				this.ctx.waitUntil(writeUsed(db, now).catch((error) => console.error("[flight] What was used wasn't written down:", error)));
+				this.ctx.waitUntil(writeFailed(db, now));
+			}
 		}
 	}
 
@@ -81,18 +86,21 @@ export default class extends EmDashWorker {
 		this.ctx.waitUntil(writeUsed(FLIGHT_DB, now));
 	}
 
-	/** Email what waits for the administrators, and for sponsors. EmDash is started only when something does. */
+	/** Email what waits for the administrators, and for sponsors, and look at the AI tools after an update. EmDash is started only when something does. */
 	private async alert(now: number): Promise<void> {
 		const { FLIGHT_DB, DB: users } = this.env as FlightEnv & Required<SetupEnv>;
 		const db = metered(FLIGHT_DB, "jobs");
-		const [alerts, letters] = await Promise.all([due(db, now), letterDue(db, now)]);
-		if (!alerts && !letters) return;
+		const [alerts, letters, tools] = await Promise.all([due(db, now), letterDue(db, now), toolsDue(db)]);
+		if (!alerts && !letters && !tools) return;
 		const { withEmDashRuntime } = await import("emdash/middleware");
-		await withEmDashRuntime(async ({ email }) => {
-			if (!email) return;
-			if (letters) await sendLetters(db, email, now);
+		await withEmDashRuntime(async (emdash) => {
+			const { email } = emdash;
+			if (email && letters) await sendLetters(db, email, now);
 			// After those, so one that failed is told in the same minute.
-			await sendAlerts(db, users, email, now);
+			if (email && (alerts || letters)) await sendAlerts(db, users, email, now);
+			// Last, so that no email waits for it. What it finds is sent a minute later.
+			if (tools)
+				await lookAtTools(db, users, emdash, now).catch((error) => console.error("[flight] Whether the AI tools are still on wasn't looked at:", error));
 		});
 	}
 }

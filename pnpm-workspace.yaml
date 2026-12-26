@@ -27,3 +27,7 @@ overrides:
 # 256 never signs in. tests/accounts.test.ts fails if that comes back.
 patchedDependencies:
   "@oslojs/crypto@1.0.1": patches/@oslojs__crypto@1.0.1.patch
+  # It works out what an administrator allowed once for every tool, with all tools
+  # each time. With 63 of them that took a request of an AI app some 250 ms of
+  # computing. tests/emdash.test.ts fails if that comes back.
+  emdash@1.8.0: patches/emdash@1.8.0.patch

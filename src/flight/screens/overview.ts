@@ -3,6 +3,7 @@
 import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { adsOf } from "../ads.ts";
+import { ALLOW } from "../agent.ts";
 import { leftOut } from "../report.ts";
 import { type Failing, sayFailed } from "../failed.ts";
 import { JOBS, type Stuck } from "../jobs.ts";
@@ -97,9 +98,21 @@ export function halted(stopped: Stuck[], now: number): Block[] {
 	];
 }
 
+/** An update turned the AI tools off (agent.ts). */
+const disallowed = (server: string): Block[] => [
+	{
+		type: "banner",
+		variant: "alert",
+		title: "Your AI app can’t use this server until you allow it again",
+		description:
+			"An update changed what it can do here, so all of its tools are off. On the next page, open Flight with the arrow, and switch Agent access off and on.",
+	},
+	{ type: "actions", elements: [link("Allow the tools", `${server}${ALLOW}`)] },
+];
+
 /** What it couldn't answer. A few are only said at the end, because they are normal. */
 export function unanswered(its: Failing | undefined, many: boolean): Block[] {
-	if (!its || its.many !== many || its.ads + its.pages === 0) return [];
+	if (!its || its.many !== many || its.ads + its.pages + its.admin === 0) return [];
 	const said = `At least ${sayFailed(its)} failed in the last 24 hours.`;
 	return many
 		? [
@@ -168,6 +181,7 @@ export function overview(
 	reported: Reported[] = [],
 	used?: Usage,
 	failing?: Failing,
+	off = false,
 ): Block[] {
 	const title: Block = { type: "header", text: "Overview" };
 	const first = all.has.hidden ? [] : guiding(all) ? [...guide(all, stood, server, seen, given), steps(false)] : sell(all, stood, server, today.any);
@@ -175,7 +189,15 @@ export function overview(
 	const again = all.has.hidden && (guiding(all) || starting(all)) ? [steps(true)] : [];
 	// Until something is booked, the rest would only be empty lists.
 	if (all.has.flights === 0 && all.has.requests === 0)
-		return [title, ...halted(stopped, now), ...unanswered(failing, true), ...first, ...(all.placements.length > 0 ? [booking(all, today.any)] : []), ...again];
+		return [
+			title,
+			...halted(stopped, now),
+			...unanswered(failing, true),
+			...(off ? disallowed(server) : []),
+			...first,
+			...(all.placements.length > 0 ? [booking(all, today.any)] : []),
+			...again,
+		];
 	const soon = new Date(Date.parse(`${today.any}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
 	const live = stood.filter((one) => RUNNING.includes(one.state));
 	const attention = stood.filter(needsAttention);
@@ -270,6 +292,7 @@ export function overview(
 		title,
 		...halted(stopped, now),
 		...unanswered(failing, true),
+		...(off ? disallowed(server) : []),
 		...first,
 		...(emails?.error
 			? [

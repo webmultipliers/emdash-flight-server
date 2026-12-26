@@ -1,7 +1,7 @@
 /** What Flight takes from EmDash without asking it: its tables, and its function that deletes a picture. Tested with the real EmDash. */
 
 import assert from "node:assert/strict";
-import { mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdtempSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -13,6 +13,7 @@ import { OptionsRepository, setSiteSettings } from "emdash";
 import { runMigrations } from "emdash/db";
 import { createDialect } from "emdash/db/sqlite";
 
+import { lookAtTools, toolsDue, toolsOff } from "../src/flight/agent.ts";
 import { ADMINISTRATOR, alerting, type Mailer, sendAlerts } from "../src/flight/alerts.ts";
 import { settleAddress } from "../src/flight/address.ts";
 import { backup, restore, sizeOf } from "../src/flight/backup.ts";
@@ -20,6 +21,8 @@ import { images, sized } from "../src/flight/library.ts";
 import { addToLibrary, fromLibrary } from "../src/flight/pictures.ts";
 import { ready } from "../src/flight/schema.ts";
 import { people } from "../src/flight/staff.ts";
+import { TOOLS } from "../src/flight/tools.ts";
+import { ANSWER } from "../src/flight/tools/shared.ts";
 import { guardSetup } from "../src/setup.ts";
 import { add, d1, NOW, r2, setUp } from "./helpers.ts";
 import { env } from "./platform.ts";
@@ -247,4 +250,73 @@ test("the file of a picture an ad uses can't be replaced under it, and another's
 		assert.deepEqual([answer.status, uploaded], [status, status === 200 ? [key] : []], text);
 		if (status === 409) assert.match(text, /can’t be replaced, because an ad uses it: #1 Stays up/);
 	}
+});
+
+test("consent to the tools is worked out once, not once for every tool", async () => {
+	const { kysely, sqlite, migrate } = await emdash();
+	await migrate();
+	const dist = new URL("../node_modules/emdash/dist/", import.meta.url);
+	const file = readdirSync(dist).find((name) => /^emdash-runtime-.*\.mjs$/.test(name));
+	const { prototype } = Object.values((await import(new URL(String(file), dist).href)) as object).find((one) => one.name === "EmDashRuntime");
+	let read = 0;
+	const tools = Object.entries(TOOLS).map(([name, { description, input, destructive }]) => {
+		const { _zod: inside } = input as unknown as { _zod: { toJSONSchema?: () => undefined } };
+		// Zod asks for this as it begins to put a schema in JSON, and goes on without it.
+		inside.toJSONSchema = () => void read++;
+		return {
+			pluginId: "flight",
+			name,
+			description,
+			destructive,
+			route: `tools/${name}`,
+			permission: "plugins:manage",
+			inputSchema: input,
+			outputSchema: ANSWER,
+		};
+	});
+	const runtime = Object.assign(Object.create(prototype), { getPluginMcpTools: async () => tools, isPluginEnabled: () => true });
+	Object.defineProperty(runtime, "db", { value: kysely });
+	const allow = (consent: string) =>
+		sqlite
+			.prepare(
+				"INSERT OR REPLACE INTO _plugin_state (plugin_id, version, status, mcp_tools_enabled, mcp_tools_consent) VALUES ('flight', '1.0.0', 'active', 1, ?)",
+			)
+			.run(consent);
+
+	allow(runtime.serializePluginMcpConsent(tools, "flight"));
+	for (let request = 0; request < 3; request++) assert.equal((await runtime.getEnabledPluginMcpTools()).length, tools.length);
+	// Each request did this for every tool as often as there are tools, which was more computing than Cloudflare's free plan allows.
+	assert.equal(read, tools.length);
+
+	const { db, sqlite: records } = await setUp();
+	const mails = () => (records.prepare("SELECT COUNT(*) AS n FROM alerts WHERE subject LIKE 'Your AI app%'").get() as { n: number }).n;
+	/** One version looks, as a Worker that just started. */
+	const look = async (version: string) => {
+		assert.equal(await toolsDue(db, version), true);
+		await lookAtTools(d1(records), d1(sqlite), runtime, NOW, version);
+		return [await toolsOff(db, d1(sqlite)), mails()];
+	};
+	assert.deepEqual(await look("1.0.0"), [false, 0], "every tool is still allowed");
+	assert.equal(await toolsDue(d1(records), "1.0.0"), false, "a version looks once");
+
+	tools[0].description += " And more.";
+	assert.deepEqual(await runtime.getEnabledPluginMcpTools(), [], "a tool that changed needs a new yes");
+	assert.deepEqual(await look("1.1.0"), [true, 1]);
+	assert.deepEqual(await look("1.2.0"), [true, 1], "the next version doesn't say it again");
+	allow(runtime.serializePluginMcpConsent(tools, "flight"));
+	assert.equal(await toolsOff(db, d1(sqlite)), false, "the Overview stops as soon as they are allowed");
+	assert.deepEqual(await look("1.3.0"), [false, 1]);
+	tools[0].description += " Even more.";
+	sqlite.exec("UPDATE _plugin_state SET mcp_tools_enabled = 0");
+	assert.deepEqual(await look("1.4.0"), [false, 1], "who turned them off knows");
+
+	// Cloudflare can stop the Worker in the middle of it, so it doesn't try for ever.
+	const broken = { ...runtime, getPluginMcpTools: () => Promise.reject(new Error("Stopped")), getEnabledPluginMcpTools: async () => [] };
+	sqlite.exec("UPDATE _plugin_state SET mcp_tools_enabled = 1");
+	for (let time = 0; time < 3; time++) {
+		assert.equal(await toolsDue(db, "1.5.0"), true);
+		await assert.rejects(lookAtTools(d1(records), d1(sqlite), broken, NOW, "1.5.0"));
+	}
+	assert.equal(await toolsDue(d1(records), "1.5.0"), false);
+	for (const { input } of Object.values(TOOLS)) delete (input as unknown as { _zod: { toJSONSchema?: unknown } })._zod.toJSONSchema;
 });

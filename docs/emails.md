@@ -36,8 +36,9 @@ Every administrator gets an email about:
 - a connected tool that couldn't be reached for two days;
 - an email to a sponsor that waits for you to read it, couldn't be sent, or [came back](#hear-about-an-email-that-comes-back);
 - something the server does by itself that hasn't worked for two hours, such as looking for payments or deleting what is old, and when it works again. The Overview says what went wrong;
-- many answers that failed within an hour, such as when a limit of your Cloudflare plan was reached or Cloudflare has an outage, and once it is over. The Overview says how many failed in the last 24 hours;
-- an update that installed by itself.
+- many answers that failed within an hour, such as when a limit of your Cloudflare plan was reached or Cloudflare has an outage, and once it is over. That counts ads, your sponsors’ pages, the admin and AI apps. The Overview says how many failed in the last 24 hours;
+- an update that installed by itself;
+- an update that turned [your AI app’s tools](ai.md#if-its-tools-are-gone) off, until you allow them again. The Overview says so too.
 
 On Mondays comes a summary of what waits for you, if anything does. It names the prospects to follow up with that week.
 

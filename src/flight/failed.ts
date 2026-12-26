@@ -1,8 +1,12 @@
 /**
- * How often this server couldn't answer a public address, by the hour, such as
- * when the database refuses. A failed answer looks to a reader like a place
- * without an ad, and to a sponsor like a page that says to try again, so
- * nobody would tell the operator.
+ * How often this server couldn't answer, by the hour, such as when the
+ * database refuses. A failed answer looks to a reader like a place without an
+ * ad, to a sponsor like a page that says to try again, and to an AI app like a
+ * tool that doesn't work, so nobody would tell the operator.
+ *
+ * What Cloudflare stops itself, such as a request that took too much
+ * computing, ends without a word to the Worker. Only Cloudflare's dashboard
+ * counts those (docs/costs.md).
  *
  * The database can be what fails. So a started Worker adds up in memory, and
  * writes it down after the answer, or with a later one when that was refused
@@ -14,8 +18,10 @@
 import { alerting } from "./alerts.ts";
 import { ready } from "./schema.ts";
 
-/** Whom an answer was for: a website and its readers, or anyone who opens a page, a link or a program's address. */
-export type For = "ads" | "pages";
+/** Whom an answer was for: a website and its readers, anyone who opens a page, a link or a program's address, or whoever works in the admin or through an AI app. */
+export type For = "ads" | "pages" | "admin";
+/** None of any. */
+const NONE = { ads: 0, pages: 0, admin: 0 };
 export type Failures = Record<For, number>;
 
 /** The least time between two tries to write it down, in seconds. */
@@ -35,16 +41,28 @@ const waiting = new Map<number, Failures>();
 let tried = 0;
 
 const hourOf = (now: number): number => Math.floor(now / 3600);
-const add = (hour: number, { ads, pages }: Failures) => {
-	const so = waiting.get(hour) ?? { ads: 0, pages: 0 };
-	waiting.set(hour, { ads: so.ads + ads, pages: so.pages + pages });
+const plus = (so: Failures, one: Failures): Failures => ({ ads: so.ads + one.ads, pages: so.pages + one.pages, admin: so.admin + one.admin });
+const add = (hour: number, its: Failures) => {
+	waiting.set(hour, plus(waiting.get(hour) ?? NONE, its));
 	if (waiting.size > MOST_HOURS) waiting.delete(Math.min(...waiting.keys()));
 };
 
-/** Something at a public address went wrong: say what in the Worker's log, and count it. */
+/** Something went wrong: say what in the Worker's log, and count it. */
 export function failed(error: unknown, its: For = "pages", what = "", now = Math.floor(Date.now() / 1000)): void {
 	console.error(`[flight]${what && ` ${what}:`}`, error);
-	add(hourOf(now), { ads: 0, pages: 0, [its]: 1 });
+	add(hourOf(now), { ...NONE, [its]: 1 });
+}
+
+/** Pass on what EmDash answers at one of its own addresses, and count what failed there. */
+export async function watched(answer: Response | Promise<Response>, path: string): Promise<Response> {
+	try {
+		const its = await answer;
+		if (its.status >= 500) failed(new Error(`Answered ${its.status}`), "admin", path);
+		return its;
+	} catch (error) {
+		failed(error, "admin", path);
+		throw error;
+	}
 }
 
 /** Whether anything waits to be written down. */
@@ -60,10 +78,10 @@ export async function writeFailed(db: D1Database, now: number): Promise<void> {
 		await ready(db);
 		await db
 			.prepare(
-				`INSERT INTO failures (hour, ads, pages) SELECT value->>0, value->>1, value->>2 FROM json_each(?) WHERE true
-				ON CONFLICT DO UPDATE SET ads = ads + excluded.ads, pages = pages + excluded.pages`,
+				`INSERT INTO failures (hour, ads, pages, admin) SELECT value->>0, value->>1, value->>2, value->>3 FROM json_each(?) WHERE true
+				ON CONFLICT DO UPDATE SET ads = ads + excluded.ads, pages = pages + excluded.pages, admin = admin + excluded.admin`,
 			)
-			.bind(JSON.stringify(rows.map(([hour, { ads, pages }]) => [hour, ads, pages])))
+			.bind(JSON.stringify(rows.map(([hour, { ads, pages, admin }]) => [hour, ads, pages, admin])))
 			.run();
 	} catch (error) {
 		// What failed is in the log already, and this most likely failed of the same.
@@ -75,7 +93,7 @@ export async function writeFailed(db: D1Database, now: number): Promise<void> {
 export const isLost = (error: unknown): boolean => /connection|lost|time(d )?.?out|reset/i.test(error instanceof Error ? error.message : String(error));
 
 /** Whether an hour had so many that the operator should know. A few of very many ads are no reason. Pure. */
-export const isMany = ({ ads, pages }: Failures, asked: number): boolean => (ads >= MANY && ads >= asked * PART) || pages >= MANY;
+export const isMany = ({ ads, pages, admin }: Failures, asked: number): boolean => (ads >= MANY && ads >= asked * PART) || pages >= MANY || admin >= MANY;
 
 /** What failed in the last day. */
 export interface Failing extends Failures {
@@ -95,7 +113,7 @@ async function lately(db: D1Database, now: number): Promise<Row[]> {
 	await ready(db);
 	const { results } = await db
 		.prepare(
-			`SELECT hour, ads, pages, told, MAX(COALESCE((SELECT SUM(asked) FROM pulse WHERE hour = f.hour), 0), COALESCE((SELECT SUM(asked) FROM pulse WHERE hour = f.hour + 1), 0)) AS asked
+			`SELECT hour, ads, pages, admin, told, MAX(COALESCE((SELECT SUM(asked) FROM pulse WHERE hour = f.hour), 0), COALESCE((SELECT SUM(asked) FROM pulse WHERE hour = f.hour + 1), 0)) AS asked
 			FROM failures f WHERE hour > ? OR told = 1 ORDER BY hour`,
 		)
 		.bind(hourOf(now) - LOOKS)
@@ -103,7 +121,7 @@ async function lately(db: D1Database, now: number): Promise<Row[]> {
 	return results;
 }
 
-const sumOf = (rows: Row[]): Failures => rows.reduce((so, one) => ({ ads: so.ads + one.ads, pages: so.pages + one.pages }), { ads: 0, pages: 0 });
+const sumOf = (rows: Row[]): Failures => rows.reduce<Failures>(plus, NONE);
 
 /** What failed in the last day, for the Overview. */
 export async function failing(db: D1Database, now: number): Promise<Failing> {
@@ -112,14 +130,16 @@ export async function failing(db: D1Database, now: number): Promise<Failing> {
 }
 
 /** Those numbers in words. */
-export function sayFailed({ ads, pages }: Failures): string {
+export function sayFailed({ ads, pages, admin }: Failures): string {
 	const many = (count: number, one: string, more: string) => `${count.toLocaleString("en-US")} ${count === 1 ? one : more}`;
-	return [
+	const said = [
 		...(ads > 0 ? [many(ads, "answer to your websites", "answers to your websites")] : []),
 		...(pages > 0
 			? [many(pages, "answer on a page for sponsors, a link or to another program", "answers on pages for sponsors, links and to other programs")]
 			: []),
-	].join(" and ");
+		...(admin > 0 ? [many(admin, "answer in the admin or to an AI app", "answers in the admin or to an AI app")] : []),
+	];
+	return said.length > 2 ? `${said.slice(0, -1).join(", ")}, and ${said.at(-1)}` : said.join(" and ");
 }
 
 /** What it means, and what to do about it. */

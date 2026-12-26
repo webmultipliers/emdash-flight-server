@@ -14,7 +14,8 @@ import { ask, bookRequest, declineRequest, deleteRequest } from "../src/flight/r
 import { type Kind, type Letter, MOST_PEOPLE, recipients } from "../src/flight/sending.ts";
 import { stopPage } from "../src/flight/sponsor.ts";
 import { weWrote } from "../src/flight/talk.ts";
-import { contactsOf, forget, type Order, type Values } from "../src/flight/store.ts";
+import { csv, report } from "../src/flight/report.ts";
+import { contactsOf, forget, lately, type Order, sayLately, type Values } from "../src/flight/store.ts";
 import { everything, ACTOR, add, d1, NOW, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
@@ -344,6 +345,43 @@ test("results go out by themselves on a Monday morning, and the sponsor can stop
 	await add(db, "orders", { reports: "monthly" }, order);
 	await forget(db, sponsor, ACTOR, monday);
 	assert.deepEqual([await reports(), list()[0].address, list()[0].text], ["", "", ""]);
+});
+
+test("results of an ad in an email say what was loaded and clicked, and never that nobody saw it", async () => {
+	const { db, sqlite, site, order, sponsor } = await office(null);
+	const news = await add(db, "placements", { site_id: String(site), name: "Newsletter", key: "news", position: "email", sizes: ["600x100"] });
+	await add(db, "orders", { reports: "weekly" }, order);
+	sqlite.exec(`UPDATE flights SET placement_id = ${news}`);
+	const count = sqlite.prepare("INSERT INTO totals (day, site_id, placement_id, creative_id, flight_id, served, seen, clicks) VALUES (?, 1, ?, 1, 1, ?, ?, ?)");
+	count.run("2027-01-03", news, 50, 0, 1);
+	count.run("2027-01-05", news, 1000, 0, 12);
+	const monday = NOW + DAY - 4 * 3600;
+	const written = async () => {
+		sqlite.exec("DELETE FROM letters");
+		await correspond(db, monday);
+		return (sqlite.prepare("SELECT text FROM letters WHERE kind = 'report'").get() as { text: string }).text;
+	};
+	const only = await written();
+	assert.match(
+		only,
+		/In emails, its picture was loaded 1,000 times and clicked 12 times\.\n\nSince it started on January 1, 2027:\nIn emails, its picture was loaded 1,050 times/,
+	);
+	assert.match(only, /A load in an email is not a reader/);
+	assert.doesNotMatch(only, /Seen: |Served: /);
+
+	// One more place, on the website.
+	sqlite.exec(
+		"INSERT INTO flights (order_id, creative_id, placement_id, tier, starts, ends) SELECT order_id, creative_id, 1, tier, starts, ends FROM flights WHERE id = 1",
+	);
+	count.run("2027-01-05", 1, 100, 60, 2);
+	const both = await written();
+	assert.match(both, /On the website\nServed: 100\nSeen: 60 \(60%\)\nClicks: 2 \(2%\)\n\nIn emails, its picture was loaded 1,000 times/);
+	const file = csv("Northwind", await report(db, { sponsor, from: "2027-01-04", to: "2027-01-10" }));
+	assert.match(file, /,1000,,,12,1\.2%\r\n/, "a load has no Seen, rather than none");
+	assert.match(file, /Total,,,,1100,60,60%,14,/, "and is no part of what could have been seen");
+	const did = [...(await lately(db, "2027-01-10")).values()];
+	assert.match(sayLately(did), /served 100, seen 60.*in emails was loaded 1,050 times/s);
+	assert.doesNotMatch(sayLately(did.filter((one) => one.email)), /seen/);
 });
 
 test("the administrators are told that one waits, once, unless they are looking", async () => {

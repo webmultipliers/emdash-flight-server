@@ -213,7 +213,7 @@ test("a spreadsheet reads results, orders and payments, and nothing that wasn't 
 	const results = await get(`results.csv${days}`);
 	assert.equal(
 		await results.text(),
-		"day,site,placement,sponsor,ad,served,seen,clicks,seconds,timed\r\n2027-01-05,Shop,Top,Northwind,Managed hosting.,100,80,3,0,0\r\n",
+		"day,site,placement,sponsor,ad,served,seen,clicks,seconds,timed,in_email\r\n2027-01-05,Shop,Top,Northwind,Managed hosting.,100,80,3,0,0,no\r\n",
 	);
 	assert.deepEqual([results.headers.get("Cache-Control"), results.headers.get("X-Robots-Tag")], ["no-store", "noindex"]);
 	const orders = (await (await get(`orders.json${days}`)).json()) as { rows: Record<string, unknown>[] };

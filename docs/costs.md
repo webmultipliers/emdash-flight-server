@@ -24,7 +24,7 @@ So the free plan runs out at about 30,000 ads a day, and the $5 plan's included 
 - **On the free plan**, Cloudflare refuses more until midnight UTC. No ad shows or counts until then, and slots stay closed.
 - **On the $5 plan**, another million requests cost $0.30, so another million ads cost about $0.90. From about 15 million ads a month, the rows that are included are used up too. Then another million rows written cost $1, so another million ads cost about $4.20.
 
-Computing time is billed as well, and hasn't been measured on Cloudflare: the $5 plan includes 30 million milliseconds a month, and another million cost $0.02. The database's storage is included up to 5 GB.
+Computing time is billed as well, and hasn't been measured on Cloudflare: the $5 plan includes 30 million milliseconds a month, and another million cost $0.02. The free plan allows 10 milliseconds for each request. An ad needs less. A request of an AI app needs the most, about 25 on our own computer, so on the free plan [Cloudflare can refuse one](ai.md#if-it-says-the-server-is-unavailable). The database's storage is included up to 5 GB.
 
 ## What each kind of ad uses
 

@@ -168,7 +168,7 @@ async function localized(html: string, { db, person, server, now }: Reader): Pro
 /** What a placement did lately, in one sentence. */
 const didLately = (one: Lately | undefined): string =>
 	one
-		? `asked for an ad ${said(one.requests)} times in the last ${LATELY} days, served ${said(one.served)} and seen ${said(one.seen)}`
+		? `asked for an ad ${said(one.requests)} times in the last ${LATELY} days, served ${said(one.served)}${one.email ? "" : ` and seen ${said(one.seen)}`}`
 		: `not asked for an ad in the last ${LATELY} days`;
 const asked = (site: Site, { all, did }: Now): number =>
 	all.placements.filter((one) => one.site_id === site.id).reduce((so, one) => so + (did.get(one.id)?.requests ?? 0), 0);

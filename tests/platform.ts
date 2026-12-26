@@ -10,6 +10,8 @@ Object.assign(globalThis, { testEnv: env });
 const STUBS: Record<string, string> = {
 	"cloudflare:workers": "export const waitUntil = () => {}; export const env = globalThis.testEnv;",
 	"astro:middleware": "export const defineMiddleware = (handler) => handler;",
+	"virtual:emdash/build": "export const devServer = false;",
+	"virtual:emdash/config": "export default {};",
 };
 
 registerHooks({

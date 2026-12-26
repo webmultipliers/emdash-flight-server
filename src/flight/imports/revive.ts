@@ -81,8 +81,9 @@ const names = (list: string): string[] => [...list.matchAll(/[`"]?(\w+)[`"]?/g)]
 export function readSql(file: string): Record<string, SqlRow[]> | null {
 	const columns = new Map<string, string[]>();
 	const rows = new Map<string, SqlRow[]>();
+	// A pattern that starts with \s* reads every blank line again from each one before it, so these stay in their line.
 	const wanted = (name: string) => TABLES.some((one) => name.toLowerCase().endsWith(one));
-	for (const found of file.matchAll(/^\s*(CREATE TABLE(?: IF NOT EXISTS)?|(?:INSERT|REPLACE)(?: IGNORE)? INTO)\s+(?:[`"]?\w+[`"]?\.)?[`"]?(\w+)[`"]?\s*/gim)) {
+	for (const found of file.matchAll(/^[ \t]*(CREATE TABLE(?: IF NOT EXISTS)?|(?:INSERT|REPLACE)(?: IGNORE)? INTO)\s+(?:[`"]?\w+[`"]?\.)?[`"]?(\w+)[`"]?\s*/gim)) {
 		const [start, , name] = found;
 		if (!wanted(name)) continue;
 		const at = found.index + start.length;
@@ -90,7 +91,7 @@ export function readSql(file: string): Record<string, SqlRow[]> | null {
 			const body = file.slice(at, file.indexOf(";", at));
 			columns.set(
 				name,
-				[...body.matchAll(/^\s*\(?\s*[`"](\w+)[`"]\s+\w/gm)].map((one) => one[1]),
+				[...body.matchAll(/^[ \t]*(?:\([ \t]*)?[`"](\w+)[`"]\s+\w/gm)].map((one) => one[1]),
 			);
 			continue;
 		}
@@ -99,7 +100,9 @@ export function readSql(file: string): Record<string, SqlRow[]> | null {
 		const its = head[1] ? names(head[1]) : columns.get(name);
 		if (!its) continue;
 		const made = readRows(file, at + head[0].length).map((row) => Object.fromEntries(its.map((column, place) => [column, row[place] ?? null])));
-		rows.set(name, [...(rows.get(name) ?? []), ...made]);
+		const before = rows.get(name) ?? [];
+		for (const one of made) before.push(one);
+		rows.set(name, before);
 	}
 	// Another program's tables can end the same way, so all are taken from one set.
 	const prefix = [...rows.keys()]

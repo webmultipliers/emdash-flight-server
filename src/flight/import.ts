@@ -86,7 +86,7 @@ export async function readImport(db: D1Database, file: Uint8Array, actor: Actor,
 		);
 	}
 	const text = readText(file);
-	const sql = /^\s*(INSERT INTO|CREATE TABLE)\b/im.test(text);
+	const sql = /^[ \t]*(INSERT INTO|CREATE TABLE)\b/im.test(text);
 	const table = sql ? null : readSheet(text);
 	// A program's own table comes first, because it is a spreadsheet too.
 	const its = sql ? readRevive(text) : (readGoogle(text) ?? (table && readPaved(table)));

@@ -48,6 +48,7 @@ import { readPlaces } from "./regions.ts";
 import { readLanguages } from "./languages.ts";
 import { load, naming, OWED, type Part } from "./load.ts";
 import { isShared, within } from "./scope.ts";
+import { nameKey } from "./same.ts";
 import { dated, type Part as PagePart, partsOn } from "./traffic.ts";
 import { NEW_KEY, ready } from "./schema.ts";
 import { allows, offerProblems, CEILING, COLOR, KEY, PAPER, type Site, homeOf, readHost } from "./sites.ts";
@@ -1189,7 +1190,17 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (website !== "" && !isWebAddress(website)) throw new Problem("The website isn’t a full web address, such as https://example.com/.");
 		const [contact, notes] = ["contact", "notes"].map((one) => text(values, one).replace(/\r\n?/g, "\n"));
 		const billing = paper(values, "billing", "Whom their invoices are to");
-		return { name, website, contact, billing, notes, categories: categories(values), listed: values.listed === true ? 1 : 0, ...labeled(values) };
+		return {
+			name,
+			name_key: nameKey(name),
+			website,
+			contact,
+			billing,
+			notes,
+			categories: categories(values),
+			listed: values.listed === true ? 1 : 0,
+			...labeled(values),
+		};
 	},
 	creatives(values, all, old) {
 		const sponsor = chosen(all.sponsors, values, "sponsor_id", "a sponsor").id;
@@ -1566,7 +1577,7 @@ function difference(old: Row, row: Row): string {
 	return (
 		Object.keys(row)
 			// An image's size changes with the image, and what an ad needs consent for with its code.
-			.filter((name) => row[name] !== old[name] && !name.startsWith("img_") && !["needs", "film_size", "seconds", "notice_key"].includes(name))
+			.filter((name) => row[name] !== old[name] && !name.startsWith("img_") && !["needs", "film_size", "seconds", "notice_key", "name_key"].includes(name))
 			.map((name) => {
 				// Somebody who never asked to be here is in no log.
 				if ("touched" in row) return `the ${{ contact: "contacts", pitch: "pitch" }[name] ?? LABELS[name] ?? name}`;
@@ -2205,8 +2216,8 @@ export async function book(
 	try {
 		await db.batch([
 			db
-				.prepare("INSERT INTO sponsors (name, website, contact) VALUES (?, ?, ?) ON CONFLICT DO NOTHING")
-				.bind(sponsor, text(values, "website"), text(values, "contact")),
+				.prepare("INSERT INTO sponsors (name, name_key, website, contact) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING")
+				.bind(sponsor, nameKey(sponsor), text(values, "website"), text(values, "contact")),
 			// One that was archived is back in business.
 			db.prepare("UPDATE sponsors SET archived = 0 WHERE name = ? AND archived = 1").bind(sponsor),
 			...(creative || bare

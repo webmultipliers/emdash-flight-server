@@ -1082,3 +1082,29 @@ test("no script or request tells the server the page's address", () => {
 		assert.ok(silent >= asks, name);
 	}
 });
+
+test("a page's words and tags are read once for all its slots, and again when they change", async () => {
+	const many = 12;
+	const { window, asked, close } = await page(TEXT, IN_VIEW, {
+		html: `<title>Bread</title><main><p>All about bread.</p>${'<div data-flight="top"></div>'.repeat(many)}</main>`,
+		before: `window.flight = { cmd: [() => flight.setConfig({ load: "now" })] }; window.reads = 0; const real = Object.getOwnPropertyDescriptor(Node.prototype, "textContent");
+			Object.defineProperty(Node.prototype, "textContent", { ...real, get() { if (this.localName === "main") window.reads++; return real.get.call(this); } });`,
+		site: {
+			words: [
+				["word:bread", "bread"],
+				["word:cheese", "cheese"],
+			],
+		},
+	});
+	const reads = () => (window as unknown as { reads: number }).reads;
+	assert.ok(asked[0].placements.length === many && asked[0].placements.every((each) => each.keys.includes("word:bread")));
+	assert.ok(reads() < many, `${reads()} reads for ${many} slots`);
+	(window.document.querySelector("main p") as HTMLElement).textContent = "Bread and cheese, and more cheese.";
+	window.eval("flight.request()");
+	await rest(50);
+	assert.ok(
+		asked.at(-1)?.placements.every((each) => each.keys.includes("word:cheese")),
+		"what the page says now is read",
+	);
+	close();
+});

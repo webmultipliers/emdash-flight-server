@@ -33,7 +33,8 @@ jobs:
           new=$(sed -n 's/^## \([0-9.]*\)$/\1/p' CHANGELOG.md | while read -r one; do grep -qxF "$one" "$RUNNER_TEMP/tags" && break; echo "$one"; done)
           test "$(echo "$new" | wc -w)" -le 1 || { echo "Release these one after the other, each in a merge of its own:" $new; exit 1; }
       - run: pnpm lint
-      - run: pnpm test
+      # The tests, and that what they reach doesn't shrink.
+      - run: pnpm cover
       - run: pnpm typecheck
       - run: pnpm exec cf build
       - run: pnpm website

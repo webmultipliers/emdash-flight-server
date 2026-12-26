@@ -17,7 +17,7 @@ Open http://localhost:4321/_emdash/admin and finish the setup. A local server as
 
 ## Finding your way
 
-[AGENTS.md](AGENTS.md) says what each file does and which rules break things when they aren't kept. It is for people and coding agents alike. [docs/implementation.md](docs/implementation.md) is the website's side, [docs/client.md](docs/client.md) the addresses its script asks, and [docs/admin.md](docs/admin.md) what each screen is for.
+[AGENTS.md](AGENTS.md) leads to what each file does and to the rules that break things when they aren’t kept, by subject. It is for people and coding agents alike. [docs/implementation.md](docs/implementation.md) is the website's side, [docs/client.md](docs/client.md) the addresses its script asks, and [docs/admin.md](docs/admin.md) what each screen is for.
 
 A few words you will meet in the code:
 

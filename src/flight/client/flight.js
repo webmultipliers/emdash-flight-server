@@ -121,11 +121,26 @@
 			.replace(/[\u0300-\u036f]/g, "")
 			.normalize("NFC")
 			.toLowerCase();
+	/** Reads something once for everyone who asks in the same moment, because a page with many slots settles all at once. */
+	function shared(read) {
+		let has = false;
+		let kept;
+		return () => {
+			if (!has) {
+				has = true;
+				queueMicrotask(() => {
+					has = false;
+				});
+				kept = read();
+			}
+			return kept;
+		};
+	}
 	const finders = (config.words ?? []).map(([key, pattern]) => [key, new RegExp(pattern, "gu")]);
 	let wrote;
 	let said = [];
 	/** Which of the site's listed words this page is about: one in its title, or twice in its text. The text stays here. */
-	function words() {
+	const words = shared(() => {
 		if (finders.length === 0) {
 			return said;
 		}
@@ -137,7 +152,7 @@
 			said = finders.filter(([, word]) => title.search(word) >= 0 || (text.match(word) ?? []).length > 1).map(([key]) => key);
 		}
 		return said;
-	}
+	});
 
 	const topics = new Set(config.topics ?? []);
 	let tagged;
@@ -152,7 +167,7 @@
 					["articleSection", "keywords"].includes(key) ? names(value) : ["itemListElement", "blogPost", "hasPart"].includes(key) ? [] : tags(value),
 				);
 	/** Which of the site's listed topics are among the tags this page has for search engines. The others stay here. */
-	function filedUnder() {
+	const filedUnder = shared(() => {
 		if (topics.size === 0) {
 			return filed;
 		}
@@ -178,7 +193,7 @@
 			filed = [...topics].filter((topic) => found.includes(topic)).map((topic) => `topic:${topic}`);
 		}
 		return filed;
-	}
+	});
 
 	/** What a request says about its page: the addresses it is at and its targeting. A slot's own value for a key replaces the page's. */
 	function keys(element) {

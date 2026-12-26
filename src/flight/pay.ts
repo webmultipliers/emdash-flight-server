@@ -187,18 +187,24 @@ async function leaveAccount(db: D1Database, before: Kept, key: string, now: numb
 		.prepare("SELECT * FROM checkouts WHERE status = 'open' AND session <> '' AND ends > ? ORDER BY at DESC")
 		.bind(now)
 		.all<Attempt>();
-	for (const one of results) {
+	const isElsewhere = async (one: Attempt): Promise<boolean> => {
 		try {
 			await readPage(key, one.session, now, send);
 			// It is the same account, and so are the others.
-			return;
+			return false;
 		} catch (error) {
 			if (!(error instanceof Refused)) throw error;
-			if (error.kind !== "wrong") return;
+			return error.kind === "wrong";
 		}
-		// When the old key can't close it either, the operator is told once it is over (lookAtOld).
-		await close(db, before, one, now, send).catch((error) => console.error("[flight] A payment page wasn't closed:", String(error)));
-	}
+	};
+	// When the old key can't close one either, or there are too many, the operator is told once it is over (lookAtOld).
+	await eachPage(results, async (some) => {
+		if ((await Promise.all(some.map(isElsewhere))).includes(false)) return false;
+		await Promise.all(
+			some.map((one) => close(db, before, one, now, send).catch((error) => console.error("[flight] A payment page wasn't closed:", String(error)))),
+		);
+		return true;
+	});
 }
 
 /**
@@ -232,6 +238,15 @@ export async function disconnectPay(db: D1Database, actor: Actor, now: number, s
 	for (const one of results) await close(db, account, one, now, send).catch((error) => console.error("[flight] A payment page wasn't closed:", String(error)));
 	await db.batch([leaving(db, account), db.prepare("DELETE FROM pay_accounts WHERE id = 1"), logged(db, "Stripe disconnected", actor, now)]);
 	return "Disconnected. What was paid stays on its orders. Delete the key in Stripe too.";
+}
+
+/** How many pages Stripe is asked about at once, and for how long new ones are begun while someone waits, in milliseconds. */
+const [TOGETHER, PATIENCE] = [5, 8000];
+
+/** Do something with each of some pages, a few at a time, until it says that this is enough or it takes too long. */
+async function eachPage(pages: Attempt[], act: (some: Attempt[]) => Promise<boolean>): Promise<void> {
+	const began = Date.now();
+	for (let at = 0; at < pages.length && Date.now() - began < PATIENCE; at += TOGETHER) if (!(await act(pages.slice(at, at + TOGETHER)))) return;
 }
 
 /** Close a page that was opened, and keep what came of it. */
@@ -282,7 +297,8 @@ async function isStale(db: D1Database, one: Attempt, now: number, exactly: boole
 /**
  * Close the pages that ask for an amount that isn't owed any more, after
  * anything was saved. What was saved stays, also when Stripe can't be asked:
- * the trigger tries again, and tells nobody.
+ * the trigger tries again, and tells nobody. The same goes for what is left
+ * when Stripe is slow, because whoever saved something waits for this.
  */
 export async function closeStale(db: D1Database, now: number, send: Send = fetch, exactly = true): Promise<void> {
 	try {
@@ -293,7 +309,14 @@ export async function closeStale(db: D1Database, now: number, send: Send = fetch
 			.all<Attempt>();
 		if (results.length === 0) return;
 		const account = await kept(db);
-		for (const one of account ? results : []) if (await isStale(db, one, now, exactly)) await close(db, account as Kept, one, now, send);
+		if (!account) return;
+		const stale: Attempt[] = [];
+		for (const one of results) if (await isStale(db, one, now, exactly)) stale.push(one);
+		await eachPage(stale, async (some) => {
+			const wrong = (await Promise.allSettled(some.map((one) => close(db, account, one, now, send)))).find((one) => one.status === "rejected");
+			if (wrong) throw wrong.reason;
+			return true;
+		});
 	} catch (error) {
 		console.error("[flight] A payment page wasn't closed:", error instanceof Refused ? error.message : error);
 	}

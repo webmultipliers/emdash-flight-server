@@ -2,10 +2,12 @@
 
 import assert from "node:assert/strict";
 import { createHmac } from "node:crypto";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 import { recordPayment } from "../src/flight/billing.ts";
 import { type Connection, connectionsOf, deliver, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "../src/flight/connections.ts";
+import { giveCredit } from "../src/flight/credits.ts";
+import { invoicesOf, writeInvoice, writeNote } from "../src/flight/invoices.ts";
 import { remove, save } from "../src/flight/store.ts";
 import type { FlightEnv } from "../src/flight/router.ts";
 import { ACTOR, add, NOW, setUp } from "./helpers.ts";
@@ -220,6 +222,39 @@ test("a spreadsheet reads results, orders and payments, and nothing that wasn't 
 	assert.ok(payments.includes(",250.5,USD,'=1+1,,,no\r\n") && payments.includes(",-50,USD,,,,no\r\n"));
 	assert.equal(await (await get(`links.csv${days}`)).text(), "day,sponsor,kind,name,address,reached,clicks,automatic\r\n");
 	for (const path of ["requests.csv", "sponsors.csv", "meta.json"]) assert.equal((await get(path)).status, 404, path);
+});
+
+test("a spreadsheet reads money in its own signs: a credit note is below 0", async (t) => {
+	// What is asked for is answered with what the clock says.
+	mock.timers.enable({ apis: ["Date"], now: NOW * 1000 });
+	t.after(() => mock.timers.reset());
+	const { db, get, days, order, sponsor, site } = await reading(["credits", "invoices", "earned", "outcomes", "figures"]);
+	await add(db, "sites", { business: "Shop LLC, 1 Main Street" }, site);
+	await writeInvoice(db, order, {}, ACTOR, NOW);
+	const [bill] = await invoicesOf(db, order);
+	await writeNote(db, order, bill.id, { amount: "50", note: "A day was missing" }, ACTOR, NOW);
+	await giveCredit(db, { sponsor }, { amount: "20", currency: "USD", why: "Sorry" }, ACTOR, NOW);
+	const read = async (file: string) => ((await (await get(`${file}.json${days}`)).json()) as { rows: Record<string, unknown>[] }).rows;
+	assert.deepEqual(
+		(await read("invoices")).map((one) => [one.kind, one.amount, one.currency, one.sponsor]),
+		[
+			["invoice", 1250.5, "USD", "Northwind"],
+			["credit note", -50, "USD", "Northwind"],
+		],
+	);
+	assert.deepEqual(
+		(await read("credits")).map((one) => [one.amount, one.why, one.credit_id === one.id]),
+		[[20, "Sorry", true]],
+	);
+	const earned = await read("earned");
+	assert.deepEqual(
+		earned.map((one) => [one.month, one.order_id, one.sponsor, one.closed]),
+		[["2027-01", order, "Northwind", "no"]],
+	);
+	for (const file of ["credits", "invoices", "earned", "outcomes", "figures"]) {
+		const [first, ...others] = (await (await get(`${file}.csv${days}`)).text()).trimEnd().split("\r\n");
+		assert.deepEqual([first.includes("order_id"), others.length], [true, (await read(file)).length], file);
+	}
 });
 
 test("the columns of a file are the same with rows and without, and personal ones only when asked for", async () => {

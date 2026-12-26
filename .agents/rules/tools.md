@@ -1,0 +1,14 @@
+# Claude and other tools
+
+Rules that break things when they aren't kept. Where one names a test, that test fails first. The others are held only by whoever reads this.
+
+- The MCP tools are named `flight__<name>` at `/_emdash/api/mcp`, and an administrator turns them on under Plugins. EmDash keeps that consent by each tool's name, words, route, input and danger: a change to any of them, even a word of a description, turns every tool off until it is switched off and on again. Say so in the pull request.
+- A tool that can put something live, stop it or delete it is `destructive`, so clients ask first. `book` makes only drafts, so it isn't, and its `booking` name makes it safe to call twice.
+- A new field needs its line in `FIELDS` (`tools.ts`) too. A tool's answer that holds words someone typed carries `UNTRUSTED`.
+- The API (`api.ts`) is the same tools at `/api/v1/<name>`, for a program with a key. A new tool needs its line in `CALLS_OF`, with the least a key must be for and the records it changes, an example in `sending()` (`tests/api.test.ts`), which tries every call with keys that shouldn't, and its row in `docs/api.md`. The names of calls and fields are public and only grow.
+- A tool reads records only through the `load()` of `tools.ts`, and gives `actor.sites` to whatever reads another way: a key can be for some sites. What is about people in an answer goes in `PERSONAL` or `impersonal()` (`api.ts`), because a key has no contact details unless someone chose that.
+- Only a key's hash is kept. It is read with every call, never kept by a started Worker, so that one that is taken back stops at once. No header lets a web page call the API.
+- What connections get is public to the tools that read it: the names of files, columns and message types, and what `webhook-id` means, only grow (`docs/connections.md`). A column with something about a person goes in `PERSONAL` (`feeds.ts`).
+- Messages to other tools are read from the change log and the requests, by how far each connection was told. So a change to a request or an order that writes no line in `changes` is one no tool hears of.
+- A request reads its tokens with one `prover()` (`key.ts`), which looks for newer keys once at most, and a started Worker does so `MOST_LOOKS` times in a while. `tests/key.test.ts` holds it.
+- Sign with `keyOf()` and check with `prove()` or `ours()` (`key.ts`), never with a key kept somewhere else: each started Worker holds a copy, and the key can be replaced at any time.

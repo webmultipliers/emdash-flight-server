@@ -1,4 +1,4 @@
-/** What Claude does with ads, bookings and money. */
+/** What an AI app does with ads, bookings and money. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -12,7 +12,7 @@ async function served() {
 	const call = async (name: string, input: object = {}, via: "mcp" | "api" = "mcp"): Promise<any> =>
 		JSON.parse(
 			JSON.stringify(
-				await run(name, { db: records.db, library, bucket, server: "https://ads.example", actor: { name: "claude@example.com", via }, now: NOW }, input),
+				await run(name, { db: records.db, library, bucket, server: "https://ads.example", actor: { name: "assistant@example.com", via }, now: NOW }, input),
 			),
 		);
 	return { ...records, call, shelf, files };
@@ -73,7 +73,7 @@ test("a booking can bring a new image ad and a post", async () => {
 	assert.match((await call("book", { booking: "b", kind: "paid", sponsor: "x", starts: "2027-02-01", post: { ...post, site_id: 9 } })).error, /no site 9/);
 });
 
-test("Claude writes to a sponsor under an ad, and notes how a coupon did", async () => {
+test("an AI app writes to a sponsor under an ad, and notes how a coupon did", async () => {
 	const { db, call, creative, sponsor } = await served();
 	const said = await call("write_to_sponsor", { creative_id: creative, words: "Could you send a larger logo?" });
 	assert.match(JSON.stringify(said.sponsor_said), /larger logo/);

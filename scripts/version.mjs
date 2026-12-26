@@ -126,7 +126,7 @@ export async function answer(issue, { repository, token, onto, source, api, site
 				isBack && "Your records and counts are as they were.",
 				steps.length > 0 && `${isBack ? "What to know" : "To do by hand"}:\n\n${steps.map((one) => `- ${one}`).join("\n")}`,
 				stay && `It stays on ${to} until you choose another version there, or turn new versions on again.`,
-				"If Claude or another app works with this server, switch **Agent access** for Flight off and on again once it runs.",
+				"If an AI app works with this server, switch **Agent access** for Flight off and on again once it runs.",
 				workflows.length > 0 &&
 					`GitHub doesn't let this workflow change workflows, so these are as they were. ${isNewer(to, current) ? `To have the new ones, copy them from [version ${to}](https://github.com/${UPSTREAM}/tree/v${to}/.github/workflows):` : "That is fine:"}\n\n${list(workflows)}`,
 			]

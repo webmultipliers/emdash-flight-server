@@ -1,6 +1,6 @@
 /**
- * The conversation on the page about Claude. The questions and the sentences are written here. Everything they say
- * about the made-up server comes from its own tools, called as Claude calls them while the website is built, on the
+ * The conversation on the page about AI apps. The questions and the sentences are written here. Everything they say
+ * about the made-up server comes from its own tools, called as an AI app calls them while the website is built, on the
  * records of the tour (tour/story.ts). The build stops when an answer no longer says what a sentence does.
  */
 
@@ -11,11 +11,11 @@ import type { Desk } from "../../src/flight/tools/shared.ts";
 
 export interface Call {
 	name: string;
-	/** What was sent, as Claude sends it. */
+	/** What was sent, as the app sends it. */
 	sent: string;
 	/** The part of the answer the sentence is from, as the tool gave it. */
 	answered: string;
-	/** Whether the tool is marked, so that Claude asks first. */
+	/** Whether the tool is marked, so that an app asks first. */
 	marked: boolean;
 }
 export interface Turn {
@@ -32,7 +32,7 @@ export interface Turn {
 type Answer = any;
 
 function sure(holds: unknown, what: string): asserts holds {
-	if (!holds) throw new Error(`The website's conversation with Claude says that ${what}, and the server's tools don't any more.`);
+	if (!holds) throw new Error(`The website's conversation says that ${what}, and the server's tools don't any more.`);
 }
 const list = (names: string[]): string => (names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
 

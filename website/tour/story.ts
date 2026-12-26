@@ -211,7 +211,7 @@ export async function tell() {
 	const agreed = await told(paper.pathname + paper.search, ask(paper.pathname + paper.search, WHEN.agrees + 3600));
 	await save(db, "orders", order, { status: "authorized" }, OWNER, WHEN.agrees + 7200);
 
-	/** The same server, as Claude works on it for its owner (ai/talk.ts). */
+	/** The same server, as an AI app works on it for its owner (ai/talk.ts). */
 	const desk = (now: number) => ({ ...{ db, library: db, bucket, server: SERVER, now }, actor: { ...OWNER, via: "mcp" as const } });
 	const talk: Turn[] = [];
 	let screens: Awaited<ReturnType<typeof admin>> | undefined;

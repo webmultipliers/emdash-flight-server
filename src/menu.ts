@@ -2,7 +2,7 @@
 
 import { ADMINISTRATOR } from "./flight/alerts.ts";
 
-/** EmDash's own pages that aren't listed. The People and Claude screens lead to the users and the plugins. */
+/** EmDash's own pages that aren't listed. The People and AI screens lead to the users and the plugins. */
 const LEFT_OUT = ["/content-types", "/taxonomies/category", "/taxonomies/tag", "/byline-schema", "/users", "/plugins-manager", "/plugins/registry"];
 /** What only an administrator can open. */
 const THEIRS = [
@@ -10,7 +10,7 @@ const THEIRS = [
 	"/plugins/flight/staff",
 	"/plugins/flight/backup",
 	"/plugins/flight/connections",
-	"/plugins/flight/claude",
+	"/plugins/flight/ai",
 	"/plugins/flight/version",
 ];
 

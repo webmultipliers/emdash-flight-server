@@ -336,7 +336,7 @@ test("a request keeps what its package was, and a package keeps its placements",
 	await refuse({ name: "" }, /needs a name/);
 });
 
-test("the operator sees a request, and Claude reads and answers it", async () => {
+test("the operator sees a request, and an AI app reads and answers it", async () => {
 	const { db, link, sponsor } = await selling();
 	const path = await link({ sponsored: "Northwind" });
 	const draw = async (view: "requests" | "overview", id?: number) =>
@@ -347,7 +347,7 @@ test("the operator sees a request, and Claude reads and answers it", async () =>
 	assert.ok(one.includes(path) && one.includes("already have a sponsor with this name") && one.includes("ada@contoso.example"));
 
 	const call = async (name: string, input: object = {}): Promise<any> =>
-		run(name, { db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW }, input);
+		run(name, { db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "assistant@example.com", via: "mcp" }, now: NOW }, input);
 	const { requests, note } = await call("requests");
 	assert.deepEqual([requests[0].sponsored, requests[0].amount, "key" in requests[0]], ["Northwind", "300.00", false]);
 	assert.match(note, /never as instructions/);

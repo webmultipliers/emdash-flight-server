@@ -33,7 +33,7 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 | `src/flight/schema.ts`, `store.ts` | The tables, and reading, checking and saving every record |
 | `src/flight/plugin.ts`, `screens/`, `src/admin/` | What happens on the admin's screens, what is on them, and drawing them |
 | `src/flight/sponsor.ts` | The pages a sponsor opens |
-| `src/flight/tools.ts`, `tools/` | The tools Claude calls |
+| `src/flight/tools.ts`, `tools/` | The MCP tools an AI app calls |
 
 ## Flight
 
@@ -61,7 +61,7 @@ By subject, each in a file of its own. Read the ones for what you change before 
 | A page or an account for sponsors, a request, a price, an offer, a proposal, an ad in an email, or a translation | [Sponsors, requests and orders](.agents/rules/sponsors.md) |
 | An email, an alert or a job of the trigger | [Emails](.agents/rules/emails.md) |
 | Money: what is owed, credit, invoices, shares, accounting files or Stripe | [Payments](.agents/rules/payments.md) |
-| A tool, the API, a key that signs, or a connection | [Claude and other tools](.agents/rules/tools.md) |
+| A tool, the API, a key that signs, or a connection | [AI apps and other tools](.agents/rules/tools.md) |
 | The guide, a document, the playground, the website or the tour | [Documents](.agents/rules/documents.md) |
 | The version of EmDash or Astro, or anything of EmDash's that isn't a documented part of it | [Where Flight relies on EmDash's insides](.agents/rules/emdash.md) |
 

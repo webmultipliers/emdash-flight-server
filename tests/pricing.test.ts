@@ -167,7 +167,7 @@ test("a package without rules asks nothing more of a sponsor", async () => {
 	assert.equal((await send({ quoted: `${pack} 30000 USD` })).status, 409, "it costs more since they read it");
 });
 
-test("the rules are checked as they are saved, and Claude reads the suggestion", async () => {
+test("the rules are checked as they are saved, and an AI app reads the suggestion", async () => {
 	const { db, pack } = await shop();
 	await assert.rejects(add(db, "packages", { seasons: "Winter 5" }, pack), /Write each month once/);
 	await assert.rejects(add(db, "packages", { early_percent: 95 }, pack), /from 0 to 90/);

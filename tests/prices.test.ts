@@ -280,7 +280,7 @@ test("a break splits a flight's price by its days", async () => {
 	assert.equal(sumOf((pricedLines(order, all) ?? []).filter((one) => one.flight !== 0)), 10000);
 });
 
-test("Claude reads and sets a line's price in the order's currency", async () => {
+test("an AI app reads and sets a line's price in the order's currency", async () => {
 	const { db, flight, lines } = await deal();
 	const call = async (name: string, input: Values) => JSON.parse(JSON.stringify(await run(name, { db, actor: ACTOR, now: NOW, server: "" } as never, input)));
 	assert.equal((await call("get", { kind: "flights", id: flight })).record.fields.price, "100.00");

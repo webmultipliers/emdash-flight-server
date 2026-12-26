@@ -1,4 +1,4 @@
-/** What Claude does around the ads: notes, files in and out, accounting, other tools, the server's choices and its guides. */
+/** What an AI app does around the ads: notes, files in and out, accounting, other tools, the server's choices and its guides. */
 
 import { z } from "zod";
 import { setSteps } from "../advertise.ts";
@@ -20,7 +20,7 @@ const SIGNS: Record<string, string> = { lt: "<", gt: ">", quot: '"', "#39": "'",
 const BREAKS = ["p", "tr", "pre", "table"];
 const SILENT = ["script", "style", "picture"];
 
-/** A page of the guide as words, with its headings, lists and links kept. It is read piece by piece, and is text for Claude, never HTML again. */
+/** A page of the guide as words, with its headings, lists and links kept. It is read piece by piece, and is text for a language model, never HTML again. */
 export function wordsOf(html: string): string {
 	let words = "";
 	let silent = "";

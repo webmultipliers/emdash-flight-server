@@ -189,7 +189,7 @@ function programs(all: Records, { all: keys, made, given }: Keys, server: string
 		heading("Programs that work here"),
 		{
 			type: "section",
-			text: "Give a program of yours a key, and it can read and change what Claude can: book a draft, look up what is free, or read results. You choose what each may do, and the log names it with every change.",
+			text: "Give a program of yours a key, and it can read and change what a connected AI can: book a draft, look up what is free, or read results. You choose what each may do, and the log names it with every change.",
 			accessory: { type: "link", label: "How to write one", appearance: "secondary", target: { kind: "external", url: API } },
 		},
 		...(made

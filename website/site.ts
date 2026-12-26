@@ -68,7 +68,7 @@ const GROUPS: [string, string[]][] = [
 	["Sell", ["selling", "bookings", "payments", "accounting", "emails"]],
 	["Put ads on your website", ["ads", "wordpress", "ghost-and-emdash", "implementation", "client", "email-ads"]],
 	["Look after your readers", ["consent", "privacy"]],
-	["Connect other programs", ["importing", "connections", "api", "claude"]],
+	["Connect other programs", ["importing", "connections", "api", "ai"]],
 	["Run your server", ["admin", "own-domain", "backup", "updating", "changelog"]],
 ];
 export const groups = GROUPS.map(([title, names], at) => ({

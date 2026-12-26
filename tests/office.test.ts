@@ -1,4 +1,4 @@
-/** What Claude does around the ads: notes, files, accounting, other tools and the guides. */
+/** What an AI app does around the ads: notes, files, accounting, other tools and the guides. */
 
 import "./platform.ts";
 import assert from "node:assert/strict";
@@ -16,7 +16,7 @@ async function served() {
 	const call = async (name: string, input: object = {}): Promise<any> => {
 		const answer = await run(
 			name,
-			{ db: records.db, library, bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW },
+			{ db: records.db, library, bucket, server: "https://ads.example", actor: { name: "assistant@example.com", via: "mcp" }, now: NOW },
 			input,
 		);
 		assert.ok(ANSWER.safeParse(answer).success, `${name} answers as it says`);

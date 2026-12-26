@@ -584,12 +584,12 @@ test("the operator's answer is emailed once, and what the sponsor saw happen isn
 	assert.ok(!mails()[0].text.includes("SECRET"));
 });
 
-test("Claude reads what waits with its order, and answers it", async () => {
+test("an AI app reads what waits with its order, and answers it", async () => {
 	const { db, order, ask, asked, its } = await changing();
 	await ask(share(80));
 	const call = async (name: string, input: object): Promise<Record<string, any>> =>
 		JSON.parse(
-			JSON.stringify(await run(name, { db, library: db, bucket: storage().bucket, server: SERVER, actor: { name: "claude", via: "mcp" }, now: NOW }, input)),
+			JSON.stringify(await run(name, { db, library: db, bucket: storage().bucket, server: SERVER, actor: { name: "assistant", via: "mcp" }, now: NOW }, input)),
 		);
 	const read = await call("get", { kind: "orders", id: order });
 	assert.deepEqual([read.sponsor_asks.length, read.sponsor_asks[0].what], [1, "80% of the views instead of 40%"]);

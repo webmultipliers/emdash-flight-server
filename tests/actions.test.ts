@@ -1,4 +1,4 @@
-/** Whatever someone does in the admin, Claude can do too, or it is said here why not. */
+/** Whatever someone does in the admin, an AI app can do too, or it is said here why not. */
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -55,7 +55,7 @@ const DONE_BY: Record<string, string> = {
 	delete: "delete",
 };
 
-/** What stays with a person, and why (docs/claude.md says so too). */
+/** What stays with a person, and why (docs/ai.md says so too). */
 const STAYS: Record<string, string> = {
 	...Object.fromEntries(
 		["staff", "account", "account-link", "account-invite", "account-on", "account-off", "account-unlink", "account-delete"].map((one) => [

@@ -1,4 +1,4 @@
-/** What Claude does with ads and where they run, besides changing a record: talk, links, spots, moving and changing several. */
+/** What an AI app does with ads and where they run, besides changing a record: talk, links, spots, moving and changing several. */
 
 import { z } from "zod";
 import { redeem } from "../acts.ts";

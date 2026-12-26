@@ -1,5 +1,5 @@
 /**
- * Flight's tools for Claude and other MCP clients. EmDash's MCP server offers
+ * Flight's tools for any AI app that speaks MCP. EmDash's MCP server offers
  * them once an administrator turns them on. They read and save through the
  * same functions as the screens, so the same checks hold, and every change is
  * logged as made through MCP.

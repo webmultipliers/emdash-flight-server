@@ -43,7 +43,7 @@ import { menuFor } from "./menu.ts";
 import { todayIn } from "./flight/today.ts";
 
 const ADMIN = "/_emdash/admin";
-/** Where an app such as Claude reads what it can ask for when it connects. EmDash offers everything, administering the server included. */
+/** Where an AI app reads what it can ask for when it connects. EmDash offers everything, administering the server included. */
 const OFFERS = ["/.well-known/oauth-protected-resource", "/.well-known/oauth-authorization-server/_emdash"];
 
 /** All that Flight's tools need: themselves, and the pictures ads use. */

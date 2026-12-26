@@ -15,7 +15,7 @@ export type View =
 	| "activity"
 	| "test"
 	| "trial"
-	| "claude"
+	| "ai"
 	| "staff"
 	| "version"
 	| "accounts"
@@ -65,7 +65,7 @@ export const PAGES: MenuPage[] = [
 	...folder("Server", [
 		{ view: "staff", label: "People", icon: "user-gear" },
 		{ view: "connections", label: "Connections", icon: "link" },
-		{ view: "claude", label: "Claude", icon: "robot" },
+		{ view: "ai", label: "AI", icon: "robot" },
 		{ view: "backup", label: "Backup", icon: "download" },
 		{ view: "version", label: "Version", icon: "git-branch" },
 	]),

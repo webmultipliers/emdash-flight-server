@@ -96,7 +96,7 @@ A tool you connect under **Connections** can get orders, payments, credit, invoi
 
 A [program with a key](api.md) reads and changes what you chose for it. It gets contact details, what sponsors wrote and their private links only if you turned that on for its key. The server keeps when each key was last used and how often that day, and nothing about who sent the call.
 
-If you connect [Claude](claude.md) or another app to run the server with you, it can read what you can, sponsors' contact details and your notes included. What it does with them is under its own policy.
+If you connect [an AI app](ai.md) to run the server with you, it can read what you can, sponsors' contact details and your notes included. What it does with them is under its own policy.
 
 A file you choose to import is read, and what it says about sponsors is kept until you import it, put it away or a week has passed. Of a spreadsheet that is every cell, and of another ad server's file only its records.
 

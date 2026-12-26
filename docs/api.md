@@ -1,6 +1,6 @@
 # The API: let your own programs work here
 
-A program of yours can read and change what [Claude](claude.md) can: see what is free, book an ad as a draft, read results. It might be a booking form of your own, a script that books a whole season, or a report your team gets each morning. For a tool that only listens or reads files, such as a CRM or a spreadsheet, [Connections](connections.md) is less work.
+A program of yours can read and change what [a connected AI app](ai.md) can: see what is free, book an ad as a draft, read results. It might be a booking form of your own, a script that books a whole season, or a report your team gets each morning. For a tool that only listens or reads files, such as a CRM or a spreadsheet, [Connections](connections.md) is less work.
 
 This page is for whoever writes that program.
 
@@ -25,7 +25,7 @@ The key is shown once. The server keeps only a scrambled copy of it, so a key th
 
 **Keep the key secret.** Whoever has it can do what you chose for it. Never put it in a web page or an app that others download: a browser can't call the API from another website, on purpose.
 
-No key changes a site, its script, people, backups, versions, connections or other keys. Accounting files, imports and the server's own settings aren't in the API either. Those stay with administrators, and Claude, when one of them connects it.
+No key changes a site, its script, people, backups, versions, connections or other keys. Accounting files, imports and the server's own settings aren't in the API either. Those stay with administrators, and an AI app, when one of them connects it.
 
 ## Call it
 
@@ -148,7 +148,7 @@ Each key's own description has every field.
 | `notes` | Sell and book, with contact details | Notes on a record for whoever works here: read them, write one, or say that one is dealt with. |
 | `guide` | Read | The server’s own guides, page by page, as text. |
 
-What a call answers is what Claude's tools answer, and a person can do each of them in the admin. The log of changes names the key, with "through the API".
+What a call answers is what the tools for AI apps answer, and a person can do each of them in the admin. The log of changes names the key, with "through the API".
 
 ## When something is wrong
 

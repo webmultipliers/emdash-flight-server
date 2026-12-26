@@ -136,7 +136,7 @@ const GRAPHICS = {
 		);
 	},
 
-	/** One question to Claude, as on the website's page about it (website/ai/talk.ts). */
+	/** One question to an AI app, as on the website's page about it (website/ai/talk.ts). */
 	ask() {
 		const { you, calls, says, table } = asked;
 		return titled(
@@ -144,7 +144,7 @@ const GRAPHICS = {
 			"",
 			`<div class="box main" style="width:fit-content;margin-left:auto"><small>You</small><b>${you}</b></div>
 			<p style="margin:16px 0;padding-left:14px;border-left:5px solid ${tone(4)}">Asked your server: ${calls.map(({ name }) => `<b>${name}</b>`).join(", ")}</p>
-			<div class="box"><small>Claude</small>${says}
+			<div class="box"><small>Your AI</small>${says}
 				<table style="margin-top:14px"><tr>${table.head.map((one) => `<th>${one}</th>`).join("")}</tr>${table.rows.map(([first, ...rest]) => `<tr><td><b>${first}</b></td>${rest.map((one) => `<td>${one}</td>`).join("")}</tr>`).join("")}</table>
 			</div>`,
 			"The website is made up and the sentences are an example. The table is what the server’s tools answered.",
@@ -167,8 +167,8 @@ const GRAPHICS = {
 				</div>
 				<div class="row" style="margin-top:14px">${inside("Database", "bookings, and totals of each day")}${inside("Storage", "pictures, films and files")}</div>
 			</div>
-			<div class="row" style="padding:6px 16px">${arrow("Private pages", true)}${arrow("The admin", true)}${arrow("API and messages", true)}</div>
-			<div class="row">${box("Your sponsor", "books, approves the ad, sees the results")}${box("You", "price, book, and check what was sold")}${box("Your tools", "a CRM, a spreadsheet, Claude")}</div>
+			<div class="row" style="padding:6px 16px">${arrow("Private pages", true)}${arrow("The admin", true)}${arrow("MCP, API, messages", true)}</div>
+			<div class="row">${box("Your sponsor", "books, approves the ad, sees the results")}${box("You", "price, book, and check what was sold")}${box("Your tools", "a CRM, a spreadsheet, an AI app")}</div>
 			<div class="row" style="padding:6px 16px">${arrow("Pays")}<span></span><span></span></div>
 			${box("Your own Stripe account", "The money goes there directly. The server only asks whether it arrived.")}`,
 		);

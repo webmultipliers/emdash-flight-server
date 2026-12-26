@@ -239,7 +239,7 @@ test("the link a sponsor got when they asked is their order's, until it is repla
 	assert.deepEqual([(await asked()).status, (await open("order", key)).status], [404, 404]);
 });
 
-test("Claude reads an order's links and can turn one off", async () => {
+test("an AI app reads an order's links and can turn one off", async () => {
 	const { order, call } = await serving();
 	const { links } = await call("get", { kind: "orders", id: order });
 	assert.match(links.results, /^https:\/\/ads\.example\/results\/[a-f0-9]{32}$/);

@@ -1,4 +1,4 @@
-/** What Claude does to sell. */
+/** What an AI app does to sell. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -16,7 +16,14 @@ const caller =
 			JSON.stringify(
 				await run(
 					name,
-					{ db, library: storage().library, bucket: r2().bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW },
+					{
+						db,
+						library: storage().library,
+						bucket: r2().bucket,
+						server: "https://ads.example",
+						actor: { name: "assistant@example.com", via: "mcp" },
+						now: NOW,
+					},
 					input,
 				),
 			),

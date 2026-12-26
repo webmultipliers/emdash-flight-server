@@ -85,7 +85,7 @@ A website, a placement, a package, a sponsor, an order, a flight and a creative 
 
 - **People**: who else can sign in, and what each can do.
 - **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet, and the keys of [your own programs](api.md).
-- **Claude**: how to let [Claude](claude.md) run the ad server with you.
+- **AI**: how to let [an AI app](ai.md) run the ad server with you.
 - **Backup**: [everything in one file](backup.md), [bookings from a spreadsheet or another ad server](importing.md), and a file for leaving to Revive.
 - **Version**: [which version your server runs](updating.md), with buttons to update, go back or stay.
 
@@ -145,7 +145,7 @@ A list then has a choice of tags beside its sites, and **Columns** offers **Tags
 
 ## Who did what, and notes to a colleague
 
-**Activity** lists every change to a record: who made it, when, and what it was before and after. Choose a person or a kind of record to see only those, and open a record from its line. What Claude changed says **through MCP**. Someone who works on some of your sites sees the changes on those. Only administrators see who was given which job.
+**Activity** lists every change to a record: who made it, when, and what it was before and after. Choose a person or a kind of record to see only those, and open a record from its line. What an AI app changed says **through MCP**. Someone who works on some of your sites sees the changes on those. Only administrators see who was given which job.
 
 Every record has **Notes** under **Notes and changes**. Write what a colleague should know, such as "Ada promised them the second week". Notes stay until someone deletes them, and no sponsor sees them.
 
@@ -192,4 +192,4 @@ An administrator does everything. Anyone else gets one of three jobs, for every 
 1. Open **Server**, **People** and press **Open Users**. Invite them there as a Contributor.
 2. Back under **People**, choose their job and their sites.
 
-Until you choose a job, they see nothing. They never see anything of a site they don't work on. One thing they can find out: a sponsor's name is there only once, so whoever tries to add a sponsor under a name that is taken on another site is told that it is. Sites, the script, backups, the version, connections, Claude's access and People stay with administrators.
+Until you choose a job, they see nothing. They never see anything of a site they don't work on. One thing they can find out: a sponsor's name is there only once, so whoever tries to add a sponsor under a name that is taken on another site is told that it is. Sites, the script, backups, the version, connections, AI apps' access and People stay with administrators.

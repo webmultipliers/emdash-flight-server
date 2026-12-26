@@ -1,8 +1,8 @@
 /**
  * The API: what other programs read and change here, with a key.
  *
- * A call is one of Claude's tools (tools.ts), over HTTP. So a program gets the
- * same records, checks and log as Claude and the screens, and nothing here
+ * A call is one of the MCP tools (tools.ts), over HTTP. So a program gets the
+ * same records, checks and log as an AI app and the screens, and nothing here
  * reads or writes a record in a way of its own. What is here is who may ask:
  * a key says what its program may do, on which sites, whether it gets contact
  * details, and how often a day it can call.
@@ -372,8 +372,8 @@ export const CALLS_OF: Record<string, Call> = {
 	guide: { least: "read", reads: true, says: "The server’s own guides, page by page, as text." },
 };
 
-/** Claude's tools that no key gets, and why. Each is an administrator's, and a key is less than that. */
-export const ONLY_CLAUDE: Record<string, string> = {
+/** The tools that no key gets, and why. Each is an administrator's, and a key is less than that. */
+export const NO_CALL: Record<string, string> = {
 	drop_tags: "It changes the placements of every site at once.",
 	add_topics: "It changes a site.",
 	archive_old: "It changes orders of every site at once.",

@@ -6,14 +6,14 @@ import { run, TOOLS } from "../src/flight/tools.ts";
 import { FIELDS } from "../src/flight/tools/shared.ts";
 import { add, everything, NOW, setUp, r2 } from "./helpers.ts";
 
-/** A tool as Claude calls it, and what it answers. */
+/** A tool as an AI app calls it, and what it answers. */
 function caller(db: D1Database) {
 	return async (name: string, input: object = {}): Promise<any> =>
 		JSON.parse(
 			JSON.stringify(
 				await run(
 					name,
-					{ db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW },
+					{ db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "assistant@example.com", via: "mcp" }, now: NOW },
 					input,
 				),
 			),

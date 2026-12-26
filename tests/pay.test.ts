@@ -1,7 +1,7 @@
 /** Paying through Stripe, against a stand-in that answers as Stripe's API reference says. */
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 import { payments, dropPayment, recordPayment, renew } from "../src/flight/billing.ts";
 import { giveCredit, useCredit } from "../src/flight/credits.ts";
@@ -603,6 +603,35 @@ test("every page that asks for an old price is closed, however many are open", a
 	await closeStale(db, NOW, service.send);
 	assert.deepEqual(new Set([...service.sessions.values()].map((one) => one.status)), new Set(["expired"]));
 	assert.equal(service.sessions.size, 7);
+});
+
+test("whoever saves something waits only a moment for a Stripe that is slow, and the trigger closes the rest", async () => {
+	const { service, press, db, sqlite, order } = await paying();
+	await press();
+	const [first] = [...service.sessions.values()];
+	const names = (sqlite.prepare("SELECT name FROM pragma_table_info('checkouts')").all() as { name: string }[]).map((one) => one.name);
+	for (let at = 2; at <= 20; at++) {
+		service.sessions.set(`cs_live_${at}`, { ...first, id: `cs_live_${at}` });
+		const its = names.map((name) => (name === "ref" ? `'ref${at}'` : name === "session" ? `'cs_live_${at}'` : name));
+		sqlite.exec(`INSERT INTO checkouts (${names.join(", ")}) SELECT ${its.join(", ")} FROM checkouts LIMIT 1`);
+	}
+	await add(db, "orders", { amount: "900" }, order);
+	const open = () => [...service.sessions.values()].filter((one) => one.status === "open").length;
+	let [now, under, most] = [0, 0, 0];
+	mock.method(Date, "now", () => now);
+	const slow: typeof service.send = async (url, init) => {
+		most = Math.max(most, ++under);
+		await new Promise((done) => setImmediate(done));
+		now += 1000;
+		under--;
+		return service.send(url, init);
+	};
+	await closeStale(db, NOW, slow);
+	mock.restoreAll();
+	assert.equal(most, 5, "a few at the same time");
+	assert.ok(open() > 0 && open() < 20, String(open()));
+	await closeStale(db, NOW, service.send, false);
+	assert.equal(open(), 0);
 });
 
 test("credit closes the page that asks for the whole price, and waits for money that is on its way", async () => {

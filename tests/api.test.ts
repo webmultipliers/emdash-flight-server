@@ -217,6 +217,7 @@ const sending = (its: Record<string, number>): Record<string, Record<string, unk
 	answer_request: [
 		{ request_id: its.requests, answer: "decline" },
 		{ request_id: its.requests, answer: "book" },
+		{ request_id: its.requests, answer: "delete" },
 	],
 	answer_change: [{ change_id: its.changes, answer: "leave" }],
 	answer_order_change: [{ order_id: its.orders, change_id: its.amendments, answer: "leave" }],
@@ -231,7 +232,30 @@ const sending = (its: Record<string, number>): Record<string, Record<string, unk
 		{ kind: "sponsors", id: its.sponsors },
 	],
 	answer_email: [{ email_id: its.letters, action: "leave" }],
-	order_link: [{ order_id: its.orders, link: "order", action: "replace" }],
+	order_link: [
+		{ order_id: its.orders, link: "order", action: "replace" },
+		{ order_id: its.orders, link: "sales", action: "replace" },
+	],
+	proposal: [
+		{ do: "make", package_id: its.packages, sponsor: "x", starts: day(5) },
+		{ do: "turn_off", package_id: its.packages, proposal_id: 1 },
+	],
+	agreement: [
+		{ do: "ask", order_id: its.orders, publisher: "x", sponsor: "x" },
+		{ do: "stop", order_id: its.orders },
+	],
+	public_results: [{ do: "ask", order_id: its.orders }],
+	prospect: [
+		{ do: "touch", prospect_id: its.prospects, said: "x" },
+		{ do: "make_sponsor", prospect_id: its.prospects },
+	],
+	waiting_list: [{}, { site_id: its.sites }],
+	answer_waiting: [
+		{ do: "offered", ids: [1] },
+		{ do: "remove", ids: [1] },
+	],
+	templates: [{}, { do: "start", template_id: "page" }],
+	change_templates: [{ do: "keep", from: "packages", id: its.packages }],
 });
 
 const RANK: May[] = ["read", "draft", "sell", "manage"];
@@ -283,7 +307,20 @@ test("a record that another site uses too is not one site's program's to change"
 	assert.equal((await call("get", { kind: "orders", id: theirs.orders })).status, 200);
 	const before = kept(sqlite);
 	const all = sending({ ...theirs, requests: 1, changes: 1, amendments: 1, letters: 1 });
-	for (const name of ["save", "pause", "record_payment", "credit", "invoice", "answer_change", "answer_order_change", "archive", "order_link", "renew"])
+	for (const name of [
+		"save",
+		"pause",
+		"record_payment",
+		"credit",
+		"invoice",
+		"answer_change",
+		"answer_order_change",
+		"archive",
+		"order_link",
+		"renew",
+		"agreement",
+		"public_results",
+	])
 		for (const sent of all[name].filter((one) => one.fields === undefined || one.id !== undefined))
 			assert.equal((await call(name, sent)).status, 422, `${name} ${JSON.stringify(sent)}`);
 	assert.equal(kept(sqlite), before);

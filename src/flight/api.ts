@@ -265,11 +265,11 @@ export const CALLS_OF: Record<string, Call> = {
 	},
 	answer_request: {
 		least: "sell",
-		says: "Book a sponsor’s request as a draft, or decline it. The sponsor sees the answer on their page.",
+		says: "Book a sponsor’s request as a draft, decline it, or delete it. The sponsor sees the answer on their page.",
 		about: (sent) => [
 			...one("requests", "request_id")(sent),
 			...one("sponsors", "sponsor_id")(sent),
-			...((sent.decline_offers ?? []) as number[]).map((id): About[number] => ["requests", id]),
+			...[...((sent.decline_offers ?? []) as number[]), ...((sent.also ?? []) as number[])].map((id): About[number] => ["requests", id]),
 		],
 	},
 	answer_change: { least: "sell", says: "Use a change to an ad that its sponsor asked for, or leave the ad as it is. The sponsor reads the reply." },
@@ -292,7 +292,43 @@ export const CALLS_OF: Record<string, Call> = {
 		says: "Send an email that waits for the operator, or leave it out. It goes to a real person.",
 		about: one("letters", "email_id"),
 	},
-	order_link: { least: "sell", people: true, says: "Replace one of an order’s two private links, or turn it off.", about: one("orders", "order_id") },
+	order_link: {
+		least: "sell",
+		people: true,
+		says: "Replace one of an order’s two private links or its address for sales, or turn it off.",
+		about: one("orders", "order_id"),
+	},
+	proposal: {
+		least: "sell",
+		people: true,
+		says: "Write a proposal for one sponsor from a package or a draft order, or change its link. The answer has the link to send.",
+		about: (sent) => [...one("orders", "order_id")(sent), ...one("packages", "package_id")(sent)],
+	},
+	agreement: {
+		least: "sell",
+		people: true,
+		says: "Ask an order’s sponsor to accept its insertion order on their page, or stop asking.",
+		about: one("orders", "order_id"),
+	},
+	public_results: {
+		least: "sell",
+		says: "Ask the sponsor of an order that is over to agree to a public page of its results, or take that page down.",
+		about: one("orders", "order_id"),
+	},
+	prospect: {
+		least: "sell",
+		people: true,
+		says: "Note that you were in touch with a prospect, or make them a sponsor.",
+		about: one("prospects", "prospect_id"),
+	},
+	waiting_list: { least: "read", reads: true, people: true, says: "Who waits for days that are taken, and whose days are free now." },
+	answer_waiting: {
+		least: "sell",
+		people: true,
+		says: "Note that someone on the waiting list was offered their days, or take some off the list.",
+	},
+	templates: { least: "sell", reads: true, every: true, says: "The templates, what one fills in, or a file of them. It takes a key for every site." },
+	change_templates: { least: "sell", every: true, says: "Keep a record as a template, change one or delete one. It takes a key for every site." },
 };
 
 /** The kinds of record a key reads, or changes. A site is an administrator’s, so no key changes one. A prospect never asked to be here, so all of it is a contact detail. */

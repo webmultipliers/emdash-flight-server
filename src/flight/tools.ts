@@ -34,9 +34,9 @@ import { DEVICES, SOURCES } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, tellActs } from "./acts.ts";
 import { figuresOf } from "./figures.ts";
-import { outcomes } from "./outcomes.ts";
+import { outcomes, setTeller } from "./outcomes.ts";
 import { type AdDid, adsDid, fromHosts, leftOut, money, inView, readAsked, report, splitOf } from "./report.ts";
-import { bookRequest, declineRequest, packageOpenings, pagesOf } from "./requests.ts";
+import { bookRequest, declineRequest, declineSeveral, deleteRequest, packageOpenings, pagesOf } from "./requests.ts";
 import { onSites } from "./sites.ts";
 import { onPage, type Want, wantOf } from "./load.ts";
 import { book, days, type Creative, history, Problem, remove, save, setPaused, setPreview, setArchived, homeFor, viewsOf } from "./store.ts";
@@ -74,6 +74,7 @@ import {
 	MOST,
 } from "./tools/shared.ts";
 import { advice, besides, oneRequest, reading } from "./tools/reading.ts";
+import { selling } from "./tools/selling.ts";
 
 const RECORDS: Record<string, Tool> = {
 	overview: tool({
@@ -636,22 +637,29 @@ const RECORDS: Record<string, Tool> = {
 	}),
 	answer_request: tool({
 		description:
-			"Answer a sponsor's request: book makes its sponsor, ad, order and flights as a draft that doesn't run, and decline turns it down. The sponsor sees the answer and the reply on their private page, so ask the operator first.",
+			"Answer a sponsor's request: book makes its sponsor, ad, order and flights as a draft that doesn't run, and decline turns it down, with others in also. The sponsor sees the answer and the reply on their private page, so ask the operator first. delete removes a request and what its sender told, such as spam; their page is gone then, and a booking made from it stays.",
 		input: z.object({
 			request_id: id,
-			answer: z.enum(["book", "decline"]),
+			answer: z.enum(["book", "decline", "delete"]),
+			also: z.array(id).max(100).default([]).describe("With decline or delete: other requests to answer the same way. A reply goes to the first only"),
 			sponsor_id: id.optional().describe("To book it for a sponsor there already. Without it, a new sponsor is made"),
 			reply: z.string().default("").describe("A note the sponsor reads"),
 			held_until: day.optional().describe("The last day the draft holds its days. Without it, there is no end"),
 			decline_offers: z.array(id).max(100).default([]).describe("With book: other offers for the same package (offer_for) to turn down with it"),
 		}),
 		destructive: true,
-		async run(desk, { request_id: request, answer, sponsor_id: sponsor, reply, held_until: until, decline_offers: others }) {
+		async run(desk, { request_id: request, answer, also, sponsor_id: sponsor, reply, held_until: until, decline_offers: others }) {
 			const { db, library, bucket, actor, now } = desk;
 			if (answer === "decline") {
 				await declineRequest(db, request, reply, actor, now);
-				return { result: "Declined." };
+				const more = also.length > 0 ? await declineSeveral(db, also, actor, now) : 0;
+				return { result: more > 0 ? `Declined: ${1 + more}.` : "Declined." };
 			}
+			if (answer === "delete") {
+				for (const one of new Set([request, ...also])) await deleteRequest(db, one, actor, now);
+				return { result: "Deleted." };
+			}
+			if (also.length > 0) throw new Problem("Book one request at a time. Other offers for its package go in decline_offers.");
 			const order = await bookRequest(db, request, sponsor ?? null, reply, actor, now, until, { library, bucket }, others);
 			const all = await load(desk, wantOf({ view: "orders", id: order }, now));
 			return {
@@ -821,15 +829,19 @@ const RECORDS: Record<string, Tool> = {
 	}),
 	order_link: tool({
 		description:
-			"Replace one of an order's two private links, or turn it off. The one the sponsor has stops working. Get the order to read its links. The results link only shows results, so a sponsor can pass it on. The order link is for the sponsor alone.",
-		input: z.object({ order_id: id, link: z.enum(["results", "order"]), action: z.enum(["replace", "off"]) }),
+			"Replace one of an order's two private links, or turn it off. The one the sponsor has stops working. Get the order to read its links. The results link only shows results, so a sponsor can pass it on. The order link is for the sponsor alone. sales is the address where the sponsor's own system reports what was sold: replace turns it on too. It comes with a secret, so it is read on the order's screen, never here.",
+		input: z.object({ order_id: id, link: z.enum(["results", "order", "sales"]), action: z.enum(["replace", "off"]) }),
 		destructive: true,
-		run: async (desk, { order_id: order, link, action }) => ({
-			links: shared(
-				homeFor({ id: order }, await load(desk, { now: desk.now, whole: { orders: [order] } }), desk.server),
-				await setLink(desk.db, order, link, action === "replace", desk.actor, desk.now),
-			),
-		}),
+		async run(desk, { order_id: order, link, action }) {
+			const { db, actor, now, server } = desk;
+			const on = action === "replace";
+			const all = await load(desk, { now, whole: { orders: [order] } });
+			if (link === "sales") {
+				await setTeller(db, order, on, actor, now);
+				return { sales: on ? "On. Its new address and secret are on the order’s screen." : "Off. What it counted stays." };
+			}
+			return { links: shared(homeFor({ id: order }, all, server), await setLink(db, order, link, on, actor, now)) };
+		},
 	}),
 	archive: tool({
 		description:
@@ -859,7 +871,7 @@ const RECORDS: Record<string, Tool> = {
 	}),
 };
 
-export const TOOLS: Record<string, Tool> = { ...RECORDS, ...reading };
+export const TOOLS: Record<string, Tool> = { ...RECORDS, ...reading, ...selling };
 
 /** Run a tool on what was sent. What the operator has to put right is an answer, not a failure. */
 export async function run(name: string, desk: Desk, sent: unknown): Promise<object> {

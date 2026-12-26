@@ -31,6 +31,7 @@
     "usable": "node scripts/usable.mjs",
     "proof": "node scripts/proof.mjs",
     "load": "node scripts/load.mjs",
+    "back": "node scripts/back.mjs",
     "update": "node scripts/update.mjs"
   },
   "dependencies": {

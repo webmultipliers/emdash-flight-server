@@ -6,6 +6,7 @@ import { deliver } from "./connections.ts";
 import { purge } from "./count.ts";
 import { endCredits } from "./credits.ts";
 import { closeMonths } from "./earned.ts";
+import { tellFailed, writeFailed } from "./failed.ts";
 import { tidyCode } from "./html.ts";
 import { tidyImports } from "./import.ts";
 import { attempt, type Job, tellStuck } from "./jobs.ts";
@@ -70,7 +71,9 @@ export function trigger(real: D1Database, bucket: R2Bucket, now: number, send: (
 		// Stripe is asked every ten minutes while a sponsor is paying, and once an hour for refunds and disputes.
 		...(minute % 10 === 0 ? [run("clicks", () => settle(db, now)), run("payments", () => lookForPayments(db, now, onTheHour))] : []),
 		...(Object.entries(hourly) as [Job, Work][]).filter((_, at) => minute === minuteOf(at)).map(([name, work]) => run(name, work, true)),
-		...(minute === TELLS ? [tellStuck(db, now).catch(log("What stopped wasn't told"))] : []),
+		...(minute === TELLS ? [tellStuck(db, now).catch(log("What stopped wasn't told")), tellFailed(db, now).catch(log("What failed wasn't told"))] : []),
+		// What this Worker couldn't write down with its last answer.
+		writeFailed(db, now),
 		noteVersion(db, now).catch(log("The version wasn't noted")),
 		...(time.getUTCHours() === 9 && minute === 30 ? [checkForUpdate(db).catch((error) => console.warn("Couldn't look for a newer version.", error))] : []),
 		run("connections", () => deliver(db, now)),

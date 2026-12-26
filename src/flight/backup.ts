@@ -98,6 +98,7 @@ export const LEFT_OUT = [
 	"alerts",
 	"watched",
 	"jobs",
+	"failures",
 	"picks",
 	// The secret of a sponsor's system. After a backup is restored, they get a new one.
 	"tellers",

@@ -12,6 +12,7 @@
  * is only changed by a form of this server, which every POST here is checked for.
  */
 
+import { failed } from "./failed.ts";
 import { type Account, accountPage, anyone, linkedTo, opens, ROLES, shownTo } from "./accounts.ts";
 import { answersFor } from "./approvals.ts";
 import { readBody } from "./body.ts";
@@ -82,7 +83,7 @@ export async function portal(request: Request, path: string, about: Portal): Pro
 		if (!kind) return request.method === "POST" ? await settings(request, db, session, now) : await home(request, session, about);
 		return await booking(request, session, kind === "orders" ? "order" : "results", Number(id), about);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }

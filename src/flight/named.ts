@@ -5,6 +5,7 @@
  * website, and nothing about what they bought.
  */
 
+import { failed } from "./failed.ts";
 import { apart } from "./engine.ts";
 import { THANK_WORDS } from "./fills.ts";
 import { codeOf } from "./key.ts";
@@ -160,7 +161,7 @@ export async function namedPage(request: Request, db: D1Database, key: string, t
 			site,
 		);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }

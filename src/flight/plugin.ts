@@ -64,6 +64,7 @@ import { onSites } from "./sites.ts";
 import { toLibrary } from "./pictures.ts";
 import { type Own, picturesOf } from "./shelf.ts";
 import { talkOn, weWrote } from "./talk.ts";
+import { failing } from "./failed.ts";
 import { stuck } from "./jobs.ts";
 import { canSee, fitting, jobLog, people, type Person, permit, may, reaches, setJob, whoIs, works } from "./staff.ts";
 import { firstOf, idsIn, load, isListed, search, type Want, wantOf } from "./load.ts";
@@ -1187,6 +1188,7 @@ export function createPlugin() {
 							ran,
 							emails,
 							stopped: view === "overview" && !person.job ? await stuck(db, now) : undefined,
+							failing: view === "overview" && !person.job ? await failing(db, now) : undefined,
 							usage: view === "overview" && !person.job ? await usage(db, now) : undefined,
 							guide,
 							activity: team,

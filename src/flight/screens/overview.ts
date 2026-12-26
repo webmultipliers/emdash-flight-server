@@ -4,6 +4,7 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { adsOf } from "../ads.ts";
 import { leftOut } from "../report.ts";
+import { type Failing, sayFailed } from "../failed.ts";
 import { JOBS, type Stuck } from "../jobs.ts";
 import { type Reported, REPORTED_DAYS, sayReported } from "../reports.ts";
 import { brief } from "../time.ts";
@@ -96,6 +97,22 @@ export function halted(stopped: Stuck[], now: number): Block[] {
 	];
 }
 
+/** What it couldn't answer. A few are only said at the end, because they are normal. */
+export function unanswered(its: Failing | undefined, many: boolean): Block[] {
+	if (!its || its.many !== many || its.ads + its.pages === 0) return [];
+	const said = `At least ${sayFailed(its)} failed in the last 24 hours.`;
+	return many
+		? [
+				{
+					type: "banner",
+					variant: "alert",
+					title: "This server couldn’t answer many times",
+					description: `${said} Most often a limit of your Cloudflare plan was reached, or Cloudflare had an outage. See the limits here, and cloudflarestatus.com.`,
+				},
+			]
+		: [{ type: "context", text: `${said} So few are no reason to do anything.` }];
+}
+
 /** How much of its Cloudflare plan the server used. */
 export function limits(used: Usage): Block[] {
 	const plan = used.plan ?? "free";
@@ -150,6 +167,7 @@ export function overview(
 	stopped: Stuck[] = [],
 	reported: Reported[] = [],
 	used?: Usage,
+	failing?: Failing,
 ): Block[] {
 	const title: Block = { type: "header", text: "Overview" };
 	const first = all.has.hidden ? [] : guiding(all) ? [...guide(all, stood, server, seen, given), steps(false)] : sell(all, stood, server, today.any);
@@ -157,7 +175,7 @@ export function overview(
 	const again = all.has.hidden && (guiding(all) || starting(all)) ? [steps(true)] : [];
 	// Until something is booked, the rest would only be empty lists.
 	if (all.has.flights === 0 && all.has.requests === 0)
-		return [title, ...halted(stopped, now), ...first, ...(all.placements.length > 0 ? [booking(all, today.any)] : []), ...again];
+		return [title, ...halted(stopped, now), ...unanswered(failing, true), ...first, ...(all.placements.length > 0 ? [booking(all, today.any)] : []), ...again];
 	const soon = new Date(Date.parse(`${today.any}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
 	const live = stood.filter((one) => RUNNING.includes(one.state));
 	const attention = stood.filter(needsAttention);
@@ -251,6 +269,7 @@ export function overview(
 	return [
 		title,
 		...halted(stopped, now),
+		...unanswered(failing, true),
 		...first,
 		...(emails?.error
 			? [
@@ -349,6 +368,7 @@ export function overview(
 		...lists,
 		// Before the first ad there is nothing to say of it, and a first step to take.
 		...(used && all.has.served ? limits(used) : []),
+		...unanswered(failing, false),
 		{ type: "actions", elements: [link("How this server works", `${server}/`)] },
 		...again,
 		...(all.refused.length > 0 ? [{ type: "context", text: `Last ${LATELY} days. ${leftOut(all.refused)}` } as Block] : []),

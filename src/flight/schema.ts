@@ -1109,6 +1109,8 @@ export const MIGRATIONS: string[][] = [
 	["ALTER TABLE changes ADD COLUMN moved TEXT NOT NULL DEFAULT ''"],
 	// 0.99.14: a sponsor's name as it is compared (same.ts), so that nobody reads every sponsor to find one.
 	["ALTER TABLE sponsors ADD COLUMN name_key TEXT NOT NULL DEFAULT ''", "CREATE INDEX sponsors_by_key ON sponsors (name_key)"],
+	// 0.99.15: how many answers failed in each hour (failed.ts).
+	["CREATE TABLE IF NOT EXISTS failures (hour INTEGER PRIMARY KEY, ads INTEGER NOT NULL, pages INTEGER NOT NULL, told INTEGER NOT NULL DEFAULT 0)"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

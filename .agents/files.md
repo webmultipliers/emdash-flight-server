@@ -106,6 +106,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/address.ts`       | The server's main address, which is EmDash's Site URL, and saying in the admin that this isn't it |
 | `src/flight/own.ts`           | A site's own address: what is answered there in another way, and whether an address leads to this server |
 | `src/flight/usage.ts`         | How much of a Cloudflare plan the server used, as an estimate, and telling the administrators before a limit |
+| `src/flight/failed.ts`        | How often an answer at a public address failed, by the hour, also when the database is what fails, and telling the operator once when many did |
 | `src/flight/pulse.ts`         | Whether a website or placement went quiet, or has far more traffic than usual, against the last week |
 | `src/flight/sight.ts`         | Whether the ads of a placement are still seen, against its own last weeks, once a day           |
 | `src/flight/worn.ts`          | Whether readers click an ad far less than in its first days, for its screen                     |

@@ -39,6 +39,7 @@ import type { Outcome, Teller } from "./outcomes.ts";
 import type { Links } from "./links.ts";
 import type { Attempt, PayAccount } from "./pay.ts";
 import type { Pick } from "./pick.ts";
+import type { Failing } from "./failed.ts";
 import type { Stuck } from "./jobs.ts";
 import { isChangeable } from "./many.ts";
 import type { Activity } from "./activity.ts";
@@ -121,6 +122,8 @@ export interface Details {
 	emails?: { on: boolean; error: string };
 	/** On an administrator’s Overview: what the server does by itself, and hasn’t for hours. */
 	stopped?: Stuck[];
+	/** What it couldn't answer in the last day. */
+	failing?: Failing;
 	/** On an administrator’s Overview: how much of its Cloudflare plan the server used. */
 	usage?: Usage;
 	/** The creative's preview token, while its link works. */
@@ -227,6 +230,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 			details.stopped,
 			details.reported,
 			details.usage,
+			details.failing,
 		);
 		return [
 			heading,

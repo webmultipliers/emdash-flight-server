@@ -760,7 +760,10 @@ const RECORDS: Record<string, Tool> = {
 			kind,
 			id: id.optional().describe("Leave out to add a new one"),
 			seen: z.number().int().optional().describe("With an id: the number seen from get. If someone changed the record since, nothing is saved"),
-			fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.union([z.string(), z.number()]))])),
+			fields: z.record(
+				z.string(),
+				z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.union([z.string(), z.number(), z.record(z.string(), z.string())]))]),
+			),
 			dry_run: z.boolean().default(false).describe("Only say what would change, or why it can't be saved, and save nothing"),
 		}),
 		destructive: true,

@@ -257,3 +257,11 @@ test("links of invoices and previews are replaced and turned off", async () => {
 	await call("preview_link", { creative_id: creative, page: "https://shop.example/a" });
 	assert.match((await call("preview_link", { creative_id: creative, off: true })).result, /no longer works/);
 });
+
+test("the cards of an ad and what it says later are sent as lists", async () => {
+	const { call, creative } = await served();
+	const stretches = [{ from: "2027-04-01", desc: "Now with a pole." }];
+	const saved = await call("save", { kind: "creatives", id: creative, fields: { stretches } });
+	assert.match(JSON.stringify(saved.record ?? saved), /Now with a pole/);
+	assert.match((await call("save", { kind: "creatives", id: creative, fields: { title: stretches } })).error, /list/);
+});

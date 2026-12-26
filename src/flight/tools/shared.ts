@@ -4,6 +4,7 @@
  * tools.ts and beside this file.
  */
 
+import { isSeveral } from "../inside.ts";
 import { z } from "zod";
 import { compared, period } from "../past.ts";
 import { clashes, rivals, FOREVER, type Taken } from "../availability.ts";
@@ -226,7 +227,7 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		alt: "what the image or the HTML ad shows",
 		dark: "another image's key, of the same size, for an image ad or a banner on a page that is dark; empty shows the first one everywhere",
 		cards:
-			'the second to the sixth card of a cards ad, as JSON: [{"title": "", "url": "", "img": "an image\'s key", "alt": "what it shows", "dark": "another image\'s key, or empty"}]; the first card is the ad\'s own title, url, img and alt',
+			'the second to the sixth card of a cards ad, as a list: [{"title": "", "url": "", "img": "an image\'s key", "alt": "what it shows", "dark": "another image\'s key, or empty"}]; the first card is the ad\'s own title, url, img and alt',
 		answers: `a poll's ${ANSWERS.least} to ${ANSWERS.most} answers, one on each line, ${ANSWERS.long} characters each; its title is the question, and its desc is shown with the result. In a quiz the right one begins with *`,
 		film: `the key of a video's film (MP4 or WebM) or an audio ad's recording (MP3 or M4A) in the media library, up to ${megabytes(MOST_FILM)}`,
 		captions: `a video's captions as a WebVTT or SubRip file has them, ${MOST_CAPTIONS} characters`,
@@ -234,7 +235,7 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		spoken: `the words that are said in an audio ad, ${MOST_SPOKEN} characters`,
 		coupon: `a coupon's code to copy, ${MOST_COUPON} characters`,
 		coupon_ends: "the last day a coupon's code works, such as 2027-03-01, or empty; it doesn't show after it",
-		stretches: `what a text ad or an image ad says from other days on, up to five, as JSON: [{"from": "2027-03-01", "title": "", "desc": "", "ctatext": "", "img": "", "alt": "", "dark": ""}]; what is empty stays as it was`,
+		stretches: `what a text ad or an image ad says from other days on, up to five, as a list: [{"from": "2027-03-01", "title": "", "desc": "", "ctatext": "", "img": "", "alt": "", "dark": ""}]; what is empty stays as it was`,
 		counts_to: `the last day of a countdown, such as 2027-03-01, in the time zone of the website. ${LEFT} in the title or the desc becomes the days left, such as in 12 days, tomorrow or today`,
 		after: "what the text with the countdown says once that day is over",
 		icon: "a square image's key",
@@ -356,6 +357,8 @@ export function asTyped(table: Table, sent: Values): Values {
 				return [name, on];
 			}
 			if (Array.isArray(value)) {
+				if (isSeveral(name)) return [name, JSON.stringify(value)];
+				if (value.some((one) => typeof one === "object")) throw new Problem(`“${name}” is a list of words or numbers.`);
 				if (table === "sites") return [name, value.join("\n")];
 				if (!LISTS.includes(name)) throw new Problem(`“${name}” is text, not a list.`);
 				return [name, value.map(String)];

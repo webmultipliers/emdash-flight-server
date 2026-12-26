@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.10
+
+What readers get and what is counted, after a review of everything.
+
+- **Security:** The server does less work for messages that can't be true. Nobody could read or change anything with them.
+- **A goal is no longer passed by a rush of readers.** A page says a moment later that its ad was served, and those who asked in between weren't counted yet. Now each ad that was chosen takes a place of the goal until it is served, or for five minutes if it never is. A showing of a flight with a goal writes two database rows more. Every other ad costs what it did.
+- **Counts of ads in emails aren't lost when the database is busy.** What it refuses is written with the next ones.
+- **An HTML ad's click counts only once the reader pressed something on the page.** The ad says itself that it was clicked, so take HTML ads only from companies you trust to count. [The guide](docs/implementation.md) says so too.
+- **Addresses without a website** ask the database for the script once a minute, and not each time.
+
 ## 0.99.9
 
 - **The guides have charts and drawings.** Your server's own guide now shows how a booking goes, how one ad is chosen, what the server keeps of a reader, where the money goes, how an update installs, what fills the places nobody bought, and every kind of ad, for light and dark screens.

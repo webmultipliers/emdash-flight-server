@@ -291,8 +291,9 @@ export interface MailPlacement extends Fills {
  * A placement in an email with its site and the flights booked in it, by the
  * rules of any other request, or null when there is none to answer for
  * (mail.ts). Nobody can be asked anything in an email, so the reader is anyone.
+ * What a started Worker counted and hasn't written yet counts toward a goal.
  */
-export async function mailable(db: D1Database, site: string, placement: string, now: number) {
+export async function mailable(db: D1Database, site: string, placement: string, now: number, unwritten: Map<number, number>) {
 	await ready(db);
 	const [sites, placements, flights] = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(site),
@@ -309,7 +310,8 @@ export async function mailable(db: D1Database, site: string, placement: string, 
 	const its = toSite(row);
 	if (!its.enabled) return null;
 	const today = dayIn(now, its.time_zone);
-	return { site: its, placement: spot, today, flights: candidates(flights.results as FlightRow[], today, new Map(), its, ANYONE) };
+	const rows = (flights.results as unknown as FlightRow[]).map((one) => ({ ...one, drawn: unwritten.get(one.id) ?? 0 }));
+	return { site: its, placement: spot, today, flights: candidates(rows, today, new Map(), its, ANYONE) };
 }
 export type Mailable = NonNullable<Awaited<ReturnType<typeof mailable>>>;
 

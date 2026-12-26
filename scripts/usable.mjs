@@ -29,6 +29,11 @@ const TYPES = { ".html": "text/html", ".js": "text/javascript", ".css": "text/cs
 /** Runs in the browser: opens both pages, takes each kind in both colors, and writes down what axe finds. */
 async function look() {
 	const rest = (ms) => new Promise((done) => setTimeout(done, ms));
+	/** An ad is asked for once Chrome has drawn its place. Its clock runs ahead of a slow computer, but stands still while something is fetched. */
+	const again = async () => {
+		await fetch("/moment");
+		await rest(200);
+	};
 	const [frame, side] = document.querySelectorAll("iframe");
 	const page = frame.contentDocument;
 	const axe = await (await fetch("/axe.js")).text();
@@ -53,7 +58,7 @@ async function look() {
 			await rest(700);
 			const shop = page.querySelector("#shop");
 			const name = `${kind.querySelector("strong").textContent}, ${dark ? "dark" : "light"}`;
-			for (let tries = 0; tries < 20 && !shop.contentDocument.querySelector("flight-message"); tries++) await rest(200);
+			for (let tries = 0; tries < 20 && !shop.contentDocument.querySelector("flight-message"); tries++) await again();
 			const ad = shop.contentDocument.querySelector("flight-message");
 			if (!ad) {
 				found.push(`${name}: it doesn’t show`);
@@ -77,14 +82,14 @@ async function look() {
 			const name = `${article.querySelector("h3").textContent} in the gallery, ${light}`;
 			// An email runs no script, so there is nothing for axe to run in: its ad is a picture with words for it, in a link.
 			if (article.querySelector("#email")) {
-				for (let tries = 0; tries < 20 && !article.querySelector("iframe").contentDocument.querySelector("a[rel~=sponsored] img"); tries++) await rest(200);
+				for (let tries = 0; tries < 20 && !article.querySelector("iframe").contentDocument.querySelector("a[rel~=sponsored] img"); tries++) await again();
 				more++;
 				if (!article.querySelector("iframe").contentDocument.querySelector("a[rel~=sponsored] img[alt]:not([alt=''])")) found.push(`${name}: it doesn’t show`);
 				continue;
 			}
 			// What shows as a reader leaves waits for that.
 			if (article.querySelector("#leaving")) article.querySelector("button").click();
-			for (let tries = 0; tries < 20 && !article.querySelector("iframe").contentDocument.querySelector("flight-message"); tries++) await rest(200);
+			for (let tries = 0; tries < 20 && !article.querySelector("iframe").contentDocument.querySelector("flight-message"); tries++) await again();
 			more++;
 			if (!article.querySelector("iframe").contentDocument.querySelector("flight-message")) found.push(`${name}: it doesn’t show`);
 		}
@@ -103,9 +108,10 @@ if (!existsSync(join(BUILT, "index.html"))) {
 const driver = `<!doctype html><title>Usable</title><body><iframe src="/index.html" width="1200" height="2400"></iframe><iframe src="/gallery.html" width="1200" height="12000"></iframe><script>
 	window.addEventListener("load", () => (${look})().catch((error) => { document.body.innerHTML = "<pre></pre>"; document.querySelector("pre").textContent = JSON.stringify({ looked: 0, found: [String(error)] }); }));
 </script>`;
-const server = createServer(({ url }, response) => {
+const server = createServer(async ({ url }, response) => {
 	const path = normalize(new URL(url, "http://localhost").pathname);
 	const file = join(BUILT, path);
+	if (path === "/moment") await new Promise((done) => setTimeout(done, 100));
 	const [type, body] =
 		path === "/look"
 			? ["text/html", driver]

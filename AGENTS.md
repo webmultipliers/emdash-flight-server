@@ -33,7 +33,7 @@ The admin UI is at `http://localhost:4321/_emdash/admin`.
 | `src/flight/schema.ts`, `store.ts` | The tables, and reading, checking and saving every record |
 | `src/flight/plugin.ts`, `screens/`, `src/admin/` | What happens on the admin's screens, what is on them, and drawing them |
 | `src/flight/sponsor.ts` | The pages a sponsor opens |
-| `src/flight/tools.ts` | The tools Claude calls |
+| `src/flight/tools.ts`, `tools/` | The tools Claude calls |
 
 ## Flight
 
@@ -82,6 +82,7 @@ These hold everywhere:
 Agent skills are in `.agents/skills/`. Load them when working on specific tasks:
 
 - **flight-screens** -- How a screen of the admin, a page for sponsors or anything a reader sees should look and read, which part to build it from, and how to check it with pictures. Load it before changing any of them.
+- **running-flight** -- Running a server through its MCP tools: why an ad doesn't show, what waits, selling days, the end of a month. For whoever is connected to one, not for changing the code.
 - **creating-plugins** -- EmDash plugins: hooks, routes, MCP tools and the admin's Block Kit. Flight's screens and tools are one. Start here.
 - **emdash-cli** -- CLI commands for content management, seeding, type generation, and visual editing flow.
 

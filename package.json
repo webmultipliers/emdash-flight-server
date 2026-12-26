@@ -25,6 +25,7 @@
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "node --test tests/*.test.ts",
+    "cover": "node --test --experimental-test-coverage --test-coverage-include='src/**' --test-coverage-lines=97 --test-coverage-branches=89 --test-coverage-functions=94 tests/*.test.ts",
     "playground": "vite build --config playground/vite.config.mjs",
     "website": "node scripts/website.mjs",
     "usable": "node scripts/usable.mjs",

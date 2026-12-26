@@ -10,7 +10,8 @@ const read = (path: string): string => readFileSync(join(ROOT, path), "utf8");
 const guides = readdirSync(join(ROOT, "docs"))
 	.filter((name) => name.endsWith(".md"))
 	.map((name) => `docs/${name}`);
-const documents = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "AGENTS.md", ...guides];
+const rules = readdirSync(join(ROOT, ".agents/rules")).map((name) => `.agents/rules/${name}`);
+const documents = ["README.md", "CHANGELOG.md", "CONTRIBUTING.md", "SECURITY.md", "AGENTS.md", ".agents/files.md", ...rules, ...guides];
 const withoutCode = (text: string): string => text.replace(/^\s*```.*?^\s*```/gms, "");
 
 /** The addresses of a document's titles, as GitHub makes them. */

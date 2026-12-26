@@ -5,7 +5,7 @@ description: Design, change or review a screen of Flight's admin, a page sponsor
 
 # Flight's screens
 
-How to make a screen of this server that is easy to read, built from the parts the admin already has, and checked the way its owner checks it. `AGENTS.md` says what the code must do ("The admin's screens"). This says how the result should look and read, and how to prove it.
+How to make a screen of this server that is easy to read, built from the parts the admin already has, and checked the way its owner checks it. `.agents/rules/admin.md` says what the code must do. This says how the result should look and read, and how to prove it.
 
 ## Before you change anything
 

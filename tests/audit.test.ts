@@ -10,6 +10,7 @@ import {
 	ORDER_WORDS,
 	PLACEMENT_WORDS,
 	sayDue,
+	sayVerdict,
 	sayReasons,
 	saySold,
 	tellReasons,
@@ -187,6 +188,7 @@ test("hours are an estimate, and weekdays aren't", async () => {
 	old();
 	for (const one of DAYS) day(one, 1000, { [flight]: 220, [other]: 780 });
 	assert.deepEqual([(await look()).verdict, sayDue(await look())], ["as", "16.7% (estimate)"]);
+	assert.equal(sayVerdict(await look()), "As sold (estimate)");
 	await add(db, "flights", { hours: "", weekdays: ["mon", "tue"] }, flight);
 	old();
 	assert.deepEqual(

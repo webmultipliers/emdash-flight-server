@@ -528,6 +528,13 @@ export const VERDICTS: Record<Verdict, string> = asWords({
 	loose: "Can’t be told",
 });
 
+/**
+ * What came of a booking, in words. With hours of its own, anything from half to one and a half times its part counts
+ * as sold, because no two hours are as busy. So that is said as the estimate it is.
+ */
+export const sayVerdict = ({ verdict, timed }: Pick<Audited, "verdict" | "timed">): string =>
+	`${told(VERDICTS[verdict])}${verdict === "as" && timed ? t` (estimate)` : ""}`;
+
 const share = (part: number): string => `${Math.round(part * 1000) / 10}%`;
 
 /** What a booking was sold, in a few words. */
@@ -542,7 +549,7 @@ export const sayDue = (one: Pick<Audited, "due" | "aimed" | "timed" | "asked">):
 export const sayGot = (one: Pick<Audited, "got" | "asked">): string => (one.asked === 0 ? "" : share(one.got));
 
 export const AUDIT_NOTE =
-	"Its part of the times its placement was asked for an ad, on days that are over. A small difference is chance, because every view is drawn. For some pages, devices, countries or hours it is an estimate: requests are counted by placement, not by page.";
+	"Its part of the times its placement was asked for an ad, on days that are over. A small difference is chance, because every view is drawn. For some pages, devices, countries or hours it is an estimate: requests are counted by placement, not by page. With hours of its own, anything from half to one and a half times its part is said to be as sold.";
 
 /** What to audit: a flight, an order, or what ran on some days, of one sponsor or of all of them (0). */
 export type About = { flight: number } | { order: number } | { sponsor: number; from: string; to: string };

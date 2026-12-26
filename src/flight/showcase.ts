@@ -8,7 +8,7 @@
 
 import { alerting } from "./alerts.ts";
 import { hashOf } from "./agreements.ts";
-import { type Audited, audit, MOST_BACK, sayDue, sayGot, saySold, VERDICTS } from "./audit.ts";
+import { type Audited, audit, MOST_BACK, sayDue, sayGot, saySold, sayVerdict } from "./audit.ts";
 import { daysOn } from "./engine.ts";
 import { newKey } from "./links.ts";
 import { loadOrder } from "./load.ts";
@@ -16,7 +16,7 @@ import { ready } from "./schema.ts";
 import { speaking } from "./speaking.ts";
 import { type Actor, type Order, Problem, type Records, siteOf } from "./store.ts";
 import { addDays, dayIn, span, written } from "./time.ts";
-import { t, told } from "./words.ts";
+import { t } from "./words.ts";
 
 /** What such a page says. It has no price, no volume and no name: the sponsor's is added while they are also named to readers. */
 export interface Shown {
@@ -77,7 +77,7 @@ export function writeShown(order: Order, all: Records, audited: Audited[], serve
 			sold: saySold(one),
 			part: sayDue(one),
 			got: sayGot(one),
-			verdict: told(VERDICTS[one.verdict]),
+			verdict: sayVerdict(one),
 		})),
 		posts: all.mentions
 			.filter((one) => one.order_id === order.id)

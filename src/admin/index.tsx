@@ -10,7 +10,7 @@ import { apiFetch, parseApiResponse } from "emdash/plugin-utils";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PAGES } from "../flight/places.ts";
-import { type At, placeAt, searchOf } from "./address.ts";
+import { type At, leadsAway, placeAt, searchOf } from "./address.ts";
 import { heard } from "./answers.ts";
 import { Blocks } from "./Blocks.tsx";
 import { Find } from "./Find.tsx";
@@ -49,14 +49,9 @@ function Screen({ page }: { page: string }) {
 	const shown = useRef("");
 	/** The Overview on EmDash's own dashboard has no address of its own. */
 	const isHere = useCallback(() => location.pathname.endsWith(`/flight${page}`), [page]);
+	const isChanged = useCallback(() => new URLSearchParams(shown.current).has("id") && !!top.current?.querySelector("[data-changed]"), []);
 	/** Whether someone who changed a record's form may be taken away from it. */
-	const mayLeave = useCallback(
-		() =>
-			!new URLSearchParams(shown.current).has("id") ||
-			!top.current?.querySelector("[data-changed]") ||
-			window.confirm("Leave without saving? What you changed on this screen is lost."),
-		[],
-	);
+	const mayLeave = useCallback(() => !isChanged() || window.confirm("Leave without saving? What you changed on this screen is lost."), [isChanged]);
 	/** Keep the screen in the address: a new entry for one that was opened, and the same one for what a save led to. */
 	const note = useCallback(
 		(at: At, given: Place["given"], opened: boolean) => {
@@ -147,6 +142,30 @@ function Screen({ page }: { page: string }) {
 			quiet();
 		};
 	}, [send, page, quiet, isHere, mayLeave]);
+
+	useEffect(() => {
+		/** Whether they said yes a moment ago, so that a link that loads a whole page doesn't ask twice. */
+		let asked = false;
+		/** Another page of the menu. EmDash's own links leave a press alone that was stopped before it got to them. */
+		const onPress = (event: MouseEvent) => {
+			const link = event.target instanceof Element && event.target.closest("a");
+			if (!link || !leadsAway(link, event, location)) return;
+			if (mayLeave()) {
+				asked = true;
+				setTimeout(() => (asked = false), 1000);
+			} else event.preventDefault();
+		};
+		/** Closing the tab, Reload, or a page outside the admin. The browser asks in its own words. */
+		const onUnload = (event: BeforeUnloadEvent) => {
+			if (!asked && isChanged()) event.preventDefault();
+		};
+		document.addEventListener("click", onPress, true);
+		window.addEventListener("beforeunload", onUnload);
+		return () => {
+			document.removeEventListener("click", onPress, true);
+			window.removeEventListener("beforeunload", onUnload);
+		};
+	}, [isChanged, mayLeave]);
 
 	const press = useCallback((interaction: BlockInteraction) => send(interaction), [send]);
 

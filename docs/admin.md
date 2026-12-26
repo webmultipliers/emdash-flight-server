@@ -27,7 +27,7 @@ An ad shows when its order is **Authorized**, today is one of its flight's days,
 
 The menu has four folders, and Overview, Reports and Activity on their own.
 
-Your browser's Back, Forward and Reload work here. Each screen and record has an address of its own, to keep or to send to a colleague. If you changed something in a record's form and go back or open another screen from it, you are asked first. Another page of the menu, or closing the tab, doesn't ask.
+Your browser's Back, Forward and Reload work here. Each screen and record has an address of its own, to keep or to send to a colleague. If you changed something in a record's form and didn't save it, you are asked before you go back, open another screen or another page of the menu, reload, or close the tab.
 
 **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
 

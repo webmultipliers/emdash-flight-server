@@ -99,16 +99,22 @@ interface Taking {
 	back: string;
 }
 
+/** A page as HTML. Its scripts name the word that this one answer lets run. */
+type Html = (once: string) => string;
+
 /** A page that takes a file, or that only says something. The file is sent as it is, because a form would hold it in memory twice. */
-const filePage = ({ title, before, after, label, accept, button, busy, failed, most, back }: Taking, form = true): string => `<!doctype html>
+const filePage =
+	({ title, before, after, label, accept, button, busy, failed, most, back }: Taking, form = true): Html =>
+	(once) =>
+		`<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title>
 <style>:root{color-scheme:light dark}body{max-width:36rem;margin:3rem auto;padding:0 1.25rem;font:1rem/1.5 system-ui,sans-serif}h1{line-height:1.2}button{padding:.75rem 1.5rem;border:0;border-radius:.375rem;background:CanvasText;color:Canvas;font:inherit;font-weight:600}button:disabled{opacity:.6}input{display:block;margin:1rem 0;font:inherit;max-width:100%}</style></head>
 <body><h1>${title}</h1>${before}${
-	form
-		? `
+			form
+				? `
 <form><label for="file">${label}</label><input id="file" type="file" accept="${accept}" required><button>${button}</button></form><p role="status"></p>
 ${after}
-<script>
+<script nonce="${once}">
 const form = document.querySelector("form"), said = document.querySelector("[role=status]"), button = form.querySelector("button");
 form.addEventListener("submit", async (event) => {
 	event.preventDefault();
@@ -128,10 +134,10 @@ form.addEventListener("submit", async (event) => {
 	}
 });
 </script>`
-		: ""
-}<p><a href="${back}">Back to the admin</a></p></body></html>`;
+				: ""
+		}<p><a href="${back}">Back to the admin</a></p></body></html>`;
 
-const restorePage = (empty: boolean): string =>
+const restorePage = (empty: boolean): Html =>
 	filePage(
 		{
 			title: "Restore a backup",
@@ -150,7 +156,7 @@ const restorePage = (empty: boolean): string =>
 		empty,
 	);
 
-const importPage = (): string =>
+const importPage = (): Html =>
 	filePage({
 		title: "Import your bookings",
 		before: `<p>Choose a spreadsheet with a row for each booking, saved as CSV (.csv), or a report of Google Ad Manager, Paved’s list of sponsorships, or a copy of Revive Adserver’s database as SQL (.sql). It takes a file of up to ${MOST_IMPORT / 1_000_000} MB.</p><p>The columns of your own spreadsheet can have any names and order. <a href="${EXAMPLE}">An example to fill in</a> needs no choosing afterwards.</p>`,
@@ -165,7 +171,20 @@ const importPage = (): string =>
 	});
 
 const PRIVATE = { "Cache-Control": "no-store" };
-const page = (html: string): Response => new Response(html, { headers: { ...PRIVATE, "Content-Type": "text/html; charset=utf-8", "X-Frame-Options": "DENY" } });
+/** One of those pages. Nothing loads or runs on it but its own, and other websites only in the frames of a page that shows them. */
+function page(html: Html, frames = "'self'"): Response {
+	const once = crypto.randomUUID();
+	return new Response(html(once), {
+		headers: {
+			...PRIVATE,
+			"Content-Type": "text/html; charset=utf-8",
+			"X-Frame-Options": "DENY",
+			"Content-Security-Policy": `default-src 'none'; script-src 'nonce-${once}'; style-src 'unsafe-inline'; img-src 'self'; connect-src 'self'; frame-src ${frames}; form-action 'self'; frame-ancestors 'none'; base-uri 'none'`,
+		},
+	});
+}
+/** Where a sponsor's versions are shown: on a website, which can lead on to another address of its own. */
+const WEBSITES = "https: http:";
 const say = (status: number, message: string, next?: string): Response => Response.json({ ok: status === 200, message, next }, { status, headers: PRIVATE });
 
 /** Why a file isn't taken, or null. Another website can't send this header, or its own address. */
@@ -213,7 +232,7 @@ async function forLeaving(url: URL, whole: boolean): Promise<Response> {
 	);
 }
 
-const templatesPage = (): string =>
+const templatesPage = (): Html =>
 	filePage({
 		title: "Bring templates from a file",
 		before: "<p>Choose a file that was downloaded under Templates, on this server or another one.</p>",
@@ -257,29 +276,31 @@ async function templating(request: Request, url: URL, user: { id: string; role: 
 const esc = (value: string): string => value.replace(/[&<>"']/g, (one) => `&#${one.charCodeAt(0)};`);
 
 /** An HTML ad as it is, in the frame a website shows it in, and the form for its files. */
-const htmlPage = (ad: Creative): string => {
-	const [width, height] = ad.size ? ad.size.split("x") : ["100%", "150"];
-	const shown = hasCode(ad)
-		? `<p>${ad.size ? `${width} × ${height}` : "As wide as its slot"}. Nothing here is counted.</p>
+const htmlPage =
+	(ad: Creative): Html =>
+	(once) => {
+		const [width, height] = ad.size ? ad.size.split("x") : ["100%", "150"];
+		const shown = hasCode(ad)
+			? `<p>${ad.size ? `${width} × ${height}` : "As wide as its slot"}. Nothing here is counted.</p>
 <iframe title="${esc(ad.alt || "The ad")}" sandbox="${SANDBOX}" referrerpolicy="no-referrer" scrolling="no" width="${width}" height="${height}" style="border:0;color-scheme:light" src="${esc(frameAddress("", ad.code ?? "", ad.url))}"></iframe>${
-				ad.size
-					? ""
-					: `<script>addEventListener("message", ({ source, data }) => { const frame = document.querySelector("iframe"); if (source === frame.contentWindow && data?.step === "height") frame.height = Math.min(1200, data.height); });</script>`
-			}`
-		: "";
-	return filePage({
-		title: esc(ad.name || ad.alt || `Creative ${ad.id}`),
-		before: `${shown}<h2>${shown ? "Upload another" : "Upload its files"}</h2><p>A zip file with one HTML page and its scripts, styles and pictures, as Google Web Designer, Adobe Animate and agencies make them, or only the page. Up to ${MOST_ZIP / 1_000_000} MB.</p>`,
-		after: `<p>${shown ? "It takes the place of the ad as it is now, everywhere it runs." : "You see it here before it runs."}</p>`,
-		label: "The file",
-		accept: ".zip,.html,.htm,application/zip,text/html",
-		button: "Upload it",
-		busy: "Uploading. Keep this page open.",
-		failed: "Something went wrong, and the ad is as it was. Try again.",
-		most: MOST_ZIP,
-		back: `${ADMIN}/plugins/flight/creatives`,
-	});
-};
+					ad.size
+						? ""
+						: `<script nonce="${once}">addEventListener("message", ({ source, data }) => { const frame = document.querySelector("iframe"); if (source === frame.contentWindow && data?.step === "height") frame.height = Math.min(1200, data.height); });</script>`
+				}`
+			: "";
+		return filePage({
+			title: esc(ad.name || ad.alt || `Creative ${ad.id}`),
+			before: `${shown}<h2>${shown ? "Upload another" : "Upload its files"}</h2><p>A zip file with one HTML page and its scripts, styles and pictures, as Google Web Designer, Adobe Animate and agencies make them, or only the page. Up to ${MOST_ZIP / 1_000_000} MB.</p>`,
+			after: `<p>${shown ? "It takes the place of the ad as it is now, everywhere it runs." : "You see it here before it runs."}</p>`,
+			label: "The file",
+			accept: ".zip,.html,.htm,application/zip,text/html",
+			button: "Upload it",
+			busy: "Uploading. Keep this page open.",
+			failed: "Something went wrong, and the ad is as it was. Try again.",
+			most: MOST_ZIP,
+			back: `${ADMIN}/plugins/flight/creatives`,
+		})(once);
+	};
 
 /** Show an HTML ad, and take its files, from whoever can change it. */
 async function htmlAd(request: Request, url: URL, user: { id: string; role: number; email: string }): Promise<Response> {
@@ -333,7 +354,7 @@ async function versions(url: URL, user: { id: string; role: number; email: strin
 		const domain = all.sites.find((site) => site.enabled)?.domains[0];
 		const address = (url.searchParams.get("page") ?? "").trim() || ad.preview_page || (domain ? `https://${domain}/` : "");
 		const waiting = (await answersOn(db, id)).filter((one) => one.creative_id === id && one.status === "new").sort((one, other) => one.id - other.id);
-		if (!onSites(all.sites, address)) return page(versionsPage(ad, waiting, [], address, "", "Use the full address of a page on one of your sites."));
+		if (!onSites(all.sites, address)) return page(() => versionsPage(ad, waiting, [], address, "", "Use the full address of a page on one of your sites."));
 		const ends = now + LOOK_DAYS * 86400;
 		const at = (token: string) => `${address.split("#")[0]}#${FRAGMENT}=${token}`;
 		const sights = [
@@ -345,7 +366,7 @@ async function versions(url: URL, user: { id: string; role: number; email: strin
 				})),
 			)),
 		];
-		return page(versionsPage(ad, waiting, sights, address, url.searchParams.get("on") ?? ""));
+		return page(() => versionsPage(ad, waiting, sights, address, url.searchParams.get("on") ?? ""), WEBSITES);
 	} catch (error) {
 		if (error instanceof Problem) return new Response(error.message, { status: 403 });
 		throw error;

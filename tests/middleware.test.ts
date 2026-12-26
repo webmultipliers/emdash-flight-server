@@ -151,3 +151,23 @@ test("the files for an accounting program are for administrators", async () => {
 	assert.equal(sent.headers.get("Content-Disposition"), 'attachment; filename="xero-journal-2026-01-usd.csv"');
 	assert.equal(sent.headers.get("Cache-Control"), "no-store");
 });
+
+test("a page that takes a file runs its own script and nothing else", async () => {
+	const { db } = await setUp();
+	Object.assign(env, { FLIGHT_DB: db });
+	const names = new Set<string>();
+	for (const path of ["flight-import", "flight-templates", "flight-restore"]) {
+		const sent = await visit(`/_emdash/admin/${path}`, person(ADMINISTRATOR));
+		assert.equal(sent.status, 200, path);
+		const policy = sent.headers.get("Content-Security-Policy") ?? "";
+		const once = /script-src 'nonce-([^']+)'/.exec(policy)?.[1] ?? "";
+		assert.match(policy, /^default-src 'none';.*frame-src 'self';.*frame-ancestors 'none'/);
+		const html = await sent.text();
+		assert.deepEqual(
+			[...html.matchAll(/<script([^>]*)>/g)].map((one) => one[1]),
+			html.includes("<form>") ? [` nonce="${once}"`] : [],
+		);
+		names.add(once);
+	}
+	assert.equal(names.size, 3, "another word each time");
+});

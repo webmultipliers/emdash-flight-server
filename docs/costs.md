@@ -9,13 +9,13 @@ The software is free. Cloudflare bills your account for what it uses.
   <img src="graphics/cost.png" alt="A line of the monthly bill on Cloudflare’s $5 plan by ads shown: $5 up to 3.3 million, about $16 at 15 million, and about $36 at 20 million." width="720">
 </picture>
 
-Measured with version 0.7.0, and the rows written with 0.83.0. The versions between them added nothing to an ordinary ad.
+Measured with version 0.99.15: the requests in a browser, and the rows in Cloudflare's own database.
 
 | One text ad, shown and seen | Uses | Free plan holds | $5 plan includes |
 | --- | --- | --- | --- |
 | Requests: the script, the decision and the count | 3 | 100,000 a day: 33,000 ads | 10 million a month: 3.3 million ads |
 | Database rows written | About 3.3 | 100,000 a day: 30,000 ads | 50 million a month: 15 million ads |
-| Database rows read | About 25 with 3 flights in the placement | 5 million a day | 25 billion a month |
+| Database rows read | About 30 with 3 flights in the placement | 5 million a day | 25 billion a month |
 
 Three of those rows are written for every ad: one as it is chosen, and two as it is counted. The rest is what it takes to forget a day later that it was counted. That is kept for up to 25 ads in one row, so it is 3.04 rows an ad on a busy website, and up to 4 where only a few ads an hour show, which is far from any limit.
 

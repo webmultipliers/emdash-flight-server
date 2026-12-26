@@ -108,7 +108,9 @@ export async function sendAlerts(db: D1Database, users: D1Database, mailer: Mail
 			.run();
 		return;
 	}
-	await db.prepare(`DELETE FROM alerts WHERE ${which}`).bind(ids).run();
+	const gone = () => db.prepare(`DELETE FROM alerts WHERE ${which}`).bind(ids).run();
+	// Refused twice, it is sent again: for whoever runs the server, twice is better than never.
+	await gone().catch(gone);
 }
 
 /** Why the latest email failed, while its alerts still wait. */

@@ -329,6 +329,59 @@ export const CALLS_OF: Record<string, Call> = {
 	},
 	templates: { least: "sell", reads: true, every: true, says: "The templates, what one fills in, or a file of them. It takes a key for every site." },
 	change_templates: { least: "sell", every: true, says: "Keep a record as a template, change one or delete one. It takes a key for every site." },
+	write_to_sponsor: {
+		least: "sell",
+		people: true,
+		says: "Write under an ad, for its sponsor to read on their page. It can’t be taken back.",
+		about: one("creatives", "creative_id"),
+	},
+	coupon_redeemed: {
+		least: "sell",
+		says: "Note how often a coupon was redeemed so far, in place of the number before.",
+		about: one("creatives", "creative_id"),
+	},
+	take_pictures: {
+		least: "sell",
+		people: true,
+		says: "Copy pictures a sponsor keeps on their page to the media library, so that ads can use them.",
+		about: one("sponsors", "sponsor_id"),
+	},
+	html_ad: { least: "sell", says: "Give an HTML ad its page and the files it loads, as text or base64.", about: one("creatives", "creative_id") },
+	check_links: { least: "sell", says: "Whether an ad’s links open, or note that one works.", about: one("creatives", "creative_id") },
+	own_ad: { least: "sell", says: "Put an “Advertise here” ad in a placement, wherever nobody bought it.", about: one("placements", "placement_id") },
+	pick_spot: {
+		least: "manage",
+		says: "Make a link to choose a placement’s spot by clicking on the website, and get what was clicked. A person approves it.",
+		about: one("placements", "placement_id"),
+	},
+	move_booking: { least: "sell", says: "Give a flight other days, and its order with it where it has to.", about: one("flights", "flight_id") },
+	change_many: {
+		least: "sell",
+		says: "One change to up to 100 records, first to see what each becomes, and then for real.",
+		about: (sent) => ((sent.ids ?? []) as number[]).map((id): About[number] => [sent.kind as Listed, id]),
+	},
+	order_prices: { least: "sell", says: "Split an order’s price into parts to pay, or say what each of its lines costs.", about: one("orders", "order_id") },
+	remove_payment: { least: "sell", says: "Take away a payment that was typed by mistake. One from Stripe can’t be.", about: one("orders", "order_id") },
+	own_numbers: { least: "sell", says: "Numbers of your own on an order’s results: look at them, add, change or remove one.", about: one("orders", "order_id") },
+	notes: {
+		least: "sell",
+		people: true,
+		says: "Notes on a record for whoever works here: read them, write one, or say that one is dealt with.",
+		about: kindOf,
+	},
+	guide: { least: "read", reads: true, says: "The server’s own guides, page by page, as text." },
+};
+
+/** Claude's tools that no key gets, and why. Each is an administrator's, and a key is less than that. */
+export const ONLY_CLAUDE: Record<string, string> = {
+	drop_tags: "It changes the placements of every site at once.",
+	add_topics: "It changes a site.",
+	archive_old: "It changes orders of every site at once.",
+	accounting: "It is about the money of every site.",
+	settings: "It is about the server itself.",
+	connections: "It decides who else gets the records.",
+	import_bookings: "It adds records of every kind at once.",
+	leave_for_revive: "It holds every record.",
 };
 
 /** The kinds of record a key reads, or changes. A site is an administrator’s, so no key changes one. A prospect never asked to be here, so all of it is a contact detail. */

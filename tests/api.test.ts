@@ -10,7 +10,7 @@ import { TOOLS } from "../src/flight/tools.ts";
 import { BY, day, REAL, two } from "./two.ts";
 
 const { handleFlight } = await import("../src/flight/router.ts");
-const { CALLS_OF, dropKey, keysOf, renewKey, saveKey, setKey } = await import("../src/flight/api.ts");
+const { CALLS_OF, dropKey, ONLY_CLAUDE, keysOf, renewKey, saveKey, setKey } = await import("../src/flight/api.ts");
 
 type Told = Record<string, unknown> & { error?: string };
 
@@ -256,13 +256,33 @@ const sending = (its: Record<string, number>): Record<string, Record<string, unk
 	],
 	templates: [{}, { do: "start", template_id: "page" }],
 	change_templates: [{ do: "keep", from: "packages", id: its.packages }],
+	write_to_sponsor: [{ creative_id: its.creatives, words: "Hello" }],
+	coupon_redeemed: [{ creative_id: its.creatives, times: 3 }],
+	take_pictures: [{ sponsor_id: its.sponsors, pictures: [1] }],
+	html_ad: [{ creative_id: its.creatives, files: [{ name: "index.html", text: "<p>x</p>" }] }],
+	check_links: [{ creative_id: its.creatives, do: "they_work" }],
+	own_ad: [{ do: "advertise", placement_id: its.placements }, { do: "test" }, { do: "open_page", site_id: its.sites }],
+	pick_spot: [{ do: "look", placement_id: its.placements }],
+	move_booking: [{ flight_id: its.flights, starts: day(1), promised: true }],
+	change_many: [
+		{ kind: "orders", ids: [its.orders], do: "pause" },
+		{ kind: "flights", ids: [its.flights], do: "off", go: true, seen: 1_000_000 },
+	],
+	order_prices: [
+		{ do: "split", order_id: its.orders, first: day(1), many: 2 },
+		{ do: "lines", order_id: its.orders, lines: [] },
+	],
+	remove_payment: [{ order_id: its.orders, payment_id: 1 }],
+	own_numbers: [{ do: "look", order_id: its.orders }],
+	notes: [{ do: "look", kind: "orders", id: its.orders }],
+	guide: [{}, { page: "start" }],
 });
 
 const RANK: May[] = ["read", "draft", "sell", "manage"];
 
 test("a key without the right job, or without contact details, is refused, whatever the call", async () => {
 	const { program, sqlite, theirs } = await served();
-	assert.deepEqual(Object.keys(CALLS_OF).sort(), Object.keys(TOOLS).sort(), "every tool is a call");
+	assert.deepEqual([...Object.keys(CALLS_OF), ...Object.keys(ONLY_CLAUDE)].sort(), Object.keys(TOOLS).sort(), "every tool is a call, or says why it isn't");
 	const all = sending({ ...theirs, requests: 1, changes: 1, amendments: 1, letters: 1 });
 	assert.deepEqual(Object.keys(all).sort(), Object.keys(CALLS_OF).sort());
 	const programs = Object.fromEntries(await Promise.all(RANK.map(async (may) => [may, await program(may)])));

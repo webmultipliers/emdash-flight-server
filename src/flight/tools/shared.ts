@@ -23,6 +23,7 @@ import type { Agreed } from "../requests.ts";
 import { ENDS_SOON, fromUnits, KINDS, MOST_PARTS, owing, PAYMENTS, STATUSES } from "../orders.ts";
 import { DEVICES, SOURCES, WEEKDAYS } from "../pages.ts";
 import { MONEY, NOTICE, ORIGINS } from "../political.ts";
+import type { Docs } from "../handbook.ts";
 import { type Figure, FIGURES_NOTE } from "../figures.ts";
 import { GOALS_NOTE, type Outcome, SALES_NOTE } from "../outcomes.ts";
 import { rates } from "../report.ts";
@@ -65,6 +66,8 @@ export interface Desk {
 	/** Who asks. With sites, a tool reads and changes only what is theirs, as for a person in the admin. */
 	actor: Actor;
 	now: number;
+	/** The guides, where they don't come from the built server. */
+	docs?: () => Promise<Docs>;
 }
 
 /** What a tool needs, of the sites whoever asks works on. Nothing here reads records in another way. */
@@ -620,7 +623,19 @@ export interface Tool<Input extends z.ZodObject = z.ZodObject> {
 	run: (desk: Desk, input: z.infer<Input>) => Promise<object>;
 }
 
+/**
+ * What every answer is, as a schema, so that clients get it as data and not only as text. What else is in one
+ * differs, and a client that is told of a name it then doesn't get refuses the whole answer, so only these are named.
+ */
+export const ANSWER = z.looseObject({
+	note: z.string().optional().describe("How to read the answer"),
+	result: z.string().optional().describe("What was done"),
+	error: z.string().optional().describe("Why nothing was done, in words for the operator"),
+});
+
 export const tool = <Input extends z.ZodObject>(one: Tool<Input>): Tool => one as unknown as Tool;
+/** A list, or nothing where it is empty, so that an answer stays short. */
+export const some = <T>(these: T[]): T[] | undefined => (these.length > 0 ? these : undefined);
 export const kind = z.enum(TABLES);
 export const id = z.number().int().positive();
 export const day = z.string().describe("YYYY-MM-DD");

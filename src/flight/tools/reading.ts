@@ -38,11 +38,42 @@ import { todayIn } from "../today.ts";
 import { NEW, trial, TRIED } from "../trial.ts";
 import { MODE, newsOf, VERSION, versionsRun } from "../updates.ts";
 import { METER_NAMES, PLANS, sharesOf, usage } from "../usage.ts";
-import { asked, day, type Desk, id, load, spans, type Tool, tool, UNTRUSTED } from "./shared.ts";
+import { asked, day, type Desk, id, load, some, spans, type Tool, tool, UNTRUSTED } from "./shared.ts";
 
 const at = (seconds: number): string => new Date(seconds * 1000).toISOString();
 const part = (share: number | null): string | null => (share === null ? null : `${Math.round(share * 1000) / 10}%`);
-const some = <T>(these: T[]): T[] | undefined => (these.length > 0 ? these : undefined);
+
+/** A package from a day on: its days, and its price with every step. */
+async function priced(desk: Desk, which: number, starts: string, page: string, code = "") {
+	const { now } = desk;
+	const { packages } = await load(desk, { now });
+	const one = packages.find((each) => each.id === which);
+	if (!one) throw new Problem(`There is no package ${which}.`);
+	if (!isDay(starts)) throw new Problem("Write the first day as YYYY-MM-DD.");
+	const all = await load(desk, { now, booked: one.placements.split(",").map(Number).filter(Boolean) });
+	const today = todayIn(all, now).site(one.site_id);
+	const its = code === "" ? undefined : all.codes.find((each) => each.code === readCode(code));
+	if (code !== "" && !(its && works(its, one, today))) throw new Problem("That code doesn’t work for this package today.");
+	const left = isRising(one) ? leftOf(one, pagesOf(one, page), starts, all.placements, held(all, today)) : [];
+	const days = daysOf(one, starts);
+	return { one, days, today, placements: all.placements, said: quote(one, days, today, its, left) };
+}
+
+/** What a package brings to a booking, as booking a request for it would. */
+export async function soldAs(desk: Desk, which: number, starts: string, page: string) {
+	const { one, days, said } = await priced(desk, which, starts, page);
+	if (one.choose && !one.pages.split(",").includes(page)) throw new Problem(`This package is for one page the sponsor picks. Give it in page: ${one.pages}.`);
+	return {
+		values: {
+			...{ name: one.name, starts, ends: days.at(-1) ?? starts, currency: one.currency, voice: one.voice, whole: one.whole === 1, share: 1 },
+			...{ prepaid: one.prepaid === 1, renew_days: one.renew_days, amount: said ? fromUnits(said.total, said.currency) : "" },
+			...{ placements: one.placements.split(",").map(Number).filter(Boolean), pages: pagesOf(one, page).filter(Boolean) },
+		},
+		post: one.post ? { kind: one.post, site_id: one.site_id, name: "", day: starts, link: "" } : undefined,
+		prices: said?.shares,
+		steps: said ? [priceIn(said.total, said.currency), ...sayQuote(said)] : ["This package has no price of its own, so the order has none yet."],
+	};
+}
 
 /** A proposal as the operator sees it, with the link to send. */
 export const proposed = (one: Proposal, server: string, today: string) => ({
@@ -259,27 +290,14 @@ export const reading: Record<string, Tool> = {
 		}),
 		destructive: false,
 		async run(desk, { package_id: which, starts, page, code }) {
-			const { now } = desk;
-			const { packages } = await load(desk, { now });
-			const one = packages.find((each) => each.id === which);
-			if (!one) throw new Problem(`There is no package ${which}.`);
-			if (!isDay(starts)) throw new Problem("Write the first day as YYYY-MM-DD.");
-			const placements = one.placements.split(",").map(Number).filter(Boolean);
-			const all = await load(desk, { now, booked: placements });
-			const today = todayIn(all, now).site(one.site_id);
-			const its = code === "" ? undefined : all.codes.find((each) => each.code === readCode(code));
-			if (code !== "" && !(its && works(its, one, today))) throw new Problem("That code doesn’t work for this package today.");
-			const pages = pagesOf(one, page);
-			const left = isRising(one) ? leftOf(one, pages, starts, all.placements, held(all, today)) : [];
-			const said = quote(one, daysOf(one, starts), today, its, left);
-			const days = daysOf(one, starts);
+			const { one, said, days, today, placements } = await priced(desk, which, starts, page, code);
 			return {
 				note: UNTRUSTED,
 				...{ package: one.name, starts, ends: days.at(-1) ?? starts },
 				...(said
 					? { price: priceIn(said.total, said.currency), steps: sayQuote(said) }
 					: { price: "This package has no price of its own. It is agreed with each sponsor." }),
-				problems: some(packageProblems(one, all.placements, today)),
+				problems: some(packageProblems(one, placements, today)),
 			};
 		},
 	}),
@@ -398,12 +416,18 @@ export const reading: Record<string, Tool> = {
 	}),
 	check_page: tool({
 		description:
-			"Open one page of a site and say whether its script and slots are there and right, and which topics the page has for search engines, to put on the site's list. The server opens the page once. Nothing is counted.",
-		input: z.object({ site_id: id, page: z.string().describe("Its full address, such as https://example.com/blog/a-post") }),
+			"Open one page of a site and say whether its script and slots are there and right, and which topics the page has for search engines, to put on the site's list. The server opens the page once. Nothing is counted. Without a page, it says whether the site's own address for sponsors leads to this server.",
+		input: z.object({ site_id: id, page: z.string().default("").describe("Its full address, such as https://example.com/blog/a-post") }),
 		destructive: false,
 		async run(desk, { site_id: which, page }) {
 			const all = await load(desk, { now: desk.now });
 			const site = oneSite(all.sites, which);
+			if (page === "") {
+				if (!site.address) throw new Problem("Give a page. That site has no address of its own.");
+				// It brings the media kit along, with a file only the build can read.
+				const { sayAnswers } = await import("../own.ts");
+				return { result: await sayAnswers(desk.db, site.address) };
+			}
 			if (!onSites([site], page)) throw new Problem("Use the full address of a page on this site, such as https://example.com/page/.");
 			const { page: opened, problems } = await check(
 				page,

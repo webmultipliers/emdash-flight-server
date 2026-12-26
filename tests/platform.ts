@@ -16,6 +16,13 @@ registerHooks({
 	resolve: (name, context, next) => (Object.hasOwn(STUBS, name) ? { url: `stub:${name}`, shortCircuit: true } : next(name, context)),
 	load(url, context, next) {
 		if (url.startsWith("stub:")) return { format: "module", source: STUBS[url.slice("stub:".length)], shortCircuit: true };
+		// Astro makes the guide's pages as the server is built.
+		if (url.endsWith("/src/docs.ts"))
+			return {
+				format: "module",
+				source: `export const docs = async () => ({ start: { title: "From nothing to a sold ad", html: "<p>One &amp; two.</p><h2 id='a'>Add a site</h2><ul><li>Press <b>Sites</b></li></ul><h2>Then</h2><p>See <a href='/x'>it</a></p>", headings: [{ slug: "a", text: "Add a site" }, { slug: "b", text: "Then" }] } });`,
+				shortCircuit: true,
+			};
 		if (url.endsWith("?raw")) return { format: "module", source: `export default ${JSON.stringify(readFileSync(new URL(url), "utf8"))};`, shortCircuit: true };
 		return next(url, context);
 	},

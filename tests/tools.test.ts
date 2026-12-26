@@ -266,6 +266,18 @@ test("the tools that can put something live, stop it or lose it say so", () => {
 			"prospect",
 			"answer_waiting",
 			"change_templates",
+			"write_to_sponsor",
+			"html_ad",
+			"own_ad",
+			"drop_tags",
+			"move_booking",
+			"change_many",
+			"order_prices",
+			"remove_payment",
+			"own_numbers",
+			"notes",
+			"connections",
+			"import_bookings",
 		],
 	);
 });

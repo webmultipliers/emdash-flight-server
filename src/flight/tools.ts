@@ -21,7 +21,7 @@ import { deals } from "./deals.ts";
 import { inspect } from "./inspect.ts";
 import { sendLetter, skipLetter } from "./letters.ts";
 import { earned, MONTHS } from "./earned.ts";
-import { billable, billedSoFar, invoiceAddress, invoicesOf, writeInvoice, writeNote } from "./invoices.ts";
+import { billable, billedSoFar, invoiceAddress, invoicesOf, setInvoice, writeInvoice, writeNote } from "./invoices.ts";
 import { LETTERS } from "./sending.ts";
 import { coded, codeOf } from "./html.ts";
 import { films, images, sized } from "./library.ts";
@@ -35,11 +35,30 @@ import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, tellActs } from "./acts.ts";
 import { figuresOf } from "./figures.ts";
 import { outcomes, setTeller } from "./outcomes.ts";
-import { type AdDid, adsDid, fromHosts, leftOut, money, inView, readAsked, report, splitOf } from "./report.ts";
+import { type AdDid, adsDid, csv, fromHosts, leftOut, money, inView, readAsked, report, splitOf } from "./report.ts";
 import { bookRequest, declineRequest, declineSeveral, deleteRequest, packageOpenings, pagesOf } from "./requests.ts";
+import { POSTS } from "./pricing.ts";
 import { onSites } from "./sites.ts";
 import { onPage, type Want, wantOf } from "./load.ts";
-import { book, days, type Creative, history, Problem, remove, save, setPaused, setPreview, setArchived, homeFor, viewsOf } from "./store.ts";
+import {
+	type Values,
+	book,
+	days,
+	type Extra,
+	ORDER,
+	isUsed,
+	wouldSave,
+	type Creative,
+	history,
+	Problem,
+	remove,
+	save,
+	setPaused,
+	setPreview,
+	setArchived,
+	homeFor,
+	viewsOf,
+} from "./store.ts";
 import { reaches } from "./staff.ts";
 import { talkOn } from "./talk.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
@@ -51,6 +70,7 @@ import {
 	type Desk,
 	load,
 	FIELD_LIST,
+	FIELDS,
 	UNTRUSTED,
 	asked as tellRequest,
 	asTyped,
@@ -73,7 +93,10 @@ import {
 	day,
 	MOST,
 } from "./tools/shared.ts";
-import { advice, besides, oneRequest, reading } from "./tools/reading.ts";
+import { advice, besides, oneRequest, reading, soldAs } from "./tools/reading.ts";
+import { ads } from "./tools/ads.ts";
+import { money as prices } from "./tools/money.ts";
+import { office } from "./tools/office.ts";
 import { selling } from "./tools/selling.ts";
 
 const RECORDS: Record<string, Tool> = {
@@ -121,10 +144,11 @@ const RECORDS: Record<string, Tool> = {
 			site_id: id.optional().describe("Only what has to do with this site"),
 			show: z.string().default("").describe("One of the views in the answer, such as live, coming, owed or attention"),
 			sort: z.string().default("").describe("One of the sorts in the answer, with a minus before it for the most first, such as -served"),
+			only: z.array(z.string()).default([]).describe("Just these fields of each, such as name, starts and ends. A long list is much shorter then"),
 			page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`),
 		}),
 		destructive: false,
-		async run(desk, { kind: table, sponsor_id: sponsor, site_id: site, ...asked }) {
+		async run(desk, { kind: table, sponsor_id: sponsor, site_id: site, only, ...asked }) {
 			const { now } = desk;
 			// Only the rules can say what a flight is doing.
 			const among = table === "flights" ? viewsOf(await load(desk, { now, current: true }), now) : undefined;
@@ -141,7 +165,11 @@ const RECORDS: Record<string, Tool> = {
 				throw new Problem(
 					part?.sorts.length ? `These can be sorted by ${part.sorts.join(", ")}, not by “${asked.sort}”.` : "These can’t be sorted. All of them are here.",
 				);
-			const records = onPage<{ id: number }>(all[table], part).map((one) => told(table, one.id, all, now));
+			const odd = only.find((name) => !Object.hasOwn(FIELDS[table], name));
+			if (odd !== undefined) throw new Problem(`These have no field “${odd}”. They have ${Object.keys(FIELDS[table]).join(", ")}.`);
+			const records = onPage<{ id: number }>(all[table], part)
+				.map((one) => told(table, one.id, all, now))
+				.map((one) => (only.length === 0 ? one : { ...one, fields: Object.fromEntries(only.map((name) => [name, one.fields[name]])) }));
 			return { note: UNTRUSTED, total: part?.total, views: part?.shows, sorts: part?.sorts, tags: part?.tags, records };
 		},
 	}),
@@ -159,6 +187,7 @@ const RECORDS: Record<string, Tool> = {
 			const whole = !(await reaches(db, actor, table, which));
 			return {
 				note: UNTRUSTED,
+				seen: all.version,
 				record: told(table, which, all, now),
 				changes: (await history(db, table, which)).map((one) => ({ ...one, at: new Date(one.at * 1000).toISOString() })),
 				...(table === "orders" && {
@@ -344,9 +373,13 @@ const RECORDS: Record<string, Tool> = {
 			placement_id: id.optional(),
 			creative_id: id.optional(),
 			totals_only: z.boolean().default(false).describe("Without a row for each day, which makes a much shorter answer"),
+			csv: z.boolean().default(false).describe("With sponsor_id: only the file for that sponsor, as CSV text. It holds nothing about money or anyone else"),
 		}),
 		destructive: false,
-		async run(desk, { sponsor_id: sponsor, from, to, site_id: only, order_id: order, placement_id: placement, creative_id: creative, totals_only: short }) {
+		async run(
+			desk,
+			{ sponsor_id: sponsor, from, to, site_id: only, order_id: order, placement_id: placement, creative_id: creative, totals_only: short, csv: file },
+		) {
 			const { db, now } = desk;
 			const { sites } = await load(desk, { now });
 			if (only !== undefined && !sites.some((one) => one.id === only)) throw new Problem(`There is no site ${only}.`);
@@ -355,6 +388,11 @@ const RECORDS: Record<string, Tool> = {
 			const asked = readAsked({ sponsor, from, to }, todayIn({ sites }, now).any);
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
+			if (file) {
+				const its = (await load(desk, { now, ids: { sponsors: [asked.sponsor] } })).sponsors.find((one) => one.id === asked.sponsor);
+				if (!its) throw new Problem("Choose a sponsor.");
+				return { note: UNTRUSTED, name: `flight-${asked.sponsor}-${asked.from}-${asked.to}.csv`, text: csv(its.name, await report(db, asked, ours)) };
+			}
 			const all = await load({ ...desk, actor: { ...desk.actor, sites: ours } }, { now, during: asked });
 			const [{ rows, total, more, refused, hosted, path, links }, delivery, byMonth, pages] = await Promise.all([
 				report(db, { ...asked, order, placement, creative }, ours),
@@ -420,17 +458,33 @@ const RECORDS: Record<string, Tool> = {
 	}),
 	book: tool({
 		description:
-			"Book an ad in placements: makes the order and a flight for each placement, as a draft that doesn't run. Use a creative there already, or give the words of a new text ad. To put it live, change the order's status to authorized with save, once the operator has agreed. The same booking name always gives the same order, so it is safe to try again.",
+			"Book an ad in placements: makes the order and a flight for each placement, as a draft that doesn't run. Use a creative there already, or give the words of a new ad. With package_id, its placements, days, share and price come from the package, by the price of those days without a discount code: codes are for requests. A post or an episode can go with it. order_prices splits what is owed into parts. To put it live, change the order's status to authorized with save, once the operator has agreed. The same booking name always gives the same order, so it is safe to try again.",
 		input: z.object({
 			booking: z.string().min(1).max(100).describe("A name for this booking, such as northwind-march-2027"),
 			creative_id: id.optional(),
 			turns: z.number().int().min(1).max(MOST_TURNS).default(1).describe("How often that creative shows against the ones in more"),
 			more: z.string().default("").describe("Other creatives of the same sponsor that take turns with it, each with its turns, such as 15:2,18:1"),
-			sponsor: z.string().optional().describe("For a new text ad: the sponsor's name. One there already is used again"),
-			desc: z.string().optional().describe(`For a new text ad: its message, ${LIMITS.desc} characters`),
-			ctatext: z.string().optional().describe(`For a new text ad: its link's text, ${LIMITS.ctatext} characters`),
-			url: z.string().optional().describe("For a new text ad: its link"),
+			sponsor: z.string().optional().describe("For a new ad: the sponsor's name. One there already is used again"),
+			format: z.enum(["text", "image", "banner"]).default("text").describe("Of a new ad. Any other kind is saved as a creative first"),
+			title: z.string().optional().describe("For a new image ad: its title"),
+			desc: z.string().optional().describe(`For a new ad: its message, ${LIMITS.desc} characters`),
+			ctatext: z.string().optional().describe(`For a new ad: its link's text, ${LIMITS.ctatext} characters`),
+			url: z.string().optional().describe("For a new ad: its link"),
+			img: z.string().optional().describe("For a new image ad or banner: a picture's key, from images"),
+			alt: z.string().optional().describe("What that picture shows"),
 			placements: z.array(id).default([]),
+			package_id: id.optional().describe("The package that was sold. What it says goes before what is sent, but for the name, amount and held_until"),
+			page: z.string().default("").describe("Where the package lets a sponsor pick one page: its key, such as /blog/*"),
+			post: z
+				.object({
+					kind: z.enum(Object.keys(POSTS) as [string, ...string[]]),
+					site_id: id,
+					name: z.string().default(""),
+					day: day.optional().describe("Without it, the first day"),
+					link: z.string().default("").describe("Where its tracked link goes. Without it, the ad's own link"),
+				})
+				.optional()
+				.describe("A sponsored post or podcast episode in the same order. A package that has one brings it along"),
 
 			kind: z.enum(Object.keys(KINDS) as [string, ...string[]]),
 			name: z.string().optional().describe("The order's name"),
@@ -460,17 +514,42 @@ const RECORDS: Record<string, Tool> = {
 			clock: z.enum(["", "reader"]).default("").describe("reader when the weekdays and hours are the reader's own, not the site's"),
 		}),
 		destructive: false,
-		async run(desk, { sponsor, ...values }) {
-			if ((values.creative_id === undefined) === (sponsor === undefined))
+		async run(desk, { sponsor, package_id: sold, page, post, ...sent }) {
+			const { db, library, bucket, actor, now } = desk;
+			if ((sent.creative_id === undefined) === (sponsor === undefined))
 				throw new Problem("Give either a creative’s ID or a sponsor and the words of a new ad.");
-			const { id: order, again } = await book(desk.db, { ...values, ...(sponsor !== undefined && { sponsored: sponsor }) }, desk.actor, desk.now, "draft");
-			const all = await load(desk, wantOf({ view: "orders", id: order }, desk.now));
+			const from = sold === undefined ? undefined : await soldAs(desk, sold, sent.starts, page);
+			const values: Values = { ...sent, ...from?.values, name: sent.name ?? from?.values.name, amount: sent.amount ?? from?.values.amount };
+			if (post && !(await load(desk, { now })).sites.some((one) => one.id === post.site_id)) throw new Problem(`There is no site ${post.site_id}.`);
+			const its = post ?? from?.post;
+			const extra: Extra = {
+				...(its && {
+					post: { kind: its.kind, site: its.site_id, name: its.name || POSTS[its.kind], day: its.day ?? sent.starts, link: its.link || sent.url || "" },
+				}),
+				// Its parts add up to its own price, so not to another one.
+				...(from?.prices && !post && sent.amount === undefined && { prices: from.prices }),
+			};
+			const { id: order, again } = await book(
+				db,
+				{
+					...(sent.creative_id === undefined && sent.img ? await sized(library, bucket, values) : values),
+					...(sponsor !== undefined && { sponsored: sponsor }),
+				},
+				actor,
+				now,
+				"draft",
+				sold === undefined ? [] : [db.prepare(`UPDATE orders SET package_id = ? WHERE id = ${ORDER}`).bind(sold)],
+				[],
+				extra,
+			);
+			const all = await load(desk, wantOf({ view: "orders", id: order }, now));
 			return {
 				note: UNTRUSTED,
 				result: again ? "It was booked before, so nothing was made." : "Booked as a draft. It runs once its order is authorized.",
-				order: told("orders", order, all, desk.now),
-				flights: flightsOf(all, desk.now, (one) => one === order),
-				mentions: mentionsOf(all, desk.now, order),
+				price: again ? undefined : from?.steps,
+				order: told("orders", order, all, now),
+				flights: flightsOf(all, now, (one) => one === order),
+				mentions: mentionsOf(all, now, order),
 			};
 		},
 	}),
@@ -568,13 +647,13 @@ const RECORDS: Record<string, Tool> = {
 	}),
 	invoice: tool({
 		description:
-			"Invoices and credit notes of an order: numbered documents with a private link, to send to a sponsor. look lists them, and says what can be billed next. write makes an invoice for the next part, or for all that is left. correct takes something back from one with a credit note. None can be changed or deleted, and each takes the next number of its site, so ask the operator before anything but look. The price holds any tax: never work out a tax yourself. They change nothing about what an order owes.",
+			"Invoices and credit notes of an order: numbered documents with a private link, to send to a sponsor. look lists them, and says what can be billed next. write makes an invoice for the next part, or for all that is left. correct takes something back from one with a credit note. new_link replaces the private link of one, and turn_off ends it. None can be changed or deleted, and each takes the next number of its site, so ask the operator before anything but look. The price holds any tax: never work out a tax yourself. They change nothing about what an order owes.",
 		input: z.object({
-			do: z.enum(["look", "write", "correct"]),
+			do: z.enum(["look", "write", "correct", "new_link", "turn_off"]),
 			order_id: id,
 			what: z.enum(["part", "rest"]).default("part").describe("For write: the next part of an order paid in parts, or all that wasn't billed yet"),
 			due: day.optional().describe("For write. Without it, the day that was agreed"),
-			invoice_id: id.optional().describe("For correct: which one, from look"),
+			invoice_id: id.optional().describe("For correct, new_link and turn_off: which one, from look"),
 			amount: z.string().default("").describe("For correct: what to take back, such as 50.00, with its tax"),
 			tax: z.string().default("").describe("The tax in the amount, such as 20.00, as the operator says it. Empty is none"),
 			tax_label: z.string().default("").describe("For write: the name of that tax, such as VAT 20%. Empty is the site's own"),
@@ -587,6 +666,10 @@ const RECORDS: Record<string, Tool> = {
 			if (what === "correct") {
 				if (!one) throw new Problem("Give the invoice to correct.");
 				await writeNote(db, which, one, values, actor, now);
+			}
+			if (what === "new_link" || what === "turn_off") {
+				if (!one) throw new Problem("Give the document.");
+				await setInvoice(db, which, one, what === "new_link", actor, now);
 			}
 			const all = await load(desk, { now, whole: { orders: [which] } });
 			const order = all.orders.find((each) => each.id === which);
@@ -676,12 +759,20 @@ const RECORDS: Record<string, Tool> = {
 		input: z.object({
 			kind,
 			id: id.optional().describe("Leave out to add a new one"),
+			seen: z.number().int().optional().describe("With an id: the number seen from get. If someone changed the record since, nothing is saved"),
 			fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null(), z.array(z.union([z.string(), z.number()]))])),
+			dry_run: z.boolean().default(false).describe("Only say what would change, or why it can't be saved, and save nothing"),
 		}),
 		destructive: true,
-		async run(desk, { kind: table, id: which, fields }) {
+		async run(desk, { kind: table, id: which, seen, fields, dry_run: dry }) {
 			const values = asTyped(table, fields);
 			const { version } = await load(desk, { now: desk.now });
+			if (dry)
+				return {
+					note: UNTRUSTED,
+					result: "Nothing is saved yet.",
+					would_change: await wouldSave(desk.db, table, which ?? null, values, desk.actor, desk.now, seen),
+				};
 			const done = await save(
 				desk.db,
 				table,
@@ -689,6 +780,7 @@ const RECORDS: Record<string, Tool> = {
 				table === "creatives" ? await sized(desk.library, desk.bucket, await coded(desk.db, which ?? null, values, desk.now)) : values,
 				desk.actor,
 				desk.now,
+				seen,
 			);
 			return saved(desk, table, done, version);
 		},
@@ -715,13 +807,21 @@ const RECORDS: Record<string, Tool> = {
 		},
 	}),
 	preview_link: tool({
-		description: `Make a link that shows a creative in place on a real page, for its sponsor to approve. It works for ${PREVIEW_DAYS} days and replaces the creative's last one. A day behind it, such as .2027-03-01, shows the ad as it is on that day. Nothing on it is counted.`,
-		input: z.object({ creative_id: id, page: z.string().describe("The full address of a page with a placement on it") }),
+		description: `Make a link that shows a creative in place on a real page, for its sponsor to approve. It works for ${PREVIEW_DAYS} days and replaces the creative's last one. A day behind it, such as .2027-03-01, shows the ad as it is on that day. Nothing on it is counted. With off, the link it has stops working.`,
+		input: z.object({
+			creative_id: id,
+			page: z.string().default("").describe("The full address of a page with a placement on it"),
+			off: z.boolean().default(false),
+		}),
 		destructive: false,
-		async run(desk, { creative_id: creative, page }) {
+		async run(desk, { creative_id: creative, page, off }) {
 			const { db, actor, now } = desk;
 			const all = await load(desk, { now, ids: { creatives: [creative] } });
 			told("creatives", creative, all, now);
+			if (off) {
+				await setPreview(db, creative, 0, actor, now);
+				return { result: "The preview link no longer works." };
+			}
 			if (!onSites(all.sites, page)) throw new Problem("Use the full address of a page on one of the sites, such as https://example.com/page/.");
 			const ends = now + PREVIEW_DAYS * 86400;
 			await setPreview(db, creative, ends, actor, now, page);
@@ -860,18 +960,20 @@ const RECORDS: Record<string, Tool> = {
 	}),
 	delete: tool({
 		description: "Delete a record for good. One that is in use or has counts is kept, and it says so.",
-		input: z.object({ kind, id }),
+		input: z.object({ kind, id, dry_run: z.boolean().default(false).describe("Only say whether it can be deleted, and delete nothing") }),
 		destructive: true,
-		async run(desk, { kind: table, id: which }) {
+		async run(desk, { kind: table, id: which, dry_run: dry }) {
 			const { db, actor, now } = desk;
 			const gone = told(table, which, await load(desk, wantOf({ view: table, id: which }, now)), now);
+			if (dry)
+				return { note: UNTRUSTED, result: (await isUsed(db, table, which)) ? "It is in use or was counted, so it stays." : "It can be deleted.", record: gone };
 			await remove(db, table, which, actor, now);
 			return { note: UNTRUSTED, result: "Deleted.", record: gone };
 		},
 	}),
 };
 
-export const TOOLS: Record<string, Tool> = { ...RECORDS, ...reading, ...selling };
+export const TOOLS: Record<string, Tool> = { ...RECORDS, ...reading, ...selling, ...ads, ...prices, ...office };
 
 /** Run a tool on what was sent. What the operator has to put right is an answer, not a failure. */
 export async function run(name: string, desk: Desk, sent: unknown): Promise<object> {

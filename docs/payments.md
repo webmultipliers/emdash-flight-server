@@ -145,6 +145,7 @@ The months before you updated to 0.53.0 were closed that day, as the orders were
 
 - **Sponsors can't pay right now** on the Connections screen means that Stripe refused the key or couldn't be reached. You get one email about it. Give the server another key, and it catches up on what it missed. Stripe keeps that for 30 days. If it was longer, you get an email with the days to compare yourself.
 - **Stripe can't take this amount** on an order: it has a least amount for each currency, and takes whole tens of the smallest unit in a few, such as Kuwaiti dinars.
+- **Write down a payment from Stripe yourself** in an email means that one payment, refund or dispute couldn't be put on its order for a day. It says what Stripe calls it. Every other one goes on as always.
 
 ## What it doesn't do
 

@@ -384,6 +384,41 @@ test("more news than one look reads is read piece by piece, the oldest first, an
 	assert.equal(alerts().filter((one) => one.includes("Look at your refunds")).length, 0);
 });
 
+test("a payment that can't be written down holds up no other one, and is the operator's after a day", async () => {
+	const { service, press, look, alerts, db, sqlite, orderValues, its } = await paying();
+	await press();
+	service.pays();
+	const other = await add(db, "orders", { ...orderValues, amount: "10" });
+	await db
+		.prepare("INSERT INTO checkouts (ref, order_id, session, amount, currency, live, status, at, ends) VALUES (?, ?, 'cs_bad', 1000, 'USD', 1, 'open', ?, ?)")
+		.bind("a".repeat(32), other, NOW, NOW + 7200)
+		.run();
+	const bad = {
+		id: "cs_bad",
+		client_reference_id: "a".repeat(32),
+		payment_status: "paid",
+		status: "complete",
+		payment_intent: "pi_bad",
+		amount_total: 1000,
+		currency: "usd",
+	};
+	service.happened("checkout.session.completed", bad, NOW);
+	sqlite.exec("CREATE TRIGGER broken BEFORE INSERT ON payments WHEN NEW.external = 'pi_bad' BEGIN SELECT RAISE(ABORT, 'no'); END");
+	await assert.rejects(look(NOW + 60));
+	assert.equal((await its()).received, 125050, "the other one is there");
+	service.happened("refund.created", { id: "re_1", payment_intent: "pi_1", amount: 100, currency: "usd", status: "succeeded" }, NOW + 90);
+	await assert.rejects(look(NOW + 120));
+	assert.equal((await its()).refunded, 100);
+	const looked = (await account(db)).looked;
+	const said = () => alerts().filter((one) => one.includes("Write down a payment"));
+	assert.deepEqual([looked < NOW, said().length], [true, 0], "it is asked for again");
+	await look(NOW + 86400 + 120);
+	await look(NOW + 86400 + 180);
+	await look(NOW + 2 * 86400);
+	assert.match(said()[0], /cs_bad/);
+	assert.deepEqual([said().length, (await account(db)).looked], [1, NOW + 2 * 86400]);
+});
+
 test("what Stripe doesn't keep any more is said to the operator once, also when it was disconnected for that long", async () => {
 	const { service, press, look, alerts, db } = await paying();
 	await press();

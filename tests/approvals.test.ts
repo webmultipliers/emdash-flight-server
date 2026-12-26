@@ -9,7 +9,7 @@ import { linksOf } from "../src/flight/links.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
 import { forget, history, setPreview } from "../src/flight/store.ts";
 import { run } from "../src/flight/tools.ts";
-import { everything, ACTOR, add, NOW, setUp, r2 } from "./helpers.ts";
+import { ACTOR, add, always, everything, NOW, r2, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 
@@ -62,7 +62,7 @@ test("a change waits for the operator while the ad stays as it is", async () => 
 	assert.deepEqual(await ad(), before, "nothing changes by itself");
 	assert.match(await read(), /Your change was sent/);
 	assert.deepEqual(alerts(), ["A sponsor asked for a change to their ad (order #1)"]);
-	assert.match(deals(await everything(db), "2027-01-10").find((one) => one.order?.id === order)?.waits ?? "", /asked for a change/);
+	assert.match(deals(await everything(db), always("2027-01-10")).find((one) => one.order?.id === order)?.waits ?? "", /asked for a change/);
 	const [change] = await answersOn(db, creative);
 	await answerChange(db, change.id, true, "", ACTOR, NOW);
 	assert.deepEqual([(await ad()).desc, (await ad()).url], [words.desc, words.url]);

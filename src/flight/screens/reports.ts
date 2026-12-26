@@ -99,7 +99,7 @@ function byMonth({ months, open: still, corrections }: Earned, all: Records): Bl
 			: []),
 		{
 			type: "context",
-			text: "An order without a price or a last day isn’t in it, because its price can’t be spread. One that was cancelled earned the days before that.",
+			text: "An order without a price or a last day isn’t in it, because its price can’t be spread. One that was cancelled earned the days before that, up to what came in for it.",
 		},
 	];
 }
@@ -379,7 +379,9 @@ export function reports(
 				},
 				{
 					label: "Earned by month",
-					blocks: month ? [...byMonth(month, all), ...(shared?.books && sponsor === 0 ? accounting(shared.books, month, server, shared.given) : [])] : [],
+					blocks: month
+						? [...byMonth(month, all), ...(shared?.books && sponsor === 0 ? accounting(shared.books, month, all.sites, server, shared.given) : [])]
+						: [],
 				},
 				{ label: "Invoices", blocks: papers ? invoiceTable(papers) : [] },
 				...(month && shared ? [{ label: "Shares", blocks: splitting(month, shared, all, shared.given) }] : []),

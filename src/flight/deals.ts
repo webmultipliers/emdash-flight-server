@@ -7,6 +7,7 @@
 import { canRenew, endsSoon, lapsed, missing, renewed, renewsUntil } from "./orders.ts";
 import type { Order, Prospect, Records, SponsorRequest } from "./store.ts";
 import { addDays, brief } from "./time.ts";
+import type { Today } from "./today.ts";
 
 export type Stage = "Prospect" | "Asked" | "Held" | "Booked" | "Running" | "Ended" | "Renewed" | "Lost";
 
@@ -92,7 +93,7 @@ const toAnswer = ({ offers_until: until, package: name }: SponsorRequest, today:
 export const isDue = (one: Prospect, day: string): boolean => one.next !== "" && one.next <= day;
 
 /** Every deal: the ones that wait for the operator first, then the other open ones, then the ones that are over. */
-export function deals(all: Records, today: string): Deal[] {
+export function deals(all: Records, today: Today): Deal[] {
 	const rank = (one: Deal) => (one.waits ? 0 : one.open ? 1 : 2);
 	return [
 		...all.requests
@@ -101,16 +102,18 @@ export function deals(all: Records, today: string): Deal[] {
 				(request): Deal => ({
 					request,
 					stage: request.status === "new" ? "Asked" : "Lost",
-					waits: request.status === "new" ? toAnswer(request, today) : "",
+					waits: request.status === "new" ? toAnswer(request, today.site(request.site_id)) : "",
 					open: request.status === "new",
 				}),
 			),
-		...all.orders.filter((one) => one.kind !== "house").map((order): Deal => ({ order, ...dealOf(order, all, today) })),
+		...all.orders.filter((one) => one.kind !== "house").map((order): Deal => ({ order, ...dealOf(order, all, today.order(order.id)) })),
 		...all.prospects.map(
 			(prospect): Deal => ({
 				prospect,
 				stage: "Prospect",
-				waits: isDue(prospect, today) ? `Follow up${prospect.next < today ? `, since ${brief(prospect.next)}` : ""}.` : "",
+				waits: isDue(prospect, today.site(prospect.site_id))
+					? `Follow up${prospect.next < today.site(prospect.site_id) ? `, since ${brief(prospect.next)}` : ""}.`
+					: "",
 				open: true,
 			}),
 		),

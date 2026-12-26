@@ -170,7 +170,7 @@ export function using(order: Order, lines: Credit[], version: number, given: Rec
 							value: { id: order.id },
 							confirm: {
 								title: `Put ${priceIn(order.credited, order.currency)} back?`,
-								text: "It is the sponsor’s credit again, and the order owes that much more. The ad goes on. Credit whose last day is over ends at once.",
+								text: "It is the sponsor’s credit again, and the order owes that much more. The ad goes on. Credit whose last day is over is given again, without a last day.",
 								confirm: "Put it back",
 								deny: "Cancel",
 							},

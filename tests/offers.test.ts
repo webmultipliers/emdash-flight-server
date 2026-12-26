@@ -8,7 +8,7 @@ import { bookRequest, declineSeveral, rivalsOf } from "../src/flight/requests.ts
 import { screen } from "../src/flight/screens.ts";
 import { sponsorPage } from "../src/flight/sponsor.ts";
 import type { Values } from "../src/flight/store.ts";
-import { ACTOR, add, everything, NOW, r2, setUp } from "./helpers.ts";
+import { ACTOR, add, always, everything, NOW, r2, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const DAY = 86_400;
@@ -139,7 +139,7 @@ test("nobody can learn from their pages that there is another offer, how many, o
 test("offers end after their last day, in the time zone of the site, and then wait for the operator", async () => {
 	const { db, send, read, ask, pack } = await shop();
 	await send("Contoso", "400");
-	const its = async (day: string) => deals(await everything(db), day).find((one) => one.request);
+	const its = async (day: string) => deals(await everything(db), always(day)).find((one) => one.request);
 	assert.equal((await its("2027-01-20"))?.waits, "", "until then there is nothing to do");
 	assert.match((await its("2027-01-21"))?.waits ?? "", /Compare them and choose one/);
 

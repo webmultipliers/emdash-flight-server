@@ -82,6 +82,7 @@ Never do both for the same payment.
 | The account | through Item(Product/Service) | AccountCode |
 | Tax rate | not in the file | TaxType |
 
+- With more than one website, the files are for all of them together, and **Files for one website** has them apart, for books of its own. Import one or the other, never both. An order counts for the website of its first flight, and one that was deleted is only in the files of all websites.
 - Each currency has files of its own. A journal is dated on the last day of its month.
 - A journal has a line for each order. If that is more than the program takes, 1,000 for QuickBooks and 300 for Xero, it has one for each sponsor, or else only sums.
 - QuickBooks takes up to 100 invoices at a time. If a month has more, split that file, with the first line in each part.

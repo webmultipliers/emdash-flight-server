@@ -15,7 +15,7 @@ import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
 import type { Values } from "../src/flight/store.ts";
 import { watch } from "../src/flight/watch.ts";
-import { ACTOR, add, everything, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, always, everything, NOW, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const DAY = 86400;
@@ -91,12 +91,12 @@ test("a sponsor is reminded once in the last days, and the operator hears once t
 	await watch(db, NOW + 5 * DAY + 3600);
 	assert.equal(alerts().length, 1);
 	assert.match(alerts()[0].text, /The sponsor’s yes\. The ad isn’t approved[\s\S]*Nothing was cancelled/);
-	assert.match(deals(await everything(db), "2027-01-15").find((one) => one.order?.id === order)?.waits ?? "", /needed by Jan 14, 2027/);
+	assert.match(deals(await everything(db), always("2027-01-15")).find((one) => one.order?.id === order)?.waits ?? "", /needed by Jan 14, 2027/);
 	assert.equal((await everything(db)).orders[0].status, "draft", "nothing is cancelled");
 
 	await say(db, sold, ad, [], SERVER, NOW + 5 * DAY);
 	await watch(db, NOW + 6 * DAY);
-	assert.doesNotMatch(deals(await everything(db), "2027-01-16").find((one) => one.order?.id === order)?.waits ?? "", /needed by/);
+	assert.doesNotMatch(deals(await everything(db), always("2027-01-16")).find((one) => one.order?.id === order)?.waits ?? "", /needed by/);
 	assert.equal(alerts().length, 1);
 
 	const next = await renew(db, order, { starts: "2027-03-01" }, ACTOR, NOW);

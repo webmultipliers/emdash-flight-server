@@ -11,6 +11,7 @@ import { LETTERS } from "./sending.ts";
 import { load } from "./load.ts";
 import { type Records, standing } from "./store.ts";
 import { addDays, brief, dayIn, hourIn, span } from "./time.ts";
+import { todayIn, type Today } from "./today.ts";
 import { toOffer } from "./waiting.ts";
 
 /** When it is sent, where the first site is. */
@@ -20,7 +21,7 @@ const MONDAY = 1;
 const MOST = 20;
 
 /** What waits, in words, or null when nothing does. A request's own words stay out of it: a stranger wrote them. */
-export function summary(all: Records, today: string, now: number): Alert | null {
+export function summary(all: Records, today: Today, now: number): Alert | null {
 	const sponsor = (id: number | undefined) => all.sponsors.find((one) => one.id === id)?.name ?? "A sponsor";
 	const waiting = deals(all, today).filter((one) => one.waits !== "");
 	const parts: [string, string[]][] = [
@@ -49,7 +50,7 @@ export function summary(all: Records, today: string, now: number): Alert | null 
 		[
 			"People to follow up with",
 			all.prospects.flatMap((one) =>
-				isDue(one, addDays(today, 6)) ? [`${one.name}, ${brief(one.next)}${one.pitch ? `: ${one.pitch.replace(/\s+/g, " ")}` : ""}`] : [],
+				isDue(one, addDays(today.site(one.site_id), 6)) ? [`${one.name}, ${brief(one.next)}${one.pitch ? `: ${one.pitch.replace(/\s+/g, " ")}` : ""}`] : [],
 			),
 		],
 		[
@@ -63,9 +64,10 @@ export function summary(all: Records, today: string, now: number): Alert | null 
 		[
 			"To be paid",
 			all.orders.flatMap((order) => {
-				const { owed, now: next, due, late, state } = owing(order, today);
+				const day = today.order(order.id);
+				const { owed, now: next, due, late, state } = owing(order, day);
 				// One that is due later needs nothing yet.
-				if (owed === 0 || state === PAYMENTS[""] || (!late && due > addDays(today, 7))) return [];
+				if (owed === 0 || state === PAYMENTS[""] || (!late && due > addDays(day, 7))) return [];
 				return [
 					`${sponsor(order.sponsor_id)}, order #${order.id}: ${fromUnits(next, order.currency)} ${order.currency}, ${late ? "overdue" : "not paid yet"}${due ? `, due ${due}` : ""}${next < owed ? `, of ${fromUnits(owed, order.currency)} still to come` : ""}`,
 				];
@@ -94,7 +96,8 @@ export async function summarize(db: D1Database, now: number): Promise<void> {
 	const today = dayIn(now, zone);
 	if (new Date(`${today}T00:00:00Z`).getUTCDay() !== MONDAY) return;
 	if (await db.prepare("SELECT 1 FROM meta WHERE key = 'summary' AND value = ?").bind(today).first()) return;
-	const alert = summary(await load(db, { now, current: true, owed: true }), today, now);
+	const all = await load(db, { now, current: true, owed: true });
+	const alert = summary(all, todayIn(all, now), now);
 	await db.batch([
 		db
 			.prepare("INSERT INTO meta (key, value) VALUES ('summary', ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value")

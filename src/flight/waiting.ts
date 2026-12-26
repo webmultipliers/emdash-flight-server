@@ -13,6 +13,7 @@ import { listOf } from "./scope.ts";
 import type { Site } from "./sites.ts";
 import { type Actor, type Package, Problem, type Waiting } from "./store.ts";
 import { addDays, isDay, span } from "./time.ts";
+import type { Today } from "./today.ts";
 import { t } from "./words.ts";
 
 /** The most that wait for one site. */
@@ -74,8 +75,8 @@ export function placeInLine(one: Waiting, all: { packages: Package[] }, today: s
 }
 
 /** The ones to offer their days to now. */
-export const toOffer = (all: { waiting: Waiting[]; packages: Package[] }, today: string): Waiting[] =>
-	all.waiting.filter((one) => placeInLine(one, all, today) === "Free now");
+export const toOffer = (all: { waiting: Waiting[]; packages: Package[] }, today: Today): Waiting[] =>
+	all.waiting.filter((one) => placeInLine(one, all, today.site(one.site_id)) === "Free now");
 
 /** Read the form for the list, and say what is wrong with each answer. */
 export function readWish(

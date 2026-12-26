@@ -278,6 +278,8 @@ export interface Owing {
 	/** The day that is or was due, or empty. */
 	due: string;
 	late: boolean;
+	/** What came in and stayed beyond its price, such as when the price was lowered after it was paid. */
+	over: number;
 }
 
 /**
@@ -304,7 +306,8 @@ export function owing(order: Payable & { refunded: number }, today: string): Owi
 		if (order.payment === "paid") return "Paid";
 		return order.payment !== "" ? PAYMENTS[order.payment] : owed > 0 && due !== "" ? PAYMENTS.unpaid : PAYMENTS[""];
 	};
-	return { state: state(), paid, owed, now: next.reduce((sum, one) => sum + one.owed, 0), due, late };
+	const over = order.kind !== "paid" || order.amount === null || order.status === "cancelled" ? 0 : Math.max(0, order.received - order.refunded - price);
+	return { state: state(), paid, owed, over, now: next.reduce((sum, one) => sum + one.owed, 0), due, late };
 }
 
 /** The part of an order's price that falls in some days, spread evenly over its own. Null without a price or a last day. */

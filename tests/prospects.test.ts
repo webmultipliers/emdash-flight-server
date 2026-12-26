@@ -11,7 +11,7 @@ import { screen } from "../src/flight/screens.ts";
 import { forget, history, type Values } from "../src/flight/store.ts";
 import { summary } from "../src/flight/summary.ts";
 import { addDays, dayIn } from "../src/flight/time.ts";
-import { ACTOR, add, everything, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, always, everything, NOW, setUp } from "./helpers.ts";
 
 const TODAY = dayIn(NOW, "UTC");
 
@@ -52,7 +52,7 @@ test("one that is due waits on Deals and the Overview, and is in the Monday emai
 	await make("Tailspin", { next: addDays(TODAY, 9) });
 	await make("Litware");
 	const all = await load(db, { now: NOW, current: true });
-	const found = deals(all, TODAY).filter((one) => one.prospect);
+	const found = deals(all, always(TODAY)).filter((one) => one.prospect);
 	assert.deepEqual(
 		found.map(({ prospect, stage, waits }) => [prospect?.name, stage, waits]),
 		[
@@ -64,7 +64,7 @@ test("one that is due waits on Deals and the Overview, and is in the Monday emai
 	);
 	assert.match(await draw("deals"), /Litware/);
 	assert.match(await draw("overview"), /It is time to follow up with a prospect/);
-	const mail = summary(all, TODAY, NOW)?.text ?? "";
+	const mail = summary(all, always(TODAY), NOW)?.text ?? "";
 	assert.match(mail, /People to follow up with\n- Contoso, .*: The March slot\n- Fabrikam/);
 	assert.doesNotMatch(mail, /Tailspin|ada@/);
 

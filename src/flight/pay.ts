@@ -93,6 +93,10 @@ const ON_ITS_WAY = 14;
 const TRIES = 6;
 /** The most pages asked about one by one in a look. A Worker on the free plan can make 50 requests at a time. */
 const FEW = 5;
+/** How long one thing that can't be kept is tried again, in seconds, before the operator is asked to write it down. */
+const GIVES_UP = 86400;
+/** The key of `meta` with what couldn't be kept, by Stripe's name for it, and since when. Below 0 once the operator was told. */
+const STUCK = "pay:stuck";
 /** The least news one look reads while it catches up, in seconds. */
 const LEAST = 60;
 
@@ -584,16 +588,31 @@ export async function lookForPayments(db: D1Database, now: number, hourly: boole
 		}
 		let all = true;
 		const wrong: unknown[] = [];
-		const keep = async (step: () => Promise<void>) =>
-			step().catch((error) => {
-				all = false;
+		const before = await stuckIn(db);
+		const stuck: Record<string, number> = {};
+		/** Whatever fails is tried again and holds nothing else up, and after a day it isn't waited for any more. */
+		const keep = async (what: string, id: string, step: () => Promise<void>, aside: D1PreparedStatement[] = []) =>
+			step().catch(async (error) => {
 				if (error instanceof Refused) throw error;
 				console.error("[flight] A payment wasn't kept:", error);
+				stuck[id] ??= before[id] ?? now;
+				if (stuck[id] < 0 || now - stuck[id] >= GIVES_UP) {
+					const told = stuck[id] < 0;
+					stuck[id] = -now;
+					// It is told in the same step as it is noted, so once.
+					await db.batch([...aside, noteStuck(db, { ...before, ...stuck }), ...(told ? [] : [alerting(db, lost(what, id), now)])]);
+					return;
+				}
+				all = false;
 				wrong.push(error);
 			});
 		// Payments first, also those nobody heard of, so that what went back finds its own.
-		for (const one of news.checkouts) await keep(() => settle(db, one, now));
-		if (waiting) await keep(() => lookAtOld(db, account, now, send));
+		for (const one of news.checkouts) await keep("payment", one.session, () => settle(db, one, now));
+		if (waiting)
+			for (const one of await oldOnes(db, now))
+				await keep("payment", one.session || one.ref, () => lookAtOld(db, account, one, now, send), [
+					db.prepare("UPDATE checkouts SET status = 'expired' WHERE ref = ? AND status <> 'paid'").bind(one.ref),
+				]);
 		const unsure =
 			waiting &&
 			(await db
@@ -602,20 +621,25 @@ export async function lookForPayments(db: D1Database, now: number, hourly: boole
 				.first());
 		if (unsure) all = false;
 		else {
-			for (const one of news.refunds) await keep(() => refunded(db, one, now));
-			for (const one of news.disputes) await keep(() => disputed(db, one, now));
+			for (const one of news.refunds) await keep("refund", one.id, () => refunded(db, one, now));
+			for (const one of news.disputes) await keep("dispute", one.id, () => disputed(db, one, now));
 		}
-		await finishPaid(db, STRIPE, now);
-		await closeStale(db, now, send, false);
+		for (const step of [() => finishPaid(db, STRIPE, now), () => closeStale(db, now, send, false)])
+			await step().catch((error) => {
+				if (error instanceof Refused) throw error;
+				console.error("[flight] After payments:", error);
+				wrong.push(error);
+			});
+		if (Object.keys(stuck).length + Object.keys(before).length > 0) await noteStuck(db, stuck).run();
 		// What couldn't be kept is asked for again next time.
-		const lost = news.missed > 0 ? [since, news.missed] : account.looked < now - MONTH ? [account.looked, since] : null;
+		const gone = news.missed > 0 ? [since, news.missed] : account.looked < now - MONTH ? [account.looked, since] : null;
 		await db.batch([
 			db
 				.prepare(
 					"UPDATE pay_accounts SET looked = CASE WHEN ?1 THEN ?2 ELSE looked END, reach = CASE WHEN ?1 THEN ?4 ELSE reach END, tries = 0, error = '' WHERE id = 1 AND secret = ?3",
 				)
 				.bind(all ? 1 : 0, until, account.secret, until < now ? account.reach * 2 : 0),
-			...(all && lost && (await db.prepare("SELECT 1 FROM payments WHERE source <> '' LIMIT 1").first()) ? [alerting(db, gap(lost[0], lost[1]), now)] : []),
+			...(all && gone && (await db.prepare("SELECT 1 FROM payments WHERE source <> '' LIMIT 1").first()) ? [alerting(db, gap(gone[0], gone[1]), now)] : []),
 		]);
 		// The others are kept, and whoever asked hears that this one isn't (jobs.ts).
 		if (wrong.length > 0) throw wrong[0];
@@ -641,36 +665,53 @@ function gap(from: number, to: number): { subject: string; text: string } {
 	};
 }
 
+/** What couldn't be kept when it was looked for last, and since when. */
+async function stuckIn(db: D1Database): Promise<Record<string, number>> {
+	const kept = await db.prepare("SELECT value FROM meta WHERE key = ?").bind(STUCK).first<{ value: string }>();
+	return kept ? JSON.parse(kept.value) : {};
+}
+
+const noteStuck = (db: D1Database, stuck: Record<string, number>) =>
+	db
+		.prepare("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value WHERE value <> excluded.value")
+		.bind(STUCK, JSON.stringify(stuck));
+
+/** For the operator, when one thing in Stripe couldn't be written down for a day. */
+const lost = (what: string, id: string): { subject: string; text: string } => ({
+	subject: `Write down a ${what} from Stripe yourself`,
+	text: `This server tried for a day to write down a ${what} from Stripe, and couldn’t. Stripe calls it ${id}. Look for it there, and record it on its order’s screen, under Payments. Every other payment is written down as always.`,
+});
+
 /** Pages that should be over by now and weren't heard of again, such as after the key was gone for a while. */
-async function lookAtOld(db: D1Database, account: Kept, now: number, send: Send): Promise<void> {
-	const { results } = await db
-		.prepare("SELECT * FROM checkouts WHERE (status = 'open' AND ends < ?1) OR (status = 'sent' AND at < ?2) ORDER BY status, at LIMIT ?3")
-		.bind(now - AGAIN, now - ON_ITS_WAY * 86400, FEW)
-		.all<Attempt>();
-	const over = (one: Attempt) => db.prepare("UPDATE checkouts SET status = 'expired' WHERE ref = ? AND status <> 'paid'").bind(one.ref);
-	for (const one of results) {
-		if (one.session === "") {
-			await over(one).run();
-			continue;
-		}
-		try {
-			const found = await readPage(account.secret, one.session, now, send);
-			// No bank takes a month.
-			await settle(db, found.state === "sent" && one.at < now - MONTH ? { ...found, state: "failed" } : found, now);
-		} catch (error) {
-			// It was opened in another account, which this key can't ask.
-			if (!(error instanceof Refused) || error.kind !== "wrong") throw error;
-			await db.batch([
-				over(one),
-				alerting(
-					db,
-					{
-						subject: `Look whether order #${one.order_id} was paid in your other Stripe account`,
-						text: `A sponsor opened a page to pay ${fromUnits(one.amount, one.currency)} ${one.currency} for order #${one.order_id} on ${sayMoment(one.at)}. It was in the Stripe account that was connected here before, so this server can’t see what came of it. Look for that payment there. If the money came, record it on the order’s screen.`,
-					},
-					now,
-				),
-			]);
-		}
+const oldOnes = async (db: D1Database, now: number): Promise<Attempt[]> =>
+	(
+		await db
+			.prepare("SELECT * FROM checkouts WHERE (status = 'open' AND ends < ?1) OR (status = 'sent' AND at < ?2) ORDER BY status, at LIMIT ?3")
+			.bind(now - AGAIN, now - ON_ITS_WAY * 86400, FEW)
+			.all<Attempt>()
+	).results;
+
+/** Ask Stripe what became of one of them. */
+async function lookAtOld(db: D1Database, account: Kept, one: Attempt, now: number, send: Send): Promise<void> {
+	const over = db.prepare("UPDATE checkouts SET status = 'expired' WHERE ref = ? AND status <> 'paid'").bind(one.ref);
+	if (one.session === "") return void (await over.run());
+	try {
+		const found = await readPage(account.secret, one.session, now, send);
+		// No bank takes a month.
+		await settle(db, found.state === "sent" && one.at < now - MONTH ? { ...found, state: "failed" } : found, now);
+	} catch (error) {
+		// It was opened in another account, which this key can't ask.
+		if (!(error instanceof Refused) || error.kind !== "wrong") throw error;
+		await db.batch([
+			over,
+			alerting(
+				db,
+				{
+					subject: `Look whether order #${one.order_id} was paid in your other Stripe account`,
+					text: `A sponsor opened a page to pay ${fromUnits(one.amount, one.currency)} ${one.currency} for order #${one.order_id} on ${sayMoment(one.at)}. It was in the Stripe account that was connected here before, so this server can’t see what came of it. Look for that payment there. If the money came, record it on the order’s screen.`,
+				},
+				now,
+			),
+		]);
 	}
 }

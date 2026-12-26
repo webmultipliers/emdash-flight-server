@@ -24,7 +24,22 @@ import { gather, isSeveral, keysIn, piecesIn } from "./inside.ts";
 import { daysOn, isFilling, type Spent, spentBy, STEPS, stepsOf, TIERS } from "./engine.ts";
 import { MOST_WORDS } from "./fills.ts";
 import { EMAIL, LATEST_STEP, type Letter, MOST_STEPS, REPORTS, type Role, ROLES, SENDING } from "./sending.ts";
-import { decimals, ENDS_SOON, fromUnits, kindFits, KINDS, PAYMENTS, partsOf, readParts, shared, STATUSES, TIER_NAMES, toUnits, writeParts } from "./orders.ts";
+import {
+	decimals,
+	ENDS_SOON,
+	fromUnits,
+	kindFits,
+	KINDS,
+	PAYMENTS,
+	partsOf,
+	priceIn,
+	readParts,
+	shared,
+	STATUSES,
+	TIER_NAMES,
+	toUnits,
+	writeParts,
+} from "./orders.ts";
 import { newKey } from "./links.ts";
 import { noticeProblems, readNotice } from "./political.ts";
 import { AIMS, type Aims, CLOCKS, DATA, DEVICES, isPageKey, opens, parts, readHours, readPages, SOURCES, WEEKDAYS, writePages } from "./pages.ts";
@@ -1258,6 +1273,11 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 			throw new Problem(`Its lines have prices in ${old.currency}, so its currency can’t change to one that is counted another way. Empty them first.`);
 		if (old && old.credited > 0 && (old.sponsor_id !== sponsor || old.kind !== kind || old.currency !== currency))
 			throw new Problem("This order uses its sponsor’s credit, so its sponsor, kind and currency can’t change. Put the credit back first, under Payments.");
+		// Credit nobody needs any more would be lost on it, and money that came in only leaves less for credit to cover.
+		if (old && old.credited > 0 && (amount ?? 0) < (old.amount ?? 0) && old.credited > Math.max(0, (amount ?? 0) - Math.max(0, old.received - old.refunded)))
+			throw new Problem(
+				`${priceIn(old.credited, currency)} of its sponsor’s credit is used on this order, more than it would need at that price. Put the credit back first, under Payments, and use it again once the price is saved.`,
+			);
 		if (old && old.invoiced > 0 && (old.sponsor_id !== sponsor || old.kind !== kind || old.currency !== currency))
 			throw new Problem("This order has an invoice, so its sponsor, kind and currency can’t change. Write a credit note for all of it first.");
 		const parts = kind === "paid" ? readParts(text(values, "parts"), amount, currency) : [];

@@ -22,7 +22,8 @@ import { HOLDS_KEY } from "./inside.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { type Actor, inUse, ONE, type Placement, Problem, type Sponsor, type Values } from "./store.ts";
-import { dayIn, isTimeZone } from "./time.ts";
+import { isTimeZone } from "./time.ts";
+import { todayIn } from "./today.ts";
 
 /** The largest file, in bytes. It is read whole, and a Worker has 128 MB of memory for everything. */
 export const MOST_IMPORT = 20_000_000;
@@ -188,7 +189,7 @@ function chosenPlaces(old: PlaceChoices, values: Values): PlaceChoices {
 export async function exampleFile(db: D1Database, now: number): Promise<string> {
 	const { sites, placements } = await load(db, { now });
 	const names = placements.filter((one) => one.enabled && placements.filter((other) => other.name === one.name).length === 1).map((one) => one.name);
-	const rows = example(names, dayIn(now, sites[0]?.time_zone ?? "UTC"));
+	const rows = example(names, todayIn({ sites }, now).any);
 	// The mark at the start tells Excel that the file is UTF-8.
 	return `\uFEFF${rows.map((row) => row.map(cell).join(",")).join("\r\n")}\r\n`;
 }

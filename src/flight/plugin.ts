@@ -97,6 +97,7 @@ import {
 	siteOf,
 } from "./store.ts";
 import { addDays, dayIn } from "./time.ts";
+import { todayIn } from "./today.ts";
 import { run, TOOLS } from "./tools.ts";
 import { offered, unlist } from "./waiting.ts";
 import { newsOf, VERSION, versionsRun } from "./updates.ts";
@@ -797,7 +798,7 @@ async function wanting(db: D1Database, { view, id, given = {} }: Place, now: num
 	if (view === "test") return { now, current: true, choices: ["sponsors"], ids: { sponsors: sponsor("beside") } };
 	if (view === "reports") {
 		const its = await load(db, { now, sites });
-		const { from, to, sponsor: which } = readAsked(given, dayIn(now, its.sites[0]?.time_zone ?? "UTC"));
+		const { from, to, sponsor: which } = readAsked(given, todayIn(its, now).any);
 		return { now, choices: ["sponsors"], ids: { sponsors: [which] }, during: { from, to, sponsor: which } };
 	}
 	return { now };
@@ -1054,7 +1055,7 @@ export function createPlugin() {
 							: [],
 						one?.view === "flights" ? adsDid(db, "flight", one.id).all<AdDid>() : undefined,
 					]);
-					const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
+					const today = todayIn(all, now).any;
 					const asking = readAsked(place.given ?? {}, today);
 					const shown = view === "reports" ? await report(db, asking, sites) : undefined;
 					const byMonth = view === "reports" ? await earned(db, asking, now, sites) : undefined;

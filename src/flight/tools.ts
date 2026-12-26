@@ -79,6 +79,7 @@ import { reaches } from "./staff.ts";
 import { story, type Talk, talkOn } from "./talk.ts";
 import { LEFT } from "./days.ts";
 import { dayIn } from "./time.ts";
+import { todayIn } from "./today.ts";
 import { toOffer } from "./waiting.ts";
 import { LANGUAGES } from "./words.ts";
 import { sayWorn, wornOf } from "./worn.ts";
@@ -385,8 +386,9 @@ function told(table: Table, id: number, all: Records, now: number) {
 	const archived = "archived" in record && record.archived ? true : undefined;
 	if (table === "orders") {
 		const order = record as Order;
-		const come = rates(order, dayIn(now, all.sites[0]?.time_zone ?? "UTC"), all);
-		const owed = owing(order, dayIn(now, all.sites[0]?.time_zone ?? "UTC"));
+		const day = todayIn(all, now).order(id);
+		const come = rates(order, day, all);
+		const owed = owing(order, day);
 		const price = (units: number | null) => (units === null ? null : fromUnits(units, order.currency));
 		return {
 			kind: table,
@@ -398,6 +400,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 				state: owed.state,
 				paid: price(owed.paid),
 				owed: price(owed.owed),
+				over_its_price: owed.over > 0 ? price(owed.over) : undefined,
 				next: owed.now > 0 ? { amount: price(owed.now), due: owed.due || undefined, late: owed.late } : undefined,
 				invoiced: order.invoiced !== 0 ? price(order.invoiced) : undefined,
 				credit_used: order.credited > 0 ? price(order.credited) : undefined,
@@ -600,9 +603,10 @@ export const TOOLS: Record<string, Tool> = {
 			const { now } = desk;
 			const all = await load(desk, { now, current: true });
 			const flights = flightsOf(all, now, () => true);
+			const today = todayIn(all, now);
 			return {
 				note: UNTRUSTED,
-				today: dayIn(now, all.sites[0]?.time_zone ?? "UTC"),
+				today: today.any,
 				sites: all.sites.map(({ id, name, domains, enabled }) => ({ id, name, domains, enabled })),
 				placements: all.placements.map((one) => ({
 					id: one.id,
@@ -614,8 +618,8 @@ export const TOOLS: Record<string, Tool> = {
 				})),
 				live: flights.filter((one) => one.state === "Live").slice(0, MOST),
 				requests_waiting: all.requests.filter((one) => one.status === "new").length,
-				waiting_list_free: toOffer(all, dayIn(now, all.sites[0]?.time_zone ?? "UTC")).length,
-				deals_waiting: deals(all, dayIn(now, all.sites[0]?.time_zone ?? "UTC"))
+				waiting_list_free: toOffer(all, today).length,
+				deals_waiting: deals(all, today)
 					.filter((one) => one.waits !== "" && one.order)
 					.slice(0, MOST)
 					.map(({ order, stage, waits }) => ({ order_id: order?.id, sponsor: all.sponsors.find((one) => one.id === order?.sponsor_id)?.name, stage, waits })),
@@ -686,8 +690,8 @@ export const TOOLS: Record<string, Tool> = {
 					sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which), await talkOn(db, [which])),
 					clicked_less: worn ? sayWorn(worn) : undefined,
 				}),
-				...(table === "placements" && (await latelyOf(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),
-				...(table === "packages" && (await suggestedFor(db, all, which, dayIn(now, all.sites[0]?.time_zone ?? "UTC")))),
+				...(table === "placements" && (await latelyOf(db, all, which, todayIn(all, now).placement(which)))),
+				...(table === "packages" && (await suggestedFor(db, all, which, todayIn(all, now).site(all.packages.find((one) => one.id === which)?.site_id ?? 0)))),
 				...(table === "flights" && { days: await days(db, which), ads: (await adsDid(db, "flight", which).all<AdDid>()).results }),
 			};
 		},
@@ -791,7 +795,7 @@ export const TOOLS: Record<string, Tool> = {
 			const { db, now, actor } = desk;
 			const { sites } = await load(desk, { now });
 			if ((from === undefined) !== (to === undefined)) throw new Problem("Give both days, or neither.");
-			const asked = readAsked({ sponsor, from, to }, dayIn(now, sites[0]?.time_zone ?? "UTC"));
+			const asked = readAsked({ sponsor, from, to }, todayIn({ sites }, now).any);
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
 			const all = await load(desk, { now, during: asked });
@@ -921,7 +925,7 @@ export const TOOLS: Record<string, Tool> = {
 			const before = await load(desk, { now, ids: { orders: [which] } });
 			const order = before.orders.find((one) => one.id === which);
 			if (!order) throw new Problem(`There is no order ${which}.`);
-			const first = starts ?? renewsOn(order, dayIn(now, before.sites[0]?.time_zone ?? "UTC"));
+			const first = starts ?? renewsOn(order, todayIn(before, now).order(which));
 			const { id: made, again } = await renew(db, which, { starts: first, free, until }, actor, now);
 			const all = await load(desk, wantOf({ view: "orders", id: made }, now));
 			return {
@@ -988,9 +992,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				sponsor_id: sponsor,
-				balance: whole
-					? balances(lines, dayIn(now, all.sites[0]?.time_zone ?? "UTC")).map((each) => `${fromUnits(each.amount, each.currency)} ${each.currency}`)
-					: undefined,
+				balance: whole ? balances(lines, todayIn(all, now).any).map((each) => `${fromUnits(each.amount, each.currency)} ${each.currency}`) : undefined,
 				lines: lines.slice(0, MOST).map((each) => ({
 					...{ id: each.id, day: each.day, what: each.kind, credit_id: each.of_id || each.id, order_id: each.order_id || undefined },
 					...{ amount: `${fromUnits(each.amount, each.currency)} ${each.currency}`, why: each.why, ends: each.ends || undefined },

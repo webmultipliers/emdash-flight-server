@@ -57,6 +57,8 @@ Without this choice, you authorize every order yourself, as before.
 
 A payment that came through Stripe can't be removed from its order. One you recorded by hand can.
 
+If you lower the price of an order that is paid already, its payments say how much more came in than its price. Give that back, or give the sponsor credit for it.
+
 ## Paid in parts
 
 A large booking can be paid in parts, each due on its own day.
@@ -121,7 +123,7 @@ When a booking got fewer views than it was sold, you can owe the sponsor a part 
 
 The sponsor's screen has the balance, and a line for each part that was given, used, put back or ended. No line is ever changed. Credit can't be used twice, and what ends first is used first.
 
-Credit is never money. It isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order.
+Credit is never money. It isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order. Credit whose last day passed in the meantime is given again, without a last day. An order's price can't go below the credit it uses: put the credit back first, and use it again once the new price is saved.
 
 Credit is also given by itself, when a sponsor [gives up a part of the views](bookings.md#changes-while-an-ad-runs) and the package allows it. The line says so.
 
@@ -132,7 +134,7 @@ Under **Reports**, **Earned by month** shows twelve months, up to the last day y
 - **Earned** spreads the price of each paid order evenly over its days, whatever day it was paid. With [a price for each line](#what-each-line-costs), each flight's is spread over its own days, and a post or an episode is earned on its day. The parts of an order add up to its price.
 - **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. Credit is no money. What was paid for [a change that isn't made](#what-a-sponsor-sees) is in the first two, and a line under the table says how much that is.
 - A month closes when it is over in every time zone, and what was earned in it never changes after that. When one of its orders changes later, the difference goes into the month that is open then, as a correction that says which order and what changed.
-- An order that was cancelled earned the days before that. If you agreed on less, change its price, and the rest comes back as a correction.
+- An order that was cancelled earned the days before that, but never more than what came in for it, credit included. It asks its sponsor for nothing more. When you agreed that they still pay for some days, record that payment on the order, and it is earned. What you give back isn't. An order you marked as paid by hand counts as paid in full.
 - An order that never ends, or has no price, isn't in it. Trades and free ads are under **Money**. An order from an [import](importing.md) counts from the month you imported it.
 
 [Shares for other people](accounting.md#shares-for-other-people) and the [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are made of these numbers.
@@ -143,6 +145,7 @@ The months before you updated to 0.53.0 were closed that day, as the orders were
 
 - **Sponsors can't pay right now** on the Connections screen means that Stripe refused the key or couldn't be reached. You get one email about it. Give the server another key, and it catches up on what it missed. Stripe keeps that for 30 days. If it was longer, you get an email with the days to compare yourself.
 - **Stripe can't take this amount** on an order: it has a least amount for each currency, and takes whole tens of the smallest unit in a few, such as Kuwaiti dinars.
+- **Write down a payment from Stripe yourself** in an email means that one payment, refund or dispute couldn't be put on its order for a day. It says what Stripe calls it. Every other one goes on as always.
 
 ## What it doesn't do
 

@@ -69,6 +69,7 @@ test("a price is spread over its days, and a closed month stays as it was", asyn
 
 test("one that is cancelled earned the days before that, and one that is deleted nothing", async () => {
 	const { db, change, shown, id, sqlite } = await running();
+	await recordPayment(db, id, { amount: "900", day: "2027-01-09" }, ACTOR, NOW);
 	await closeMonths(db, at("2027-02-05"));
 	await change({ status: "cancelled" }, "2027-02-11");
 	assert.deepEqual(await shown("2027-02-20"), [
@@ -77,11 +78,50 @@ test("one that is cancelled earned the days before that, and one that is deleted
 	]);
 	assert.deepEqual((await shown("2027-05-20")).length, 2, "nothing comes after");
 	await change({ status: "draft" }, "2027-05-21");
+	sqlite.exec("DELETE FROM payments");
 	await remove(db, "orders", id, ACTOR, at("2027-05-22"));
 	const all = await earned(db, { sponsor: 0, to: "2027-05-25" }, at("2027-05-25"));
 	assert.deepEqual([all.months[0].month, all.months[0].changed], ["2027-05", -41000]);
 	assert.equal(all.corrections[0].why, "Deleted");
 	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM months").get()?.n, 4);
+});
+
+test("one that is cancelled earned no more than came in for it, and the first months have that", async () => {
+	const { db, change, shown, id, sponsor } = await running();
+	await recordPayment(db, id, { amount: "250", day: "2027-01-09" }, ACTOR, NOW);
+	await closeMonths(db, at("2027-02-05"));
+	assert.deepEqual(await shown("2027-02-05"), [
+		["2027-02", 28000],
+		["2027-01", 31000],
+	]);
+	await change({ status: "cancelled" }, "2027-02-11");
+	const now = at("2027-02-20");
+	const all = await earned(db, { sponsor: 0, to: "2027-02-20" }, now);
+	assert.deepEqual([all.months[0].own, all.months[0].changed], [0, -6000], "$250 for 41 days");
+	assert.match(all.corrections[0].why, /status from “authorized” to “cancelled”/i);
+	// What still comes in is earned too, up to its days, and money that goes back isn't.
+	await closeMonths(db, at("2027-03-05"));
+	await recordPayment(db, id, { amount: "300", day: "2027-03-06" }, ACTOR, at("2027-03-06"));
+	const later = await earned(db, { sponsor: 0, to: "2027-03-07" }, at("2027-03-07"));
+	assert.deepEqual([later.months[0].month, later.months[0].changed], ["2027-03", 16000]);
+	assert.match(later.corrections[0].why, /^Payment recorded/);
+	await recordPayment(db, id, { amount: "550", day: "2027-03-08", back: true }, ACTOR, at("2027-03-08"));
+	await giveCredit(db, { sponsor }, { amount: "50", currency: "USD", why: "x" }, ACTOR, now);
+	const lines = await earnedLines(db, "2027-01", "2027-03", at("2027-03-09"));
+	assert.equal(
+		lines.reduce((sum, one) => sum + one.amount, 0),
+		0,
+	);
+});
+
+test("one that is cancelled and was set to paid by hand earned the days before that", async () => {
+	const { change, shown } = await running();
+	await change({ payment: "paid" }, "2027-01-10");
+	await change({ status: "cancelled" }, "2027-02-11");
+	assert.deepEqual(await shown("2027-02-20"), [
+		["2027-02", 10000],
+		["2027-01", 31000],
+	]);
 });
 
 test("closing twice at once writes a month once", async () => {

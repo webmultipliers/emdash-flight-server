@@ -44,6 +44,7 @@ import {
 	homeFor,
 } from "./store.ts";
 import { dayIn, span, written } from "./time.ts";
+import { todayIn } from "./today.ts";
 import { toOffer } from "./waiting.ts";
 import { MODE, newerVersion, UPSTREAM, VERSION } from "./updates.ts";
 import { isMarked } from "./positions.ts";
@@ -111,8 +112,8 @@ export async function handbook(path: string, reader: Reader): Promise<Response |
 	const id = second === undefined ? undefined : Number(second);
 	if (id !== undefined && !(Number.isInteger(id) && id > 0)) return null;
 	const all = await load(db, id === undefined ? { now, sites, current: true, refused: true } : { now, sites, whole: { sponsors: [id] } });
-	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
-	const did = await lately(db, today);
+	const today = todayIn(all, now);
+	const did = await lately(db, today.any);
 	for (const each of did.keys()) if (!all.placements.some((one) => one.id === each)) did.delete(each);
 	const it: Now = { ...reader, all, did, stood: all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts })) };
 	if (id !== undefined) {
@@ -180,7 +181,7 @@ async function home(it: Now): Promise<string> {
 	const live = stood.filter((one) => RUNNING.includes(one.state));
 	const who = [...new Set(live.map((one) => sponsorOf(one, all)).filter((one) => one !== undefined))];
 	const wrong = stood.filter(needsAttention);
-	const open = deals(all, dayIn(it.now, all.sites[0]?.time_zone ?? "UTC")).filter((one) => one.waits);
+	const open = deals(all, todayIn(all, it.now)).filter((one) => one.waits);
 	const newer = person.job ? undefined : await newerVersion(db);
 	const kits = all.sites.filter((one) => one.enabled && one.selling);
 	const silent = all.sites.filter((one) => one.enabled && asked(one, it) === 0);
@@ -373,7 +374,7 @@ const terms = (order: Order, today: string): string => {
 };
 
 function sponsors({ all, stood, now }: Now): string {
-	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
+	const today = todayIn(all, now);
 	const some = all.sponsors.filter((one) => all.orders.some((order) => order.sponsor_id === one.id));
 	const waits = deals(all, today);
 	return `<p>Each sponsor has a section of their own: what they booked, where it shows, what it did and what they see of it.</p>
@@ -385,7 +386,7 @@ function sponsors({ all, stood, now }: Now): string {
 							const orders = all.orders.filter((order) => order.sponsor_id === one.id);
 							const live = stood.filter((flight) => RUNNING.includes(flight.state) && orders.some((order) => order.id === flight.order_id));
 							const wait = waits.find((deal) => deal.waits && deal.order?.sponsor_id === one.id);
-							return `<li><strong>${toSponsor(one)}</strong><span>${live.length > 0 ? `Live, with ${count(live.length, "flight")}` : "Not live now"}. ${esc(orders.length === 1 ? terms(orders[0], today).replace(/^./, (first) => first.toUpperCase()) : `${orders.length} orders`)}.${wait ? ` <b>${esc(wait.waits)}</b>` : ""}</span></li>`;
+							return `<li><strong>${toSponsor(one)}</strong><span>${live.length > 0 ? `Live, with ${count(live.length, "flight")}` : "Not live now"}. ${esc(orders.length === 1 ? terms(orders[0], today.order(orders[0].id)).replace(/^./, (first) => first.toUpperCase()) : `${orders.length} orders`)}.${wait ? ` <b>${esc(wait.waits)}</b>` : ""}</span></li>`;
 						})
 						.join("")}</ul><p>Sponsors whose bookings ended a while ago are ${to("sponsors", "in the admin")}.</p>`
 		}
@@ -400,14 +401,14 @@ function sponsors({ all, stood, now }: Now): string {
 /** Everything about one sponsor, for whoever looks after them. */
 async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
 	const { all, stood, now, db, person, server } = it;
-	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
+	const today = todayIn(all, now);
 	const orders = all.orders.filter((one) => one.sponsor_id === sponsor.id);
 	const its = stood.filter((one) => orders.some((order) => order.id === one.order_id));
 	const live = its.filter((one) => RUNNING.includes(one.state));
 	const did = sum(its);
 	const waits = deals(all, today).filter((one) => one.waits && one.order?.sponsor_id === sponsor.id);
 	const people = contactsOf(sponsor.contact);
-	const over = (order: Order) => ["completed", "cancelled"].includes(order.status) || (order.ends !== "" && order.ends < today);
+	const over = (order: Order) => ["completed", "cancelled"].includes(order.status) || (order.ends !== "" && order.ends < today.order(order.id));
 	const present = orders.filter((one) => !over(one));
 	const booking = async (order: Order): Promise<string> => {
 		const flights = its.filter((one) => one.order_id === order.id);
@@ -418,7 +419,7 @@ async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
 			links?.[kind]
 				? `<li><a href="/${kind}/${links[kind]}">${label}</a>${code(linkAddress(homeFor(order, all, server), kind, links[kind]))}</li>`
 				: `<li>${label}: turned off</li>`;
-		return `<section id="order-${order.id}"><h3>${esc(order.name || `Order #${order.id}`)}</h3><p>${esc(terms(order, today).replace(/^./, (first) => first.toUpperCase()))}. ${to("orders", "Open the order", order.id)}</p>
+		return `<section id="order-${order.id}"><h3>${esc(order.name || `Order #${order.id}`)}</h3><p>${esc(terms(order, today.order(order.id)).replace(/^./, (first) => first.toUpperCase()))}. ${to("orders", "Open the order", order.id)}</p>
 			${
 				flights.length > 0
 					? grid(
@@ -448,21 +449,21 @@ async function oneSponsor(it: Now, sponsor: Sponsor): Promise<string> {
 			${links && order.kind !== "house" ? `<h4>What they see</h4><ul>${link("order", "Their booking page")}${link("results", "The results, to pass on")}</ul>` : ""}</section>`;
 	};
 	const past = orders.filter(over);
-	const drawn = adsOf(all, today);
+	const drawn = adsOf(all, today.any);
 	const own = all.creatives.flatMap((one, at) => (one.sponsor_id === sponsor.id && !one.archived ? [{ one, html: drawn[at] }] : []));
 	return `<p class="lead">${sponsor.website ? `<a href="${esc(sponsor.website)}" rel="noreferrer">${esc(new URL(sponsor.website).host)}</a>. ` : ""}${
 		live.length > 0 ? `Live now, with ${count(live.length, "flight")}.` : "Nothing of theirs is live now."
 	} ${did.served > 0 ? `So far their ads were served ${said(did.served)} times, seen ${said(did.seen)} and clicked ${said(did.clicks)}.` : ""}</p>
 		${waits.length > 0 ? `<h2>Waits for you</h2><ul>${waits.map(({ waits: what, order }) => `<li>${esc(what)} ${to("orders", "Open the order", order?.id)}</li>`).join("")}</ul>` : ""}
 		<h2>Booked</h2>${(await Promise.all(present.map(booking))).join("") || "<p>Nothing at the moment.</p>"}
-		${past.length > 0 ? `<details><summary>Earlier orders: ${past.length}</summary><ul>${past.map((one) => `<li>${to("orders", one.name || `Order #${one.id}`, one.id)}: ${esc(terms(one, today))}</li>`).join("")}</ul></details>` : ""}
+		${past.length > 0 ? `<details><summary>Earlier orders: ${past.length}</summary><ul>${past.map((one) => `<li>${to("orders", one.name || `Order #${one.id}`, one.id)}: ${esc(terms(one, today.order(one.id)))}</li>`).join("")}</ul></details>` : ""}
 		<h2>Their ads</h2>${own.map(({ one, html }) => `${html}<p class="open">${to("creatives", `Change “${(one.name || saying(one) || `Creative #${one.id}`).slice(0, 60)}”`, one.id)}</p>`).join("") || "<p>None yet.</p>"}
 		<h2>Who to write to</h2>${people.length > 0 ? `<ul>${people.map(({ email, who }) => `<li>${email ? `<a href="mailto:${esc(email)}">${esc(email)}</a>` : ""}${email && who ? ", " : ""}${esc(who)}</li>`).join("")}</ul>` : "<p>Nobody yet.</p>"}
 		${open("sponsors", `Change ${sponsor.name}`, sponsor.id)}`;
 }
 
 function selling({ all, server, person, now }: Now): string {
-	const free = toOffer(all, dayIn(now, all.sites[0]?.time_zone ?? "UTC")).length;
+	const free = toOffer(all, todayIn(all, now)).length;
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	return `<p>Sponsors can see what you offer and ask for it by themselves. This server’s own address is the media kit: whoever opens it without signing in sees your packages, what your placements did lately, and can try an ad in place. <a href="/media-kit">See it as a visitor</a></p>
 		${all.sites

@@ -16,8 +16,9 @@ import { isPaid, type Lines, pricedLines } from "./prices.ts";
 import { closePages } from "./pay.ts";
 import { ready } from "./schema.ts";
 import { beyond } from "./scope.ts";
-import { type Actor, type Order, Outdated, Problem, type Records, siteOf, type Values } from "./store.ts";
+import { type Actor, type Order, Outdated, Problem, type Records, type Values } from "./store.ts";
 import { dayIn, isDay } from "./time.ts";
+import { todayIn } from "./today.ts";
 
 export interface Credit {
 	id: number;
@@ -132,7 +133,7 @@ const logged = (db: D1Database, record: "order" | "sponsor", id: number, what: s
 const UNCHANGED = (record: "order" | "sponsor", id: string, seen: string) =>
 	`NOT EXISTS (SELECT 1 FROM changes WHERE record = '${record}' AND record_id = ${id} AND id > ${seen})`;
 
-const todayOf = (all: Records, now: number, order?: Order): string => dayIn(now, (order && siteOf(order, all)?.time_zone) ?? all.sites[0]?.time_zone ?? "UTC");
+const todayOf = (all: Records, now: number, order?: Order): string => (order ? todayIn(all, now).order(order.id) : todayIn(all, now).any);
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
@@ -247,19 +248,38 @@ export async function useCredit(db: D1Database, id: number, typed: string, actor
 	throw new Outdated("This order was changed since you opened it, so no credit was used. This is how it is now.");
 }
 
-/** Put what an order used of credit back into the balance. It ends when it would have. */
+/**
+ * Put what an order used of credit back into the balance. It ends when it would
+ * have. Where that day is over already, nobody could use it any more, so it is
+ * given again without a last day.
+ */
 export async function returnCredit(db: D1Database, id: number, actor: Actor, now: number): Promise<void> {
 	const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] } });
 	const order = all.orders.find((one) => one.id === id);
 	if (!order) throw new Problem("That order is gone.");
 	await allowed(db, actor, order.sponsor_id);
-	const [back] = await db.batch([
+	const [why, today] = [`Back from order #${id}`, todayOf(all, now, order)];
+	/** What the order still uses of credit whose last day is over. Asked before it is put back. */
+	const over = "FROM credits u JOIN credits g ON g.id = u.of_id WHERE u.order_id = ?1 AND u.kind IN ('used', 'back') AND g.ends <> '' AND g.ends < ?3";
+	const [, , back] = await db.batch([
+		db
+			.prepare(
+				`INSERT INTO credits (sponsor_id, kind, amount, currency, why, day, at, actor)
+				SELECT u.sponsor_id, 'given', -SUM(u.amount), u.currency, ?2, ?3, ?4, ?5 ${over} GROUP BY u.sponsor_id, u.currency HAVING SUM(u.amount) < 0`,
+			)
+			.bind(id, why, today, now, actor.name),
+		db
+			.prepare(
+				`INSERT INTO credits (sponsor_id, of_id, kind, amount, currency, why, day, at, actor)
+				SELECT u.sponsor_id, u.of_id, 'ended', SUM(u.amount), u.currency, ?2, ?3, ?4, ?5 ${over} GROUP BY u.of_id HAVING SUM(u.amount) < 0`,
+			)
+			.bind(id, "Its last day passed, so it was given again", today, now, actor.name),
 		db
 			.prepare(
 				`INSERT INTO credits (sponsor_id, order_id, of_id, kind, amount, currency, why, day, at, actor)
 				SELECT sponsor_id, order_id, of_id, 'back', -SUM(amount), currency, ?2, ?3, ?4, ?5 FROM credits WHERE order_id = ?1 AND kind IN ('used', 'back') GROUP BY of_id HAVING SUM(amount) < 0`,
 			)
-			.bind(id, `Back from order #${id}`, todayOf(all, now, order), now, actor.name),
+			.bind(id, why, today, now, actor.name),
 		logged(db, "order", id, `Credit put back: ${fromUnits(order.credited, order.currency)} ${order.currency}`, actor, now),
 	]);
 	if (back.meta.changes === 0) throw new Problem("This order uses no credit any more.");
@@ -289,8 +309,9 @@ const ending = (db: D1Database, sponsor: number, id: number, why: string, today:
 /** Write down which credit ended with its last day. Asked every hour. Nothing could use it since, whether that is written yet or not. */
 export async function endCredits(db: D1Database, now: number): Promise<void> {
 	await ready(db);
-	const zone = (await db.prepare("SELECT time_zone FROM sites ORDER BY name LIMIT 1").first<{ time_zone: string }>())?.time_zone ?? "UTC";
-	const today = dayIn(now, zone);
+	const { results: zones } = await db.prepare("SELECT DISTINCT time_zone FROM sites").all<{ time_zone: string }>();
+	// It can be used on any site, so its last day is over once it is on all of them.
+	const today = [...zones.map((one) => dayIn(now, one.time_zone)), ...(zones.length === 0 ? [dayIn(now, "UTC")] : [])].sort()[0];
 	const { results } = await db
 		.prepare(
 			`SELECT g.id, g.sponsor_id FROM credits g WHERE g.kind = 'given' AND g.ends <> '' AND g.ends < ?1

@@ -25,6 +25,10 @@ export interface Asked {
 	sponsor: number;
 	from: string;
 	to: string;
+	/** Only the rows and the total of these, or 0 for any. What is said beside them stays about everything. */
+	order?: number;
+	placement?: number;
+	creative?: number;
 }
 
 export interface Row {
@@ -179,7 +183,7 @@ export async function eachDid(db: D1Database, creatives: number[], sites?: numbe
 	return new Map(results.map((one) => [one.creative_id, one]));
 }
 
-export async function report(db: D1Database, { sponsor, from, to }: Asked, sites?: number[]): Promise<Report> {
+export async function report(db: D1Database, { sponsor, from, to, order = 0, placement: spot = 0, creative = 0 }: Asked, sites?: number[]): Promise<Report> {
 	await ready(db);
 	const of = (column: string) => (sites ? `${column} IN ${listOf(sites)}` : "1 = 1");
 	const [rows, refused, path, earlier, ran, hosts, names] = await db.batch([
@@ -192,9 +196,10 @@ export async function report(db: D1Database, { sponsor, from, to }: Asked, sites
 				FROM ${BY_AD} t JOIN sites s ON s.id = t.site_id JOIN placements p ON p.id = t.placement_id
 				JOIN creatives c ON c.id = t.creative_id JOIN sponsors o ON o.id = c.sponsor_id
 				WHERE t.day BETWEEN ?1 AND ?2 AND (?3 = 0 OR o.id = ?3) AND ${of("t.site_id")}
+					AND (?4 = 0 OR t.flight_id IN (SELECT id FROM flights WHERE order_id = ?4)) AND (?5 = 0 OR t.placement_id = ?5) AND (?6 = 0 OR t.creative_id = ?6)
 				GROUP BY t.day, t.placement_id, t.creative_id ORDER BY t.day DESC, s.name, p.name LIMIT ${MOST_ROWS + 1}`,
 			)
-			.bind(from, to, sponsor),
+			.bind(from, to, sponsor, order, spot, creative),
 		db
 			.prepare(
 				`SELECT reason, SUM(refused) AS refused FROM refused r

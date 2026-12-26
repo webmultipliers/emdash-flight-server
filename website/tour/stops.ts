@@ -14,8 +14,8 @@ export interface Stop {
 	title: string;
 	/** The product's page, and what a frame around it is called. */
 	surface?: Surface;
-	/** Where in that page its frame opens, when what matters isn't on top. */
-	at?: string;
+	/** Its frame is tall, when what matters isn't on top of the page. */
+	tall?: boolean;
 	shows: string;
 	who: string;
 	what: string;
@@ -72,7 +72,7 @@ export const stopsOf = (facts: Facts): Stop[] => {
 			},
 		},
 		{
-			...{ key: "run", name: "Run", turn: "The server decides, reader by reader", title: "The order is what the server reads", surface: "test", at: "answer" },
+			...{ key: "run", name: "Run", turn: "The server decides, reader by reader", title: "The order is what the server reads", surface: "test", tall: true },
 			shows: `“Test a request” in the admin of ${facts.site}, on the fourth day`,
 			who: `Whoever runs ${facts.site}, signed in to the admin.`,
 			what: `Five bookings want the place in the article that week. This screen asks for an ad as a recipe page would, on a phone, and says what each booking gets of such a request and why. Every time a page asks, the server splits the chance this way and draws one.`,

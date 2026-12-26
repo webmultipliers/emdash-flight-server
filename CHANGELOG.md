@@ -2,6 +2,19 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.15
+
+What was left of the review: failures you hear of, questions before typed words are lost, and proof that going back works.
+
+- **You hear of it when answers fail.** When your server can't answer readers, sponsors or other programs, for example because its database is down, the Overview says how often in the last day. If it happens a lot, you get one email, and another when it is over.
+- **A changed form asks before you leave it by any link in the admin,** and not only with the Back button. Closing the tab asks too.
+- **An emptied number field is empty.** Before, emptying a number, such as a goal, and saving could keep the old one.
+- **A list shows the search it really has.** A saved view, or going back, puts its search in the box.
+- **Claude and other programs** get switches as yes or no and lists as lists. A change to one field of a package no longer turns off **Let sponsors ask for changes**.
+- **A long report of Google Ad Manager** is imported in about a sixth of the time.
+- **The guides** say right what a text ad reads and what the server's own jobs write in its database, and which job may change discount codes.
+- **Going back is tried:** a server that ran this version was started with 0.92.0, the oldest one it can go back to, and showed, counted and earned the same.
+
 ## 0.99.14
 
 Fewer database reads, the Back button, and limits that keep it that way.

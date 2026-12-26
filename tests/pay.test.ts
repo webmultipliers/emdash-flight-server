@@ -271,7 +271,7 @@ test("a draft without that choice, or whose hold ended, waits for the operator",
 });
 
 test("a refund made in Stripe shows on the order, once, and goes when it fails", async () => {
-	const { service, press, look, paid, its, words, alerts } = await paying();
+	const { sqlite, service, press, look, paid, its, words, alerts } = await paying();
 	await press();
 	service.pays();
 	const refund = { id: "re_1", payment_intent: "pi_1", amount: 25050, currency: "usd", status: "pending" };
@@ -293,6 +293,8 @@ test("a refund made in Stripe shows on the order, once, and goes when it fails",
 	await look(NOW + 660);
 	assert.equal((await its()).refunded, 0);
 	assert.match(alerts().at(-1) ?? "", /didn’t go through/);
+	// Each of the three is data for what the order earned (earned.ts), whatever its words are.
+	assert.equal(sqlite.prepare(`SELECT COUNT(*) AS n FROM changes WHERE record = 'order' AND moved LIKE '%"came":%'`).get()?.n, 3);
 });
 
 test("a dispute emails the operator once for each turn it takes, and never stops the ad", async () => {

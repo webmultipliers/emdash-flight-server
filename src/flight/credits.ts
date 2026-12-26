@@ -11,6 +11,7 @@
 import type { Audited } from "./audit.ts";
 import { authorizing, fromTool, TWICE } from "./billing.ts";
 import { load } from "./load.ts";
+import { CAME_IN } from "./moved.ts";
 import { CREDITED, decimals, fromUnits, owing, partOf, priceIn, RECEIVED, toUnits } from "./orders.ts";
 import { isPaid, type Lines, pricedLines } from "./prices.ts";
 import { closePages } from "./pay.ts";
@@ -124,10 +125,10 @@ async function allowed(db: D1Database, { sites }: Actor, sponsor: number): Promi
 }
 
 /** A line of the change log, when the statement before it changed something. */
-const logged = (db: D1Database, record: "order" | "sponsor", id: number, what: string, actor: Actor, now: number) =>
+const logged = (db: D1Database, record: "order" | "sponsor", id: number, what: string, actor: Actor, now: number, moved = "") =>
 	db
-		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, ? WHERE changes() > 0")
-		.bind(now, actor.name, actor.via, record, id, what);
+		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0")
+		.bind(now, actor.name, actor.via, record, id, what, moved);
 
 /** In SQL: whether a record is still as it was when its form was drawn, so that a form sent twice counts once. */
 const UNCHANGED = (record: "order" | "sponsor", id: string, seen: string) =>
@@ -239,7 +240,7 @@ export async function useCredit(db: D1Database, id: number, typed: string, actor
 					AND o.amount - ${RECEIVED("o.id")} - ${CREDITED("o.id")} >= ?5)`,
 			)
 			.bind(order.sponsor_id, order.currency, today, id, amount, `Used on order #${id}`, now, actor.name, Math.min(seen ?? all.version, all.version)),
-		logged(db, "order", id, `Credit used: ${fromUnits(amount, order.currency)} ${order.currency}`, actor, now),
+		logged(db, "order", id, `Credit used: ${fromUnits(amount, order.currency)} ${order.currency}`, actor, now, CAME_IN),
 		...authorizing(db, id, today, actor, now),
 	]);
 	if (used.meta.changes > 0) return;
@@ -280,7 +281,7 @@ export async function returnCredit(db: D1Database, id: number, actor: Actor, now
 				SELECT sponsor_id, order_id, of_id, 'back', -SUM(amount), currency, ?2, ?3, ?4, ?5 FROM credits WHERE order_id = ?1 AND kind IN ('used', 'back') GROUP BY of_id HAVING SUM(amount) < 0`,
 			)
 			.bind(id, why, today, now, actor.name),
-		logged(db, "order", id, `Credit put back: ${fromUnits(order.credited, order.currency)} ${order.currency}`, actor, now),
+		logged(db, "order", id, `Credit put back: ${fromUnits(order.credited, order.currency)} ${order.currency}`, actor, now, CAME_IN),
 	]);
 	if (back.meta.changes === 0) throw new Problem("This order uses no credit any more.");
 }

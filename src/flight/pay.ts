@@ -17,6 +17,7 @@ import { finishPaid, paidFor } from "./amend.ts";
 import { authorizing, disputesOf } from "./billing.ts";
 import { newKey } from "./links.ts";
 import { loadOrder } from "./load.ts";
+import { CAME_IN } from "./moved.ts";
 import { decimals, fromUnits, lapsed, missing, owing, priceIn } from "./orders.ts";
 import { ready } from "./schema.ts";
 import { inEnglish } from "./speaking.ts";
@@ -138,10 +139,10 @@ const logged = (db: D1Database, what: string, actor: Actor, now: number) =>
 		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'server', 0, ? WHERE changes() > 0")
 		.bind(now, actor.name, actor.via, what);
 
-const onOrder = (db: D1Database, order: number, what: string, now: number) =>
+const onOrder = (db: D1Database, order: number, what: string, now: number, moved = "") =>
 	db
-		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE changes() > 0")
-		.bind(now, STRIPE.name, STRIPE.via, order, what);
+		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, 'order', ?, ?, ? WHERE changes() > 0")
+		.bind(now, STRIPE.name, STRIPE.via, order, what, moved);
 
 /** Where it is kept how far a key of this kind had looked, once another one is in its place. */
 const LOOKED = (live: number): string => `looked-${live ? "live" : "test"}`;
@@ -484,7 +485,7 @@ async function settled(db: D1Database, { session, ref, state, payment, amount, c
 						.bind(id, dayIn(at, booked.sites[0]?.time_zone ?? "UTC"), units, one.live ? "stripe" : "stripe-test", payment || one.session, one.change_id),
 				]
 			: []),
-		onOrder(db, id, `Paid through Stripe: ${fromUnits(units, currency)} ${currency}${one.live ? "" : ", as a test"}`, now),
+		onOrder(db, id, `Paid through Stripe: ${fromUnits(units, currency)} ${currency}${one.live ? "" : ", as a test"}`, now, CAME_IN),
 		// What a change of the order cost is told with what became of it.
 		...(fits && one.change_id
 			? []
@@ -548,12 +549,12 @@ async function refunded(db: D1Database, back: Return, now: number): Promise<void
 	if (!from || from.currency !== back.currency) return;
 	const said = priceIn(fromStripe(back.amount, back.currency), back.currency);
 	if (back.state === "gone") {
-		await db.batch([goneBack(db, from, back, await zoneOf(db, from.order_id)), onOrder(db, from.order_id, `Refunded through Stripe: ${said}`, now)]);
+		await db.batch([goneBack(db, from, back, await zoneOf(db, from.order_id)), onOrder(db, from.order_id, `Refunded through Stripe: ${said}`, now, CAME_IN)]);
 		return;
 	}
 	await db.batch([
 		db.prepare("DELETE FROM payments WHERE external = ?").bind(back.id),
-		onOrder(db, from.order_id, `A refund of ${said} didn’t go through`, now),
+		onOrder(db, from.order_id, `A refund of ${said} didn’t go through`, now, CAME_IN),
 		alerting(
 			db,
 			{ subject: `A refund for order #${from.order_id} didn’t go through`, text: `Stripe couldn’t give ${said} back. Look at the payment in Stripe.` },
@@ -578,7 +579,7 @@ async function disputed(db: D1Database, dispute: Return, now: number): Promise<v
 	await db.batch([
 		// Each dispute of a payment stands for itself. Two looks at once tell it once.
 		db.prepare("UPDATE payments SET disputed = ?1 WHERE id = ?2 AND disputed = ?3").bind(written, from.id, from.disputed),
-		onOrder(db, order, what, now),
+		onOrder(db, order, what, now, dispute.state === "open" ? "" : CAME_IN),
 		alerting(db, { subject: `Order #${order}: ${what.charAt(0).toLowerCase()}${what.slice(1)}`, text }, now),
 		...(dispute.state !== "gone"
 			? [db.prepare("DELETE FROM payments WHERE external = ? AND amount < 0").bind(dispute.id)]

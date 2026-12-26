@@ -3,7 +3,7 @@
 import { COUNTS, CREDITED, fromUnits, LEFT_OF, MOST_PARTS, splitPrice, toUnits, writeParts } from "./orders.ts";
 import { NEW_KEY } from "./schema.ts";
 import { PRICED } from "./earned.ts";
-import { movedIn, PRICES_MOVED } from "./moved.ts";
+import { CAME_IN, movedIn, PRICES_MOVED } from "./moved.ts";
 import { load } from "./load.ts";
 import { divide, isPaid, PAID, PAYS, pricedLines, sumOf } from "./prices.ts";
 import { type Actor, type Order, ORDER, Outdated, Problem, save, sayChange, siteOf } from "./store.ts";
@@ -269,8 +269,8 @@ export async function recordPayment(
 			)
 			.bind(...sent),
 		db
-			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE changes() > 0")
-			.bind(now, actor.name, actor.via, id, what),
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, 'order', ?, ?, ? WHERE changes() > 0")
+			.bind(now, actor.name, actor.via, id, what, CAME_IN),
 		...(back ? [] : authorizing(db, id, dayIn(now, siteOf(order, all)?.time_zone ?? "UTC"), actor, now)),
 	]);
 	if (kept.meta.changes > 0) return;
@@ -315,8 +315,10 @@ export async function dropPayment(db: D1Database, order: number, id: number, act
 		// What a service says it took is taken back there, or the record would say less than its account.
 		db.prepare("DELETE FROM payments WHERE id = ? AND order_id = ? AND source <> 'stripe'").bind(id, order),
 		db
-			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, 'A recorded payment was removed' WHERE changes() > 0")
-			.bind(now, actor.name, actor.via, order),
+			.prepare(
+				"INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, 'order', ?, 'A recorded payment was removed', ? WHERE changes() > 0",
+			)
+			.bind(now, actor.name, actor.via, order, CAME_IN),
 	]);
 	if (gone.meta.changes > 0) return;
 	const kept = await db.prepare("SELECT 1 FROM payments WHERE id = ? AND order_id = ?").bind(id, order).first();

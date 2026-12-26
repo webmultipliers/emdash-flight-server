@@ -11,7 +11,21 @@ import { askingPrice, isMoving } from "./pricing.ts";
 import { sameName } from "./requests.ts";
 import { reaches } from "./staff.ts";
 import { load } from "./load.ts";
-import { type Actor, ELSEWHERE, type Package, Problem, type Prospect, type Records, remove, save, type Values } from "./store.ts";
+import {
+	type Actor,
+	ELSEWHERE,
+	must,
+	nextId,
+	type Package,
+	Problem,
+	type Prospect,
+	type Records,
+	removing,
+	save,
+	saveAll,
+	type Step,
+	type Values,
+} from "./store.ts";
 import { addDays, dayIn, isDay } from "./time.ts";
 
 /** How long one is kept after the last touch, or after the follow-up that was planned, in days. */
@@ -75,18 +89,25 @@ export async function enlist(db: D1Database, id: number, actor: Actor, now: numb
 	if (known !== null && !old) throw new Problem(ELSEWHERE);
 	if (known !== null && (await reaches(db, { sites: actor.sites }, "sponsors", known))) throw new Problem(ELSEWHERE);
 	const notes = [one.source && `Came from: ${one.source}`, one.pitch && `Pitched: ${one.pitch}`, one.notes].filter(Boolean).join("\n");
-	const sponsor = await save(
-		db,
-		"sponsors",
-		known,
-		old
+	const sponsor = known ?? (await nextId(db, "sponsors"));
+	const { statements, own } = removing(db, "prospects", id, actor, now);
+	const step: Step = {
+		...{ table: "sponsors", id: known, ...(known === null && { as: sponsor }) },
+		values: old
 			? { website: old.website || one.website, contact: joined(old.contact, one.contact), notes: joined(old.notes, notes) }
 			: { name: one.name, website: one.website, contact: one.contact, notes },
+	};
+	// As one step, so nobody is in both lists or in neither.
+	await saveAll(
+		db,
+		[step],
+		{ ...all, sponsors: old ? [old] : [] },
 		// Someone who works on some sites makes them for the one they were to be pitched for.
 		{ ...actor, ...(actor.sites && { sites: [one.site_id] }) },
 		now,
+		"This prospect or sponsor was changed meanwhile, so nothing was saved. Look at it again.",
+		{ last: statements.flatMap((each, at) => (at === own ? [each, must(db)] : [each])) },
 	);
-	await remove(db, "prospects", id, actor, now);
 
 	const pack = all.packages.find((each) => each.id === one.package_id);
 	const price = fixedPrice(pack);

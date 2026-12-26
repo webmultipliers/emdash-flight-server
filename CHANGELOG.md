@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.12
+
+Things that could stop halfway or happen twice when the database is busy for a moment.
+
+- **What changes several things at once is done whole or not at all:** using a sponsor's versions of an ad, moving a booking on the calendar together with its order, making a sponsor of a prospect, and using a sponsor's new picture.
+- **An email to a sponsor isn't sent twice.** If the server can't write down that one was sent, it asks you under **Emails** whether to send it again, and emails you about it.
+- **A sponsor's shop can report a sale safely more than once.** With an `id` of its own in the message, a repeat within a week counts once. [Other tools](docs/connections.md) says how. Without one, nothing changes.
+- **Going back:** In an older version, a sale that is reported twice with the same `id` counts twice.
+
 ## 0.99.11
 
 Money that got lost at the edges, and what day it is on each website, after the same review.

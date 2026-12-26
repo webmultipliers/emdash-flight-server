@@ -58,6 +58,7 @@ async function office(how: string | null = "check") {
 	return {
 		...records,
 		sent,
+		mailer,
 		change,
 		list,
 		request,
@@ -108,6 +109,30 @@ test("an answered request is one email, for the operator to read, change and sen
 	assert.deepEqual([list().length, await letterDue(db, NOW + DAY)], [1, false], "left out, it isn’t written again");
 	await deleteRequest(db, yes, ACTOR, NOW);
 	assert.deepEqual(list(), []);
+});
+
+test("an email whose end can't be written down isn't sent twice, and the others go on", async () => {
+	const { db, sqlite, list, request, sent, mailer } = await office();
+	for (const name of ["Contoso", "Fabrikam"]) await declineRequest(db, await request(name), "Not a fit.", ACTOR, NOW);
+	await correspond(db, NOW);
+	for (const one of list()) await sendLetter(db, one.id, { address: one.address, subject: `About ${one.id}`, text: "x" }, NOW);
+	let refusing = true;
+	const its = d1(sqlite, (text) => {
+		if (!refusing || !text.includes("status = 'sent'")) return;
+		refusing = false;
+		throw new Error("D1_ERROR: busy");
+	});
+	await assert.rejects(sendLetters(its, mailer, NOW), /busy/, "the trigger hears of it");
+	assert.equal(sent.length, 2);
+	await sendLetters(its, mailer, NOW + DAY);
+	await sendLetters(its, mailer, NOW + 2 * DAY);
+	assert.equal(sent.length, 2);
+	const [unsure] = list().filter((one) => one.status !== "sent");
+	assert.deepEqual([unsure.status, /It may have arrived/.test(unsure.error)], ["failed", true]);
+	assert.ok(sqlite.prepare("SELECT 1 FROM alerts WHERE subject = 'An email to a sponsor may not have arrived'").get());
+	await sendLetter(db, unsure.id, { address: unsure.address, subject: "Again", text: "x" }, NOW + 2 * DAY);
+	await sendLetters(its, mailer, NOW + 2 * DAY);
+	assert.deepEqual([sent.length, list().every((one) => one.status === "sent")], [3, true], "the operator can still send it");
 });
 
 test("an email that waits for the operator stays for as long as it is true, also after days", async () => {

@@ -11,7 +11,7 @@ import { formatOf } from "./formats.ts";
 import { load } from "./load.ts";
 import { clean, LONGEST } from "./requests.ts";
 import { ready } from "./schema.ts";
-import { type Actor, type Creative, type Order, Problem, remove, save, typed } from "./store.ts";
+import { type Actor, type Creative, type Order, must, nextId, Problem, saveAll, type Step, typed } from "./store.ts";
 import { asWords, t, told } from "./words.ts";
 
 export const NAMES = asWords({
@@ -239,43 +239,25 @@ export async function answerChange(db: D1Database, id: number, choice: boolean |
 	if (flights.some((one) => adsOf(one).length + beside.length > MOST_ADS))
 		throw new Problem(`A flight has at most ${MOST_ADS} ads. Take one out of it, or use fewer versions.`);
 
-	// Taken first, so that two people pressing at once don't make the ads twice.
-	const ids = JSON.stringify(used.map((one) => one.id));
-	const [taken] = await db.batch([
-		db
-			.prepare(
-				`UPDATE ad_answers SET status = CASE WHEN id IN (SELECT value FROM json_each(?1)) THEN 'used' ELSE 'dropped' END, answered = ?2, reply = CASE id WHEN ?3 THEN ?4 ELSE '' END
-				WHERE id IN (SELECT value FROM json_each(?5)) AND (SELECT COUNT(*) FROM ad_answers WHERE id IN (SELECT value FROM json_each(?5)) AND status = 'new') = ?6`,
-			)
-			.bind(ids, now, (used[0] ?? round[0]).id, reply, JSON.stringify(round.map((one) => one.id)), round.length),
-	]);
-	if (taken.meta.changes === 0) throw new Problem(gone);
 	const wordsIn = (one: Answer) => {
 		const wanted = JSON.parse(one.ad) as Ad;
 		return Object.fromEntries(wordsOf(ad).flatMap((name) => (wanted[name] === undefined ? [] : [[name, wanted[name]]])));
 	};
-	const made: number[] = [];
-	try {
-		for (const one of beside) {
-			const name = `${ad.name || `Creative ${ad.id}`}, version ${one.version}`;
-			const id = await save(db, "creatives", null, { ...typed("creatives", ad), ...wordsIn(one), name }, actor, now);
-			made.push(id);
-			await db.prepare("UPDATE ad_answers SET became = ? WHERE id = ?").bind(id, one.id).run();
-		}
-		if (inPlace) await save(db, "creatives", creative, wordsIn(inPlace), actor, now);
-		for (const one of made.length > 0 ? flights : []) {
+	const first = beside.length > 0 ? await nextId(db, "creatives") : 0;
+	const made = beside.map((one, at) => ({ one, id: first + at }));
+	const steps: Step[] = [
+		...made.map(
+			({ one, id }): Step => ({
+				...{ table: "creatives", id: null, as: id },
+				values: { ...typed("creatives", ad), ...wordsIn(one), name: `${ad.name || `Creative ${ad.id}`}, version ${one.version}` },
+			}),
+		),
+		...(inPlace ? [{ table: "creatives", id: creative, values: wordsIn(inPlace) } as Step] : []),
+		...(made.length > 0 ? flights : []).map((one): Step => {
 			const turns = adsOf(one).find((each) => each.creative === creative)?.turns ?? 1;
-			await save(db, "flights", one.id, { more: writeMore([...(readMore(one.more) ?? []), ...made.map((id) => ({ creative: id, turns }))]) }, actor, now);
-		}
-	} catch (error) {
-		// Nothing was used, so it waits again.
-		await db
-			.prepare("UPDATE ad_answers SET status = 'new', answered = 0, reply = '', became = 0 WHERE id IN (SELECT value FROM json_each(?))")
-			.bind(JSON.stringify(round.map((one) => one.id)))
-			.run();
-		for (const id of made) await remove(db, "creatives", id, actor, now).catch(() => {});
-		throw error;
-	}
+			return { table: "flights", id: one.id, values: { more: writeMore([...(readMore(one.more) ?? []), ...made.map(({ id }) => ({ creative: id, turns }))]) } };
+		}),
+	];
 	const numbers = used.map((one) => one.version).join(" and ");
 	const what =
 		round.length === 1 && !keep
@@ -285,9 +267,24 @@ export async function answerChange(db: D1Database, id: number, choice: boolean |
 			: used.length > 0
 				? `The sponsor’s version ${numbers} ${used.length > 1 ? "were" : "was"} used${keep ? ", beside the ad as it was" : ""}`
 				: "None of the sponsor’s versions were used";
-	await db
-		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'creative', ?, ?)")
-		.bind(now, actor.name, actor.via, creative, what)
-		.run();
+	const ids = JSON.stringify(used.map((one) => one.id));
+	// The answer, the ads and the flights are one step: whatever fails, the change still waits and nothing was made.
+	await saveAll(db, steps, all, actor, now, "That was answered or changed meanwhile, so nothing was saved. Look at it again.", {
+		first: [
+			db
+				.prepare(
+					`UPDATE ad_answers SET status = CASE WHEN id IN (SELECT value FROM json_each(?1)) THEN 'used' ELSE 'dropped' END, answered = ?2, reply = CASE id WHEN ?3 THEN ?4 ELSE '' END
+					WHERE id IN (SELECT value FROM json_each(?5)) AND (SELECT COUNT(*) FROM ad_answers WHERE id IN (SELECT value FROM json_each(?5)) AND status = 'new') = ?6`,
+				)
+				.bind(ids, now, (used[0] ?? round[0]).id, reply, JSON.stringify(round.map((one) => one.id)), round.length),
+			must(db),
+			...made.map(({ one, id }) => db.prepare("UPDATE ad_answers SET became = ? WHERE id = ?").bind(id, one.id)),
+		],
+		last: [
+			db
+				.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) VALUES (?, ?, ?, 'creative', ?, ?)")
+				.bind(now, actor.name, actor.via, creative, what),
+		],
+	});
 	return creative;
 }

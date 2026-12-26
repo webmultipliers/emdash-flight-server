@@ -85,6 +85,8 @@ import {
 	remove,
 	requestsOf,
 	save,
+	saveAll,
+	type Step,
 	dropTags,
 	setPaused,
 	setPreview,
@@ -581,14 +583,17 @@ async function act(
 				throw new Problem(
 					`Nothing was moved. ${named(all).order(order)} runs ${when(order.starts, order.ends).replaceAll("\u00a0", " ").toLowerCase()} and has other flights, so change its days on the order first.`,
 				);
-			// Both are looked at before either is written, so one doesn't move without the other.
+			// Looked at first, to say which of the two it was.
 			const newer = await db
 				.prepare("SELECT record FROM changes WHERE id > ?1 AND ((record = 'flight' AND record_id = ?2) OR (record = 'order' AND record_id = ?3)) LIMIT 1")
 				.bind(Number(seen), flight.id, order.id)
 				.first<{ record: string }>();
 			if (newer) throw new Outdated(`This ${newer.record} was changed since you opened the calendar, so nothing was moved. This is how it is now.`);
-			if (days) await save(db, "orders", order.id, days, actor, now, Number(seen));
-			await save(db, "flights", flight.id, to, actor, now, Number(seen));
+			const steps: Step[] = [
+				...(days ? [{ table: "orders", id: order.id, values: { ...days }, seen: Number(seen) } as Step] : []),
+				{ table: "flights", id: flight.id, values: to, seen: Number(seen) },
+			];
+			await saveAll(db, steps, all, actor, now, "This booking was changed since you opened the calendar, so nothing was moved. This is how it is now.");
 			// The same words as the flight's own screen, when it is in another booking's way now.
 			const after = await load(db, { now, sites: actor.sites, current: true });
 			const moved = after.flights.find((each) => each.id === flight.id);

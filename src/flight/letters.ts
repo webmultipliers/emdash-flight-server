@@ -619,48 +619,62 @@ export async function tellLate(db: D1Database, now: number): Promise<void> {
 }
 
 /** Send what is due. What can't be sent is tried again, less and less often, and then the operator is told. */
+/** What a letter says of itself from when it is taken until what became of it is written down. */
+const UNSURE =
+	"It was handed to the email service, and then your server couldn’t write down what became of it. It may have arrived. Try again only if the sponsor didn’t get it.";
+
 export async function sendLetters(db: D1Database, mailer: Mailer, now: number): Promise<void> {
 	await ready(db);
-	const failed = (id: number, why: string) => [
+	const failed = (id: number, why: string, subject = "An email to a sponsor couldn’t be sent") => [
 		db.prepare("UPDATE letters SET status = 'failed', error = ? WHERE id = ? AND status = 'waiting'").bind(why, id),
-		alerting(
-			db,
-			{ subject: "An email to a sponsor couldn’t be sent", text: `${why}\n\nIt is under Emails in the admin, where you can change it and try again.` },
-			now,
-		),
+		alerting(db, { subject, text: `${why}\n\nIt is under Emails in the admin, where you can change it and try again.` }, now),
 	];
 	const { results: old } = await db
-		.prepare("SELECT id FROM letters WHERE status = 'waiting' AND at < ? LIMIT 50")
-		.bind(now - STALE)
-		.all<{ id: number }>();
-	if (old.length > 0) await db.batch(old.flatMap(({ id }) => failed(id, "It waited for three days and couldn’t be sent, so it may be out of date.")));
+		.prepare("SELECT id, error FROM letters WHERE status = 'waiting' AND (at < ?1 OR (error = ?2 AND next <= ?3)) LIMIT 50")
+		.bind(now - STALE, UNSURE, now)
+		.all<{ id: number; error: string }>();
+	if (old.length > 0)
+		await db.batch(
+			old.flatMap(({ id, error }) =>
+				error === UNSURE
+					? failed(id, UNSURE, "An email to a sponsor may not have arrived")
+					: failed(id, "It waited for three days and couldn’t be sent, so it may be out of date."),
+			),
+		);
 	if (!mailer.isAvailable()) return;
 	await stillOwed(db, now);
-	// Taken before they are sent, so a second trigger at the same time finds none.
+	// Taken before they are sent, so a second trigger at the same time finds none. One whose end nobody wrote down isn't sent twice.
 	const { results } = await db
 		.prepare(
-			`UPDATE letters SET tries = tries + 1, next = ?1 + ${RETRY} * (1 << MIN(tries, 6)) WHERE id IN (SELECT id FROM letters WHERE status = 'waiting' AND next <= ?1 ORDER BY next LIMIT ${TOGETHER})
+			`UPDATE letters SET tries = tries + 1, error = ?2, next = ?1 + ${RETRY} * (1 << MIN(tries, 6)) WHERE id IN (SELECT id FROM letters WHERE status = 'waiting' AND next <= ?1 ORDER BY next LIMIT ${TOGETHER})
 			RETURNING id, address, subject, text, tries, (SELECT reply_to FROM sites WHERE id = site_id) AS reply_to`,
 		)
-		.bind(now)
+		.bind(now, UNSURE)
 		.all<Pick<Letter, "id" | "address" | "subject" | "text"> & { tries: number; reply_to: string | null }>();
+	const lost: unknown[] = [];
 	for (const { id, address, subject, text, tries, reply_to: replyTo } of results) {
-		if (!replyTo) {
-			await db.batch(failed(id, "The site has no address for replies. Add it on the site’s screen."));
-			continue;
-		}
 		try {
-			const [to, ...cc] = address.split(", ");
-			await mailer.send({ to, ...(cc.length > 0 ? { cc } : {}), replyTo, subject, text }, "flight");
+			if (!replyTo) {
+				await db.batch(failed(id, "The site has no address for replies. Add it on the site’s screen."));
+				continue;
+			}
+			try {
+				const [to, ...cc] = address.split(", ");
+				await mailer.send({ to, ...(cc.length > 0 ? { cc } : {}), replyTo, subject, text }, "flight");
+			} catch (error) {
+				console.error("[flight] An email to a sponsor couldn't be sent:", error);
+				const { said, final } = whyNot(error);
+				if (final || tries >= TRIES) await db.batch(failed(id, said));
+				else await db.prepare("UPDATE letters SET error = ? WHERE id = ?").bind(said, id).run();
+				continue;
+			}
+			await db.prepare("UPDATE letters SET status = 'sent', sent = ?, error = '' WHERE id = ?").bind(now, id).run();
 		} catch (error) {
-			console.error("[flight] An email to a sponsor couldn't be sent:", error);
-			const { said, final } = whyNot(error);
-			if (final || tries >= TRIES) await db.batch(failed(id, said));
-			else await db.prepare("UPDATE letters SET error = ? WHERE id = ?").bind(said, id).run();
-			continue;
+			// The others were taken too, so they have their turn.
+			lost.push(error);
 		}
-		await db.prepare("UPDATE letters SET status = 'sent', sent = ?, error = '' WHERE id = ?").bind(now, id).run();
 	}
+	if (lost.length > 0) throw lost[0];
 }
 
 const OPEN = "status IN ('draft', 'waiting', 'failed')";

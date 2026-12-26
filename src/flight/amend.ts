@@ -26,7 +26,7 @@ import { divide, isPaid, piecesOf, pricedLines, sumOf } from "./prices.ts";
 import { clean, LONGEST } from "./requests.ts";
 import { ready } from "./schema.ts";
 import { inEnglish, speaking } from "./speaking.ts";
-import { type Actor, type Flight, type Order, type Package, Problem, type Records, save, sayChange, siteOf } from "./store.ts";
+import { type Actor, type Flight, type Order, must, type Package, Problem, type Records, saveAll, sayChange, siteOf, type Step } from "./store.ts";
 import { isPayable, type Send } from "./stripe.ts";
 import { addDays, brief, dayIn, isDay } from "./time.ts";
 import { AIMS } from "./pages.ts";
@@ -825,22 +825,24 @@ async function usePicture(db: D1Database, one: Amendment, reply: string, actor: 
 	const ad = all.creatives.find((each) => each.id === one.creative_id);
 	if (!ad) throw new Problem("That creative is gone.");
 	if (!shelf) throw new Problem("Pictures can’t be used from here.");
-	const taken = await db
-		.prepare("UPDATE order_changes SET status = 'done', answered = ?, reply = ?, tell = 1 WHERE id = ? AND status = 'new'")
-		.bind(now, reply, one.id)
-		.run();
-	if (taken.meta.changes === 0) throw new Problem("That change was answered, or the sponsor took it back.");
-	let img: string | null = null;
+	const gone = "That change was answered, or the sponsor took it back.";
+	if (one.status !== "new") throw new Problem(gone);
+	const img = await toLibrary(shelf, one, { name: `order-${one.order_id}-${one.id}`, alt: ad.alt }, now);
+	if (!img) throw new Problem("Their picture is gone. Ask them for it again.");
 	try {
-		img = await toLibrary(shelf, one, { name: `order-${one.order_id}-${one.id}`, alt: ad.alt }, now);
-		if (!img) throw new Problem("Their picture is gone. Ask them for it again.");
-		await save(db, "creatives", ad.id, { img, img_width: one.img_width, img_height: one.img_height }, actor, now);
+		const step: Step = { table: "creatives", id: ad.id, values: { img, img_width: one.img_width, img_height: one.img_height } };
+		await saveAll(db, [step], all, actor, now, `${gone} Or someone else changed the ad meanwhile. Look at it again.`, {
+			// The private picture isn't named any more, so it goes with the next tidying (tidyPictures()).
+			first: [
+				db
+					.prepare("UPDATE order_changes SET status = 'done', answered = ?, reply = ?, tell = 1, img = '' WHERE id = ? AND status = 'new'")
+					.bind(now, reply, one.id),
+				must(db),
+			],
+		});
 	} catch (error) {
-		await db.prepare("UPDATE order_changes SET status = 'new', answered = 0, reply = '', tell = 0 WHERE id = ?").bind(one.id).run();
-		if (img) await fromLibrary(shelf, img);
+		await fromLibrary(shelf, img);
 		throw error;
 	}
-	// It is in the library now. The private one goes with the next tidying (tidyPictures()).
-	await db.prepare("UPDATE order_changes SET img = '' WHERE id = ?").bind(one.id).run();
 	return "The ad has the new picture.";
 }

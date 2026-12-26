@@ -83,7 +83,7 @@ For each email, the server keeps how its readers were split between the ads, und
 | The start of the IP address that sent a request or joined the waiting list, not the whole of it | The form | The end of the next day, UTC. It is there to limit floods |
 | An account to sign in with: the name you gave it, its sponsors, when it was last used, and its passkeys, each with the server's address it is for and when it was made and used. A passkey's secret stays on their device | You, and their device | You delete it, or **Remove personal details** of the only sponsor it is for, or a year after it was last used |
 | Being signed in to it: a scrambled code, and since when | Their browser | They sign out, or 30 days |
-| Sales their own system reports: how many of a kind on a day | Their system | As long as the order. Whatever else is in the message, such as a name or an amount, is dropped, and no sale is matched to a reader |
+| Sales their own system reports: how many of a kind on a day | Their system | As long as the order. Whatever else is in the message, such as a name or an amount, is dropped, and no sale is matched to a reader. An `id` that comes with it is kept scrambled, for a week |
 | Payments: amount, day and a reference. For one through Stripe, Stripe's number for it and whether it was disputed | You, or your Stripe account | You remove the payment. One through Stripe stays as long as the order |
 | Credit: how much, when, and why in words the sponsor reads | You | As long as the sponsor. Write nothing personal in the reason |
 | Their business and address for invoices | You | You press **Remove personal details** |

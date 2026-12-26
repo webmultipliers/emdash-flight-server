@@ -1113,6 +1113,21 @@ export const MIGRATIONS: string[][] = [
 	["CREATE TABLE IF NOT EXISTS failures (hour INTEGER PRIMARY KEY, ads INTEGER NOT NULL, pages INTEGER NOT NULL, told INTEGER NOT NULL DEFAULT 0)"],
 	// 0.100.3: and how many of them in the admin or to an AI app.
 	["ALTER TABLE failures ADD COLUMN admin INTEGER NOT NULL DEFAULT 0"],
+	// 0.101.0: what AI apps asked for, and what came of it (asked.ts).
+	[
+		`CREATE TABLE IF NOT EXISTS ai_calls (
+			id INTEGER PRIMARY KEY,
+			at INTEGER NOT NULL,
+			who TEXT NOT NULL,
+			app TEXT NOT NULL DEFAULT '',
+			ip TEXT NOT NULL DEFAULT '',
+			tool TEXT NOT NULL,
+			sent TEXT NOT NULL DEFAULT '',
+			came TEXT NOT NULL DEFAULT '',
+			said TEXT NOT NULL DEFAULT '',
+			took INTEGER NOT NULL DEFAULT 0
+		)`,
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

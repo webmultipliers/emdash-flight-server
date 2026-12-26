@@ -43,6 +43,7 @@ import type { Failing } from "./failed.ts";
 import type { Stuck } from "./jobs.ts";
 import { isChangeable } from "./many.ts";
 import type { Activity } from "./activity.ts";
+import type { AskedPage } from "./asked.ts";
 import type { Note } from "./notes.ts";
 import type { Someone } from "./staff.ts";
 import type { Invoice } from "./invoices.ts";
@@ -54,6 +55,7 @@ import { accounts } from "./screens/accounts.ts";
 import { availability } from "./screens/availability.ts";
 import { backups } from "./screens/backup.ts";
 import { connecting } from "./screens/ai.ts";
+import { askedFor } from "./screens/asked.ts";
 import { connections, type Keys } from "./screens/connections.ts";
 import { dealing } from "./screens/deals.ts";
 import { fields } from "./screens/forms.ts";
@@ -189,6 +191,8 @@ export interface Details {
 	asked?: SponsorRequest[];
 	/** On the Activity screen. */
 	activity?: Activity;
+	/** On the screen of what AI apps asked for. */
+	requests?: AskedPage;
 	/** Whether whoever looks works on some sites only. */
 	limited?: boolean;
 	/** On a record's screen: its notes, who one can be for, and who looks. On the Overview, the ones for whoever looks, and what they are on. */
@@ -250,6 +254,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 	if (view === "backup") return backups(all, server, details.imports, details.size);
 	if (view === "version") return version({ news: details.news, ran: details.ran });
 	if (view === "ai") return connecting(server);
+	if (view === "asked") return askedFor(details.requests, id);
 	if (view === "connections") return connections(all, details.connections ?? [], details.stripe ?? null, details.keys ?? { all: [], given: {} }, server);
 	if (view === "accounts") return accounts(id, all, details.accounts ?? [], given, server, details.invite);
 	if (view === "staff") return staff(all, details.staff ?? { people: [], log: [] }, server);

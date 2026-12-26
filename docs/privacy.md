@@ -108,6 +108,8 @@ The server never sees a card or bank detail. If you connect Stripe, a sponsor wh
 
 The change log says who changed what, by name, for as long as the server exists. Accounts are EmDash's: an administrator removes one under **Server**, **People**, **Open Users**. What someone can do in Flight is kept under People, until you set it to Nothing or the server is gone. So are the views they saved for themselves, which hold the words they searched for.
 
+What an [AI app](ai.md) asks for is kept for 180 days, for administrators to check: the tool and what was sent to it, who had the app connected, the name the app gave itself, the IP address it came from, when, and what came of it. Contact details, letters, contracts, notes, files and secrets are left out, and so is any email address in what is kept. The names of sponsors aren't. **Remove personal details** takes out what was sent wherever it names that sponsor, unless the name has only one or two letters. None of it is in a backup. EmDash also has its own log of calls to Flight's tools, with the person and the IP address, and never deletes from it.
+
 A note one of you leaves on a record has its words, who wrote it, who it is for and when it was done. It stays until one of you deletes it, or its record is gone. **Remove personal details** deletes the notes on that sponsor, their orders and their ads.
 
 A template has who kept it and what it fills in, until you delete it. Write nothing personal in one: **Remove personal details** doesn’t look there.

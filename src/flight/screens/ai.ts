@@ -2,6 +2,8 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
+import { go } from "./shared.ts";
+
 /** How an AI app is let in: EmDash keeps a plugin's tools off until an administrator approves them. */
 export function connecting(server: string): Block[] {
 	return [
@@ -33,5 +35,6 @@ export function connecting(server: string): Block[] {
 			type: "context",
 			text: "A booking it makes is a draft. Tools that put something live, stop it or delete it are marked, so that the app can ask you first. Every change is in the record’s list of changes, under your name and “through MCP”.",
 		},
+		{ type: "actions", elements: [go("What AI apps asked for", { view: "asked" })] },
 	];
 }

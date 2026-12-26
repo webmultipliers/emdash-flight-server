@@ -14,6 +14,7 @@
  * all count on the day the showing was decided.
  */
 
+import { forgetAsked } from "./asked.ts";
 import { forgetFailed } from "./failed.ts";
 import { forgetDrawn, minuteOf } from "./drawn.ts";
 import { tidyNotes } from "./notes.ts";
@@ -264,6 +265,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 		"what was decided and never served": () => forgetDrawn(db, now),
 		"used tokens": () => forgetTokens(db, now),
 		"failed answers": () => forgetFailed(db, now),
+		"what AI apps asked for": () => forgetAsked(db, now),
 	};
 	// One that fails stops no other, and is said once all of them had their turn.
 	const failed: string[] = [];

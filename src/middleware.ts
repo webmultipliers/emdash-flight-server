@@ -3,7 +3,8 @@
  * person's menu leaves out what an ad server has no use for. It can be installed
  * as an app (install.ts).
  *
- * An app that connects is offered Flight's tools, not the whole server.
+ * An app that connects is offered Flight's tools, not the whole server, and what
+ * it asks for is kept (asked.ts).
  *
  * A picture that an ad uses can't be deleted, in the admin or by a tool.
  *
@@ -12,10 +13,11 @@
  */
 
 import { defineMiddleware } from "astro:middleware";
-import { env } from "cloudflare:workers";
+import { env, waitUntil } from "cloudflare:workers";
 import { UserRepository } from "emdash";
 
 import { ADMINISTRATOR } from "./flight/alerts.ts";
+import { answered, ASKED_AT } from "./flight/asked.ts";
 import { booksFile } from "./flight/books.ts";
 import { backup, isEmpty, MOST_FILE, restore } from "./flight/backup.ts";
 import { frameAddress, hasCode, MOST_ZIP, SANDBOX, upload } from "./flight/html.ts";
@@ -38,6 +40,7 @@ import { load } from "./flight/load.ts";
 import { canSee, permit, type Person, whoIs } from "./flight/staff.ts";
 import { type Creative, Problem, save } from "./flight/store.ts";
 import { VERSION } from "./flight/updates.ts";
+import { metered } from "./flight/usage.ts";
 import { installable } from "./install.ts";
 import { menuFor } from "./menu.ts";
 import { todayIn } from "./flight/today.ts";
@@ -447,6 +450,10 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, redirec
 		return offer.ok ? new Response(JSON.stringify({ ...(await offer.json<object>()), scopes_supported: SCOPES }), offer) : offer;
 	}
 	const { emdash, user } = locals;
+	if (path === ASKED_AT && request.method === "POST" && emdash && user) {
+		const { FLIGHT_DB, DB: library } = env as unknown as Bindings;
+		return answered(request, { db: metered(FLIGHT_DB, "admin"), library, who: user.email, later: waitUntil }, next);
+	}
 	if (path === EXAMPLE && request.method === "GET" && emdash && user)
 		return user.role >= ADMINISTRATOR
 			? new Response(await exampleFile((env as unknown as Bindings).FLIGHT_DB, Math.floor(Date.now() / 1000)), {

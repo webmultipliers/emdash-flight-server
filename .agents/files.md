@@ -83,6 +83,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/staff.ts`         | Who isn't an administrator: the jobs, what each sees and changes, and refusing the rest          |
 | `src/flight/notes.ts`         | Notes on a record for whoever works here: who can write, read, finish and delete one, and telling the colleague one is for |
 | `src/flight/activity.ts`      | What everyone changed, from the change log, for whoever looks                                    |
+| `src/flight/asked.ts`         | What AI apps asked for: keeping each question with what was sent, without what is private, and what came of it, and EmDash's own log from before |
 | `src/flight/templates.ts`     | Templates: what is kept of a package, an ad, terms or an email, what one puts in a form, and files of them |
 | `src/flight/scope.ts`         | Which records belong to a site, in SQL, for people who work on some sites only. Pure             |
 | `src/flight/store.ts`         | Reads, checks and saves every record, with the change log; `standing()` says what a flight does |

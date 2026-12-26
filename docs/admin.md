@@ -86,6 +86,7 @@ A website, a placement, a package, a sponsor, an order, a flight and a creative 
 - **People**: who else can sign in, and what each can do.
 - **Connections**: [Stripe](payments.md), and [other tools](connections.md) such as a CRM or a spreadsheet, and the keys of [your own programs](api.md).
 - **AI**: how to let [an AI app](ai.md) run the ad server with you.
+- **AI requests**: [everything an AI app asked for](ai.md#how-it-stays-yours), also what it only read, and what came of it.
 - **Backup**: [everything in one file](backup.md), [bookings from a spreadsheet or another ad server](importing.md), and a file for leaving to Revive.
 - **Version**: [which version your server runs](updating.md), with buttons to update, go back or stay.
 
@@ -145,7 +146,7 @@ A list then has a choice of tags beside its sites, and **Columns** offers **Tags
 
 ## Who did what, and notes to a colleague
 
-**Activity** lists every change to a record: who made it, when, and what it was before and after. Choose a person or a kind of record to see only those, and open a record from its line. What an AI app changed says **through MCP**. Someone who works on some of your sites sees the changes on those. Only administrators see who was given which job.
+**Activity** lists every change to a record: who made it, when, and what it was before and after. Choose a person or a kind of record to see only those, and open a record from its line. What an AI app changed says **through MCP**, and **Server**, **AI requests** has what it asked for. Someone who works on some of your sites sees the changes on those. Only administrators see who was given which job.
 
 Every record has **Notes** under **Notes and changes**. Write what a colleague should know, such as "Ada promised them the second week". Notes stay until someone deletes them, and no sponsor sees them.
 

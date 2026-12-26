@@ -2,6 +2,16 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.101.0
+
+You can read what every AI app asked your server for, and not only what it changed. No tool changed, so Agent access stays as it is.
+
+- **AI requests** is a new screen under **Server**, for administrators. It lists each tool an app called: what was sent, by whom, from which app and IP address, when, how long it took and what came of it. Questions that only read something are in it too, and so are pictures and EmDash's own tools.
+- **One that never got its answer is in it.** A request is written down before it is answered, so one that stops partway says **No answer**.
+- **Contact details, letters, contracts, files and secrets are left out.** The screen says where something was, and never what it said. Each request is kept for 180 days, and [Privacy](docs/privacy.md#the-people-who-run-it) says so.
+- **It starts with what EmDash already kept:** calls to Flight's tools from before this version, without what was sent or which app asked.
+- **Going back:** an older version doesn't show the screen and writes nothing to it.
+
 ## 0.100.3
 
 AI apps get their answers again when they ask for several things at once, ads in emails are no longer reported as “Seen 0”, and you hear when an update turns your AI app’s tools off. No tool changed, so Agent access stays on.

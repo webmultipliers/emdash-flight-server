@@ -186,8 +186,8 @@ An administrator does everything. Anyone else gets one of three jobs, for every 
 | Job | What they can do |
 | --- | --- |
 | Read only | See every screen about their sites, prices included, and change nothing |
-| Sell and book | Also requests, sponsors, creatives, orders, flights, payments and emails |
-| Sell, book and manage placements | Also placements and packages |
+| Sell and book | Also requests, prospects, sponsors, creatives, orders, flights, payments and emails |
+| Sell, book and manage placements | Also placements, packages and discount codes |
 
 1. Open **Server**, **People** and press **Open Users**. Invite them there as a Contributor.
 2. Back under **People**, choose their job and their sites.

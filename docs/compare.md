@@ -53,6 +53,6 @@ We looked at their own pages on **December 24, 2026**, and each claim about them
 - It can't limit how often one reader sees an ad.
 - Its admin is in English only. What your sponsors read can be in [English, Spanish or Arabic](selling.md#speak-your-sponsors-language).
 
-**About privacy:** the server sets no cookies and counts totals, not readers. That is about the server. An HTML ad can hold another company's code, and that code can load files from their computers and tell them that somebody is there. Every other kind of ad loads nothing from anyone but your server. [Privacy](privacy.md) has the details.
+**About privacy:** the server sets no cookies for your readers, and counts totals, not people. That is about the server. An HTML ad can hold another company's code, and that code can load files from their computers and tell them that somebody is there. Every other kind of ad loads nothing from anyone but your server. [Privacy](privacy.md) has the details.
 
 **Choose it when** you sell to your own sponsors, your website is what you sell, and you would rather own the program than rent it.

@@ -57,6 +57,8 @@ Without this choice, you authorize every order yourself, as before.
 
 A payment that came through Stripe can't be removed from its order. One you recorded by hand can.
 
+If you lower the price of an order that is paid already, its payments say how much more came in than its price. Give that back, or give the sponsor credit for it.
+
 ## Paid in parts
 
 A large booking can be paid in parts, each due on its own day.
@@ -121,7 +123,7 @@ When a booking got fewer views than it was sold, you can owe the sponsor a part 
 
 The sponsor's screen has the balance, and a line for each part that was given, used, put back or ended. No line is ever changed. Credit can't be used twice, and what ends first is used first.
 
-Credit is never money. It isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order.
+Credit is never money. It isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order. An order's price can't go below the credit it uses: put the credit back first, and use it again once the new price is saved.
 
 Credit is also given by itself, when a sponsor [gives up a part of the views](bookings.md#changes-while-an-ad-runs) and the package allows it. The line says so.
 

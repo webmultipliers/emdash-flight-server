@@ -398,6 +398,7 @@ function told(table: Table, id: number, all: Records, now: number) {
 				state: owed.state,
 				paid: price(owed.paid),
 				owed: price(owed.owed),
+				over_its_price: owed.over > 0 ? price(owed.over) : undefined,
 				next: owed.now > 0 ? { amount: price(owed.now), due: owed.due || undefined, late: owed.late } : undefined,
 				invoiced: order.invoiced !== 0 ? price(order.invoiced) : undefined,
 				credit_used: order.credited > 0 ? price(order.credited) : undefined,

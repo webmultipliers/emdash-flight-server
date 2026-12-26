@@ -423,7 +423,7 @@ function paying(
 	day: string,
 ): Block[] {
 	if (order.kind !== "paid") return [];
-	const { state, owed, now: next, due } = owing(order, day);
+	const { state, owed, over, now: next, due } = owing(order, day);
 	const parts = schedule(order);
 	const said = (units: number) => priceIn(units, order.currency);
 	const action = `payment:orders:${order.id}`;
@@ -476,6 +476,15 @@ function paying(
 							dispute === "lost"
 								? "The bank gave the money back. The ad goes on until you pause the order."
 								: "Answer it in Stripe before its deadline. The ad goes on until you pause the order.",
+					} as Block,
+				]
+			: []),
+		...(over > 0
+			? [
+					{
+						type: "banner",
+						title: `${said(over)} more came in than its price`,
+						description: "Give it back and record that here as a refund, or give the sponsor credit for it.",
 					} as Block,
 				]
 			: []),

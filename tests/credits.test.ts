@@ -49,7 +49,7 @@ test("a balance is the sum of its lines, and each line says why", async () => {
 	]);
 	assert.deepEqual(await has(), [{ currency: "USD", amount: 4000 }]);
 	const order = await read(next);
-	assert.deepEqual(owing(order, TODAY), { state: "Part paid", paid: 0, owed: 6000, now: 6000, due: "", late: false }, "credit is no money");
+	assert.deepEqual(owing(order, TODAY), { state: "Part paid", paid: 0, owed: 6000, over: 0, now: 6000, due: "", late: false }, "credit is no money");
 	await endCredit(db, sponsor, 2, ACTOR, NOW);
 	assert.deepEqual(await has(), []);
 	const all = await creditsOf(db, sponsor);
@@ -228,4 +228,25 @@ test("a sponsor with credit stays, and a tool does what the screens do", async (
 	await assert.rejects(use(NOW + 760), /a moment ago/);
 	await use(NOW + 1400);
 	assert.equal((await has())[0].amount, 3000 + 3 * 700 - 2 * 1000);
+});
+
+test("a price can't fall below the credit an order uses, and what came in beyond it is said", async () => {
+	const { db, next, give, read } = await owed();
+	await give("30");
+	await useCredit(db, next, "30", ACTOR, NOW);
+	await assert.rejects(add(db, "orders", { amount: "20" }, next), /\$30\.00 of its sponsor’s credit .* Put the credit back first/);
+	await assert.rejects(add(db, "orders", { amount: "" }, next), /Put the credit back first/);
+	await recordPayment(db, next, { amount: "50", day: TODAY }, ACTOR, NOW);
+	await assert.rejects(add(db, "orders", { amount: "79" }, next), /Put the credit back first/);
+	await add(db, "orders", { amount: "80", name: "Agreed on less" }, next);
+	await returnCredit(db, next, ACTOR, NOW);
+	await add(db, "orders", { amount: "40" }, next);
+	const { owed: rest, over } = owing(await read(next), TODAY);
+	assert.deepEqual([rest, over], [0, 1000]);
+	assert.match(
+		JSON.stringify(screen({ view: "orders", id: next }, await everything(db), { changes: [], days: [], images: [] }, "https://ads.example", NOW)),
+		/\$10\.00 more came in than its price/,
+	);
+	await recordPayment(db, next, { amount: "10", day: TODAY, back: true }, ACTOR, NOW);
+	assert.equal(owing(await read(next), TODAY).over, 0);
 });

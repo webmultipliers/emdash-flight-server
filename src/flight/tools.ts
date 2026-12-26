@@ -10,7 +10,7 @@
  */
 
 import { z } from "zod";
-import { FOREVER, held, taken, stock, within } from "./availability.ts";
+import { FOREVER, held, shares, taken, stock, within } from "./availability.ts";
 import { MOST_TURNS } from "./ads.ts";
 import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, sayVerdict } from "./audit.ts";
 import { CLICKS_NOTE } from "./clicks.ts";
@@ -35,14 +35,15 @@ import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, tellActs } from "./acts.ts";
 import { figuresOf } from "./figures.ts";
 import { outcomes } from "./outcomes.ts";
-import { type AdDid, adsDid, fromHosts, leftOut, money, readAsked, report } from "./report.ts";
-import { bookRequest, declineRequest } from "./requests.ts";
+import { type AdDid, adsDid, fromHosts, leftOut, money, inView, readAsked, report, splitOf } from "./report.ts";
+import { bookRequest, declineRequest, packageOpenings, pagesOf } from "./requests.ts";
 import { onSites } from "./sites.ts";
 import { onPage, type Want, wantOf } from "./load.ts";
-import { book, days, type Creative, history, Problem, remove, save, setPaused, setPreview, setArchived, homeFor } from "./store.ts";
+import { book, days, type Creative, history, Problem, remove, save, setPaused, setPreview, setArchived, homeFor, viewsOf } from "./store.ts";
 import { reaches } from "./staff.ts";
 import { talkOn } from "./talk.ts";
-import { dayIn } from "./time.ts";
+import { addDays, dayIn, isDay } from "./time.ts";
+import { partsOn, sayPart } from "./traffic.ts";
 import { todayIn } from "./today.ts";
 import { toOffer } from "./waiting.ts";
 import { sayWorn, wornOf } from "./worn.ts";
@@ -72,8 +73,9 @@ import {
 	day,
 	MOST,
 } from "./tools/shared.ts";
+import { advice, besides, oneRequest, reading } from "./tools/reading.ts";
 
-export const TOOLS: Record<string, Tool> = {
+const RECORDS: Record<string, Tool> = {
 	overview: tool({
 		description:
 			"What the ad server is doing now: its sites and placements, the flights that are live, and the ones that should run but don't, with the reason. Start here.",
@@ -108,31 +110,49 @@ export const TOOLS: Record<string, Tool> = {
 		},
 	}),
 	list: tool({
-		description: `List the records of one kind, with their IDs and fields. For flights, also what each is doing now. The newest first for orders, flights and creatives. total says how many fit, and each page has ${MOST}.`,
+		description: `List the records of one kind, with their IDs and fields. For flights, also what each is doing now. The newest first for orders, flights and creatives. total says how many fit, views how many are in each, and each page has ${MOST}.`,
 		input: z.object({
 			kind,
 			sponsor_id: id.optional().describe("Only this sponsor's orders, creatives, flights or mentions"),
 			search: z.string().default("").describe("Words in its name, its sponsor's name or its link, or its ID"),
 			tag: z.string().default("").describe("Only what has this tag: sponsors, creatives and orders, and flights and mentions by their order's"),
 			archived: z.boolean().default(false).describe("The archived ones instead, for sponsors, creatives and orders"),
+			site_id: id.optional().describe("Only what has to do with this site"),
+			show: z.string().default("").describe("One of the views in the answer, such as live, coming, owed or attention"),
+			sort: z.string().default("").describe("One of the sorts in the answer, with a minus before it for the most first, such as -served"),
 			page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`),
 		}),
 		destructive: false,
-		async run(desk, { kind: table, sponsor_id: sponsor, ...asked }) {
+		async run(desk, { kind: table, sponsor_id: sponsor, site_id: site, ...asked }) {
 			const { now } = desk;
-			const all = await load(desk, { now, list: { table, sponsor, size: MOST, ...asked }, beside: table === "flights" });
-			const records = onPage<{ id: number }>(all[table], all.part).map((one) => told(table, one.id, all, now));
-			return { note: UNTRUSTED, total: all.part?.total, records };
+			// Only the rules can say what a flight is doing.
+			const among = table === "flights" ? viewsOf(await load(desk, { now, current: true }), now) : undefined;
+			const all = await load(desk, {
+				now,
+				list: { table, sponsor, site, among, size: MOST, ...asked },
+				beside: table === "flights",
+				owed: table === "orders" && asked.show === "owed",
+			});
+			const { part } = all;
+			if (asked.show !== "" && part?.show !== asked.show)
+				throw new Problem(`These have the views ${Object.keys(part?.shows ?? {}).join(", ")}, not “${asked.show}”.`);
+			if (asked.sort !== "" && part?.sort !== asked.sort)
+				throw new Problem(
+					part?.sorts.length ? `These can be sorted by ${part.sorts.join(", ")}, not by “${asked.sort}”.` : "These can’t be sorted. All of them are here.",
+				);
+			const records = onPage<{ id: number }>(all[table], part).map((one) => told(table, one.id, all, now));
+			return { note: UNTRUSTED, total: part?.total, views: part?.shows, sorts: part?.sorts, tags: part?.tags, records };
 		},
 	}),
 	get: tool({
 		description:
-			"One record: its fields, its latest changes and who made them, an order's flights and mentions, its two private links for the sponsor and the changes to it that wait for an answer, a flight's results by day and by ad, a mention's tracked link with its clicks, what a sponsor said about a creative and the talk about it, or what a placement did in the last 30 days.",
+			"One record: its fields, its latest changes and who made them, an order's flights and mentions, its two private links for the sponsor and the changes to it that wait for an answer, a flight's results by day and by ad, a mention's tracked link with its clicks, what a sponsor said about a creative, the talk about it and what could be better in it, or what a placement did in the last 30 days and what to paste for it. For an order also what its ad still needs, whether each booking got what it was sold day by day, its insertion order, proposals, payments and public results. For a sponsor their requests and the pictures they keep, and for a site its script and addresses.",
 		input: z.object({ kind, id }),
 		destructive: false,
 		async run(desk, { kind: table, id: which }) {
 			const { db, now, server, actor } = desk;
 			const all = await load(desk, wantOf({ view: table, id: which }, now));
+			const html = table === "creatives" ? (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html : undefined;
 			const worn = table === "creatives" ? await wornOf(db, which, now, actor.sites) : null;
 			// Its links open all of it, so they aren't for whoever only works on a part.
 			const whole = !(await reaches(db, actor, table, which));
@@ -165,7 +185,8 @@ export const TOOLS: Record<string, Tool> = {
 					came_of_clicks: came(await outcomes(db, { creative: which, sites: actor.sites })),
 					acts: tellActs(all.creatives.find((one) => one.id === which) as Creative, await actsIn(db, [which], { sites: actor.sites })) ?? undefined,
 				}),
-				...(table === "creatives" && { html: (await codeOf(db, all.creatives.find((one) => one.id === which)?.code ?? ""))?.html }),
+				...(await besides(desk, table, which, all, whole)),
+				...(table === "creatives" && { html, ...advice(all.creatives.find((one) => one.id === which) as Creative, html ?? null, all) }),
 				...(table === "creatives" && {
 					sponsor_said: said(all.creatives.find((one) => one.id === which) as Creative, await answersOn(db, which), await talkOn(db, [which])),
 					clicked_less: worn ? sayWorn(worn) : undefined,
@@ -231,31 +252,75 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	availability: tool({
 		description:
-			"The days a placement can't give an ad what it would be sold, from today on, and who has them. Look before booking. With a share of voice, that is when the voices would add up to more than 100. Without one, when others have all of the traffic. Drafts hold their days, until their hold ends if it has a last day, and days kept for a sponsor to renew are taken until their time to answer is over. An empty last day has no end.",
+			"The days a placement can't give an ad what it would be sold, from today on, and who has them. Look before booking. With a share of voice, that is when the voices would add up to more than 100. Without one, when others have all of the traffic. Drafts hold their days, until their hold ends if it has a last day, and days kept for a sponsor to renew are taken until their time to answer is over. An empty last day has no end. With a package instead, the days it can start on, as its sponsors are offered them.",
 		input: z.object({
-			placement_id: id,
+			placement_id: id.optional(),
+			package_id: id.optional().describe("Instead of a placement: the first days this package can start on"),
 			pages: z.array(z.string()).default([]).describe("Keys from the site's pages the ad would be for. Empty is every page"),
 			voice: z.number().int().min(0).max(100).default(0).describe("The part of the traffic the ad would be sold, in percent. 0 splits what is left"),
 		}),
 		destructive: false,
-		async run(desk, { placement_id: which, pages, voice }) {
+		async run(desk, { placement_id: which, package_id: offered, pages, voice }) {
 			const { now } = desk;
-			const all = await load(desk, { now, booked: [which] });
+			if ((which === undefined) === (offered === undefined)) throw new Problem("Give a placement or a package.");
+			if (offered !== undefined) {
+				const one = (await load(desk, { now })).packages.find((each) => each.id === offered);
+				if (!one) throw new Problem(`There is no package ${offered}.`);
+				const all = await load(desk, { now, booked: one.placements.split(",").map(Number).filter(Boolean) });
+				const today = todayIn(all, now).site(one.site_id);
+				const page = pages[0] ?? "";
+				if (one.choose && page === "") throw new Problem(`This package is for one page the sponsor picks. Give it in pages: ${one.pages}.`);
+				const open = packageOpenings(one, pagesOf(one, page), all.placements, held(all, today), today);
+				return {
+					note: UNTRUSTED,
+					today,
+					days: one.days,
+					can_start: open.map(({ starts, ends }) => ({ from: starts, to: ends })),
+				};
+			}
+			const all = await load(desk, { now, booked: [which as number] });
 			const placement = all.placements.find((one) => one.id === which);
 			if (!placement) throw new Problem(`There is no placement ${which}.`);
 			const today = dayIn(now, all.sites.find((one) => one.id === placement.site_id)?.time_zone ?? "UTC");
-			const full = taken({ sponsor: 0, placement: which, tier: "paid", voice, pages, except: [], devices: [] }, held(all, today));
+			const full = taken({ sponsor: 0, placement: placement.id, tier: "paid", voice, pages, except: [], devices: [] }, held(all, today));
 			return { note: UNTRUSTED, today, taken: spans(within(full, { starts: today, ends: FOREVER }), all) };
 		},
 	}),
 	inventory: tool({
 		description:
-			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. Look here first for what can be sold next month.",
-		input: z.object({}),
+			"What every placement has left to sell: the share sold, on hold and free today, the next day with some free, and each stretch of days of this month and the next. Shares are in percent, on the page where most is sold. Look here first for what can be sold next month. With days, up to a year ahead, those days instead, and who has them.",
+		input: z.object({ from: day.optional(), to: day.optional(), site_id: id.optional() }),
 		destructive: false,
-		async run(desk) {
+		async run(desk, { from, to, site_id: only }) {
 			const { now } = desk;
-			const all = await load(desk, { now, current: true });
+			if ((from === undefined) !== (to === undefined)) throw new Problem("Give both days, or neither.");
+			const read = await load(desk, { now, current: true });
+			const placements = read.placements.filter((one) => only === undefined || one.site_id === only);
+			if (from !== undefined && to !== undefined) {
+				const today = todayIn(read, now);
+				if (!isDay(from) || !isDay(to) || from > to || from < addDays(today.any, -1) || to > addDays(today.any, 366))
+					throw new Problem("Give days from today to a year from now, as YYYY-MM-DD, the first one first.");
+				const all = await load(desk, { now, booked: placements.map((one) => one.id) });
+				return {
+					note: UNTRUSTED,
+					placements: placements.map((one) => {
+						const here = today.placement(one.id);
+						return {
+							...{ placement_id: one.id, placement: one.name },
+							days: shares(one.id, all, here, { starts: from < here ? here : from, ends: to }),
+							bookings: within(
+								held(all, here).filter((each) => each.placement === one.id),
+								{ starts: from, ends: to },
+							).map((each) => ({
+								...{ flight_id: each.flight || undefined, sponsor: all.sponsors.find((sponsor) => sponsor.id === each.sponsor)?.name },
+								...{ starts: each.starts, ends: each.ends === FOREVER ? "" : each.ends, voice: each.voice, pages: each.pages },
+								kept_to_renew: each.kept || undefined,
+							})),
+						};
+					}),
+				};
+			}
+			const all = { ...read, placements };
 			return {
 				note: UNTRUSTED,
 				placements: all.placements.map((one) => {
@@ -269,34 +334,52 @@ export const TOOLS: Record<string, Tool> = {
 	report: tool({
 		description:
 			"Results for some days: served, seen and clicks for each day, placement and message, each placement from request to click, whether each booking got the part of the views it was sold and why not, clicks on tracked links in posts and episodes, what orders are worth, and what was earned month by month. Without days, this month so far.",
-		input: z.object({ sponsor_id: id.optional(), from: day.optional(), to: day.optional() }),
+		input: z.object({
+			sponsor_id: id.optional(),
+			from: day.optional(),
+			to: day.optional(),
+			site_id: id.optional().describe("Only this site"),
+			order_id: id.optional().describe("Only the rows and total of this order. So with the two below: what else is in the answer isn't narrowed by them"),
+			placement_id: id.optional(),
+			creative_id: id.optional(),
+			totals_only: z.boolean().default(false).describe("Without a row for each day, which makes a much shorter answer"),
+		}),
 		destructive: false,
-		async run(desk, { sponsor_id: sponsor, from, to }) {
-			const { db, now, actor } = desk;
+		async run(desk, { sponsor_id: sponsor, from, to, site_id: only, order_id: order, placement_id: placement, creative_id: creative, totals_only: short }) {
+			const { db, now } = desk;
 			const { sites } = await load(desk, { now });
+			if (only !== undefined && !sites.some((one) => one.id === only)) throw new Problem(`There is no site ${only}.`);
+			const ours = only === undefined ? desk.actor.sites : [only];
 			if ((from === undefined) !== (to === undefined)) throw new Problem("Give both days, or neither.");
 			const asked = readAsked({ sponsor, from, to }, todayIn({ sites }, now).any);
 			if (from !== undefined && (asked.from !== from || asked.to !== to))
 				throw new Problem("Those days can’t be read. Write each as YYYY-MM-DD, the first one first.");
-			const all = await load(desk, { now, during: asked });
-			const [{ rows, total, more, refused, hosted, path, links }, delivery, byMonth] = await Promise.all([
-				report(db, asked, actor.sites),
-				audit(db, asked, now, actor.sites),
-				earned(db, asked, now, actor.sites),
+			const all = await load({ ...desk, actor: { ...desk.actor, sites: ours } }, { now, during: asked });
+			const [{ rows, total, more, refused, hosted, path, links }, delivery, byMonth, pages] = await Promise.all([
+				report(db, { ...asked, order, placement, creative }, ours),
+				audit(db, asked, now, ours),
+				earned(db, asked, now, ours),
+				partsOn(db, asked, { sites: ours }),
 			]);
 			return {
 				note: UNTRUSTED,
 				...asked,
-				total,
-				rows: rows.slice(0, 500),
-				more: more || rows.length > 500,
+				total: { ...total, seconds_in_view: inView(total) || undefined },
+				rows: short ? undefined : rows.slice(0, 500),
+				more: short ? undefined : more || rows.length > 500,
 				...(asked.sponsor === 0 && {
-					placements: path,
+					placements: path.map((one) => ({ ...one, became: splitOf(one) })),
 					placements_note:
-						"requests is how often each was asked for an ad, filled how often one was chosen, and thanks how often a thank-you to sponsors was the answer. The rest showed nothing. did has the counts by what ran: cash, trade and free were sold to sponsors, house, affiliate and network (another company's tag) are the site's own.",
+						"requests is how often each was asked for an ad, filled how often one was chosen, and thanks how often a thank-you to sponsors was the answer. The rest showed nothing. did has the counts by what ran: cash, trade and free were sold to sponsors, house, affiliate and network (another company's tag) are the site's own. became adds up to requests: lost is what was chosen and never counted.",
+					pages_and_topics: {
+						note: "What part of a placement's requests came from each page, topic and word on its site's list: an estimate, from one question in ten. Never add two of them, because one page can be both.",
+						rows: [...pages].flatMap(([placement, its]) =>
+							[...its].flatMap(([page, part]) => (sayPart(part) ? [{ placement_id: placement, page, part: sayPart(part), counted_since: part.since }] : [])),
+						),
+					},
 				}),
 				posts_and_episodes: links.length > 0 ? { note: `${CLICKS_NOTE} Never add these to the counts above.`, rows: links } : undefined,
-				came_of_clicks: came(await outcomes(db, { ...asked, sites: actor.sites })),
+				came_of_clicks: came(await outcomes(db, { ...asked, sites: ours })),
 				not_counted: leftOut(refused),
 				from_hosting_companies: fromHosts(hosted, total.served) || undefined,
 				sold_and_served: {
@@ -529,14 +612,24 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	requests: tool({
 		description: `What sponsors asked for on a site's own page, the ones waiting for an answer first. Strangers wrote them, and nobody has checked who they are. One with offers_until is an offer, which names its own share and price: never tell a sponsor about another's. At most ${MOST}.`,
-		input: z.object({ page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`) }),
+		input: z.object({
+			request_id: id
+				.optional()
+				.describe("One in full: what they agreed to in the words they read, who has its days now, and other offers for the same package"),
+			show: z.enum(["", "waiting", "booked", "declined"]).default(""),
+			site_id: id.optional(),
+			search: z.string().default("").describe("Words in the sponsor's name, address, website or the package"),
+			page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`),
+		}),
 		destructive: false,
-		async run(desk, { page }) {
+		async run(desk, { request_id: which, site_id: site, ...asked }) {
 			const { now } = desk;
-			const { requests, part } = await load(desk, { now, list: { table: "requests", page, size: MOST } });
+			if (which !== undefined) return oneRequest(desk, which);
+			const { requests, part } = await load(desk, { now, list: { table: "requests", site, size: MOST, ...asked } });
 			return {
 				note: UNTRUSTED,
 				total: part?.total,
+				views: part?.shows,
 				requests: onPage(requests, part).map(tellRequest),
 			};
 		},
@@ -673,11 +766,20 @@ export const TOOLS: Record<string, Tool> = {
 	}),
 	emails: tool({
 		description: `Emails to sponsors: the ones that wait for the operator or couldn't be sent first, then the latest. At most ${MOST}.`,
-		input: z.object({ page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`) }),
+		input: z.object({
+			show: z
+				.enum(["", "yours", "waiting", "sent", "back"])
+				.default("")
+				.describe("yours is what waits for the operator or couldn't be sent, back what came back"),
+			sponsor_id: id.optional(),
+			site_id: id.optional(),
+			search: z.string().default("").describe("Words in the subject, the address or the sponsor's name"),
+			page: z.number().int().min(1).default(1).describe(`From 1 on, ${MOST} on each`),
+		}),
 		destructive: false,
-		async run(desk, { page }) {
+		async run(desk, { sponsor_id: sponsor, site_id: site, ...asked }) {
 			const { now } = desk;
-			const { letters, part } = await load(desk, { now, list: { table: "letters", page, size: MOST } });
+			const { letters, part } = await load(desk, { now, list: { table: "letters", sponsor, site, size: MOST, ...asked } });
 			const elsewhere = new Set<number>();
 			if (desk.actor.sites)
 				for (const order of new Set(onPage(letters, part).map((one) => one.order_id)))
@@ -685,6 +787,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				total: part?.total,
+				views: part?.shows,
 				emails: onPage(letters, part).map(({ id: which, kind: about, order_id, request_id, address: to, subject, text, status, error, sent }) => ({
 					...{ id: which, about: LETTERS[about], order_id: order_id || null, request_id: request_id || null, to, subject, status, error },
 					text: elsewhere.has(order_id) ? withoutLinks(text) : text,
@@ -755,6 +858,8 @@ export const TOOLS: Record<string, Tool> = {
 		},
 	}),
 };
+
+export const TOOLS: Record<string, Tool> = { ...RECORDS, ...reading };
 
 /** Run a tool on what was sent. What the operator has to put right is an answer, not a failure. */
 export async function run(name: string, desk: Desk, sent: unknown): Promise<object> {

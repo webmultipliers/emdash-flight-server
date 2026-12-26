@@ -171,6 +171,8 @@ interface Call {
 	people?: boolean;
 	/** Whether it changes nothing it is asked about, so that only what is read has to be of the key's sites. */
 	reads?: boolean;
+	/** Whether it is about something that has no sites, so it takes a key for every site. */
+	every?: boolean;
 	/** The records it changes. */
 	about?: (sent: Sent) => About;
 }
@@ -209,9 +211,27 @@ export const CALLS_OF: Record<string, Call> = {
 	images: {
 		least: "read",
 		reads: true,
+		every: true,
 		says: "The pictures, films and recordings that ads can use, by key. The media library has no sites, so it takes a key for every site.",
 	},
 	requests: { least: "read", reads: true, says: "What sponsors asked for on a site’s own page, the ones that wait for an answer first. Strangers wrote them." },
+	quote: { least: "read", reads: true, says: "What a package costs from a day on, rule by rule, as a sponsor would read it. Nothing is kept." },
+	find: { least: "read", reads: true, says: "Find any record by a few words or its number, whatever its kind." },
+	deals: { least: "read", reads: true, says: "Where each deal stands, and what waits for the operator." },
+	server: {
+		least: "read",
+		reads: true,
+		every: true,
+		says: "How the server is: its version, how much of its Cloudflare plan it used, and jobs that stopped. It takes a key for every site.",
+	},
+	activity: { least: "read", reads: true, says: "What was changed here, and through what, the latest first." },
+	website_code: {
+		least: "read",
+		reads: true,
+		says: "What to put on a website or in an email: the script, the slots, the tags and the site’s public addresses.",
+	},
+	check_page: { least: "sell", reads: true, says: "Open one page of a site, and get what is wrong with its script and slots, and its topics." },
+	try_change: { least: "read", reads: true, says: "How a day that is over would have been split with another booking or share. Nothing is changed." },
 	book: {
 		least: "draft",
 		says: "Book an ad in some placements, as a draft that doesn’t run until someone authorizes its order. The same booking name gives the same order again, so it is safe to repeat.",
@@ -295,7 +315,7 @@ const has = (key: ApiKey, name: string): boolean =>
 	Object.hasOwn(CALLS_OF, name) &&
 	RANK.indexOf(key.may) >= RANK.indexOf(CALLS_OF[name].least) &&
 	(key.people === 1 || !CALLS_OF[name].people) &&
-	!(name === "images" && key.sites !== "");
+	!(CALLS_OF[name].every && key.sites !== "");
 
 /** What is about people in each kind of record: whom to write to, and what the operator noted about them. */
 const PERSONAL: Record<string, string[]> = {
@@ -306,15 +326,23 @@ const PERSONAL: Record<string, string[]> = {
 	sites: ["reply_to", "business", "pay_to"],
 };
 
+/** What is changed that names people, or repeats what is left out of its record. */
+const IN_PEOPLE = ["staff", "account", "waiting", "prospect", "site", "code", "server"];
+
 /** An answer without contact details, private links, what sponsors wrote and who works here. */
 export function impersonal(name: string, answer: Sent): Sent {
 	const without = (some: unknown, names: string[]) => Object.fromEntries(Object.entries(some as Sent).filter(([each]) => !names.includes(each)));
+	const NEVER = ["private_link", "signed_by", "receipt"];
 	const walk = (value: unknown): unknown => {
 		if (Array.isArray(value)) return value.map(walk);
 		if (typeof value !== "object" || value === null) return value;
 		const { kind, fields } = value as { kind?: unknown; fields?: unknown };
 		const its = typeof kind === "string" && typeof fields === "object" ? { ...value, fields: without(fields, PERSONAL[kind] ?? []) } : value;
-		return Object.fromEntries(Object.entries(its).map(([each, inside]) => [each, walk(inside)]));
+		return Object.fromEntries(
+			Object.entries(its)
+				.filter(([each]) => !NEVER.includes(each))
+				.map(([each, inside]) => [each, walk(inside)]),
+		);
 	};
 	const said = walk(answer) as Sent;
 	const kind = (said.record as { kind?: string } | undefined)?.kind ?? "";
@@ -328,7 +356,16 @@ export function impersonal(name: string, answer: Sent): Sent {
 		said.sponsor_said = { ...without(rest, ["talk"]), changes_waiting: waits.map((each) => without(each, ["note"])) };
 	}
 	if (Array.isArray(said.documents)) said.documents = said.documents.map((each) => without(each, ["link"]));
-	if (Array.isArray(said.requests)) said.requests = said.requests.map((each) => without(each, ["email", "note", "brief", "reply"]));
+	const OF_REQUEST = ["email", "note", "brief", "reply", "agreed"];
+	for (const list of ["requests", "other_offers"])
+		if (Array.isArray(said[list])) said[list] = (said[list] as unknown[]).map((each) => without(each, OF_REQUEST));
+	if (said.request) said.request = without(said.request, OF_REQUEST);
+	if (said.agreement) said.agreement = without(said.agreement, ["asked", "accepted"]);
+	// A prospect never asked to be here.
+	if (name === "deals") said.deals = (said.deals as Sent[]).filter((each) => !("prospect_id" in each));
+	if (name === "find") said.found = (said.found as Sent[]).filter((each) => each.kind !== "prospects");
+	if (name === "activity")
+		said.changes = (said.changes as Sent[]).filter((each) => !IN_PEOPLE.includes(each.about as string)).map((each) => without(each, ["who"]));
 	return said;
 }
 

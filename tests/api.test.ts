@@ -156,13 +156,21 @@ test("what a program can't send is refused in words, and changes nothing", async
 const sending = (its: Record<string, number>): Record<string, Record<string, unknown>[]> => ({
 	overview: [{}],
 	images: [{}],
-	inventory: [{}],
-	report: [{}, { from: day(-20), to: day(20) }],
-	requests: [{}],
-	emails: [{}],
+	inventory: [{}, { from: day(0), to: day(20) }],
+	report: [{}, { from: day(-20), to: day(20) }, { order_id: its.orders, totals_only: true }],
+	requests: [{}, { show: "waiting" }],
+	emails: [{}, { show: "yours" }],
+	quote: [{ package_id: its.packages, starts: day(5) }],
+	find: [{ words: "secret" }, { words: "person" }, { words: String(its.orders) }],
+	deals: [{ closed: true, proposals: true }],
+	server: [{}],
+	activity: [{}, { kind: "orders" }],
+	website_code: [{ site_id: its.sites }],
+	check_page: [{ site_id: its.sites, page: "https://elsewhere.example/" }],
+	try_change: [{ placement_id: its.placements }],
 	list: ["sites", "placements", "packages", "codes", "sponsors", "creatives", "orders", "flights", "mentions"].map((kind) => ({ kind })),
 	get: ["sites", "placements", "packages", "sponsors", "creatives", "orders", "flights", "mentions"].map((kind) => ({ kind, id: its[kind] })),
-	availability: [{ placement_id: its.placements }],
+	availability: [{ placement_id: its.placements }, { package_id: its.packages }],
 	test_request: [{ placement_id: its.placements }],
 	book: [
 		{ booking: "mine", creative_id: its.creatives, placements: [its.placements], kind: "house", starts: day(1) },
@@ -256,8 +264,10 @@ test("a key for one site reads and changes nothing of another", async () => {
 			const { status, told } = await call(name, one);
 			const about = JSON.stringify(one);
 			assert.ok(!/SECRET|secret\.example|777777/.test(JSON.stringify(told)), `${name} ${about}: ${JSON.stringify(told).slice(0, 300)}`);
-			const reads = CALLS_OF[name].reads && !["get", "availability", "test_request", "images"].includes(name);
-			assert.equal(status, reads ? 200 : name === "images" ? 403 : 422, `${name} ${about}: ${JSON.stringify(told).slice(0, 200)}`);
+			const { reads, every } = CALLS_OF[name];
+			// These name a record of the other site.
+			const asks = !["get", "availability", "test_request", "quote", "website_code", "check_page", "try_change"].includes(name);
+			assert.equal(status, every ? 403 : reads && asks ? 200 : 422, `${name} ${about}: ${JSON.stringify(told).slice(0, 200)}`);
 		}
 	for (const path of ["", "openapi.json"]) assert.ok(!JSON.stringify((await look(path)).told).includes("SECRET"), path);
 	assert.equal(kept(sqlite), before);

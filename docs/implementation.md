@@ -263,6 +263,8 @@ A link with an address of its own opens that address, so an ad can have several.
 
 **Consent.** An ad with another company's code can wait until the reader let that company in, and `${GDPR}`, `${GDPR_CONSENT_755}`, `${GPP_STRING}` and `${GPP_SID}` in a tag become what the reader chose: [consent.md](consent.md).
 
+**Who counts its clicks.** The ad's own page says that it was clicked, because yours can't see into it. A click on a page where the reader hasn't pressed anything yet isn't taken, in browsers that can tell. Past that you go by what the ad says, so take HTML ads only from companies you trust to count.
+
 **What it can't do.** An ad runs in a sandboxed frame. It can't read or change your page, or send readers anywhere without a click. It has no cookies or browser storage of its own, and a script that needs them stops with an error. So a tag that only works with cookies doesn't here. An ad that opens another page in its own frame by itself is taken down.
 
 **A picture for when it can't load.** Choose an image for the creative, and it shows, with the link, where the ad doesn't arrive within ten seconds. Without one, the slot closes.

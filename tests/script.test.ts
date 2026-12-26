@@ -576,6 +576,19 @@ test("an HTML ad runs in a sandboxed frame, and counts once it says it is there"
 	close();
 });
 
+test("an HTML ad's click isn't taken where the reader pressed nothing yet", async () => {
+	const { window, told, say, close } = await framedAd();
+	const activation = { hasBeenActive: false };
+	Object.defineProperty(window.navigator, "userActivation", { value: activation });
+	say({ step: "ready" });
+	say({ step: "click" });
+	assert.deepEqual(told, ["render"]);
+	activation.hasBeenActive = true;
+	say({ step: "click" });
+	assert.deepEqual(told, ["render", "click"]);
+	close();
+});
+
 test("an HTML ad that doesn't come shows its picture, or closes", async () => {
 	for (const img of ["A.png", ""]) {
 		const { window, slot, told, ad, frame, close } = await framedAd({ ...HTML, size: "300x250", img });

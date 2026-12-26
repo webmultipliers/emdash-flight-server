@@ -780,7 +780,8 @@
 			if (data.step === "height" && !size && data.height > 0) {
 				frame.height = Math.min(TALLEST, Math.ceil(data.height));
 			}
-			if (data.step === "click" && ready > 0) {
+			// The ad says itself that it was clicked. On a page where nobody pressed anything yet, in it or around it, that can't be.
+			if (data.step === "click" && ready > 0 && navigator.userActivation?.hasBeenActive !== false) {
 				happened(showing, "click");
 			}
 		};

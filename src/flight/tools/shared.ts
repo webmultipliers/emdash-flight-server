@@ -17,7 +17,9 @@ import { STEPS, TIERS } from "../engine.ts";
 import { MOST_WORDS, THANK_WORDS } from "../fills.ts";
 import { MOST_STEPS, REPORTS, ROLES, SENDING } from "../sending.ts";
 import { linkAddress, type Links } from "../links.ts";
-import { MOST_EARLY, MOST_LESS, MOST_MORE, suggested } from "../pricing.ts";
+import { MOST_EARLY, MOST_LESS, MOST_MORE, POSTS, suggested } from "../pricing.ts";
+import { readSizes } from "../pictures.ts";
+import type { Agreed } from "../requests.ts";
 import { ENDS_SOON, fromUnits, KINDS, MOST_PARTS, owing, PAYMENTS, STATUSES } from "../orders.ts";
 import { DEVICES, SOURCES, WEEKDAYS } from "../pages.ts";
 import { MONEY, NOTICE, ORIGINS } from "../political.ts";
@@ -39,6 +41,7 @@ import {
 	type Package,
 	Problem,
 	type Records,
+	type SponsorRequest,
 	sayLately,
 	standing,
 	type Table,
@@ -137,6 +140,7 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		enabled: "true or false",
 	},
 	packages: {
+		site_id: "only for one that is a post alone, without placements, when there are several sites; otherwise it is its placements' own",
 		name: "as sponsors see it",
 		about: "as sponsors see it",
 		placements: "a list of placement IDs, all of one site, with a kind of ad in common",
@@ -156,6 +160,9 @@ export const FIELDS: Record<Table, Record<string, string>> = {
 		days: "how many it runs, 1 to 366",
 		amount: "such as 750.00; empty is a price to agree on",
 		currency: "",
+		post: `the sponsored ${words(POSTS)} it holds, on its first day, or empty for none. Without placements, it is all the package holds`,
+		post_price:
+			"the part of amount that is for the post, such as 200.00; the rest is for the ad space. Empty while nobody split it. Seasons, rises and discounts then change only the ad space",
 		rate: "what 1,000 seen ads are worth to the operator, such as 10.00, or empty; the suggested price starts from it, and sponsors never see it",
 		seasons: `months that cost more or less, such as December +25%, July -20%; up to ${MOST_MORE}% more and ${MOST_LESS}% less, for the days in that month`,
 		rises: `what it costs more on days with little still free, such as last 50% +10%, last 25% +20%; a day counts for the smallest part it fits in, up to ${MOST_MORE}% more. It needs no share of its own: how much is free comes from the bookings`,
@@ -437,6 +444,49 @@ export function told(table: Table, id: number, all: Records, now: number) {
 		fields,
 	};
 }
+
+/** A request as it was sent. Each part is named, so that nothing gets out because a column was added. */
+export const asked = (one: SponsorRequest) => ({
+	id: one.id,
+	site_id: one.site_id,
+	status: one.status,
+	sent: new Date(one.at * 1000).toISOString(),
+	package_id: one.package_id || undefined,
+	package: one.package,
+	placements: one.placements,
+	pages: one.pages,
+	voice: one.voice,
+	whole: one.whole === 1,
+	starts: one.starts,
+	ends: one.ends,
+	placed_until: one.placed_until || undefined,
+	amount: one.amount === null ? null : fromUnits(one.amount, one.currency),
+	currency: one.currency,
+	price_steps: one.agreed ? (JSON.parse(one.agreed) as Agreed).steps : undefined,
+	code_id: one.code_id || undefined,
+	prepaid: one.prepaid === 1,
+	renew_days: one.renew_days,
+	post: one.post || undefined,
+	post_price: one.post_price === null ? undefined : fromUnits(one.post_price, one.currency),
+	brief: one.brief || undefined,
+	offers_until: one.offers_until || undefined,
+	offer_for: one.offer_for || undefined,
+	sponsored: one.sponsored,
+	website: one.website,
+	email: one.email,
+	sent_by: one.sent_by || undefined,
+	format: one.format,
+	title: one.title || undefined,
+	desc: one.desc,
+	ctatext: one.ctatext,
+	url: one.url,
+	alt: one.alt || undefined,
+	has_picture: one.img !== "",
+	pictures: one.img === "" ? undefined : 1 + readSizes(one.sizes).length,
+	note: one.note,
+	reply: one.reply,
+	order_id: one.order_id,
+});
 
 /** Days that are taken, and by whom. */
 export const spans = (days: Taken[], all: Records) =>

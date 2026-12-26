@@ -30,14 +30,13 @@ import { recordPayment, renew, renewsOn } from "./billing.ts";
 import { balances, creditsOf, endCredit, giveCredit, returnCredit, shortfall, useCredit } from "./credits.ts";
 import { linksOf, setLink, withoutLinks } from "./links.ts";
 import { fromUnits, KINDS } from "./orders.ts";
-import { readSizes } from "./pictures.ts";
 import { DEVICES, SOURCES } from "./pages.ts";
 import { FRAGMENT, PREVIEW_DAYS, previewToken } from "./preview.ts";
 import { actsIn, tellActs } from "./acts.ts";
 import { figuresOf } from "./figures.ts";
 import { outcomes } from "./outcomes.ts";
 import { type AdDid, adsDid, fromHosts, leftOut, money, readAsked, report } from "./report.ts";
-import { type Agreed, bookRequest, declineRequest } from "./requests.ts";
+import { bookRequest, declineRequest } from "./requests.ts";
 import { onSites } from "./sites.ts";
 import { onPage, type Want, wantOf } from "./load.ts";
 import { book, days, type Creative, history, Problem, remove, save, setPaused, setPreview, setArchived, homeFor } from "./store.ts";
@@ -52,6 +51,7 @@ import {
 	load,
 	FIELD_LIST,
 	UNTRUSTED,
+	asked as tellRequest,
 	asTyped,
 	told,
 	spans,
@@ -537,14 +537,7 @@ export const TOOLS: Record<string, Tool> = {
 			return {
 				note: UNTRUSTED,
 				total: part?.total,
-				requests: onPage(requests, part).map(({ key: _, agreed, answered: ___, img, sizes, original: ____, focus: _____, at, amount, ...one }) => ({
-					...one,
-					price_steps: agreed ? (JSON.parse(agreed) as Agreed).steps : undefined,
-					has_picture: img !== "",
-					pictures: img === "" ? undefined : 1 + readSizes(sizes).length,
-					sent: new Date(at * 1000).toISOString(),
-					amount: amount === null ? null : fromUnits(amount, one.currency),
-				})),
+				requests: onPage(requests, part).map(tellRequest),
 			};
 		},
 	}),

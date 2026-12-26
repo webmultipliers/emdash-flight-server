@@ -49,6 +49,36 @@ test("a booking is a draft, is made once, and runs when its order is authorized"
 	assert.equal((await history(db, "orders", first.order.id))[0].via, "mcp");
 });
 
+test("a package says what its post costs, and one that is a post alone needs its site", async () => {
+	const { db, ids } = await setUp();
+	const call = caller(db);
+	const both = await call("save", {
+		kind: "packages",
+		fields: { name: "Both", placements: [ids.placement], days: 7, voice: 25, amount: "700.00", currency: "USD", post: "post", post_price: "200.00" },
+	});
+	assert.equal(both.error, undefined);
+	assert.equal(both.record.fields.post, "post");
+	assert.equal(both.record.fields.post_price, "200.00");
+	await add(db, "sites", { name: "Second", key: "second", domains: "second.example", time_zone: "UTC" });
+	const post = { name: "Post", days: 1, amount: "300.00", currency: "USD", post: "episode" };
+	assert.match((await call("save", { kind: "packages", fields: post })).error, /site/i);
+	const alone = await call("save", { kind: "packages", fields: { ...post, site_id: ids.site } });
+	assert.equal(alone.record.fields.site_id, String(ids.site));
+});
+
+test("a request says its prices as they are read, and holds only what is named", async () => {
+	const { db, sqlite, ids } = await setUp();
+	sqlite
+		.prepare(
+			"INSERT INTO sponsor_requests (key, site_id, at, package, placements, pages, voice, starts, ends, amount, post, post_price, currency, sponsored, website, email, desc, ctatext, url, note) VALUES ('a-key', ?, ?, 'Both', '', '', 25, '2027-02-01', '2027-02-07', 70000, 'post', 20000, 'USD', 'Contoso', '', 'ada@contoso.example', 'x', 'x', 'https://contoso.example/', '')",
+		)
+		.run(ids.site, NOW);
+	const [one] = (await caller(db)("requests")).requests;
+	assert.equal(one.amount, "700.00");
+	assert.equal(one.post_price, "200.00");
+	for (const name of ["key", "form", "issues", "dates", "original", "agreed", "img"]) assert.ok(!(name in one), name);
+});
+
 test("a booking whose order was deleted can be made again", async () => {
 	const { db, ids } = await setUp();
 	const call = (name: string, input: object) =>

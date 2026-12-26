@@ -632,6 +632,8 @@ export interface Lately {
 	clicks: number;
 	/** Whether pages asked it for ads before those days too, so that all 30 of them say something. */
 	whole: boolean;
+	/** Whether it is in an email, where served is how often its picture was loaded, and nothing is seen. */
+	email: boolean;
 	/** Each of those days with anything on it, in no order. */
 	days: { day: string; served: number; seen: number }[];
 	/** What each listed page, topic or word had of the requests, where that was asked for. */
@@ -648,7 +650,7 @@ export async function lately(db: D1Database, today: string, site = 0, pages?: st
 	const [days, before] = await db.batch([
 		db
 			.prepare(
-				`SELECT placement_id AS id, day, SUM(requests) AS requests, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM (
+				`SELECT placement_id AS id, day, (SELECT position FROM placements p WHERE p.id = placement_id) = 'email' AS email, SUM(requests) AS requests, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks FROM (
 				SELECT placement_id, day, requests, 0 AS served, 0 AS seen, 0 AS clicks FROM requests WHERE day >= ?1 AND requests > 0
 				UNION ALL SELECT placement_id, day, 0, served, seen, clicks FROM totals WHERE day >= ?1 AND served > 0
 			) WHERE ?2 = 0 OR placement_id IN (SELECT id FROM placements WHERE site_id = ?2) GROUP BY placement_id, day`,
@@ -659,7 +661,7 @@ export async function lately(db: D1Database, today: string, site = 0, pages?: st
 	]);
 	const old = new Set((before.results as { id: number }[]).map((one) => one.id));
 	const did = new Map<number, Lately>();
-	for (const { id, day, requests, served, seen, clicks } of days.results as (Omit<Lately, "since" | "days" | "whole"> & { id: number; day: string })[]) {
+	for (const { id, day, email, requests, served, seen, clicks } of days.results as (Omit<Lately, "since" | "days" | "whole"> & { id: number; day: string })[]) {
 		const one = did.get(id) ?? { since: day, requests: 0, served: 0, seen: 0, clicks: 0, days: [] };
 		did.set(id, {
 			since: day < one.since ? day : one.since,
@@ -668,6 +670,7 @@ export async function lately(db: D1Database, today: string, site = 0, pages?: st
 			seen: one.seen + seen,
 			clicks: one.clicks + clicks,
 			whole: old.has(id),
+			email: Boolean(email),
 			days: [...one.days, { day, served, seen }],
 		});
 	}
@@ -679,11 +682,18 @@ export async function lately(db: D1Database, today: string, site = 0, pages?: st
 export function sayLately(did: (Lately | undefined)[], somePages = false): string {
 	const some = did.filter((one) => one !== undefined);
 	if (some.length === 0) return t`No history yet: nothing asked for an ad here in the last ${LATELY} days.`;
-	const sum = (name: "requests" | "served" | "seen") => some.reduce((so, one) => so + one[name], 0).toLocaleString(locale());
-	const since = some.map((one) => one.since).sort()[0];
-	return t`In the last ${LATELY} days: asked for an ad ${sum("requests")}, served ${sum("served")}, seen ${sum("seen")}. The first was on ${written(since)}.${
+	const [web, mail] = [some.filter((one) => !one.email), some.filter((one) => one.email)];
+	const loaded =
+		mail.length > 0
+			? t`In the last ${LATELY} days, the picture in emails was loaded ${mail.reduce((so, one) => so + one.served, 0).toLocaleString(locale())} times. A load is not a reader, and it is what happened, not a promise.`
+			: "";
+	if (web.length === 0) return loaded;
+	const sum = (name: "requests" | "served" | "seen") => web.reduce((so, one) => so + one[name], 0).toLocaleString(locale());
+	const since = web.map((one) => one.since).sort()[0];
+	const counted = t`In the last ${LATELY} days: asked for an ad ${sum("requests")}, served ${sum("served")}, seen ${sum("seen")}. The first was on ${written(since)}.${
 		somePages ? t` This is for every page, not only the ones chosen.` : ""
 	} It is what happened, not a promise.`;
+	return [counted, loaded].filter(Boolean).join(" ");
 }
 
 /** The link a flight's readers open on its first ad or another, with its site's UTM tags. */

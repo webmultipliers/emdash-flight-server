@@ -262,6 +262,7 @@ test("what a placement did in 30 days is there to price it, and sponsors see it 
 			seen: 800,
 			clicks: 3,
 			whole: true,
+			email: false,
 			days: [
 				{ day: "2026-12-12", served: 0, seen: 0 },
 				{ day: "2027-01-10", served: 1200, seen: 800 },

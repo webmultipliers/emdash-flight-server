@@ -1206,5 +1206,10 @@ export default {
 		"في الرسائل البريدية، حُمِّلت صورته {0} مرة. التحميل ليس قارئًا: بعض برامج البريد تحمّل الصور سواء قُرئت الرسالة أم لا، لذلك لا يُحسب شيء في الرسالة على أنه شوهد.",
 	" About {0} of the loads came from such a program.": " نحو {0} من مرات التحميل جاءت من برنامج كهذا.",
 	" {0} more clicks looked automatic, and aren’t among the clicks.": " {0} نقرة أخرى بدت آلية، وليست ضمن النقرات.",
+	"In emails, its picture was loaded {0} times and clicked {1} times.": "في الرسائل البريدية، حُمِّلت صورته {0} مرة ونُقر عليها {1} مرة.",
+	"A load in an email is not a reader: some mail programs load pictures whether or not an email is read. So nothing in an email is counted as seen.":
+		"التحميل في رسالة بريدية ليس قارئًا: بعض برامج البريد تحمّل الصور سواء قُرئت الرسالة أم لا. لذلك لا يُحسب شيء في الرسالة على أنه شوهد.",
+	"In the last {0} days, the picture in emails was loaded {1} times. A load is not a reader, and it is what happened, not a promise.":
+		"في آخر {0} يومًا، حُمِّلت الصورة في الرسائل البريدية {1} مرة. التحميل ليس قارئًا، وهذا ما حدث وليس وعدًا.",
 	"Clicked {0} of the times its picture was loaded.": "نُقر عليه في {0} من مرات تحميل صورته.",
 } satisfies Words;

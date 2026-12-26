@@ -33,7 +33,7 @@ A file holds up to 5,000 rows, and an address that asks for more says so instead
 
 | File | One row for each | Columns |
 | --- | --- | --- |
-| `results` | ad, placement and day | day, site, placement, sponsor, ad, served, seen, clicks, seconds, timed |
+| `results` | ad, placement and day | day, site, placement, sponsor, ad, served, seen, clicks, seconds, timed, in_email. Where that is yes, served is how often the picture was loaded, and seen is always 0 |
 | `links` | post or episode | day, sponsor, kind, name, address, reached, clicks, automatic |
 | `outcomes` | thing that came of the clicks, and day | day, order_id, creative_id, sponsor, about, what, times, said_by, clicks |
 | `figures` | [number of your own](bookings.md#add-numbers-of-your-own) on an order, by its first day | id, order_id, sponsor, name, number, starts, ends, source |

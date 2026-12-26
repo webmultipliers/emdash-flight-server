@@ -44,6 +44,8 @@ export interface Row {
 	/** The seconds its showings stayed in view once they were seen, and how many showings said so. Only on a site that counts it. */
 	seconds: number;
 	timed: number;
+	/** Whether the placement is in an email, where served is how often the picture was loaded, and nothing is seen. */
+	email: boolean;
 }
 
 /**
@@ -60,7 +62,10 @@ export const TIME_NOTE =
 export interface Report extends Asked {
 	rows: Row[];
 	/** Every row together, also the ones that aren't in it. */
-	total: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed">;
+	total: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed"> & {
+		/** How many of those served were loads in an email. */
+		loads: number;
+	};
 	/** Whether there was more than a report holds. */
 	more: boolean;
 	refused: { reason: string; refused: number }[];
@@ -115,6 +120,15 @@ export const MOST_ROWS = 5000;
 export const NOTE = asWords(
 	"Served: the message was drawn on a page someone could see. Seen: at least half of it was in view for one second. Repeats, known bots and reports that couldn't be verified are left out. Only a bot that says what it is can be known. Readers who block ads aren't counted. The numbers are a guide and aren't independently accredited.",
 );
+
+/** What a load in an email is, and why nothing there is seen. */
+export const MAIL_NOTE = asWords(
+	"A load in an email is not a reader: some mail programs load pictures whether or not an email is read. So nothing in an email is counted as seen.",
+);
+
+/** What an ad did in emails, for its sponsor. */
+export const saidInEmails = ({ served, clicks }: Pick<Row, "served" | "clicks">): string =>
+	t`In emails, its picture was loaded ${served.toLocaleString(locale())} times and clicked ${clicks.toLocaleString(locale())} times.`;
 
 /** Why something wasn't counted, for one of them and for more. */
 const LEFT_OUT: Record<string, [string, string]> = asWords({
@@ -189,10 +203,11 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 	const [rows, refused, path, earlier, ran, hosts, names] = await db.batch([
 		db
 			.prepare(
-				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc, ${BY_DAY.map((name) => `c.${name}`).join(", ")},
+				`SELECT t.day, s.name AS site, s.time_zone, p.name AS placement, p.position = 'email' AS email, o.name AS sponsor, t.creative_id, c.format, c.title, c.alt, c.desc, ${BY_DAY.map((name) => `c.${name}`).join(", ")},
 					SUM(t.served) AS served, SUM(t.seen) AS seen, SUM(t.clicks) AS clicks, SUM(t.seconds) AS seconds, SUM(t.timed) AS timed,
 					SUM(SUM(t.served)) OVER () AS all_served, SUM(SUM(t.seen)) OVER () AS all_seen, SUM(SUM(t.clicks)) OVER () AS all_clicks,
-					SUM(SUM(t.seconds)) OVER () AS all_seconds, SUM(SUM(t.timed)) OVER () AS all_timed
+					SUM(SUM(t.seconds)) OVER () AS all_seconds, SUM(SUM(t.timed)) OVER () AS all_timed,
+					SUM(SUM(CASE WHEN p.position = 'email' THEN t.served ELSE 0 END)) OVER () AS all_loads
 				FROM ${BY_AD} t JOIN sites s ON s.id = t.site_id JOIN placements p ON p.id = t.placement_id
 				JOIN creatives c ON c.id = t.creative_id JOIN sponsors o ON o.id = c.sponsor_id
 				WHERE t.day BETWEEN ?1 AND ?2 AND (?3 = 0 OR o.id = ?3) AND ${of("t.site_id")}
@@ -242,7 +257,7 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 	const listing = parted.size === 0 ? [] : (names.results as { id: number; site: string; placement: string; pages: string }[]);
 	const did = ran.results as (Pick<Row, "served" | "seen" | "clicks"> & { placement_id: number; ran: string })[];
 	const said = wording(earlier.results as Earlier[]);
-	const all = (rows.results as Counted[]).map(({ day, site, placement, sponsor: name, served, seen, clicks, seconds, timed, ...ad }) => ({
+	const all = (rows.results as Counted[]).map(({ day, site, placement, sponsor: name, served, seen, clicks, seconds, timed, email, ...ad }) => ({
 		day,
 		site,
 		placement,
@@ -253,15 +268,16 @@ export async function report(db: D1Database, { sponsor, from, to, order = 0, pla
 		clicks,
 		seconds,
 		timed,
+		email: Boolean(email),
 	}));
-	const [whole] = rows.results as { all_served: number; all_seen: number; all_clicks: number; all_seconds: number; all_timed: number }[];
+	const [whole] = rows.results as { all_served: number; all_seen: number; all_clicks: number; all_seconds: number; all_timed: number; all_loads: number }[];
 	return {
 		sponsor,
 		from,
 		to,
 		total: {
 			...{ served: whole?.all_served ?? 0, seen: whole?.all_seen ?? 0, clicks: whole?.all_clicks ?? 0 },
-			...{ seconds: whole?.all_seconds ?? 0, timed: whole?.all_timed ?? 0 },
+			...{ seconds: whole?.all_seconds ?? 0, timed: whole?.all_timed ?? 0, loads: whole?.all_loads ?? 0 },
 		},
 		rows: all.slice(0, MOST_ROWS),
 		more: all.length > MOST_ROWS,
@@ -304,10 +320,11 @@ export function cell(value: string | number): string {
 export function csv(name: string, { from, to, rows, total, more, refused, hosted, links }: Report): string {
 	// Only a file with a timed showing in it has the column, so the others stay as they were.
 	const timed = total.timed > 0;
-	const numbers = (one: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed">) => [
+	// What an email loads is never seen, so it is no part of what could have been.
+	const numbers = (one: Pick<Row, "served" | "seen" | "clicks" | "seconds" | "timed">, loads: number) => [
 		one.served,
-		one.seen,
-		percent(one.seen, one.served),
+		loads > 0 && loads === one.served ? "" : one.seen,
+		percent(one.seen, one.served - loads),
 		one.clicks,
 		percent(one.clicks, one.served),
 		...(timed ? [inView(one)] : []),
@@ -316,13 +333,14 @@ export function csv(name: string, { from, to, rows, total, more, refused, hosted
 		["Sponsor", name],
 		["Dates", `${from} to ${to}`],
 		["How it is counted", timed ? `${NOTE} ${TIME_NOTE}` : NOTE],
+		...(total.loads > 0 ? [["In emails", `For a placement in an email, served is how often its picture was loaded. ${MAIL_NOTE}`]] : []),
 		["Left out", leftOut(refused)],
 		...(hosted > 0 ? [["From hosting companies", fromHosts(hosted, total.served)]] : []),
 		...(more ? [["Note", `This file holds the latest ${MOST_ROWS} rows. Choose fewer days to get the rest. The total counts them all.`]] : []),
 		[],
 		["Day", "Website", "Placement", "Message", "Served", "Seen", "Seen rate", "Clicks", "Click rate", ...(timed ? ["Time in view"] : [])],
-		...[...rows].reverse().map((one) => [one.day, one.site, one.placement, one.message, ...numbers(one)]),
-		["Total", "", "", "", ...numbers(total)],
+		...[...rows].reverse().map((one) => [one.day, one.site, one.placement, one.message, ...numbers(one, one.email ? one.served : 0)]),
+		["Total", "", "", "", ...numbers(total, total.loads)],
 		...(links.length > 0
 			? [
 					[],

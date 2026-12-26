@@ -40,7 +40,7 @@ function median(numbers: number[]): number | null {
 const FACTS: Record<Beside["what"], (did: Lately) => number | null> = {
 	asked: (did) => did.requests,
 	served: (did) => did.served,
-	seen: (did) => (did.served > 0 ? (did.seen / did.served) * 100 : null),
+	seen: (did) => (did.served > 0 && !did.email ? (did.seen / did.served) * 100 : null),
 	clicked: (did) => (did.served > 0 ? (did.clicks / did.served) * 100 : null),
 };
 

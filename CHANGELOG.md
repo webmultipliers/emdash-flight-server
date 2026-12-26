@@ -14,10 +14,14 @@ You can read what every AI app asked your server for, and not only what it chang
 
 ## 0.100.3
 
-AI apps get their answers again when they ask for several things at once. No tool changed, so Agent access stays on.
+AI apps get their answers again when they ask for several things at once, ads in emails are no longer reported as “Seen 0”, and you hear when an update turns your AI app’s tools off. No tool changed, so Agent access stays on.
 
 - **Put right:** an AI app could be told “Service Unavailable”, most of all when it called several tools together. Each of its requests took about 250 milliseconds of computing, because EmDash checked your consent to the tools once for every tool. It checks once now, and a request takes about a tenth of that. Cloudflare’s free plan allows 10 milliseconds, so it can still refuse one now and then. [What to do then](docs/ai.md#if-it-says-the-server-is-unavailable).
 - **What fails in the admin or for an AI app is counted**, on the Overview, in the email about many failures and in what an AI app reads about your server. Until now only ads, sponsors’ pages and the API were. What Cloudflare stops itself, the server can’t see: its dashboard counts that.
+- **Put right:** for an ad in an email, a sponsor’s results email, account and results file said that nobody saw it. Nothing in an email can be counted as seen, so they now say how often its picture was loaded and clicked, apart from what the ad did on the website. What a package says it did lately does the same, and a loaded picture no longer pulls down the share that was seen.
+- **A price can’t be suggested for a placement in an email**, and the package says why. It used to say that too few people saw it.
+- **The `results` file for spreadsheets has one more column at the end**, `in_email`, with `yes` or `no`.
+- **An update that changes a tool turns your AI app’s tools off until you allow them again.** The Overview now says so, with a button to the switch, and administrators get one email.
 
 ## 0.100.2
 

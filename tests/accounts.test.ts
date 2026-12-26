@@ -183,6 +183,19 @@ test("an agency that runs five sponsors has one sign-in, and sees the bookings o
 	assert.ok(sponsor > 0);
 });
 
+test("an account says what an ad did in emails apart, and never that nobody saw it there", async () => {
+	const { db, sqlite, member, sponsored } = await server();
+	const { sponsor, order } = await sponsored("Aster");
+	const { see } = await member(sponsor);
+	const news = await add(db, "placements", { site_id: "1", name: "Newsletter", key: "news", position: "email", sizes: ["600x100"] });
+	sqlite.exec(`UPDATE flights SET placement_id = ${news} WHERE order_id = ${order}`);
+	sqlite.exec(`INSERT INTO totals (day, site_id, placement_id, creative_id, flight_id, served, seen, clicks)
+		SELECT starts, 1, placement_id, creative_id, id, 40, 0, 2 FROM flights WHERE order_id = ${order}`);
+	const { text } = await see("/account");
+	assert.match(text, /In emails, its picture was loaded 40 times and clicked 2 times/);
+	assert.doesNotMatch(text, /Seen 0/);
+});
+
 test("an account opens nothing it isn't linked to, on any page and with any form", async () => {
 	const { db, sqlite, sponsored, member, browser } = await server();
 	const [mine, secret] = [await sponsored("Aster"), await sponsored("SECRET")];

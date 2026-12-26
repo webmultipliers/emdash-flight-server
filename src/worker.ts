@@ -1,5 +1,6 @@
 import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
+import { lookAtTools, toolsDue } from "./flight/agent.ts";
 import { due, sendAlerts } from "./flight/alerts.ts";
 import { watched, writeFailed } from "./flight/failed.ts";
 import { letterDue, sendLetters } from "./flight/letters.ts";
@@ -85,18 +86,21 @@ export default class extends EmDashWorker {
 		this.ctx.waitUntil(writeUsed(FLIGHT_DB, now));
 	}
 
-	/** Email what waits for the administrators, and for sponsors. EmDash is started only when something does. */
+	/** Email what waits for the administrators, and for sponsors, and look at the AI tools after an update. EmDash is started only when something does. */
 	private async alert(now: number): Promise<void> {
 		const { FLIGHT_DB, DB: users } = this.env as FlightEnv & Required<SetupEnv>;
 		const db = metered(FLIGHT_DB, "jobs");
-		const [alerts, letters] = await Promise.all([due(db, now), letterDue(db, now)]);
-		if (!alerts && !letters) return;
+		const [alerts, letters, tools] = await Promise.all([due(db, now), letterDue(db, now), toolsDue(db)]);
+		if (!alerts && !letters && !tools) return;
 		const { withEmDashRuntime } = await import("emdash/middleware");
-		await withEmDashRuntime(async ({ email }) => {
-			if (!email) return;
-			if (letters) await sendLetters(db, email, now);
+		await withEmDashRuntime(async (emdash) => {
+			const { email } = emdash;
+			if (email && letters) await sendLetters(db, email, now);
 			// After those, so one that failed is told in the same minute.
-			await sendAlerts(db, users, email, now);
+			if (email && (alerts || letters)) await sendAlerts(db, users, email, now);
+			// Last, so that no email waits for it. What it finds is sent a minute later.
+			if (tools)
+				await lookAtTools(db, users, emdash, now).catch((error) => console.error("[flight] Whether the AI tools are still on wasn't looked at:", error));
 		});
 	}
 }

@@ -111,8 +111,10 @@ test("the server remembers when a version first ran, and says how to go back", a
 	assert.equal(Date.parse(momentBefore(ran[0])) / 1000, NOW - 360);
 
 	const all = await everything(db);
-	const draw = (view: "overview" | "version", now = NOW, list = ran) =>
-		JSON.stringify(screen({ view }, all, { changes: [], days: [], images: [], ran: list }, "https://flight.example", now));
+	const draw = (view: "overview" | "version", now = NOW, list = ran, toolsOff = false) =>
+		JSON.stringify(screen({ view }, all, { changes: [], days: [], images: [], ran: list, toolsOff }, "https://flight.example", now));
+	assert.match(draw("overview", NOW, ran, true), /can’t use this server until you allow it[\s\S]*flight\.example\/_emdash\/admin\/plugins-manager/);
+	assert.doesNotMatch(draw("overview"), /until you allow it/);
 	assert.match(draw("overview"), /updated to 0\.3\.0[\s\S]*ran 0\.2\.0 before/);
 	assert.doesNotMatch(draw("overview", NOW + 8 * 86400), /was updated/);
 	assert.doesNotMatch(draw("overview", NOW, [ran[1], ran[0]]), /was updated/, "going back is no update");

@@ -13,6 +13,8 @@
  */
 
 import { failed } from "./failed.ts";
+import { isEmail } from "./positions.ts";
+import { saidInEmails, sum } from "./report.ts";
 import { type Account, accountPage, anyone, linkedTo, opens, ROLES, shownTo } from "./accounts.ts";
 import { answersFor } from "./approvals.ts";
 import { readBody } from "./body.ts";
@@ -274,10 +276,14 @@ async function home(request: Request, session: Session, { db, now, script }: Por
 function line(booked: Records, where: string, stage: string, waits: boolean, whole: boolean): string {
 	const [order] = booked.orders;
 	const ad = booked.creatives.map(saying).find(Boolean) || t`Your ad`;
-	const sum = (name: "seen" | "clicks") => booked.flights.reduce((so, one) => so + one[name], 0).toLocaleString(locale());
-	const counted = booked.flights.some((one) => one.served > 0)
-		? `<p class="hint">${t`Seen ${sum("seen")} times, clicked ${sum("clicks")} times on the website`}</p>`
-		: "";
+	const inEmails = new Set(booked.placements.filter((one) => isEmail(one.position)).map((one) => one.id));
+	const web = sum(booked.flights.filter((one) => !inEmails.has(one.placement_id)));
+	const mail = sum(booked.flights.filter((one) => inEmails.has(one.placement_id)));
+	const counted = `${
+		web.served > 0
+			? `<p class="hint">${t`Seen ${web.seen.toLocaleString(locale())} times, clicked ${web.clicks.toLocaleString(locale())} times on the website`}</p>`
+			: ""
+	}${mail.served > 0 ? `<p class="hint">${saidInEmails(mail)}</p>` : ""}`;
 	return `<li><h3><a href="${accountPage(whole ? "order" : "results", order.id)}">${esc(ad)}</a></h3><p>${t`${esc(stage)} on ${esc(where)}${waits ? `${t`. <strong>It waits for you.</strong>`}` : ""}`}</p>
 		<p class="hint">${esc(span(order.starts, order.ends))}</p>${counted}${whole && order.status !== "draft" ? `<p><a href="${accountPage("results", order.id)}">${t`Results`}</a></p>` : ""}</li>`;
 }

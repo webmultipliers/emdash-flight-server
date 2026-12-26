@@ -20,7 +20,8 @@ import { creativeProblems, isWorded, ownOf, wordsIn } from "./creative.ts";
 import { type Invoice, invoiceAddress } from "./invoices.ts";
 import { linkAddress, linksOf, newKey } from "./links.ts";
 import { canRenew, lapsed, owing, type Part, priceIn, renewed, renewsUntil, schedule, shared } from "./orders.ts";
-import { fromHosts, leftOut, NOTE, percent, type Report, sum } from "./report.ts";
+import { isEmail } from "./positions.ts";
+import { fromHosts, leftOut, MAIL_NOTE, NOTE, percent, type Report, saidInEmails, sum } from "./report.ts";
 import { adsIn, isOwn, lacking, type Need, needsOf, remindable, timeLeft } from "./needs.ts";
 import { isPayableHere, payAccount } from "./pay.ts";
 import { ready } from "./schema.ts";
@@ -342,24 +343,37 @@ async function report(
 	if (!days) return null;
 	const its = "flight_id IN (SELECT id FROM flights WHERE order_id = ?1)";
 	const read = (what: string) => db.prepare(what).bind(order.id, days.starts, days.ends);
+	const sums = "SELECT placement_id, SUM(served) AS served, SUM(seen) AS seen, SUM(clicks) AS clicks, SUM(hosted) AS hosted FROM totals WHERE";
 	const [some, whole, left] = await db.batch([
-		read(
-			`SELECT COALESCE(SUM(served), 0) AS served, COALESCE(SUM(seen), 0) AS seen, COALESCE(SUM(clicks), 0) AS clicks, COALESCE(SUM(hosted), 0) AS hosted FROM totals WHERE day BETWEEN ?2 AND ?3 AND ${its}`,
-		),
-		read(
-			`SELECT COALESCE(SUM(served), 0) AS served, COALESCE(SUM(seen), 0) AS seen, COALESCE(SUM(clicks), 0) AS clicks FROM totals WHERE ?2 <> '' AND day <= ?3 AND ${its}`,
-		),
+		read(`${sums} day BETWEEN ?2 AND ?3 AND ${its} GROUP BY placement_id`),
+		read(`${sums} ?2 <> '' AND day <= ?3 AND ${its} GROUP BY placement_id`),
 		read(`SELECT reason, SUM(refused) AS refused FROM refused WHERE day BETWEEN ?2 AND ?3 AND ${its} GROUP BY reason ORDER BY refused DESC`),
 	]);
-	const say = (row: unknown) => {
-		const { served, seen, clicks } = sum([row as { served: number; seen: number; clicks: number }]);
+	type Did = { placement_id: number; served: number; seen: number; clicks: number; hosted: number };
+	const inEmails = new Set(all.placements.filter((one) => isEmail(one.position)).map((one) => one.id));
+	const flights = all.flights.filter((one) => one.order_id === order.id);
+	const placed = flights.length > 0;
+	const onlyEmails = placed && flights.every((one) => inEmails.has(one.placement_id));
+	/** What it did on the website, and in emails, where a picture is loaded and nothing is seen. */
+	const split = (rows: unknown[]) => {
+		const did = rows as Did[];
+		return { web: did.filter((one) => !inEmails.has(one.placement_id)), mail: did.filter((one) => inEmails.has(one.placement_id)) };
+	};
+	const onWebsite = (rows: Did[]) => {
+		const { served, seen, clicks } = sum(rows);
 		const line = (label: string, many: number) => `${label}: ${many.toLocaleString(locale())}${served > 0 ? ` (${percent(many, served)})` : ""}`;
 		return t`Served: ${served.toLocaleString(locale())}\n${line(t`Seen`, seen)}\n${line(t`Clicks`, clicks)}`;
 	};
+	const [these, since] = [split(some.results), split(whole.results)];
+	const web = !onlyEmails || since.web.length > 0;
+	const mail = onlyEmails || since.mail.length > 0;
+	const say = (did: ReturnType<typeof split>) =>
+		[web ? `${links.length > 0 || mail ? t`On the website\n` : ""}${onWebsite(did.web)}` : "", mail ? saidInEmails(sum(did.mail)) : ""]
+			.filter(Boolean)
+			.join("\n\n");
 	const stop = newKey();
-	const [ran] = some.results as { served: number; hosted: number }[];
+	const ran = { served: sum(some.results as Did[]).served, hosted: (some.results as Did[]).reduce((so, one) => so + one.hosted, 0) };
 	const first = days.starts === order.starts;
-	const placed = all.flights.some((one) => one.order_id === order.id);
 	// They are told as a whole each time: a post is read in a day or two, and its clicks belong together.
 	const links = await tracked(db, { order: order.id }, "", dayIn(now, site.time_zone));
 	const link = (one: Tracked) => {
@@ -369,11 +383,15 @@ async function report(
 	};
 	const words = letter(t`Your ad on ${site.name}: ${span(days.starts, days.ends)}`, [
 		t`How your ad did on ${site.name}, ${span(days.starts, days.ends)}:`,
-		placed ? `${links.length > 0 ? t`On the website\n` : ""}${say(some.results[0])}` : "",
-		first || !placed ? "" : t`Since it started on ${written(order.starts)}:\n${say(whole.results[0])}`,
+		placed ? say(these) : "",
+		first || !placed ? "" : t`Since it started on ${written(order.starts)}:\n${say(since)}`,
 		links.length > 0 ? t`In posts and episodes, so far\n${links.map(link).join("\n")}` : "",
 		results ? t`Day by day. You can pass this link on:\n${results}` : "",
-		placed ? [told(NOTE), leftOut(left.results as Report["refused"]), fromHosts(ran.hosted, ran.served)].filter(Boolean).join(" ") : "",
+		placed
+			? [web ? told(NOTE) : "", mail ? told(MAIL_NOTE) : "", leftOut(left.results as Report["refused"]), fromHosts(ran.hosted, ran.served)]
+					.filter(Boolean)
+					.join(" ")
+			: "",
 		links.length > 0 ? told(CLICKS_NOTE) : "",
 	]);
 	if (order.reports === "end") return words;

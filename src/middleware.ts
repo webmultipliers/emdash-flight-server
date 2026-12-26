@@ -37,10 +37,10 @@ import { VERSIONS_PAGE, versionsPage } from "./flight/versions.ts";
 import { load } from "./flight/load.ts";
 import { canSee, permit, type Person, whoIs } from "./flight/staff.ts";
 import { type Creative, Problem, save } from "./flight/store.ts";
-import { dayIn } from "./flight/time.ts";
 import { VERSION } from "./flight/updates.ts";
 import { installable } from "./install.ts";
 import { menuFor } from "./menu.ts";
+import { todayIn } from "./flight/today.ts";
 
 const ADMIN = "/_emdash/admin";
 /** Where an app such as Claude reads what it can ask for when it connects. EmDash offers everything, administering the server included. */
@@ -53,7 +53,7 @@ const SCOPES = ["mcp:tools:flight", "media:read", "media:write"];
 async function sponsorFile(url: URL, db: D1Database, { sites: only }: Person): Promise<Response> {
 	const now = Math.floor(Date.now() / 1000);
 	const { sites, sponsors } = await load(db, { now, sites: only, ids: { sponsors: [Number(url.searchParams.get("sponsor")) || 0] } });
-	const asked = readAsked(Object.fromEntries(url.searchParams), dayIn(now, sites[0]?.time_zone ?? "UTC"));
+	const asked = readAsked(Object.fromEntries(url.searchParams), todayIn({ sites }, now).any);
 	const sponsor = sponsors.find((one) => one.id === asked.sponsor);
 	if (!sponsor) return new Response("Choose a sponsor.", { status: 404 });
 	const name = sponsor.name

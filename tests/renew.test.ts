@@ -18,7 +18,7 @@ import { screen } from "../src/flight/screens.ts";
 import { orderPage, shopOf } from "../src/flight/sponsor.ts";
 import { addDays } from "../src/flight/time.ts";
 import { watch } from "../src/flight/watch.ts";
-import { ACTOR, add, everything, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, always, everything, NOW, setUp } from "./helpers.ts";
 
 const DAY = 86400;
 /** Some day of January 2027, in seconds. */
@@ -157,7 +157,7 @@ test("the operator hears when the time starts and when it is over, and nothing o
 	await watch(other.db, on(23));
 	assert.equal((other.sqlite.prepare("SELECT COUNT(*) AS n FROM alerts WHERE subject LIKE '%renew%'").get() as { n: number }).n, 0);
 
-	const deal = async (day: string) => plain(deals(await everything(db), day).find((one) => one.order?.id === order)?.waits ?? "");
+	const deal = async (day: string) => plain(deals(await everything(db), always(day)).find((one) => one.order?.id === order)?.waits ?? "");
 	assert.match(await deal("2027-01-18"), /kept for them until Jan 22, 2027/);
 	assert.doesNotMatch(await deal("2027-01-23"), /kept/);
 });

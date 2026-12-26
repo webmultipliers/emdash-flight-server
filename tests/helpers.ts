@@ -1,5 +1,6 @@
 /** What the tests of records and tools share. */
 
+import type { Today } from "../src/flight/today.ts";
 import { LEFT } from "../src/flight/days.ts";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
@@ -215,3 +216,6 @@ export function longest(format: string): Ad {
 		...(ad.cards && { cards: JSON.stringify(Array(5).fill(LONG)) }),
 	};
 }
+
+/** The same day at every site. */
+export const always = (day: string): Today => ({ any: day, site: () => day, placement: () => day, order: () => day });

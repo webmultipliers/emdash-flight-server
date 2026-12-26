@@ -5,14 +5,14 @@ import { renew } from "../src/flight/billing.ts";
 import { deals } from "../src/flight/deals.ts";
 import type { Values } from "../src/flight/store.ts";
 import { summarize, summary } from "../src/flight/summary.ts";
-import { everything, ACTOR, add, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, always, everything, NOW, setUp } from "./helpers.ts";
 
 async function desk() {
 	const records = await setUp();
 	const { db, order } = records;
 	const stands = async (values: Values, today = "2027-01-10") => {
 		await add(db, "orders", values, order);
-		const one = deals(await everything(db), today).find((each) => each.order?.id === order);
+		const one = deals(await everything(db), always(today)).find((each) => each.order?.id === order);
 		return one && [one.stage, one.open, one.waits];
 	};
 	return { ...records, stands };
@@ -47,7 +47,7 @@ test("a renewed deal is over once it ends, and one that was only made up for isn
 
 test("the weekly summary holds only what waits, and isn't sent when nothing does", async () => {
 	const { db, sqlite, order, creative } = await desk();
-	const say = async (today = "2027-01-10") => summary(await everything(db), today, NOW);
+	const say = async (today = "2027-01-10") => summary(await everything(db), always(today), NOW);
 	assert.equal(await say(), null);
 	await add(db, "orders", { due: "2027-02-20" }, order);
 	assert.equal(await say(), null, "due in six weeks");

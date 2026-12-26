@@ -92,6 +92,7 @@ The records: a **site** has **placements**. A **sponsor** has **creatives** (wha
 | `src/flight/speaking.ts`      | Whose language it is while a page or an email is made, and loading its words. Server only       |
 | `src/flight/words/`           | The translations, one file for each language, by the English sentence                           |
 | `src/flight/time.ts`          | Days and clocks in a site's time zone                                                           |
+| `src/flight/today.ts`         | What day it is at the site, placement or order something is about. Pure                         |
 | `src/flight/sender.ts`        | A sender's address, shortened, for the limits                                                   |
 | `src/flight/orders.ts`        | An order's kinds, statuses and payment states, which tiers each kind allows, and money          |
 | `src/flight/prices.ts`        | What each line of an order costs: a flight, or a mention, whether it is paid, traded or free, and whether those prices add up and so count. Pure |
@@ -302,6 +303,7 @@ By subject. Read the ones for what you change.
 - `totals` has one row a day for a flight, which names the first ad it counted. `ad_totals` holds what its other ads did, as a part of that row. What each ad did is read from `BY_AD` (`sums.ts`), and nothing else needs it.
 - What an ad or flight did in all is `TOTAL()` or `DID()` (`sums.ts`), never a sum over `totals`: a row for each day it ran is billed at every look. `sums` holds the days up to `summed` in `meta`, and the later ones are read as they are. It only repeats what `totals` says, so no backup has it, and a day goes in only when nothing can be added to it any more.
 - Reports show what an ad said on each day. `save()` keeps the old words in `creative_words` with every change, and `report()` reads them.
+- A site has its own day. Ask `todayIn()` (`today.ts`) for the site, placement or order something is about, never the first site's time zone: near midnight an order would be late or over by another website's clock. A page for one order asks that order's site.
 - Whether a booking got what it was sold is said by `audited()` (`audit.ts`) everywhere. It asks `explain()` how each day was split, and knows how a flight and an order were then from the words of the change log (`undone()`). So a field's name in `LABELS` (`store.ts`) that changes, and anything else that changes an order's status, is added there: old lines keep their words. It looks back, and never forecasts. `factsOf()` reads the counts of the audited placements, and of the rest of the website only for who can keep an ad away: rivals and whole-page orders. A new reason that depends on anyone else has to read them there.
 - Trying a change (`trial.ts`) has no rules of its own: it is `audited()` with one flight set another way (`tried`), for a day that is over. Without a change it says what the audit says, which a test holds it to. It writes nothing and names no day to come.
 - What has been is never said as what will be: `sayShare()` (`past.ts`) always names its days, and says nothing where a share can't be known. No forecast is made anywhere.

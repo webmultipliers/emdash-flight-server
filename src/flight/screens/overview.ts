@@ -7,6 +7,7 @@ import { leftOut } from "../report.ts";
 import { JOBS, type Stuck } from "../jobs.ts";
 import { type Reported, REPORTED_DAYS, sayReported } from "../reports.ts";
 import { brief } from "../time.ts";
+import type { Today } from "../today.ts";
 import type { Details } from "../screens.ts";
 import { LATELY, type Lately, needsAttention, type Records, RUNNING } from "../store.ts";
 import { isNewer, marked, MODE, type Mode, type Notes, type Ran, UPSTREAM, VERSION } from "../updates.ts";
@@ -139,7 +140,7 @@ export function limits(used: Usage): Block[] {
 export function overview(
 	all: Records,
 	stood: Stood[],
-	today: string,
+	today: Today,
 	now: number,
 	server: string,
 	seen: Guide,
@@ -151,13 +152,13 @@ export function overview(
 	used?: Usage,
 ): Block[] {
 	const title: Block = { type: "header", text: "Overview" };
-	const first = all.has.hidden ? [] : guiding(all) ? [...guide(all, stood, server, seen, given), steps(false)] : sell(all, stood, server, today);
+	const first = all.has.hidden ? [] : guiding(all) ? [...guide(all, stood, server, seen, given), steps(false)] : sell(all, stood, server, today.any);
 	// Hidden steps can be found again for as long as they matter.
 	const again = all.has.hidden && (guiding(all) || starting(all)) ? [steps(true)] : [];
 	// Until something is booked, the rest would only be empty lists.
 	if (all.has.flights === 0 && all.has.requests === 0)
-		return [title, ...halted(stopped, now), ...first, ...(all.placements.length > 0 ? [booking(all, today)] : []), ...again];
-	const soon = new Date(Date.parse(`${today}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
+		return [title, ...halted(stopped, now), ...first, ...(all.placements.length > 0 ? [booking(all, today.any)] : []), ...again];
+	const soon = new Date(Date.parse(`${today.any}T00:00:00Z`) + ENDS_SOON * 86400000).toISOString().slice(0, 10);
 	const live = stood.filter((one) => RUNNING.includes(one.state));
 	const attention = stood.filter(needsAttention);
 	const ending = live.filter((one) => one.ends !== "" && one.ends <= soon).sort((a, b) => a.ends.localeCompare(b.ends));
@@ -213,7 +214,7 @@ export function overview(
 						rows.map((one) => ({
 							open: open("flights", one.id, sponsor(one)),
 							placement: placement(one),
-							...timing(one.starts, one.ends, today),
+							...timing(one.starts, one.ends, today.placement(one.placement_id)),
 							...counts(one),
 						})),
 						"",
@@ -234,7 +235,7 @@ export function overview(
 	const waiting = all.requests.filter((one) => one.status === "new").length;
 	const asked = [...new Set(all.amending.map((one) => one.order_id))];
 	const free = toOffer(all, today).length;
-	const due = all.prospects.filter((one) => isDue(one, today)).length;
+	const due = all.prospects.filter((one) => isDue(one, today.site(one.site_id))).length;
 	const mail = unread(all).length;
 	// Ads that readers get before anyone asked them, on sites from before there was a choice.
 	const early = all.sites.filter(
@@ -344,7 +345,7 @@ export function overview(
 				]
 			: []),
 		...chart([...daily.values()]),
-		booking(all, today),
+		booking(all, today.any),
 		...lists,
 		// Before the first ad there is nothing to say of it, and a first step to take.
 		...(used && all.has.served ? limits(used) : []),

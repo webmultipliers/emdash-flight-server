@@ -8,9 +8,10 @@ import { creativeProblems } from "../creative.ts";
 import { homeOf } from "../sites.ts";
 import { type Mention, mentionLink, type Records } from "../store.ts";
 import { brief } from "../time.ts";
+import type { Today } from "../today.ts";
 import { extra, type Listing, named, open, opens, stats, table } from "./shared.ts";
 
-export function mentionTable(mentions: Mention[], all: Records, day: string, clicked: Map<number, Clicked> = new Map(), list?: Listing): Block {
+export function mentionTable(mentions: Mention[], all: Records, today: Today, clicked: Map<number, Clicked> = new Map(), list?: Listing): Block {
 	const name = named(all);
 	return table(
 		[
@@ -31,7 +32,7 @@ export function mentionTable(mentions: Mention[], all: Records, day: string, cli
 				open: open("mentions", one.id, order ? name.sponsor(order.sponsor_id) : ""),
 				where: name.mention(one),
 				order: order ? name.order(order) : "",
-				status: order ? (lapsed(order, day) ? "Hold ended" : (STATUSES[order.status] ?? order.status)) : "",
+				status: order ? (lapsed(order, today.order(order.id)) ? "Hold ended" : (STATUSES[order.status] ?? order.status)) : "",
 				ad: creative ? name.creative(creative) : "None yet",
 				...(clicked.get(one.id) ?? { clicks: 0, automatic: 0 }),
 			};

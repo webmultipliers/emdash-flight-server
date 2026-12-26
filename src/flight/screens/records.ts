@@ -85,6 +85,7 @@ import { STEP_COUNTS, STEP_NAMES } from "../fills.ts";
 import { offerBlocks } from "./advertise.ts";
 import { namedAddress, requestTable, sponsorAddress } from "./requests.ts";
 import { addDays, brief } from "../time.ts";
+import type { Today } from "../today.ts";
 import { asTemplate, starting } from "./templates.ts";
 import {
 	byWhom,
@@ -142,7 +143,7 @@ export function list(
 	all: Records,
 	stood: Stood[],
 	server: string,
-	day: string,
+	today: Today,
 	did: Map<number, Lately>,
 	clicked?: Map<number, Clicked>,
 	each: Map<number, AdDid> = new Map(),
@@ -158,14 +159,14 @@ export function list(
 			};
 	const its = listing(all);
 	const rows = {
-		orders: () => orderTable(onPage(all.orders, all.part), all, day, its),
-		flights: () => flightTable(onPage(stood, all.part), all, "No flights yet.", day, true, its),
+		orders: () => orderTable(onPage(all.orders, all.part), all, today, its),
+		flights: () => flightTable(onPage(stood, all.part), all, "No flights yet.", today, true, its),
 		creatives: () => creativeTable(onPage(all.creatives, all.part), all, each, its),
 		placements: () => placementTable(onPage(all.placements, all.part), all, did, its),
-		packages: () => packageTable(onPage(all.packages, all.part), all, day, its),
-		codes: () => codeTable(onPage(all.codes, all.part), all, day, its),
-		prospects: () => prospectTable(onPage(all.prospects, all.part), all, day, its),
-		mentions: () => mentionTable(onPage(all.mentions, all.part), all, day, clicked, its),
+		packages: () => packageTable(onPage(all.packages, all.part), all, today, its),
+		codes: () => codeTable(onPage(all.codes, all.part), all, today, its),
+		prospects: () => prospectTable(onPage(all.prospects, all.part), all, today, its),
+		mentions: () => mentionTable(onPage(all.mentions, all.part), all, today, clicked, its),
 		sponsors: () =>
 			table(
 				[
@@ -217,7 +218,7 @@ export function list(
 		title,
 		add,
 		...(show === "archived" ? [{ type: "context", text: "Archived. They stay in the reports." } as Block] : []),
-		...(view === "orders" && show === "owed" ? [owedSums(all, day)] : []),
+		...(view === "orders" && show === "owed" ? [owedSums(all, today)] : []),
 		rows,
 		...(view === "orders" && !show && (all.part?.total ?? 0) > PAGE ? [putAway] : []),
 	];
@@ -1412,7 +1413,8 @@ function keeping(sponsor: number, { pictures, page }: NonNullable<Details["own"]
 }
 
 /** What was done with a sponsor so far, and who to write to. */
-function together(sponsor: Sponsor, all: Records, day: string): Block[] {
+function together(sponsor: Sponsor, all: Records, today: Today): Block[] {
+	const day = today.any;
 	const orders = all.orders.filter((one) => one.sponsor_id === sponsor.id);
 	const sums = total(all.flights.filter((one) => orders.some((order) => order.id === one.order_id)));
 	const people = contactsOf(sponsor.contact);
@@ -1444,8 +1446,8 @@ function together(sponsor: Sponsor, all: Records, day: string): Block[] {
 			: []),
 		stats([
 			{ label: "Orders", value: orders.length },
-			{ label: "Paid", value: adds((one) => owing(one, day).paid) },
-			{ label: "Still owed", value: adds((one) => owing(one, day).owed) },
+			{ label: "Paid", value: adds((one) => owing(one, today.order(one.id)).paid) },
+			{ label: "Still owed", value: adds((one) => owing(one, today.order(one.id)).owed) },
 			{ label: "Served", value: sums.served },
 			{ label: "Seen", value: sums.seen },
 			{ label: "Clicks", value: sums.clicks },
@@ -1600,10 +1602,11 @@ function tabbed(
 	details: Details,
 	server: string,
 	given: Record<string, string>,
+	today: Today,
 	day: string,
 	form: Block,
 ): { panels: Panel[]; first?: string } | undefined {
-	const flights = (of: (one: Stood) => boolean, placed = true): Block => flightTable(stood.filter(of), all, "No flights yet.", day, placed);
+	const flights = (of: (one: Stood) => boolean, placed = true): Block => flightTable(stood.filter(of), all, "No flights yet.", today, placed);
 	switch (view) {
 		case "creatives": {
 			const one = all.creatives.find((each) => each.id === id) as Creative;
@@ -1688,7 +1691,7 @@ function tabbed(
 						label: "Where it runs",
 						blocks: [
 							flights((flight) => holds(flight, id)),
-							...(mentions.length > 0 ? [heading("Posts and episodes"), mentionTable(mentions, all, day, details.clicked)] : []),
+							...(mentions.length > 0 ? [heading("Posts and episodes"), mentionTable(mentions, all, today, details.clicked)] : []),
 						],
 					},
 					{ label: "Settings", blocks: [...(one.format === "html" && !one.archived ? made(one, details.code, server) : []), form] },
@@ -1727,7 +1730,7 @@ function tabbed(
 							mentionTable(
 								all.mentions.filter((one) => one.order_id === id),
 								all,
-								day,
+								today,
 								details.clicked,
 							),
 							...(details.audit && details.audit.all.length > 0 ? [heading("Did it get what it was sold?"), ...audits(details.audit, all, true)] : []),
@@ -1769,12 +1772,12 @@ function tabbed(
 					{
 						label: "Orders",
 						blocks: [
-							...together(sponsor, all, day),
+							...together(sponsor, all, today),
 							heading("Orders", go("Add an order", { view: "orders", id: "new", given: { sponsor_id: String(id) } })),
 							orderTable(
 								all.orders.filter((one) => one.sponsor_id === id),
 								all,
-								day,
+								today,
 							),
 							...(details.credits ? crediting(sponsor, details.credits, all, given, day) : []),
 							heading("Requests, booked for them or sent from the same email address"),
@@ -1905,7 +1908,7 @@ function tabbed(
 							packageTable(
 								all.packages.filter((each) => each.site_id === id),
 								all,
-								day,
+								today,
 							),
 							{
 								type: "section",
@@ -2045,7 +2048,7 @@ export function record(
 	details: Details,
 	given: Record<string, string>,
 	server: string,
-	day: string,
+	today: Today,
 	now: number,
 	tab?: string,
 ): Block[] {
@@ -2053,6 +2056,21 @@ export function record(
 	const flight = view === "flights" ? stood.find((one) => one.id === id) : undefined;
 	const mention = view === "mentions" ? all.mentions.find((one) => one.id === id) : undefined;
 	const order = all.orders.find((one) => one.id === (view === "orders" ? id : (flight ?? mention)?.order_id));
+	/** The day it is where the record belongs. */
+	const day =
+		view === "sites"
+			? today.site(id)
+			: view === "placements"
+				? today.placement(id)
+				: view === "packages" || view === "codes" || view === "prospects"
+					? today.site((all[view] as { id: number; site_id: number }[]).find((one) => one.id === id)?.site_id ?? 0)
+					: flight
+						? today.placement(flight.placement_id)
+						: mention
+							? today.site(mention.site_id)
+							: order
+								? today.order(order.id)
+								: today.any;
 	const title = {
 		sites: () => all.sites.find((one) => one.id === id)?.name,
 		sponsors: () => name.sponsor(id),
@@ -2143,7 +2161,7 @@ export function record(
 			],
 		},
 	];
-	const its = tabbed(view, id, all, stood, details, server, given, day, form);
+	const its = tabbed(view, id, all, stood, details, server, given, today, day, form);
 	const kept = view === "packages" || view === "creatives" || view === "sites" ? asTemplate(view, id, all) : [];
 	const offered = view === "sites" && details.templates ? starting(view, id, details.templates) : [];
 	for (const panel of its?.panels ?? []) if (panel.label === "Settings") panel.blocks = [...offered, ...panel.blocks, ...kept];

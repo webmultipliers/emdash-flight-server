@@ -7,6 +7,7 @@ import { MOST as MOST_PROPOSALS, type Proposal } from "../proposals.ts";
 import { fixedPrice } from "../prospects.ts";
 import type { Prospect, Records } from "../store.ts";
 import { brief } from "../time.ts";
+import type { Today } from "../today.ts";
 import { proposalTable } from "./proposals.ts";
 import { extra, go, money, named, open, opens, stats, table, when } from "./shared.ts";
 
@@ -60,7 +61,7 @@ function toPitch(one: Prospect, all: Records, stage: Stage, waits: string) {
 	};
 }
 
-export function dealing(all: Records, today: string, proposals: Proposal[] = []): Block[] {
+export function dealing(all: Records, today: Today, proposals: Proposal[] = []): Block[] {
 	const list = deals(all, today);
 	const [current, over] = [list.filter((one) => one.open), list.filter((one) => !one.open)];
 	const waiting = current.filter((one) => one.waits !== "");
@@ -77,7 +78,7 @@ export function dealing(all: Records, today: string, proposals: Proposal[] = [])
 					{
 						label: `Proposals: ${proposals.length}`,
 						blocks: [
-							proposalTable(proposals, all, today),
+							proposalTable(proposals, all, today.any),
 							...(proposals.length === MOST_PROPOSALS ? [{ type: "context", text: `These are the newest ${MOST_PROPOSALS}.` } as Block] : []),
 						],
 					},

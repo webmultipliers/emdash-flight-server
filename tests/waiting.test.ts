@@ -10,7 +10,7 @@ import { forget, type Package, remove, type Values } from "../src/flight/store.t
 import { summary } from "../src/flight/summary.ts";
 import { offered, turns, unlist } from "../src/flight/waiting.ts";
 import { watchWaiting } from "../src/flight/watch.ts";
-import { ACTOR, add, everything, NOW, r2, setUp } from "./helpers.ts";
+import { ACTOR, add, always, everything, NOW, r2, setUp } from "./helpers.ts";
 
 const SERVER = "https://ads.example";
 const DAY = 86400;
@@ -132,7 +132,7 @@ test("days that come free are one task, once, for whoever asked first", async ()
 		JSON.stringify(screen({ view: "overview" }, all, { changes: [], days: [], images: [] }, SERVER, NOW)),
 		/Days that 2 on your waiting list wanted are free/,
 	);
-	assert.match(summary(all, "2027-01-10", NOW)?.text ?? "", /Days that came free for someone on your waiting list\n- Top <b>/);
+	assert.match(summary(all, always("2027-01-10"), NOW)?.text ?? "", /Days that came free for someone on your waiting list\n- Top <b>/);
 
 	// Taken again, it is nobody's turn, and free once more it is a new task.
 	await end("authorized");

@@ -12,7 +12,7 @@ import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
 import { history, remove, save, type Values } from "../src/flight/store.ts";
 import { placesOf } from "../src/flight/stripe.ts";
-import { ACTOR, add, everything, NOW, setUp } from "./helpers.ts";
+import { ACTOR, add, always, everything, NOW, setUp } from "./helpers.ts";
 import { KEY, stripe } from "./stripe.ts";
 
 const SERVER = "https://ads.example";
@@ -229,7 +229,7 @@ test("a draft that goes live once it is paid does, once, and only when all of it
 	const draft = { status: "draft", prepaid: true };
 	const { service, press, look, its, log, alerts, words, shows, db, order } = await paying(draft);
 	assert.match(await words(), /Your ad runs once it is paid/);
-	assert.equal(deals(await everything(db), "2027-01-10")[0].waits, "", "it is the sponsor's turn");
+	assert.equal(deals(await everything(db), always("2027-01-10"))[0].waits, "", "it is the sponsor's turn");
 	assert.equal((await shows())?.token, undefined);
 	await recordPayment(db, order, { amount: "50.50", day: "2027-01-09" }, ACTOR, NOW);
 	assert.equal((await its()).status, "draft", "a part isn't enough");

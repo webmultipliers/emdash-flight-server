@@ -13,6 +13,7 @@ import { type AdDid, rates } from "../report.ts";
 import { packageProblems } from "../requests.ts";
 import { type Code, contactsOf, type Creative, LATELY, type Lately, type Order, type Package, type Placement, type Prospect, type Records } from "../store.ts";
 import { brief } from "../time.ts";
+import type { Today } from "../today.ts";
 import {
 	type Column,
 	counts,
@@ -38,7 +39,7 @@ import {
 import { placeOf } from "../positions.ts";
 
 /** One fact in a column, six of them at first, and the others for who chooses them. */
-export function flightTable(flights: Stood[], all: Records, empty: string, day: string, placed = true, list?: Listing): Block {
+export function flightTable(flights: Stood[], all: Records, empty: string, today: Today, placed = true, list?: Listing): Block {
 	const name = named(all);
 	const its = new Map(all.orders.map((one) => [one.id, one]));
 	const [served, ...rates] = RATED;
@@ -64,6 +65,7 @@ export function flightTable(flights: Stood[], all: Records, empty: string, day: 
 		flights.map((one) => {
 			const order = its.get(one.order_id);
 			const placement = all.placements.find((each) => each.id === one.placement_id);
+			const day = today.placement(one.placement_id);
 			// It runs on the days it has in common with its order.
 			const days = order ? shared(one, order) : one;
 			return {
@@ -87,7 +89,7 @@ export function flightTable(flights: Stood[], all: Records, empty: string, day: 
 	);
 }
 
-export function orderTable(orders: Order[], all: Records, day: string, list?: Listing): Block {
+export function orderTable(orders: Order[], all: Records, today: Today, list?: Listing): Block {
 	const name = named(all);
 	const [served, ...more] = RATED;
 	const due: Column[] = [
@@ -120,6 +122,7 @@ export function orderTable(orders: Order[], all: Records, day: string, list?: Li
 		orders.map((one) => {
 			const flights = all.flights.filter((flight) => flight.order_id === one.id);
 			const sums = total(flights);
+			const day = today.order(one.id);
 			const come = rates(one, day, all);
 			const { state, owed: units, due } = owing(one, day);
 			const { by, ...days } = timing(one.starts, one.ends, day);
@@ -149,10 +152,10 @@ export function orderTable(orders: Order[], all: Records, day: string, list?: Li
 }
 
 /** What the orders that aren't paid add up to, in each currency. */
-export function owedSums(all: Records, day: string): Block {
+export function owedSums(all: Records, today: Today): Block {
 	const sums = new Map<string, number>();
 	for (const one of all.orders) {
-		const { owed, state } = owing(one, day);
+		const { owed, state } = owing(one, today.order(one.id));
 		if (owed > 0 && state !== PAYMENTS[""]) sums.set(one.currency, (sums.get(one.currency) ?? 0) + owed);
 	}
 	return stats([...sums].map(([currency, units]) => ({ label: `Owed to you, ${currency}`, value: priceIn(units, currency) })));
@@ -226,7 +229,7 @@ export function placementTable(placements: Placement[], all: Records, did: Map<n
 	);
 }
 
-export function codeTable(codes: Code[], all: Records, day: string, list?: Listing): Block {
+export function codeTable(codes: Code[], all: Records, today: Today, list?: Listing): Block {
 	return table(
 		[
 			opens("Code"),
@@ -240,7 +243,7 @@ export function codeTable(codes: Code[], all: Records, day: string, list?: Listi
 		],
 		codes.map((one) => ({
 			open: open("codes", one.id, one.code),
-			state: codeState(one, day),
+			state: codeState(one, today.site(one.site_id)),
 			site: all.sites.find((site) => site.id === one.site_id)?.name ?? "",
 			off: one.amount === null ? `${one.percent}%` : money(one),
 			used: one.uses ? `${one.used} of ${one.uses}` : String(one.used),
@@ -261,7 +264,7 @@ export function codeTable(codes: Code[], all: Records, day: string, list?: Listi
 }
 
 /** Who is to be pitched what, and when to write to them. */
-export function prospectTable(some: Prospect[], all: Records, day: string, list?: Listing): Block {
+export function prospectTable(some: Prospect[], all: Records, today: Today, list?: Listing): Block {
 	return table(
 		[
 			opens("Prospect"),
@@ -278,7 +281,7 @@ export function prospectTable(some: Prospect[], all: Records, day: string, list?
 		],
 		some.map((one) => ({
 			open: open("prospects", one.id, one.name),
-			state: prospectState(one, day),
+			state: prospectState(one, today.site(one.site_id)),
 			next: one.next ? brief(one.next) : "",
 			pitch: [all.packages.find((each) => each.id === one.package_id)?.name, one.pitch].filter(Boolean).join(": "),
 			starts: one.starts ? brief(one.starts) : "",
@@ -303,7 +306,7 @@ export const prospectState = (one: Prospect, day: string): string => (isDue(one,
 export const codeState = (one: Code, day: string): string =>
 	!one.enabled ? "Off" : one.ends !== "" && one.ends < day ? "Ended" : one.uses > 0 && one.used >= one.uses ? "Used up" : "On";
 
-export function packageTable(packages: Package[], all: Records, day: string, list?: Listing): Block {
+export function packageTable(packages: Package[], all: Records, today: Today, list?: Listing): Block {
 	return table(
 		[
 			opens("Package"),
@@ -346,7 +349,7 @@ export function packageTable(packages: Package[], all: Records, day: string, lis
 											.join(", ")
 							}`,
 			voice: one.placements === "" ? "" : `${one.voice > 0 ? `${one.voice}%` : "Splits the rest"}${one.whole ? ", the whole page" : ""}`,
-			problems: packageProblems(one, all.placements, day).join(" "),
+			problems: packageProblems(one, all.placements, today.site(one.site_id)).join(" "),
 		})),
 		"No packages yet.",
 		"packages",

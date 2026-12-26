@@ -12,7 +12,8 @@ import { ready } from "./schema.ts";
 import { beyond } from "./scope.ts";
 import { clash, when } from "./screens/shared.ts";
 import { type Actor, changed, type Flight, ONE, type Order, Problem, type Records, type Row, type Values } from "./store.ts";
-import { addDays, brief, dayIn, isDay } from "./time.ts";
+import { addDays, brief, isDay } from "./time.ts";
+import { todayIn } from "./today.ts";
 
 /** How many records one change can be for. */
 export const MOST = 100;
@@ -107,12 +108,11 @@ const reach = (a: Days, b: Days): Days => ({
 
 /** What the change does to each record. Pure: `closed` is what is also used on sites that whoever asks doesn't work on. */
 export function plan(all: Records, table: Changeable, ids: number[], asked: Asked, now: number, closed: { [T in Changeable]?: Set<number> } = {}): Planned[] {
-	const zone = all.sites[0]?.time_zone ?? "UTC";
-	const today = dayIn(now, zone);
+	const today = todayIn(all, now);
 	const records = all[table] as { id: number; archived?: number }[];
 	const flightsOf = (order: number) => all.flights.filter((one) => one.order_id === order);
 	const orders = new Map(all.orders.map((one) => [one.id, one]));
-	const isOver = (one: Order) => ["cancelled", "completed"].includes(one.status) || (one.ends !== "" && one.ends < today);
+	const isOver = (one: Order) => ["cancelled", "completed"].includes(one.status) || (one.ends !== "" && one.ends < today.order(one.id));
 
 	/** What some new values come to, or why they can't be saved. */
 	const write = (its: Changeable, id: number, values: Values, words = ""): Pick<Planned, "writes" | "logs"> => {
@@ -130,7 +130,7 @@ export function plan(all: Records, table: Changeable, ids: number[], asked: Aske
 	const joined = (...some: Pick<Planned, "writes" | "logs">[]) => ({ writes: some.flatMap((one) => one.writes), logs: some.flatMap((one) => one.logs) });
 
 	/** What stops on the way there. */
-	const pausing = (was: Days, to: Days): string =>
+	const pausing = (was: Days, to: Days, today: string): string =>
 		was.starts <= today && (was.ends === "" || was.ends >= today) && to.starts > today ? `It runs now, and stops until ${brief(to.starts)}.` : "";
 	const noted = (...some: string[]) => some.filter(Boolean).join(" ") || undefined;
 
@@ -157,7 +157,10 @@ export function plan(all: Records, table: Changeable, ids: number[], asked: Aske
 		return {
 			...joined(write("orders", one.id, to), ...flights),
 			...{ was: said(was), will: said(to), about: flightsOf(one.id).map((flight) => flight.id) },
-			note: noted(pausing(was, to), posts === 0 ? "" : posts === 1 ? "Its post or episode stays on its day." : "Its posts and episodes stay on their days."),
+			note: noted(
+				pausing(was, to, today.order(one.id)),
+				posts === 0 ? "" : posts === 1 ? "Its post or episode stays on its day." : "Its posts and episodes stay on their days.",
+			),
 		};
 	};
 
@@ -172,7 +175,7 @@ export function plan(all: Records, table: Changeable, ids: number[], asked: Aske
 		if (!order) return stays("Its order is gone.");
 		if (order.archived) return stays("Its order is archived.");
 		if (isOver(order)) return stays("Its order is over.");
-		const over = each.filter(({ was }) => was.ends !== "" && was.ends < today);
+		const over = each.filter(({ flight, was }) => was.ends !== "" && was.ends < today.placement(flight.placement_id));
 		const back = each.filter((one) => !over.includes(one) && one.to.ends !== "" && one.to.ends < one.to.starts);
 		const good = each.filter((one) => !over.includes(one) && !back.includes(one));
 		const left = [...stays("It is over.", over), ...stays("That is before its first day.", back)];
@@ -193,7 +196,7 @@ export function plan(all: Records, table: Changeable, ids: number[], asked: Aske
 			...moved.map(({ flight, was, to }, at) => ({
 				...{ id: flight.id, was: said(was), will: said(to), about: [flight.id] },
 				...joined(...(at === 0 ? [along] : []), write("flights", flight.id, to)),
-				note: noted(pausing(was, to), along.writes.length > 0 ? `Its order then runs ${inside(days)}.` : ""),
+				note: noted(pausing(was, to, today.placement(flight.placement_id)), along.writes.length > 0 ? `Its order then runs ${inside(days)}.` : ""),
 			})),
 			...stays(
 				shuts,
@@ -242,7 +245,7 @@ export function plan(all: Records, table: Changeable, ids: number[], asked: Aske
 			default: {
 				const order = one as Order;
 				// The day before, so that it is over in every time zone.
-				if (!(["cancelled", "completed"].includes(order.status) || (order.ends !== "" && order.ends < addDays(today, -1))))
+				if (!(["cancelled", "completed"].includes(order.status) || (order.ends !== "" && order.ends < addDays(today.order(order.id), -1))))
 					return stays("In the lists", "It isn’t over. Cancel or complete it first.");
 				return { was: "In the lists", will: "Archived", writes: [{ table: "orders", id, set: { archived: 1 }, what: "Archived" }], logs: [] };
 			}

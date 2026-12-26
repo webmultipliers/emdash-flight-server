@@ -16,8 +16,9 @@ import { isPaid, type Lines, pricedLines } from "./prices.ts";
 import { closePages } from "./pay.ts";
 import { ready } from "./schema.ts";
 import { beyond } from "./scope.ts";
-import { type Actor, type Order, Outdated, Problem, type Records, siteOf, type Values } from "./store.ts";
+import { type Actor, type Order, Outdated, Problem, type Records, type Values } from "./store.ts";
 import { dayIn, isDay } from "./time.ts";
+import { todayIn } from "./today.ts";
 
 export interface Credit {
 	id: number;
@@ -132,7 +133,7 @@ const logged = (db: D1Database, record: "order" | "sponsor", id: number, what: s
 const UNCHANGED = (record: "order" | "sponsor", id: string, seen: string) =>
 	`NOT EXISTS (SELECT 1 FROM changes WHERE record = '${record}' AND record_id = ${id} AND id > ${seen})`;
 
-const todayOf = (all: Records, now: number, order?: Order): string => dayIn(now, (order && siteOf(order, all)?.time_zone) ?? all.sites[0]?.time_zone ?? "UTC");
+const todayOf = (all: Records, now: number, order?: Order): string => (order ? todayIn(all, now).order(order.id) : todayIn(all, now).any);
 
 const text = (value: unknown): string => (typeof value === "string" ? value.trim() : "");
 
@@ -308,8 +309,9 @@ const ending = (db: D1Database, sponsor: number, id: number, why: string, today:
 /** Write down which credit ended with its last day. Asked every hour. Nothing could use it since, whether that is written yet or not. */
 export async function endCredits(db: D1Database, now: number): Promise<void> {
 	await ready(db);
-	const zone = (await db.prepare("SELECT time_zone FROM sites ORDER BY name LIMIT 1").first<{ time_zone: string }>())?.time_zone ?? "UTC";
-	const today = dayIn(now, zone);
+	const { results: zones } = await db.prepare("SELECT DISTINCT time_zone FROM sites").all<{ time_zone: string }>();
+	// It can be used on any site, so its last day is over once it is on all of them.
+	const today = [...zones.map((one) => dayIn(now, one.time_zone)), ...(zones.length === 0 ? [dayIn(now, "UTC")] : [])].sort()[0];
 	const { results } = await db
 		.prepare(
 			`SELECT g.id, g.sponsor_id FROM credits g WHERE g.kind = 'given' AND g.ends <> '' AND g.ends < ?1

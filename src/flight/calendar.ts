@@ -12,7 +12,8 @@ import { voiceOf } from "./engine.ts";
 import { lapsed, shared } from "./orders.ts";
 import { named, open, opened, when } from "./screens/shared.ts";
 import type { Mention, Order, Records } from "./store.ts";
-import { addDays, brief, dayIn, isDay, weekday, written } from "./time.ts";
+import { addDays, brief, isDay, weekday, written } from "./time.ts";
+import { todayIn } from "./today.ts";
 
 /** What is chosen on the calendar. */
 export interface Shown extends Span {
@@ -225,12 +226,6 @@ interface Row {
 	on: (span: Span) => { open: ActionElement; says: string }[];
 }
 
-/** The day it is at a site. */
-export const dayAt = (all: Records, now: number) => {
-	const days = new Map(all.sites.map((one) => [one.id, dayIn(now, one.time_zone)]));
-	return (site: number) => days.get(site) ?? dayIn(now, "UTC");
-};
-
 /** What is booked in placements from today on, with its order. */
 export interface Booked extends Held {
 	order: Order;
@@ -240,7 +235,7 @@ export interface Booked extends Held {
 export function bookedIn(all: Records, now: number): Booked[] {
 	const orders = new Map(all.orders.map((one) => [one.id, one]));
 	const flights = new Map(all.flights.map((one) => [one.id, one]));
-	const at = dayAt(all, now);
+	const { site: at } = todayIn(all, now);
 	return opened(all).flatMap((placement) => {
 		const today = at(placement.site_id);
 		return held(all, today).flatMap((one) => {
@@ -289,8 +284,7 @@ export function orderDays(order: Days, flight: Days, to: Days): Days | undefined
 
 export function calendar(all: Records, booked: Booked[], given: Record<string, string>, now: number): CalendarBlock {
 	const name = named(all);
-	const at = dayAt(all, now);
-	const today = at(all.sites[0]?.id ?? 0);
+	const { any: today, site: at } = todayIn(all, now);
 	const shown = shownIn(given, today);
 	const cells = cellsOf(shown, today);
 	const several = all.sites.length > 1;

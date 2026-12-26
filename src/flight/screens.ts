@@ -76,7 +76,7 @@ import type { View } from "./places.ts";
 import { type Change, type Day, type Lately, ONE, type Records, type SponsorRequest, standing } from "./store.ts";
 import type { Notes, Ran } from "./updates.ts";
 import type { Usage } from "./usage.ts";
-import { dayIn } from "./time.ts";
+import { todayIn } from "./today.ts";
 
 export { adminPages, PAGES, type View } from "./places.ts";
 
@@ -211,7 +211,7 @@ export interface Details {
 export function screen({ view, id, given = {}, tab }: Place, all: Records, details: Details, server: string, now: number): Block[] {
 	// It says nothing of what each flight does, which takes long to tell of thousands.
 	if (view === "availability") return availability(all, given, now);
-	const today = dayIn(now, all.sites[0]?.time_zone ?? "UTC");
+	const today = todayIn(all, now);
 	const stood = all.flights.map((one) => ({ ...one, ...standing(one, all, now), starts: one.starts }));
 	if (view === "overview") {
 		const [heading, ...rest] = overview(
@@ -239,7 +239,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 	if (view === "activity") return activity(details.activity ?? NONE, all, details.limited ?? false);
 	if (view === "deals") return dealing(all, today, details.proposals);
 	if (view === "test") return testing(all, stood, details.tested);
-	if (view === "trial") return trying(all, details.trial, today);
+	if (view === "trial") return trying(all, details.trial, today.any);
 	if (view === "backup") return backups(all, server, details.imports, details.size);
 	if (view === "version") return version({ news: details.news, ran: details.ran });
 	if (view === "claude") return connecting(server);
@@ -277,7 +277,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 			{
 				type: "form",
 				block_id: `${view}-new-${details.templates?.filled?.which ?? ""}-${all.version}`,
-				fields: fields(view, all, id, given, today, details.images),
+				fields: fields(view, all, id, given, today.any, details.images),
 				submit: { label: `Add ${ONE[view]}`, action_id: `save:${view}:new${given.back === "overview" ? ":overview" : ""}` },
 			},
 		];

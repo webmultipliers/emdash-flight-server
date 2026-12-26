@@ -2,6 +2,15 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.14
+
+Fewer database reads, the Back button, and limits that keep it that way.
+
+- **Back, Forward and Reload work in the admin.** Each screen, record and list has an address of its own, which you can keep or send to a colleague. If you changed something in a record's form and go back or open another screen from it, it asks first.
+- **Saving waits only a moment for Stripe.** When Stripe is slow, what you saved stays saved, and the server closes old pages for paying by itself a little later.
+- **A sponsor is found by name without reading all of them,** which keeps a request quick with thousands of sponsors.
+- **Pages with several placements** are read for their words and tags once, not once for each placement.
+
 ## 0.99.13
 
 Safer updates and imports, and money that no longer depends on how a sentence is worded.

@@ -1,5 +1,6 @@
 /** What the tests of records and tools share. */
 
+import assert from "node:assert/strict";
 import type { Today } from "../src/flight/today.ts";
 import { LEFT } from "../src/flight/days.ts";
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
@@ -35,11 +36,16 @@ function limits(text: string, values: unknown[]): void {
 	}
 }
 
-/** The part of D1 that Flight uses, over a SQLite database in memory. */
-export function d1(sqlite: DatabaseSync): D1Database {
+/**
+ * The part of D1 that Flight uses, over a SQLite database in memory.
+ *
+ * @param first Called with each statement before it runs. It can throw, as D1 can.
+ */
+export function d1(sqlite: DatabaseSync, first?: (text: string) => void): D1Database {
 	const prepare = (text: string, values: SQLInputValue[] = []) => {
 		const run = () => {
 			limits(text, values);
+			first?.(text);
 			const before = sqlite.prepare("SELECT total_changes() AS n").get() as { n: number };
 			const results = sqlite.prepare(text).all(...values);
 			const after = sqlite.prepare("SELECT total_changes() AS n, last_insert_rowid() AS id").get() as { n: number; id: number };
@@ -68,6 +74,32 @@ export function d1(sqlite: DatabaseSync): D1Database {
 			}
 		},
 	} as unknown as D1Database;
+}
+
+/**
+ * Do something once for each thing it writes, with that write refused, and
+ * check that then nothing of it was kept. It ends once it is done although a
+ * write failed, or none is left to refuse: look then at whether all is there.
+ */
+export async function neverHalf(sqlite: DatabaseSync, act: (db: D1Database) => Promise<unknown>): Promise<number> {
+	const tables = (sqlite.prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'").all() as { name: string }[]).map(
+		(one) => one.name,
+	);
+	const kept = () => Object.fromEntries(tables.map((name) => [name, sqlite.prepare(`SELECT * FROM ${name}`).all()]));
+	const before = kept();
+	for (let at = 1; ; at++) {
+		let left = at;
+		const db = d1(sqlite, (text) => {
+			if (/^\s*(INSERT|UPDATE|DELETE)\b/i.test(text) && --left === 0) throw new Error("D1_ERROR: refused by the test");
+		});
+		const refused = await act(db).then(
+			() => undefined,
+			(error) => String(error),
+		);
+		if (refused === undefined) return at - 1;
+		assert.match(refused, /refused by the test/);
+		assert.deepEqual(kept(), before, `write ${at} failed, and others stayed`);
+	}
 }
 
 export const add = (db: D1Database, table: Table, values: Values, id: number | null = null) => save(db, table, id, values, ACTOR, NOW);

@@ -1657,18 +1657,28 @@ function movedPrices(db: D1Database, table: Table, id: number | null, old: Row |
 	return [...orders].map((order) => log("?5, ?4 WHERE changes() > 0", order));
 }
 
+/** One record of several that are saved together. */
+export interface Step {
+	table: Table;
+	/** None for a new one, which gets the ID in `as` (nextId()), so that the others can name it. */
+	id: number | null;
+	as?: number;
+	values: Values;
+	seen?: number;
+}
+
 /**
- * Save a new record, or changes to one there is: what isn't sent stays.
- * Returns its ID.
- *
- * A form sends every field, as it was when the form was opened. So a save is
- * refused when the record was changed after that: an order paused since would
- * otherwise run again.
- *
- * @param seen The newest change there was when the form was drawn. Without it, when this save began.
+ * A save as the statements of a batch, or none where nothing changes. The
+ * first one writes the record, and changes nothing where someone else changed
+ * it since.
  */
-export async function save(db: D1Database, table: Table, id: number | null, values: Values, actor: Actor, now: number, seen = Infinity): Promise<number> {
-	const all = await load(db, { now, sites: actor.sites, ids: naming(values), ...(id !== null && { whole: { [table]: [id] } }) });
+async function saving(
+	db: D1Database,
+	{ table, id, as, values, seen = Infinity }: Step,
+	all: Records,
+	actor: Actor,
+	now: number,
+): Promise<D1PreparedStatement[]> {
 	const old = id === null ? undefined : (all[table] as { id: number; archived?: number }[]).find((one) => one.id === id);
 	if (id !== null && !old) throw new Problem(`That ${ONE[table]} is gone.`);
 	if (old?.archived) throw new Problem(`This ${ONE[table]} is archived. Bring it back first.`);
@@ -1713,45 +1723,123 @@ export async function save(db: D1Database, table: Table, id: number | null, valu
 	const said = before
 		? sentence(difference({ ...before, ...(currency && { currency }) } as unknown as Row, { ...row, ...(currency && { currency }) }))
 		: "Added";
-	if (said === "") return id as number;
+	if (said === "") return [];
 	const [was, name] = [String((old as { name?: string } | undefined)?.name ?? ""), String(row.name ?? "")];
 	const forgotten = table === "sponsors" && id !== null && was !== name && (await isForgotten(db, id));
 	const what = forgotten ? said.replace(`ame from “${was}” to “${name}”`, "ame changed") : said;
 
+	const made = { ...(as !== undefined && { id: as }), ...row };
+	if (id === null && as !== undefined) (all[table] as unknown[]).push(made);
+	return [
+		// Checked as it is written, so two saves at the same moment can't both count as the latest.
+		id === null
+			? db
+					.prepare(
+						`INSERT INTO ${table} (${Object.keys(made).join(", ")}) VALUES (${Object.keys(made)
+							.map(() => "?")
+							.join(", ")})`,
+					)
+					.bind(...Object.values(made))
+			: db
+					.prepare(
+						`UPDATE ${table} SET ${columns.map((one) => `${one} = ?`).join(", ")} WHERE id = ? AND NOT EXISTS (SELECT 1 FROM changes WHERE record = ? AND record_id = ? AND id > ?)`,
+					)
+					.bind(...Object.values(row), id, ONE[table], id, Math.min(seen, all.version)),
+		db
+			.prepare(
+				`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ${id === null ? "last_insert_rowid()" : "?"}, ? WHERE changes() > 0`,
+			)
+			.bind(...[now, actor.name, actor.via, ONE[table], ...(id === null ? [] : [id]), what]),
+		...(table === "creatives" && before ? keepWords(db, before as unknown as Creative, row, now) : []),
+		...(forgotten ? renaming(db, id, was, name) : []),
+		...movedPrices(db, table, id, before as unknown as Row | undefined, row, actor, now),
+	];
+}
+
+/** Why a record can't be stored beside the others, in words. */
+function clashed(error: unknown, table: Table): unknown {
+	if (String(error).includes(`UNIQUE constraint failed: ${table}.id`))
+		return new Outdated("Something else was saved at the same moment, so nothing was saved. Try again.");
+	if (String(error).includes("UNIQUE"))
+		return new Problem(
+			table === "sponsors"
+				? "Another sponsor already has that name."
+				: table === "codes"
+					? "Another code of this site is the same word."
+					: table === "mentions"
+						? "Another link already ends like that. Choose another word."
+						: `Another ${ONE[table]} already has that key.`,
+		);
+	return error;
+}
+
+/**
+ * Save a new record, or changes to one there is: what isn't sent stays.
+ * Returns its ID.
+ *
+ * A form sends every field, as it was when the form was opened. So a save is
+ * refused when the record was changed after that: an order paused since would
+ * otherwise run again.
+ *
+ * @param seen The newest change there was when the form was drawn. Without it, when this save began.
+ */
+export async function save(db: D1Database, table: Table, id: number | null, values: Values, actor: Actor, now: number, seen = Infinity): Promise<number> {
+	const all = await load(db, { now, sites: actor.sites, ids: naming(values), ...(id !== null && { whole: { [table]: [id] } }) });
+	const statements = await saving(db, { table, id, values, seen }, all, actor, now);
+	if (statements.length === 0) return id as number;
 	try {
-		const [result] = await db.batch([
-			// Checked as it is written, so two saves at the same moment can't both count as the latest.
-			id === null
-				? db.prepare(`INSERT INTO ${table} (${columns.join(", ")}) VALUES (${columns.map(() => "?").join(", ")})`).bind(...Object.values(row))
-				: db
-						.prepare(
-							`UPDATE ${table} SET ${columns.map((one) => `${one} = ?`).join(", ")} WHERE id = ? AND NOT EXISTS (SELECT 1 FROM changes WHERE record = ? AND record_id = ? AND id > ?)`,
-						)
-						.bind(...Object.values(row), id, ONE[table], id, Math.min(seen, all.version)),
-			db
-				.prepare(
-					`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ${id === null ? "last_insert_rowid()" : "?"}, ? WHERE changes() > 0`,
-				)
-				.bind(...[now, actor.name, actor.via, ONE[table], ...(id === null ? [] : [id]), what]),
-			...(table === "creatives" && before ? keepWords(db, before as unknown as Creative, row, now) : []),
-			...(forgotten ? renaming(db, id, was, name) : []),
-			...movedPrices(db, table, id, before as unknown as Row | undefined, row, actor, now),
-		]);
+		const [result] = await db.batch(statements);
 		if (result.meta.changes === 0)
 			throw new Outdated(`This ${ONE[table]} was changed since you opened it, so nothing was saved. This is how it is now. Make your change again.`);
 		return id ?? result.meta.last_row_id;
 	} catch (error) {
-		if (String(error).includes("UNIQUE"))
-			throw new Problem(
-				table === "sponsors"
-					? "Another sponsor already has that name."
-					: table === "codes"
-						? "Another code of this site is the same word."
-						: table === "mentions"
-							? "Another link already ends like that. Choose another word."
-							: `Another ${ONE[table]} already has that key.`,
-			);
-		throw error;
+		throw clashed(error, table);
+	}
+}
+
+/** The ID the next new record gets. Two at the same moment can read the same one: then only one of them is saved. */
+export const nextId = async (db: D1Database, table: Table): Promise<number> =>
+	((await db.prepare("SELECT seq FROM sqlite_sequence WHERE name = ?").bind(table).first<{ seq: number }>())?.seq ?? 0) + 1;
+
+/** Right behind a statement of a batch: when that one changed nothing, this one fails, and nothing of the batch is written. */
+export const must = (db: D1Database): D1PreparedStatement => db.prepare("SELECT json(CASE WHEN changes() > 0 THEN '1' ELSE 'nothing changed' END)");
+
+/** A batch with must() in it. When something else came first, it says so in `gone`, and nothing was written. */
+export async function allOrNothing(db: D1Database, statements: D1PreparedStatement[], gone: string): Promise<D1Result[]> {
+	try {
+		return await db.batch(statements);
+	} catch (error) {
+		throw String(error).includes("malformed JSON") ? new Outdated(gone) : error;
+	}
+}
+
+/**
+ * Save several records together: all of them or none, whatever fails.
+ *
+ * @param all What was read before. The values are checked against it, and it holds the new ones afterwards.
+ * @param around What else belongs to it, written before and after the records.
+ */
+export async function saveAll(
+	db: D1Database,
+	steps: Step[],
+	all: Records,
+	actor: Actor,
+	now: number,
+	gone: string,
+	around: { first?: D1PreparedStatement[]; last?: D1PreparedStatement[] } = {},
+): Promise<void> {
+	const saved: D1PreparedStatement[] = [];
+	for (const step of steps) {
+		const [own, ...rest] = await saving(db, step, all, actor, now);
+		if (own) saved.push(own, must(db), ...rest);
+	}
+	const statements = [...(around.first ?? []), ...saved, ...(around.last ?? [])];
+	if (statements.length === 0) return;
+	try {
+		await allOrNothing(db, statements, gone);
+	} catch (error) {
+		const its = steps.find(({ table }) => String(error).includes(`${table}.`)) ?? steps[0];
+		throw its ? clashed(error, its.table) : error;
 	}
 }
 
@@ -1827,8 +1915,19 @@ const usedAs = (table: Table): string => `(${["1 = 0", ...USED[table].map((one) 
 /** Delete a record nothing uses and nothing was counted for. Its change log stays. */
 export async function remove(db: D1Database, table: Table, id: number, actor: Actor, now: number): Promise<void> {
 	await ready(db);
+	const { statements, own } = removing(db, table, id, actor, now);
+	const results = await db.batch(statements);
+	if (results[own].meta.changes === 0) {
+		throw new Problem(
+			table === "flights" ? "This flight has counts, so it can’t be deleted. Turn it off instead." : `This ${ONE[table]} is in use, so it can’t be deleted.`,
+		);
+	}
+}
+
+/** The statements of that, for a batch, and which of them deletes the record itself. */
+export function removing(db: D1Database, table: Table, id: number, actor: Actor, now: number): { statements: D1PreparedStatement[]; own: number } {
 	const priced = table === "flights" || table === "mentions";
-	const results = await db.batch([
+	const statements = [
 		// Its order earned something else without it, which is worked out from its log (earned.ts).
 		...(priced
 			? [
@@ -1865,12 +1964,8 @@ export async function remove(db: D1Database, table: Table, id: number, actor: Ac
 					db.prepare(`DELETE FROM ${its} WHERE ${ONE[table]}_id = ?1 AND NOT EXISTS (SELECT 1 FROM ${table} WHERE id = ?1)`).bind(id),
 				)
 			: []),
-	]);
-	if (results[Number(priced)].meta.changes === 0) {
-		throw new Problem(
-			table === "flights" ? "This flight has counts, so it can’t be deleted. Turn it off instead." : `This ${ONE[table]} is in use, so it can’t be deleted.`,
-		);
-	}
+	];
+	return { statements, own: Number(priced) };
 }
 
 /** What a sponsor asked for: the requests that were booked for them, and any others from the same people. */

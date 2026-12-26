@@ -20,7 +20,8 @@ import { ready } from "./schema.ts";
 import { adOfChange, changes, inReach, type Job, limitedTo } from "./staff.ts";
 import { type Actor, ONE, Problem, type Values } from "./store.ts";
 import { hex } from "./tokens.ts";
-import { type Desk, FIELDS, run, TOOLS } from "./tools.ts";
+import { run, TOOLS } from "./tools.ts";
+import { type Desk, FIELDS } from "./tools/shared.ts";
 import { VERSION } from "./updates.ts";
 
 /** What a key lets its program do. Each includes the ones before it. */

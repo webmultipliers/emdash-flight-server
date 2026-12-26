@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { history, standing, type Table } from "../src/flight/store.ts";
-import { FIELDS, run, TOOLS } from "../src/flight/tools.ts";
+import { run, TOOLS } from "../src/flight/tools.ts";
+import { FIELDS } from "../src/flight/tools/shared.ts";
 import { add, everything, NOW, setUp, r2 } from "./helpers.ts";
 
 /** A tool as Claude calls it, and what it answers. */

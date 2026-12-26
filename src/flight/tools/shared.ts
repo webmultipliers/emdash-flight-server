@@ -629,11 +629,12 @@ export interface Tool<Input extends z.ZodObject = z.ZodObject> {
 /**
  * What every answer is, as a schema, so that clients get it as data and not only as text. What else is in one
  * differs, and a client that is told of a name it then doesn't get refuses the whole answer, so only these are named.
+ * It is sent once for each tool, so it stays short.
  */
 export const ANSWER = z.looseObject({
-	note: z.string().optional().describe("How to read the answer"),
-	result: z.string().optional().describe("What was done"),
-	error: z.string().optional().describe("Why nothing was done, in words for the operator"),
+	note: z.string().optional(),
+	result: z.string().optional(),
+	error: z.string().optional(),
 });
 
 export const tool = <Input extends z.ZodObject>(one: Tool<Input>): Tool => one as unknown as Tool;

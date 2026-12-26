@@ -6,7 +6,7 @@ What each version changes for someone who runs a server, and anything to do afte
 
 Claude, or another app you connect, can now do nearly everything you can do in the admin.
 
-- **By hand:** Once this version runs, open **Server**, **Claude**, and switch **Agent access** off and on again for Flight. The tools changed, so EmDash turns them off until you approve them. Nothing else stops: ads, the admin and the API go on.
+- If Claude works on your server, open **Plugins** and turn **Agent access** off and on again once this version runs: it has 63 tools now, up from 25. Ads, the admin and the API go on without it.
 - **It reads what the screens say:** where each deal stands, what an ad still needs, who changed what, whether the server's own jobs still work, and these guides. It can find any record by a few words, and check the script on a page of your website.
 - **It sells with you.** It says what a package costs from a day on, books from a package, writes proposals, asks for an order to be accepted, follows prospects, and tells you whose turn it is on the waiting list.
 - **It looks after ads:** the files of an HTML ad, links, coupons, "Advertise here" ads, notes, templates, words to a sponsor under their ad, and moving a booking to other days.

@@ -40,6 +40,7 @@ import {
 	toUnits,
 	writeParts,
 } from "./orders.ts";
+import { movedIn, PRICES_MOVED } from "./moved.ts";
 import { newKey } from "./links.ts";
 import { noticeProblems, readNotice } from "./political.ts";
 import { AIMS, type Aims, CLOCKS, DATA, DEVICES, isPageKey, opens, parts, readHours, readPages, SOURCES, WEEKDAYS, writePages } from "./pages.ts";
@@ -1643,8 +1644,8 @@ function movedPrices(db: D1Database, table: Table, id: number | null, old: Row |
 	const said = `Line prices changed with ${id === null ? `a new ${ONE[table]}` : `${ONE[table]} #${id}`}`;
 	const log = (order: string, ...values: number[]) =>
 		db
-			.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?1, ?2, ?3, 'order', ${order}`)
-			.bind(now, actor.name, actor.via, said, ...values);
+			.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?1, ?2, ?3, 'order', ${order}`)
+			.bind(now, actor.name, actor.via, said, PRICES_MOVED, ...values);
 	if (!moved) return [];
 	if (table !== "flights" && table !== "mentions") return [];
 	const price = "price" in row ? row.price : (old?.price ?? null);
@@ -1654,7 +1655,7 @@ function movedPrices(db: D1Database, table: Table, id: number | null, old: Row |
 		...(price !== null || swapped ? [Number(row.order_id)] : []),
 		...(old && (old.price !== null || swapped) ? [Number(old.order_id)] : []),
 	]);
-	return [...orders].map((order) => log("?5, ?4 WHERE changes() > 0", order));
+	return [...orders].map((order) => log("?6, ?4, ?5 WHERE changes() > 0", order));
 }
 
 /** One record of several that are saved together. */
@@ -1726,6 +1727,7 @@ async function saving(
 	if (said === "") return [];
 	const [was, name] = [String((old as { name?: string } | undefined)?.name ?? ""), String(row.name ?? "")];
 	const forgotten = table === "sponsors" && id !== null && was !== name && (await isForgotten(db, id));
+	const moved = before ? movedIn(ONE[table], before, row) : "";
 	const what = forgotten ? said.replace(`ame from “${was}” to “${name}”`, "ame changed") : said;
 
 	const made = { ...(as !== undefined && { id: as }), ...row };
@@ -1747,9 +1749,9 @@ async function saving(
 					.bind(...Object.values(row), id, ONE[table], id, Math.min(seen, all.version)),
 		db
 			.prepare(
-				`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ${id === null ? "last_insert_rowid()" : "?"}, ? WHERE changes() > 0`,
+				`INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, ?, ${id === null ? "last_insert_rowid()" : "?"}, ?, ? WHERE changes() > 0`,
 			)
-			.bind(...[now, actor.name, actor.via, ONE[table], ...(id === null ? [] : [id]), what]),
+			.bind(...[now, actor.name, actor.via, ONE[table], ...(id === null ? [] : [id]), what, moved]),
 		...(table === "creatives" && before ? keepWords(db, before as unknown as Creative, row, now) : []),
 		...(forgotten ? renaming(db, id, was, name) : []),
 		...movedPrices(db, table, id, before as unknown as Row | undefined, row, actor, now),
@@ -1933,9 +1935,9 @@ export function removing(db: D1Database, table: Table, id: number, actor: Actor,
 			? [
 					db
 						.prepare(
-							`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?2, ?3, ?4, 'order', order_id, ?5 FROM ${table} WHERE id = ?1 AND price IS NOT NULL AND NOT ${usedAs(table)}`,
+							`INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?2, ?3, ?4, 'order', order_id, ?5, ?6 FROM ${table} WHERE id = ?1 AND price IS NOT NULL AND NOT ${usedAs(table)}`,
 						)
-						.bind(id, now, actor.name, actor.via, `Line prices changed: ${ONE[table]} #${id} is gone`),
+						.bind(id, now, actor.name, actor.via, `Line prices changed: ${ONE[table]} #${id} is gone`, PRICES_MOVED),
 				]
 			: []),
 		db.prepare(`DELETE FROM ${table} WHERE id = ?1 AND NOT ${usedAs(table)}`).bind(id),
@@ -2292,8 +2294,8 @@ export async function dropTags(db: D1Database, actor: Actor, now: number): Promi
 					.prepare("UPDATE placements SET fill_1 = ?, fill_2 = ?, fill_3 = ? WHERE id = ? AND 'network' IN (fill_1, fill_2, fill_3)")
 					.bind(fill_1, fill_2, fill_3, id),
 				db
-					.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'placement', ?, ? WHERE changes() > 0")
-					.bind(now, actor.name, actor.via, id, sentence(difference(old, { fill_1, fill_2, fill_3 }))),
+					.prepare("INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, 'placement', ?, ?, ? WHERE changes() > 0")
+					.bind(now, actor.name, actor.via, id, sentence(difference(old, { fill_1, fill_2, fill_3 })), movedIn("placement", old, { fill_1, fill_2, fill_3 })),
 			];
 		}),
 	);
@@ -2303,11 +2305,12 @@ export async function dropTags(db: D1Database, actor: Actor, now: number): Promi
 /** Pause an order everywhere it runs, or let it run again. */
 export async function setPaused(db: D1Database, order: number, paused: boolean, actor: Actor, now: number): Promise<void> {
 	await ready(db);
+	const [from, to] = paused ? ["authorized", "paused"] : ["paused", "authorized"];
 	const [changed] = await db.batch([
-		db.prepare("UPDATE orders SET status = ? WHERE id = ? AND status = ?").bind(paused ? "paused" : "authorized", order, paused ? "authorized" : "paused"),
+		db.prepare("UPDATE orders SET status = ? WHERE id = ? AND status = ?").bind(to, order, from),
 		db
-			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE changes() > 0")
-			.bind(now, actor.name, actor.via, order, paused ? "Paused" : "Resumed"),
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, 'order', ?, ?, ? WHERE changes() > 0")
+			.bind(now, actor.name, actor.via, order, paused ? "Paused" : "Resumed", movedIn("order", { status: from }, { status: to })),
 	]);
 	if (changed.meta.changes === 0) throw new Problem(paused ? "That order isn’t running." : "That order isn’t paused.");
 }

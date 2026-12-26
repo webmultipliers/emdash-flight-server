@@ -10,6 +10,7 @@
  * line that names the change. So a total that was read once is there again.
  */
 
+import { movedSql } from "./moved.ts";
 import { COUNTS, CREDITED, LEFT_OF, partOf } from "./orders.ts";
 import { addsUp, earnedBy, flightDays, mentionDay, type Piece } from "./prices.ts";
 import { ready } from "./schema.ts";
@@ -145,10 +146,20 @@ export function linesOf(id: number, order: Known | undefined, booked: Line[], mo
 /** How a change of what lines cost begins in an order's log (store.ts, billing.ts). */
 export const PRICED = "Line prices";
 const CHANGE = "record = 'order' AND record_id = o.id";
-/** In SQL: a change that can move what an order earned, by the words of the log. */
-const MOVES = ["%amount from %", "%day from %", "%status from %", "%kind from %", "%currency from %", "Authorized%", "Added%", "Made as%", `${PRICED}%`]
+/** In SQL: a change that can move what an order earned, by what it moved, or by its words where it is older than that. */
+const MOVES = `${movedSql("amount", "starts", "ends", "status", "kind", "currency", "prices")} OR ${[
+	"%amount from %",
+	"%day from %",
+	"%status from %",
+	"%kind from %",
+	"%currency from %",
+	"Authorized%",
+	"Added%",
+	"Made as%",
+	`${PRICED}%`,
+]
 	.map((one) => `what LIKE '${one}'`)
-	.join(" OR ");
+	.join(" OR ")}`;
 /** In SQL: a change to what came in, which moves what a cancelled order earned. */
 const CAME = [
 	"Payment recorded%",
@@ -164,7 +175,7 @@ const CAME = [
 /** In SQL: orders as they are read here. ?1 is the newest change there was when the last month was closed. */
 const KNOWN = `SELECT o.id, o.kind, o.status, o.starts, o.ends, o.amount, o.currency, ${FOR_SITE("time_zone")} AS zone,
 	CASE WHEN o.status = 'cancelled' AND o.payment <> 'paid' THEN MAX(0, ${LEFT_OF("o.id")} + ${CREDITED("o.id")}) END AS most,
-	(SELECT at FROM changes WHERE o.status = 'cancelled' AND ${CHANGE} AND what LIKE '%status from “%” to “cancelled”%' ORDER BY id DESC LIMIT 1) AS stopped,
+	(SELECT at FROM changes WHERE o.status = 'cancelled' AND ${CHANGE} AND (moved LIKE '%"status":[%,"cancelled"]%' OR what LIKE '%status from “%” to “cancelled”%') ORDER BY id DESC LIMIT 1) AS stopped,
 	COALESCE((SELECT substr(GROUP_CONCAT(what, '. '), 1, 500) FROM (SELECT what FROM changes WHERE ${CHANGE} AND id > ?1 AND (${MOVES} OR (o.status = 'cancelled' AND (${CAME}))) ORDER BY id)), '') AS why,
 	COALESCE((SELECT MAX(i.done) FROM imports i, json_each(NULLIF(i.made, ''), '$.orders') m WHERE i.done > 0 AND m.value = o.id), 0) AS brought,
 	(SELECT json_group_array(json_array(price, id, placement_id, starts, ends)) FROM flights WHERE order_id = o.id AND pays = '' AND price IS NOT NULL) AS flights,

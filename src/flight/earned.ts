@@ -10,7 +10,7 @@
  * line that names the change. So a total that was read once is there again.
  */
 
-import { COUNTS, partOf } from "./orders.ts";
+import { COUNTS, CREDITED, LEFT_OF, partOf } from "./orders.ts";
 import { addsUp, earnedBy, flightDays, mentionDay, type Piece } from "./prices.ts";
 import { ready } from "./schema.ts";
 import { FOR_SITE, within } from "./scope.ts";
@@ -45,6 +45,8 @@ export interface Worth extends Pick<Piece, "placement" | "starts" | "ends"> {
 interface Known extends Pick<Order, "id" | "kind" | "status" | "starts" | "ends" | "amount" | "currency"> {
 	/** The day it was cancelled, or empty. */
 	cancelled: string;
+	/** The most it can earn, for one that was cancelled: what came in for it. Null where nothing limits it. */
+	most: number | null;
 	/** The first month that counts here, for an order from another ad server. */
 	since: string;
 	/** What was changed on it since the last month was closed. */
@@ -67,9 +69,20 @@ export const openMonth = (now: number): string => monthOf(dayIn(now - 12 * 3600,
 
 /**
  * What an order earned in a month, as it is now. A draft earned nothing. One
- * that was cancelled earned the days before that.
+ * that was cancelled earned the days before that, up to what came in for it:
+ * nobody is asked for the rest any more (owing() in orders.ts). Its first
+ * months have that before the later ones.
  */
 export function earnedIn(order: Known, month: string): number {
+	const whole = worthOf(order, month);
+	if (order.most === null || whole === 0) return whole;
+	let before = 0;
+	for (const one of monthsFrom(spanOf(order)[0], month)) if (one !== month) before += worthOf(order, one);
+	return Math.min(before + whole, order.most) - Math.min(before, order.most);
+}
+
+/** What its days in a month cost, whatever came in for it. */
+function worthOf(order: Known, month: string): number {
 	const days = daysIn(order, month);
 	return !days ? 0 : order.pieces ? earnedBy(order.pieces, days) : (partOf(order, days) ?? 0);
 }
@@ -86,8 +99,10 @@ function daysIn(order: Known, month: string): { starts: string; ends: string } |
 /** What each priced flight of an order earned in a month. */
 function worthIn(order: Known, month: string): Worth[] {
 	const days = daysIn(order, month);
+	const whole = worthOf(order, month);
+	const part = whole === 0 ? 1 : earnedIn(order, month) / whole;
 	return (order.pieces ?? []).flatMap((one) => {
-		const amount = days && one.flight !== 0 ? earnedBy([one], days) : 0;
+		const amount = days && one.flight !== 0 ? Math.round(earnedBy([one], days) * part) : 0;
 		if (!days || amount === 0) return [];
 		const [starts, ends] = [one.starts > days.starts ? one.starts : days.starts, one.ends < days.ends ? one.ends : days.ends];
 		return [{ placement: one.placement, amount, starts, ends }];
@@ -134,10 +149,23 @@ const CHANGE = "record = 'order' AND record_id = o.id";
 const MOVES = ["%amount from %", "%day from %", "%status from %", "%kind from %", "%currency from %", "Authorized%", "Added%", "Made as%", `${PRICED}%`]
 	.map((one) => `what LIKE '${one}'`)
 	.join(" OR ");
+/** In SQL: a change to what came in, which moves what a cancelled order earned. */
+const CAME = [
+	"Payment recorded%",
+	"Refund recorded%",
+	"A recorded payment was removed%",
+	"Paid through%",
+	"Refunded through%",
+	"Credit used%",
+	"Credit put back%",
+]
+	.map((one) => `what LIKE '${one}'`)
+	.join(" OR ");
 /** In SQL: orders as they are read here. ?1 is the newest change there was when the last month was closed. */
 const KNOWN = `SELECT o.id, o.kind, o.status, o.starts, o.ends, o.amount, o.currency, ${FOR_SITE("time_zone")} AS zone,
+	CASE WHEN o.status = 'cancelled' AND o.payment <> 'paid' THEN MAX(0, ${LEFT_OF("o.id")} + ${CREDITED("o.id")}) END AS most,
 	(SELECT at FROM changes WHERE o.status = 'cancelled' AND ${CHANGE} AND what LIKE '%status from “%” to “cancelled”%' ORDER BY id DESC LIMIT 1) AS stopped,
-	COALESCE((SELECT substr(GROUP_CONCAT(what, '. '), 1, 500) FROM (SELECT what FROM changes WHERE ${CHANGE} AND id > ?1 AND (${MOVES}) ORDER BY id)), '') AS why,
+	COALESCE((SELECT substr(GROUP_CONCAT(what, '. '), 1, 500) FROM (SELECT what FROM changes WHERE ${CHANGE} AND id > ?1 AND (${MOVES} OR (o.status = 'cancelled' AND (${CAME}))) ORDER BY id)), '') AS why,
 	COALESCE((SELECT MAX(i.done) FROM imports i, json_each(NULLIF(i.made, ''), '$.orders') m WHERE i.done > 0 AND m.value = o.id), 0) AS brought,
 	(SELECT json_group_array(json_array(price, id, placement_id, starts, ends)) FROM flights WHERE order_id = o.id AND pays = '' AND price IS NOT NULL) AS flights,
 	(SELECT json_group_array(json_array(m.price, m.day)) FROM mentions m WHERE m.order_id = o.id AND m.pays = '' AND m.price IS NOT NULL) AS mentions

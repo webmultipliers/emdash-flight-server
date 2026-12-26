@@ -99,7 +99,7 @@ function byMonth({ months, open: still, corrections }: Earned, all: Records): Bl
 			: []),
 		{
 			type: "context",
-			text: "An order without a price or a last day isn’t in it, because its price can’t be spread. One that was cancelled earned the days before that.",
+			text: "An order without a price or a last day isn’t in it, because its price can’t be spread. One that was cancelled earned the days before that, up to what came in for it.",
 		},
 	];
 }

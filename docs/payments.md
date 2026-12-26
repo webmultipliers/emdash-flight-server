@@ -134,7 +134,7 @@ Under **Reports**, **Earned by month** shows twelve months, up to the last day y
 - **Earned** spreads the price of each paid order evenly over its days, whatever day it was paid. With [a price for each line](#what-each-line-costs), each flight's is spread over its own days, and a post or an episode is earned on its day. The parts of an order add up to its price.
 - **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. Credit is no money. What was paid for [a change that isn't made](#what-a-sponsor-sees) is in the first two, and a line under the table says how much that is.
 - A month closes when it is over in every time zone, and what was earned in it never changes after that. When one of its orders changes later, the difference goes into the month that is open then, as a correction that says which order and what changed.
-- An order that was cancelled earned the days before that. If you agreed on less, change its price, and the rest comes back as a correction.
+- An order that was cancelled earned the days before that, but never more than what came in for it, credit included. It asks its sponsor for nothing more. When you agreed that they still pay for some days, record that payment on the order, and it is earned. What you give back isn't. An order you marked as paid by hand counts as paid in full.
 - An order that never ends, or has no price, isn't in it. Trades and free ads are under **Money**. An order from an [import](importing.md) counts from the month you imported it.
 
 [Shares for other people](accounting.md#shares-for-other-people) and the [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are made of these numbers.

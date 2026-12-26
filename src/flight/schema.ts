@@ -1107,6 +1107,8 @@ export const MIGRATIONS: string[][] = [
 	],
 	// 0.99.13: what a change moved, as data beside its sentence (moved.ts).
 	["ALTER TABLE changes ADD COLUMN moved TEXT NOT NULL DEFAULT ''"],
+	// 0.99.14: a sponsor's name as it is compared (same.ts), so that nobody reads every sponsor to find one.
+	["ALTER TABLE sponsors ADD COLUMN name_key TEXT NOT NULL DEFAULT ''", "CREATE INDEX sponsors_by_key ON sponsors (name_key)"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

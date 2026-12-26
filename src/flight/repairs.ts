@@ -7,7 +7,21 @@
 import { tieToChanges } from "./billing.ts";
 import { weighAll } from "./html.ts";
 import { hideCodes } from "./mail.ts";
+import { nameKey } from "./same.ts";
 import { ready } from "./schema.ts";
+
+/** Keep how each sponsor's name is compared, where that isn't so yet. */
+async function keyNames(db: D1Database): Promise<void> {
+	const { results } = await db.prepare("SELECT id, name, name_key FROM sponsors").all<{ id: number; name: string; name_key: string }>();
+	const wrong = results.filter((one) => nameKey(one.name) !== one.name_key).map(({ id, name }) => ({ id, name, key: nameKey(name) }));
+	if (wrong.length === 0) return;
+	await db
+		.prepare(
+			"UPDATE sponsors SET name_key = its.key FROM (SELECT json_extract(value, '$.id') AS id, json_extract(value, '$.name') AS name, json_extract(value, '$.key') AS key FROM json_each(?)) AS its WHERE sponsors.id = its.id AND sponsors.name = its.name",
+		)
+		.bind(JSON.stringify(wrong))
+		.run();
+}
 
 /** Each is safe to do again, on records that have it already. */
 const REPAIRS: Record<string, (db: D1Database) => Promise<void>> = {
@@ -15,6 +29,8 @@ const REPAIRS: Record<string, (db: D1Database) => Promise<void>> = {
 	needs: weighAll,
 	// The codes of emails from before 0.99.1 are there as they came.
 	codes: hideCodes,
+	// Sponsors from before 0.99.14, and ones an older version renamed since, don't say how their name is compared.
+	names: keyNames,
 	// Payments from before 0.72.0 don't say whether they were for a change.
 	changes: tieToChanges,
 	// What a mail service said before 0.99.3 can name the address of an email whose words are gone.

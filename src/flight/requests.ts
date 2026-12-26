@@ -21,6 +21,7 @@ import { askingPrice, POSTS, quote, sayQuote } from "./pricing.ts";
 import { ready } from "./schema.ts";
 import type { Site } from "./sites.ts";
 import { load } from "./load.ts";
+import { nameKey, UNSEEN } from "./same.ts";
 import { type Actor, book, type Code, ELSEWHERE, ORDER, type Package, type Placement, Problem, type SponsorRequest, USED_CODE } from "./store.ts";
 import { addDays, dayIn, isDay, written } from "./time.ts";
 import { takesHouseOnly } from "./positions.ts";
@@ -158,12 +159,6 @@ export function clean(value: string, lines = false): string {
 		.replace(/[\u202A-\u202E\u2066-\u2069]/g, "");
 	return (lines ? plain.replace(/[^\P{Cc}\n]/gu, " ") : plain.replace(/[\p{Cc}\s]+/gu, " ")).trim();
 }
-
-/** Characters that take no room or can't be seen. */
-const UNSEEN = /[\p{Cf}\p{Default_Ignorable_Code_Point}\u2800]/gu;
-
-/** A name as people tell it from another: however it is typed, and without what can't be seen. */
-export const nameKey = (name: string): string => name.normalize("NFKC").replace(UNSEEN, "").replace(/\s+/g, " ").trim().toLowerCase();
 
 /** Whether a mail app could make a link of it. */
 const linkable = (words: string): boolean => /[^\s.][.\u3002\uFF0E\uFF61][^\s.]|:\/\/|@/u.test(words.normalize("NFKC"));
@@ -619,7 +614,11 @@ const reply = (words: string): string => {
 
 /** The sponsor with that name, however it is written. */
 export async function sameName(db: D1Database, name: string): Promise<number | null> {
-	const { results } = await db.prepare("SELECT id, name FROM sponsors").all<{ id: number; name: string }>();
+	// One without a key is from before there were any, until the repair of 0.99.14 is done.
+	const { results } = await db
+		.prepare("SELECT id, name FROM sponsors WHERE name_key IN (?, '') ORDER BY id")
+		.bind(nameKey(name))
+		.all<{ id: number; name: string }>();
 	return results.find((one) => nameKey(one.name) === nameKey(name))?.id ?? null;
 }
 

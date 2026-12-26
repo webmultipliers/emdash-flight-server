@@ -7,6 +7,8 @@ import { purge } from "../src/flight/count.ts";
 import { deals } from "../src/flight/deals.ts";
 import { load, wantOf } from "../src/flight/load.ts";
 import { enlist, keptUntil, touch } from "../src/flight/prospects.ts";
+import { repair, repairsDue } from "../src/flight/repairs.ts";
+import { sameName } from "../src/flight/requests.ts";
 import { screen } from "../src/flight/screens.ts";
 import { forget, history, type Values } from "../src/flight/store.ts";
 import { summary } from "../src/flight/summary.ts";
@@ -32,6 +34,25 @@ async function list() {
 		);
 	return { ...records, pack, make, draw };
 }
+
+test("a sponsor is found by their name however it is typed, also one from before names were kept that way", async () => {
+	const { db, sqlite, sponsor } = await setUp();
+	const key = () => sqlite.prepare("SELECT name_key AS key FROM sponsors WHERE id = ?").get(sponsor)?.key;
+	assert.equal(await sameName(db, " NORTH\u200bwind "), sponsor);
+	await add(db, "sponsors", { name: "Ｃontoso  Ltd" }, sponsor);
+	assert.deepEqual([await sameName(db, "northwind"), await sameName(db, "contoso ltd")], [null, sponsor]);
+
+	// An older version writes no key, and one that renames leaves the old one.
+	sqlite.exec("INSERT INTO sponsors (name) VALUES ('Fabrikam')");
+	sqlite.exec("UPDATE sponsors SET name = 'Tailspin' WHERE name_key <> ''");
+	assert.ok(await sameName(db, "fabrikam"));
+	await repairsDue(db).run();
+	await repair(db);
+	assert.deepEqual([key(), await sameName(db, "tailspin"), await sameName(db, "contoso ltd")], ["tailspin", sponsor, null]);
+	assert.equal(sqlite.prepare("SELECT COUNT(*) AS n FROM sponsors WHERE name_key = ''").get()?.n, 0);
+	const plan = sqlite.prepare("EXPLAIN QUERY PLAN SELECT id, name FROM sponsors WHERE name_key IN (?, '') ORDER BY id").all("x");
+	assert.match(JSON.stringify(plan), /sponsors_by_key/);
+});
 
 test("who was I going to pitch the March slot to", async () => {
 	const { db, make, pack, draw } = await list();

@@ -164,7 +164,7 @@ test("a page that takes a file runs its own script and nothing else", async () =
 		assert.match(policy, /^default-src 'none';.*frame-src 'self';.*frame-ancestors 'none'/);
 		const html = await sent.text();
 		assert.deepEqual(
-			[...html.matchAll(/<script([^>]*)>/g)].map((one) => one[1]),
+			[...html.matchAll(/<script([^>]*)>/gi)].map((one) => one[1]),
 			html.includes("<form>") ? [` nonce="${once}"`] : [],
 		);
 		names.add(once);

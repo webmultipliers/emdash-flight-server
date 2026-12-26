@@ -11,6 +11,6 @@ export const GET = async () => {
 		([name, { title }]) => `- [${title}](https://raw.githubusercontent.com/${UPSTREAM}/main/${fileOf(name)}): ${about(name)}`,
 	);
 	return new Response(
-		`# ${NAME}\n\n> ${opening().claim} A self-hosted ad server, on Cloudflare, for websites that sell their own sponsorships. Open source, MIT.\n\n## Guides\n\n${guides.join("\n")}\n\n## A made-up booking, page by page\n\n${stops.join("\n")}\n\n## Try it\n\n- [Playground](${whole("playground/")}): Buy a made-up ad and watch a day of readers decide who sees it. It needs JavaScript.\n- [Every kind of ad](${whole("playground/gallery")}): Each one live on a website, with what it costs, and the places it can go. It needs JavaScript.\n`,
+		`# ${NAME}\n\n> ${opening().claim} A self-hosted ad server, on Cloudflare, for websites that sell their own sponsorships. Open source, MIT.\n\n## Guides\n\n${guides.join("\n")}\n\n## A made-up booking, page by page\n\n${stops.join("\n")}\n\n## Try it\n\n- [Run it by asking Claude](${whole("ai")}): A made-up conversation with a server through its MCP tools, with what each tool really answered.\n- [Playground](${whole("playground/")}): Buy a made-up ad and watch a day of readers decide who sees it. It needs JavaScript.\n- [Every kind of ad](${whole("playground/gallery")}): Each one live on a website, with what it costs, and the places it can go. It needs JavaScript.\n`,
 	);
 };

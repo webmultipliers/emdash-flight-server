@@ -6,7 +6,7 @@
 
 It is for publishers who sell to their own sponsors, and would rather run the program than rent it. You run it in your own Cloudflare account, on the free plan or [from $5 a month](#what-it-costs). It sets no cookies.
 
-**[Try it in your browser](https://webmultipliers.github.io/emdash-flight-server/playground/)** · [Take the tour](docs/tour.md) · [Install it](#setting-up-your-own) · [Read the guides](#documentation) · [Compare it](docs/compare.md)
+**[Try it in your browser](https://webmultipliers.github.io/emdash-flight-server/playground/)** · [Take the tour](docs/tour.md) · [Run it with Claude](docs/claude.md) · [Install it](#setting-up-your-own) · [Read the guides](#documentation) · [Compare it](docs/compare.md)
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/readers-dark.png">
@@ -25,6 +25,21 @@ You paste one script into your website. When a reader comes to a place for an ad
 </picture>
 
 The code, the database and the pictures are all in your own accounts. The admin and its sign-in come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.
+
+## Run it by asking
+
+Connect [Claude](docs/claude.md) to your server, and say what you want. It finds out why an ad isn't showing, says what is free, writes a proposal, makes a draft booking or writes up the month. It has more than sixty tools, which do nearly everything the admin does.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/ask-dark.png">
+  <img src="docs/graphics/ask.png" alt="Someone asks: did everyone get what they bought last week? Two of the server’s tools are asked, deals and report. Claude answers that Acme Tools, Millbrook Flour and Rye &amp; Sons did, and that it can’t tell for Copper Kettle. A table has what each got: Acme Tools 24.6% of the 25% sold, Rye &amp; Sons 40.2% of 40%." width="720">
+</picture>
+
+- **You stay in charge.** It books drafts, can say what a change would do before it makes it, and asks before anything goes live. Every change is logged under your name.
+- **It has no keys.** Who can sign in, Stripe and backups [stay with you](docs/claude.md#what-it-leaves-to-you).
+- **No AI chooses your ads.** The server's own rules do. It calls no AI, and works the same if you never connect one.
+
+[Read a whole conversation](https://webmultipliers.github.io/emdash-flight-server/ai), with what each tool answered.
 
 ## What you get
 
@@ -62,7 +77,7 @@ The code, the database and the pictures are all in your own accounts. The admin 
 ### Run
 
 - **With others.** [Jobs with their own rights](docs/admin.md#letting-others-in), for some websites or all, and a log of who changed what.
-- **With your other programs.** [An API](docs/api.md), [messages and files](docs/connections.md) for a CRM or a spreadsheet, and tools for [Claude](docs/claude.md).
+- **With your other programs.** [An API](docs/api.md), [messages and files](docs/connections.md) for a CRM or a spreadsheet.
 - **On your terms.** [Your own domain](docs/own-domain.md), [the version you choose](docs/updating.md), and [the whole server in one file](docs/backup.md). [Bring your bookings](docs/importing.md) from a spreadsheet, Google Ad Manager or Revive Adserver, and leave for Revive if you want to.
 
 ## See for yourself
@@ -122,6 +137,7 @@ This is a young project: its first release was in December 2026. Its rules, limi
 - setting it up with the Deploy button from brand-new Cloudflare and GitHub accounts ([#27](https://github.com/webmultipliers/emdash-flight-server/issues/27)), and an update arriving in such a copy;
 - sending its emails through Cloudflare;
 - taking a live payment, with real money;
+- connecting an AI app other than Claude;
 - importing its files into QuickBooks Online or Xero;
 - [ads in emails](docs/email-ads.md), in a real inbox;
 - [bringing records](docs/importing.md) from a real Google Ad Manager or Paved account, and loading its file for leaving into a running Revive Adserver.
@@ -160,7 +176,7 @@ Start with **[From nothing to a sold ad](docs/start.md)**. All of it is also on 
 | Bring bookings from a spreadsheet, Google Ad Manager or Revive Adserver, or leave for Revive | [Importing](docs/importing.md) |
 | Connect a spreadsheet, a CRM or bookkeeping | [Connections](docs/connections.md) |
 | Let your own programs book ads and read results | [The API](docs/api.md) |
-| Run it with Claude | [Claude](docs/claude.md) |
+| Run it by asking Claude | [Claude](docs/claude.md) |
 | **Run your server** | |
 | Find your way in the admin, and let others in | [The admin](docs/admin.md) |
 | Give it an address of your own, before or after setup | [Your own domain](docs/own-domain.md) |

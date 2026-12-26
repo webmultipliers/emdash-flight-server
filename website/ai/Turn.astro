@@ -1,0 +1,57 @@
+---
+/** One question, what the server's tools were asked for it, and the answer. */
+import type { Turn } from "./talk.ts";
+
+interface Props {
+	turn: Turn;
+	/** Whether what each tool answered can be opened. */
+	open?: boolean;
+}
+const { turn, open = true } = Astro.props;
+---
+
+<div class="turn">
+	<p class="you"><b>You</b> {turn.you}</p>
+	<div class="calls">
+		<p>Claude asked the server</p>
+		{
+			turn.calls.map(({ name, sent, answered, marked }) =>
+				open ? (
+					<details>
+						<summary>
+							<code>{name}</code> {marked && <span>asks first</span>}
+						</summary>
+						<p>Asked</p>
+						<pre tabindex="0"><code>{sent}</code></pre>
+						<p>Answered, in part</p>
+						<pre tabindex="0"><code>{answered}</code></pre>
+					</details>
+				) : (
+					<p>
+						<code>{name}</code>
+					</p>
+				),
+			)
+		}
+	</div>
+	<div class="says">
+		<p><b>Claude</b> {turn.says}</p>
+		{
+			turn.table && (
+				<table>
+					<thead>
+						<tr>{turn.table.head.map((name) => <th scope="col">{name}</th>)}</tr>
+					</thead>
+					<tbody>
+						{turn.table.rows.map(([first, ...rest]) => (
+							<tr>
+								<th scope="row">{first}</th>
+								{rest.map((cell) => <td>{cell}</td>)}
+							</tr>
+						))}
+					</tbody>
+				</table>
+			)
+		}
+	</div>
+</div>

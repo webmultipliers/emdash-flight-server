@@ -67,7 +67,7 @@ body { margin: 0; overflow-x: clip; background: var(--paper); color: var(--ink);
 	text-decoration-thickness: 3px;
 	text-underline-offset: 0.35em;
 }
-@media (max-width: 47.99rem) {
+@media (max-width: 55.99rem) {
 	.pages nav {
 		position: absolute;
 		z-index: 5;
@@ -79,7 +79,7 @@ body { margin: 0; overflow-x: clip; background: var(--paper); color: var(--ink);
 		font-weight: 600;
 	}
 }
-@media (min-width: 48rem) {
+@media (min-width: 56rem) {
 	.pages summary {
 		display: none;
 	}

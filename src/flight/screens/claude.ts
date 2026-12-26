@@ -22,7 +22,7 @@ export function connecting(server: string): Block[] {
 		},
 		{
 			type: "section",
-			text: "2. In Claude, open Settings, then Connectors, and add a custom connector with this address. Sign in when it asks, and approve Flight’s tools and the media library.",
+			text: "2. In Claude, open Customize, then Connectors, and add a custom connector with this address. Sign in when it asks, and approve Flight’s tools and the media library.",
 		},
 		{ type: "code", language: "jsonc", code: `${server}/_emdash/api/mcp` },
 		{

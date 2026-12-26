@@ -1,0 +1,141 @@
+---
+import { ONLY_CLAUDE } from "../../src/flight/api.ts";
+import { TOOLS } from "../../src/flight/tools.ts";
+import Turn from "../ai/Turn.astro";
+import Page from "../Page.astro";
+import { BASE, REPOSITORY, whole } from "../site.ts";
+import { tour } from "../tour/surfaces.ts";
+
+const { facts, talk } = await tour();
+const tools = Object.values(TOOLS);
+const [count, marked] = [tools.length, tools.filter(({ destructive }) => destructive).length];
+const calls = count - Object.keys(ONLY_CLAUDE).length;
+const guide = (to: string) => `${BASE}docs/${to}`;
+const days = [...new Set(talk.map(({ when }) => when))];
+/** What someone might say, by what they want done. */
+const SAID: [string, string[]][] = [
+	[
+		"Find out why",
+		["Why did nobody see the Contoso ad yesterday?", "Is our script on this page, and is it the right one?", "What stopped working since Friday?"],
+	],
+	[
+		"Sell",
+		[
+			"What is free in May, and what would a quarter of it cost?",
+			"Write a proposal for the bakery that called.",
+			"Who is on the waiting list, and whose turn is it?",
+		],
+	],
+	["Look after ads", ["Move the spring booking back a week.", "Pause everything of this sponsor.", "Which links of our sponsors are dead?"]],
+	["Report", ["Write up March for Acme, without naming anyone else.", "Which places did we fill with our own ads?", "Who changed this order, and when?"]],
+	["Keep the money straight", ["Who hasn’t paid yet?", "Write the invoice for order 14.", "Make last quarter’s file for QuickBooks."]],
+	["Set up", ["Make a package of two placements for a month.", "Give me the code for the new website.", "Bring in the bookings from this spreadsheet."]],
+];
+---
+
+<Page title="Run your ad server by asking Claude" description={`Connect Claude to your own ad server and ask why an ad isn’t showing, what is free, or for a draft booking. ${count} tools, drafts first, and every change logged.`} path="ai">
+	<section class="band ai-top" aria-labelledby="ai">
+		<div>
+			<h1 id="ai">Run your ad server by asking</h1>
+			<p class="lead">
+				Connect Claude to your server and say what you want: why an ad isn’t showing, what is free in May, a draft for the sponsor who just called. It works on your real records, with {count} tools that do nearly everything the admin does.
+			</p>
+			<p class="actions">
+				<a class="main" href={guide("claude")}>Connect yours</a>
+				<a href="#talk">Read a conversation</a>
+			</p>
+		</div>
+		<dl class="facts">
+			<div><dt>{count}</dt><dd>tools to read, sell, report and set up</dd></div>
+			<div><dt>{marked}</dt><dd>of them are marked, so that Claude asks you before it uses one</dd></div>
+			<div><dt>0</dt><dd>decisions about which ad a reader gets. The server’s own rules make those</dd></div>
+		</dl>
+	</section>
+
+	<section class="band talk" id="talk" aria-labelledby="talk-title">
+		<div class="head">
+			<h2 id="talk-title">Two days at {facts.site}</h2>
+			<p>
+				The website is made up, and we wrote the questions and Claude’s sentences. The answers behind them are real: the server’s own tools gave them while this page was built. Open one to see it.
+			</p>
+		</div>
+		{
+			days.map((day) => (
+				<div class="day">
+					<h3>{day}</h3>
+					<div>{talk.filter(({ when }) => when === day).map((turn) => <Turn turn={turn} />)}</div>
+				</div>
+			))
+		}
+		<p class="small">It is the same week as in <a href={`${BASE}tour`}>the tour</a>, where you see the pages the server made of it.</p>
+	</section>
+
+	<section class="band" aria-labelledby="say">
+		<div class="head">
+			<h2 id="say">What you can say to it</h2>
+			<p>In your own words, and in your own language. These are examples. <a href={guide("claude#what-it-can-do")}>Everything it can do</a></p>
+		</div>
+		<div class="said-list">
+			{
+				SAID.map(([name, some]) => (
+					<div>
+						<h3>{name}</h3>
+						<ul>{some.map((one) => <li>“{one}”</li>)}</ul>
+					</div>
+				))
+			}
+		</div>
+	</section>
+
+	<section class="band charge" aria-labelledby="charge">
+		<h2 id="charge">You stay in charge</h2>
+		<ul class="links three">
+			<li><strong>It books drafts.</strong> Nothing of a booking runs until its order is authorized.</li>
+			<li><strong>It can look before it acts.</strong> Saving, deleting and changing many records each have a dry run that says what would change.</li>
+			<li><strong>It asks first.</strong> Tools that put an ad live, stop or delete something, or write to a sponsor are marked for it. You can allow one for good, or never.</li>
+			<li><strong>It is logged.</strong> Each change stands in the record’s log under your name, with “through MCP”.</li>
+			<li><strong>It doesn’t write over a colleague.</strong> If someone changed a record since Claude read it, nothing is saved.</li>
+			<li><strong>It has no keys.</strong> Who can sign in, Stripe, secret keys, backups and versions stay with you, because it also reads words that strangers wrote. <a href={guide("claude#what-it-leaves-to-you")}>What it leaves to you</a></li>
+		</ul>
+	</section>
+
+	<section class="band honest" aria-labelledby="inside">
+		<h2 id="inside">No AI in the server itself</h2>
+		<div>
+			<p>Which ad a reader gets is worked out from what you sold, by rules you can read and test. The server calls no AI, trains none, and sends nothing to one by itself.</p>
+			<p>Claude comes in when you connect it, and goes when you switch it off. Ads, sponsors’ pages and reports don’t notice.</p>
+		</div>
+		<div>
+			<p>Once connected, it can read what you can, your sponsors’ addresses and your notes included. <a href={guide("privacy#your-sponsors")}>What that means for you</a></p>
+			<p>The tools use an open standard, MCP, so other apps can connect too. We have tried it only with Claude.</p>
+		</div>
+	</section>
+
+	<section class="band" aria-labelledby="build">
+		<div class="head">
+			<h2 id="build">For programs and coding agents</h2>
+			<p>The same work, without a conversation.</p>
+		</div>
+		<ul class="links three">
+			<li><strong><a href={guide("api")}>An API</a></strong> with {calls} of these tools as calls, for a program with a key that you give as little as it needs.</li>
+			<li><strong><a href={guide("claude#teach-it-how-you-work")}>A skill</a></strong> that teaches Claude how to run a server well: what to look at first, and what to ask before.</li>
+			<li><strong><a href={`${REPOSITORY}/blob/main/AGENTS.md`}>Notes for coding agents</a></strong> in the repository, for when you want yours to work differently: where things are, and which rules break things.</li>
+			<li><strong><a href={whole("llms.txt")}>llms.txt</a></strong>, which leads a language model to every guide. Give it to yours, and ask it about this project.</li>
+		</ul>
+	</section>
+
+	<section class="band own" aria-labelledby="connect">
+		<h2 id="connect">Three steps to connect it</h2>
+		<div>
+			<ol class="steps">
+				<li>In your server’s admin, open <b>Server</b>, <b>Claude</b>, and turn the tools on.</li>
+				<li>In Claude, add a custom connector with the address that screen shows.</li>
+				<li>Sign in, and ask: “What is my ad server doing?”</li>
+			</ol>
+			<p class="actions">
+				<a class="main" href={guide("claude")}>The guide to Claude</a>
+				<a href={guide("start")}>Set up a server first</a>
+			</p>
+		</div>
+	</section>
+</Page>

@@ -93,7 +93,7 @@ function check(name: Surface, html: string, markers: string[]): void {
 }
 
 async function make() {
-	const { facts, pages, screens } = await tell();
+	const { facts, pages, screens, talk } = await tell();
 	const money = facts.price;
 	const says: Record<Surface, string[]> = {
 		kit: [facts.site, facts.pack, money],
@@ -117,7 +117,7 @@ async function make() {
 		made[name] = safe(told[name], name);
 		check(name, made[name], says[name]);
 	}
-	return { facts, pages: made };
+	return { facts, talk, pages: made };
 }
 
 let once: ReturnType<typeof make> | undefined;

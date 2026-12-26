@@ -28,5 +28,8 @@ export function movedIn(record: string, old: object, row: object): string {
 /** On an order's line, when a change to its flights or posts moved what they cost or when. */
 export const PRICES_MOVED = JSON.stringify({ prices: [null, null] });
 
+/** On an order's line, when money or credit came in for it or went back. What a cancelled one earned ends at that. */
+export const CAME_IN = JSON.stringify({ came: [null, null] });
+
 /** In SQL: a line of the log that has one of these in it. */
 export const movedSql = (...names: string[]): string => names.map((name) => `moved LIKE '%"${name}":%'`).join(" OR ");

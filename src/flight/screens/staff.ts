@@ -14,8 +14,8 @@ export interface Staff {
 
 const WHAT = [
 	"Read only: every screen about their sites, prices included, and nothing to change.",
-	"Sell and book: also requests, sponsors, creatives, orders, flights, payments and emails.",
-	"Sell, book and manage placements: also placements and packages.",
+	"Sell and book: also requests, prospects, sponsors, creatives, orders, flights, payments and emails.",
+	"Sell, book and manage placements: also placements, packages and discount codes.",
 	"Only an administrator changes a site, its script, backups, Claude’s access and this page.",
 ];
 

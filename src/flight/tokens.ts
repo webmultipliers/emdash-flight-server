@@ -55,10 +55,7 @@ function rowFor(now: number): string {
 	return row.name;
 }
 
-/**
- * Where a token is remembered: its row, and its own mark there. Null for one
- * from before 0.83.0, whose number names no row: it has a row of its own.
- */
+/** Where a token is remembered: its row, and its own mark there. Null for one whose number names no row, which nothing here makes. */
 export function rowOf(token: string, issued: number): { row: string; mark: string } | null {
 	const number = token.split(".")[5] ?? "";
 	const age = issued - parseInt(number.slice(0, 8), 16);

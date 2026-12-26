@@ -8,6 +8,7 @@
  * the operator's records.
  */
 
+import { failed } from "./failed.ts";
 import { mainOf } from "./address.ts";
 import {
 	acceptable,
@@ -170,7 +171,7 @@ export async function sponsorPage(
 			? await status(request, db, key, link, now, bucket, send)
 			: await offers(request, db, key, sender, now, bucket, pricer, guessing, cutter, trier);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, t`Something went wrong`, t`Nothing was sent. Try again in a few minutes.`);
 	}
 }
@@ -817,7 +818,7 @@ export async function orderPage(
 		if (order === null) return say(404, t`There is nothing here`, t`Check that you have the whole link. It may have been turned off.`);
 		return await showOrder(request, db, kind, order, now, send, bucket);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }
@@ -892,7 +893,7 @@ export async function stopPage(request: Request, db: D1Database, key: string, to
 			site,
 		);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }
@@ -1114,7 +1115,7 @@ export async function shownPage(request: Request, db: D1Database, key: string, t
 			site,
 		);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }

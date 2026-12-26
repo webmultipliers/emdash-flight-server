@@ -27,6 +27,7 @@
  * services load pictures ahead of their readers and more than once.
  */
 
+import { failed, isLost } from "./failed.ts";
 import { campaignOf, tagged } from "./utm.ts";
 import { served } from "./creative.ts";
 import { type Mailable, mailable } from "./decide.ts";
@@ -348,7 +349,7 @@ function note(db: D1Database, later: Work, wait: number, add: (its: Waiting) => 
 			try {
 				// What was refused is still there, and gets one more try before the next reader comes.
 				await write(db).catch(async (error) => {
-					console.error("[flight] An email's counts:", error);
+					failed(error, "ads", "An email's counts");
 					await new Promise((done) => setTimeout(done, wait));
 					await write(db, 1);
 				});
@@ -361,9 +362,6 @@ function note(db: D1Database, later: Work, wait: number, add: (its: Waiting) => 
 
 /** How often in a row a batch may be refused before it is given up: something in it is wrong then, and it would hold up all the others. */
 const MOST_REFUSED = 5;
-
-/** Whether the answer was lost on the way, so that the counts may be written already. They aren't tried again: too few is better than twice. */
-const isLost = (error: unknown): boolean => /connection|lost|time(d )?.?out|reset/i.test(error instanceof Error ? error.message : String(error));
 
 /** Take out what one trip can write, the oldest first. */
 function takeSome(its: Waiting): Batch {
@@ -610,7 +608,7 @@ export async function picture(db: D1Database, bucket: R2Bucket, asked: Asked, no
 			headers: { ...FRESH, "Content-Type": file.type, "Content-Length": String(file.bytes.byteLength), "Cross-Origin-Resource-Policy": "cross-origin" },
 		});
 	} catch (error) {
-		console.error("[flight] An email's picture:", error);
+		failed(error, "ads", "An email's picture");
 		return blank(width);
 	}
 }

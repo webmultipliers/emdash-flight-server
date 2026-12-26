@@ -1,9 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { history, standing } from "../src/flight/store.ts";
-import { run, TOOLS } from "../src/flight/tools.ts";
-import { everything, NOW, setUp, r2 } from "./helpers.ts";
+import { history, standing, type Table } from "../src/flight/store.ts";
+import { FIELDS, run, TOOLS } from "../src/flight/tools.ts";
+import { add, everything, NOW, setUp, r2 } from "./helpers.ts";
 
 /** A tool as Claude calls it, and what it answers. */
 function caller(db: D1Database) {
@@ -145,6 +145,50 @@ test("saving part of a record keeps the rest, and what is read can be sent back"
 	assert.equal(added.record.fields.share, "1");
 	await call("save", { kind: "flights", id: added.record.id, fields: { share: 5 } });
 	assert.equal((await call("save", { kind: "flights", id: added.record.id, fields: { goal: 10 } })).record.fields.share, "5");
+});
+
+test("saving a part of a record leaves every switch as it is, on and off", async () => {
+	const { db, sqlite, ids } = await setUp();
+	const pages = "/blog/*";
+	await add(db, "sites", { pages: `${pages} Blog` }, ids.site);
+	const package_ = await add(db, "packages", { name: "Top", placements: [String(ids.placement)], pages: [pages], days: 7, amount: "300" });
+	const code = await add(db, "codes", { site_id: String(ids.site), code: "SPRING", percent: 10 });
+	const records: Partial<Record<Table, number>> = {
+		...{ sites: ids.site, placements: ids.placement, packages: package_, codes: code },
+		...{ sponsors: ids.sponsor, creatives: ids.creative, orders: ids.order, flights: ids.flight },
+	};
+	let tried = 0;
+	for (const [table, id] of Object.entries(records) as [Table, number][])
+		for (const [name] of Object.entries(FIELDS[table]).filter(([, about]) => about.startsWith("true or false")))
+			for (const to of [1, 0]) {
+				sqlite.exec(`UPDATE ${table} SET ${name} = ${to} WHERE id = ${id}`);
+				const { version } = await everything(db);
+				await add(db, table, {}, id);
+				assert.equal((await everything(db)).version, version, `${table}.${name} = ${to}`);
+				tried++;
+			}
+	assert.ok(tried > 40, `${tried}`);
+});
+
+test("a switch is said as true or false, however a program writes it, and a list never empties a field of words", async () => {
+	const { db, ids } = await setUp();
+	const call = caller(db);
+	const set = (kind: string, id: number, fields: object) => call("save", { kind, id, fields });
+	for (const [off, on] of [
+		[false, true],
+		["false", "true"],
+		[0, 1],
+	]) {
+		assert.equal((await set("flights", ids.flight, { enabled: off })).record.fields.enabled, false, `${off}`);
+		assert.equal((await set("flights", ids.flight, { enabled: on })).record.fields.enabled, true, `${on}`);
+		assert.equal((await set("sites", ids.site, { why: on })).record.fields.why, true, `${on}`);
+		assert.equal((await set("sites", ids.site, { why: off })).record.fields.why, false, `${off}`);
+	}
+	assert.match((await set("flights", ids.flight, { enabled: "off" })).error, /true or false/);
+	await set("sponsors", ids.sponsor, { labels: "spring, q2" });
+	assert.match((await set("sponsors", ids.sponsor, { labels: ["autumn"] })).error, /“labels” is text/);
+	assert.equal((await call("get", { kind: "sponsors", id: ids.sponsor })).record.fields.labels, "spring,q2");
+	assert.equal((await set("flights", ids.flight, { countries: ["US", "CA"] })).record.fields.countries, "US,CA");
 });
 
 test("an HTML ad is saved with its HTML, which can be read again", async () => {

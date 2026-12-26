@@ -888,6 +888,7 @@ export function typed(table: Table, record: Records[Table][number]): Values {
 	if ("consent" in record) values.consent = Boolean(record.consent);
 	if ("listed" in record) values.listed = Boolean(record.listed);
 	if ("choose" in record) Object.assign(values, { choose: Boolean(record.choose), history: Boolean(record.history), pictures: Boolean(record.pictures) });
+	if ("changing" in record) values.changing = Boolean(record.changing);
 	if ("whole" in record) values.whole = Boolean(record.whole);
 	if ("prepaid" in record) values.prepaid = Boolean(record.prepaid);
 	if ("deposit" in record) Object.assign(values, { deposit: Boolean(record.deposit), parts: writeParts(partsOf(record), record.currency) });
@@ -1104,7 +1105,6 @@ const CLEAN: { [T in Table]: (values: Values, all: Records, old: Records[T][numb
 		if (priced.post_price !== null) {
 			if (amount === null) throw new Problem("Write the price of all of it too, or leave the prices of its parts empty.");
 			if (priced.post_price > amount) throw new Problem("Its post or episode costs more than all of it together.");
-			// One thing alone is its whole price.
 		}
 		const [least, most] = [share("voice_least", "The least share"), share("voice_most", "The most share")];
 		if (least > 0 && most > 0 && least > most) throw new Problem("The least share a sponsor can change to is over the most.");

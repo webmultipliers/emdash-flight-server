@@ -63,7 +63,8 @@ function One({ field, set, send }: { field: Field; set: (value: unknown) => void
 					min={field.min}
 					max={field.max}
 					defaultValue={field.initial_value}
-					onChange={(event) => set(event.target.value === "" ? undefined : Number(event.target.value))}
+					// Emptied is said as well: what isn't sent stays as it was.
+					onChange={(event) => set(event.target.value === "" ? "" : Number(event.target.value))}
 				/>
 			);
 		case "date_input":

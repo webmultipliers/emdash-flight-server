@@ -14,6 +14,7 @@
  * all count on the day the showing was decided.
  */
 
+import { forgetFailed } from "./failed.ts";
 import { forgetDrawn, minuteOf } from "./drawn.ts";
 import { tidyNotes } from "./notes.ts";
 import { tidyTemplates } from "./templates.ts";
@@ -32,7 +33,7 @@ import { allows, type Site, type SiteRow, TALLIED, toSite } from "./sites.ts";
 import { addDays, dayIn } from "./time.ts";
 import { forgetMail } from "./mail.ts";
 import { forgetWaiting } from "./waiting.ts";
-import { hash, LIFE, OPEN, rowOf, SERVED_WITHIN, type Showing } from "./tokens.ts";
+import { LIFE, OPEN, rowOf, SERVED_WITHIN, type Showing } from "./tokens.ts";
 
 /** The seconds a message is in view before it counts as seen. A click is no sooner. */
 const SEEN_AFTER = 1;
@@ -45,9 +46,6 @@ const ROOM = `COALESCE((SELECT messages FROM totals WHERE day = ?1 AND placement
 
 /** How long a token's row is kept: longer than any token can count. */
 const REMEMBER = LIFE + 3600;
-
-/** How the key of a token with a row of its own starts: with its time, so old ones are found by their key alone. */
-const remembered = (issued: number): string => `t${String(issued).padStart(12, "0")}.`;
 
 /**
  * What was counted for a token, as `u` in a statement: whether there is
@@ -64,14 +62,6 @@ const REMEMBERED = `INSERT INTO used_together (name, tokens)
 	ON CONFLICT DO UPDATE SET tokens = tokens || iif(instr(tokens, ?4) = 0, ?4 || ';', '') || iif(?5 AND instr(tokens, ?4 || 's;') = 0, ?4 || 's;', '')
 		|| iif(?6 AND instr(tokens, ?4 || 'c;') = 0, ?4 || 'c;', '') || iif(instr(tokens, ?13) = 0, ?13, '')
 	WHERE instr(tokens, ?4) = 0 OR (?5 AND instr(tokens, ?4 || 's;') = 0) OR (?6 AND instr(tokens, ?4 || 'c;') = 0) OR instr(tokens, ?13) = 0`;
-
-/** The same for a token from before 0.83.0. A day after the update there are none. */
-const ALONE = "(SELECT 1 AS found, seen, clicks, instr(acts, ?13) > 0 AS did FROM used_tokens WHERE hash = ?4)";
-const REMEMBERED_ALONE = `INSERT INTO used_tokens (hash, issued, served, seen, clicks, acts)
-	SELECT ?4, ?10, 1, ?5, ?6, ?13 WHERE ${ROOM} AND (?11 OR EXISTS (SELECT 1 FROM used_tokens WHERE hash = ?4))
-	ON CONFLICT DO UPDATE SET seen = MAX(seen, excluded.seen), clicks = MAX(clicks, excluded.clicks),
-		acts = CASE WHEN instr(acts, excluded.acts) > 0 THEN acts ELSE rtrim(acts, ',') || excluded.acts END
-	WHERE seen < excluded.seen OR clicks < excluded.clicks OR instr(acts, excluded.acts) = 0`;
 
 const EVENTS = ["served", "seen", "click"];
 
@@ -104,7 +94,8 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 	await ready(db);
 	const message = read(body);
 	const showing = message && (await prove(db, message.token));
-	if (!message || !showing) {
+	const kept = showing && rowOf(message.token, showing.issued);
+	if (!message || !showing || !kept) {
 		await refuse(db, now, null, null, message ? "bad-token" : "unreadable");
 		return;
 	}
@@ -120,8 +111,6 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 
 	// The day it was decided on, so what is seen or clicked after midnight stays with its showing.
 	const day = dayIn(showing.issued, site.time_zone);
-	const together = rowOf(message.token, showing.issued);
-	const token = together?.mark ?? remembered(showing.issued) + (await hash(message.token));
 	// Sooner than any reader could: only the showing itself counts.
 	const early = message.seen && age < SEEN_AFTER;
 	if (early) await refuse(db, now, site, showing, "too-soon");
@@ -131,12 +120,12 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 	const time = site.timing && seen ? Math.min(message.time, Math.floor(age)) : 0;
 	const act = early ? "" : message.act;
 	/** How its row says that it was done. */
-	const mark = act && (together ? `${token}.${markOf(act)};` : `,${markOf(act)},`);
+	const mark = act && `${kept.mark}.${markOf(act)};`;
 	const values = [
 		day,
 		site.id,
 		showing.flight,
-		token,
+		kept.mark,
 		seen,
 		click,
 		showing.placement,
@@ -146,7 +135,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 		Number(age <= SERVED_WITHIN),
 		time,
 		mark,
-		together?.row ?? "",
+		kept.row,
 		Number(hosted),
 		act,
 		minuteOf(showing.issued),
@@ -156,7 +145,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 
 	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 ceiling, ?9 creative, ?10 issued, ?11 in time to be served, ?12 seconds in view, ?13 what else was done, as its row says it, ?14 the row's name, ?15 from a hosting company, ?16 what else was done, ?17 the minute it was decided in, where a flight with a goal waits to hear of it.
 	// A token without a row has counted nothing yet. Too late to be served, it never will.
-	const before = `(SELECT 1) LEFT JOIN ${together ? TOGETHER : ALONE} u ON 1 LEFT JOIN totals t ON t.day = ?1 AND t.placement_id = ?7 AND t.flight_id = ?3`;
+	const before = `(SELECT 1) LEFT JOIN ${TOGETHER} u ON 1 LEFT JOIN totals t ON t.day = ?1 AND t.placement_id = ?7 AND t.flight_id = ?3`;
 	await db.batch([
 		asking(
 			`INSERT INTO refused (day, site_id, flight_id, reason, refused)
@@ -211,7 +200,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 				]
 			: []),
 		// The last, because the others ask what was there before it.
-		asking(together ? REMEMBERED : REMEMBERED_ALONE),
+		asking(REMEMBERED),
 	]);
 }
 
@@ -274,7 +263,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 		"readers of emails": () => forgetMail(db, now),
 		"what was decided and never served": () => forgetDrawn(db, now),
 		"used tokens": () => forgetTokens(db, now),
-		"used tokens from before 0.83.0": () => forgetAlone(db, now),
+		"failed answers": () => forgetFailed(db, now),
 	};
 	// One that fails stops no other, and is said once all of them had their turn.
 	const failed: string[] = [];
@@ -288,17 +277,6 @@ async function forgetTokens(db: D1Database, now: number): Promise<void> {
 	const until = (now - REMEMBER - OPEN).toString(16).padStart(8, "0");
 	for (let turn = 0; turn < 20; turn++) {
 		const { meta } = await db.prepare("DELETE FROM used_together WHERE name IN (SELECT name FROM used_together WHERE name < ? LIMIT 5000)").bind(until).run();
-		if (meta.changes < 5000) return;
-	}
-}
-
-/** Each of these showings left a row. */
-async function forgetAlone(db: D1Database, now: number): Promise<void> {
-	for (let turn = 0; turn < 20; turn++) {
-		const { meta } = await db
-			.prepare("DELETE FROM used_tokens WHERE hash IN (SELECT hash FROM used_tokens WHERE hash >= 't' AND hash < ? LIMIT 5000)")
-			.bind(remembered(now - REMEMBER))
-			.run();
 		if (meta.changes < 5000) return;
 	}
 }

@@ -55,7 +55,7 @@ test("that check finds a change that would, and lets an index be replaced", () =
 });
 
 /** The steps that servers have run, and what they come to. Before a release that adds steps, write both anew: the failure says them. */
-const RELEASED = { steps: 108, hash: "c572444ee3ed89f0cce6febfac56869db6f29c548ec7d32455ef66c1eca8320f" };
+const RELEASED = { steps: 109, hash: "9a8ae6822f92d2a0154a554f08ae647bf9258ec0b32b6e4f92083061da5efb6c" };
 
 test("a step that servers have run never changes, because none of them runs it again", () => {
 	const hash = (steps: string[][]) => createHash("sha256").update(JSON.stringify(steps)).digest("hex");

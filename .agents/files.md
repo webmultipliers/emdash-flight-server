@@ -106,6 +106,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/address.ts`       | The server's main address, which is EmDash's Site URL, and saying in the admin that this isn't it |
 | `src/flight/own.ts`           | A site's own address: what is answered there in another way, and whether an address leads to this server |
 | `src/flight/usage.ts`         | How much of a Cloudflare plan the server used, as an estimate, and telling the administrators before a limit |
+| `src/flight/failed.ts`        | How often an answer at a public address failed, by the hour, also when the database is what fails, and telling the operator once when many did |
 | `src/flight/pulse.ts`         | Whether a website or placement went quiet, or has far more traffic than usual, against the last week |
 | `src/flight/sight.ts`         | Whether the ads of a placement are still seen, against its own last weeks, once a day           |
 | `src/flight/worn.ts`          | Whether readers click an ad far less than in its first days, for its screen                     |
@@ -196,4 +197,5 @@ Paths are from the top of the repository. A new file gets its row here.
 | `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `drawings.ts` its pictures, `main.ts` the page. `gallery.ts` is a second one, with every kind of ad side by side and the places they can go, and `kinds.ts` is what both show (pure). They are pages of the website |
 | `website/`                    | The project's public website: the home page, the guides, the sitemap and `llms.txt`, made with Astro. `scripts/website.mjs` builds it and checks every link, and `pages.yml` puts it on GitHub Pages |
 | `scripts/usable.mjs`          | Opens each kind of ad in the built playground and its gallery, on a light page and a dark one, and checks it with axe (`pnpm usable`) |
+| `scripts/back.mjs`            | Fills a database with this version, starts the oldest one a server can go back to on it, and says what that one shows, counts or chooses otherwise (`pnpm back`) |
 | `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |

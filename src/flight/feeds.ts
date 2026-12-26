@@ -7,6 +7,7 @@
  * administrator turned them on for that connection.
  */
 
+import { failed } from "./failed.ts";
 import type { Credit } from "./credits.ts";
 import { earnedLines, openMonth } from "./earned.ts";
 import { invoicesIn } from "./invoices.ts";
@@ -392,7 +393,7 @@ export async function feed(
 			headers: { ...headers, "Content-Type": "text/csv; charset=utf-8" },
 		});
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, "Something went wrong. Try again in a few minutes.");
 	}
 }

@@ -5,6 +5,7 @@
  * package that changes later changes nothing in it. It books and holds nothing.
  */
 
+import { failed } from "./failed.ts";
 import { orderLines, orderPrice, part, renewing, soldIn, UNPRICED } from "./agreements.ts";
 import { newKey } from "./links.ts";
 import { load } from "./load.ts";
@@ -290,7 +291,7 @@ export async function proposalPage(request: Request, db: D1Database, key: string
 			{ style: STYLE },
 		);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }

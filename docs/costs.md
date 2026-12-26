@@ -9,13 +9,13 @@ The software is free. Cloudflare bills your account for what it uses.
   <img src="graphics/cost.png" alt="A line of the monthly bill on Cloudflare’s $5 plan by ads shown: $5 up to 3.3 million, about $16 at 15 million, and about $36 at 20 million." width="720">
 </picture>
 
-Measured with version 0.7.0, and the rows written with 0.83.0. The versions between them added nothing to an ordinary ad.
+Measured with version 0.99.15: the requests in a browser, and the rows in Cloudflare's own database.
 
 | One text ad, shown and seen | Uses | Free plan holds | $5 plan includes |
 | --- | --- | --- | --- |
 | Requests: the script, the decision and the count | 3 | 100,000 a day: 33,000 ads | 10 million a month: 3.3 million ads |
 | Database rows written | About 3.3 | 100,000 a day: 30,000 ads | 50 million a month: 15 million ads |
-| Database rows read | About 25 with 3 flights in the placement | 5 million a day | 25 billion a month |
+| Database rows read | About 30 with 3 flights in the placement | 5 million a day | 25 billion a month |
 
 Three of those rows are written for every ad: one as it is chosen, and two as it is counted. The rest is what it takes to forget a day later that it was counted. That is kept for up to 25 ads in one row, so it is 3.04 rows an ad on a busy website, and up to 4 where only a few ads an hour show, which is far from any limit.
 
@@ -79,7 +79,7 @@ So on the free plan the requests run out first, at about 100,000 loads a day wit
 - Once an hour the server looks for ads that stopped. It reads about 5 rows for each running flight, and writes only when something changed. With 20 flights that is about 2,400 rows a day. It also writes one row for each placement that was asked for an ad in that hour, at most 24 a day for each. With emails to sponsors on, it reads your records once more each hour.
 - Once a day it looks at each ad that runs. That writes 1 row for each ad, and asks the storage once for each of its pictures and files. It also opens each of its links, which costs nothing, and writes 1 row more each half day while one is dead. An hour in which no ad has its turn reads about 3 rows for each running flight.
 - Once a day it compares how much of each placement was seen with its last four weeks. That reads 1 row for each flight on each of those days, so about 560 rows with 20 flights, and writes 1.
-- Every hour it also writes down that each thing it does by itself still works: 19 rows an hour, 456 a day. An hour with an error adds a few. What it used itself is about 50 rows a day more, and grows with how much the admin is used. A look at the Overview reads some 100 rows for it.
+- Every hour it also writes down that each thing it does by itself still works: 20 rows an hour, 480 a day. An hour with an error adds a few. What it used itself is about 50 rows a day more, and grows with how much the admin is used. A look at the Overview reads some 100 rows for it.
 - With Stripe connected, the server asks it for news once an hour, and every ten minutes while a sponsor is paying. That is a few requests and database rows each time.
 - An HTML ad is one more request, which reads one row, and another for each of its files. A reader's browser keeps the page for a day and the files for a year.
 - A flight with several ads writes one row more for each showing of an ad that wasn’t the first one that day.

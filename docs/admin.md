@@ -27,7 +27,7 @@ An ad shows when its order is **Authorized**, today is one of its flight's days,
 
 The menu has four folders, and Overview, Reports and Activity on their own.
 
-Your browser's Back, Forward and Reload work here. Each screen and record has an address of its own, to keep or to send to a colleague. If you changed something in a record's form and go back or open another screen from it, you are asked first. Another page of the menu, or closing the tab, doesn't ask.
+Your browser's Back, Forward and Reload work here. Each screen and record has an address of its own, to keep or to send to a colleague. If you changed something in a record's form and didn't save it, you are asked before you go back, open another screen or another page of the menu, reload, or close the tab.
 
 **Overview**: what is live, what needs attention, what ends within 14 days, and one form that books everything at once.
 
@@ -186,8 +186,8 @@ An administrator does everything. Anyone else gets one of three jobs, for every 
 | Job | What they can do |
 | --- | --- |
 | Read only | See every screen about their sites, prices included, and change nothing |
-| Sell and book | Also requests, sponsors, creatives, orders, flights, payments and emails |
-| Sell, book and manage placements | Also placements and packages |
+| Sell and book | Also requests, prospects, sponsors, creatives, orders, flights, payments and emails |
+| Sell, book and manage placements | Also placements, packages and discount codes |
 
 1. Open **Server**, **People** and press **Open Users**. Invite them there as a Contributor.
 2. Back under **People**, choose their job and their sites.

@@ -70,6 +70,7 @@ import { formatOf } from "./formats.ts";
 import { MOST_COMPANIES } from "./consent.ts";
 import { decide, type Near, read } from "./decide.ts";
 import { type Fills, stepsOf } from "./engine.ts";
+import { failed, hasFailed, writeFailed } from "./failed.ts";
 import { feed } from "./feeds.ts";
 import { serveHtml } from "./html.ts";
 import { isLinkKind } from "./links.ts";
@@ -123,7 +124,19 @@ export function handleFlight(request: Request, real: FlightEnv): Promise<Respons
 	const isPage = !isAd(request) && Boolean(real.FLIGHT_DB);
 	const answer = answering(() => route(request, isPage ? { ...real, FLIGHT_DB: metered(real.FLIGHT_DB, "pages") } : real));
 	if (answer && isPage) noteRequest(real.FLIGHT_DB, "pages");
-	return answer;
+	return answer && real.FLIGHT_DB ? noted(answer, request, real.FLIGHT_DB) : answer;
+}
+
+/** What failed is written down after the answer (failed.ts). It costs an ad nothing while nothing did. */
+async function noted(answer: Promise<Response>, request: Request, db: D1Database): Promise<Response> {
+	try {
+		return await answer;
+	} catch (error) {
+		failed(error, isAd(request) ? "ads" : "pages");
+		return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
+	} finally {
+		if (hasFailed()) waitUntil(writeFailed(metered(db, "pages"), clock()));
+	}
 }
 
 function route(request: Request, env: FlightEnv): Promise<Response> | null {
@@ -211,7 +224,7 @@ async function answer(request: Request, env: FlightEnv, handler: Handler): Promi
 	try {
 		response = await handler(request, env, await readQuestion(request));
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error, "ads");
 		response = refused();
 	}
 	for (const [name, value] of Object.entries(headers)) response.headers.set(name, value);
@@ -234,11 +247,11 @@ const nearIn = (request: Request): Near => {
 };
 /** Whether it comes from the network of a hosting company. The network itself goes no further than here. */
 const hosted = (request: Request): boolean => isHost((request.cf as { asn?: unknown } | undefined)?.asn);
-const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => console.error("[flight] A request wasn't counted:", error)));
+const later = (work: Promise<unknown>) => waitUntil(work.catch((error) => failed(error, "ads", "A request wasn't counted")));
 
 /** Do it before the answer, and to its end also when the reader is gone by then: most of this is sent as a page is left. */
 async function finish(work: () => Promise<void>, wrong: string): Promise<void> {
-	const doing = work().catch((error) => console.error(`[flight] ${wrong}:`, error));
+	const doing = work().catch((error) => failed(error, "ads", wrong));
 	waitUntil(doing);
 	await doing;
 }
@@ -318,7 +331,7 @@ async function onSold(request: Request, env: FlightEnv, address: string): Promis
 		const secret = header ?? (body as { secret?: unknown } | null)?.secret;
 		return say(...TAKEN[await sold(env.FLIGHT_DB, address, typeof secret === "string" ? secret : "", body, clock())]);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, "Something went wrong. Try again in a few minutes.", { "Retry-After": "300" });
 	}
 }
@@ -346,7 +359,7 @@ async function go(request: Request, env: FlightEnv, key: string): Promise<Respon
 		if (keep) later(visited(request, env, keep));
 		return new Response(null, { status: 302, headers: { Location: to, "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, "Something went wrong", "Try again in a few minutes.");
 	}
 }
@@ -434,7 +447,7 @@ async function serveFilm(bucket: R2Bucket, key: string, asked: string | null): P
 	const nothing = new Response(null, { status: 416 });
 	if (end !== undefined && (from ? end < Number(from) : end === 0)) return nothing;
 	// It throws for a part that begins after the end.
-	const file = type ? await bucket.get(key, range && { range }).catch(() => undefined) : null;
+	const file = type ? await bucket.get(key, range && { range }).catch((error) => void (range ? 0 : failed(error, "ads", "A picture or film"))) : null;
 	if (file === undefined && range) return nothing;
 	if (!file) return new Response(null, { status: 404, headers: { "Cache-Control": "no-store" } });
 	const first = from ? Number(from) : range ? Math.max(0, file.size - (end as number)) : 0;
@@ -459,7 +472,7 @@ async function htmlAd(request: Request, env: FlightEnv, path: string, server: st
 	try {
 		return await serveHtml(env.FLIGHT_DB, env.MEDIA, path, server, frame);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error, "ads");
 		return new Response(null, { status: 503, headers: { "Cache-Control": "no-store" } });
 	}
 }
@@ -497,7 +510,7 @@ async function inEmail(request: Request, env: FlightEnv, site: string, placement
 	try {
 		return await pressed(db, asked, clock(), sender, later);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error, "ads");
 		return say(503, "Something went wrong", "Try again in a few minutes.");
 	}
 }
@@ -615,7 +628,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 		};
 		return send(keep(script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config))));
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error, "ads");
 		return new Response("// Flight isn’t available.\n", { status: 503, headers: { ...SCRIPT, "Cache-Control": "no-store" } });
 	}
 }

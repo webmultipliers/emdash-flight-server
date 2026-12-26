@@ -29,3 +29,13 @@ export function placeAt(search: string, page: string): At {
 	const view = (known ? asked : page.slice(1)) as View;
 	return { view, ...(id === "new" ? { id } : /^[1-9]\d{0,14}$/.test(id) && { id: Number(id) }) };
 }
+
+/** Whether a press of a link shows another page of the admin in this tab. The same page's own name is a step of its history, and any other page is loaded anew. */
+export function leadsAway(
+	link: Pick<HTMLAnchorElement, "origin" | "pathname" | "target">,
+	press: Pick<MouseEvent, "button" | "metaKey" | "ctrlKey" | "shiftKey" | "altKey">,
+	here: Pick<Location, "origin" | "pathname">,
+): boolean {
+	const aside = press.button !== 0 || press.metaKey || press.ctrlKey || press.shiftKey || press.altKey || (link.target !== "" && link.target !== "_self");
+	return !aside && link.origin === here.origin && link.pathname.startsWith("/_emdash/admin") && link.pathname !== here.pathname;
+}

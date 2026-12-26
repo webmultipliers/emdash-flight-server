@@ -64,6 +64,7 @@ import { onSites } from "./sites.ts";
 import { toLibrary } from "./pictures.ts";
 import { type Own, picturesOf } from "./shelf.ts";
 import { talkOn, weWrote } from "./talk.ts";
+import { failing } from "./failed.ts";
 import { stuck } from "./jobs.ts";
 import { canSee, fitting, jobLog, people, type Person, permit, may, reaches, setJob, whoIs, works } from "./staff.ts";
 import { firstOf, idsIn, load, isListed, search, type Want, wantOf } from "./load.ts";
@@ -151,6 +152,9 @@ const typedIn = (action: string, values: Values): Record<string, string> =>
 /** A flight's ads as its form says: the turns of each, and one more. */
 function readTurns(flight: Flight, values: Values): Values {
 	const added = Number(values.add) || 0;
+	// An emptied field isn't a 0, which would take the ad out.
+	if (Object.entries(values).some(([name, value]) => name.startsWith("ad_") && value === ""))
+		throw new Problem("Write how many turns each ad has. 0 takes it out.");
 	const ads = [
 		...adsOf(flight).map((one) => ({ ...one, turns: Number(values[`ad_${one.creative}`] ?? one.turns) })),
 		...(added > 0 ? [{ creative: added, turns: Number(values.add_turns ?? 1) }] : []),
@@ -1187,6 +1191,7 @@ export function createPlugin() {
 							ran,
 							emails,
 							stopped: view === "overview" && !person.job ? await stuck(db, now) : undefined,
+							failing: view === "overview" && !person.job ? await failing(db, now) : undefined,
 							usage: view === "overview" && !person.job ? await usage(db, now) : undefined,
 							guide,
 							activity: team,

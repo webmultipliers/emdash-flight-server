@@ -19,7 +19,7 @@ import { alerting } from "./alerts.ts";
 import { clashes, rivals } from "./availability.ts";
 import { newKey } from "./links.ts";
 import { load } from "./load.ts";
-import { movedIn } from "./moved.ts";
+import { CAME_IN, movedIn } from "./moved.ts";
 import { fromUnits, MOST_PARTS, owing, type Part, partsOf, priceIn, renewed, schedule, shared, toUnits } from "./orders.ts";
 import { closePages, openPayment, payAccount, toStripe } from "./pay.ts";
 import { fromLibrary, keepPicture, type Picture, type Shelf, toLibrary } from "./pictures.ts";
@@ -694,10 +694,10 @@ function crediting(db: D1Database, order: Order, amount: number, why: string, ma
 	const here = "WHERE EXISTS (SELECT 1 FROM order_changes WHERE mark = ?)";
 	const use = Math.min(amount, owing(order, today).owed);
 	const said = (units: number) => `${fromUnits(units, order.currency)} ${order.currency}`;
-	const log = (record: "order" | "sponsor", id: number, what: string) =>
+	const log = (record: "order" | "sponsor", id: number, what: string, moved = "") =>
 		db
-			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ?, ? WHERE changes() > 0")
-			.bind(now, actor.name, actor.via, record, id, what);
+			.prepare("INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, ?, ?, ?, ? WHERE changes() > 0")
+			.bind(now, actor.name, actor.via, record, id, what, moved);
 	return [
 		// It names no order, because credit that does makes up for one that fell short (shortfall() in credits.ts).
 		db
@@ -712,7 +712,7 @@ function crediting(db: D1Database, order: Order, amount: number, why: string, ma
 							SELECT ?, ?, (SELECT MAX(id) FROM credits WHERE kind = 'given'), 'used', ?, ?, ?, ?, ?, ? ${here}`,
 						)
 						.bind(order.sponsor_id, order.id, -use, order.currency, `Used on order #${order.id}`, today, now, actor.name, mark),
-					log("order", order.id, `Credit used: ${said(use)}`),
+					log("order", order.id, `Credit used: ${said(use)}`, CAME_IN),
 				]
 			: []),
 	];

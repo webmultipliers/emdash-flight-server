@@ -5,6 +5,7 @@
  * from the operator's own lists.
  */
 
+import { failed } from "./failed.ts";
 import { loadOrder } from "./load.ts";
 import { priceIn } from "./orders.ts";
 import { gapsIn, isAimed, isNone, lower, MONEY, noticeOf, ORIGINS } from "./political.ts";
@@ -133,7 +134,7 @@ export async function noticePage(request: Request, db: D1Database, key: string, 
 			site,
 		);
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return say(503, t`Something went wrong`, t`Try again in a few minutes.`);
 	}
 }

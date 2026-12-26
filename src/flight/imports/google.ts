@@ -107,6 +107,10 @@ export function readGoogle(text: string): Source | null {
 	const source = emptySource("google");
 	const lines = new Map<string, Line>();
 	const orders = new Map<string, Source["orders"][number] & { over: boolean }>();
+	// A report by day has a row for each day of each ad, so what is there already is looked up, never searched for.
+	const sponsors = new Set<string>();
+	const places = new Map<string, Source["placements"][number]>();
+	const kinds = new Map<string, string>();
 	/** What many rows have in common, said once. */
 	const same = new Map<string, Set<string>>();
 	const together = (why: string, what: string) => same.set(why, (same.get(why) ?? new Set()).add(what));
@@ -150,8 +154,8 @@ export function readGoogle(text: string): Source | null {
 			const its = `${cell("orderId") || `${sponsor}\n${order}`}${house ? "\nhouse" : ""}`;
 			line = { order: its, name, type, starts, ends, ...sold(cell, type, starts, ends), units: new Map() };
 			lines.set(ref, line);
-			if (!source.sponsors.some((one) => one.ref === sponsor))
-				source.sponsors.push({ ref: sponsor, name: advertiser, website: "", contact: cell("contact"), notes: "" });
+			if (!sponsors.has(sponsor)) source.sponsors.push({ ref: sponsor, name: advertiser, website: "", contact: cell("contact"), notes: "" });
+			sponsors.add(sponsor);
 			const over = /^(completed|canceled|cancelled)$/.test(plain(cell("status"))) || plain(cell("delivery")) === "completed";
 			const old = orders.get(its);
 			if (!old)
@@ -169,17 +173,20 @@ export function readGoogle(text: string): Source | null {
 		const path = cell("unit");
 		const unit = line.units.get(path) ?? { creatives: new Set<string>(), more: 0 };
 		line.units.set(path, unit);
-		let place = source.placements.find((one) => one.ref === `unit:${path}`);
+		let place = places.get(path);
 		if (!place) {
 			const short = unitName(path.split(LEVELS).at(-1) ?? "");
 			place = { ref: `unit:${path}`, site: "", key: asKey(short, "placement"), name: short, formats: [], sizes: [] };
 			source.placements.push(place);
+			places.set(path, place);
 		}
 		const size = cell("size").replace(/\s*[x×]\s*/i, "x");
 		const format = SIZE.test(size) ? "banner" : "image";
 		const title = cell("creative");
 		const creative = `${sponsor}\n${cell("creativeId") || title || ref}`;
-		if (!source.creatives.some((one) => one.ref === creative)) {
+		const kind = kinds.get(creative) ?? format;
+		if (!kinds.has(creative)) {
+			kinds.set(creative, format);
 			source.creatives.push({
 				...{ ref: creative, sponsor, name: title || `${name || order}, no picture yet`, format },
 				...{ sponsored: short(advertiser, LIMITS.sponsored), title: "", desc: "", ctatext: "", url: cell("url"), alt: "", img: "", icon: "" },
@@ -188,7 +195,6 @@ export function readGoogle(text: string): Source | null {
 			if (!PICTURES.includes(made))
 				together(`Its kind is “${cell("made")}” there, and a report doesn’t hold its code. Make it again here, such as an HTML ad.`, `“${title}”`);
 		}
-		const kind = source.creatives.find((one) => one.ref === creative)?.format ?? format;
 		if (!place.formats.includes(kind)) place.formats.push(kind);
 		if (format === "banner" && !place.sizes.includes(size)) place.sizes.push(size);
 		if (unit.creatives.has(creative)) continue;
@@ -219,8 +225,9 @@ export function readGoogle(text: string): Source | null {
 		if (order && order.kind !== "house" && line.price === null)
 			together("The report doesn’t say what it costs in all. Add the price to its order.", `“${order.name}”`);
 	}
+	const each = Map.groupBy(lines.values(), (one) => one.order);
 	for (const { over, ...order } of orders.values()) {
-		const its = [...lines.values()].filter((one) => one.order === order.ref);
+		const its = each.get(order.ref) ?? [];
 		const price = its.reduce<number | null>((sum, one) => (sum === null || one.price === null ? null : sum + one.price), 0);
 		if (over) order.status = "completed";
 		if (order.kind === "paid" && price === 0) order.kind = "comp";

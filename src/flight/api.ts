@@ -11,6 +11,7 @@
  * replaced, turned off or deleted stops at once.
  */
 
+import { failed } from "./failed.ts";
 import { z } from "zod";
 
 import { FORMATS } from "./creative.ts";
@@ -508,7 +509,7 @@ export async function api(request: Request, path: string, { db, library, bucket,
 		if (typeof answer.error === "string") return refuse(422, answer.error);
 		return say(200, key.people === 1 ? answer : impersonal(path, answer));
 	} catch (error) {
-		console.error("[flight]", error);
+		failed(error);
 		return refuse(503, "Something went wrong. Try again in a few minutes.", { "Retry-After": "300" });
 	}
 }

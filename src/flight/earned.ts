@@ -56,6 +56,8 @@ interface Known extends Pick<Order, "id" | "kind" | "status" | "starts" | "ends"
 	pieces: Piece[] | null;
 	/** Whether any line has a price, whatever they add up to. */
 	priced: boolean;
+	/** Whether what its lines cost was changed since the last month was closed. */
+	repriced: boolean;
 }
 
 const monthOf = (day: string): string => day.slice(0, 7);
@@ -131,7 +133,7 @@ export function linesOf(id: number, order: Known | undefined, booked: Line[], mo
 		const [first, last] = spanOf(order);
 		for (const of of monthsFrom(first, last < month ? last : month)) add(of, order.currency, earnedIn(order, of));
 	}
-	const lines = order && (order.priced || order.why.includes(PRICED));
+	const lines = order && (order.priced || order.repriced);
 	return [...sums]
 		.map(([its, amount]): Line => {
 			const [of, currency] = its.split(" ");
@@ -160,8 +162,8 @@ const MOVES = `${movedSql("amount", "starts", "ends", "status", "kind", "currenc
 ]
 	.map((one) => `what LIKE '${one}'`)
 	.join(" OR ")}`;
-/** In SQL: a change to what came in, which moves what a cancelled order earned. */
-const CAME = [
+/** In SQL: a change to what came in, which moves what a cancelled order earned. The same way. */
+const CAME = `${movedSql("came")} OR ${[
 	"Payment recorded%",
 	"Refund recorded%",
 	"A recorded payment was removed%",
@@ -171,24 +173,26 @@ const CAME = [
 	"Credit put back%",
 ]
 	.map((one) => `what LIKE '${one}'`)
-	.join(" OR ");
+	.join(" OR ")}`;
 /** In SQL: orders as they are read here. ?1 is the newest change there was when the last month was closed. */
 const KNOWN = `SELECT o.id, o.kind, o.status, o.starts, o.ends, o.amount, o.currency, ${FOR_SITE("time_zone")} AS zone,
 	CASE WHEN o.status = 'cancelled' AND o.payment <> 'paid' THEN MAX(0, ${LEFT_OF("o.id")} + ${CREDITED("o.id")}) END AS most,
 	(SELECT at FROM changes WHERE o.status = 'cancelled' AND ${CHANGE} AND (moved LIKE '%"status":[%,"cancelled"]%' OR what LIKE '%status from “%” to “cancelled”%') ORDER BY id DESC LIMIT 1) AS stopped,
 	COALESCE((SELECT substr(GROUP_CONCAT(what, '. '), 1, 500) FROM (SELECT what FROM changes WHERE ${CHANGE} AND id > ?1 AND (${MOVES} OR (o.status = 'cancelled' AND (${CAME}))) ORDER BY id)), '') AS why,
+	EXISTS (SELECT 1 FROM changes WHERE ${CHANGE} AND id > ?1 AND (${movedSql("prices")} OR what LIKE '${PRICED}%')) AS repriced,
 	COALESCE((SELECT MAX(i.done) FROM imports i, json_each(NULLIF(i.made, ''), '$.orders') m WHERE i.done > 0 AND m.value = o.id), 0) AS brought,
 	(SELECT json_group_array(json_array(price, id, placement_id, starts, ends)) FROM flights WHERE order_id = o.id AND pays = '' AND price IS NOT NULL) AS flights,
 	(SELECT json_group_array(json_array(m.price, m.day)) FROM mentions m WHERE m.order_id = o.id AND m.pays = '' AND m.price IS NOT NULL) AS mentions
 	FROM orders o`;
-type Read = Omit<Known, "cancelled" | "since" | "pieces" | "priced"> & {
+type Read = Omit<Known, "cancelled" | "since" | "pieces" | "priced" | "repriced"> & {
+	repriced: number;
 	zone: string | null;
 	stopped: number | null;
 	brought: number;
 	flights: string;
 	mentions: string;
 };
-function known({ zone, stopped, brought, flights, mentions, ...one }: Read): Known {
+function known({ repriced, zone, stopped, brought, flights, mentions, ...one }: Read): Known {
 	const pieces: Piece[] = [
 		...(JSON.parse(flights) as [number, number, number, string, string][]).map(([amount, flight, placement, starts, ends]) => ({
 			...{ amount, flight, placement },
@@ -202,6 +206,7 @@ function known({ zone, stopped, brought, flights, mentions, ...one }: Read): Kno
 		since: brought > 0 ? monthOf(dayIn(brought, "UTC")) : "",
 		pieces: one.ends !== "" && addsUp(one, pieces) ? pieces : null,
 		priced: pieces.length > 0,
+		repriced: repriced > 0,
 	};
 }
 

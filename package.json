@@ -2,7 +2,7 @@
   "name": "emdash-flight-server",
   "private": true,
   "description": "A self-hosted ad server for any website, on Cloudflare Workers.",
-  "version": "0.99.14",
+  "version": "0.99.15",
   "license": "MIT",
   "repository": "github:webmultipliers/emdash-flight-server",
   "type": "module",
@@ -31,6 +31,7 @@
     "usable": "node scripts/usable.mjs",
     "proof": "node scripts/proof.mjs",
     "load": "node scripts/load.mjs",
+    "back": "node scripts/back.mjs",
     "update": "node scripts/update.mjs"
   },
   "dependencies": {

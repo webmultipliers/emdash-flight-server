@@ -230,10 +230,21 @@ function Views({ list, chosen, choose, send }: { list: Listing; chosen: Chosen; 
 function Search({ list, move }: { list: Listing; move: (search: string) => void }) {
 	const [typed, setTyped] = useState(list.search);
 	const waits = useRef<ReturnType<typeof setTimeout>>(undefined);
+	const sent = useRef(list.search);
 	useEffect(() => () => clearTimeout(waits.current), []);
+	// A saved view, or going back, brings a search nobody typed here. The answer to one that was typed leaves what was typed since.
+	useEffect(() => {
+		if (list.search !== sent.current) {
+			clearTimeout(waits.current);
+			setTyped(list.search);
+		}
+		sent.current = list.search;
+	}, [list.search]);
 	const now = (search: string) => {
 		clearTimeout(waits.current);
-		if (search.trim() !== list.search) move(search.trim());
+		if (search.trim() === list.search) return;
+		sent.current = search.trim();
+		move(sent.current);
 	};
 	return (
 		<Input

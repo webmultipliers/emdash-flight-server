@@ -38,12 +38,12 @@ export function part(slug: string): string {
 	return found;
 }
 
-/** What the README says before its first title: its claim, and its picture. */
+/** What the README opens with, and its picture of the admin. */
 export function opening() {
-	const html = documents.readme.html.split("<h2 ")[0];
+	const { html } = documents.readme;
 	const claim = /^\s*<p><strong>(.*?)<\/strong>/s.exec(html);
-	const picture = /<img src="([^"]+)"/.exec(html) ?? /<img [^>]*?src="([^"]+)"/.exec(html);
-	if (!claim || !picture) throw new Error("README.md doesn't open with a claim and a picture any more, and the website shows them.");
+	const picture = /<img [^>]*?src="([^"]*overview[^"]*)"/.exec(html);
+	if (!claim || !picture) throw new Error("README.md doesn't open with a claim, or has no picture of the Overview any more, and the website shows them.");
 	return { claim: plain(claim[1]), picture: picture[1] };
 }
 

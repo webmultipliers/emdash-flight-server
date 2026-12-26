@@ -2,75 +2,79 @@
 
 **What you sold decides which ad shows, and you own both.** This is an ad server for any website that sells its own sponsorships, and the place where you sell them. A sponsor picks a package and pays you, and that booking is what puts their ad on your page.
 
-It is for publishers who sell to their own sponsors, and would rather run the program than rent it. If you use Sponsy, Broadstreet or Revive Adserver, [here is what is different, and what you would lose](docs/compare.md).
+[![Checks](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml) [![Releases](https://img.shields.io/github/v/release/webmultipliers/emdash-flight-server?label=release&color=2337ff)](https://github.com/webmultipliers/emdash-flight-server/releases) [![MIT license](https://img.shields.io/badge/license-MIT-2337ff)](LICENSE)
 
-You run it in your own Cloudflare account. It decides which sponsor shows in each spot, counts what was served, seen and clicked, and sets no cookies. A reader's browser keeps only what that reader pressed: a sponsor they chose not to see, and until they close the tab, an ad they closed.
+It is for publishers who sell to their own sponsors, and would rather run the program than rent it. You run it in your own Cloudflare account, on the free plan or [from $5 a month](#what-it-costs). It sets no cookies.
+
+**[Try it in your browser](https://webmultipliers.github.io/emdash-flight-server/playground/)** · [Take the tour](docs/tour.md) · [Install it](#setting-up-your-own) · [Read the guides](#documentation) · [Compare it](docs/compare.md)
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/readers-dark.png">
+  <img src="docs/graphics/readers.png" alt="A thousand squares, one for each reader, colored by the sponsor whose ad they got. Rye &amp; Sons bought 40% of the views and got 39.5%. Acme Tools bought 25% and got 25.1%. Copper Kettle bought 20% of the recipe pages and got 19.3%. Millbrook Flour takes what is left by day and got 17.3%. The website’s own ad had the other 7.7%." width="720">
+</picture>
+
+A sponsor buys a part of the views and gets that part of whatever traffic there is. You can both check it afterwards.
+
+## How it works
+
+You paste one script into your website. When a reader comes to a place for an ad, the page asks your server what shows there. The server answers with one ad, by what is booked at that moment, and counts what was served, seen and clicked.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/how-dark.png">
+  <img src="docs/graphics/how.png" alt="A page of your website asks your server what shows, gets one ad and says what was served, seen and clicked. The server is one Cloudflare Worker with a database and storage, and it chooses, counts and sells. Your sponsor uses private pages, you use the admin, and your tools use the API and messages. The sponsor pays into your own Stripe account." width="720">
+</picture>
+
+The code, the database and the pictures are all in your own accounts. The admin and its sign-in come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.
+
+## What you get
 
 ![The Overview: what is live, what ends soon and what was counted on each day](docs/overview.png)
 
-- **Works on any website.** One script, and you choose the ad's spot by clicking on your page: in an article, between the items of a list, at the window's edge or as a reader leaves. There are steps for [WordPress](docs/wordpress.md), [Ghost and EmDash](docs/ghost-and-emdash.md).
-- **Sells a share of the views**, such as 25% of a placement for a month, to one sponsor or several side by side. Competitors are kept apart, and one sponsor can have a whole page.
-- **Shows** [many kinds of ad](docs/ads.md): text, pictures, cards to go through, coupons, polls, items for a list of articles, video, audio, banners, and HTML ads with their own code. None sets a cookie.
-- **Puts ads in your emails too.** [A newsletter](docs/email-ads.md) asks the server for a banner when it is opened, so what you sold decides there as well.
-- **Aims an ad** at [some pages, topics, countries, regions, cities, languages, devices, weekdays and hours](docs/implementation.md#who-a-flight-can-be-for), without knowing who the reader is.
-- **Fills what nobody bought**, [step by step](docs/selling.md#when-nobody-bought-a-place): your own ads, affiliate links, “Advertise here”, a thank-you to your sponsors or another company's tag.
-- **Lets sponsors do their part.** They pick a package, write their ad, see it on your website first, cut one picture into every size, send a few versions of it, approve it, pay through your own Stripe account, change a booking that runs as far as you allow and see their results, without an account here. An agency can [sign in with a passkey](docs/bookings.md#let-a-sponsor-or-an-agency-sign-in).
-- **Helps you sell.** A [media kit](docs/selling.md#the-media-kit), a calendar of what is free, [prices that depend on the days](docs/selling.md#prices-that-depend-on-the-days), discount codes, sealed offers, a waiting list, [proposals](docs/selling.md#write-a-proposal), insertion orders and a list of who to pitch.
-- **Sells sponsored posts and podcast episodes too**, with tracked links.
-- **Says whether a sponsor got what they bought.** Reports by day, [an audit of each booking's share](docs/bookings.md#did-they-get-what-they-bought) with the reasons, credit for what fell short, and a results page a sponsor can pass on.
-- **Does the paperwork.** [Payments through your own Stripe account](docs/payments.md), instalments, invoices, what partners are due, and [files for QuickBooks Online and Xero](docs/accounting.md).
-- **Looks after the ads.** It checks each day that pictures are there and links open, notices an ad readers stopped clicking, and [emails you](docs/emails.md) when something stops or ends soon.
-- **Respects readers.** No cookies and no profiles. It [waits for consent](docs/consent.md) where an ad has another company's code, lets readers ask why they see an ad and hide a sponsor, and labels political ads with a public notice.
-- **Works for a team.** [Jobs with their own rights](docs/admin.md#letting-others-in), for some websites or all, notes to a colleague, a log of who changed what, and one change to many records at once.
-- **Talks to other programs.** [An API](docs/api.md), [messages and files for a CRM or a spreadsheet](docs/connections.md), and tools for [Claude](docs/claude.md).
-- **Lets you come and go.** [Bring your bookings](docs/importing.md) from a spreadsheet, Google Ad Manager or Revive Adserver, leave for Revive, and keep [the whole server in one file](docs/backup.md).
-- **Stays yours.** It runs under [your own domain](docs/own-domain.md), and you choose [its version](docs/updating.md): update by hand or by itself, or go back.
-- **Explains itself.** Its own address is a media kit for visitors, and a guide to your server for you.
+### Sell
 
-Sign-in and the admin come from [EmDash](https://github.com/emdash-cms/emdash), a CMS for Cloudflare. A new server is empty: no sites, no sponsors and no sample records.
+- **A page where sponsors book by themselves.** They pick a package, write their ad, see it on your website first, approve it, pay and read their results. They need no account. An agency can [have one](docs/bookings.md#let-a-sponsor-or-an-agency-sign-in).
+- **Prices you decide.** [They can depend on the days](docs/selling.md#prices-that-depend-on-the-days), with discount codes, sealed offers and a waiting list.
+- **What comes before a sale.** A [media kit](docs/selling.md#the-media-kit), a calendar of what is free, a list of who to pitch, [proposals](docs/selling.md#write-a-proposal) and insertion orders.
+- **What comes after it.** [Payments through your own Stripe account](docs/payments.md), instalments, invoices, what partners are due, and [files for QuickBooks Online and Xero](docs/accounting.md).
+- **Sponsored posts and podcast episodes**, with tracked links.
 
-## Try it first
+### Show
 
-**[Open the playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy a made-up ad on a made-up website, watch a day of readers decide who sees it, and check that you got your share. Then try four harder days: two competitors, a whole page, a goal, and readers who say no to other companies. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
+- **On any website.** You choose an ad's spot by clicking on your page: in an article, in a list, at the window's edge or as a reader leaves. There are steps for [WordPress](docs/wordpress.md), and for [Ghost and EmDash](docs/ghost-and-emdash.md).
+- **[Ten kinds of ad](docs/ads.md)**, from a line of text to cards, coupons, polls, video and HTML ads with their own code.
+- **In [your emails](docs/email-ads.md) too.** A newsletter asks the server for a banner when it is opened.
+- **For the right readers.** An ad can be for [some pages, topics, places, languages, devices and hours](docs/implementation.md#who-a-flight-can-be-for), without knowing who the reader is.
+- **Never beside a competitor.** One sponsor can also have a whole page.
+- **Something for the places nobody bought**, [step by step](docs/selling.md#when-nobody-bought-a-place): your own ads, affiliate links, “Advertise here” or a thank-you to your sponsors.
 
-**[Take the tour](docs/tour.md)**: eleven screens of a real server, following one made-up sponsor from the first word to the renewal. And [what can never happen](docs/never.md), with the test behind each line.
+### Prove
 
-**[See every kind of ad](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, live and side by side, in the light and in the dark, with the places they can go.
+- **Did they get what they bought?** [Each booking is checked](docs/bookings.md#did-they-get-what-they-bought), day by day, with the reasons and with credit for what fell short.
+- **Results a sponsor can pass on**, on a page of their own.
+- **Ads that are looked after.** Each day the server checks that pictures are there and links open, and [emails you](docs/emails.md) when something stops.
 
-## Documentation
+### Respect readers
 
-Start with **[From nothing to a sold ad](docs/start.md)**. It has pictures and needs no code.
+- **No cookies and no profiles.** A reader's browser keeps only what that reader pressed: a sponsor they chose not to see, and until they close the tab, an ad they closed. [What is kept, and for how long](docs/privacy.md).
+- **A yes first, where one is needed.** An ad with another company's code [waits for consent](docs/consent.md).
+- **Answers.** Readers can ask why they see an ad, report it or hide its sponsor. Political ads carry a label and a public notice.
 
-| To | Read |
-| --- | --- |
-| See its screens before you install anything | [A tour: one sponsor, from the first word to the renewal](docs/tour.md) |
-| See which rules are held by a test | [What can never happen](docs/never.md) |
-| Decide between this and another product | [Compared with others](docs/compare.md) |
-| Find your way in the admin, and let others in | [The admin](docs/admin.md) |
-| Choose a kind of ad, and know what each needs | [The kinds of ad](docs/ads.md) |
-| Let sponsors ask by themselves | [Selling to sponsors](docs/selling.md) |
-| Take a booking from its request to its results | [Running a booking](docs/bookings.md) |
-| Take payments | [Payments with Stripe](docs/payments.md) |
-| Send invoices, share what you earn, and keep your books | [Invoices, shares and your books](docs/accounting.md) |
-| Be emailed, and email sponsors | [Emails](docs/emails.md) |
-| Put ads on a website, with targeting and JavaScript | [For developers](docs/implementation.md) |
-| Ask for ads from an app or a client of your own | [Ads without the script](docs/client.md) |
-| Put ads on WordPress | [WordPress](docs/wordpress.md) |
-| Put ads on Ghost, or a website made with EmDash | [Ghost and EmDash](docs/ghost-and-emdash.md) |
-| Put ads in a newsletter or another email | [Ads in your emails](docs/email-ads.md) |
-| Bring bookings from a spreadsheet, Google Ad Manager or Revive Adserver, or leave for Revive | [Importing](docs/importing.md) |
-| Connect a spreadsheet, a CRM or bookkeeping | [Connections](docs/connections.md) |
-| Let your own programs book ads and read results | [The API](docs/api.md) |
-| Run it with Claude | [Claude](docs/claude.md) |
-| Give it an address of your own, before or after setup | [Your own domain](docs/own-domain.md) |
-| Show ads only once a reader agrees | [Consent](docs/consent.md) |
-| Write your privacy policy | [Privacy](docs/privacy.md) |
-| Know what it costs, and how much it can take | [Costs and limits](docs/costs.md) |
-| Keep a copy, or move to a new server | [Backups](docs/backup.md) |
-| Get later versions, go back, or change your copy | [Updating](docs/updating.md) |
-| See what each version changed | [Changelog](CHANGELOG.md) |
+### Run
 
-All of it is also on [the project’s website](https://webmultipliers.github.io/emdash-flight-server/docs), and in your own server, for the version you run: sign in, then open the server's address.
+- **With others.** [Jobs with their own rights](docs/admin.md#letting-others-in), for some websites or all, and a log of who changed what.
+- **With your other programs.** [An API](docs/api.md), [messages and files](docs/connections.md) for a CRM or a spreadsheet, and tools for [Claude](docs/claude.md).
+- **On your terms.** [Your own domain](docs/own-domain.md), [the version you choose](docs/updating.md), and [the whole server in one file](docs/backup.md). [Bring your bookings](docs/importing.md) from a spreadsheet, Google Ad Manager or Revive Adserver, and leave for Revive if you want to.
+
+## See for yourself
+
+You can look at all of this before you install anything.
+
+- **[The playground](https://webmultipliers.github.io/emdash-flight-server/playground/).** Buy a made-up ad, watch a day of readers decide who sees it, and check that you got your share. Then try four harder days: two competitors, a whole page, a goal, and readers who say no to other companies. It runs in your browser with the server's own rules, needs no account, and sends nothing anywhere.
+- **[Every kind of ad](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, live and side by side, on a light page and a dark one.
+- **[The tour](docs/tour.md).** Eleven screens of a real server follow one made-up sponsor from the first word to the renewal.
+- **[What can never happen](docs/never.md).** The promises a server keeps, each with the test that tries to break it.
+- **[What runs on every change](https://github.com/webmultipliers/emdash-flight-server/actions/workflows/checks.yml).** The tests, a count of 1,000 showings that has to come out exactly, a pause that has to work at once, and an accessibility check of every kind of ad. A change that fails one isn't released.
+- **[What hasn't been proven yet](#what-hasnt-been-proven-yet)**, below.
 
 ## Setting up your own
 
@@ -93,7 +97,14 @@ You need a Cloudflare account and a GitHub account. The free plan is enough to t
 
 ## What it costs
 
-The software is free, and Cloudflare bills you for what it uses. The free plan runs out at about 30,000 ads a day. The $5 plan includes about 3.3 million ads a month, and another million cost about $0.90. [Costs and limits](docs/costs.md) has the numbers, and how to set a spending limit.
+The software is free, and Cloudflare bills you for what it uses. The free plan runs out at about 30,000 ads a day. The $5 plan includes about 3.3 million ads a month, and another million cost about $0.90. From about 15 million a month, another million cost about $4.20.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/graphics/cost-dark.png">
+  <img src="docs/graphics/cost.png" alt="A line of the monthly bill by ads shown: $5 up to 3.3 million, about $16 at 15 million, and about $36 at 20 million." width="720">
+</picture>
+
+[Costs and limits](docs/costs.md) has the numbers behind it, how busy a website can be, and how to set a spending limit.
 
 ## What it doesn't do
 
@@ -116,6 +127,46 @@ This is a young project: its first release was in December 2026. Its rules, limi
 - [bringing records](docs/importing.md) from a real Google Ad Manager or Paved account, and loading its file for leaving into a running Revive Adserver.
 
 Some newer features were looked at only in Chromium, the browser behind Chrome and Edge. If you try one of these, [tell us how it went](https://github.com/webmultipliers/emdash-flight-server/issues).
+
+## Documentation
+
+Start with **[From nothing to a sold ad](docs/start.md)**. All of it is also on [the project’s website](https://webmultipliers.github.io/emdash-flight-server/docs), and in your own server, for the version you run: sign in, then open the server's address.
+
+| To | Read |
+| --- | --- |
+| **Start** | |
+| Go from nothing to a sold ad, with pictures and without code | [From nothing to a sold ad](docs/start.md) |
+| See its screens before you install anything | [A tour of one sponsor](docs/tour.md) |
+| Decide between this and another product | [Compared with others](docs/compare.md) |
+| See which rules are held by a test | [What can never happen](docs/never.md) |
+| Know what it costs, and how much it can take | [Costs and limits](docs/costs.md) |
+| **Sell** | |
+| Let sponsors ask by themselves | [Selling to sponsors](docs/selling.md) |
+| Take a booking from its request to its results | [Running a booking](docs/bookings.md) |
+| Take payments | [Payments with Stripe](docs/payments.md) |
+| Send invoices, share what you earn, and keep your books | [Invoices, shares and your books](docs/accounting.md) |
+| Be emailed, and email sponsors | [Emails](docs/emails.md) |
+| **Put ads on your website** | |
+| Choose a kind of ad, and know what each needs | [The kinds of ad](docs/ads.md) |
+| Add the script, with targeting and JavaScript | [For developers](docs/implementation.md) |
+| Use WordPress | [WordPress](docs/wordpress.md) |
+| Use Ghost, or a website made with EmDash | [Ghost and EmDash](docs/ghost-and-emdash.md) |
+| Put ads in a newsletter or another email | [Ads in your emails](docs/email-ads.md) |
+| Ask for ads from an app or a client of your own | [Ads without the script](docs/client.md) |
+| **Look after your readers** | |
+| Show ads only once a reader agrees | [Consent](docs/consent.md) |
+| Write your privacy policy | [Privacy](docs/privacy.md) |
+| **Connect other programs** | |
+| Bring bookings from a spreadsheet, Google Ad Manager or Revive Adserver, or leave for Revive | [Importing](docs/importing.md) |
+| Connect a spreadsheet, a CRM or bookkeeping | [Connections](docs/connections.md) |
+| Let your own programs book ads and read results | [The API](docs/api.md) |
+| Run it with Claude | [Claude](docs/claude.md) |
+| **Run your server** | |
+| Find your way in the admin, and let others in | [The admin](docs/admin.md) |
+| Give it an address of your own, before or after setup | [Your own domain](docs/own-domain.md) |
+| Keep a copy, or move to a new server | [Backups](docs/backup.md) |
+| Get later versions, go back, or change your copy | [Updating](docs/updating.md) |
+| See what each version changed | [Changelog](CHANGELOG.md) |
 
 ## Contributing and security
 

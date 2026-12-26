@@ -612,6 +612,8 @@ pre + button { margin-block: 0.25rem 0.75rem; padding: 0.125rem 0.625rem; backgr
 main > table { display: block; max-width: 100%; overflow-x: auto; }
 main td, main th { padding-inline-end: 1rem; text-align: start; vertical-align: top; overflow-wrap: normal; }
 main img { max-width: 100%; max-height: 40rem; width: auto; height: auto; }
+main picture { display: block; margin-block: 1.25rem; }
+main picture img { max-height: none; }
 @media (min-width: 60rem) {
 	.book { display: grid; grid-template-columns: 15rem minmax(0, 1fr); gap: 3rem; padding-inline: 1.25rem; }
 	.side { display: block; position: sticky; inset-block-start: 0; align-self: start; max-height: 100vh; overflow-y: auto; padding-block: 2rem; }

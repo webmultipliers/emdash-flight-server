@@ -2,6 +2,11 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.9
+
+- **The guides have charts and drawings.** Your server's own guide now shows how a booking goes, how one ad is chosen, what the server keeps of a reader, where the money goes, how an update installs, what fills the places nobody bought, and every kind of ad, for light and dark screens.
+- **What more than 15 million ads a month cost is said right.** [Costs and limits](docs/costs.md) said that another million always costs about $0.90. From about 15 million a month on Cloudflare's $5 plan, it is about $4.20, because the database rows that are included are used up. An ad costs what it did.
+
 ## 0.99.8
 
 - **The tour follows one sponsor from the first word to the renewal.** [It](docs/tour.md) now has eleven screens: the prospect, the proposal, the booking, a day that was paused by mistake and what the server said about it, the sponsor's own page with the payment and the invoice, the credit, the renewal and the reports. A drawing at the end shows how the records hang together.

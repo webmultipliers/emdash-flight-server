@@ -50,14 +50,15 @@ const nameOf = (path: string): string => (path.split("/").at(-1) as string).repl
 function linked(html: string, folder: string, guide: string): string {
 	return (
 		html
-			.replace(/<img\s+src="([^"]*)"/g, (all, src: string) => {
+			// A picture for dark pages is in a `source` beside the other one.
+			.replace(/<(img\s+src|source\s+media="[^"]*"\s+srcset)="([^"]*)"/g, (all, tag: string, src: string) => {
 				const name = /([\w-]+)(?:\.[\w-]+)?\.(?:png|webp)/.exec(
 					decodeURIComponent(src)
 						.replace(/^.*?href=/, "")
 						.split(/[?&]/)[0],
 				)?.[1];
 				const found = Object.entries(pictures).find(([path]) => nameOf(path) === name)?.[1];
-				return found ? `<img src="${found}"` : all;
+				return found ? `<${tag}="${found}"` : all;
 			})
 			// One from somewhere else, such as a button's, says its words: the guide loads nothing from others.
 			.replace(/<img\s+src="https?:[^>]*?alt="([^"]*)"[^>]*>/g, "$1")

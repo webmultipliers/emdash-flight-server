@@ -2,6 +2,11 @@
 
 Sponsors can pay an order from their private page, straight into your own Stripe account. The order then says by itself that it is paid. This software takes no part of the money and never sees a card number.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/money-dark.png">
+  <img src="graphics/money.png" alt="The sponsor presses Pay, Stripe’s own page takes the payment, and the money lands in your Stripe account, less Stripe’s fee. Your server is beside it: it opens the page, asks whether the money arrived, and marks the order as paid." width="720">
+</picture>
+
 You need a Stripe account that can take payments. Stripe charges its usual fees.
 
 ## Connect your account

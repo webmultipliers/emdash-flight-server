@@ -4,6 +4,11 @@ The software is free. Cloudflare bills your account for what it uses.
 
 ## What an ad uses
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/cost-dark.png">
+  <img src="graphics/cost.png" alt="A line of the monthly bill on Cloudflare’s $5 plan by ads shown: $5 up to 3.3 million, about $16 at 15 million, and about $36 at 20 million." width="720">
+</picture>
+
 Measured with version 0.7.0, and the rows written with 0.83.0. The versions between them added nothing to an ordinary ad.
 
 | One text ad, shown and seen | Uses | Free plan holds | $5 plan includes |
@@ -17,7 +22,9 @@ Three of those rows are written for every ad: one as it is chosen, and two as it
 So the free plan runs out at about 30,000 ads a day, and the $5 plan's included use at about 3.3 million a month. These are [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) of December 2026, and every Worker in your account shares them. After that:
 
 - **On the free plan**, Cloudflare refuses more until midnight UTC. No ad shows or counts until then, and slots stay closed.
-- **On the $5 plan**, another million requests cost $0.30, so another million ads cost about $0.90.
+- **On the $5 plan**, another million requests cost $0.30, so another million ads cost about $0.90. From about 15 million ads a month, the rows that are included are used up too. Then another million rows written cost $1, so another million ads cost about $4.20.
+
+Computing time is billed as well, and hasn't been measured on Cloudflare: the $5 plan includes 30 million milliseconds a month, and another million cost $0.02. The database's storage is included up to 5 GB.
 
 ## What each kind of ad uses
 
@@ -97,6 +104,11 @@ Measured on December 23, 2026 with `pnpm load`: `pnpm dev` on one computer with 
 | 25 | 25 ms | 36 ms | 2.2 million ads |
 | 50 | 108 ms | 161 ms | 4.3 million ads |
 | 100 | 1 second | 1.3 seconds | 8.6 million ads: more than it keeps up with |
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/speed-dark.png">
+  <img src="graphics/speed.png" alt="Bars of how long readers waited. With 25 new readers a second, half got their ad within 25 ms and 95% within 36 ms. With 50: 108 and 161 ms. With 100: 1 and 1.3 seconds." width="720">
+</picture>
 
 Every ad was counted, at each of these. The time to reach Cloudflare comes on top. A server on Cloudflare hasn't been measured this way. There, many copies of the Worker run at once, and the one database is what they wait for.
 

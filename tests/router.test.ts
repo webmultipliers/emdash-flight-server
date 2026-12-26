@@ -57,6 +57,22 @@ test("a site's script holds its placements and nothing about sponsors", async ()
 	assert.equal(((await ask("/nobody/flight.js")) as Response).status, 404);
 });
 
+test("an address no site has is looked up once in a while, and not each time", async () => {
+	const { ask, db } = await server();
+	const real = db.batch.bind(db);
+	let looked = 0;
+	db.batch = ((all: Parameters<typeof real>[0]) => {
+		looked++;
+		return real(all);
+	}) as typeof db.batch;
+	const script = async (key: string) => ((await ask(`/${key}/flight.js`)) as Response).status;
+	for (let turn = 0; turn < 10; turn++) assert.equal(await script("nobody"), 404);
+	assert.equal(looked, 1);
+	// However many there are, a site's own is still found.
+	for (let one = 0; one < 600; one++) await script(`nobody-${one}`);
+	assert.equal(await script("shop"), 200);
+});
+
 test("a site's script names only the companies of ads that can show there", async () => {
 	const { ask, db, sqlite, sponsor, orderValues, flightValues } = await server();
 	const other = await add(db, "sites", { name: "Other", key: "other", domains: "other.example", time_zone: "UTC" });

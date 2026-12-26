@@ -519,15 +519,28 @@ const SCRIPT = { "Content-Type": "text/javascript; charset=utf-8", "X-Content-Ty
 const SCRIPT_KEPT = 300;
 /** Of that, how long a started Worker keeps it: a busy site's readers then don't wait for the database. */
 const SCRIPT_HERE = 60;
-/** The scripts made lately, by site and server. */
-const scripts = new WeakMap<D1Database, Map<string, { text: string; at: number }>>();
+/** The scripts made lately, by site and server. An address that no site has is there without one. */
+type Made = { text: string | null; at: number };
+const scripts = new WeakMap<D1Database, Map<string, Made>>();
+/** How many of them a started Worker keeps. */
+const MOST_SCRIPTS = 500;
 
 /** The script holds the site's placements and its list of addresses, and nothing about sponsors, so it may be cached. */
 async function serveScript(db: D1Database, key: string, server: string): Promise<Response> {
-	const lately = scripts.get(db) ?? new Map<string, { text: string; at: number }>();
+	const lately = scripts.get(db) ?? new Map<string, Made>();
 	scripts.set(db, lately);
-	const send = ({ text, at }: { text: string; at: number }) =>
-		new Response(text, { headers: { ...SCRIPT, "Cache-Control": `public, max-age=${SCRIPT_KEPT - (clock() - at)}` } });
+	const send = ({ text, at }: Made) =>
+		text === null
+			? new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...SCRIPT, "Cache-Control": "no-store" } })
+			: new Response(text, { headers: { ...SCRIPT, "Cache-Control": `public, max-age=${SCRIPT_KEPT - (clock() - at)}` } });
+	const keep = (text: string | null): Made => {
+		// The oldest goes, so that made-up addresses can't fill the memory.
+		if (lately.size >= MOST_SCRIPTS) lately.delete(lately.keys().next().value as string);
+		const made = { text, at: clock() };
+		lately.delete(which);
+		lately.set(which, made);
+		return made;
+	};
 	const which = `${server} ${key}`;
 	const before = lately.get(which);
 	if (before && clock() - before.at < SCRIPT_HERE) return send(before);
@@ -556,7 +569,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 				.bind(key, dayIn(clock() - 86400, "UTC")),
 		]);
 		const row = (sites.results as SiteRow[])[0];
-		if (!row) return new Response("// Flight: no site has this address.\n", { status: 404, headers: { ...SCRIPT, "Cache-Control": "no-store" } });
+		if (!row) return send(keep(null));
 		const site = toSite(row);
 		const needs = [...new Set((needing.results as { needs: string }[]).flatMap((one) => parts(one.needs)))];
 		const tags = (placements.results as PlacementRow[]).some((one) => one.consent === 1 && stepsOf(one).includes("network"));
@@ -600,9 +613,7 @@ async function serveScript(db: D1Database, key: string, server: string): Promise
 					}))
 				: [],
 		};
-		const made = { text: script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config)), at: clock() };
-		lately.set(which, made);
-		return send(made);
+		return send(keep(script.replace("__FLIGHT_CONFIG__", () => JSON.stringify(config))));
 	} catch (error) {
 		console.error("[flight]", error);
 		return new Response("// Flight isn’t available.\n", { status: 503, headers: { ...SCRIPT, "Cache-Control": "no-store" } });

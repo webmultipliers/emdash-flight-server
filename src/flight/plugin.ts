@@ -152,6 +152,9 @@ const typedIn = (action: string, values: Values): Record<string, string> =>
 /** A flight's ads as its form says: the turns of each, and one more. */
 function readTurns(flight: Flight, values: Values): Values {
 	const added = Number(values.add) || 0;
+	// An emptied field isn't a 0, which would take the ad out.
+	if (Object.entries(values).some(([name, value]) => name.startsWith("ad_") && value === ""))
+		throw new Problem("Write how many turns each ad has. 0 takes it out.");
 	const ads = [
 		...adsOf(flight).map((one) => ({ ...one, turns: Number(values[`ad_${one.creative}`] ?? one.turns) })),
 		...(added > 0 ? [{ creative: added, turns: Number(values.add_turns ?? 1) }] : []),

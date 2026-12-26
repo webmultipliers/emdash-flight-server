@@ -1036,7 +1036,8 @@ function talking(creative: Creative, all: Records, { said = [], talk }: Details,
 
 /** A link that shows a creative in place, for a sponsor to approve. */
 function previewing(creative: Creative, all: Records, token: string | undefined, given: Record<string, string>): Block[] {
-	const domain = all.sites.find((site) => site.enabled)?.domains[0];
+	// Where it is booked, or else any website that is on.
+	const domain = [...sitesOf(creative, all), ...all.sites].find((site) => site.enabled)?.domains[0];
 	const page = given.page ?? (domain ? `https://${domain}/` : "");
 	const link: Block[] = token
 		? [

@@ -202,6 +202,39 @@ test("a preview link is made only for a page on one of the sites, and can be tur
 	assert.equal((await everything(db)).creatives[0].preview_ends, 0);
 });
 
+test("a preview starts from the website the ad is booked on", async () => {
+	const { db, press, sponsor, placement, flight, flightValues } = await admin();
+	const site = await add(db, "sites", { name: "Weblog", domains: "blog.example", time_zone: "UTC" });
+	const there = await add(db, "placements", { site_id: String(site), name: "Side" });
+	const ad = await add(db, "creatives", {
+		sponsor_id: String(sponsor),
+		sponsored: "Northwind",
+		desc: "Boots.",
+		ctatext: "Go",
+		url: "https://northwind.example/",
+	});
+	const page = async () =>
+		flat(await press("go:creatives", { view: "creatives", id: ad }))
+			.flatMap((one) => (one as { blocks?: Answer["blocks"] }).blocks ?? [one])
+			.flatMap((one) => one.fields ?? [])
+			.find((one) => one.action_id === "page")?.initial_value;
+	assert.equal(await page(), "https://shop.example/");
+	await add(db, "flights", { ...flightValues, creative_id: String(ad), placement_id: String(there) }, flight);
+	assert.equal(await page(), "https://blog.example/");
+	assert.notEqual(there, placement);
+});
+
+test("an emptied number is gone, and what isn't sent stays", async () => {
+	const { db, submit, flight, flightValues } = await admin();
+	await add(db, "flights", { ...flightValues, goal: 5000, voice: 30 }, flight);
+	const its = async () => (await everything(db)).flights[0];
+	assert.equal((await submit(`save:flights:${flight}`, { goal: "", voice: "" })).toast?.message, "Saved.");
+	assert.deepEqual([(await its()).goal, (await its()).voice], [0, 0]);
+	await submit(`save:flights:${flight}`, { goal: 700 });
+	await submit(`save:flights:${flight}`, { voice: 10 });
+	assert.equal((await its()).goal, 700);
+});
+
 test("the Overview says when emails to the administrators are off or don't arrive", async () => {
 	const { visit, sqlite } = await admin();
 	const says = async () => JSON.stringify((await visit("/overview")).blocks);
@@ -267,6 +300,10 @@ test("a flight's screen adds an ad, sets its turns and takes the first one out",
 	assert.deepEqual(await turns(), [creative, 3, `${second}:2`]);
 	const none = await submit(`ads:flights:${flight}`, { [`ad_${creative}`]: 0, [`ad_${second}`]: 0 });
 	assert.deepEqual([none.toast?.type, heading(none)], ["error", "Northwind in Shop: Top"]);
+	// An emptied field is no 0.
+	const emptied = await submit(`ads:flights:${flight}`, { [`ad_${creative}`]: "", [`ad_${second}`]: 2 });
+	assert.match(emptied.toast?.message ?? "", /0 takes it out/);
+	assert.deepEqual(await turns(), [creative, 3, `${second}:2`]);
 	await submit(`ads:flights:${flight}`, { [`ad_${creative}`]: 0, [`ad_${second}`]: 2 });
 	assert.deepEqual(await turns(), [second, 1, ""]);
 });

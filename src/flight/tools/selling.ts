@@ -1,4 +1,4 @@
-/** What Claude does to sell: proposals, insertion orders, the waiting list, prospects, public results and templates. */
+/** What an AI app does to sell: proposals, insertion orders, the waiting list, prospects, public results and templates. */
 
 import { z } from "zod";
 import { askFor, lastParties, stopAsking } from "../agreements.ts";

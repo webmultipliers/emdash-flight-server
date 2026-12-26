@@ -28,7 +28,7 @@ The Version screen isn't the only way. Once a day, the **Update** workflow in yo
 1. Open the pull request in your repository and read what changed. Anything to do by hand is written there.
 2. Wait for its checks to pass.
 3. Merge it. Cloudflare deploys it, and the databases bring themselves up to date.
-4. If Claude or another app works with your server, and the notes say that its tools changed, switch **Agent access** for Flight off and on again under **Server**, **Claude**, **Turn the tools on**. Do it once the new version runs.
+4. If an AI app works with your server, and the notes say that its tools changed, switch **Agent access** for Flight off and on again under **Server**, **AI**, **Turn the tools on**. Do it once the new version runs.
 
 To look right away, open **Actions**, **Update**, and press **Run workflow**.
 
@@ -99,7 +99,7 @@ This makes a branch with the newest version and your changes, and leaves the res
 
 An update never removes stored data, so an earlier version still runs with it. Going back changes the software only: sponsors, orders and counts stay as they are, and what an older version doesn't know waits until you update again. An ad of a kind it doesn't know doesn't show there. Some things don't wait: a limit it doesn't know is no limit there, and it sends and shows sponsors what it did then. The changelog says so under **Going back**, for each version you would leave.
 
-On the **Version** screen, press **Go back to** beside a version. It says first when that version has a security problem, or lacks something you may use. If Claude or another app works with your server, switch **Agent access** off and on again afterwards.
+On the **Version** screen, press **Go back to** beside a version. It says first when that version has a security problem, or lacks something you may use. If an AI app works with your server, switch **Agent access** off and on again afterwards.
 
 The oldest version the buttons go back to is 0.92.0, or a later one if a release says so. Older ones do harm with today's records: they show a political ad without its label, show an ad for readers of one language to everyone, and can count an ad twice. A version that was withdrawn can't be chosen.
 

@@ -336,7 +336,7 @@ async function onSold(request: Request, env: FlightEnv, address: string): Promis
 	}
 }
 
-/** A call from another program. It reaches the media library too, as Claude's tools do. */
+/** A call from another program. It reaches the media library too, as the MCP tools do. */
 const onApi = (request: Request, env: FlightEnv, path: string, origin: string): Promise<Response> =>
 	api(request, path, {
 		db: env.FLIGHT_DB,

@@ -2,11 +2,18 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.100.2
+
+Your server works with any AI app that speaks MCP, and now says so. No tool changed, so Agent access stays on.
+
+- **The Claude screen is the AI screen**, under **Server**. It says how to connect any app. Whatever is connected stays connected.
+- **[Running it with AI](docs/ai.md)** says where to add your server in Claude, ChatGPT, Codex, Cursor, VS Code and Mistral, what an app has to be able to do, and which ones have been tried.
+
 ## 0.100.1
 
 What Claude can do on your server, explained. No tool changed, so Agent access stays on.
 
-- **[Running it with Claude](docs/claude.md)** says what you can ask for, how to teach Claude the way you work, and how it stays yours. It also says that the server itself has no AI in it.
+- **[Running it with Claude](docs/ai.md)** says what you can ask for, how to teach Claude the way you work, and how it stays yours. It also says that the server itself has no AI in it.
 - **[A conversation](https://webmultipliers.github.io/emdash-flight-server/ai)** on the project's website shows a made-up server being run by asking, with what its tools really answered.
 - **The Claude screen** names the place in Claude where connectors are now.
 
@@ -22,7 +29,7 @@ Claude, or another app you connect, can now do nearly everything you can do in t
 - **It can say what it would do first.** Saving, deleting and changing many records have a dry run that writes nothing. When someone changed a record since Claude read it, its change isn't saved over theirs.
 - **Put right:** Claude couldn't see or set the post of a package, and read a post's price in cents beside other amounts in dollars.
 - **[The API](docs/api.md)** has most of these as calls too, for keys that may use them. A key you made gets the new calls of what you let it do.
-- **What stays with you** is in [Running it with Claude](docs/claude.md#what-it-leaves-to-you): who can sign in, keys and Stripe, what other people are due, and what can't be undone.
+- **What stays with you** is in [Running it with Claude](docs/ai.md#what-it-leaves-to-you): who can sign in, keys and Stripe, what other people are due, and what can't be undone.
 
 ## 0.99.15
 

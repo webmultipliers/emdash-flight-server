@@ -10,7 +10,7 @@ import { TOOLS } from "../src/flight/tools.ts";
 import { BY, day, REAL, two } from "./two.ts";
 
 const { handleFlight } = await import("../src/flight/router.ts");
-const { CALLS_OF, dropKey, ONLY_CLAUDE, keysOf, renewKey, saveKey, setKey } = await import("../src/flight/api.ts");
+const { CALLS_OF, dropKey, NO_CALL, keysOf, renewKey, saveKey, setKey } = await import("../src/flight/api.ts");
 
 type Told = Record<string, unknown> & { error?: string };
 
@@ -282,7 +282,7 @@ const RANK: May[] = ["read", "draft", "sell", "manage"];
 
 test("a key without the right job, or without contact details, is refused, whatever the call", async () => {
 	const { program, sqlite, theirs } = await served();
-	assert.deepEqual([...Object.keys(CALLS_OF), ...Object.keys(ONLY_CLAUDE)].sort(), Object.keys(TOOLS).sort(), "every tool is a call, or says why it isn't");
+	assert.deepEqual([...Object.keys(CALLS_OF), ...Object.keys(NO_CALL)].sort(), Object.keys(TOOLS).sort(), "every tool is a call, or says why it isn't");
 	const all = sending({ ...theirs, requests: 1, changes: 1, amendments: 1, letters: 1 });
 	assert.deepEqual(Object.keys(all).sort(), Object.keys(CALLS_OF).sort());
 	const programs = Object.fromEntries(await Promise.all(RANK.map(async (may) => [may, await program(may)])));

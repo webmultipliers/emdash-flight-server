@@ -232,7 +232,7 @@ test("an update keeps the copy's own changes", async () => {
 	rmSync(root, { recursive: true });
 });
 
-test("a copy with another name gets each release without a conflict, and nothing that only Claude needs holds one back", async () => {
+test("a copy with another name gets each release without a conflict, and nothing that only an AI app needs holds one back", async () => {
 	const theirs = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as Record<string, unknown>;
 	const keys = Object.keys(theirs);
 	assert.ok(Math.abs(keys.indexOf("version") - keys.indexOf("name")) > 1, "a line between them, or Git takes both for one change");
@@ -343,7 +343,7 @@ test("only a release that is a few days old and wasn't withdrawn installs by its
 		release("v1.1.0", "2027-01-04T00:00:00Z"),
 	];
 	assert.deepEqual(ripe(releases, now), ["1.1.0"]);
-	const update = { current: "1.0.0", latest: "1.1.0", conflicts: [], notes: "- After updating: if you use Claude, switch it off and on." };
+	const update = { current: "1.0.0", latest: "1.1.0", conflicts: [], notes: "- After updating: if an AI app works with it, switch it off and on." };
 	assert.equal(waitsFor(update), "");
 	assert.match(waitsFor({ ...update, notes: "## 1.1.0\n\n- **By hand:** add a domain." }), /by hand/);
 	assert.match(waitsFor({ ...update, latest: "2.0.0" }), /big step/);

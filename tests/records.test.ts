@@ -440,7 +440,7 @@ test("every list, form and record can be drawn", async () => {
 			view === "activity" ||
 			view === "test" ||
 			view === "trial" ||
-			view === "claude" ||
+			view === "ai" ||
 			view === "connections" ||
 			view === "staff" ||
 			view === "accounts" ||

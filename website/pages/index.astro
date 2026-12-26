@@ -7,7 +7,7 @@ import { BASE, costs, documents, missing, NAME, opening } from "../site.ts";
 import { tour } from "../tour/surfaces.ts";
 
 const asked = (await tour()).talk.find(({ key }) => key === "delivered");
-if (!asked) throw new Error("The conversation with Claude has no question about what was delivered any more, and the home page shows it.");
+if (!asked) throw new Error("The conversation with an AI has no question about what was delivered any more, and the home page shows it.");
 const { picture } = opening();
 const { free, paid, more } = costs();
 const guide = (to: string) => `${BASE}docs/${to}`;
@@ -32,7 +32,7 @@ const count = Object.keys(KINDS_OF_AD).length;
 					<a class="main" href={`${BASE}playground/`}>Buy a made-up ad</a>
 					<a href={`${BASE}tour`}>Walk through a made-up server</a>
 				</p>
-				<p class="small">Free and open source. No cookies. <a href={`${BASE}ai`}>Works with Claude</a>. <a href={guide("start")}>Set up your own</a></p>
+				<p class="small">Free and open source. No cookies. <a href={`${BASE}ai`}>Works with your AI</a>. <a href={guide("start")}>Set up your own</a></p>
 			</div>
 			<div class="squares">
 				<div class="bar">
@@ -140,11 +140,11 @@ const count = Object.keys(KINDS_OF_AD).length;
 		<div>
 			<h2 id="asking">Or just ask</h2>
 			<p>
-				Connect Claude to your server, and it does what you would do in the admin: finds out why an ad isn’t showing, says what is free, makes a draft for a sponsor,
+				Connect the AI you already use, such as Claude, ChatGPT or any other app that speaks MCP. It does what you would do in the admin: finds out why an ad isn’t showing, says what is free, makes a draft for a sponsor,
 				writes up the month.
 			</p>
-			<p>It books drafts, asks before anything goes live, and has no way to your keys or your Stripe account. No AI decides which ad a reader sees.</p>
-			<p class="actions"><a class="main" href={`${BASE}ai`}>See a whole conversation</a><a href={guide("claude")}>Connect yours</a></p>
+			<p>It books drafts, marks what goes live so that your app can ask you first, and has no way to your keys or your Stripe account. No AI decides which ad a reader sees.</p>
+			<p class="actions"><a class="main" href={`${BASE}ai`}>See a whole conversation</a><a href={guide("ai")}>Connect yours</a></p>
 		</div>
 		<div>
 			<Turn turn={asked} open={false} />

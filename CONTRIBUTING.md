@@ -54,7 +54,7 @@ And for the pull request itself:
 - Keep it to one change, and add a test for it.
 - Change the [documents](README.md#documentation) that describe what you changed. They are also in every server's own guide.
 - If it changes what a server does, raise `version` in `package.json` and add a section to `CHANGELOG.md`, in words for someone who runs one. Changes to documents alone need neither.
-- Say so if it changes a tool in `src/flight/tools.ts`: servers with Claude connected have to approve the tools again.
+- Say so if it changes a tool in `src/flight/tools.ts`: servers with an AI app connected have to approve the tools again.
 
 It is an ad server for any website, so nothing in it may depend on one CMS, theme or customer.
 

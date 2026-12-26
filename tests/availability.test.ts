@@ -167,7 +167,7 @@ test("a tool says which days are taken, and a flight's record says what it is ov
 			JSON.stringify(
 				await run(
 					name,
-					{ db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW },
+					{ db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "assistant@example.com", via: "mcp" }, now: NOW },
 					input,
 				),
 			),

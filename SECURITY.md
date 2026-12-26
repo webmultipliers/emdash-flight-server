@@ -42,7 +42,7 @@ This repository's own code, in particular what answers people who aren't signed 
 
 - The API (`src/flight/api.ts`): a key must do nothing its job, sites and contact details don't include, one that was replaced, turned off or deleted must stop at once, and no key may be kept or shown again.
 - The addresses other tools read (`/data/`, `src/flight/feeds.ts`), which must open only the files that were turned on for their key, without contact details unless those were turned on too, and change nothing.
-- Messages to other tools (`src/flight/connections.ts`), backups (`src/flight/backup.ts`) and Claude's tools (`src/flight/tools.ts`), which must hold no key or secret of the server.
+- Messages to other tools (`src/flight/connections.ts`), backups (`src/flight/backup.ts`) and the tools for AI apps (`src/flight/tools.ts`), which must hold no key or secret of the server.
 - Opening an ad's link (`src/flight/follow.ts`): only an address on the public web may be opened, on every redirect too, never this server or a local network, and nothing of the page may be shown or kept.
 - What else the server opens: a page that is checked for its script (`src/flight/check.ts`), which must be on a domain of that site and is never shown, and the pictures an import names (`src/flight/import.ts`), of which only what is a picture by its bytes may be kept, and each of which has to be on the public web.
 - What Cloudflare's queue says of emails that came back (`src/flight/returned.ts`), which anyone's mail server can write words in.

@@ -13,7 +13,7 @@ const { turn, open = true } = Astro.props;
 <div class="turn">
 	<p class="you"><b>You</b> {turn.you}</p>
 	<div class="calls">
-		<p>Claude asked the server</p>
+		<p>Your AI asked the server</p>
 		{
 			turn.calls.map(({ name, sent, answered, marked }) =>
 				open ? (
@@ -35,7 +35,7 @@ const { turn, open = true } = Astro.props;
 		}
 	</div>
 	<div class="says">
-		<p><b>Claude</b> {turn.says}</p>
+		<p><b>Your AI</b> {turn.says}</p>
 		{
 			turn.table && (
 				<table>

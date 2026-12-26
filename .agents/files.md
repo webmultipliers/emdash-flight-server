@@ -119,7 +119,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/returned.ts`      | Emails to sponsors that came back later, as Cloudflare's queue tells it                         |
 | `src/flight/sending.ts`       | The kinds of those emails and the choices for them, for `store.ts` and the screens              |
 | `src/flight/connections.ts`   | Other tools: messages to them about requests and orders, signed, and who can read what          |
-| `src/flight/api.ts`           | The API: the keys of other programs, what each may call, and Claude's tools over HTTP for them |
+| `src/flight/api.ts`           | The API: the keys of other programs, what each may call, and the MCP tools over HTTP for them |
 | `src/flight/feeds.ts`         | Orders, requests, payments and results as flat rows, for those messages and for the read-only addresses |
 | `src/flight/backup.ts`        | Everything in one file, and an empty server made from one                                       |
 | `src/flight/import.ts`        | Bringing another ad server's records or a spreadsheet's bookings here: keeping what a file says, importing it, its pictures, and undoing it |
@@ -170,7 +170,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/alerts.ts`        | Emails to the administrators: added with what they are about, sent by the trigger                |
 | `src/flight/screens.ts`       | Which screen a place is, and what the admin's menu calls it. The screens, as Block Kit, are in `src/flight/screens/`, one file each. All pure |
 | `src/flight/plugin.ts`        | What happens when something on a screen is pressed or saved                                     |
-| `src/flight/tools.ts`         | The tools Claude and other MCP clients call, over the same functions as the screens             |
+| `src/flight/tools.ts`         | The MCP tools an AI app calls, over the same functions as the screens             |
 | `src/flight/tools/shared.ts`  | What those tools share: the fields of each record, reading records, how one is told, and the shape of an answer |
 | `src/flight/tools/reading.ts` | The tools that only look, such as a quote, where deals stand and what is wrong on a page        |
 | `src/flight/tools/selling.ts` | The tools to sell with: proposals, acceptance, prospects, the waiting list, public results and templates |
@@ -203,7 +203,7 @@ Paths are from the top of the repository. A new file gets its row here.
 | `scripts/proof.mjs`           | Counts 1,000 showings, pauses an order during traffic and times decisions, against a dev server (`pnpm proof`) |
 | `scripts/preview-output.mjs`  | Puts a branch's build where Cloudflare's preview finds it. Never on main                       |
 | `playground/`                 | The public page where someone buys a made-up ad and watches a day decide it: `story.ts` has the records and readers (pure), `website.ts` the made-up website, `drawings.ts` its pictures, `main.ts` the page. `gallery.ts` is a second one, with every kind of ad side by side and the places they can go, and `kinds.ts` is what both show (pure). They are pages of the website |
-| `website/`                    | The project's public website: the home page, the page about Claude (`ai/`), the tour, the guides, the sitemap and `llms.txt`, made with Astro. `scripts/website.mjs` builds it and checks every link, and `pages.yml` puts it on GitHub Pages |
+| `website/`                    | The project's public website: the home page, the page about AI apps (`ai/`), the tour, the guides, the sitemap and `llms.txt`, made with Astro. `scripts/website.mjs` builds it and checks every link, and `pages.yml` puts it on GitHub Pages |
 | `scripts/usable.mjs`          | Opens each kind of ad in the built playground and its gallery, on a light page and a dark one, and checks it with axe (`pnpm usable`) |
 | `scripts/back.mjs`            | Fills a database with this version, starts the oldest one a server can go back to on it, and says what that one shows, counts or chooses otherwise (`pnpm back`) |
 | `scripts/load.mjs`            | Measures how many readers a dev server keeps up with (`pnpm load`)                              |

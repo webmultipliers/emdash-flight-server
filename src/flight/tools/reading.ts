@@ -1,4 +1,4 @@
-/** What Claude reads besides the records themselves: what the screens say about them, and the tools that only look. */
+/** What an AI app reads besides the records themselves: what the screens say about them, and the tools that only look. */
 
 import { z } from "zod";
 import { activity, namedIn, readLooking } from "../activity.ts";

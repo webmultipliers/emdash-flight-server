@@ -1,4 +1,4 @@
-/** What Claude reads: the same as the screens say, in one answer. */
+/** What an AI app reads: the same as the screens say, in one answer. */
 
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -16,7 +16,7 @@ const caller =
 			JSON.stringify(
 				await run(
 					name,
-					{ db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp", sites }, now: NOW },
+					{ db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "assistant@example.com", via: "mcp", sites }, now: NOW },
 					input,
 				),
 			),
@@ -185,7 +185,7 @@ test("the log says who changed what, page by page, and the server how it is", as
 	const call = caller(db);
 	await call("save", { kind: "orders", id: ids.order, fields: { name: "Renamed" } });
 	const { changes } = await call("activity", { kind: "orders" });
-	assert.equal(changes[0].who, "claude@example.com");
+	assert.equal(changes[0].who, "assistant@example.com");
 	assert.equal(changes[0].through, "mcp");
 	assert.equal(changes[0].id, ids.order);
 	const server = await call("server");

@@ -231,7 +231,7 @@ test("more of an ad that is traded costs nothing by itself, and waits for the op
 	assert.deepEqual([traded.price, traded.way], [0, "ask"]);
 });
 
-test("the screens and Claude say it, and what can't be is refused", async () => {
+test("the screens and the tools say it, and what can't be is refused", async () => {
 	const { db, order: id, post, set, read } = await swap();
 	const { all } = await read();
 	const shown = await report(db, YEAR);

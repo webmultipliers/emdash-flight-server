@@ -32,7 +32,7 @@ const NAMES: Record<string, string> = {
 	importing: "Importing",
 	connections: "Connections",
 	api: "The API",
-	claude: "Claude",
+	ai: "Run it with AI",
 	"own-domain": "Your own domain",
 	consent: "Consent",
 	privacy: "Privacy",

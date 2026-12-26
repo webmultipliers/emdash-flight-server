@@ -1,4 +1,4 @@
-/** What Claude does with an order's prices and numbers, besides recording a payment, credit or an invoice. */
+/** What an AI app does with an order's prices and numbers, besides recording a payment, credit or an invoice. */
 
 import { z } from "zod";
 import { dropPayment, setPrices, splitOrder } from "../billing.ts";

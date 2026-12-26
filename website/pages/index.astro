@@ -1,9 +1,13 @@
 ---
 import { KINDS_OF_AD } from "../../src/flight/formats.ts";
+import Turn from "../ai/Turn.astro";
 import { booking, DAY, result, rows } from "../day.ts";
 import Page from "../Page.astro";
 import { BASE, costs, documents, missing, NAME, opening } from "../site.ts";
+import { tour } from "../tour/surfaces.ts";
 
+const asked = (await tour()).talk.find(({ key }) => key === "delivered");
+if (!asked) throw new Error("The conversation with Claude has no question about what was delivered any more, and the home page shows it.");
 const { picture } = opening();
 const { free, paid, more } = costs();
 const guide = (to: string) => `${BASE}docs/${to}`;
@@ -28,7 +32,7 @@ const count = Object.keys(KINDS_OF_AD).length;
 					<a class="main" href={`${BASE}playground/`}>Buy a made-up ad</a>
 					<a href={`${BASE}tour`}>Walk through a made-up server</a>
 				</p>
-				<p class="small">Free and open source. No cookies. <a href={guide("start")}>Set up your own</a></p>
+				<p class="small">Free and open source. No cookies. <a href={`${BASE}ai`}>Works with Claude</a>. <a href={guide("start")}>Set up your own</a></p>
 			</div>
 			<div class="squares">
 				<div class="bar">
@@ -132,6 +136,22 @@ const count = Object.keys(KINDS_OF_AD).length;
 		</div>
 	</section>
 
+	<section class="band asking" aria-labelledby="asking">
+		<div>
+			<h2 id="asking">Or just ask</h2>
+			<p>
+				Connect Claude to your server, and it does what you would do in the admin: finds out why an ad isn’t showing, says what is free, makes a draft for a sponsor,
+				writes up the month.
+			</p>
+			<p>It books drafts, asks before anything goes live, and has no way to your keys or your Stripe account. No AI decides which ad a reader sees.</p>
+			<p class="actions"><a class="main" href={`${BASE}ai`}>See a whole conversation</a><a href={guide("claude")}>Connect yours</a></p>
+		</div>
+		<div>
+			<Turn turn={asked} open={false} />
+			<p class="small">The sentences are ours. The numbers are what the server’s tools answered, about the made-up week above.</p>
+		</div>
+	</section>
+
 	<section id="kinds-part" class="band" aria-labelledby="kinds">
 		<div class="head">
 			<h2 id="kinds">{count} kinds of ad, all live here</h2>
@@ -160,7 +180,7 @@ const count = Object.keys(KINDS_OF_AD).length;
 			<li><strong>Works in newsletters.</strong> The ad is chosen when the email is opened. <a href={guide("email-ads")}>Ads in your emails</a></li>
 			<li><strong>Aims without tracking.</strong> By page, topic, country, device and hour, never by who the reader is. <a href={guide("implementation#who-a-flight-can-be-for")}>Who an ad can be for</a></li>
 			<li><strong>Fills what nobody bought</strong> with your own ads, “Advertise here” or another company’s tag. <a href={guide("selling#when-nobody-bought-a-place")}>What fills it</a></li>
-			<li><strong>Works for a team, and for Claude.</strong> <a href={guide("admin#letting-others-in")}>Jobs with their own rights</a>, <a href={guide("api")}>an API</a> and <a href={guide("claude")}>tools for Claude</a></li>
+			<li><strong>Works for a team, and with your programs.</strong> <a href={guide("admin#letting-others-in")}>Jobs with their own rights</a>, <a href={guide("api")}>an API</a> and <a href={guide("connections")}>connections</a></li>
 			<li><strong>Lets you leave.</strong> Bring bookings from a spreadsheet, Google Ad Manager or Revive, and <a href={guide("importing")}>take them with you again</a></li>
 		</ul>
 	</section>

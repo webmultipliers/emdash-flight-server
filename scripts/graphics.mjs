@@ -6,7 +6,7 @@
  *   node scripts/graphics.mjs [name]
  *
  * A number in a chart is never typed here. The day and the week come from the server's own rules, as on the
- * project's website (website/day.ts), and the costs and the speed from the tables of docs/costs.md. So run it
+ * project's website (website/day.ts), the answers to a question from its tools (website/ai/talk.ts), and the costs and the speed from the tables of docs/costs.md. So run it
  * again when one of those changes, and look at what it made: the words in a drawing are typed.
  *
  * `kinds` takes pictures of the ads in the built playground, so run `pnpm playground` first. It needs
@@ -93,6 +93,24 @@ function row(start) {
 		.map((cell) => cell.trim());
 }
 
+/** The question of `ask`, from the made-up server of the tour. Its pages import files as Vite does, so Vite reads them. */
+async function talk() {
+	const vite = await (await import("vite")).createServer({
+		root: ROOT,
+		configFile: false,
+		server: { middlewareMode: true },
+		appType: "custom",
+		logLevel: "error",
+	});
+	try {
+		const { tell } = await vite.ssrLoadModule("/website/tour/story.ts");
+		return (await tell()).talk.find(({ key }) => key === "delivered");
+	} finally {
+		await vite.close();
+	}
+}
+const asked = await talk();
+
 const GRAPHICS = {
 	/** Each reader of a day as a square, by whose ad they got. */
 	readers() {
@@ -115,6 +133,21 @@ const GRAPHICS = {
 			`<svg width="${across * size - 2}" height="${down * size - 2}">${squares}</svg>
 			<table style="margin-top:18px"><tr><th>Sponsor</th><th>Bought</th><th>Got</th></tr>${said.join("")}</table>`,
 			"The website and its sponsors are made up. The choices are the server’s own.",
+		);
+	},
+
+	/** One question to Claude, as on the website's page about it (website/ai/talk.ts). */
+	ask() {
+		const { you, calls, says, table } = asked;
+		return titled(
+			"Ask, and it looks it up",
+			"",
+			`<div class="box main" style="width:fit-content;margin-left:auto"><small>You</small><b>${you}</b></div>
+			<p style="margin:16px 0;padding-left:14px;border-left:5px solid ${tone(4)}">Asked your server: ${calls.map(({ name }) => `<b>${name}</b>`).join(", ")}</p>
+			<div class="box"><small>Claude</small>${says}
+				<table style="margin-top:14px"><tr>${table.head.map((one) => `<th>${one}</th>`).join("")}</tr>${table.rows.map(([first, ...rest]) => `<tr><td><b>${first}</b></td>${rest.map((one) => `<td>${one}</td>`).join("")}</tr>`).join("")}</table>
+			</div>`,
+			"The website is made up and the sentences are an example. The table is what the server’s tools answered.",
 		);
 	},
 

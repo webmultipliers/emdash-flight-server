@@ -6,6 +6,7 @@
 
 import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 
+import { onMonday, onThursday, type Turn } from "../ai/talk.ts";
 import { decided, FIRST, PACKAGES, PLACEMENT, readersOf, SITE, storyOf, TODAY } from "../../playground/story.ts";
 import { mediaKit } from "../../src/flight/kit.ts";
 import { askFor } from "../../src/flight/agreements.ts";
@@ -210,6 +211,9 @@ export async function tell() {
 	const agreed = await told(paper.pathname + paper.search, ask(paper.pathname + paper.search, WHEN.agrees + 3600));
 	await save(db, "orders", order, { status: "authorized" }, OWNER, WHEN.agrees + 7200);
 
+	/** The same server, as Claude works on it for its owner (ai/talk.ts). */
+	const desk = (now: number) => ({ ...{ db, library: db, bucket, server: SERVER, now }, actor: { ...OWNER, via: "mcp" as const } });
+	const talk: Turn[] = [];
 	let screens: Awaited<ReturnType<typeof admin>> | undefined;
 	// What the week counted: every reader of the playground's days, decided by the server's own code.
 	const flights = sqlite.prepare("SELECT id, order_id, creative_id FROM flights").all() as { id: number; order_id: number; creative_id: number }[];
@@ -229,7 +233,10 @@ export async function tell() {
 		const [served, seen, clicks] = did.get(1) ?? [0, 0, 0];
 		counted.push({ day, served, seen, clicks, readers: readers.length });
 		// 4. Run: the fourth day, at three in the afternoon. What the admin shows whoever is signed in then.
-		if (dayIn(WHEN.runs, "UTC") === story.days[counted.length]) screens = await admin(db, WHEN.runs);
+		if (dayIn(WHEN.runs, "UTC") === story.days[counted.length]) {
+			screens = await admin(db, WHEN.runs);
+			talk.push(...(await onThursday(desk(WHEN.runs), placement)));
+		}
 	}
 	if (!screens) throw new Error("The tour's week has no day on which its admin is looked at.");
 
@@ -255,5 +262,7 @@ export async function tell() {
 		/** The website's own ad, which a reader gets who hid the sponsor. */
 		house: story.sponsors[story.sponsors.length - 1].ads[0].words,
 	};
-	return { facts, screens, pages: { kit, shop, asked, proposed, agreed, results, booking, invoice } };
+	// Last, because it books: nothing of it is on a page of the tour.
+	talk.push(...(await onMonday(desk(WHEN.over), placement, order, [first, last])));
+	return { facts, screens, talk, pages: { kit, shop, asked, proposed, agreed, results, booking, invoice } };
 }

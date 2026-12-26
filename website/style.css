@@ -145,7 +145,7 @@ figcaption {
 	text-decoration-thickness: 3px;
 	text-underline-offset: 0.35em;
 }
-@media (max-width: 47.99rem) {
+@media (max-width: 55.99rem) {
 	.pages nav {
 		position: absolute;
 		z-index: 5;
@@ -157,7 +157,7 @@ figcaption {
 		font-weight: 600;
 	}
 }
-@media (min-width: 48rem) {
+@media (min-width: 56rem) {
 	.pages summary {
 		display: none;
 	}
@@ -540,6 +540,200 @@ figcaption {
 .week i {
 	flex: 1;
 	background: #111;
+}
+
+/* A question, the tools it took, and the answer. */
+.turn + .small {
+	margin: 0.9rem 0 0;
+}
+.asking {
+	display: grid;
+	gap: 2.5rem 5rem;
+	align-items: center;
+	background: var(--quiet);
+}
+.turn {
+	display: grid;
+	gap: 0.6rem;
+}
+.turn p {
+	margin: 0;
+}
+.turn b {
+	display: block;
+	font-size: 0.875rem;
+}
+.you {
+	justify-self: end;
+	max-width: 34rem;
+	padding: 0.8rem 1.1rem;
+	border-radius: 0.75rem 0.75rem 0 0.75rem;
+	background: var(--ink);
+	color: var(--paper);
+}
+.says {
+	padding: 0.9rem 1.1rem 1rem;
+	border: 2px solid var(--ink);
+	border-radius: 0.75rem 0.75rem 0.75rem 0;
+	background: var(--paper);
+}
+.says table {
+	width: 100%;
+	margin-top: 0.8rem;
+	border-collapse: collapse;
+	font-size: 0.9375rem;
+	line-height: 1.3;
+}
+.says :is(th, td) {
+	padding: 0.45rem 0.75rem 0.45rem 0;
+	border-top: 1px solid var(--line);
+	text-align: left;
+	vertical-align: top;
+}
+.says :is(th, td):last-child {
+	padding-right: 0;
+}
+.says thead th {
+	border: 0;
+	color: var(--soft);
+	font-weight: 500;
+}
+.calls {
+	display: grid;
+	gap: 0.3rem;
+	padding-left: 1rem;
+	border-left: 0.35rem solid var(--tone-4);
+	font-size: 0.9375rem;
+}
+.calls > p:first-child {
+	color: var(--soft);
+}
+.calls summary {
+	padding: 0.2rem 0;
+	cursor: pointer;
+}
+.calls summary span {
+	margin-left: 0.4rem;
+	color: var(--soft);
+}
+.calls details p {
+	margin: 0.5rem 0 0.25rem;
+	color: var(--soft);
+}
+.calls pre {
+	max-height: 18rem;
+	margin: 0;
+	overflow: auto;
+	background: var(--paper);
+	font-size: 0.8125rem;
+}
+.calls pre:first-of-type {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+/* The page about it. */
+.ai-top {
+	display: grid;
+	gap: 2.5rem 5rem;
+	padding-top: clamp(1.5rem, 5vw, 4.5rem);
+}
+.facts {
+	display: grid;
+	gap: 1.25rem;
+	margin: 0;
+}
+.facts div {
+	display: grid;
+	grid-template-columns: 6.5rem 1fr;
+	gap: 1.25rem;
+	align-items: center;
+	padding-top: 1rem;
+	border-top: 0.5rem solid var(--tone-4);
+}
+.facts dt {
+	font-size: 4rem;
+	font-weight: 800;
+	line-height: 1;
+	letter-spacing: -0.05em;
+}
+.facts dd {
+	margin: 0;
+}
+.talk {
+	background: var(--quiet);
+}
+.day {
+	display: grid;
+	gap: 1rem 3rem;
+	padding: 1.75rem 0 2.5rem;
+	border-top: 2px solid var(--ink);
+}
+.day h3 {
+	margin: 0;
+	font-size: 1.25rem;
+}
+.day > div {
+	display: grid;
+	gap: 2.25rem;
+	max-width: 46rem;
+}
+.said-list {
+	display: grid;
+	gap: 2rem 3rem;
+}
+.said-list h3 {
+	margin: 0 0 0.6rem;
+	font-size: 1.25rem;
+}
+.said-list ul {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+.said-list li {
+	padding: 0.6rem 0;
+	border-top: 1px solid var(--line);
+}
+.charge {
+	background: var(--tone-3);
+	color: #111;
+}
+.charge :is(a, .links li) {
+	border-color: #1113;
+	color: inherit;
+}
+.charge :focus-visible {
+	outline-color: #111;
+}
+.steps {
+	margin: 0 0 1.5rem;
+	padding-left: 1.5rem;
+	font-size: 1.15rem;
+}
+.steps li {
+	padding: 0.35rem 0;
+}
+@media (min-width: 48rem) {
+	.asking,
+	.ai-top,
+	.said-list {
+		grid-template-columns: 1fr 1fr;
+	}
+	.day {
+		grid-template-columns: 11rem 1fr;
+	}
+}
+@media (min-width: 64rem) {
+	.asking {
+		grid-template-columns: 5fr 7fr;
+	}
+	.ai-top {
+		grid-template-columns: 7fr 5fr;
+	}
+	.said-list {
+		grid-template-columns: repeat(3, 1fr);
+	}
 }
 
 /* The ads. */

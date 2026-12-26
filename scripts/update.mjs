@@ -63,9 +63,18 @@ export const withSettings = (tree, { automatic, stay }) =>
 
 const versionOf = (release) => release.tag_name.replace(/^v/, "");
 
-/** The releases that are old enough to install by themselves. One marked as a pre-release was withdrawn. */
+/** Who releases versions: this repository's own workflow, once its checks passed. */
+const RELEASER = "github-actions[bot]";
+
+/**
+ * The releases that install by themselves: old enough, made by the workflow, and locked by GitHub, so that nobody can
+ * put something else under the same number later. One marked as a pre-release was withdrawn.
+ */
 export function ripe(releases, now) {
-	return releases.filter((one) => !one.draft && !one.prerelease && Date.parse(one.published_at) <= now - AGE * 86400000).map(versionOf);
+	return releases
+		.filter((one) => !one.draft && !one.prerelease && one.immutable === true && one.author?.login === RELEASER)
+		.filter((one) => Date.parse(one.published_at) <= now - AGE * 86400000)
+		.map(versionOf);
 }
 
 /** The releases that were withdrawn, which nobody is offered. */
@@ -226,9 +235,19 @@ export function github({ repository, token, api = "https://api.github.com" }) {
 	return { call, must };
 }
 
-/** GitHub's issue with a title that a workflow made. New repositories don't let workflows open pull requests, so one can stand in for it. */
-const issueFor = async ({ must }, title) =>
-	(await must("GET", "/issues?state=all&creator=github-actions%5Bbot%5D&per_page=100")).find((issue) => issue.title === title && !issue.pull_request);
+const PAGE = 100;
+
+/**
+ * GitHub's issue with a title that a workflow made, however many others there are. New repositories don't let workflows
+ * open pull requests, so one can stand in for it.
+ */
+async function issueFor({ must }, title, state = "all") {
+	for (let page = 1; ; page++) {
+		const some = await must("GET", `/issues?state=${state}&creator=github-actions%5Bbot%5D&per_page=${PAGE}&page=${page}`);
+		const found = some.find((issue) => issue.title === title && !issue.pull_request);
+		if (found || some.length < PAGE) return found;
+	}
+}
 
 /** The pull request for a version, open or closed. */
 const pullFor = async ({ must }, repository, branch) => (await must("GET", `/pulls?state=all&head=${repository.split("/")[0]}:${branch}`))[0];
@@ -309,8 +328,6 @@ export async function install(update, { isOpen, issue }, { repository, token, on
 	if (issue) await call("PATCH", `/issues/${issue}`, { state: "closed" });
 	return "";
 }
-
-const PAGE = 100;
 
 /** Every release of the template, as GitHub lists them. A hundred can be out within the days that one has to wait. */
 export async function releasesOf({ token, api = "https://api.github.com" }) {
@@ -442,9 +459,10 @@ async function wrongAt(address, now, options) {
 export async function lookIn({ repository, token, api, now = Date.now(), get = fetch, pause = 20_000 }) {
 	const { address } = settings();
 	if (!address) return "";
-	const { must } = github({ repository, token, api });
+	const hub = github({ repository, token, api });
+	const { must } = hub;
 	const wrong = await wrongAt(address, now, { get, pause });
-	const open = (await must("GET", "/issues?state=open&creator=github-actions%5Bbot%5D&per_page=100")).find((one) => one.title === UNWELL && !one.pull_request);
+	const open = await issueFor(hub, UNWELL, "open");
 	if (!wrong) {
 		if (!open) return "The server answers, and runs what it should.";
 		await must("POST", `/issues/${open.number}/comments`, { body: "It answers again, and runs the version it should." });

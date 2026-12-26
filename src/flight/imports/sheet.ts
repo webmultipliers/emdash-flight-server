@@ -315,14 +315,20 @@ const currencyIn = (words: string): string =>
 					?.find((one) => MONEY.has(one) && decimals(one) !== null) ?? "");
 const MONEY = new Set(Intl.supportedValuesOf("currency"));
 
-/** A price as people write one: "$1,200.00", "1.200,00 €" or "1200". Null when it can't be read. */
-export function readPrice(typed: string): string | null {
+/**
+ * A price as people write one: "$1,200.00", "1.200,00 €" or "1200". Null when it can't be read, or can be read two
+ * ways: 2,500 of a currency with three decimals, such as the Kuwaiti dinar, is two and a half or two thousand five hundred.
+ */
+export function readPrice(typed: string, currency = ""): string | null {
 	let number = typed.replace(/[^\d.,-]/g, "").replace(/^[.,]+|[.,-]+$/g, "");
 	if (!/^\d/.test(number) || number.includes("-")) return null;
 	const [dot, comma] = [number.lastIndexOf("."), number.lastIndexOf(",")];
 	const mark = dot > comma ? "." : ",";
-	// With one kind of sign, three digits behind it are thousands.
-	const whole = Math.min(dot, comma) < 0 && (number.split(mark).length > 2 || /[.,]\d{3}$/.test(number));
+	// With one kind of sign, three digits behind it are thousands, but for a price below 1 and a currency with three decimals.
+	const single = Math.min(dot, comma) < 0;
+	const three = single && /^\d+[.,]\d{3}$/.test(number) && !/^0/.test(number);
+	if (three && mark === "," && decimals(currency) === 3) return null;
+	const whole = single && (number.split(mark).length > 2 || (three && decimals(currency) !== 3));
 	number = whole ? number.replace(/[.,]/g, "") : number.replaceAll(mark === "." ? "," : ".", "").replace(",", ".");
 	return /^\d{1,10}(\.\d+)?$/.test(number) ? number : null;
 }
@@ -333,7 +339,11 @@ const NOTHING = /^(|-+|–|—|n\/?a|none)$/i;
 const FREE = /^(free|comp|complimentary|trade|barter|swap|gratis)\b/i;
 
 /** What a file says, with what the operator says about it, and what is still to be said. */
-export function fromSheet(sheet: Sheet, choices: SheetChoices, here: { sites: Site[]; placements: Placement[] }): { source: Source; asks: SheetAsks } {
+export function fromSheet(
+	sheet: Sheet,
+	choices: SheetChoices,
+	here: { sites: Site[]; placements: Placement[]; currency?: string },
+): { source: Source; asks: SheetAsks } {
 	const source = emptySource("sheet");
 	const asks: SheetAsks = { order: "", year: "", days: false, places: [], without: false };
 	/** The rows that stay out for a reason many can have. They are said together. */
@@ -446,11 +456,12 @@ export function fromSheet(sheet: Sheet, choices: SheetChoices, here: { sites: Si
 		}
 
 		const price = cell("amount");
-		const amount = NOTHING.test(price) || FREE.test(price) ? "" : readPrice(price);
+		const currency = currencyIn(cell("currency")) || currencyIn(price) || currencyIn(column("amount"));
+		const amount = NOTHING.test(price) || FREE.test(price) ? "" : readPrice(price, currency || here.currency);
 		if (amount === null)
 			source.left.push({
 				what: `The price of ${at.toLowerCase()}, ${sponsor}`,
-				why: `“${price.slice(0, 40)}” isn’t a price this can read. Add it to the order.`,
+				why: `“${price.slice(0, 40)}” isn’t a price this can read in only one way. Add it to the order.`,
 			});
 		const free = FREE.test(price) || (amount !== null && amount !== "" && Number(amount) === 0);
 		const paid = cell("payment");
@@ -461,7 +472,7 @@ export function fromSheet(sheet: Sheet, choices: SheetChoices, here: { sites: Si
 		source.orders.push({
 			...{ ref: at, sponsor: said, name: cell("name"), kind: free ? "comp" : "paid", status: "draft", ...days },
 			amount: free ? "" : (amount ?? ""),
-			currency: currencyIn(cell("currency")) || currencyIn(price) || currencyIn(column("amount")),
+			currency,
 			payment: free || NOTHING.test(paid) || !known ? "" : NO.test(state) ? "unpaid" : "paid",
 			...{ due: "", reference: cell("reference"), at },
 		});

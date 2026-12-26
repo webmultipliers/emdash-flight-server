@@ -268,4 +268,15 @@ test("the reader takes what the program writes, and gives up on what it doesn't"
 	]);
 	assert.deepEqual(read("(1, 'cut off"), []);
 	assert.equal(readSql("INSERT INTO wp_clients (a) VALUES (1);"), null);
+	const many = Array.from({ length: 3 }, (_, index) => `INSERT INTO clients (clientid) VALUES (${index});`).join("\n");
+	assert.equal(readSql(`${head}${many}`)?.clients.length, 3);
+});
+
+test("a file with nothing but empty lines is refused at once", async () => {
+	const { db } = await setUp();
+	const began = performance.now();
+	for (const line of ["\n", "        \n", "\r\n"]) await assert.rejects(readImport(db, typed(line.repeat(200_000)), ACTOR, NOW), /isn’t one this can read/);
+	assert.equal(readSql(`${"   \n".repeat(200_000)}INSERT INTO campaigns (campaignid) VALUES (1);`), null);
+	// It took minutes when each empty line read all those behind it.
+	assert.ok(performance.now() - began < 10_000);
 });

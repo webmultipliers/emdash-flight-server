@@ -3,7 +3,19 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { audit, type Audited, FLIGHT_WORDS, ORDER_WORDS, PLACEMENT_WORDS, sayDue, sayReasons, saySold, tellReasons, undone } from "../src/flight/audit.ts";
+import {
+	audit,
+	type Audited,
+	FLIGHT_WORDS,
+	ORDER_WORDS,
+	PLACEMENT_WORDS,
+	sayDue,
+	sayVerdict,
+	sayReasons,
+	saySold,
+	tellReasons,
+	undone,
+} from "../src/flight/audit.ts";
 import { linksOf } from "../src/flight/links.ts";
 import { screen } from "../src/flight/screens.ts";
 import { orderPage } from "../src/flight/sponsor.ts";
@@ -176,6 +188,7 @@ test("hours are an estimate, and weekdays aren't", async () => {
 	old();
 	for (const one of DAYS) day(one, 1000, { [flight]: 220, [other]: 780 });
 	assert.deepEqual([(await look()).verdict, sayDue(await look())], ["as", "16.7% (estimate)"]);
+	assert.equal(sayVerdict(await look()), "As sold (estimate)");
 	await add(db, "flights", { hours: "", weekdays: ["mon", "tue"] }, flight);
 	old();
 	assert.deepEqual(
@@ -284,13 +297,22 @@ test("a line of the change log takes a record back to what it was, for every fie
 		const before = row(table, id);
 		await add(db, table, changed[table], id);
 		const after = row(table, id);
-		const [{ what }] = sqlite.prepare("SELECT what FROM changes WHERE record_id = ? AND record = ? ORDER BY id DESC LIMIT 1").all(id, table.slice(0, -1)) as {
+		const [line] = sqlite
+			.prepare("SELECT what, moved FROM changes WHERE record_id = ? AND record = ? ORDER BY id DESC LIMIT 1")
+			.all(id, table.slice(0, -1)) as {
 			what: string;
+			moved: string;
 		}[];
-		const back = undone(after, what, words[table] as Record<string, string>) as Record<string, unknown>;
-		for (const field of [...Object.keys(words[table]), ...(table === "orders" ? [] : ["enabled"])]) {
-			assert.notEqual(String(after[field]), String(before[field]), `${table}.${field} was changed`);
-			assert.equal(back[field], before[field], `${table}.${field}: ${what}`);
+		// By its data, whatever its words are, and by its words, as a line from before there was any.
+		for (const one of [
+			{ ...line, what: "" },
+			{ ...line, moved: "" },
+		]) {
+			const back = undone(after, one, words[table] as Record<string, string>) as Record<string, unknown>;
+			for (const field of [...Object.keys(words[table]), ...(table === "orders" ? [] : ["enabled"])]) {
+				assert.notEqual(String(after[field]), String(before[field]), `${table}.${field} was changed`);
+				assert.equal(back[field], before[field], `${table}.${field}: ${line.what} ${one.moved}`);
+			}
 		}
 	}
 	assert.ok(placement !== side && theirs.order !== order);

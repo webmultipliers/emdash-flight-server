@@ -19,6 +19,7 @@ import { alerting } from "./alerts.ts";
 import { clashes, rivals } from "./availability.ts";
 import { newKey } from "./links.ts";
 import { load } from "./load.ts";
+import { movedIn } from "./moved.ts";
 import { fromUnits, MOST_PARTS, owing, type Part, partsOf, priceIn, renewed, schedule, shared, toUnits } from "./orders.ts";
 import { closePages, openPayment, payAccount, toStripe } from "./pay.ts";
 import { fromLibrary, keepPicture, type Picture, type Shelf, toLibrary } from "./pictures.ts";
@@ -613,19 +614,19 @@ async function make(db: D1Database, id: number, actor: Actor, now: number, by?: 
 
 		const mark = newKey();
 		const here = "EXISTS (SELECT 1 FROM order_changes WHERE mark = ?)";
-		const log = (record: "order" | "flight", which: number | null, what: string) =>
+		const log = (record: "order" | "flight", which: number | null, what: string, moved = "") =>
 			db
 				.prepare(
-					`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, ?, ${which === null ? "last_insert_rowid()" : "?"}, ? WHERE changes() > 0`,
+					`INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, ?, ${which === null ? "last_insert_rowid()" : "?"}, ?, ? WHERE changes() > 0`,
 				)
-				.bind(...[now, actor.name, actor.via, record, ...(which === null ? [] : [which]), what]);
+				.bind(...[now, actor.name, actor.via, record, ...(which === null ? [] : [which]), what, moved]);
 		const setFlight = (flight: Flight, to: Partial<Flight>): D1PreparedStatement[] => {
 			const names = Object.keys(to) as (keyof Flight)[];
 			return [
 				db
 					.prepare(`UPDATE flights SET ${names.map((name) => `${name} = ?`).join(", ")} WHERE id = ? AND ${here}`)
 					.bind(...names.map((name) => to[name] as string | number | null), flight.id, mark),
-				log("flight", flight.id, sayChange({ ...flight, currency: order.currency }, { ...to, currency: order.currency })),
+				log("flight", flight.id, sayChange({ ...flight, currency: order.currency }, { ...to, currency: order.currency }), movedIn("flight", flight, to)),
 			];
 		};
 		const steps = [
@@ -670,7 +671,12 @@ async function make(db: D1Database, id: number, actor: Actor, now: number, by?: 
 				db
 					.prepare(`UPDATE orders SET ${moved.map((name) => `${name} = ?`).join(", ")} WHERE id = ? AND ${here}`)
 					.bind(...moved.map((name) => row[name]), order.id, mark),
-				log("order", order.id, sayChange(order, { ...Object.fromEntries(moved.map((name) => [name, row[name]])), currency: order.currency })),
+				log(
+					"order",
+					order.id,
+					sayChange(order, { ...Object.fromEntries(moved.map((name) => [name, row[name]])), currency: order.currency }),
+					movedIn("order", order, row),
+				),
 			);
 		if (price < 0 && order.kind === "paid")
 			steps.push(

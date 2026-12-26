@@ -161,7 +161,7 @@ The screen of an order and of a flight says so under **Did it get what it was so
 | Can't be told | It is only for some pages, devices, places or readers, and requests are counted by placement, not by page. |
 | Too few views yet | Under 50 requests, chance says more than any share. |
 
-Only days that are over count, up to a year back. For a flight with hours of its own, its part is an estimate, because no two hours are as busy. Days when nobody asked for an ad are named, and don't count against the share. It never says how many views to expect.
+Only days that are over count, up to a year back. For a flight with hours of its own, its part is an estimate, because no two hours are as busy. **As sold (estimate)** then means that it got anything from half to one and a half times its part. Days when nobody asked for an ad are named, and don't count against the share. It never says how many views to expect.
 
 **To show it to the sponsor**, turn on **Its results page shows the part of the views it was sold and got** on the order. Both of their pages then begin with whether they got what they bought, with the reasons in words that name nobody else, and the numbers under it. It is off until you do.
 

@@ -2,6 +2,17 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.13
+
+Safer updates and imports, and money that no longer depends on how a sentence is worded.
+
+- **Security:** Updates that install by themselves now come only from releases that this project's own workflow made after its checks passed, and that GitHub has locked. [Updating](docs/updating.md#by-itself) says what that does and doesn't guard against.
+- **What a change moved is kept as data** beside its sentence in the change log. What orders earned, and whether a booking got its share, are read from that. Older lines are read as before.
+- **Prices in a spreadsheet:** 0.750 is read as three quarters, not as 750. In a currency with three decimals, such as the Kuwaiti dinar, a price that can be read two ways is left out, and the import says so.
+- **An import file of nothing but empty lines** is refused at once. Before, the server ran out of time.
+- **Bookings with hours of their own** say **As sold (estimate)**, because anything from half to one and a half times their part counts as that.
+- The admin's pages for backups, imports, templates and HTML ads now tell the browser to load and run nothing but their own.
+
 ## 0.99.12
 
 Things that could stop halfway or happen twice when the database is busy for a moment.

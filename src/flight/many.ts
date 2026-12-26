@@ -7,6 +7,7 @@
 
 import { addLabel, dropLabel, factsOf, labelsOf, readFacts, readLabels, setFact } from "./labels.ts";
 import { load, type Want } from "./load.ts";
+import { movedIn, PRICES_MOVED } from "./moved.ts";
 import { shared, STATUSES } from "./orders.ts";
 import { ready } from "./schema.ts";
 import { beyond } from "./scope.ts";
@@ -368,16 +369,20 @@ export async function changeMany(
 		const order = orderOf.get(one.id) ?? 0;
 		return takes.has(order) ? can.filter((each) => orderOf.get(each.id) === order) : [one];
 	};
+	const movedBy = ({ table: its, id, set }: Planned["writes"][number]) => movedIn(ONE[its], all[its].find((one) => one.id === id) ?? {}, set);
 	const lines = can.flatMap((one) => {
 		const group = bound(one).flatMap((each) => each.writes.map((write) => [ONE[write.table], write.id]));
-		return [...one.writes.map((write) => ({ record: ONE[write.table], id: write.id, what: write.what, group })), ...one.logs.map((log) => ({ ...log, group }))];
+		return [
+			...one.writes.map((write) => ({ record: ONE[write.table], id: write.id, what: write.what, moved: movedBy(write), group })),
+			...one.logs.map((log) => ({ ...log, moved: PRICES_MOVED, group })),
+		];
 	});
 	if (lines.length === 0) return { done: [], left: planned.map(({ id, why = "" }) => ({ id, why })) };
 	const [logged] = await db.batch<{ record: string; record_id: number }>([
 		db
 			.prepare(
-				`INSERT INTO changes (at, actor, via, record, record_id, what)
-				SELECT ?1, ?2, ?3, value->>'record', value->>'id', value->>'what' FROM json_each(?4) line
+				`INSERT INTO changes (at, actor, via, record, record_id, what, moved)
+				SELECT ?1, ?2, ?3, value->>'record', value->>'id', value->>'what', value->>'moved' FROM json_each(?4) line
 				WHERE NOT EXISTS (SELECT 1 FROM json_each(line.value, '$.group') its JOIN changes c ON c.record = its.value->>0 AND c.record_id = its.value->>1 WHERE c.id > ?5)
 				ORDER BY line.key RETURNING record, record_id`,
 			)

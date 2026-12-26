@@ -3,6 +3,7 @@
 import { COUNTS, CREDITED, fromUnits, LEFT_OF, MOST_PARTS, splitPrice, toUnits, writeParts } from "./orders.ts";
 import { NEW_KEY } from "./schema.ts";
 import { PRICED } from "./earned.ts";
+import { movedIn, PRICES_MOVED } from "./moved.ts";
 import { load } from "./load.ts";
 import { divide, isPaid, PAID, PAYS, pricedLines, sumOf } from "./prices.ts";
 import { type Actor, type Order, ORDER, Outdated, Problem, save, sayChange, siteOf } from "./store.ts";
@@ -136,8 +137,10 @@ export const authorizing = (db: D1Database, id: number, today: string, actor: Ac
 		)
 		.bind(id, today),
 	db
-		.prepare("INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, 'Authorized, because it is paid' WHERE changes() > 0")
-		.bind(now, actor.name, actor.via, id),
+		.prepare(
+			"INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, 'order', ?, 'Authorized, because it is paid', ? WHERE changes() > 0",
+		)
+		.bind(now, actor.name, actor.via, id, movedIn("order", { status: "draft" }, { status: "authorized" })),
 ];
 
 /** Split an order's price into parts a month apart. The form of the order changes each of them. */
@@ -214,8 +217,8 @@ export async function setPrices(db: D1Database, id: number, typed: Record<string
 		),
 		db.prepare(`UPDATE orders SET trade = ?, trade_value = ? WHERE id = ? AND ${same}`).bind(got.trade, got.trade_value, id, ...since),
 		db
-			.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what) SELECT ?, ?, ?, 'order', ?, ? WHERE ${same}`)
-			.bind(now, actor.name, actor.via, id, said, ...since),
+			.prepare(`INSERT INTO changes (at, actor, via, record, record_id, what, moved) SELECT ?, ?, ?, 'order', ?, ?, ? WHERE ${same}`)
+			.bind(now, actor.name, actor.via, id, said, changed.length > 0 ? PRICES_MOVED : "", ...since),
 	]);
 	if (results[changed.length + 1].meta.changes === 0) throw new Outdated("This order was changed since you opened it, so nothing was saved. Look at it again.");
 }

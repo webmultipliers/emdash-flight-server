@@ -43,7 +43,7 @@ import {
 import { speak } from "./speaking.ts";
 import { story, type Talk, talkOn, theyWrote } from "./talk.ts";
 import { holds } from "./ads.ts";
-import { audit, sayDue, sayGot, saySold, tellReasons, VERDICTS } from "./audit.ts";
+import { audit, sayDue, sayGot, saySold, sayVerdict, tellReasons } from "./audit.ts";
 import { readBody } from "./body.ts";
 import { CLICKS_NOTE, type Tracked, tracked } from "./clicks.ts";
 import { balances, type Credit, creditsOf, sayBalance, usable } from "./credits.ts";
@@ -1227,7 +1227,7 @@ async function soldAndGot(db: D1Database, booked: Records, now: number): Promise
 	});
 	const said = all.map((one) => {
 		const placement = booked.placements.find((each) => each.id === one.placement)?.name ?? t`A spot`;
-		return `<li>${all.length > 1 ? `${esc(placement)}: ` : ""}<strong>${told(VERDICTS[one.verdict])}.</strong>${one.reasons.length > 0 ? ` ${esc(tellReasons(one))}.` : ""}</li>`;
+		return `<li>${all.length > 1 ? `${esc(placement)}: ` : ""}<strong>${sayVerdict(one)}.</strong>${one.reasons.length > 0 ? ` ${esc(tellReasons(one))}.` : ""}</li>`;
 	});
 	return `<h3>${t`What you were sold, and what you got`}</h3>
 	<ul class="verdicts">${said.join("")}</ul>

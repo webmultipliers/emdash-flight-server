@@ -13,6 +13,7 @@
 
 import { EACH_AD } from "./ads.ts";
 import { type Candidate, compete, explain, type Fills, spentBy, stepsOf, voiceOf } from "./engine.ts";
+import { type Moved, movedSql } from "./moved.ts";
 import { kindFits, shared, SOLD } from "./orders.ts";
 import { AIMS, type Aims, opens, parts, rulesOf, someone } from "./pages.ts";
 import { ready } from "./schema.ts";
@@ -114,6 +115,8 @@ export interface Logged {
 	record: string;
 	record_id: number;
 	what: string;
+	/** What it moved, as data (moved.ts). Empty for nothing the audit reads, and for a line from before 0.99.13. */
+	moved?: string;
 }
 
 export interface Facts {
@@ -155,7 +158,7 @@ export const MOST_AUDITED = 200;
 /** With fewer requests than this, chance says more than any share. */
 const FEW = 50;
 
-/** What the change log calls a field (LABELS in store.ts). An old line is never rewritten, so a new name for one is added here beside the old. */
+/** What older lines of the change log call a field (LABELS in store.ts). An old line is never rewritten, so a new name for one is added here beside the old. */
 export const FLIGHT_WORDS: Partial<Record<keyof FlightThen, string>> = {
 	placement_id: "placement",
 	tier: "tier",
@@ -184,9 +187,13 @@ export const PLACEMENT_WORDS: Partial<Record<keyof Fills, string>> = {
 };
 export const ORDER_WORDS: Partial<Record<keyof OrderThen, string>> = { kind: "kind", status: "status", starts: "first day", ends: "last day" };
 
-/** A record as it was before a line of the change log. */
-export function undone<T extends object>(record: T, what: string, words: Partial<Record<keyof T, string>>): T {
+/** A record as it was before a line of the change log: by its data where it has some, and by its words where it is older. */
+export function undone<T extends object>(record: T, { what, moved }: Pick<Logged, "what" | "moved">, words: Partial<Record<keyof T, string>>): T {
 	const before = { ...record } as Record<string, unknown>;
+	if (moved) {
+		for (const [name, [old]] of Object.entries(JSON.parse(moved) as Moved)) if (name in before) before[name] = old;
+		return before as T;
+	}
 	for (const [field, word] of Object.entries(words)) {
 		const [found, old = ""] = new RegExp(`(?:^|, )${word} from (?:“([^”]*)”|empty) to `, "i").exec(what) ?? [];
 		if (found !== undefined) before[field] = typeof before[field] === "number" ? Number(old) : old;
@@ -214,9 +221,9 @@ const since = (at: number, zone: string): number => hourOf(dayIn(at, zone), hour
 function remembered<T extends object>(now: T, changes: Logged[], zone: string, words: Partial<Record<keyof T, string>>) {
 	const kept: { from: number; is: T }[] = [];
 	let is = now;
-	for (const { at, what } of changes) {
-		kept.push({ from: since(at, zone), is });
-		is = undone(is, what, words);
+	for (const line of changes) {
+		kept.push({ from: since(line.at, zone), is });
+		is = undone(is, line, words);
 	}
 	return {
 		at: (hour: number): T => kept.find((one) => one.from <= hour)?.is ?? is,
@@ -521,6 +528,13 @@ export const VERDICTS: Record<Verdict, string> = asWords({
 	loose: "Can’t be told",
 });
 
+/**
+ * What came of a booking, in words. With hours of its own, anything from half to one and a half times its part counts
+ * as sold, because no two hours are as busy. So that is said as the estimate it is.
+ */
+export const sayVerdict = ({ verdict, timed }: Pick<Audited, "verdict" | "timed">): string =>
+	`${told(VERDICTS[verdict])}${verdict === "as" && timed ? t` (estimate)` : ""}`;
+
 const share = (part: number): string => `${Math.round(part * 1000) / 10}%`;
 
 /** What a booking was sold, in a few words. */
@@ -535,7 +549,7 @@ export const sayDue = (one: Pick<Audited, "due" | "aimed" | "timed" | "asked">):
 export const sayGot = (one: Pick<Audited, "got" | "asked">): string => (one.asked === 0 ? "" : share(one.got));
 
 export const AUDIT_NOTE =
-	"Its part of the times its placement was asked for an ad, on days that are over. A small difference is chance, because every view is drawn. For some pages, devices, countries or hours it is an estimate: requests are counted by placement, not by page.";
+	"Its part of the times its placement was asked for an ad, on days that are over. A small difference is chance, because every view is drawn. For some pages, devices, countries or hours it is an estimate: requests are counted by placement, not by page. With hours of its own, anything from half to one and a half times its part is said to be as sold.";
 
 /** What to audit: a flight, an order, or what ran on some days, of one sponsor or of all of them (0). */
 export type About = { flight: number } | { order: number } | { sponsor: number; from: string; to: string };
@@ -664,7 +678,7 @@ export async function factsOf(db: D1Database, site: Facts["site"], about: number
 	const their = JSON.stringify([...new Set(rows.map((one) => one.order_id))]);
 	// A day starts at most 14 hours before it does in UTC.
 	const start = Date.parse(from) / 1000 - 14 * 3600;
-	const LOG = "SELECT id, at, record, record_id, what FROM changes";
+	const LOG = "SELECT id, at, record, record_id, what, moved FROM changes";
 	// Days on which these placements were asked for nothing. Then it matters whether the rest of the site was.
 	const asked = new Set([...(requests.results as Facts["requests"]).filter((one) => one.requests > 0), ...counted].map((one) => one.day));
 	const silent = JSON.stringify(days.filter((day) => !asked.has(day)));
@@ -682,7 +696,7 @@ export async function factsOf(db: D1Database, site: Facts["site"], about: number
 			.bind(near, from),
 		db
 			.prepare(
-				`SELECT at, record, record_id, what FROM (
+				`SELECT at, record, record_id, what, moved FROM (
 					${LOG} WHERE record = 'flight' AND record_id IN (SELECT value FROM json_each(?1)) AND at >= ?4
 					UNION ALL ${LOG} WHERE record = 'order' AND record_id IN (SELECT value FROM json_each(?2)) AND at >= ?4
 					UNION ALL ${LOG} WHERE record = 'placement' AND record_id IN ${PLACES.replace("?1", "?3")} AND at >= ?4
@@ -700,8 +714,8 @@ export async function factsOf(db: D1Database, site: Facts["site"], about: number
 		db
 			.prepare(
 				`${COUNTS} WHERE flight_id IN (SELECT id FROM flights f WHERE id IN (SELECT value FROM json_each(?4))
-					AND (goal > 0 OR EXISTS (SELECT 1 FROM changes WHERE record = 'flight' AND record_id = f.id AND what LIKE '%goal from %'))
-					AND (placement_id IN (SELECT value FROM json_each(?5)) OR EXISTS (SELECT 1 FROM changes WHERE record = 'flight' AND record_id = f.id AND what LIKE '%placement from %')))
+					AND (goal > 0 OR EXISTS (SELECT 1 FROM changes WHERE record = 'flight' AND record_id = f.id AND (${movedSql("goal")} OR what LIKE '%goal from %')))
+					AND (placement_id IN (SELECT value FROM json_each(?5)) OR EXISTS (SELECT 1 FROM changes WHERE record = 'flight' AND record_id = f.id AND (${movedSql("placement_id")} OR what LIKE '%placement from %'))))
 				AND day BETWEEN ?2 AND ?3 AND placement_id IN ${PLACES}`,
 			)
 			.bind(site.id, from, to, near, spots),

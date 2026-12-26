@@ -86,7 +86,7 @@ export async function readImport(db: D1Database, file: Uint8Array, actor: Actor,
 		);
 	}
 	const text = readText(file);
-	const sql = /^\s*(INSERT INTO|CREATE TABLE)\b/im.test(text);
+	const sql = /^[ \t]*(INSERT INTO|CREATE TABLE)\b/im.test(text);
 	const table = sql ? null : readSheet(text);
 	// A program's own table comes first, because it is a spreadsheet too.
 	const its = sql ? readRevive(text) : (readGoogle(text) ?? (table && readPaved(table)));
@@ -130,7 +130,8 @@ async function waitingOne(db: D1Database, id?: number): Promise<Stored | null> {
 async function planned(db: D1Database, one: Stored, now: number): Promise<{ plan: Plan; sheet?: Sheet; sites: Site[]; placements: Placement[] }> {
 	const [kept, choices] = [JSON.parse(one.source) as Waiting, JSON.parse(one.choices) as Choices];
 	const { sites, placements } = await load(db, { now });
-	const { source, asks } = kept.sheet && choices.sheet ? fromSheet(kept.sheet, choices.sheet, { sites, placements }) : { source: kept, asks: undefined };
+	const { source, asks } =
+		kept.sheet && choices.sheet ? fromSheet(kept.sheet, choices.sheet, { sites, placements, currency: choices.currency }) : { source: kept, asks: undefined };
 	const placed = choices.where && sites.length > 0 ? settle(source, choices.where, { sites, placements }) : undefined;
 	const [given, named] = await Promise.all([
 		db.prepare("SELECT name, seq FROM sqlite_sequence").all<{ name: string; seq: number }>(),

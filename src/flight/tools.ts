@@ -14,7 +14,7 @@ import { z } from "zod";
 import { compared, period } from "./past.ts";
 import { clashes, rivals, FOREVER, held, type Taken, taken, stock, within } from "./availability.ts";
 import { MOST_TURNS } from "./ads.ts";
-import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, VERDICTS } from "./audit.ts";
+import { audit, AUDIT_NOTE, sayDue, sayGot, sayReasons, saySold, sayVerdict } from "./audit.ts";
 import { clickDays, CLICKS_NOTE, goAddress, PLACES } from "./clicks.ts";
 import { DEFAULT_FORMATS, FORMATS, LIMITS, SIZES } from "./creative.ts";
 import { megabytes } from "./film.ts";
@@ -823,7 +823,7 @@ export const TOOLS: Record<string, Tool> = {
 					note: `${AUDIT_NOTE} The reasons name other sponsors, so they are for the operator only.`,
 					bookings: delivery.all.map((one) => ({
 						...{ flight_id: one.flight, order_id: one.order, placement_id: one.placement, days: `${one.from} to ${one.to}` },
-						...{ sold: saySold(one), should_have: sayDue(one), got: sayGot(one), result: VERDICTS[one.verdict], why: sayReasons(one) },
+						...{ sold: saySold(one), should_have: sayDue(one), got: sayGot(one), result: sayVerdict(one), why: sayReasons(one) },
 					})),
 					more: delivery.more,
 				},

@@ -2,7 +2,7 @@
 
 import type { Block } from "@emdash-cms/blocks/server";
 
-import { AUDIT_NOTE, type Audited, MOST_AUDITED, sayDue, sayGot, sayReasons, saySold, sayWhy, VERDICTS } from "../audit.ts";
+import { AUDIT_NOTE, type Audited, MOST_AUDITED, sayDue, sayGot, sayReasons, saySold, sayVerdict, sayWhy } from "../audit.ts";
 import { percent } from "../report.ts";
 import type { Records } from "../store.ts";
 import { brief, span } from "../time.ts";
@@ -22,7 +22,7 @@ export function audits({ all: found, more }: { all: Audited[]; more: boolean }, 
 		return {
 			open: open("flights", one.flight, own || !order ? place(one.placement) : name.sponsor(order.sponsor_id)),
 			placement: place(one.placement),
-			state: VERDICTS[one.verdict],
+			state: sayVerdict(one),
 			sold: saySold(one),
 			due: sayDue(one),
 			got: sayGot(one),
@@ -80,7 +80,7 @@ export function auditOf(one: Audited): Block[] {
 	return [
 		heading("Did it get what it was sold?"),
 		stats([
-			{ label: "Result", value: VERDICTS[one.verdict] },
+			{ label: "Result", value: sayVerdict(one) },
 			{ label: "Sold", value: saySold(one) },
 			{ label: "Its part", value: sayDue(one) || "Nothing asked for" },
 			{ label: "It got", value: sayGot(one) || "Nothing yet" },

@@ -74,8 +74,16 @@ test("prices are read as people write them", () => {
 		["99,5", "99.5"],
 		["on request", null],
 		["100-200", null],
+		["0.750", "0.750"],
+		["0,750 KWD", "0.750"],
 	] as const)
 		assert.equal(readPrice(typed), read, typed);
+	// Three decimals are usual in these, and a comma can be either sign.
+	assert.equal(readPrice("2.500 KWD", "KWD"), "2.500");
+	assert.equal(readPrice("2,500 KWD", "KWD"), null);
+	assert.equal(readPrice("2,500.750 KWD", "KWD"), "2500.750");
+	assert.equal(readPrice("1.250.000", "KWD"), "1250000");
+	assert.equal(readPrice("2.500", "EUR"), "2500");
 });
 
 test("the example comes in without choosing anything", async () => {

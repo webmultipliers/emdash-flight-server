@@ -1105,6 +1105,8 @@ export const MIGRATIONS: string[][] = [
 		"CREATE TABLE IF NOT EXISTS told_sales (order_id INTEGER NOT NULL, mark TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (order_id, mark)) WITHOUT ROWID",
 		"CREATE INDEX IF NOT EXISTS told_sales_at ON told_sales (at)",
 	],
+	// 0.99.13: what a change moved, as data beside its sentence (moved.ts).
+	["ALTER TABLE changes ADD COLUMN moved TEXT NOT NULL DEFAULT ''"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

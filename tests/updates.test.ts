@@ -266,7 +266,9 @@ async function pretend() {
 		for await (const chunk of request) text += chunk;
 		const path = request.url?.split("?")[0].replace("/repos/someone/ads", "");
 		asked.push({ method: request.method, path, body: text ? JSON.parse(text) : {} });
-		const [status, body] = answers[`${request.method} ${path}`] ?? [200, []];
+		const [status, all] = answers[`${request.method} ${path}`] ?? [200, []];
+		const page = Number(new URL(request.url ?? "", "http://github").searchParams.get("page") ?? 1);
+		const body = Array.isArray(all) ? all.slice((page - 1) * 100, page * 100) : all;
 		response.writeHead(status).end(status === 204 ? undefined : JSON.stringify(body));
 	}).listen(0);
 	await new Promise((done) => github.once("listening", done));
@@ -326,12 +328,18 @@ test("a workflow offers an update once, with what it can't do itself", async () 
 	rmSync(root, { recursive: true });
 });
 
+/** What GitHub says of a release that this project's workflow made and that nobody can change any more. */
+const BY_US = { immutable: true, author: { login: "github-actions[bot]" } };
+
 test("only a release that is a few days old and wasn't withdrawn installs by itself", () => {
 	const now = Date.parse("2027-01-10T10:37:00Z");
-	const release = (tag_name: string, published_at: string, more = {}) => ({ tag_name, published_at, draft: false, prerelease: false, ...more });
+	const release = (tag_name: string, published_at: string, more = {}) => ({ tag_name, published_at, draft: false, prerelease: false, ...BY_US, ...more });
 	const releases = [
 		release("v1.3.0", "2027-01-08T00:00:00Z"),
 		release("v1.2.0", "2027-01-05T00:00:00Z", { prerelease: true }),
+		release("v1.1.4", "2027-01-05T00:00:00Z", { author: { login: "someone" } }),
+		release("v1.1.3", "2027-01-05T00:00:00Z", { author: null }),
+		release("v1.1.2", "2027-01-05T00:00:00Z", { immutable: false }),
 		release("v1.1.0", "2027-01-04T00:00:00Z"),
 	];
 	assert.deepEqual(ripe(releases, now), ["1.1.0"]);
@@ -402,7 +410,7 @@ async function living(own: Record<string, string>) {
 	const DAY = 86400000;
 	const start = Date.parse("2027-01-10T10:37:00Z");
 	const pulls: { number: number; html_url: string; state: string; title: string; ref: string }[] = [];
-	const releases: { tag_name: string; published_at: string; prerelease: boolean; draft: boolean }[] = [];
+	const releases: ({ tag_name: string; published_at: string; prerelease: boolean; draft: boolean } & typeof BY_US)[] = [];
 	const checks = { conclusion: "success" };
 	const release = (version: string, day: number, text = "New.") => {
 		const file = (name: string, content: string) => writeFileSync(join(source, name), content);
@@ -411,10 +419,10 @@ async function living(own: Record<string, string>) {
 		file("CHANGELOG.md", `# Changelog\n\n## ${version}\n\n${text}\n\n${before}`);
 		git("template", "commit", "-qam", version);
 		git("template", "tag", `v${version}`);
-		releases.unshift({ tag_name: `v${version}`, published_at: new Date(start + day * DAY).toISOString(), prerelease: false, draft: false });
+		releases.unshift({ tag_name: `v${version}`, published_at: new Date(start + day * DAY).toISOString(), prerelease: false, draft: false, ...BY_US });
 	};
 	for (const version of ["1.1.0", "1.0.0"])
-		releases.push({ tag_name: `v${version}`, published_at: new Date(start - 30 * DAY).toISOString(), prerelease: false, draft: false });
+		releases.push({ tag_name: `v${version}`, published_at: new Date(start - 30 * DAY).toISOString(), prerelease: false, draft: false, ...BY_US });
 	const hub = createServer(async (request, response) => {
 		let text = "";
 		for await (const chunk of request) text += chunk;
@@ -499,6 +507,12 @@ test("a server that is gone, or that a merge never reached, is one issue until i
 	await inside(copy, async () => {
 		git("copy", "fetch", "-q", source, "v1.1.0");
 		assert.deepEqual(await look(runs("1.0.0")), { said: "The server answers, and runs what it should.", tries: 1, made: undefined });
+
+		// An open one is found behind a full page of others.
+		issues.push(...Array.from({ length: 100 }, (_, index) => ({ number: 100 + index, title: `Other ${index}`, body: "", html_url: "" })));
+		issues.push({ number: 7, title: "Your ad server needs a look", body: "", html_url: "issue/7" });
+		assert.equal((await look(runs("1.0.0"))).said, "The server is well again.");
+		issues.length = 0;
 
 		// It fails twice, and answers in the end.
 		const slow = [dead, async () => new Response("", { status: 500 }), runs("1.0.0")];
@@ -606,7 +620,7 @@ test("the list of releases is read to its end", async () => {
 	try {
 		// More than one page of them in less than three days.
 		for (let index = 0; index < 120; index++)
-			it.releases.unshift({ tag_name: `v1.1.${index + 1}`, published_at: "2027-01-10T00:00:00Z", prerelease: false, draft: false });
+			it.releases.unshift({ tag_name: `v1.1.${index + 1}`, published_at: "2027-01-10T00:00:00Z", prerelease: false, draft: false, ...BY_US });
 		assert.match(await it.run(0), /^Proposed 1\.1\.0/);
 	} finally {
 		it.end();

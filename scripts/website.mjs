@@ -16,6 +16,8 @@ const HOME = "https://webmultipliers.github.io/emdash-flight-server/";
 const run = (...args) => execFileSync("pnpm", ["exec", ...args], { cwd: ROOT, stdio: "inherit" });
 run("astro", "build", "--root", "website");
 run("vite", "build", "--config", "playground/vite.config.mjs");
+// GitHub Pages answers docs/ with the file in the folder, and docs with the one beside it.
+cpSync(join(OUT, "docs.html"), join(OUT, "docs/index.html"));
 cpSync(join(ROOT, "dist-playground"), join(OUT, "playground"), { recursive: true });
 
 const isFile = (path) => existsSync(path) && statSync(path).isFile();

@@ -1,0 +1,113 @@
+---
+import Page from "../../Page.astro";
+import { BASE } from "../../site.ts";
+import Banner from "../../tour/Banner.astro";
+import { stopsOf } from "../../tour/stops.ts";
+import { tour } from "../../tour/surfaces.ts";
+
+export async function getStaticPaths() {
+	const { facts } = await tour();
+	return stopsOf(facts).map(({ key }) => ({ params: { stop: key } }));
+}
+
+const { facts } = await tour();
+const stops = stopsOf(facts);
+const at = stops.findIndex(({ key }) => key === Astro.params.stop);
+const stop = stops[at];
+const [before, after] = [stops[at - 1], stops[at + 1]];
+const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
+---
+
+<Page title={`Tour, ${at + 1} of ${stops.length}: ${stop.title}`} description={`${stop.what} ${stop.rule}`} path={`tour/${stop.key}`} frames live={stop.key === "read"}>
+	<Banner />
+	<nav class="stops" aria-label="The stops of the tour">
+		<ol>
+			{
+				stops.map(({ key, name }, index) => (
+					<li>
+						<a href={`${BASE}tour/${key}`} aria-current={index === at ? "step" : undefined}>
+							<span>{index + 1}</span> {name}
+						</a>
+					</li>
+				))
+			}
+		</ol>
+	</nav>
+	<article class="band stop">
+		<header>
+			<p class="small">Stop {at + 1} of {stops.length}</p>
+			<h1>{stop.title}</h1>
+		</header>
+		<div class="surface">
+			{
+				stop.surface && (
+					<>
+						<iframe src={frame(stop.surface) + (stop.at ? `#${stop.at}` : "")} title={stop.shows} loading="lazy" />
+						<p class="small">
+							{stop.shows}, as the server made it. <a href={frame(stop.surface)}>Open it on its own</a>
+						</p>
+					</>
+				)
+			}
+			{
+				stop.key === "read" && (
+					<>
+						<iframe id="reader" title={stop.shows} sandbox="allow-same-origin allow-scripts" data-words={JSON.stringify(facts.words)} data-house={JSON.stringify(facts.house)} />
+						<p class="small">{stop.shows}, drawn by the script that websites load. It asks nobody for anything here.</p>
+						<noscript>
+							<p class="quoted">
+								Sponsored. <strong>{facts.words.sponsored}</strong> {facts.words.desc} {facts.words.ctatext}
+							</p>
+						</noscript>
+					</>
+				)
+			}
+		</div>
+		<dl class="notes">
+			<div>
+				<dt>Who is looking</dt>
+				<dd>{stop.who}</dd>
+			</div>
+			<div>
+				<dt>What happened</dt>
+				<dd>{stop.what}</dd>
+			</div>
+			<div>
+				<dt>The rule at work</dt>
+				<dd>{stop.rule}</dd>
+			</div>
+			<div>
+				<dt>What happens next</dt>
+				<dd>{stop.next}</dd>
+			</div>
+		</dl>
+		{
+			stop.deeper && (
+				<details class="deeper">
+					<summary>Go deeper</summary>
+					<p>{stop.deeper.says}</p>
+					{stop.deeper.surface && (
+						<>
+							<iframe src={frame(stop.deeper.surface)} title={stop.deeper.shows} loading="lazy" />
+							<p class="small">
+								{stop.deeper.shows}. <a href={frame(stop.deeper.surface)}>Open it on its own</a>
+							</p>
+						</>
+					)}
+					<ul>
+						{stop.deeper.links.map(([to, name]) => (
+							<li>
+								<a href={BASE + to}>{name}</a>
+							</li>
+						))}
+					</ul>
+				</details>
+			)
+		}
+		<nav class="onward actions" aria-label="Previous and next stop">
+			{before ? <a href={`${BASE}tour/${before.key}`}>Back: {before.name}</a> : <a href={`${BASE}tour`}>Back: all stops</a>}
+			{after ? <a class="main" href={`${BASE}tour/${after.key}`}>Next: {after.name}</a> : <a class="main" href={`${BASE}tour/${stops[0].key}`}>Back to the offer</a>}
+		</nav>
+	</article>
+</Page>
+{stop.key === "read" && <script src="../../tour/read.ts" />}

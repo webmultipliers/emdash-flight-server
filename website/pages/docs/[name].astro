@@ -1,11 +1,14 @@
 ---
 import Page from "../../Page.astro";
-import { about, BASE, documents, fileOf, NAME, REPOSITORY } from "../../site.ts";
+import { about, BASE, documents, fileOf, groups, NAME, REPOSITORY } from "../../site.ts";
 
 export const getStaticPaths = () => Object.keys(documents).map((name) => ({ params: { name } }));
 
 const { name } = Astro.params;
 const { title, html, headings } = documents[name];
+const parts = name === "changelog" || headings.length < 3 ? [] : headings;
+const order = groups.flatMap(({ names }) => names);
+const next = order[order.indexOf(name) + 1];
 ---
 
 <Page title={`${title}: ${NAME}`} description={about(name)} path={`docs/${name}`}>
@@ -13,21 +16,42 @@ const { title, html, headings } = documents[name];
 		<details class="menu">
 			<summary>All guides</summary>
 			<nav aria-label="Guides">
-				<ul>{Object.entries(documents).map(([to, one]) => <li><a href={`${BASE}docs/${to}`} aria-current={to === name ? "page" : undefined}>{one.title}</a></li>)}</ul>
+				{
+					groups.map((group) => (
+						<>
+							<p>{group.title}</p>
+							<ul>
+								{group.names.map((to) => (
+									<li>
+										<a href={`${BASE}docs/${to}`} aria-current={to === name ? "page" : undefined}>
+											{documents[to].title}
+										</a>
+									</li>
+								))}
+							</ul>
+						</>
+					))
+				}
 			</nav>
 		</details>
+		{
+			parts.length > 0 && (
+				<details class="menu parts">
+					<summary>On this page</summary>
+					<nav aria-label="On this page">
+						<p>On this page</p>
+						<ul>{parts.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ul>
+					</nav>
+				</details>
+			)
+		}
 		<article class="text">
 			<h1>{title}</h1>
-			{
-				headings.length > 2 && name !== "changelog" && (
-					<details class="parts">
-						<summary>On this page</summary>
-						<ul>{headings.map(({ slug, text }) => <li><a href={`#${slug}`}>{text}</a></li>)}</ul>
-					</details>
-				)
-			}
-			<Fragment set:html={html} />
-			<p class="change"><a href={`${REPOSITORY}/blob/main/${fileOf(name)}`}>This page on GitHub</a></p>
+			<Fragment set:html={html.replaceAll("<table>", '<table tabindex="0">')} />
+			<p class="change">
+				{next && <a class="next" href={`${BASE}docs/${next}`}>Next: {documents[next].title}</a>}
+				<a href={`${REPOSITORY}/blob/main/${fileOf(name)}`}>This page on GitHub</a>
+			</p>
 		</article>
 	</div>
 </Page>

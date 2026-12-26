@@ -82,8 +82,14 @@ test("a preview link works across a replaced key, until the old one is dropped",
 /** A database that says how often it was asked. */
 function counted(db: D1Database) {
 	const asked = { times: 0 };
-	const batch = (all: D1PreparedStatement[]) => (asked.times++, db.batch(all));
-	const prepare = (sql: string) => (asked.times++, db.prepare(sql));
+	const batch = (all: D1PreparedStatement[]) => {
+		asked.times++;
+		return db.batch(all);
+	};
+	const prepare = (sql: string) => {
+		asked.times++;
+		return db.prepare(sql);
+	};
 	return { asked, db: { prepare, batch } as unknown as D1Database };
 }
 const madeUp = () => `1.1.1.1.${NOW}.${randomBytes(16).toString("hex")}.${randomBytes(32).toString("hex")}`;

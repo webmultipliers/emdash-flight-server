@@ -26,6 +26,7 @@ import {
 	withAd,
 } from "./engine.ts";
 import { deadProblems } from "./found.ts";
+import { DRAWN, minuteOf, openSince } from "./drawn.ts";
 import { codeOf, isCode, keyOf, prover } from "./key.ts";
 import { namedOn, type Thanked, thanked } from "./named.ts";
 import { kindFits } from "./orders.ts";
@@ -190,8 +191,8 @@ export type Political = Marked & { notice_key: string; sponsor: string };
  * The flights in some placements whose order lets them run. A flight runs
  * only on days inside both its own dates and its order's, and only when its
  * order and its ads belong to the same sponsor. standing() in store.ts
- * says the same in words: change both. The first value is a day: flights that
- * ended before it aren't read, so old ones cost nothing. Neither are other ads
+ * says the same in words: change both. The first value is a minute, from which
+ * on what was decided can still be served, and the second a day: flights that ended before it aren't read, so old ones cost nothing. Neither are other ads
  * looked for where a flight has none.
  */
 const FLIGHTS = (count: number) => `
@@ -199,6 +200,7 @@ const FLIGHTS = (count: number) => `
 		CASE WHEN f.goal > 0 THEN ${TOTAL("served", "= f.id")} ELSE 0 END AS served,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(MAX(day), '') FROM totals WHERE flight_id = f.id) ELSE '' END AS last_day,
 		CASE WHEN f.goal > 0 THEN (SELECT COALESCE(SUM(served), 0) FROM totals WHERE flight_id = f.id AND day = (SELECT MAX(day) FROM totals WHERE flight_id = f.id)) ELSE 0 END AS last_served,
+		CASE WHEN f.goal > 0 THEN ${DRAWN("f.id", "?")} ELSE 0 END AS drawn,
 		MAX(f.starts, o.starts) AS starts,
 		CASE WHEN f.ends = '' THEN o.ends WHEN o.ends = '' THEN f.ends ELSE MIN(f.ends, o.ends) END AS ends,
 		f.turns, f.more, c.id AS creative, c.format, c.sponsored, c.title, c.desc, c.ctatext, c.url, c.img, c.img_width, c.img_height, c.alt, c.icon, c.code, c.size, c.found, ${OWN.map((name) => `c.${name}`).join(", ")},
@@ -273,8 +275,8 @@ function candidates(rows: FlightRow[], today: string, sells: Sells, site: Site, 
 }
 
 /** The flights that one placement's request is matched against, with the ended ones, to say so. */
-export async function booked(db: D1Database, site: Site, placement: string, today: string, reader = ANYONE) {
-	const [flights, sponsors] = await db.batch([db.prepare(FLIGHTS(1)).bind("", site.key, placement), db.prepare(CATEGORIES)]);
+export async function booked(db: D1Database, site: Site, placement: string, today: string, now: number, reader = ANYONE) {
+	const [flights, sponsors] = await db.batch([db.prepare(FLIGHTS(1)).bind(openSince(now), "", site.key, placement), db.prepare(CATEGORIES)]);
 	return candidates(flights.results as FlightRow[], today, sellsOf(sponsors.results), site, reader);
 }
 
@@ -299,7 +301,7 @@ export async function mailable(db: D1Database, site: string, placement: string, 
 				"SELECT id, key, sizes, fill_1, fill_2, fill_3 FROM placements WHERE enabled = 1 AND position = 'email' AND key = ?2 AND site_id = (SELECT id FROM sites WHERE key = ?1)",
 			)
 			.bind(site, placement),
-		db.prepare(FLIGHTS(1)).bind(dayIn(now - 86400, "UTC"), site, placement),
+		db.prepare(FLIGHTS(1)).bind(openSince(now), dayIn(now - 86400, "UTC"), site, placement),
 	]);
 	const row = (sites.results as SiteRow[])[0];
 	const spot = (placements.results as unknown as MailPlacement[])[0];
@@ -362,7 +364,7 @@ export async function decide(
 	const found = await db.batch([
 		db.prepare("SELECT * FROM sites WHERE key = ?").bind(asked.site),
 		// The site's time zone isn't known yet. Yesterday in UTC is never later than today anywhere.
-		db.prepare(FLIGHTS(names.length)).bind(dayIn(now - 86400, "UTC"), asked.site, ...names),
+		db.prepare(FLIGHTS(names.length)).bind(openSince(now), dayIn(now - 86400, "UTC"), asked.site, ...names),
 		db
 			.prepare(
 				// A placement in an email is never a page's to ask about (mail.ts).
@@ -425,6 +427,8 @@ export async function decide(
 	};
 
 	const answers: Answer[] = [];
+	/** The flights with a goal that something was decided for, once for each time. */
+	const drawn: number[] = [];
 
 	const thanking: { index: number; fits: boolean }[] = [];
 	// What stays comes first, so the rest is chosen around it.
@@ -475,8 +479,8 @@ export async function decide(
 				if (flight.ads.some((ad) => outBy(withAd(flight, ad), today, visit(one)) === "hidden")) unseen.set(flight.id, (unseen.get(flight.id) ?? 0) + 1);
 		const steps = stepsIn(one.id);
 		const chances = (all: Candidate[]) => explain(all, today, visit(one), shown, steps).chances;
-		let drawn = pick(chances(steps.includes(THANKS) ? [...here, thanks()] : here), random);
-		if (drawn === THANKS_ID) {
+		let chosen = pick(chances(steps.includes(THANKS) ? [...here, thanks()] : here), random);
+		if (chosen === THANKS_ID) {
 			const spot = spots.get(one.id);
 			const made = spot && (await thanked(db, site.id, today, spot.thanks, { beside, sells, hidden: asked.hidden }, random));
 			if (made) {
@@ -486,9 +490,9 @@ export async function decide(
 				continue;
 			}
 			// Nobody to thank today, so the next step has it.
-			drawn = pick(chances(here), random);
+			chosen = pick(chances(here), random);
 		}
-		const winner = here.find((flight) => flight.id === drawn);
+		const winner = here.find((flight) => flight.id === chosen);
 		if (!winner) {
 			answers[index] = { keep: false };
 			continue;
@@ -497,6 +501,7 @@ export async function decide(
 		const { row, size } = winner.ads.find((ad) => ad.creative === creative) ?? winner.ads[0];
 		shown.push(creative);
 		beside.push(winner.owner);
+		if (winner.goal > 0) drawn.push(winner.id);
 		until(winner, row);
 		const fields = linked(served(row, size, { day: today, left: leftToday(now, site.time_zone) }), row.tags ? site.utm : "", {
 			site: site.key,
@@ -566,6 +571,17 @@ export async function decide(
 				const added = rows.map(([placement, page, times]) => [placement, page, today, times]);
 				return [...done, ...(await insertAll(db, "page_totals (placement_id, page, day, times)", added, "times = times + excluded.times"))];
 			}),
+		);
+	}
+	if (drawn.length > 0 && !bot) {
+		const minute = minuteOf(now);
+		later(
+			insertAll(
+				db,
+				"drawn (flight_id, minute, so)",
+				[...Map.groupBy(drawn, (id) => id)].map(([id, all]) => [id, minute, all.length]),
+				`so = so + excluded.so WHERE so < ${site.ceiling * TALLIED}`,
+			),
 		);
 	}
 	if (unseen.size > 0 && !bot) {

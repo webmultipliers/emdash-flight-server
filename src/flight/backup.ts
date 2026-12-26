@@ -91,6 +91,7 @@ export const LEFT_OUT = [
 	"sums",
 	"used_tokens",
 	"used_together",
+	"drawn",
 	"reported_tokens",
 	"link_visits",
 	"request_senders",

@@ -91,7 +91,7 @@ So on the free plan the requests run out first, at about 100,000 loads a day wit
 - A click on a tracked link in a post or episode is one request, writes about 3 rows and reads about 20. Looking for clicks to add up reads one row every ten minutes.
 - An email that comes back, where you [connected the queue for it](emails.md#hear-about-an-email-that-comes-back), is three queue operations and a few rows.
 - A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
-- A flight with a goal reads at least two rows more at each request, and up to about seven: what it did in all, and its last few days.
+- A flight with a goal reads at least two rows more at each request, and up to about seven: what it did in all, and its last few days. Each of its showings also writes two rows more: one as it is decided, and one as it is served, so that many readers at once don’t take it past its goal.
 - Once a day the server adds up what each ad did on the day that is settled, so that a screen reads one row for it and not one for each day it ran. That reads the rows of that day and writes one for each ad. The first time after updating to 0.76.0 it does so for every day there is.
 - A look at an order, a flight or a sponsor’s results reads some thousand rows: fewer than 10,000 each with 60 flights that ran for a year. Reports reads a row for each day, ad and placement of the days you choose.
 

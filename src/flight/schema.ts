@@ -1096,6 +1096,10 @@ export const MIGRATIONS: string[][] = [
 			used INTEGER NOT NULL DEFAULT 0
 		)`,
 	],
+	// 0.99.10: what was decided for a flight with a goal and isn't served yet, for some minutes (drawn.ts).
+	[
+		"CREATE TABLE IF NOT EXISTS drawn (flight_id INTEGER NOT NULL, minute INTEGER NOT NULL, so INTEGER NOT NULL, PRIMARY KEY (flight_id, minute)) WITHOUT ROWID",
+	],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

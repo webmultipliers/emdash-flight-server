@@ -48,20 +48,25 @@ export interface Delivery {
 	served: number;
 	last_day: string;
 	last_served: number;
+	/** How many were decided a moment ago, and not heard of since. They may still be served (drawn.ts). */
+	drawn?: number;
 }
 
 /**
  * Whether a flight has served its goal, or today's part of it: what was left
  * when the day began, spread over the days it has left, of the weekdays it is for. Without a goal, or
- * without a last day to spread it to, there is nothing to pace.
+ * without a last day to spread it to, there is nothing to pace. What was
+ * decided and isn't served yet takes its place in both, until it is or can't
+ * be any more: so an ad that waits only for those isn't at its goal.
  */
-export function spentBy({ goal, served, last_day, last_served }: Delivery, ends: string, today: string, weekdays = ""): Spent {
+export function spentBy({ goal, served, last_day, last_served, drawn = 0 }: Delivery, ends: string, today: string, weekdays = ""): Spent {
 	if (goal <= 0) return null;
 	if (served >= goal) return "goal";
+	if (served + drawn >= goal) return "pace";
 	if (ends === "" || ends < today) return null;
 	const now = last_day === today ? last_served : 0;
 	const days = daysOn(weekdays, today, ends);
-	return now >= Math.ceil((goal - served + now) / Math.max(1, days)) ? "pace" : null;
+	return now + drawn >= Math.ceil((goal - served + now) / Math.max(1, days)) ? "pace" : null;
 }
 
 /** How many days there are from one to another, both included, or how many of some weekdays. */

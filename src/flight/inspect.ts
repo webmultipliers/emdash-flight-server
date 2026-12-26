@@ -126,7 +126,7 @@ export async function inspect(db: D1Database, all: Records, values: Record<strin
 			: site.waits && (consent === "no" || consent === "none")
 				? "waits"
 				: undefined;
-	const candidates = shut ? [] : await booked(db, site, placement.key, today, { said, gpc: consent === "gpc", country });
+	const candidates = shut ? [] : await booked(db, site, placement.key, today, now, { said, gpc: consent === "gpc", country });
 	// Only sponsors with a category in common are kept apart, so whom it thanks is asked with those of the one beside it.
 	const sells = new Map(all.sponsors.map((one) => [one.id, parts(one.categories)]));
 	const names = !shut && steps.includes(THANKS) ? await thanked(db, site.id, today, placement.thanks, { beside, sells, hidden: [] }, () => 0) : null;

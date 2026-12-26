@@ -3,8 +3,11 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { NOW, r2, setUp, add } from "./helpers.ts";
+import { NOW, r2, setUp, add, storage } from "./helpers.ts";
 import { run } from "../src/flight/tools.ts";
+
+/** A picture's key as the media library makes them. */
+const PIC = (letter: string) => `${letter.repeat(26)}.png`;
 
 const caller =
 	(db: D1Database) =>
@@ -13,7 +16,7 @@ const caller =
 			JSON.stringify(
 				await run(
 					name,
-					{ db, library: db, bucket: r2().bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW },
+					{ db, library: storage().library, bucket: r2().bucket, server: "https://ads.example", actor: { name: "claude@example.com", via: "mcp" }, now: NOW },
 					input,
 				),
 			),
@@ -105,12 +108,12 @@ test("a template is kept, and what it fills in can be saved as it is", async () 
 	assert.equal(made.error, undefined);
 	assert.deepEqual([made.record.fields.voice, made.record.fields.placements], ["25", String(ids.placement)]);
 	const cards = JSON.stringify([
-		{ title: "Two", url: "https://northwind.example/2", img: "b.png", alt: "Two" },
-		{ title: "Three", url: "https://northwind.example/3", img: "c.png", alt: "Three" },
+		{ title: "Two", url: "https://northwind.example/2", img: PIC("B"), alt: "Two" },
+		{ title: "Three", url: "https://northwind.example/3", img: PIC("C"), alt: "Three" },
 	]);
 	const ad = await add(db, "creatives", {
 		...{ sponsor_id: ids.sponsor, format: "cards", sponsored: "Northwind", title: "One", desc: "x", ctatext: "Go", url: "https://northwind.example/" },
-		...{ img: "a.png", alt: "One", cards },
+		...{ img: PIC("A"), alt: "One", cards },
 	});
 	const kept = await call("change_templates", { do: "keep", from: "creatives", id: ad });
 	const filled = await call("templates", { do: "start", template_id: kept.template.id });

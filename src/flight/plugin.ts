@@ -10,11 +10,10 @@ import { accountsOf, addAccount, dropAccount, invite, inviteAddress, linkSponsor
 import { alertError } from "./alerts.ts";
 import { answerAmendment, readPrice, waitingOn } from "./amend.ts";
 import { answerChange, answersFor, answersOn } from "./approvals.ts";
-import { orderDays } from "./calendar.ts";
-import { asksOf } from "./places.ts";
+import { moveBooking } from "./move.ts";
 import { writePages } from "./pages.ts";
 import { pagesFor } from "./past.ts";
-import { clash, named, typed, when } from "./screens/shared.ts";
+import { typed } from "./screens/shared.ts";
 import { check, tagsOf } from "./check.ts";
 import { creditsOf, endCredit, giveCredit, returnCredit, useCredit } from "./credits.ts";
 import { bookish, saveBooks } from "./books.ts";
@@ -26,9 +25,9 @@ import { chooseFor, fetchPictures, importing, importNow, putAway, undoImport } f
 import { dropKey, keysOf, renewKey, saveKey, setKey } from "./api.ts";
 import { connectionsOf, dropConnection, renewSecret, saveConnection, sendTest, setConnected } from "./connections.ts";
 import { adsOf, writeMore } from "./ads.ts";
-import { advertise, openPage, setSteps } from "./advertise.ts";
+import { advertise, bookTest, openPage, setSteps } from "./advertise.ts";
 import { audit } from "./audit.ts";
-import { type Ad, LIMITS } from "./creative.ts";
+import type { Ad } from "./creative.ts";
 import { followed, forgetLink } from "./follow.ts";
 import { trustLinks } from "./look.ts";
 import { correspond, sendLetter, skipLetter } from "./letters.ts";
@@ -59,7 +58,7 @@ import { bookRequest, declineRequest, declineSeveral, deleteRequest, sameName } 
 import type { FlightEnv } from "./router.ts";
 import { adminPages, PAGES, type Place, screen, type View } from "./screens.ts";
 import { trial } from "./trial.ts";
-import { type Guide, guided, guiding, testable } from "./screens/guide.ts";
+import { type Guide, guided, guiding } from "./screens/guide.ts";
 import { onSites } from "./sites.ts";
 import { toLibrary } from "./pictures.ts";
 import { type Own, picturesOf } from "./shelf.ts";
@@ -86,8 +85,6 @@ import {
 	remove,
 	requestsOf,
 	save,
-	saveAll,
-	type Step,
 	dropTags,
 	setPaused,
 	setPreview,
@@ -99,9 +96,10 @@ import {
 	viewsOf,
 	siteOf,
 } from "./store.ts";
-import { addDays, dayIn } from "./time.ts";
+import { addDays } from "./time.ts";
 import { todayIn } from "./today.ts";
 import { run, TOOLS } from "./tools.ts";
+import { ANSWER } from "./tools/shared.ts";
 import { offered, unlist } from "./waiting.ts";
 import { newsOf, VERSION, versionsRun } from "./updates.ts";
 import { isPlan, metered, setPlan, usage } from "./usage.ts";
@@ -565,45 +563,10 @@ async function act(
 			return { place: { view: "placements", id: Number(id) }, done: "The ad goes there now. Pages show it within five minutes." };
 		}
 		case "move": {
-			const { id, starts, ends, seen, sure, given } = value as { id: number; starts: unknown; ends: unknown; seen: unknown; sure?: unknown; given?: unknown };
-			const found = await load(db, { now, sites: actor.sites, ids: { flights: [Number(id)] } });
-			const one = found.flights.find((each) => each.id === Number(id));
-			if (!one) throw new Problem("That flight is gone.");
-			const all = await load(db, { now, sites: actor.sites, whole: { orders: [one.order_id] } });
-			const flight = all.flights.find((each) => each.id === one.id);
-			const order = all.orders.find((each) => each.id === one.order_id);
-			if (!flight || !order) throw new Problem("That flight is gone.");
-			// A booking that was promised is moved only by someone who read what that changes.
-			const asks = asksOf(order.status, named(all).sponsor(order.sponsor_id));
-			if (asks && sure !== true) throw new Problem(`Nothing was moved. ${asks}`);
-			// Without what was seen, nothing is known to be the newest: a move could undo a pause's change.
-			if (!Number.isInteger(seen)) throw new Problem("Nothing was moved. Open the calendar again.");
-			const to = { starts: String(starts ?? ""), ends: String(ends ?? "") };
-			// A flight shows only on its order's days, so those go along, or the bar would stay where it was.
-			const days = orderDays(order, flight, to);
-			if (days && (await reaches(db, actor, "orders", order.id)))
-				throw new Problem("Nothing was moved. Its order is also used on a site you don’t work on, and its days would change. Ask an administrator.");
-			if (days && all.flights.some((each) => each.order_id === order.id && each.id !== flight.id))
-				throw new Problem(
-					`Nothing was moved. ${named(all).order(order)} runs ${when(order.starts, order.ends).replaceAll("\u00a0", " ").toLowerCase()} and has other flights, so change its days on the order first.`,
-				);
-			// Looked at first, to say which of the two it was.
-			const newer = await db
-				.prepare("SELECT record FROM changes WHERE id > ?1 AND ((record = 'flight' AND record_id = ?2) OR (record = 'order' AND record_id = ?3)) LIMIT 1")
-				.bind(Number(seen), flight.id, order.id)
-				.first<{ record: string }>();
-			if (newer) throw new Outdated(`This ${newer.record} was changed since you opened the calendar, so nothing was moved. This is how it is now.`);
-			const steps: Step[] = [
-				...(days ? [{ table: "orders", id: order.id, values: { ...days }, seen: Number(seen) } as Step] : []),
-				{ table: "flights", id: flight.id, values: to, seen: Number(seen) },
-			];
-			await saveAll(db, steps, all, actor, now, "This booking was changed since you opened the calendar, so nothing was moved. This is how it is now.");
-			// The same words as the flight's own screen, when it is in another booking's way now.
-			const after = await load(db, { now, sites: actor.sites, current: true });
-			const moved = after.flights.find((each) => each.id === flight.id);
+			const { id, given, ...rest } = value as { id: number; starts?: unknown; ends?: unknown; seen?: unknown; sure?: unknown; given?: unknown };
 			return {
 				place: { ...toPlace({ view: "availability", given }), view: "availability" },
-				done: `Moved: ${when(to.starts, to.ends).replaceAll("\u00a0", " ")}. ${moved ? clash(moved, after, now) : ""}`.trim(),
+				done: await moveBooking(db, Number(id), rest, actor, now),
 			};
 		}
 		case "pick-drop":
@@ -761,29 +724,6 @@ async function act(
 		default:
 			return { place: page };
 	}
-}
-
-/** An ad for the site itself, for today only and behind every sponsor. Pressed twice, it is made once. */
-async function bookTest(db: D1Database, actor: Actor, now: number): Promise<{ again: boolean }> {
-	const all = await load(db, { now });
-	const [site, spot] = [guided(all), testable(all)];
-	if (!site || !spot) throw new Problem("Add a placement that takes text ads first.");
-	const today = dayIn(now, site.time_zone);
-	const values = {
-		booking: `test-ad-${spot.id}-${today}`,
-		sponsored: [...site.name].slice(0, LIMITS.sponsored).join("").trim(),
-		name: "Test ad",
-		desc: "This is a test ad. It stops tonight.",
-		ctatext: "Back to the home page",
-		// A site on the operator's own computer has no address to link to.
-		url: `https://${site.domains.find((one) => one.includes(".")) ?? "example.com"}/`,
-		kind: "house",
-		starts: today,
-		ends: today,
-		share: 1,
-		placements: [spot.id],
-	};
-	return book(db, values, actor, now);
 }
 
 /** What a screen reads. */
@@ -977,7 +917,10 @@ export function createPlugin() {
 		admin: { pages: adminPages(), widgets: [{ id: "overview", title: "Flight", size: "full" }] },
 		mcp: {
 			tools: Object.fromEntries(
-				Object.entries(TOOLS).map(([name, { description, input, destructive }]) => [name, { description, input, destructive, route: `tools/${name}` }]),
+				Object.entries(TOOLS).map(([name, { description, input, destructive }]) => [
+					name,
+					{ description, input, output: ANSWER, destructive, route: `tools/${name}` },
+				]),
 			),
 		},
 		routes: {

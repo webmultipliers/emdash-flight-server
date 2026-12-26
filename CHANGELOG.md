@@ -2,6 +2,20 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.100.0
+
+Claude, or another app you connect, can now do nearly everything you can do in the admin.
+
+- If Claude works on your server, open **Plugins** and turn **Agent access** off and on again once this version runs: it has 63 tools now, up from 25. Ads, the admin and the API go on without it.
+- **It reads what the screens say:** where each deal stands, what an ad still needs, who changed what, whether the server's own jobs still work, and these guides. It can find any record by a few words, and check the script on a page of your website.
+- **It sells with you.** It says what a package costs from a day on, books from a package, writes proposals, asks for an order to be accepted, follows prospects, and tells you whose turn it is on the waiting list.
+- **It looks after ads:** the files of an HTML ad, links, coupons, "Advertise here" ads, notes, templates, words to a sponsor under their ad, and moving a booking to other days.
+- **It keeps more of the money:** prices split into parts, payments typed by mistake, your own numbers on an order's results, and files for QuickBooks Online and Xero.
+- **It can say what it would do first.** Saving, deleting and changing many records have a dry run that writes nothing. When someone changed a record since Claude read it, its change isn't saved over theirs.
+- **Put right:** Claude couldn't see or set the post of a package, and read a post's price in cents beside other amounts in dollars.
+- **[The API](docs/api.md)** has most of these as calls too, for keys that may use them. A key you made gets the new calls of what you let it do.
+- **What stays with you** is in [Running it with Claude](docs/claude.md#what-it-leaves-to-you): who can sign in, keys and Stripe, what other people are due, and what can't be undone.
+
 ## 0.99.15
 
 What was left of the review: failures you hear of, questions before typed words are lost, and proof that going back works.

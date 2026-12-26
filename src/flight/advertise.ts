@@ -6,6 +6,7 @@ import { coded } from "./html.ts";
 import { load } from "./load.ts";
 import { parts } from "./pages.ts";
 import { packageProblems } from "./requests.ts";
+import { guided, testable } from "./screens/guide.ts";
 import { esc } from "./shell.ts";
 import { homeOf, isOffer, type Site } from "./sites.ts";
 import { type Actor, book, type Flight, type Placement, Problem, type Records, save } from "./store.ts";
@@ -81,6 +82,29 @@ export async function advertise(db: D1Database, id: number, server: string, acto
 	const sponsor = known?.id ?? (await save(db, "sponsors", null, { name: words.sponsored }, actor, now));
 	const ad = { sponsor_id: sponsor, format, ...words, name: "Advertise here", url, size, alt: words.desc, html: drawn(words) };
 	return book(db, { ...values, creative_id: await save(db, "creatives", null, await coded(db, null, ad, now), actor, now) }, actor, now);
+}
+
+/** An ad for the site itself, for today only and behind every sponsor. Pressed twice, it is made once. */
+export async function bookTest(db: D1Database, actor: Actor, now: number): Promise<{ id: number; again: boolean }> {
+	const all = await load(db, { now });
+	const [site, spot] = [guided(all), testable(all)];
+	if (!site || !spot) throw new Problem("Add a placement that takes text ads first.");
+	const today = dayIn(now, site.time_zone);
+	const values = {
+		booking: `test-ad-${spot.id}-${today}`,
+		sponsored: [...site.name].slice(0, LIMITS.sponsored).join("").trim(),
+		name: "Test ad",
+		desc: "This is a test ad. It stops tonight.",
+		ctatext: "Back to the home page",
+		// A site on the operator's own computer has no address to link to.
+		url: `https://${site.domains.find((one) => one.includes(".")) ?? "example.com"}/`,
+		kind: "house",
+		starts: today,
+		ends: today,
+		share: 1,
+		placements: [spot.id],
+	};
+	return book(db, values, actor, now);
 }
 
 /** Open a site's page for sponsors, once there is something on it to buy. */

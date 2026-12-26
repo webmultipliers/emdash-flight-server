@@ -171,6 +171,14 @@ Paths are from the top of the repository. A new file gets its row here.
 | `src/flight/screens.ts`       | Which screen a place is, and what the admin's menu calls it. The screens, as Block Kit, are in `src/flight/screens/`, one file each. All pure |
 | `src/flight/plugin.ts`        | What happens when something on a screen is pressed or saved                                     |
 | `src/flight/tools.ts`         | The tools Claude and other MCP clients call, over the same functions as the screens             |
+| `src/flight/tools/shared.ts`  | What those tools share: the fields of each record, reading records, how one is told, and the shape of an answer |
+| `src/flight/tools/reading.ts` | The tools that only look, such as a quote, where deals stand and what is wrong on a page        |
+| `src/flight/tools/selling.ts` | The tools to sell with: proposals, acceptance, prospects, the waiting list, public results and templates |
+| `src/flight/tools/ads.ts`     | The tools for ads: writing to a sponsor, files, links, spots, and moving or changing bookings   |
+| `src/flight/tools/money.ts`   | The tools for an order’s prices, payments and the operator’s own numbers                        |
+| `src/flight/tools/office.ts`  | The tools for notes, the guides, accounting, settings, connections and imports                  |
+| `src/flight/move.ts`          | Giving a flight other days, and its order with it, for the calendar and the tool                |
+| `src/flight/snippet.ts`       | A site’s script and slots, as they are copied                                                   |
 | `src/flight/library.ts`       | The media library's pictures that ads can use, and which ads use one                             |
 | `src/flight/repairs.ts`       | What old records need before this version reads them right, tried until it is done                |
 | `src/flight/updates.ts`       | Which version this is, the daily look for a newer one, how far back a server can go (`BACK_TO`), and what the Version screen can ask for |

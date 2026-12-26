@@ -25,7 +25,7 @@ The key is shown once. The server keeps only a scrambled copy of it, so a key th
 
 **Keep the key secret.** Whoever has it can do what you chose for it. Never put it in a web page or an app that others download: a browser can't call the API from another website, on purpose.
 
-No key changes a site, its script, people, backups, versions, connections or other keys. Those stay with administrators.
+No key changes a site, its script, people, backups, versions, connections or other keys. Accounting files, imports and the server's own settings aren't in the API either. Those stay with administrators, and Claude, when one of them connects it.
 
 ## Call it
 
@@ -101,6 +101,14 @@ Each key's own description has every field.
 | `test_request` | Read | Ask for an ad as a page would, and get why each flight wins or loses. Nothing is counted. |
 | `images` | Read | The pictures, films and recordings that ads can use, by key. The media library has no sites, so it takes a key for every site. |
 | `requests` | Read | What sponsors asked for on a site’s own page, the ones that wait for an answer first. Strangers wrote them. |
+| `quote` | Read | What a package costs from a day on, rule by rule, as a sponsor would read it. Nothing is kept. |
+| `find` | Read | Find any record by a few words or its number, whatever its kind. |
+| `deals` | Read | Where each deal stands, and what waits for the operator. |
+| `server` | Read | How the server is: its version, how much of its Cloudflare plan it used, and jobs that stopped. It takes a key for every site. |
+| `activity` | Read | What was changed here, and through what, the latest first. |
+| `website_code` | Read | What to put on a website or in an email: the script, the slots, the tags and the site’s public addresses. |
+| `check_page` | Sell and book | Open one page of a site, and get what is wrong with its script and slots, and its topics. |
+| `try_change` | Read | How a day that is over would have been split with another booking or share. Nothing is changed. |
 | `book` | Book drafts | Book an ad in some placements, as a draft that doesn’t run until someone authorizes its order. The same booking name gives the same order again, so it is safe to repeat. |
 | `renew` | Book drafts | Copy an order to new days, as a draft. The same order and first day give the same draft again, so it is safe to repeat. |
 | `save` | Sell and book | Add a record, or change some fields of one. It can put an ad live, or stop it. |
@@ -108,7 +116,7 @@ Each key's own description has every field.
 | `record_payment` | Sell and book | Record that money came in for an order, or went back. No money moves. The same payment again within a few minutes is refused. |
 | `credit` | Sell and book | A sponsor’s credit: look at it, give some, use it on an order, put it back or end it. It is never money. |
 | `invoice` | Sell and book | An order’s invoices and credit notes: look at them, write the next one, or correct one. None can be changed or deleted. |
-| `answer_request` | Sell and book | Book a sponsor’s request as a draft, or decline it. The sponsor sees the answer on their page. |
+| `answer_request` | Sell and book | Book a sponsor’s request as a draft, decline it, or delete it. The sponsor sees the answer on their page. |
 | `answer_change` | Sell and book | Use a change to an ad that its sponsor asked for, or leave the ad as it is. The sponsor reads the reply. |
 | `answer_order_change` | Sell and book | Make a change to a running order that its sponsor asked for, or leave the order as it is. The sponsor reads the reply. |
 | `preview_link` | Sell and book | Make a link that shows an ad in place on a page of the website, for two weeks. |
@@ -116,7 +124,29 @@ Each key's own description has every field.
 | `delete` | Sell and book | Delete a record for good. One that is in use or was counted is kept, and the answer says so. |
 | `emails` | Read, with contact details | Emails to sponsors, the ones that wait for the operator first. |
 | `answer_email` | Sell and book, with contact details | Send an email that waits for the operator, or leave it out. It goes to a real person. |
-| `order_link` | Sell and book, with contact details | Replace one of an order’s two private links, or turn it off. |
+| `order_link` | Sell and book, with contact details | Replace one of an order’s two private links or its address for sales, or turn it off. |
+| `proposal` | Sell and book, with contact details | Write a proposal for one sponsor from a package or a draft order, or change its link. The answer has the link to send. |
+| `agreement` | Sell and book, with contact details | Ask an order’s sponsor to accept its insertion order on their page, or stop asking. |
+| `public_results` | Sell and book | Ask the sponsor of an order that is over to agree to a public page of its results, or take that page down. |
+| `prospect` | Sell and book, with contact details | Note that you were in touch with a prospect, or make them a sponsor. |
+| `waiting_list` | Read, with contact details | Who waits for days that are taken, and whose days are free now. |
+| `answer_waiting` | Sell and book, with contact details | Note that someone on the waiting list was offered their days, or take some off the list. |
+| `templates` | Sell and book | The templates, what one fills in, or a file of them. It takes a key for every site. |
+| `change_templates` | Sell and book | Keep a record as a template, change one or delete one. It takes a key for every site. |
+| `write_to_sponsor` | Sell and book, with contact details | Write under an ad, for its sponsor to read on their page. It can’t be taken back. |
+| `coupon_redeemed` | Sell and book | Note how often a coupon was redeemed so far, in place of the number before. |
+| `take_pictures` | Sell and book, with contact details | Copy pictures a sponsor keeps on their page to the media library, so that ads can use them. |
+| `html_ad` | Sell and book | Give an HTML ad its page and the files it loads, as text or base64. |
+| `check_links` | Sell and book | Whether an ad’s links open, or note that one works. |
+| `own_ad` | Sell and book | Put an “Advertise here” ad in a placement, wherever nobody bought it. |
+| `pick_spot` | Manage placements | Make a link to choose a placement’s spot by clicking on the website, and get what was clicked. A person approves it. |
+| `move_booking` | Sell and book | Give a flight other days, and its order with it where it has to. |
+| `change_many` | Sell and book | One change to up to 100 records, first to see what each becomes, and then for real. |
+| `order_prices` | Sell and book | Split an order’s price into parts to pay, or say what each of its lines costs. |
+| `remove_payment` | Sell and book | Take away a payment that was typed by mistake. One from Stripe can’t be. |
+| `own_numbers` | Sell and book | Numbers of your own on an order’s results: look at them, add, change or remove one. |
+| `notes` | Sell and book, with contact details | Notes on a record for whoever works here: read them, write one, or say that one is dealt with. |
+| `guide` | Read | The server’s own guides, page by page, as text. |
 
 What a call answers is what Claude's tools answer, and a person can do each of them in the admin. The log of changes names the key, with "through the API".
 

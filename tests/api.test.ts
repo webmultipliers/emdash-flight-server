@@ -10,7 +10,7 @@ import { TOOLS } from "../src/flight/tools.ts";
 import { BY, day, REAL, two } from "./two.ts";
 
 const { handleFlight } = await import("../src/flight/router.ts");
-const { CALLS_OF, dropKey, keysOf, renewKey, saveKey, setKey } = await import("../src/flight/api.ts");
+const { CALLS_OF, dropKey, ONLY_CLAUDE, keysOf, renewKey, saveKey, setKey } = await import("../src/flight/api.ts");
 
 type Told = Record<string, unknown> & { error?: string };
 
@@ -156,13 +156,21 @@ test("what a program can't send is refused in words, and changes nothing", async
 const sending = (its: Record<string, number>): Record<string, Record<string, unknown>[]> => ({
 	overview: [{}],
 	images: [{}],
-	inventory: [{}],
-	report: [{}, { from: day(-20), to: day(20) }],
-	requests: [{}],
-	emails: [{}],
+	inventory: [{}, { from: day(0), to: day(20) }],
+	report: [{}, { from: day(-20), to: day(20) }, { order_id: its.orders, totals_only: true }],
+	requests: [{}, { show: "waiting" }],
+	emails: [{}, { show: "yours" }],
+	quote: [{ package_id: its.packages, starts: day(5) }],
+	find: [{ words: "secret" }, { words: "person" }, { words: String(its.orders) }],
+	deals: [{ closed: true, proposals: true }],
+	server: [{}],
+	activity: [{}, { kind: "orders" }],
+	website_code: [{ site_id: its.sites }],
+	check_page: [{ site_id: its.sites, page: "https://elsewhere.example/" }],
+	try_change: [{ placement_id: its.placements }],
 	list: ["sites", "placements", "packages", "codes", "sponsors", "creatives", "orders", "flights", "mentions"].map((kind) => ({ kind })),
 	get: ["sites", "placements", "packages", "sponsors", "creatives", "orders", "flights", "mentions"].map((kind) => ({ kind, id: its[kind] })),
-	availability: [{ placement_id: its.placements }],
+	availability: [{ placement_id: its.placements }, { package_id: its.packages }],
 	test_request: [{ placement_id: its.placements }],
 	book: [
 		{ booking: "mine", creative_id: its.creatives, placements: [its.placements], kind: "house", starts: day(1) },
@@ -209,6 +217,7 @@ const sending = (its: Record<string, number>): Record<string, Record<string, unk
 	answer_request: [
 		{ request_id: its.requests, answer: "decline" },
 		{ request_id: its.requests, answer: "book" },
+		{ request_id: its.requests, answer: "delete" },
 	],
 	answer_change: [{ change_id: its.changes, answer: "leave" }],
 	answer_order_change: [{ order_id: its.orders, change_id: its.amendments, answer: "leave" }],
@@ -223,14 +232,57 @@ const sending = (its: Record<string, number>): Record<string, Record<string, unk
 		{ kind: "sponsors", id: its.sponsors },
 	],
 	answer_email: [{ email_id: its.letters, action: "leave" }],
-	order_link: [{ order_id: its.orders, link: "order", action: "replace" }],
+	order_link: [
+		{ order_id: its.orders, link: "order", action: "replace" },
+		{ order_id: its.orders, link: "sales", action: "replace" },
+	],
+	proposal: [
+		{ do: "make", package_id: its.packages, sponsor: "x", starts: day(5) },
+		{ do: "turn_off", package_id: its.packages, proposal_id: 1 },
+	],
+	agreement: [
+		{ do: "ask", order_id: its.orders, publisher: "x", sponsor: "x" },
+		{ do: "stop", order_id: its.orders },
+	],
+	public_results: [{ do: "ask", order_id: its.orders }],
+	prospect: [
+		{ do: "touch", prospect_id: its.prospects, said: "x" },
+		{ do: "make_sponsor", prospect_id: its.prospects },
+	],
+	waiting_list: [{}, { site_id: its.sites }],
+	answer_waiting: [
+		{ do: "offered", ids: [1] },
+		{ do: "remove", ids: [1] },
+	],
+	templates: [{}, { do: "start", template_id: "page" }],
+	change_templates: [{ do: "keep", from: "packages", id: its.packages }],
+	write_to_sponsor: [{ creative_id: its.creatives, words: "Hello" }],
+	coupon_redeemed: [{ creative_id: its.creatives, times: 3 }],
+	take_pictures: [{ sponsor_id: its.sponsors, pictures: [1] }],
+	html_ad: [{ creative_id: its.creatives, files: [{ name: "index.html", text: "<p>x</p>" }] }],
+	check_links: [{ creative_id: its.creatives, do: "they_work" }],
+	own_ad: [{ do: "advertise", placement_id: its.placements }, { do: "test" }, { do: "open_page", site_id: its.sites }],
+	pick_spot: [{ do: "look", placement_id: its.placements }],
+	move_booking: [{ flight_id: its.flights, starts: day(1), promised: true }],
+	change_many: [
+		{ kind: "orders", ids: [its.orders], do: "pause" },
+		{ kind: "flights", ids: [its.flights], do: "off", go: true, seen: 1_000_000 },
+	],
+	order_prices: [
+		{ do: "split", order_id: its.orders, first: day(1), many: 2 },
+		{ do: "lines", order_id: its.orders, lines: [] },
+	],
+	remove_payment: [{ order_id: its.orders, payment_id: 1 }],
+	own_numbers: [{ do: "look", order_id: its.orders }],
+	notes: [{ do: "look", kind: "orders", id: its.orders }],
+	guide: [{}, { page: "start" }],
 });
 
 const RANK: May[] = ["read", "draft", "sell", "manage"];
 
 test("a key without the right job, or without contact details, is refused, whatever the call", async () => {
 	const { program, sqlite, theirs } = await served();
-	assert.deepEqual(Object.keys(CALLS_OF).sort(), Object.keys(TOOLS).sort(), "every tool is a call");
+	assert.deepEqual([...Object.keys(CALLS_OF), ...Object.keys(ONLY_CLAUDE)].sort(), Object.keys(TOOLS).sort(), "every tool is a call, or says why it isn't");
 	const all = sending({ ...theirs, requests: 1, changes: 1, amendments: 1, letters: 1 });
 	assert.deepEqual(Object.keys(all).sort(), Object.keys(CALLS_OF).sort());
 	const programs = Object.fromEntries(await Promise.all(RANK.map(async (may) => [may, await program(may)])));
@@ -256,8 +308,10 @@ test("a key for one site reads and changes nothing of another", async () => {
 			const { status, told } = await call(name, one);
 			const about = JSON.stringify(one);
 			assert.ok(!/SECRET|secret\.example|777777/.test(JSON.stringify(told)), `${name} ${about}: ${JSON.stringify(told).slice(0, 300)}`);
-			const reads = CALLS_OF[name].reads && !["get", "availability", "test_request", "images"].includes(name);
-			assert.equal(status, reads ? 200 : name === "images" ? 403 : 422, `${name} ${about}: ${JSON.stringify(told).slice(0, 200)}`);
+			const { reads, every } = CALLS_OF[name];
+			// These name a record of the other site.
+			const asks = !["get", "availability", "test_request", "quote", "website_code", "check_page", "try_change"].includes(name);
+			assert.equal(status, every ? 403 : reads && asks ? 200 : 422, `${name} ${about}: ${JSON.stringify(told).slice(0, 200)}`);
 		}
 	for (const path of ["", "openapi.json"]) assert.ok(!JSON.stringify((await look(path)).told).includes("SECRET"), path);
 	assert.equal(kept(sqlite), before);
@@ -273,7 +327,20 @@ test("a record that another site uses too is not one site's program's to change"
 	assert.equal((await call("get", { kind: "orders", id: theirs.orders })).status, 200);
 	const before = kept(sqlite);
 	const all = sending({ ...theirs, requests: 1, changes: 1, amendments: 1, letters: 1 });
-	for (const name of ["save", "pause", "record_payment", "credit", "invoice", "answer_change", "answer_order_change", "archive", "order_link", "renew"])
+	for (const name of [
+		"save",
+		"pause",
+		"record_payment",
+		"credit",
+		"invoice",
+		"answer_change",
+		"answer_order_change",
+		"archive",
+		"order_link",
+		"renew",
+		"agreement",
+		"public_results",
+	])
 		for (const sent of all[name].filter((one) => one.fields === undefined || one.id !== undefined))
 			assert.equal((await call(name, sent)).status, 422, `${name} ${JSON.stringify(sent)}`);
 	assert.equal(kept(sqlite), before);

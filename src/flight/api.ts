@@ -20,7 +20,8 @@ import { ready } from "./schema.ts";
 import { adOfChange, changes, inReach, type Job, limitedTo } from "./staff.ts";
 import { type Actor, ONE, Problem, type Values } from "./store.ts";
 import { hex } from "./tokens.ts";
-import { type Desk, FIELDS, run, TOOLS } from "./tools.ts";
+import { run, TOOLS } from "./tools.ts";
+import { type Desk, FIELDS } from "./tools/shared.ts";
 import { VERSION } from "./updates.ts";
 
 /** What a key lets its program do. Each includes the ones before it. */
@@ -170,6 +171,8 @@ interface Call {
 	people?: boolean;
 	/** Whether it changes nothing it is asked about, so that only what is read has to be of the key's sites. */
 	reads?: boolean;
+	/** Whether it is about something that has no sites, so it takes a key for every site. */
+	every?: boolean;
 	/** The records it changes. */
 	about?: (sent: Sent) => About;
 }
@@ -208,9 +211,27 @@ export const CALLS_OF: Record<string, Call> = {
 	images: {
 		least: "read",
 		reads: true,
+		every: true,
 		says: "The pictures, films and recordings that ads can use, by key. The media library has no sites, so it takes a key for every site.",
 	},
 	requests: { least: "read", reads: true, says: "What sponsors asked for on a site’s own page, the ones that wait for an answer first. Strangers wrote them." },
+	quote: { least: "read", reads: true, says: "What a package costs from a day on, rule by rule, as a sponsor would read it. Nothing is kept." },
+	find: { least: "read", reads: true, says: "Find any record by a few words or its number, whatever its kind." },
+	deals: { least: "read", reads: true, says: "Where each deal stands, and what waits for the operator." },
+	server: {
+		least: "read",
+		reads: true,
+		every: true,
+		says: "How the server is: its version, how much of its Cloudflare plan it used, and jobs that stopped. It takes a key for every site.",
+	},
+	activity: { least: "read", reads: true, says: "What was changed here, and through what, the latest first." },
+	website_code: {
+		least: "read",
+		reads: true,
+		says: "What to put on a website or in an email: the script, the slots, the tags and the site’s public addresses.",
+	},
+	check_page: { least: "sell", reads: true, says: "Open one page of a site, and get what is wrong with its script and slots, and its topics." },
+	try_change: { least: "read", reads: true, says: "How a day that is over would have been split with another booking or share. Nothing is changed." },
 	book: {
 		least: "draft",
 		says: "Book an ad in some placements, as a draft that doesn’t run until someone authorizes its order. The same booking name gives the same order again, so it is safe to repeat.",
@@ -244,11 +265,11 @@ export const CALLS_OF: Record<string, Call> = {
 	},
 	answer_request: {
 		least: "sell",
-		says: "Book a sponsor’s request as a draft, or decline it. The sponsor sees the answer on their page.",
+		says: "Book a sponsor’s request as a draft, decline it, or delete it. The sponsor sees the answer on their page.",
 		about: (sent) => [
 			...one("requests", "request_id")(sent),
 			...one("sponsors", "sponsor_id")(sent),
-			...((sent.decline_offers ?? []) as number[]).map((id): About[number] => ["requests", id]),
+			...[...((sent.decline_offers ?? []) as number[]), ...((sent.also ?? []) as number[])].map((id): About[number] => ["requests", id]),
 		],
 	},
 	answer_change: { least: "sell", says: "Use a change to an ad that its sponsor asked for, or leave the ad as it is. The sponsor reads the reply." },
@@ -271,7 +292,96 @@ export const CALLS_OF: Record<string, Call> = {
 		says: "Send an email that waits for the operator, or leave it out. It goes to a real person.",
 		about: one("letters", "email_id"),
 	},
-	order_link: { least: "sell", people: true, says: "Replace one of an order’s two private links, or turn it off.", about: one("orders", "order_id") },
+	order_link: {
+		least: "sell",
+		people: true,
+		says: "Replace one of an order’s two private links or its address for sales, or turn it off.",
+		about: one("orders", "order_id"),
+	},
+	proposal: {
+		least: "sell",
+		people: true,
+		says: "Write a proposal for one sponsor from a package or a draft order, or change its link. The answer has the link to send.",
+		about: (sent) => [...one("orders", "order_id")(sent), ...one("packages", "package_id")(sent)],
+	},
+	agreement: {
+		least: "sell",
+		people: true,
+		says: "Ask an order’s sponsor to accept its insertion order on their page, or stop asking.",
+		about: one("orders", "order_id"),
+	},
+	public_results: {
+		least: "sell",
+		says: "Ask the sponsor of an order that is over to agree to a public page of its results, or take that page down.",
+		about: one("orders", "order_id"),
+	},
+	prospect: {
+		least: "sell",
+		people: true,
+		says: "Note that you were in touch with a prospect, or make them a sponsor.",
+		about: one("prospects", "prospect_id"),
+	},
+	waiting_list: { least: "read", reads: true, people: true, says: "Who waits for days that are taken, and whose days are free now." },
+	answer_waiting: {
+		least: "sell",
+		people: true,
+		says: "Note that someone on the waiting list was offered their days, or take some off the list.",
+	},
+	templates: { least: "sell", reads: true, every: true, says: "The templates, what one fills in, or a file of them. It takes a key for every site." },
+	change_templates: { least: "sell", every: true, says: "Keep a record as a template, change one or delete one. It takes a key for every site." },
+	write_to_sponsor: {
+		least: "sell",
+		people: true,
+		says: "Write under an ad, for its sponsor to read on their page. It can’t be taken back.",
+		about: one("creatives", "creative_id"),
+	},
+	coupon_redeemed: {
+		least: "sell",
+		says: "Note how often a coupon was redeemed so far, in place of the number before.",
+		about: one("creatives", "creative_id"),
+	},
+	take_pictures: {
+		least: "sell",
+		people: true,
+		says: "Copy pictures a sponsor keeps on their page to the media library, so that ads can use them.",
+		about: one("sponsors", "sponsor_id"),
+	},
+	html_ad: { least: "sell", says: "Give an HTML ad its page and the files it loads, as text or base64.", about: one("creatives", "creative_id") },
+	check_links: { least: "sell", says: "Whether an ad’s links open, or note that one works.", about: one("creatives", "creative_id") },
+	own_ad: { least: "sell", says: "Put an “Advertise here” ad in a placement, wherever nobody bought it.", about: one("placements", "placement_id") },
+	pick_spot: {
+		least: "manage",
+		says: "Make a link to choose a placement’s spot by clicking on the website, and get what was clicked. A person approves it.",
+		about: one("placements", "placement_id"),
+	},
+	move_booking: { least: "sell", says: "Give a flight other days, and its order with it where it has to.", about: one("flights", "flight_id") },
+	change_many: {
+		least: "sell",
+		says: "One change to up to 100 records, first to see what each becomes, and then for real.",
+		about: (sent) => ((sent.ids ?? []) as number[]).map((id): About[number] => [sent.kind as Listed, id]),
+	},
+	order_prices: { least: "sell", says: "Split an order’s price into parts to pay, or say what each of its lines costs.", about: one("orders", "order_id") },
+	remove_payment: { least: "sell", says: "Take away a payment that was typed by mistake. One from Stripe can’t be.", about: one("orders", "order_id") },
+	own_numbers: { least: "sell", says: "Numbers of your own on an order’s results: look at them, add, change or remove one.", about: one("orders", "order_id") },
+	notes: {
+		least: "sell",
+		people: true,
+		says: "Notes on a record for whoever works here: read them, write one, or say that one is dealt with.",
+		about: kindOf,
+	},
+	guide: { least: "read", reads: true, says: "The server’s own guides, page by page, as text." },
+};
+
+/** Claude's tools that no key gets, and why. Each is an administrator's, and a key is less than that. */
+export const ONLY_CLAUDE: Record<string, string> = {
+	drop_tags: "It changes the placements of every site at once.",
+	add_topics: "It changes a site.",
+	archive_old: "It changes orders of every site at once.",
+	accounting: "It is about the money of every site.",
+	settings: "It is about the server itself.",
+	connections: "It decides who else gets the records.",
+	import_bookings: "It adds records of every kind at once.",
+	leave_for_revive: "It holds every record.",
 };
 
 /** The kinds of record a key reads, or changes. A site is an administrator’s, so no key changes one. A prospect never asked to be here, so all of it is a contact detail. */
@@ -294,7 +404,7 @@ const has = (key: ApiKey, name: string): boolean =>
 	Object.hasOwn(CALLS_OF, name) &&
 	RANK.indexOf(key.may) >= RANK.indexOf(CALLS_OF[name].least) &&
 	(key.people === 1 || !CALLS_OF[name].people) &&
-	!(name === "images" && key.sites !== "");
+	!(CALLS_OF[name].every && key.sites !== "");
 
 /** What is about people in each kind of record: whom to write to, and what the operator noted about them. */
 const PERSONAL: Record<string, string[]> = {
@@ -305,15 +415,23 @@ const PERSONAL: Record<string, string[]> = {
 	sites: ["reply_to", "business", "pay_to"],
 };
 
+/** What is changed that names people, or repeats what is left out of its record. */
+const IN_PEOPLE = ["staff", "account", "waiting", "prospect", "site", "code", "server"];
+
 /** An answer without contact details, private links, what sponsors wrote and who works here. */
 export function impersonal(name: string, answer: Sent): Sent {
 	const without = (some: unknown, names: string[]) => Object.fromEntries(Object.entries(some as Sent).filter(([each]) => !names.includes(each)));
+	const NEVER = ["private_link", "signed_by", "receipt"];
 	const walk = (value: unknown): unknown => {
 		if (Array.isArray(value)) return value.map(walk);
 		if (typeof value !== "object" || value === null) return value;
 		const { kind, fields } = value as { kind?: unknown; fields?: unknown };
 		const its = typeof kind === "string" && typeof fields === "object" ? { ...value, fields: without(fields, PERSONAL[kind] ?? []) } : value;
-		return Object.fromEntries(Object.entries(its).map(([each, inside]) => [each, walk(inside)]));
+		return Object.fromEntries(
+			Object.entries(its)
+				.filter(([each]) => !NEVER.includes(each))
+				.map(([each, inside]) => [each, walk(inside)]),
+		);
 	};
 	const said = walk(answer) as Sent;
 	const kind = (said.record as { kind?: string } | undefined)?.kind ?? "";
@@ -327,7 +445,16 @@ export function impersonal(name: string, answer: Sent): Sent {
 		said.sponsor_said = { ...without(rest, ["talk"]), changes_waiting: waits.map((each) => without(each, ["note"])) };
 	}
 	if (Array.isArray(said.documents)) said.documents = said.documents.map((each) => without(each, ["link"]));
-	if (Array.isArray(said.requests)) said.requests = said.requests.map((each) => without(each, ["email", "note", "brief", "reply"]));
+	const OF_REQUEST = ["email", "note", "brief", "reply", "agreed"];
+	for (const list of ["requests", "other_offers"])
+		if (Array.isArray(said[list])) said[list] = (said[list] as unknown[]).map((each) => without(each, OF_REQUEST));
+	if (said.request) said.request = without(said.request, OF_REQUEST);
+	if (said.agreement) said.agreement = without(said.agreement, ["asked", "accepted"]);
+	// A prospect never asked to be here.
+	if (name === "deals") said.deals = (said.deals as Sent[]).filter((each) => !("prospect_id" in each));
+	if (name === "find") said.found = (said.found as Sent[]).filter((each) => each.kind !== "prospects");
+	if (name === "activity")
+		said.changes = (said.changes as Sent[]).filter((each) => !IN_PEOPLE.includes(each.about as string)).map((each) => without(each, ["who"]));
 	return said;
 }
 

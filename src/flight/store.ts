@@ -1865,6 +1865,26 @@ export function changed(table: Table, old: Records[Table][number], values: Value
 	return what === "" ? null : { set, what };
 }
 
+/** What a save would change, in words, or a refusal for the reason it would be refused. Nothing is written. */
+export async function wouldSave(db: D1Database, table: Table, id: number | null, values: Values, actor: Actor, now: number, seen?: number): Promise<string> {
+	const all = await load(db, { now, sites: actor.sites, ids: naming(values), whole: id === null ? undefined : { [table]: [id] } });
+	const [own] = await saving(db, { table, id, values, seen }, all, actor, now);
+	if (!own) return "Nothing: it is already so.";
+	const old = (all[table] as { id: number }[]).find((one) => one.id === id) as Records[Table][number] | undefined;
+	return (old && changed(table, old, values, all)?.what) || "A new record.";
+}
+
+/** Whether something uses a record, or it was counted, so that it can't be deleted. */
+export async function isUsed(db: D1Database, table: Table, id: number): Promise<boolean> {
+	await ready(db);
+	return (
+		(await db
+			.prepare(`SELECT 1 WHERE ${usedAs(table)}`)
+			.bind(id)
+			.first()) !== null
+	);
+}
+
 /** Keep what an ad said until now, for reports of the days before (report.ts). It follows the change log's row, and is kept only with it. */
 function keepWords(db: D1Database, old: Creative, row: Row, now: number): D1PreparedStatement[] {
 	// Its name in the operator's lists is no part of what readers saw.

@@ -118,6 +118,7 @@ import { codeState, codeTable, creativeTable, flightTable, orderTable, owedSums,
 import { pitching } from "./prospects.ts";
 import { isEmail, isMarked, placeOf, whereTo } from "../positions.ts";
 import { NOT_YET, SERVICES, tagOf } from "../mail.ts";
+import { scriptTag, slotTag } from "../snippet.ts";
 
 /** The most days that are listed openly below their chart. */
 const MOST_DAYS = 7;
@@ -1074,9 +1075,6 @@ function previewing(creative: Creative, all: Records, token: string | undefined,
 	];
 }
 
-/** The height is in the page itself too, so the room is there before the script is. */
-const slot = (one: Placement): string => `<div data-flight="${one.key}"${one.height > 0 ? ` style="min-height: ${one.height}px"` : ""}></div>`;
-
 /** Where the operator types how often a coupon's code was redeemed. */
 function redeeming(ad: Creative, acts: Act[], given: Record<string, string>): Block {
 	const action = `redeemed:creatives:${ad.id}`;
@@ -1205,7 +1203,7 @@ function mailPanel(one: Placement, all: Records, server: string): { label: strin
 
 /** What goes on the website: the script, a slot for each placement, and what a page can add. */
 export function implementation(site: Records["sites"][number], all: Records, server: string, developers = true): Block[] {
-	const slots = all.placements.filter((one) => one.site_id === site.id && isMarked(one)).map(slot);
+	const slots = all.placements.filter((one) => one.site_id === site.id && isMarked(one)).map(slotTag);
 	const code = (text: string): Block => ({ type: "code", language: "jsonc", code: text });
 	// The first-run guide has numbers of its own.
 	const number = (step: number) => (developers ? `${step}. ` : "");
@@ -1213,7 +1211,7 @@ export function implementation(site: Records["sites"][number], all: Records, ser
 	return [
 		...stopped(homeOf(site, server)),
 		{ type: "section", text: `${number(1)}Put this script on every page that shows ads:` },
-		code(`<script async referrerpolicy="no-referrer" src="${homeOf(site, server)}/${site.key}/flight.js"></script>`),
+		code(scriptTag(site, server)),
 		...(slots.length > 0
 			? [{ type: "section", text: `${number(2)}Put each slot where its ad goes:` } as Block, code(slots.join("\n"))]
 			: added
@@ -1853,7 +1851,7 @@ function tabbed(
 										...(isMarked(one)
 											? [
 													{ type: "section", text: "Or put this slot where the ad goes:" } as Block,
-													{ type: "code", language: "jsonc", code: slot(one) } as Block,
+													{ type: "code", language: "jsonc", code: slotTag(one) } as Block,
 												]
 											: []),
 									],

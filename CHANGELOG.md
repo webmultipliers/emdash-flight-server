@@ -2,6 +2,17 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.99.11
+
+Money that got lost at the edges, and what day it is on each website, after the same review.
+
+- **Money that came in beyond an order's price is shown.** If you lower the price of an order after its sponsor paid, its screen says how much more came in than the price, so that you can give it back or as credit. A price can't go below the credit that was used on the order: put the credit back first.
+- **Credit that you put back can be used again,** also when its last day was over in the meantime. It comes back without a last day.
+- **A cancelled order earns no more than came in for it.** Before, the days it ran counted as earned even if nobody paid. If you closed a month with such an order, the difference is in the month that is open now, with its reason.
+- **One payment that can't be written down no longer holds up the others.** The server tries it again for a day, and then emails you what to look up in Stripe.
+- **Each website has its own day.** With websites in several time zones, an order could show as late or over by the clock of another one. A credit ends once its last day is over on all of them.
+- **Files for your accounting program for one website,** if you have several with books of their own. The files of all of them are as they were. [The guide](docs/accounting.md) says how they fit together.
+
 ## 0.99.10
 
 What readers get and what is counted, after a review of everything.

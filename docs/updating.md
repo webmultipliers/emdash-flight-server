@@ -53,7 +53,7 @@ A release then goes like this:
   <img src="graphics/update.png" alt="A line of days. Day 0: a version is released. Day 3: your copy proposes it as a pull request and runs its checks. Day 4: it is merged and deployed if they passed. Any day: you can go back." width="720">
 </picture>
 
-1. It has to be out for three days, so that a bad one can be withdrawn before it reaches you.
+1. It has to be out for three days, so that a bad one can be withdrawn before it reaches you. It also has to be one that this project's own workflow released, after its checks passed, and that GitHub has locked. One that a person made by hand never installs by itself.
 2. The **Update** workflow offers it as a pull request and starts its checks. Close it to stay on the version you have.
 3. The next day it is merged, if the checks passed, and Cloudflare deploys it. You get an email if your server can send them, and the Overview says it for a week.
 
@@ -66,7 +66,7 @@ It waits for you, and the pull request says why, when:
 - you changed something in your repository after the pull request was made,
 - its checks didn't pass.
 
-You trust this project with your server when you turn it on: whoever can release a version can change what runs on it, three days later. Without it, you read each version first.
+You trust this project with your server when you turn it on: whoever gets a change into this project's repository can change what runs on it, three days later. The lock and the wait make that harder to do unseen, and don't rule it out. Without it, you read each version first.
 
 ## Hear about it when your server stops
 

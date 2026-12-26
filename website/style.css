@@ -1019,6 +1019,9 @@ pre {
 .surface #reader {
 	height: 21rem;
 }
+.surface iframe.tall {
+	height: 66rem;
+}
 .surface .small {
 	margin: 0.6rem 0 0;
 }

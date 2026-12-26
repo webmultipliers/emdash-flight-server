@@ -42,7 +42,7 @@ const frame = (name: string) => `${BASE}tour/surfaces/${name}`;
 			{
 				stop.surface && (
 					<>
-						<iframe src={frame(stop.surface) + (stop.at ? `#${stop.at}` : "")} title={stop.shows} loading="lazy" />
+						<iframe src={frame(stop.surface)} class:list={{ tall: stop.tall }} title={stop.shows} loading="lazy" />
 						<p class="small">
 							{stop.shows}, as the server made it. <a href={frame(stop.surface)}>Open it on its own</a>
 						</p>

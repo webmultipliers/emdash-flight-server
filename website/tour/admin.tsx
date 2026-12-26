@@ -27,7 +27,5 @@ export function drawn(title: string, all: Block[]): string {
 		if (kept) Object.defineProperty(globalThis, "localStorage", kept);
 		else Reflect.deleteProperty(globalThis, "localStorage");
 	}
-	// A frame of the tour can open at what the screen answers, under its form.
-	screen = screen.replace('<div data-block="fields"', '<div id="answer" data-block="fields"');
 	return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title><style>${kumo.replace(" | https://tailwindcss.com", "")}</style><style>${look}</style><style>body { margin: 0; padding: 1.25rem; } button, input, select, textarea { pointer-events: none; }</style></head><body class="bg-kumo-base text-kumo-default"><main>${screen}</main></body></html>`;
 }

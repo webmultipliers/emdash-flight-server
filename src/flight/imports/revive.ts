@@ -83,7 +83,9 @@ export function readSql(file: string): Record<string, SqlRow[]> | null {
 	const rows = new Map<string, SqlRow[]>();
 	// A pattern that starts with \s* reads every blank line again from each one before it, so these stay in their line.
 	const wanted = (name: string) => TABLES.some((one) => name.toLowerCase().endsWith(one));
-	for (const found of file.matchAll(/^[ \t]*(CREATE TABLE(?: IF NOT EXISTS)?|(?:INSERT|REPLACE)(?: IGNORE)? INTO)\s+(?:[`"]?\w+[`"]?\.)?[`"]?(\w+)[`"]?\s*/gim)) {
+	for (const found of file.matchAll(
+		/^[ \t]*(CREATE TABLE(?: IF NOT EXISTS)?|(?:INSERT|REPLACE)(?: IGNORE)? INTO)\s+(?:[`"]?\w+[`"]?\.)?[`"]?(\w+)[`"]?\s*/gim,
+	)) {
 		const [start, , name] = found;
 		if (!wanted(name)) continue;
 		const at = found.index + start.length;

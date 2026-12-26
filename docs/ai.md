@@ -124,4 +124,4 @@ The server can’t count what Cloudflare stopped, because it hears nothing of it
 
 ## If its tools are gone
 
-An update that changes a tool turns all of them off until you approve them again. [What changed](../CHANGELOG.md) says when. Wait until the new version is running, then switch **Agent access** off and on.
+An update that changes a tool turns all of them off until you approve them again. The Overview says so, administrators get [an email](emails.md), and [what changed](../CHANGELOG.md) says it beforehand. Wait until the new version is running, then switch **Agent access** off and on.

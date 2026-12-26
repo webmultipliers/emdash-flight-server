@@ -291,7 +291,7 @@ export async function rows(db: D1Database, file: string, { from, to }: Days, peo
 					clicks: one.clicks,
 					automatic: one.automatic,
 				}));
-			const told = [...all.rows].reverse().map(({ message, ...one }) => ({ ...one, ad: message }));
+			const told = [...all.rows].reverse().map(({ message, email, ...one }) => ({ ...one, ad: message, in_email: email ? "yes" : "no" }));
 			return all.more ? [...told, ...told.slice(0, 1)] : told;
 		}
 	}
@@ -299,7 +299,7 @@ export async function rows(db: D1Database, file: string, { from, to }: Days, peo
 
 /** The columns of each file, so that an empty one still has its first line. */
 const COLUMNS: Record<string, string[]> = {
-	results: ["day", "site", "placement", "sponsor", "ad", "served", "seen", "clicks", "seconds", "timed"],
+	results: ["day", "site", "placement", "sponsor", "ad", "served", "seen", "clicks", "seconds", "timed", "in_email"],
 	links: ["day", "sponsor", "kind", "name", "address", "reached", "clicks", "automatic"],
 	outcomes: ["day", "order_id", "creative_id", "sponsor", "about", "what", "times", "said_by", "clicks"],
 	figures: ["id", "order_id", "sponsor", "name", "number", "starts", "ends", "source"],

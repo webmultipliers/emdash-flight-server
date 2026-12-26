@@ -278,6 +278,10 @@ export function suggested(
 	if (one.pages !== "" || one.choose) return none("It is for some pages only, and views are counted by placement, not by page.");
 	if (some.length < ids.length)
 		return none(`Nothing asked for an ad in ${ids.length === 1 ? "its placement" : "one of its placements"} yet. It takes ${LATELY} days of numbers.`);
+	if (some.some((each) => each.email))
+		return none(
+			`${ids.length === 1 ? "Its placement is" : "One of its placements is"} in an email. There, loads of a picture are counted and never who saw it, so a rate for 1,000 seen gives no price.`,
+		);
 	const young = some.filter((each) => !each.whole).map((each) => each.since);
 	if (young.length > 0) {
 		const since = young.sort().at(-1) as string;

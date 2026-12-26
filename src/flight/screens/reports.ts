@@ -252,7 +252,7 @@ export function reports(
 		},
 		stats([
 			{ label: "Served", value: totals.served },
-			{ label: "Seen", value: totals.seen, description: percent(totals.seen, totals.served) },
+			{ label: "Seen", value: totals.seen, description: percent(totals.seen, totals.served - totals.loads) },
 			{ label: "Clicks", value: totals.clicks, description: percent(totals.clicks, totals.served) },
 			...(totals.timed > 0 ? [{ label: "Time in view", value: inView(totals), description: "on average, once seen, up to 10 s each" }] : []),
 		]),

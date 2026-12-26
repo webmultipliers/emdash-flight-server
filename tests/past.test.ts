@@ -14,7 +14,7 @@ import { ACTOR, add, everything, NOW, r2, setUp } from "./helpers.ts";
 const TODAY = "2027-01-10";
 const SERVER = "https://ads.example";
 const week = { voice: 25, pages: "", choose: 0, placements: "1,2", days: 7 };
-const did = (requests: number, whole = true): Lately => ({ since: "2026-12-12", requests, served: 0, seen: 0, clicks: 0, whole, days: [] });
+const did = (requests: number, whole = true): Lately => ({ since: "2026-12-12", requests, served: 0, seen: 0, clicks: 0, email: false, whole, days: [] });
 
 test("a package's share of the past is said with its days, and only where it can be known", () => {
 	const both = new Map([

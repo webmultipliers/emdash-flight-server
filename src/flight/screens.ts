@@ -124,6 +124,8 @@ export interface Details {
 	stopped?: Stuck[];
 	/** What it couldn't answer in the last day. */
 	failing?: Failing;
+	/** Whether an update turned the AI tools off. */
+	toolsOff?: boolean;
 	/** On an administrator’s Overview: how much of its Cloudflare plan the server used. */
 	usage?: Usage;
 	/** The creative's preview token, while its link works. */
@@ -231,6 +233,7 @@ export function screen({ view, id, given = {}, tab }: Place, all: Records, detai
 			details.reported,
 			details.usage,
 			details.failing,
+			details.toolsOff,
 		);
 		return [
 			heading,

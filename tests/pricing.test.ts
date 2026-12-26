@@ -68,6 +68,7 @@ test("a first price comes from what was counted, step by step, or says what is m
 		seen: 4000,
 		clicks: 0,
 		whole: true,
+		email: false,
 		days: [],
 		...more,
 	});
@@ -90,6 +91,7 @@ test("a first price comes from what was counted, step by step, or says what is m
 	assert.match(missing({}, did({ whole: false, since: "2027-01-02" })), /look again on February 1, 2027/);
 	assert.match(missing({}, did({ served: 0, seen: 0 })), /No ad was served/);
 	assert.match(missing({}, did({ requests: 1, served: 1, seen: 1 })), /Too few/);
+	assert.match(missing({}, did({ seen: 0, email: true })), /in an email/);
 });
 
 async function shop(more: Values = {}) {

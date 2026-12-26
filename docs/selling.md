@@ -82,6 +82,11 @@ A placement that takes only pictures needs a picture of your own that says so. I
 
 Each placement has an order of steps for the times nobody bought. Choose them on its screen, under **Settings**, **When nothing is sold**. The first step that has something to show is the one that shows, and every sponsor gets the part they bought before any of them.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/filling-dark.png">
+  <img src="graphics/filling.png" alt="A bar with 40% and 25% sold, and 35% that nobody bought. The rest goes to the first step that has something: house ads, then a thank-you to sponsors, then nothing." width="720">
+</picture>
+
 | Step | What shows | How it is counted |
 | --- | --- | --- |
 | **House ads** | Your own ads, such as **Advertise here** or a course of yours | Served, seen and clicked, like any ad |

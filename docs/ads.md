@@ -4,6 +4,11 @@ What each kind of ad is good for, what it needs, and what you see of it afterwar
 
 **[See all of them live, side by side](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, on a light website and on a dark one, with the places they can go.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/kinds-dark.png">
+  <img src="graphics/kinds.png" alt="Eleven ads as a website shows them: a text ad, an image ad, a native ad, cards, a coupon, a poll, a video, a recording, a banner, an HTML ad and one with a countdown." width="720">
+</picture>
+
 | Kind | What a reader sees on a website |
 | --- | --- |
 | **Text ad** | The sponsor's name, a message and a link |

@@ -42,6 +42,8 @@ pnpm typecheck
 
 `pnpm usable` opens each kind of ad in the built playground, on a light page and a dark one, and checks it for accessibility. Run it after `pnpm playground` if you changed how an ad looks. It needs Chrome or Chromium. Where it isn't found, say where it is in `CHROME`.
 
+`node scripts/graphics.mjs` draws the charts and drawings of the documents again, light and dark. Run it after `pnpm playground` if you changed what one of them says: how an ad is chosen, a number in `docs/costs.md` or how a kind of ad looks. It needs [Playwright](https://playwright.dev), which isn't one of the packages here.
+
 Two more need `pnpm dev` running in another terminal:
 
 - `pnpm proof`, if you changed how ads are chosen or counted. It counts 1,000 showings, pauses an order during traffic and times decisions. Every pull request runs it too.

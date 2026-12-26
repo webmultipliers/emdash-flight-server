@@ -94,7 +94,10 @@ More in [Invoices, shares and your books](accounting.md) and [Backups](backup.md
 
 Everything above is a few kinds of record, and each names the ones it needs. A prospect gets a proposal, and becomes a sponsor. A request asks for a package, and booking it makes an order. An order has flights, which put a creative in a placement of a site, and it can have posts or episodes. Payments, credit and invoices belong to the order. Each flight's counts of a day are all that is kept about readers, and the reports, the check of what was sold and the sponsor's results are read from them.
 
-![The records as boxes with arrows: prospect, proposal, request, package and discount code; sponsor, order, payments and credit, invoices; creative, flight, placement and site; counts of each day, reports, sold and got, and the sponsor's results](tour/tour-map.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/records-dark.png">
+  <img src="graphics/records.png" alt="The records as boxes with arrows: prospect, proposal, request, package and discount code; sponsor, order, payments and credit, invoices; creative, flight, placement and site; counts of a day, reports and files, sold and got, and the sponsor’s results." width="720">
+</picture>
 
 What holds them to their rules is in [What can never happen](never.md).
 

@@ -778,6 +778,14 @@ figcaption {
 	border: 1px solid var(--line);
 	border-radius: 0.4rem;
 }
+/* A drawing has its own edge. */
+.text picture {
+	display: block;
+	margin: 1.25rem 0;
+}
+.text picture img {
+	border: 0;
+}
 .text li + li {
 	margin-top: 0.4rem;
 }

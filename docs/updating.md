@@ -48,6 +48,11 @@ An update can install without you opening GitHub again. Turn it on once: in the 
 
 A release then goes like this:
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/update-dark.png">
+  <img src="graphics/update.png" alt="A line of days. Day 0: a version is released. Day 3: your copy proposes it as a pull request and runs its checks. Day 4: it is merged and deployed if they passed. Any day: you can go back." width="720">
+</picture>
+
 1. It has to be out for three days, so that a bad one can be withdrawn before it reaches you.
 2. The **Update** workflow offers it as a pull request and starts its checks. Close it to stay on the version you have.
 3. The next day it is merged, if the checks passed, and Cloudflare deploys it. You get an email if your server can send them, and the Overview says it for a week.

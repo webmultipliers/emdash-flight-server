@@ -6,6 +6,11 @@ How you get sponsors to ask, and at what price, is in [Selling to sponsors](sell
 
 ## What happens to a request
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/booking-dark.png">
+  <img src="graphics/booking.png" alt="Nine steps by who does them. Your sponsor asks, you answer with a draft, the server holds the days, the sponsor approves and pays, you authorize, the server shows the ad and compares what was sold with what they got, the sponsor reads the results, and you renew." width="720">
+</picture>
+
 1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, for an image ad or a banner, and [one is enough for every size](selling.md#one-picture-in-every-size). They can't ask for days when the package's share of voice is already sold.
 2. **It waits under Requests.** Its picture stays private until you book it. A request holds no days.
 3. **You answer.** Press **Make it a draft booking**, and the sponsor, the ad, the order and its flights are made as a draft. It holds its days for 14 days, unless you choose otherwise. Or decline it. Then it is deleted after 90 days.
@@ -142,6 +147,11 @@ The screen of an order and of a flight says so under **Did it get what it was so
 
 - **Its part**: the share of the views it was sold, as it was on each day. If you changed the share, the days before keep the old one.
 - **It got**: how much of what its placement was asked for it really had.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/week-dark.png">
+  <img src="graphics/week.png" alt="Seven bars, one for each day of a made-up week: a sponsor who bought 25% of the views got between 23.2% and 26.1% each day, and 24.6% in all. A dashed line marks the 25%." width="720">
+</picture>
 
 | Result | What it means |
 | --- | --- |

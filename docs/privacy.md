@@ -6,6 +6,11 @@ For whoever runs a server, to write their privacy policy and to answer when some
 
 The script sets no cookie. It stores nothing on a reader's device unless the reader asks it to, as said below. The server keeps totals: how often an ad was asked for, served, seen and clicked, for each day, placement and flight. Nothing in them is about one person.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/kept-dark.png">
+  <img src="graphics/kept.png" alt="A table of the three requests of one ad. The script says which website it is, and nothing is kept. The question says the place, the room and which listed pages and topics fit, and adds one to the day’s total. The count sends a random code with served, seen or click, adds to the total and keeps the code for about two days. Never kept: a cookie, the page’s address, the reader’s IP address, a profile." width="720">
+</picture>
+
 An HTML ad is someone else's code. It runs in a frame that can't read your page or set cookies for your website or this server, and this server gives it nothing about the reader. But it can load files, tags and trackers from other companies, as on any ad server, and those then learn the reader's IP address and browser. The creative's screen names the ones its HTML mentions, though a script can add more. If you run such ads, say so in your privacy policy, and ask readers for consent where the law wants it. The server can hold them back until your consent tool says yes: [Consent](consent.md) has that, and what each kind of ad uses. Every other kind of ad loads nothing from anyone but your server.
 
 Where ads wait for consent, the script reads what your website's consent tool says and sends one word with its question for an ad: that the reader allows everyone, nobody or some companies by their number, or that there is no tool. The server also looks whether the browser sends Global Privacy Control. Both are used to choose the ad and are kept nowhere. The choice itself, as the tools write it, never reaches the server. A tag that asks for it gets it in the reader's browser.

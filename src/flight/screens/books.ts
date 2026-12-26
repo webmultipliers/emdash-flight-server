@@ -4,18 +4,25 @@ import type { ActionElement, Block } from "@emdash-cms/blocks/server";
 
 import { type Bookish, DATES, NAMES, PROGRAMS, type Papers } from "../books.ts";
 import type { Earned } from "../earned.ts";
+import type { Site } from "../sites.ts";
 import { inMonth } from "../time.ts";
 import { heading, typed } from "./shared.ts";
 
 const several = (many: number, one: string): string => `${many} ${one}${many === 1 ? "" : "s"}`;
 
-export function accounting({ books, papers }: Bookish, month: Earned, server: string, given: Record<string, string>): Block[] {
+export function accounting(
+	{ books, papers }: Bookish,
+	month: Earned,
+	sites: Pick<Site, "name" | "key">[],
+	server: string,
+	given: Record<string, string>,
+): Block[] {
 	const was = (field: string, or: string) => typed(given, "books", field) ?? or;
-	const link = (label: string, file: string, { month: at, currency }: Pick<Papers, "month" | "currency">): ActionElement => ({
+	const link = (label: string, file: string, { month: at, currency }: Pick<Papers, "month" | "currency">, site = ""): ActionElement => ({
 		type: "link",
 		label,
 		appearance: "secondary",
-		target: { kind: "external", url: `${server}/_emdash/admin/flight-books.csv?${new URLSearchParams({ file, month: at, currency })}` },
+		target: { kind: "external", url: `${server}/_emdash/admin/flight-books.csv?${new URLSearchParams({ file, month: at, currency, ...(site && { site }) })}` },
 	});
 	const over = [...month.months.filter((one) => one.month < month.open), ...papers].map((one) => `${one.month} ${one.currency}`);
 	const mixed = new Set(over.map((one) => one.slice(8))).size > 1;
@@ -64,6 +71,32 @@ export function accounting({ books, papers }: Bookish, month: Earned, server: st
 						],
 					}),
 				)
+			: []),
+		...(books && rows.length > 0 && sites.length > 1
+			? [
+					{
+						type: "accordion",
+						label: "Files for one website",
+						block_id: "books-sites",
+						default_open: false,
+						blocks: [
+							{
+								type: "context",
+								text: "For a website with books of its own. Import these or the files above, never both.",
+							},
+							...rows.flatMap((one): Block[] => [
+								{ type: "section", text: one.said },
+								{
+									type: "actions",
+									elements: sites.flatMap(({ name, key }) => [
+										link(`${name}: journal`, "journal", one, key),
+										...(books.payments === "invoices" && one.its && one.its.invoices > 0 ? [link(`${name}: invoices`, "invoices", one, key)] : []),
+									]),
+								},
+							]),
+						],
+					} as Block,
+				]
 			: []),
 		...left.map((one): Block => ({ type: "context", text: one })),
 		{

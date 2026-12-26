@@ -12,6 +12,8 @@ import { earnedLines, openMonth } from "./earned.ts";
 import { COUNTS, fromUnits } from "./orders.ts";
 import { cell } from "./report.ts";
 import { ready } from "./schema.ts";
+import { FOR_SITE } from "./scope.ts";
+import type { Site } from "./sites.ts";
 import { Problem, type Values } from "./store.ts";
 import { addDays, inMonth } from "./time.ts";
 
@@ -84,28 +86,36 @@ export interface Entry {
 
 const lastDay = (month: string): string => addDays(`${addDays(`${month}-28`, 4).slice(0, 7)}-01`, -1);
 
-/** A month in one currency, order by order. It always adds up to 0. */
-export async function journalOf(db: D1Database, month: string, currency: string, withPayments: boolean, now: number): Promise<Entry[]> {
-	const lines = (await earnedLines(db, month, month, now)).filter((one) => one.currency === currency);
-	const days = [`${month}-01`, lastDay(month), currency];
+/**
+ * A month in one currency, order by order. It always adds up to 0. With a site,
+ * it is of the orders on that one: an order that was deleted is on none, so
+ * only the journal of all of them has it.
+ */
+export async function journalOf(db: D1Database, month: string, currency: string, withPayments: boolean, now: number, site = 0): Promise<Entry[]> {
+	const every = (await earnedLines(db, month, month, now)).filter((one) => one.currency === currency);
+	const days = [`${month}-01`, lastDay(month), currency, site];
+	const here = `(?4 = 0 OR ${FOR_SITE("id")} = ?4)`;
 	const [money, credit, owners] = await db.batch([
 		db
 			.prepare(
 				`SELECT p.order_id AS "order", s.name AS sponsor, SUM(MAX(p.amount, 0)) AS came, SUM(MIN(p.amount, 0)) AS back, NOT ${COUNTS("p")} AS apart FROM payments p JOIN orders o ON o.id = p.order_id JOIN sponsors s ON s.id = o.sponsor_id
-				WHERE p.day BETWEEN ?1 AND ?2 AND o.currency = ?3 GROUP BY 1, apart ORDER BY 1, apart`,
+				WHERE p.day BETWEEN ?1 AND ?2 AND o.currency = ?3 AND ${here} GROUP BY 1, apart ORDER BY 1, apart`,
 			)
 			.bind(...days),
 		db
 			.prepare(
 				`SELECT c.order_id AS "order", s.name AS sponsor, -SUM(c.amount) AS amount FROM credits c JOIN orders o ON o.id = c.order_id JOIN sponsors s ON s.id = o.sponsor_id
-				WHERE c.kind IN ('used', 'back') AND c.day BETWEEN ?1 AND ?2 AND c.currency = ?3 GROUP BY 1 ORDER BY 1`,
+				WHERE c.kind IN ('used', 'back') AND c.day BETWEEN ?1 AND ?2 AND c.currency = ?3 AND ${here} GROUP BY 1 ORDER BY 1`,
 			)
 			.bind(...days),
 		db
-			.prepare("SELECT o.id, s.name FROM orders o JOIN sponsors s ON s.id = o.sponsor_id WHERE o.id IN (SELECT value FROM json_each(?))")
-			.bind(JSON.stringify([...new Set(lines.map((one) => one.order_id))])),
+			.prepare(
+				`SELECT o.id, s.name FROM orders o JOIN sponsors s ON s.id = o.sponsor_id WHERE o.id IN (SELECT value FROM json_each(?1)) AND (?2 = 0 OR ${FOR_SITE("id")} = ?2)`,
+			)
+			.bind(JSON.stringify([...new Set(every.map((one) => one.order_id))]), site),
 	]);
 	const whose = new Map((owners.results as { id: number; name: string }[]).map((one) => [one.id, one.name]));
+	const lines = site === 0 ? every : every.filter((one) => whose.has(one.order_id));
 	const both = (debit: Account, against: Account, amount: number, about: Omit<Entry, "account" | "amount">): Entry[] =>
 		amount === 0
 			? []
@@ -174,10 +184,10 @@ const XERO_TRACKING = ["TrackingName1", "TrackingOption1", "TrackingName2", "Tra
 const blank = (many: number): string[] => Array.from({ length: many }, () => "");
 
 /** A journal in the columns its program reads. Pure. */
-export function journalFile(entries: Entry[], books: Books, month: string, currency: string): string {
+export function journalFile(entries: Entry[], books: Books, month: string, currency: string, site?: Pick<Site, "name" | "key">): string {
 	const lines = fitted(entries, MOST[books.program]);
 	const day = dated(lastDay(month), books);
-	const name = `Advertising ${inMonth(month)}, ${currency}`;
+	const name = `Advertising ${inMonth(month)}, ${currency}${site ? `, ${site.name}` : ""}`;
 	if (books.program === "xero")
 		return file(
 			[
@@ -193,7 +203,7 @@ export function journalFile(entries: Entry[], books: Books, month: string, curre
 		[
 			["Journal No.", "Journal Date", "Account Name", "Description", "Debits", "Credits"],
 			...lines.map((one) => [
-				...[`ADS-${month}-${currency}`, day, books[one.account], one.about],
+				...[`ADS-${month}-${currency}${site ? `-${site.key}` : ""}`, day, books[one.account], one.about],
 				...(one.amount > 0 ? [{ units: one.amount }, ""] : ["", { units: -one.amount }]),
 			]),
 		],
@@ -214,14 +224,14 @@ interface Billed {
 }
 
 /** A month's invoices and credit notes in one currency, in the order of their numbers. */
-export const documentsOf = async (db: D1Database, month: string, currency: string): Promise<Billed[]> =>
+export const documentsOf = async (db: D1Database, month: string, currency: string, site = 0): Promise<Billed[]> =>
 	(
 		await db
 			.prepare(
 				`SELECT i.code, i.kind, i.day, i.due, i.amount, i.tax, s.name AS sponsor, json_extract(i.words, '$.about') AS about, COALESCE(json_extract(i.words, '$.reference'), '') AS reference
-				FROM invoices i JOIN sponsors s ON s.id = i.sponsor_id WHERE i.day BETWEEN ? AND ? AND i.currency = ? ORDER BY i.site_id, i.number`,
+				FROM invoices i JOIN sponsors s ON s.id = i.sponsor_id WHERE i.day BETWEEN ?1 AND ?2 AND i.currency = ?3 AND (?4 = 0 OR i.site_id = ?4) ORDER BY i.site_id, i.number`,
 			)
-			.bind(`${month}-01`, lastDay(month), currency)
+			.bind(`${month}-01`, lastDay(month), currency, site)
 			.all<Billed>()
 	).results;
 
@@ -273,10 +283,14 @@ export async function booksFile(db: D1Database, asked: URLSearchParams, now: num
 	if (!books) return "Name your accounts first, on the Reports screen.";
 	if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month) || !/^[A-Z]{3}$/.test(currency)) return "Choose a month on the Reports screen.";
 	if (month >= openMonth(now)) return `${inMonth(month)} isn’t over yet. Its files are there once it is.`;
-	const name = `${books.program}-${kind}-${month}-${currency.toLowerCase()}.csv`;
-	if (kind === "invoices" && books.payments === "invoices") return { name, text: invoiceFile(await documentsOf(db, month, currency), books, currency) };
+	const key = asked.get("site") ?? "";
+	const site = key ? await db.prepare("SELECT id, name, key FROM sites WHERE key = ?").bind(key).first<Pick<Site, "id" | "name" | "key">>() : undefined;
+	if (site === null) return "There is no such website any more.";
+	const name = `${books.program}-${kind}-${month}-${currency.toLowerCase()}${site ? `-${site.key}` : ""}.csv`;
+	if (kind === "invoices" && books.payments === "invoices")
+		return { name, text: invoiceFile(await documentsOf(db, month, currency, site?.id), books, currency) };
 	if (kind !== "journal") return "There is no such file.";
-	return { name, text: journalFile(await journalOf(db, month, currency, books.payments === "journal", now), books, month, currency) };
+	return { name, text: journalFile(await journalOf(db, month, currency, books.payments === "journal", now, site?.id), books, month, currency, site) };
 }
 
 /** What a month's documents are, for the screen: how many there are, and what a file can't say. */

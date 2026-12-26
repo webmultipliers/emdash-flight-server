@@ -379,7 +379,9 @@ export function reports(
 				},
 				{
 					label: "Earned by month",
-					blocks: month ? [...byMonth(month, all), ...(shared?.books && sponsor === 0 ? accounting(shared.books, month, server, shared.given) : [])] : [],
+					blocks: month
+						? [...byMonth(month, all), ...(shared?.books && sponsor === 0 ? accounting(shared.books, month, all.sites, server, shared.given) : [])]
+						: [],
 				},
 				{ label: "Invoices", blocks: papers ? invoiceTable(papers) : [] },
 				...(month && shared ? [{ label: "Shares", blocks: splitting(month, shared, all, shared.given) }] : []),

@@ -8,6 +8,7 @@ import { bookish, booksFile, type Entry, fitted, journalOf, saveBooks } from "..
 import { giveCredit, useCredit } from "../src/flight/credits.ts";
 import { earned } from "../src/flight/earned.ts";
 import { writeInvoice, writeNote } from "../src/flight/invoices.ts";
+import { accounting } from "../src/flight/screens/books.ts";
 import { ACTOR, add, NOW, setUp } from "./helpers.ts";
 
 const at = (day: string) => Date.parse(`${day}T18:00:00Z`) / 1000;
@@ -92,6 +93,33 @@ test("with invoices, payments stay out of the journal, and a credit note is name
 	);
 	await saveBooks(db, { ...QUICKBOOKS, payments: "invoices", received: "" });
 	assert.match(String((await file({ file: "invoices" }))[1]), /^SHOP-0001,"'=Northwind, Inc\.",01\/20\/2027,.*,Advertising,.*,1,900\.00,900\.00,USD$/);
+});
+
+test("with several websites, each has files of its own that add up to those of all", async () => {
+	const { db, file, site, orderValues, flightValues } = await month();
+	const other = await add(db, "sites", { name: "Blog", key: "blog", domains: "blog.example", time_zone: "America/New_York" });
+	const there = await add(db, "placements", { site_id: String(other), name: "Top", key: "top", selector: "" });
+	const second = await add(db, "orders", { ...orderValues, amount: "70" });
+	await add(db, "flights", { ...flightValues, order_id: String(second), placement_id: String(there) });
+	await recordPayment(db, second, { amount: "70", day: "2027-01-09" }, ACTOR, NOW);
+	const sorted = (some: Entry[]) => some.map((one) => JSON.stringify(one)).sort();
+	const [all, here, blog] = await Promise.all([0, site, other].map((one) => journalOf(db, "2027-01", "USD", true, LATER, one)));
+	assert.deepEqual(sorted([...here, ...blog]), sorted(all));
+	assert.deepEqual([...new Set(blog.map((one) => one.order))], [second]);
+	await saveBooks(db, QUICKBOOKS);
+	assert.match(String((await file({ site: "blog" }))[1]), /^ADS-2027-01-USD-blog,/);
+	assert.match(String(await file({ site: "gone" })), /no such website/);
+	const reported = await earned(db, { sponsor: 0, to: "2027-02-10" }, LATER);
+	const shown = async (sites: { name: string; key: string }[]) =>
+		JSON.stringify(accounting(await bookish(db, LATER), reported, sites, "https://ads.example", {}));
+	assert.match(
+		await shown([
+			{ name: "Blog", key: "blog" },
+			{ name: "Shop", key: "shop" },
+		]),
+		/Blog: journal.*currency=USD&site=blog/,
+	);
+	assert.doesNotMatch(await shown([{ name: "Shop", key: "shop" }]), /one website/);
 });
 
 test("there is a file only for a month that is over, once the accounts are named", async () => {

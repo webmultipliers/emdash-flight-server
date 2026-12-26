@@ -16,20 +16,36 @@ import { type Desk, id, load, some, type Tool, tool, UNTRUSTED } from "./shared.
 
 const at = (seconds: number): string | undefined => (seconds > 0 ? new Date(seconds * 1000).toISOString() : undefined);
 
-/** A page of the guide as words, with its headings, lists and links kept. */
-export const wordsOf = (html: string): string =>
-	html
-		.replace(/<(script|style|picture)[\s\S]*?<\/\1>/g, "")
-		.replace(/<h(\d)[^>]*>/g, (_, level: string) => `\n\n${"#".repeat(Number(level))} `)
-		.replace(/<li[^>]*>/g, "\n- ")
-		.replace(/<\/t[dh]>/g, " | ")
-		.replace(/<(p|tr|pre|table|\/h\d)[^>]*>/g, "\n")
-		.replace(/<a [^>]*href="(https?:[^"]*)"[^>]*>([\s\S]*?)<\/a>/g, "$2 ($1)")
-		.replace(/<[^>]*>/g, "")
-		.replace(/&(lt|gt|quot|#39|amp);/g, (_, name: string) => ({ lt: "<", gt: ">", quot: '"', "#39": "'", amp: "&" })[name] as string)
+const SIGNS: Record<string, string> = { lt: "<", gt: ">", quot: '"', "#39": "'", amp: "&" };
+const BREAKS = ["p", "tr", "pre", "table"];
+const SILENT = ["script", "style", "picture"];
+
+/** A page of the guide as words, with its headings, lists and links kept. It is read piece by piece, and is text for Claude, never HTML again. */
+export function wordsOf(html: string): string {
+	let words = "";
+	let silent = "";
+	let link = "";
+	for (const [piece, close, tag, rest] of html.matchAll(/<![^>]*>|<(\/?)([a-z]\w*)([^>]*)>|[^<]+|</gi)) {
+		const name = tag?.toLowerCase();
+		if (silent) {
+			if (close && name === silent) silent = "";
+		} else if (piece.startsWith("<!")) continue;
+		else if (name === undefined) words += piece.replace(/&(lt|gt|quot|#39|amp);/g, (_, sign: string) => SIGNS[sign]);
+		else if (!close && SILENT.includes(name)) silent = name;
+		else if (/^h\d$/.test(name)) words += close ? "\n" : `\n\n${"#".repeat(Number(name[1]))} `;
+		else if (name === "li" && !close) words += "\n- ";
+		else if ((name === "td" || name === "th") && close) words += " | ";
+		else if (BREAKS.includes(name) && !close) words += "\n";
+		else if (name === "a") {
+			if (close && link) words += ` (${link})`;
+			link = close ? "" : (/ href="(https?:[^"]*)"/.exec(rest)?.[1] ?? "");
+		}
+	}
+	return words
 		.replace(/[ \t]+\n/g, "\n")
 		.replace(/\n{3,}/g, "\n\n")
 		.trim();
+}
 
 /** The file that waits, what it would become, and what is still asked about it: what the Backup screen shows. */
 async function theImport({ db, now }: Desk) {

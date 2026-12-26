@@ -50,6 +50,7 @@ test("the guide is read page by page, as words", async () => {
 	assert.match((await call("guide", { page: "start", part: "Else" })).error, /Add a site, Then/);
 	assert.match((await call("guide", { page: "nothing" })).error, /There are start/);
 	assert.equal(wordsOf('<p>See <a class="x" href="https://a.example/">this</a> &lt;b&gt;</p>'), "See this (https://a.example/) <b>");
+	assert.equal(wordsOf("<h2>One</h2><!-- no --><script>if (a < b) x()</script ><STYLE>p{}</STYLE><p>Two</p>"), "## One\n\nTwo", "what isn't shown is left out");
 });
 
 test("the accounts are named, and a month's file is made", async () => {

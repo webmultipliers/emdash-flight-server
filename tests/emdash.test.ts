@@ -9,12 +9,15 @@ import { DatabaseSync } from "node:sqlite";
 import { after, test } from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { hashPrefixedToken } from "@emdash-cms/auth";
 import { OptionsRepository, setSiteSettings } from "emdash";
 import { runMigrations } from "emdash/db";
 import { createDialect } from "emdash/db/sqlite";
+import { z } from "zod";
 
 import { ADMINISTRATOR, alerting, type Mailer, sendAlerts } from "../src/flight/alerts.ts";
 import { settleAddress } from "../src/flight/address.ts";
+import { askedPage, readAskedFor } from "../src/flight/asked.ts";
 import { backup, restore, sizeOf } from "../src/flight/backup.ts";
 import { images, sized } from "../src/flight/library.ts";
 import { addToLibrary, fromLibrary } from "../src/flight/pictures.ts";
@@ -290,4 +293,62 @@ test("consent to the tools is worked out once, not once for every tool", async (
 	tools[0].description += " And more.";
 	assert.deepEqual(await runtime.getEnabledPluginMcpTools(), [], "a tool that changed needs a new yes");
 	for (const { input } of Object.values(TOOLS)) delete (input as unknown as { _zod: { toJSONSchema?: unknown } })._zod.toJSONSchema;
+});
+
+test("what an AI app asks EmDash for is kept with its app and its end, and EmDash's own log is behind it", async () => {
+	const { kysely, sqlite, DB, migrate } = await emdash();
+	await migrate();
+	enroll(sqlite, "first", ADMINISTRATOR);
+	const token = "ec_oat_of-an-app";
+	sqlite.prepare("INSERT INTO _emdash_oauth_clients (id, name, redirect_uris) VALUES ('c1', 'Codex', '[]')").run();
+	sqlite
+		.prepare(
+			"INSERT INTO _emdash_oauth_tokens (token_hash, token_type, user_id, scopes, client_type, expires_at, client_id) VALUES (?, 'access', 'first', '[]', 'mcp', '2099-01-01', 'c1')",
+		)
+		.run(hashPrefixedToken(token));
+	sqlite
+		.prepare(
+			"INSERT INTO audit_logs (id, timestamp, actor_id, actor_ip, action, resource_type, resource_id, status) VALUES (?, datetime('now', '-1 day'), 'first', '198.51.100.1', 'plugin_tool_invoke', 'plugin_mcp_tool', 'flight__find', 'success')",
+		)
+		.run("01".padEnd(26, "0"));
+	const { db } = await setUp();
+	Object.assign(env, { FLIGHT_DB: db, DB });
+	const tool = { pluginId: "flight", name: "get", description: "", route: "tools/get", permission: "plugins:manage", destructive: false };
+	const ask = async (name: string, tokenScopes: string[], data: object = {}) => {
+		const url = new URL("https://ads.example/_emdash/api/mcp");
+		const request = new Request(url, {
+			method: "POST",
+			headers: { "Content-Type": "application/json", Accept: "application/json, text/event-stream", Authorization: `Bearer ${token}` },
+			body: JSON.stringify({ jsonrpc: "2.0", id: 7, method: "tools/call", params: { name, arguments: { kind: "orders", id: 9 } } }),
+		});
+		const context = {
+			...{ url, request, params: {}, cache: { enabled: false } },
+			locals: {
+				...{ user: { id: "first", email: "first@example.com", role: ADMINISTRATOR }, tokenScopes },
+				emdash: {
+					...{ db: kysely, config: {}, handlePluginMcpDenied: async () => {} },
+					getEnabledPluginMcpTools: async () => [{ ...tool, inputSchema: z.looseObject({}), outputSchema: z.looseObject({}) }],
+					handlePluginMcpTool: async () => ({ success: true, data }),
+				},
+			},
+		};
+		return (await onRequest(context, () => mcp(context))).text();
+	};
+	assert.match(await ask("flight__get", ["mcp:tools:flight"], { record: {} }), /structuredContent/);
+	await ask("flight__get", ["mcp:tools:flight"], { error: "There is no order 9." });
+	await ask("flight__get", ["media:read"]);
+	await ask("flight__gone", ["mcp:tools:flight"]);
+	const look = () => askedPage(db, DB, readAskedFor({}), Math.floor(Date.now() / 1000));
+	// What came of the last one is written after its answer.
+	for (let turn = 0; turn < 100 && (await look()).lines.some((one) => one.came === "running"); turn++) await new Promise((done) => setTimeout(done, 10));
+	assert.deepEqual(
+		(await look()).lines.map((one) => [one.tool, one.came, one.app, one.who, one.sent]),
+		[
+			["flight__gone", "failed", "Codex", "first@example.com", '{"kind":"orders","id":9}'],
+			["flight__get", "denied", "Codex", "first@example.com", '{"kind":"orders","id":9}'],
+			["flight__get", "refused", "Codex", "first@example.com", '{"kind":"orders","id":9}'],
+			["flight__get", "done", "Codex", "first@example.com", '{"kind":"orders","id":9}'],
+			["flight__find", "done", "", "first@example.com", ""],
+		],
+	);
 });

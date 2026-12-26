@@ -1,6 +1,7 @@
 /** The records, as Flight's screens read and change them. Every change is logged in its own transaction. */
 
 import { isFilm } from "./limits.ts";
+import { forgetNamed } from "./asked.ts";
 import { ADS_OF, adsOf, HOLDS, holds, MOST_ADS, MOST_TURNS, readMore, writeMore } from "./ads.ts";
 import { leadsTo, LINK_KEY, PLACES } from "./clicks.ts";
 import {
@@ -2124,6 +2125,7 @@ export async function forget(db: D1Database, id: number, actor: Actor, now: numb
 		db
 			.prepare("UPDATE changes SET what = 'Changed' WHERE record = 'sponsor' AND record_id = ? AND (what LIKE '%contact from%' OR what LIKE '%name from “%')")
 			.bind(id),
+		forgetNamed(db, id),
 		// A sponsor can be a person, and their name is then no longer said to readers.
 		db.prepare("UPDATE sponsors SET contact = '', billing = '', notes = '', facts = '', listed = 0 WHERE id = ?").bind(id),
 		...["orders", "creatives"].map((one) => db.prepare(`UPDATE ${one} SET facts = '' WHERE sponsor_id = ?`).bind(id)),

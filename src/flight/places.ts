@@ -16,6 +16,7 @@ export type View =
 	| "test"
 	| "trial"
 	| "ai"
+	| "asked"
 	| "staff"
 	| "version"
 	| "accounts"
@@ -66,6 +67,7 @@ export const PAGES: MenuPage[] = [
 		{ view: "staff", label: "People", icon: "user-gear" },
 		{ view: "connections", label: "Connections", icon: "link" },
 		{ view: "ai", label: "AI", icon: "robot" },
+		{ view: "asked", label: "AI requests", icon: "list" },
 		{ view: "backup", label: "Backup", icon: "download" },
 		{ view: "version", label: "Version", icon: "git-branch" },
 	]),

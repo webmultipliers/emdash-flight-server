@@ -71,6 +71,7 @@ const STAYS: Record<string, string> = {
 	"pick-use": "A person has to see the spot.",
 	"view-save": "A view is how one person left a list. The list tool takes the same choices.",
 	"view-drop": "The same.",
+	asked: "It looks through what AI apps asked for, which is there to check on them.",
 };
 
 test("every action of the admin has a tool, or a reason not to", () => {

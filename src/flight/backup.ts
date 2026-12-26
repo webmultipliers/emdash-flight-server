@@ -99,6 +99,8 @@ export const LEFT_OUT = [
 	"watched",
 	"jobs",
 	"failures",
+	// It says who asked from where, for some months.
+	"ai_calls",
 	"picks",
 	// The secret of a sponsor's system. After a backup is restored, they get a new one.
 	"tellers",

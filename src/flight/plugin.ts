@@ -104,6 +104,7 @@ import { offered, unlist } from "./waiting.ts";
 import { newsOf, VERSION, versionsRun } from "./updates.ts";
 import { isPlan, metered, setPlan, usage } from "./usage.ts";
 import { activity, namedIn, readLooking } from "./activity.ts";
+import { askedPage, readAskedFor } from "./asked.ts";
 import { dropTemplate, fill, FROM, keepTemplate, saveTemplate, takeTemplate, templatesOf } from "./templates.ts";
 import { addNote, closeNote, isNoted, notesOf, readersOf, waitingFor } from "./notes.ts";
 import { dropView, type Looks, saveView, viewsFor } from "./views.ts";
@@ -200,6 +201,7 @@ async function act(
 	if (interaction.type === "form_submit") {
 		if (action === "book") return { place: { view: "orders", id: (await book(db, interaction.values, actor, now)).id }, done: "Booked." };
 		if (action === "report") return { place: { view: "reports", given: typedText(interaction.values) } };
+		if (action === "asked") return { place: { view: "asked", given: typedBack(interaction.values) } };
 		if (action === "activity") return { place: { view: "activity", given: typedBack(interaction.values) } };
 		if (action === "test") return { place: { view: "test", given: typedBack(interaction.values) } };
 		if (action === "trial") return { place: { view: "trial", given: typedBack(interaction.values) } };
@@ -985,6 +987,10 @@ export function createPlugin() {
 					// Nobody chose anything, or it is of a kind that is changed one at a time.
 					if (place.id === "many" && (!isChangeable(place.view) || !place.given?.ids)) place = { view: place.view };
 					const team = place.view === "activity" ? await activity(db, readLooking(place.given ?? {}), { sites, all: person.job === undefined }) : undefined;
+					const requests =
+						place.view === "asked"
+							? await askedPage(db, bindings.DB, readAskedFor(place.given ?? {}), now, typeof place.id === "number" ? place.id : undefined)
+							: undefined;
 					let all = team ? await namedIn(db, team.lines, now, sites) : await read(place);
 					const lost = isListed(place.view) && typeof place.id === "number" && !all[place.view].some((one) => one.id === place.id);
 					// A record that is gone leaves the list it was in.
@@ -1142,6 +1148,7 @@ export function createPlugin() {
 							usage: view === "overview" && !person.job ? await usage(db, now) : undefined,
 							guide,
 							activity: team,
+							requests,
 							templates: templates && { list: templates, takes: person.job === undefined, ...(filled && { filled }) },
 							limited: person.job !== undefined,
 							notes: one ? { its: await notesOf(db, one.view, one.id), readers: await readersOf(db, bindings.DB, one.view, one.id), me: who.id } : undefined,

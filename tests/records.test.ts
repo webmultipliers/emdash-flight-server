@@ -441,6 +441,7 @@ test("every list, form and record can be drawn", async () => {
 			view === "test" ||
 			view === "trial" ||
 			view === "ai" ||
+			view === "asked" ||
 			view === "connections" ||
 			view === "staff" ||
 			view === "accounts" ||
@@ -452,7 +453,12 @@ test("every list, form and record can be drawn", async () => {
 			assert.equal(
 				blocks.some((block) => block.type === "form" || (block.block_id?.startsWith("tabs-") && JSON.stringify(block).includes(`"save:${view}:${id}"`))),
 				// The Overview has the guide's own form until an ad was served.
-				view === "overview" || view === "reports" || view === "activity" || view === "test" || ((!only || view === "accounts") && id !== undefined),
+				view === "overview" ||
+					view === "reports" ||
+					view === "activity" ||
+					view === "asked" ||
+					view === "test" ||
+					((!only || view === "accounts") && id !== undefined),
 				`${view} ${id}`,
 			);
 		}

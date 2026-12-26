@@ -71,10 +71,13 @@ export async function issue(showing: Showing, secret: string): Promise<string> {
 	return `${body}.${await sign(body, secret)}`;
 }
 
+const TOKEN = /^((\d{1,15})\.(\d{1,15})\.(\d{1,15})\.(\d{1,15})\.(\d{1,12})\.[a-f0-9]{32})\.([a-f0-9]{64})$/;
+/** Whether something has the form of a token. Whether this server made it is another question. */
+export const isToken = (one: unknown): one is string => typeof one === "string" && one.length <= 256 && TOKEN.test(one);
+
 /** Read a token, or null for anything this server didn't make. Says nothing about its age. */
 export async function open(token: unknown, secret: string): Promise<Showing | null> {
-	if (typeof token !== "string" || token.length > 256) return null;
-	const found = /^((\d{1,15})\.(\d{1,15})\.(\d{1,15})\.(\d{1,15})\.(\d{1,12})\.[a-f0-9]{32})\.([a-f0-9]{64})$/.exec(token);
+	const found = isToken(token) && TOKEN.exec(token);
 	if (!found) return null;
 	if (!(await signed(found[1], found[7], secret))) return null;
 	const [site, placement, flight, creative, issued] = found.slice(2, 7).map(Number);

@@ -17,7 +17,7 @@ An administrator opens **Server**, **Connections**, **Let a program work here**,
   | Read, sell and book | Also changes sponsors, ads, orders and flights, answers requests, and records payments, credit and invoices. It can put an ad live and stop one. |
   | Read, sell, book and manage placements | Also changes placements, packages and discount codes. |
 
-- **Which sites**, if there are several. It then finds nothing of the others, and changes nothing that another site uses too, such as a sponsor with ads on both.
+- **Which sites**, if there are several. It then finds nothing of the others, and changes nothing that another site uses too, such as a sponsor with ads on both. A sponsor's name is there only once on a server, so a key that may add one is told when another site has that name.
 - **Contact details**, off unless you turn them on. Without them, no answer holds a sponsor's or a prospect's contacts, what anyone wrote to you, your own notes and fields, private links, or who works here.
 - **Calls a day**, 2,000 unless you say otherwise. A program that goes wrong stops there, until midnight UTC.
 

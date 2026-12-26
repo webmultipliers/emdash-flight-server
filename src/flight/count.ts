@@ -14,6 +14,7 @@
  * all count on the day the showing was decided.
  */
 
+import { forgetDrawn, minuteOf } from "./drawn.ts";
 import { tidyNotes } from "./notes.ts";
 import { tidyTemplates } from "./templates.ts";
 import { ACT, markOf } from "./acts.ts";
@@ -147,11 +148,12 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 		together?.row ?? "",
 		Number(hosted),
 		act,
+		minuteOf(showing.issued),
 	] as const;
 	/** A statement with the values it names, from ?1 to its last one. */
 	const asking = (sql: string) => db.prepare(sql).bind(...values.slice(0, Math.max(...Array.from(sql.matchAll(/\?(\d+)/g), ([, at]) => Number(at)))));
 
-	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 ceiling, ?9 creative, ?10 issued, ?11 in time to be served, ?12 seconds in view, ?13 what else was done, as its row says it, ?14 the row's name, ?15 from a hosting company, ?16 what else was done.
+	// ?1 day, ?2 site, ?3 flight, ?4 token, ?5 seen, ?6 click, ?7 placement, ?8 ceiling, ?9 creative, ?10 issued, ?11 in time to be served, ?12 seconds in view, ?13 what else was done, as its row says it, ?14 the row's name, ?15 from a hosting company, ?16 what else was done, ?17 the minute it was decided in, where a flight with a goal waits to hear of it.
 	// A token without a row has counted nothing yet. Too late to be served, it never will.
 	const before = `(SELECT 1) LEFT JOIN ${together ? TOGETHER : ALONE} u ON 1 LEFT JOIN totals t ON t.day = ?1 AND t.placement_id = ?7 AND t.flight_id = ?3`;
 	await db.batch([
@@ -167,6 +169,7 @@ export async function count(db: D1Database, body: unknown, origin: string | null
 			) WHERE reason IS NOT NULL
 			ON CONFLICT DO UPDATE SET refused = refused + 1 WHERE refused < ${REFUSED_TALLY}`,
 		),
+		asking(`UPDATE drawn SET so = so - 1 WHERE flight_id = ?3 AND minute = ?17 AND so > 0 AND ?11 AND (SELECT u.found FROM ${before}) IS NULL`),
 		// The day's row names the first ad the flight counted. Another one is also counted apart, so results can be told for each.
 		asking(
 			`INSERT INTO ad_totals (day, placement_id, flight_id, creative_id, served, seen, clicks, seconds, timed)
@@ -267,6 +270,7 @@ export async function purge(db: D1Database, now: number): Promise<void> {
 		templates: () => tidyTemplates(db, now),
 		"checked links": () => forgetFollowed(db, now),
 		"readers of emails": () => forgetMail(db, now),
+		"what was decided and never served": () => forgetDrawn(db, now),
 		"used tokens": () => forgetTokens(db, now),
 		"used tokens from before 0.83.0": () => forgetAlone(db, now),
 	};

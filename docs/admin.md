@@ -190,4 +190,4 @@ An administrator does everything. Anyone else gets one of three jobs, for every 
 1. Open **Server**, **People** and press **Open Users**. Invite them there as a Contributor.
 2. Back under **People**, choose their job and their sites.
 
-Until you choose a job, they see nothing. They never see anything of a site they don't work on. Sites, the script, backups, the version, connections, Claude's access and People stay with administrators.
+Until you choose a job, they see nothing. They never see anything of a site they don't work on. One thing they can find out: a sponsor's name is there only once, so whoever tries to add a sponsor under a name that is taken on another site is told that it is. Sites, the script, backups, the version, connections, Claude's access and People stay with administrators.

@@ -65,7 +65,7 @@ So loads say more than opens and less than readers, and no "seen" is ever counte
 
 An order's screen, a flight's and the placement's say what emails did under **In emails**: loads, how many came from a program that loads pictures ahead, how many had no reader's code, and clicks. A sponsor's results page says the same in its own words, and never a part that was seen. In **Reports**, an email's loads are under Served, and its Seen is 0.
 
-A goal counts loads. A mail service's server asks for the picture, not the reader, so nothing is known about the page, the device or the country. A flight that is limited to some of those doesn't show in an email. Its days and hours work.
+A goal counts loads, and can be passed by the few that come in the same moment. A mail service's server asks for the picture, not the reader, so nothing is known about the page, the device or the country. A flight that is limited to some of those doesn't show in an email. Its days and hours work.
 
 ## What it can't do
 

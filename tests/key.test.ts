@@ -1,10 +1,12 @@
 /** Replacing the key that signs what is shown: what still counts after it, and what doesn't. */
 
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import { test } from "node:test";
 
 import { count } from "../src/flight/count.ts";
-import { dropOldKeys, keyOf, replaceKey } from "../src/flight/key.ts";
+import { decide } from "../src/flight/decide.ts";
+import { dropOldKeys, keyOf, prove, replaceKey } from "../src/flight/key.ts";
 import { preview, previewToken } from "../src/flight/preview.ts";
 import { issue, LIFE } from "../src/flight/tokens.ts";
 import { d1, NOW, setUp } from "./helpers.ts";
@@ -75,4 +77,38 @@ test("a preview link works across a replaced key, until the old one is dropped",
 	await replaceKey(db, NOW + 1, false);
 	assert.deepEqual([await shown(before), await shown(after)], [false, false], "a dropped key opens nothing");
 	assert.ok(await shown(await previewToken(db, creative, ends)));
+});
+
+/** A database that says how often it was asked. */
+function counted(db: D1Database) {
+	const asked = { times: 0 };
+	const batch = (all: D1PreparedStatement[]) => {
+		asked.times++;
+		return db.batch(all);
+	};
+	const prepare = (sql: string) => {
+		asked.times++;
+		return db.prepare(sql);
+	};
+	return { asked, db: { prepare, batch } as unknown as D1Database };
+}
+const madeUp = () => `1.1.1.1.${NOW}.${randomBytes(16).toString("hex")}.${randomBytes(32).toString("hex")}`;
+
+test("tokens nobody can prove cost one look for a whole request, and a few in a while", async () => {
+	const { db: real } = await showing();
+	const { db, asked } = counted(real);
+	const ask = async (many: number) => {
+		const before = asked.times;
+		const shown = Array.from({ length: many }, madeUp);
+		await decide(db, { v: 1, site: "shop", placements: [{ id: "top", token: madeUp() }], shown }, ORIGIN, NOW);
+		return asked.times - before;
+	};
+	await ask(0);
+	const usual = await ask(0);
+	assert.ok((await ask(20)) <= usual + 2, "twenty of them ask for the keys once at most");
+	for (let turn = 0; turn < 10; turn++) await ask(20);
+	assert.ok((await ask(20)) <= usual, "and after a few requests not at all for a while");
+	const before = asked.times;
+	assert.equal(await prove(db, "not a token"), null);
+	assert.equal(asked.times, before);
 });

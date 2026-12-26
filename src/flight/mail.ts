@@ -30,7 +30,7 @@
 import { campaignOf, tagged } from "./utm.ts";
 import { served } from "./creative.ts";
 import { type Mailable, mailable } from "./decide.ts";
-import { type Part, partsOf, settle, stepsOf } from "./engine.ts";
+import { type Part, partsOf, settle, spentBy, stepsOf } from "./engine.ts";
 import { traced } from "./goals.ts";
 import { lastingKey } from "./key.ts";
 import { IMAGE_KEY, IMAGE_TYPES } from "./limits.ts";
@@ -48,10 +48,11 @@ export const KEPT = 5;
 const EMAIL_KEPT = 30;
 /** How long counts wait in memory, in milliseconds, so that a burst is one statement for each ad. */
 export const WAIT = 1500;
-/** The most statements one write of them has, and it writes twice at most: the free plan gives a request 50. */
+/** The most statements one trip to write them has, and how many trips a write makes at most: the free plan gives a request 50. */
 const MOST_STATEMENTS = 20;
-/** The most readers one statement marks: D1 takes 100 values. */
-const MARKS_EACH = 25;
+const MOST_TRIPS = 2;
+/** The most readers one statement marks. */
+const MARKS_EACH = 500;
 /** The most marks that wait. Past it the oldest are dropped, and those readers' links go by the first split. */
 const MOST_WAITING = 5000;
 /** How long a reader's mark is kept after their email was first opened, in days, and the email's own row. */
@@ -140,6 +141,8 @@ interface State extends Mailable {
 	/** How the traffic is split at this moment. */
 	now: Part[];
 	width: number;
+	/** How often each flight's ad was loaded since this was read. */
+	loaded: Map<number, number>;
 }
 
 /**
@@ -170,18 +173,36 @@ async function stateOf(db: D1Database, { site, placement }: Asked, now: number):
 	const before = kept.get(which);
 	if (before && isKept(before, now, KEPT)) return before.value;
 	return together(runningOf<State | null>(db), which, async () => {
-		const found = await mailable(db, site, placement, now);
+		const found = await mailable(db, site, placement, now, unwritten(db));
 		const make = (found: Mailable): State => {
 			const sizes = parts(found.placement.sizes);
 			const visit = { keys: [], device: "", sizes, hour: weekHourIn(now, found.site.time_zone) };
 			return {
 				...found,
 				now: partsOf(found.flights, found.today, visit, stepsOf(found.placement)).map(rounded),
+				loaded: new Map(),
 				width: Number(sizes[0]?.split("x")[0]) || USUAL_WIDTH,
 			};
 		};
 		return keepFirst(kept, which, { at: now, value: found && make(found) }, KEPT, 200);
 	});
+}
+
+/** The loads of each flight that a started Worker counted and the database doesn't know yet. */
+function unwritten(db: D1Database): Map<number, number> {
+	const its = waitingOf(db);
+	const loads = new Map<number, number>();
+	for (const { ads } of [its, ...its.going]) for (const one of ads.values()) loads.set(one.flight, (loads.get(one.flight) ?? 0) + one.loads);
+	return loads;
+}
+
+/** One more load for a flight with a goal. As soon as that is enough, the placement is read again for the next reader. */
+function towards(db: D1Database, state: State, { site, placement }: Asked, id: number): void {
+	const flight = state.flights.find((one) => one.id === id);
+	if (!flight || flight.goal === 0) return;
+	const loads = (state.loaded.get(id) ?? 0) + 1;
+	state.loaded.set(id, loads);
+	if (spentBy({ ...flight, drawn: (flight.drawn ?? 0) + loads }, flight.ends, state.today, flight.weekdays)) states.get(db)?.delete(`${site} ${placement}`);
 }
 
 /** Keep something that was read, unless another reader's was done first and found something. */
@@ -277,14 +298,22 @@ async function drawOf(db: D1Database, placement: number, email: string, reader: 
 }
 
 /** What waits to be written: the counts of each ad, the questions of each placement, and readers' marks. */
-interface Waiting {
+interface Waiting extends Batch {
+	/** What is being written right now. */
+	going: Set<Batch>;
+	/** How often in a row the database refused it. */
+	refused: number;
+	/** When someone last took on to write it, in milliseconds. 0 is nobody. */
+	writing: number;
+}
+/** A part of it, that one trip to the database writes. */
+interface Batch {
 	ads: Map<string, { day: string; site: number; placement: number; flight: number; creative: number; ceiling: number } & Counts>;
 	asked: Map<string, { day: string; placement: number; ceiling: number; requests: number; filled: number }>;
 	marks: Map<string, { email: number; mark: string; ad: Pick<Part, "flight" | "creative"> | null }>;
 	moved: Set<number>;
-	/** When someone last took on to write it, in milliseconds. 0 is nobody. */
-	writing: number;
 }
+const nothingYet = (): Batch => ({ ads: new Map(), asked: new Map(), marks: new Map(), moved: new Set() });
 interface Counts {
 	loads: number;
 	ahead: number;
@@ -297,7 +326,7 @@ const waiting = new WeakMap<D1Database, Waiting>();
 const waitingOf = (db: D1Database): Waiting => {
 	let its = waiting.get(db);
 	if (!its) {
-		its = { ads: new Map(), asked: new Map(), marks: new Map(), moved: new Set(), writing: 0 };
+		its = { ...nothingYet(), going: new Set(), refused: 0, writing: 0 };
 		waiting.set(db, its);
 	}
 	return its;
@@ -317,7 +346,12 @@ function note(db: D1Database, later: Work, wait: number, add: (its: Waiting) => 
 	later(
 		new Promise((done) => setTimeout(done, wait)).then(async () => {
 			try {
-				await write(db);
+				// What was refused is still there, and gets one more try before the next reader comes.
+				await write(db).catch(async (error) => {
+					console.error("[flight] An email's counts:", error);
+					await new Promise((done) => setTimeout(done, wait));
+					await write(db, 1);
+				});
 			} finally {
 				if (its.writing === at) its.writing = 0;
 			}
@@ -325,12 +359,72 @@ function note(db: D1Database, later: Work, wait: number, add: (its: Waiting) => 
 	);
 }
 
-/** Write what waits, in a few statements. What is too much for one request waits for the next. */
-export async function write(db: D1Database, again = true): Promise<void> {
+/** How often in a row a batch may be refused before it is given up: something in it is wrong then, and it would hold up all the others. */
+const MOST_REFUSED = 5;
+
+/** Whether the answer was lost on the way, so that the counts may be written already. They aren't tried again: too few is better than twice. */
+const isLost = (error: unknown): boolean => /connection|lost|time(d )?.?out|reset/i.test(error instanceof Error ? error.message : String(error));
+
+/** Take out what one trip can write, the oldest first. */
+function takeSome(its: Waiting): Batch {
+	const some = nothingYet();
+	/** Move as many as there is room for, and say how many. */
+	const move = <Value>(from: Map<string, Value>, to: Map<string, Value>, room: number): number => {
+		const taken = [...from].slice(0, Math.max(0, room));
+		for (const [key, one] of taken) {
+			from.delete(key);
+			to.set(key, one);
+		}
+		return taken.length;
+	};
+	let room = MOST_STATEMENTS;
+	room -= move(its.asked, some.asked, room);
+	room -= 3 * move(its.ads, some.ads, Math.floor(room / 3));
+	// Two statements are kept for the readers who have their first ad again, and for the emails that have a mark now.
+	move(its.marks, some.marks, (room - 2) * MARKS_EACH);
+	some.moved = new Set(its.moved);
+	its.moved.clear();
+	return some;
+}
+
+/** Put back what the database refused. What came in the meantime is added to it, and a newer mark wins. */
+function putBack(its: Waiting, some: Batch): void {
+	for (const [key, one] of some.asked) {
+		const newer = its.asked.get(key);
+		its.asked.set(key, newer ? { ...one, requests: one.requests + newer.requests, filled: one.filled + newer.filled } : one);
+	}
+	for (const [key, one] of some.ads) {
+		const newer = its.ads.get(key);
+		if (newer) for (const name of Object.keys(counts()) as (keyof Counts)[]) newer[name] += one[name];
+		else its.ads.set(key, one);
+	}
+	for (const [key, one] of some.marks) if (!its.marks.has(key) && its.marks.size < MOST_WAITING) its.marks.set(key, one);
+	for (const email of some.moved) its.moved.add(email);
+}
+
+/** Write what waits, in a few trips. What is too much for one request waits for the next. */
+export async function write(db: D1Database, trips = MOST_TRIPS): Promise<void> {
 	const its = waitingOf(db);
+	for (let trip = 0; trip < trips && its.asked.size + its.ads.size + its.marks.size + its.moved.size > 0; trip++) {
+		const some = takeSome(its);
+		its.going.add(some);
+		try {
+			await db.batch(writing(db, some));
+			its.refused = 0;
+		} catch (error) {
+			if (!isLost(error) && ++its.refused < MOST_REFUSED) putBack(its, some);
+			else its.refused = 0;
+			throw error;
+		} finally {
+			its.going.delete(some);
+		}
+	}
+}
+
+/** The statements that write a batch. */
+function writing(db: D1Database, its: Batch): D1PreparedStatement[] {
 	const statements: D1PreparedStatement[] = [];
-	for (const [key, one] of its.asked) {
-		its.asked.delete(key);
+	for (const one of its.asked.values()) {
 		statements.push(
 			db
 				.prepare(
@@ -340,9 +434,7 @@ export async function write(db: D1Database, again = true): Promise<void> {
 				.bind(one.day, one.placement, one.requests, one.filled, one.ceiling * TALLIED),
 		);
 	}
-	for (const [key, one] of its.ads) {
-		if (statements.length + 3 > MOST_STATEMENTS) break;
-		its.ads.delete(key);
+	for (const one of its.ads.values()) {
 		const counted = one.loads + one.clicks > 0;
 		// As a website's counts are kept (count.ts): the day's row names the first ad its flight counted, and another one is also counted apart.
 		if (counted)
@@ -375,36 +467,30 @@ export async function write(db: D1Database, again = true): Promise<void> {
 				.bind(one.day, one.placement, one.flight, one.creative, one.loads, one.ahead, one.unnamed, one.clicks, one.automatic, one.ceiling * TALLIED),
 		);
 	}
-	const marked = [...its.marks].slice(0, (MOST_STATEMENTS - statements.length) * MARKS_EACH);
-	for (const [key] of marked) its.marks.delete(key);
-	const put = marked.flatMap(([, one]) => (one.ad ? [[one.email, one.mark, one.ad.flight, one.ad.creative]] : []));
+	const marked = [...its.marks.values()];
+	const put = marked.flatMap((one) => (one.ad ? [[one.email, one.mark, one.ad.flight, one.ad.creative]] : []));
 	for (let at = 0; at < put.length; at += MARKS_EACH) {
 		const some = put.slice(at, at + MARKS_EACH);
 		statements.push(
 			db
 				.prepare(
-					`INSERT INTO email_marks (email_id, mark, flight_id, creative_id) VALUES ${some.map(() => "(?, ?, ?, ?)").join(", ")}
+					`INSERT INTO email_marks (email_id, mark, flight_id, creative_id)
+					SELECT value ->> 0, value ->> 1, value ->> 2, value ->> 3 FROM json_each(?) WHERE true
 					ON CONFLICT DO UPDATE SET flight_id = excluded.flight_id, creative_id = excluded.creative_id
 					WHERE flight_id <> excluded.flight_id OR creative_id <> excluded.creative_id`,
 				)
-				.bind(...some.flat()),
+				.bind(JSON.stringify(some)),
 		);
 	}
 	// A reader who has the ad of the first split again needs no mark.
-	const back = Map.groupBy(
-		marked.flatMap(([, one]) => (one.ad ? [] : [one])),
-		(one) => one.email,
-	);
-	for (const [email, readers] of back)
+	const back = marked.filter((one) => !one.ad).map((one) => [one.email, one.mark]);
+	if (back.length > 0)
 		statements.push(
-			db
-				.prepare("DELETE FROM email_marks WHERE email_id = ? AND mark IN (SELECT value FROM json_each(?))")
-				.bind(email, JSON.stringify(readers.map((one) => one.mark))),
+			db.prepare("DELETE FROM email_marks WHERE (email_id, mark) IN (SELECT value ->> 0, value ->> 1 FROM json_each(?))").bind(JSON.stringify(back)),
 		);
-	for (const email of its.moved) statements.push(db.prepare("UPDATE emails SET moved = 1 WHERE id = ? AND moved = 0").bind(email));
-	its.moved.clear();
-	if (statements.length > 0) await db.batch(statements);
-	if (again && its.ads.size + its.marks.size > 0) await write(db, false);
+	if (its.moved.size > 0)
+		statements.push(db.prepare("UPDATE emails SET moved = 1 WHERE id IN (SELECT value FROM json_each(?)) AND moved = 0").bind(JSON.stringify([...its.moved])));
+	return statements;
 }
 
 const counts = (): Counts => ({ loads: 0, ahead: 0, unnamed: 0, hosted: 0, clicks: 0, automatic: 0 });
@@ -510,6 +596,7 @@ export async function picture(db: D1Database, bucket: R2Bucket, asked: Asked, no
 		const shown = ad && adOf(state, ad);
 		const file = shown ? await pictureOf(bucket, shown.ad.row.img) : null;
 		const showing = file ? ad : null;
+		if (!quiet && showing) towards(db, state, asked, showing.flight);
 		if (!quiet)
 			note(db, later, wait, (its) => {
 				tally(its, state, showing, { loads: 1, ahead: sender.ahead ? 1 : 0, unnamed: reader === "" ? 1 : 0, hosted: sender.hosted ? 1 : 0 }, true);

@@ -145,7 +145,7 @@ async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 			.bind(since),
 		db
 			.prepare(
-				`SELECT t.day, c.format, SUM(t.messages) AS messages, SUM(t.served) AS served FROM totals t LEFT JOIN creatives c ON c.id = t.creative_id WHERE t.day >= ? AND t.${ON_PAGES} GROUP BY t.day, c.format`,
+				`SELECT t.day, c.format, SUM(t.messages) AS messages, SUM(t.served) AS served, SUM(CASE WHEN f.goal > 0 THEN t.served ELSE 0 END) AS towards FROM totals t LEFT JOIN creatives c ON c.id = t.creative_id LEFT JOIN flights f ON f.id = t.flight_id WHERE t.day >= ? AND t.${ON_PAGES} GROUP BY t.day, c.format`,
 			)
 			.bind(since),
 		db.prepare(`SELECT day, SUM(served + clicks) AS many FROM ad_totals WHERE day >= ? AND ${ON_PAGES} GROUP BY day`).bind(since),
@@ -162,8 +162,10 @@ async function adsSoFar(db: D1Database, now: number): Promise<SoFar> {
 	// The script comes before the question, as if no browser had kept it. Each placement asked for is a row.
 	for (const one of rows<{ day: string; trips: number; looked: number; requests: number }>(asked))
 		if (one.trips > 0) add(one.day, { requests: one.trips * 2, written: one.requests, read: one.looked + one.requests });
-	for (const one of rows<{ day: string; format: string | null; messages: number; served: number }>(counted))
+	for (const one of rows<{ day: string; format: string | null; messages: number; served: number; towards: number }>(counted))
 		if (one.messages > 0) {
+			// What was decided for a goal is written down until it is served.
+			add(one.day, { written: one.towards * 2, read: one.towards * 2 });
 			add(one.day, { requests: one.messages, written: one.messages * MESSAGE.written, read: one.messages * MESSAGE.read });
 			// The ad's files, as if every reader were new. The first three requests are the script, the question and the count.
 			if (one.format) add(one.day, { requests: one.served * (formatOf(one.format).most.requests - 3) });

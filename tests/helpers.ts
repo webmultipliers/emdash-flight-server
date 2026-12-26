@@ -45,6 +45,7 @@ export function d1(sqlite: DatabaseSync): D1Database {
 			return { results, meta: { changes: after.n - before.n, last_row_id: after.id } };
 		};
 		return {
+			text,
 			bind: (...bound: SQLInputValue[]) => prepare(text, bound),
 			now: run,
 			run: async () => run(),

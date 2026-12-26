@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 
+import { count, purge } from "../src/flight/count.ts";
 import { decide } from "../src/flight/decide.ts";
 import { shapeNote } from "../src/flight/creative.ts";
 import { inspect } from "../src/flight/inspect.ts";
@@ -280,13 +281,42 @@ test("a booking makes every record at once, and pausing its order stops it", asy
 	assert.ok((await shows())?.token);
 });
 
+test("a goal isn't passed by those who ask before the first ones were counted", async () => {
+	const { sqlite, db, flight, shows } = await setUp();
+	await add(db, "flights", { goal: 10 }, flight);
+	await add(db, "orders", { ends: "" }, 1);
+	const ask = async (now: number) => ((await shows(now)) as { token?: string }).token;
+	const tokens: string[] = [];
+	for (let turn = 0; turn < 50; turn++) {
+		const token = await ask(NOW + Math.floor(turn / 10));
+		if (token) tokens.push(token);
+	}
+	assert.equal(tokens.length, 10);
+	// Four of them are served, twice said each. The other six left before.
+	for (const token of [...tokens.slice(0, 4), ...tokens.slice(0, 4)])
+		await count(db, { v: 1, token, events: ["served", "seen"] }, "https://shop.example", NOW + 10);
+	assert.equal(await ask(NOW + 20), undefined, "the six may still be served");
+	const after: string[] = [];
+	for (let turn = 0; turn < 20; turn++) {
+		const token = await ask(NOW + 400 + Math.floor(turn / 10));
+		if (token) after.push(token);
+	}
+	assert.equal(after.length, 6, "and when they can't be, their places are free again");
+	for (const token of after) await count(db, { v: 1, token, events: ["served"] }, "https://shop.example", NOW + 410);
+	assert.equal((sqlite.prepare("SELECT SUM(served) AS n FROM totals").get() as { n: number }).n, 10);
+	assert.equal(await ask(NOW + 1000), undefined);
+	await purge(db, NOW + 1000);
+	assert.equal((sqlite.prepare("SELECT COUNT(*) AS n FROM drawn").get() as { n: number }).n, 0);
+});
+
 test("a goal is spread over the days a flight has left, and stops it once served", async () => {
 	const { sqlite, db, order, flight, shows, state } = await setUp();
 	await add(db, "orders", { ends: "2027-01-19" }, order);
 	await add(db, "flights", { goal: 100 }, flight);
 	const served = (day: string, count: number) =>
+		// Nothing that was decided before is still on its way.
 		sqlite.exec(
-			`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) SELECT '${day}', placement_id, id, 1, creative_id, ${count} FROM flights WHERE id = ${flight} ON CONFLICT DO UPDATE SET served = ${count}`,
+			`DELETE FROM drawn; INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served) SELECT '${day}', placement_id, id, 1, creative_id, ${count} FROM flights WHERE id = ${flight} ON CONFLICT DO UPDATE SET served = ${count}`,
 		);
 	const token = ((await shows()) as { token: string }).token;
 	const kept = async () => (await decide(db, { v: 1, site: "shop", placements: [{ id: "top", token }] }, "https://shop.example", NOW))?.placements[0].keep;

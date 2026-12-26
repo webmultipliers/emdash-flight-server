@@ -1,7 +1,7 @@
 /** Ads in emails: the picture and its link come to the same ad, what is kept and what isn't, and what a stranger can't do. */
 
 import assert from "node:assert/strict";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 import { decide } from "../src/flight/decide.ts";
 import {
@@ -325,6 +325,61 @@ test("a flood of clicks stops at the day's limit, as loads do, and what is writt
 	await clicks("one-more");
 	await settled();
 	assert.equal(total("loads + clicks", "email_totals"), kept);
+});
+
+test("a goal holds while the first loads wait to be written", async () => {
+	const { db, flights, opens, settled, total } = await sending();
+	for (const one of [flights.b, flights.house]) await add(db, "flights", { enabled: false }, one);
+	await add(db, "flights", { goal: 5, voice: 0, ends: "2027-01-10" }, flights.a);
+	const got: string[] = [];
+	for (const reader of readers(25)) got.push((await opens(reader)).text);
+	assert.equal(got.filter((one) => one === "picture A").length, 5);
+	await settled();
+	assert.equal(total("served"), 5);
+});
+
+test("counts that the database refuses are written with the next ones, and one that is always refused has an end", async () => {
+	const { db, opens, settled, total } = await sending();
+	const real = db.batch.bind(db);
+	/** How many of the next writes fail, and with what. */
+	let failing = 0;
+	let says = "D1_ERROR: D1 DB is overloaded. Too many requests queued.";
+	db.batch = (async (all: Parameters<typeof real>[0]) => {
+		if (failing > 0 && all.some((one) => String((one as unknown as { text: string }).text).includes("email_totals"))) {
+			failing--;
+			throw new Error(says);
+		}
+		return real(all);
+	}) as typeof db.batch;
+	const errors = mock.method(console, "error", () => {});
+	const refusedOnce = async () => {
+		await settled().catch(() => {});
+	};
+	failing = 1;
+	for (const reader of readers(10)) await opens(reader);
+	await refusedOnce();
+	await settled();
+	assert.equal(total("loads", "email_totals"), 10);
+	assert.equal(total("served"), 10);
+	assert.equal(total("requests", "requests"), 10);
+
+	// What may be written already isn't written twice.
+	failing = 1;
+	says = "D1_ERROR: Network connection lost.";
+	await opens("reader-0");
+	await refusedOnce();
+	await settled();
+	assert.equal(total("loads", "email_totals"), 10);
+
+	failing = 100;
+	says = "D1_ERROR: something is wrong with it";
+	await opens("reader-1");
+	for (let turn = 0; turn < 5; turn++) await refusedOnce();
+	failing = 0;
+	await opens("reader-2");
+	await settled();
+	assert.equal(total("loads", "email_totals"), 11);
+	errors.mock.restore();
 });
 
 test("where nothing runs, the picture has nothing in it, and where a picture is gone too", async () => {

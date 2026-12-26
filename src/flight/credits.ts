@@ -247,19 +247,38 @@ export async function useCredit(db: D1Database, id: number, typed: string, actor
 	throw new Outdated("This order was changed since you opened it, so no credit was used. This is how it is now.");
 }
 
-/** Put what an order used of credit back into the balance. It ends when it would have. */
+/**
+ * Put what an order used of credit back into the balance. It ends when it would
+ * have. Where that day is over already, nobody could use it any more, so it is
+ * given again without a last day.
+ */
 export async function returnCredit(db: D1Database, id: number, actor: Actor, now: number): Promise<void> {
 	const all = await load(db, { now, sites: actor.sites, whole: { orders: [id] } });
 	const order = all.orders.find((one) => one.id === id);
 	if (!order) throw new Problem("That order is gone.");
 	await allowed(db, actor, order.sponsor_id);
-	const [back] = await db.batch([
+	const [why, today] = [`Back from order #${id}`, todayOf(all, now, order)];
+	/** What the order still uses of credit whose last day is over. Asked before it is put back. */
+	const over = "FROM credits u JOIN credits g ON g.id = u.of_id WHERE u.order_id = ?1 AND u.kind IN ('used', 'back') AND g.ends <> '' AND g.ends < ?3";
+	const [, , back] = await db.batch([
+		db
+			.prepare(
+				`INSERT INTO credits (sponsor_id, kind, amount, currency, why, day, at, actor)
+				SELECT u.sponsor_id, 'given', -SUM(u.amount), u.currency, ?2, ?3, ?4, ?5 ${over} GROUP BY u.sponsor_id, u.currency HAVING SUM(u.amount) < 0`,
+			)
+			.bind(id, why, today, now, actor.name),
+		db
+			.prepare(
+				`INSERT INTO credits (sponsor_id, of_id, kind, amount, currency, why, day, at, actor)
+				SELECT u.sponsor_id, u.of_id, 'ended', SUM(u.amount), u.currency, ?2, ?3, ?4, ?5 ${over} GROUP BY u.of_id HAVING SUM(u.amount) < 0`,
+			)
+			.bind(id, "Its last day passed, so it was given again", today, now, actor.name),
 		db
 			.prepare(
 				`INSERT INTO credits (sponsor_id, order_id, of_id, kind, amount, currency, why, day, at, actor)
 				SELECT sponsor_id, order_id, of_id, 'back', -SUM(amount), currency, ?2, ?3, ?4, ?5 FROM credits WHERE order_id = ?1 AND kind IN ('used', 'back') GROUP BY of_id HAVING SUM(amount) < 0`,
 			)
-			.bind(id, `Back from order #${id}`, todayOf(all, now, order), now, actor.name),
+			.bind(id, why, today, now, actor.name),
 		logged(db, "order", id, `Credit put back: ${fromUnits(order.credited, order.currency)} ${order.currency}`, actor, now),
 	]);
 	if (back.meta.changes === 0) throw new Problem("This order uses no credit any more.");

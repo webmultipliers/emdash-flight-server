@@ -131,6 +131,28 @@ test("what an order used can be put back, once, and the order owes it again", as
 	assert.equal((await read(next)).credited, 1000);
 });
 
+test("credit that is put back after its last day is given again", async () => {
+	const { db, next, give, has, lines } = await owed();
+	await give("30", { ends: "2027-01-20" });
+	await give("20");
+	await useCredit(db, next, "45", ACTOR, NOW);
+	// What wasn't used of it still ends.
+	await give("5", { ends: "2027-01-21" });
+	await returnCredit(db, next, ACTOR, LATER);
+	await endCredits(db, LATER);
+	assert.deepEqual(await has("2027-02-09"), [{ currency: "USD", amount: 5000 }]);
+	assert.deepEqual((await lines()).slice(-6), [
+		["given", 500, 0],
+		["given", 3000, 0],
+		["ended", -3000, 1],
+		["back", 3000, 1],
+		["back", 1500, 2],
+		["ended", -500, 5],
+	]);
+	await assert.rejects(returnCredit(db, next, ACTOR, LATER), /uses no credit/);
+	assert.equal((await has("2027-02-09"))[0].amount, 5000, "once");
+});
+
 test("credit ends with its last day, and a line says so", async () => {
 	const { db, sponsor, next, give, has } = await owed();
 	await give("30", { ends: "2027-01-20" });

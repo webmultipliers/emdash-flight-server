@@ -1,0 +1,43 @@
+diff --git a/dist/emdash-runtime-DIoG4i59.mjs b/dist/emdash-runtime-DIoG4i59.mjs
+index bf32330b1201370e43ea27aa7be2d217eb63c81b..0b9c7f116f8ee07c92effe1347bf906fc9ad187b 100644
+--- a/dist/emdash-runtime-DIoG4i59.mjs
++++ b/dist/emdash-runtime-DIoG4i59.mjs
+@@ -1504,6 +1504,13 @@ function allowedBrowserImageHosts(capabilities, allowedHosts) {
+ /**
+ * EmDashRuntime - singleton per worker
+ */
++const consentSchemas = /* @__PURE__ */ new WeakMap();
++/** A tool's schema stays the same object while a Worker runs, so it is converted once. */
++function consentSchema(schema) {
++	let its = consentSchemas.get(schema);
++	if (!its) consentSchemas.set(schema, its = z.toJSONSchema(schema, { target: "draft-7" }));
++	return its;
++}
+ var EmDashRuntime = class EmDashRuntime {
+ 	/**
+ 	* The singleton database instance (worker-lifetime cached).
+@@ -5377,10 +5384,12 @@ var EmDashRuntime = class EmDashRuntime {
+ 	async getEnabledPluginMcpTools() {
+ 		const [tools, states] = await Promise.all([this.getPluginMcpTools(), new PluginStateRepository(this.db).getAll()]);
+ 		const stateByPlugin = new Map(states.map((state) => [state.pluginId, state]));
++		const consents = new Map();
+ 		return tools.filter((tool) => {
+ 			const state = stateByPlugin.get(tool.pluginId);
+ 			if (!state?.mcpToolsEnabled || state.status !== "active" || !this.isPluginEnabled(tool.pluginId)) return false;
+-			return state.mcpToolsConsent === this.serializePluginMcpConsent(tools, tool.pluginId);
++			if (!consents.has(tool.pluginId)) consents.set(tool.pluginId, this.serializePluginMcpConsent(tools, tool.pluginId));
++			return state.mcpToolsConsent === consents.get(tool.pluginId);
+ 		});
+ 	}
+ 	serializePluginMcpConsent(tools, pluginId) {
+@@ -5390,8 +5399,8 @@ var EmDashRuntime = class EmDashRuntime {
+ 			route: tool.route,
+ 			permission: tool.permission,
+ 			destructive: tool.destructive,
+-			inputSchema: z.toJSONSchema(tool.inputSchema, { target: "draft-7" }),
+-			...tool.outputSchema ? { outputSchema: z.toJSONSchema(tool.outputSchema, { target: "draft-7" }) } : {}
++			inputSchema: consentSchema(tool.inputSchema),
++			...tool.outputSchema ? { outputSchema: consentSchema(tool.outputSchema) } : {}
+ 		})).toSorted((a, b) => a.name.localeCompare(b.name)));
+ 	}
+ 	async handlePluginMcpTool(pluginId, toolName, route, input, actorId, request, caller, invalidateContentCache) {

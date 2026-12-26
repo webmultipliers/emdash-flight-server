@@ -1,6 +1,7 @@
 import { EmDashWorker } from "@emdash-cms/cloudflare/worker";
 
 import { due, sendAlerts } from "./flight/alerts.ts";
+import { watched, writeFailed } from "./flight/failed.ts";
 import { letterDue, sendLetters } from "./flight/letters.ts";
 import { atOwn, isPlaced } from "./flight/own.ts";
 import { handleFlight, type FlightEnv, isAd, tooMany } from "./flight/router.ts";
@@ -42,17 +43,20 @@ export default class extends EmDashWorker {
 		const { FLIGHT_DB: db } = this.env as FlightEnv;
 		if (db) noteRequest(db, "admin");
 		// A server on your own computer needs no code.
-		return this.noted(import.meta.env.DEV ? super.fetch(request) : this.guarded(request));
+		return this.noted(watched(import.meta.env.DEV ? super.fetch(request) : this.guarded(request), new URL(request.url).pathname));
 	}
 
-	/** What an answer used is written down after it, where it wasn't an ad (usage.ts). */
+	/** What an answer used, and whether it failed, is written down after it, where it wasn't an ad (usage.ts, failed.ts). */
 	private async noted(answer: Response | Promise<Response>): Promise<Response> {
 		const { FLIGHT_DB: db } = this.env as FlightEnv;
 		try {
 			return await answer;
 		} finally {
-			if (db)
-				this.ctx.waitUntil(writeUsed(db, Math.floor(Date.now() / 1000)).catch((error) => console.error("[flight] What was used wasn't written down:", error)));
+			if (db) {
+				const now = Math.floor(Date.now() / 1000);
+				this.ctx.waitUntil(writeUsed(db, now).catch((error) => console.error("[flight] What was used wasn't written down:", error)));
+				this.ctx.waitUntil(writeFailed(db, now));
+			}
 		}
 	}
 

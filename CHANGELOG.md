@@ -2,6 +2,13 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first.
 
+## 0.100.3
+
+AI apps get their answers again when they ask for several things at once. No tool changed, so Agent access stays on.
+
+- **Put right:** an AI app could be told “Service Unavailable”, most of all when it called several tools together. Each of its requests took about 250 milliseconds of computing, because EmDash checked your consent to the tools once for every tool. It checks once now, and a request takes about a tenth of that. Cloudflare’s free plan allows 10 milliseconds, so it can still refuse one now and then. [What to do then](docs/ai.md#if-it-says-the-server-is-unavailable).
+- **What fails in the admin or for an AI app is counted**, on the Overview, in the email about many failures and in what an AI app reads about your server. Until now only ads, sponsors’ pages and the API were. What Cloudflare stops itself, the server can’t see: its dashboard counts that.
+
 ## 0.100.2
 
 Your server works with any AI app that speaks MCP, and now says so. No tool changed, so Agent access stays on.

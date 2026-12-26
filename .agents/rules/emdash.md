@@ -19,6 +19,7 @@ EmDash gives sign-in, users, the media library and the frame of the admin. What 
 | The version of Kumo the admin asks for | `package.json` | The browser loads two of them | `tests/look.test.ts` |
 | Consent to tools, kept by each one's name, words and input | `src/flight/tools.ts` | Agent access turns off after an update | Nothing |
 | The changes EmDash makes to its own database | `BACK_TO` in `src/flight/updates.ts` | An older version may not start with them | `tests/updates.test.ts` |
+| How EmDash checks consent to tools, patched to do it once a request and not once for every tool | `patches/`, `pnpm-workspace.yaml` | Each request of an AI app takes ten times the computing, and Cloudflare’s free plan refuses many | `tests/emdash.test.ts`, and `pnpm install` stops |
 | `@oslojs/crypto`, patched for passkeys | `patches/`, `pnpm-workspace.yaml` | 1 passkey in 256 never signs in | `tests/accounts.test.ts`, and `pnpm install` stops |
 
 A new place like these gets its row here, and a test with the real EmDash where there can be one (`tests/emdash.test.ts`).

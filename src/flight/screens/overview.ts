@@ -99,7 +99,7 @@ export function halted(stopped: Stuck[], now: number): Block[] {
 
 /** What it couldn't answer. A few are only said at the end, because they are normal. */
 export function unanswered(its: Failing | undefined, many: boolean): Block[] {
-	if (!its || its.many !== many || its.ads + its.pages === 0) return [];
+	if (!its || its.many !== many || its.ads + its.pages + its.admin === 0) return [];
 	const said = `At least ${sayFailed(its)} failed in the last 24 hours.`;
 	return many
 		? [

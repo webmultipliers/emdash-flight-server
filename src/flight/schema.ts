@@ -1111,6 +1111,8 @@ export const MIGRATIONS: string[][] = [
 	["ALTER TABLE sponsors ADD COLUMN name_key TEXT NOT NULL DEFAULT ''", "CREATE INDEX sponsors_by_key ON sponsors (name_key)"],
 	// 0.99.15: how many answers failed in each hour (failed.ts).
 	["CREATE TABLE IF NOT EXISTS failures (hour INTEGER PRIMARY KEY, ads INTEGER NOT NULL, pages INTEGER NOT NULL, told INTEGER NOT NULL DEFAULT 0)"],
+	// 0.100.3: and how many of them in the admin or to an AI app.
+	["ALTER TABLE failures ADD COLUMN admin INTEGER NOT NULL DEFAULT 0"],
 ];
 
 /** What a started Worker keeps: what `meta` said, once the tables are there. */

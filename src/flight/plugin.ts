@@ -63,7 +63,7 @@ import { onSites } from "./sites.ts";
 import { toLibrary } from "./pictures.ts";
 import { type Own, picturesOf } from "./shelf.ts";
 import { talkOn, weWrote } from "./talk.ts";
-import { failing } from "./failed.ts";
+import { failed, failing } from "./failed.ts";
 import { stuck } from "./jobs.ts";
 import { canSee, fitting, jobLog, people, type Person, permit, may, reaches, setJob, whoIs, works } from "./staff.ts";
 import { firstOf, idsIn, load, isListed, search, type Want, wantOf } from "./load.ts";
@@ -903,7 +903,11 @@ const toolRoutes = Object.fromEntries(
 						now: Math.floor(Date.now() / 1000),
 					},
 					ctx.input,
-				);
+				).catch((error) => {
+					// EmDash tells the app with an answer that worked, so the Worker doesn't see it.
+					failed(error, "admin", `The tool ${name}`);
+					throw error;
+				});
 			},
 		},
 	]),

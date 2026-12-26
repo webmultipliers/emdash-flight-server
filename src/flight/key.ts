@@ -8,7 +8,7 @@
  */
 
 import { type Meta, ready } from "./schema.ts";
-import { LIFE, open, type Showing, sign, signed } from "./tokens.ts";
+import { isToken, LIFE, open, type Showing, sign, signed } from "./tokens.ts";
 
 /** How long a started Worker keeps the key before it looks for a newer one, in seconds. */
 const FRESH = 300;
@@ -26,6 +26,20 @@ interface Keys {
 }
 
 const kept = new WeakMap<D1Database, Keys>();
+
+/** How often a started Worker looks for newer keys because it met a token it can't prove, and in how many seconds. Anyone can send made-up ones. */
+const MOST_LOOKS = 5;
+const LOOKS_IN = 10;
+const looks = new WeakMap<D1Database, { since: number; so: number }>();
+
+/** Whether it may look once more now. After a key was replaced one look is enough, because everyone after it has what it found. */
+function mayLook(db: D1Database): boolean {
+	const now = Date.now() / 1000;
+	const before = looks.get(db);
+	const its = before && now - before.since < LOOKS_IN && now >= before.since ? before : { since: now, so: 0 };
+	looks.set(db, its);
+	return its.so++ < MOST_LOOKS;
+}
 
 async function read(db: D1Database): Promise<Keys> {
 	await ready(db);
@@ -96,13 +110,18 @@ export async function ours(db: D1Database, text: string, signature: string): Pro
 		for (const one of [secret, ...old.map((each) => each.secret)]) if (await signed(text, signature, one)) return true;
 		return false;
 	};
-	return (await by(await keys(db))) || (await by(await look(db)));
+	return (await by(await keys(db))) || (mayLook(db) && (await by(await look(db))));
 }
 
 /** Read a token this server made, or null. */
-export async function prove(db: D1Database, token: unknown): Promise<Showing | null> {
-	if (typeof token !== "string" || token.split(".").length !== 7) return null;
-	const by = async ({ secret, old }: Keys) => {
+export const prove = (db: D1Database, token: unknown): Promise<Showing | null> => prover(db)(token);
+
+/**
+ * Reads the tokens of one request. However many of them nobody can prove, the
+ * keys are read again once for all of them.
+ */
+export function prover(db: D1Database): (token: unknown) => Promise<Showing | null> {
+	const by = async ({ secret, old }: Keys, token: string) => {
 		const showing = await open(token, secret);
 		if (showing) return showing;
 		for (const one of old) {
@@ -112,7 +131,15 @@ export async function prove(db: D1Database, token: unknown): Promise<Showing | n
 		}
 		return null;
 	};
-	return (await by(await keys(db))) ?? (await by(await look(db)));
+	let newer: Promise<Keys | null> | undefined;
+	return async (token) => {
+		if (!isToken(token)) return null;
+		const showing = await by(await keys(db), token);
+		if (showing) return showing;
+		newer ??= mayLook(db) ? look(db) : Promise.resolve(null);
+		const next = await newer;
+		return next && by(next, token);
+	};
 }
 
 /**

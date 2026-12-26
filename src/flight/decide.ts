@@ -26,7 +26,7 @@ import {
 	withAd,
 } from "./engine.ts";
 import { deadProblems } from "./found.ts";
-import { codeOf, isCode, keyOf, prove } from "./key.ts";
+import { codeOf, isCode, keyOf, prover } from "./key.ts";
 import { namedOn, type Thanked, thanked } from "./named.ts";
 import { kindFits } from "./orders.ts";
 import { AIMS, type Aims, DEVICES, type Neighbor, opens, parts, readKeys, rulesOf, SOURCES, type Visit, WEEK } from "./pages.ts";
@@ -355,7 +355,8 @@ export async function decide(
 	await ready(db);
 
 	// What the page shows is proven by its tokens: a made-up one is ignored.
-	const there = (await Promise.all(asked.shown.map((token) => prove(db, token)))).filter((one): one is Showing => one !== null);
+	const proves = prover(db);
+	const there = (await Promise.all(asked.shown.map(proves))).filter((one): one is Showing => one !== null);
 	const shown = there.map((one) => one.creative);
 	const names = [...new Set(asked.placements.map((one) => one.id))];
 	const found = await db.batch([
@@ -428,7 +429,7 @@ export async function decide(
 	const thanking: { index: number; fits: boolean }[] = [];
 	// What stays comes first, so the rest is chosen around it.
 	for (const [index, one] of asked.placements.entries()) {
-		const showing = one.token === "" ? null : await prove(db, one.token);
+		const showing = one.token === "" ? null : await proves(one.token);
 		const spot = spots.get(one.id);
 		// A thank-you stays while nothing that was sold, and no step before it, has the placement.
 		if (showing?.flight === THANKS_ID) {

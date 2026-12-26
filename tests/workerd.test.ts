@@ -17,18 +17,25 @@ import { decide } from "../src/flight/decide.ts";
 import { exampleOf, KINDS_OF_AD } from "../src/flight/formats.ts";
 import { importing, importNow, readImport, undoImport } from "../src/flight/import.ts";
 import { codeOf } from "../src/flight/key.ts";
+import { correspond } from "../src/flight/letters.ts";
+import { linksOf } from "../src/flight/links.ts";
 import { load, wantOf } from "../src/flight/load.ts";
 import { forgetKept, KEPT, picture, pressed, write as writeMail } from "../src/flight/mail.ts";
 import { DECIMALS, decimals, priceIn, toUnits } from "../src/flight/orders.ts";
+import { PAGES } from "../src/flight/places.ts";
+import type { FlightEnv } from "../src/flight/router.ts";
 import { sumUp } from "../src/flight/sums.ts";
 import { addDays } from "../src/flight/time.ts";
 import { TALLIED } from "../src/flight/sites.ts";
+import { summarize } from "../src/flight/summary.ts";
+import { watch } from "../src/flight/watch.ts";
 import { takeUsage, usage } from "../src/flight/usage.ts";
 import { remove, type Table, type Values } from "../src/flight/store.ts";
 import { ACTOR, add, everything, fill, NOW, r2, storage } from "./helpers.ts";
 import { env } from "./platform.ts";
 
 const { createPlugin } = await import("../src/flight/plugin.ts");
+const { handleFlight } = await import("../src/flight/router.ts");
 const { showOrder } = await import("../src/flight/sponsor.ts");
 
 const server = createTestHarness({ workers: [{ configPath: fileURLToPath(new URL("./workerd/wrangler.json", import.meta.url)) }] });
@@ -313,6 +320,74 @@ test("with a year of counts for 60 flights, an order's screen and a results page
 	assert.ok(many < 10_000 && few < 10_000, `${many} and ${few} rows`);
 	assert.match(page, /36,500/);
 	assert.deepEqual([order, await visit("flights", 1005), page, (await everything(db)).flights], before, "and say what they said before");
+});
+
+test("three years of counts cost a screen, a public address or a job hardly more than one", async () => {
+	const [now, today] = [Math.floor(Date.now() / 1000), new Date().toISOString().slice(0, 10)];
+	const [site] = (await all("SELECT id FROM sites WHERE key = 'busy'")) as { id: number }[];
+	await add(db, "sites", { selling: true, listing: true, timing: true, why: true, topics: "cooking" }, site.id);
+	await db.prepare("UPDATE flights SET goal = 1000000000 WHERE id = 1007").run();
+	const own = await linksOf(db, 1005);
+	const { db: watched, did } = counting(db);
+	const shelf = storage();
+	Object.assign(env, { FLIGHT_DB: watched, DB: shelf.library, MEDIA: shelf.bucket });
+	const route = createPlugin().routes?.admin as unknown as { handler: (ctx: object) => Promise<{ blocks: object[] }> };
+	const visit = (view: string, id?: number, given?: object) =>
+		route.handler({
+			input: { type: "block_action", action_id: `go:${view}`, value: { view, id, given } },
+			user: { id: "ada", role: 50, email: "ada@example.com" },
+			request: { url: "https://ads.example/" },
+		});
+	const open = { limit: async () => ({ success: true }) };
+	const its = { FLIGHT_DB: watched, FLIGHT_LIMIT: open, FLIGHT_CROWD: open, SETUP_LIMIT: open, MEDIA: shelf.bucket } as unknown as FlightEnv;
+	const ask = async (path: string, body?: object) => {
+		const sent = body && { method: "POST", headers: { Origin: "https://busy.example" }, body: JSON.stringify(body) };
+		const answer = (await handleFlight(new Request(`https://ads.example${path}`, sent), its)) as Response;
+		assert.equal(answer.status, 200, path);
+		await answer.text();
+	};
+	const looks: Record<string, () => Promise<unknown>> = {
+		...Object.fromEntries(PAGES.map(({ view }) => [view, () => visit(view)])),
+		...Object.fromEntries((["sponsors", "creatives", "orders", "flights"] as const).map((view) => [`one of ${view}`, () => visit(view, 1005)])),
+		"one of sites": () => visit("sites", site.id),
+		"one of placements": async () => visit("placements", ((await all("SELECT id FROM placements WHERE key = 'busy-6'")) as { id: number }[])[0].id),
+		"a decision": () => ask("/v1/decide", { v: 1, site: "busy", placements: Array.from({ length: 20 }, (_, at) => ({ id: `busy-${at + 1}` })) }),
+		"a script": () => ask("/busy/flight.js"),
+		"a page for sponsors": () => ask("/busy/sponsor"),
+		"a page for readers": () => ask("/busy/sponsors"),
+		"an order's page": () => ask(`/order/${own.order}`),
+		"its results": () => ask(`/results/${own.results}`),
+		"the hourly watch": () => watch(watched, now),
+		"the weekly email": () => summarize(watched, now),
+		"emails to sponsors": () => correspond(watched, now),
+		"what is used": () => takeUsage(watched, now),
+		forgetting: () => forgetAll(watched, now),
+	};
+	const measure = async () => {
+		const rows: Record<string, number> = {};
+		for (const [name, look] of Object.entries(looks)) {
+			await look();
+			did.rows = 0;
+			await look();
+			rows[name] = did.rows;
+		}
+		return rows;
+	};
+	const one = await measure();
+	await db.batch([db.prepare("DELETE FROM sums"), db.prepare("DELETE FROM meta WHERE key = 'summed'")]);
+	for (let year = 1; year < 3; year++)
+		for (const text of [
+			`INSERT INTO totals (day, placement_id, flight_id, site_id, creative_id, served, seen, clicks) SELECT date(day, '-${year * 365} days'), placement_id, flight_id, site_id, creative_id, served, seen, clicks FROM totals WHERE flight_id > 1000 AND day > '${addDays(today, -365)}'`,
+			`INSERT INTO requests (day, placement_id, requests, filled) SELECT date(day, '-${year * 365} days'), placement_id, requests, filled FROM requests WHERE placement_id IN (SELECT id FROM placements WHERE site_id = ${site.id}) AND day > '${addDays(today, -365)}'`,
+			`INSERT INTO refused (day, site_id, flight_id, reason, refused) SELECT date(day, '-${year * 365} days'), site_id, flight_id, reason, refused FROM refused WHERE flight_id > 1000 AND day > '${addDays(today, -365)}'`,
+		])
+			await db.prepare(text).run();
+	await sumUp(db, now);
+	const three = await measure();
+	// A flight's own page holds each of its days, three rows for each. Nothing else grows.
+	const most = 2 * 365 * 3 + 100;
+	const grew = Object.keys(one).filter((name) => three[name] - one[name] > most || three[name] > 50_000);
+	assert.deepEqual(Object.fromEntries(grew.map((name) => [name, [one[name], three[name]]])), {}, "rows read with one year of counts, and with three");
 });
 
 test("no currency has other decimals than Cloudflare's runtime says", async () => {

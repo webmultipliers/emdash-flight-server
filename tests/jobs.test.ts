@@ -145,9 +145,8 @@ test("a trigger that doesn't run at all is said as that, and a new version start
 test("each part of what is deleted every hour goes by itself, and checked links go after a month", async () => {
 	const { db, sqlite } = await setUp();
 	sqlite.exec(`INSERT INTO followed (url, at, state, says) VALUES ('https://old.example/', ${NOW - 31 * 86400}, 'good', ''), ('https://new.example/', ${NOW - 86400}, 'good', '');
-		INSERT INTO used_tokens (hash, issued) VALUES ('t${String(NOW - 9 * 86400).padStart(12, "0")}.old', ${NOW - 9 * 86400});
 		DROP TABLE request_senders`);
 	await assert.rejects(purge(db, NOW), /Not deleted: senders of requests\. no such table/);
 	const count = (table: string) => sqlite.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get()?.n;
-	assert.deepEqual([count("followed"), count("used_tokens")], [1, 0]);
+	assert.deepEqual(count("followed"), 1);
 });

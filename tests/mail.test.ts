@@ -22,6 +22,7 @@ import {
 import { purge } from "../src/flight/count.ts";
 import { type MailDid, mailDid, sayMail } from "../src/flight/report.ts";
 import { showOrder } from "../src/flight/sponsor.ts";
+import { ready } from "../src/flight/schema.ts";
 import { standing } from "../src/flight/store.ts";
 import { add, everything, NOW, r2, setUp } from "./helpers.ts";
 
@@ -271,7 +272,9 @@ test("an ad that was taken away gets no more clicks, and one that only ran out s
 });
 
 test("readers without a code of their own all get the same ad of an email, and nothing is kept about them", async () => {
-	const { opens, clicks, settled, rows, total } = await sending();
+	const { db, opens, clicks, settled, rows, total } = await sending();
+	// Drawn with the same key each time: with a new one, all eight emails below get one ad in 1 of 128 runs.
+	(await ready(db)).values.hide = "4".repeat(64);
 	const blanks = [null, "", "{{subscriber_id}}", "*|UNIQID|*", "%%{uuid}%%", "someone@example.com"];
 	const shown = new Set<string>();
 	for (const blank of blanks) shown.add((await opens(blank)).text);

@@ -89,6 +89,17 @@ test("other ad servers' macros lead to the sponsor's link", () => {
 	assert.ok(framed({ html: PAGE, opens: 0 }, "").startsWith('<!DOCTYPE html><meta charset="utf-8">'), "a page keeps its doctype first");
 });
 
+test("a page that starts with comments is ready at once, with a doctype or without", () => {
+	const notes = "<!-- made with a tool -->\n".repeat(2000);
+	const open = (html: string) => framed({ html, opens: 1 }, "");
+	const began = performance.now();
+	assert.ok(open(`${notes}<!DOCTYPE html><p>Ad`).startsWith(`${notes}<!DOCTYPE html><meta charset="utf-8">`));
+	assert.ok(open(`${notes}<p>Ad`).startsWith('<!doctype html><meta charset="utf-8">'));
+	assert.ok(open(`${notes}<!-- never closed <p>Ad`).startsWith('<!doctype html><meta charset="utf-8">'));
+	assert.ok(open(`<!--${"x".repeat(1_000_000)}--><!doctype html><p>Ad`).includes('--><!doctype html><meta charset="utf-8">'));
+	assert.ok(performance.now() - began < 2000);
+});
+
 test("a third-party tag keeps its own link, and gets a new number each time", async () => {
 	const tag = `<ins class="dcmads" data-dcm-click-tracker='%%CLICK_URL_ESC%%'></ins><script src="https://tags.example/a.js?click=%%CLICK_URL_UNESC%%;ord=%%CACHEBUSTER%%&r=[timestamp]"></script><script>const a = list[timestamp], {random} = Math</script>`;
 	const page = framed({ html: tag, opens: 0 }, "RUN __FLIGHT_EVERYWHERE__");

@@ -26,7 +26,7 @@ You choose the kind when you write the ad. Each place for an ad on your website,
 
 A countdown isn't a kind of its own. It is [something four of the kinds can have](#words-for-set-days-and-a-countdown).
 
-None of them sets a cookie for your readers. What each one costs in requests and database rows is in [Costs and limits](costs.md#what-each-kind-of-ad-uses).
+None of them sets a cookie for your readers. What each one costs in requests and database rows is in [Costs and limits](costs.md#where-the-numbers-come-from).
 
 ## What they have in common
 

@@ -1,10 +1,8 @@
 # Running a booking
 
-Somebody wants an ad with you. From here you agree on it, get the ad ready, keep an eye on it while it runs, and show the sponsor what they got for their money. Then you ask them to stay.
+Somebody wants an ad with you. From here you agree on it in Flight, get the ad ready, keep an eye on it while it runs, and show the sponsor what they got for their money. Then you ask them to stay.
 
-In Flight it is the same whether the booking came through [your page for sponsors](selling.md) or you [made it yourself](admin.md#book-an-ad-yourself). To see it before you do it, [the tour](https://webmultipliers.github.io/emdash-flight-server/tour) follows a booking on the sponsor's own pages.
-
-The **order** is what you and the sponsor agreed. A **flight** is one ad in one place on your website, for some days. An order is a **draft** until you set it to **Authorized**, which is your approval: only then do its ads run. [The other words](admin.md#the-words-it-uses) are explained there.
+The **order** is what you and the sponsor agreed. A **flight** is one ad in one place on your website, for some days. An order is a **draft** until you set it to **Authorized**, which is your approval: only then do its ads run. The admin's guide explains [the other words](admin.md#the-words-it-uses).
 
 ## What happens to a request
 
@@ -13,10 +11,10 @@ The **order** is what you and the sponsor agreed. A **flight** is one ad in one 
   <img src="graphics/booking.png" alt="Nine steps by who does them. Your sponsor asks, you answer with a draft, the server holds the days, the sponsor approves and pays, you authorize, the server shows the ad and compares what was sold with what they got, the sponsor reads the results, and you renew." width="720">
 </picture>
 
-1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, for an image ad or a banner, and [one is enough for every size](selling.md#one-picture-in-every-size). They can't ask for days on which the part of the views that the package has is already sold.
+1. **A sponsor sends it**, with a package, a first day and an ad. A package can take a picture too, for an image ad or a banner, and [one is enough for every size](selling.md#one-picture-in-every-size). They can't ask for days that are already sold.
 2. **It waits under Requests.** Its picture stays private until you book it. A request holds no days.
 3. **You answer.** Press **Make it a draft booking**, and the sponsor, the ad, the order and its flights are made as a draft. It holds its days for 14 days, unless you choose otherwise. Or decline it. Then it is deleted after 90 days.
-4. **They approve their ad** on their private page, or ask for a change, in up to three versions. A change waits for you on the ad's screen and never goes live by itself. See [versions of an ad, and the talk about it](#versions-of-an-ad-and-the-talk-about-it). Both of you see [what the ad still needs](#what-an-ad-still-needs).
+4. **They approve their ad** on their private page, or ask for a change, in up to three versions. A change waits for you on the ad's screen and never goes live by itself.
 5. **They pay**, if you [connected Stripe](payments.md) or gave the order a **Payment link** to where you take payment, such as PayPal.
 6. **You approve it.** Set the order to **Authorized**, and the ad runs on its days. A package can also go live by itself [once it is paid](payments.md#goes-live-once-it-is-paid).
 
@@ -39,7 +37,7 @@ An ad's screen and a new request have a part called **Worth a look**. It is advi
 - in an HTML ad, text whose color is too close to its background. Colors are compared only with the backgrounds in the ad's own code, or with white where it has none;
 - the ad's link. The server opens it once when you look at a new or changed ad, and says when it is broken or leads to another website. Many websites turn robots away. Then it says that it couldn't tell, and you open the link yourself. **Open the link again** looks once more.
 
-What wasn't looked at is said too, such as the words inside a picture. The sponsor sees the weak spots above the button that approves the ad.
+The sponsor sees the weak spots above the button that approves the ad.
 
 ### Versions of an ad, and the talk about it
 
@@ -53,7 +51,7 @@ The first version you use goes in the ad itself. Every other one becomes a creat
 
 #### Talk about it under the ad
 
-You and the sponsor can write to each other under each ad, so that nobody has to look for it in their email. On the ad's screen it is the tab **Talk with the sponsor**, and on their page it is under the ad. What was asked, approved, used and changed is in the same place, in the order it happened. They never see who of you wrote something. You get an email when they write. They get one if your website [emails its sponsors](emails.md#emails-to-sponsors).
+You and the sponsor can write to each other under each ad. On the ad's screen it is the tab **Talk with the sponsor**, and on their page it is under the ad. What was asked, approved, used and changed is in the same place, in the order it happened. They never see who of you wrote something. You get an email when they write. They get one if your website [emails its sponsors](emails.md#emails-to-sponsors).
 
 ## While it runs
 
@@ -62,19 +60,19 @@ You and the sponsor can write to each other under each ad, so that nobody has to
 Once a day the server looks at each ad that runs, or begins tomorrow:
 
 - **Are its pictures, films and files still there?** One that is gone is named on the flight, on the ad's own screen and on the Overview under **Needs attention**. Upload it again, or choose another.
-- **Do its links still open?** A page that is gone, a website that nothing answers at, and one that shows an error count as a failed try. After the first one the server tries again every half day. After three in a row, so after a day, the link is called dead. A website that turns robots away or is slow never is, because nobody can tell from here. Then the flight says nothing, and you still have to [look yourself](#weak-spots-and-whether-the-link-works).
+- **Do its links still open?** A page that is gone, a website that nothing answers at, and one that shows an error count as a failed try. After the first one the server tries again every half day. After three in a row, so after a day, the link is called dead. A website that turns robots away or is slow never is, because nobody can tell from here. Open those [yourself](#weak-spots-and-whether-the-link-works) now and then.
 
 If the page is there after all, press **The link works** on the ad's screen. The server then leaves that link alone for 30 days.
 
-**An ad with a dead link goes on**, because the server could be wrong about what a sponsor paid for. To have it paused instead, turn on **Pause an ad while its link is dead** in the site's settings, under **Ads on the site**. Then only that ad stops: its order goes on, and so do the other ads of its flight, which take its turns. It comes back by itself when the page answers or the link is changed, and at once when you press **The link works**. A card that leads nowhere pauses nothing.
+**An ad with a dead link goes on**, because the server could be wrong. To have it paused instead, turn on **Pause an ad while its link is dead** in the site's settings, under **Ads on the site**. Then only that ad stops: its order goes on, and so do the other ads of its flight, which take its turns. It comes back by itself when the page answers or the link is changed, and at once when you press **The link works**. A card that leads nowhere pauses nothing.
 
 Every administrator gets [one email](emails.md#what-administrators-get) when something is found, and one more when it is put right.
 
 ### When readers stop clicking an ad
 
-An ad that ran for weeks is often seen past. Its screen says so when readers click it far less than in its own first two weeks: it names both numbers, and has a button to add another ad. Several ads of one flight take turns, so the sponsor gets as much as before.
+Readers stop noticing an ad that ran for weeks. Its screen says so when they click it far less than in its own first two weeks, and has a button to add another ad that takes turns with it. The sponsor gets as many views as before.
 
-The server compares the last two weeks with the first two, from the day the ad's words or picture were last changed, and only in places that had the ad both times. It says nothing about an ad that was clicked fewer than 40 times in its first two weeks, or where the difference could be chance. Most ads are clicked too seldom to tell.
+It compares the last two weeks with the first two since the ad was last changed, and only in places that had the ad both times. Under 40 clicks in those first two weeks, or where the difference could be chance, it says nothing. Most ads are clicked too seldom to tell.
 
 ### Changes while an ad runs
 
@@ -89,11 +87,12 @@ A sponsor who wants more of the views, or a week off, doesn't have to write to y
 
 The page shows the price or the new days before anything happens. Someone with 40% of the views for 31 days at $1,250.50 who wants 60% with 21 days left pays $423.56: the price of half as much again, for 21 of 31 days.
 
-**Nobody loses a part of what they were sold.** The server asks the same rules that choose each ad whether there is room, and asks again at the moment it makes the change. If there isn't, the change waits for you, and the sponsor only reads that you will answer. When the room goes while they pay, nothing is made. You get an email that says so. Make it anyway, or leave it and refund that payment in Stripe. Until you make it, that money doesn't count toward the order.
+**Nobody loses a part of what they were sold.** The server looks whether there is room, and looks again as it makes the change. If there isn't, the change waits for you, and the sponsor only reads that you will answer. When the room goes while they pay, nothing is made. You get an email that says so. Make it anyway, or leave it and refund that payment in Stripe. Until you make it, that money doesn't count toward the order.
 
 Everything else waits for you: more or less than you allow, an order without a price or a last day, one that is also for a post or an episode unless you said [what each line costs](payments.md#what-each-line-costs), or one with a payment link of its own. You get an email, and it is on the Overview and under **Deals**. On the order's screen you see what it adds to the price, can type another amount, and are told if another booking is in the way. Your answer and your note are on their page.
 
-A few limits:
+<details>
+<summary>The finer points of a change</summary>
 
 - A share can only be changed here where all of the order's flights have the same one. An order that runs until a number of views can't take a break.
 - Less of the views never lowers the price of the order. The credit pays what is still open on it first, and the rest is theirs for another booking.
@@ -101,6 +100,8 @@ A few limits:
 - A break makes two flights out of one: before it and after it. Renewing the order copies the break too, and the price as it is then, so look at both on the draft.
 - An [insertion order](selling.md#have-a-sponsor-accept-an-insertion-order) that was accepted asks for a yes again when the price, what each line costs, the days or the share changed.
 - One change waits at a time, a new one takes its place, and a sponsor can ask ten times a day.
+
+</details>
 
 ## What the sponsor sees
 
@@ -111,11 +112,11 @@ Each order has two private links, also one you booked yourself. Whoever has a li
 - **The booking page** shows where it stands, the ad, what is owed and the results. The link a sponsor got with their request becomes this one.
 - **The results page** has only the numbers and the ad, so they can pass it on. Each day is a bar in a chart, with the same numbers in a table under it.
 
-Neither shows a problem or another sponsor, and neither shows a share unless you turn that on for the order, [as below](#did-they-get-what-they-bought). On the order's screen, under **For the sponsor**, you can copy either link, replace it or turn it off.
+Neither shows another sponsor, and neither shows a share unless you turn that on for the order, [as below](#did-they-get-what-they-bought). On the order's screen, under **For the sponsor**, you can copy either link, replace it or turn it off.
 
 ### Let a sponsor or an agency sign in
 
-The two private links are enough for most sponsors. Someone who comes back often, or an agency with several sponsors, can have an **account** instead: one sign-in that shows every booking, ad and result of the sponsors you link to it. You decide who gets one. Nobody can make an account by themselves, and it never opens the admin.
+The two private links are enough for most sponsors. Someone who comes back often, or an agency with several sponsors, can have an **account** instead: one sign-in that shows every booking, ad and result of the sponsors you link to it. You decide who gets one. It never opens the admin.
 
 1. Under **Sales**, **Accounts**, press **Add an account**. Give it a name, choose the first sponsor and what they can do for them:
    - **Everything on the booking’s page**: approve ads, pay, ask for changes and all else that the booking page has.
@@ -125,8 +126,6 @@ The two private links are enough for most sponsors. Someone who comes back often
 4. Later they sign in at `/account` on your server's address. You get an email when a link is used.
 
 **Send a link only to an address or a number you know is theirs.** Whoever opens it gets into the account. When you get that email and it wasn't them, turn the account off.
-
-What to do later:
 
 - **A draft you still work on** isn't in the account until its sponsor has something to do: it came from their request, runs once it is paid, or has an insertion order to accept. Someone who only sees results never sees a draft.
 - **When someone loses their passkey**, make a new link on the account's screen. Be sure that it is them who asks: call them, or write to an address you already had. Once the link is used, their earlier passkeys stop working and they are signed out everywhere else. If the device was stolen, turn the account off and on first: that ends its passkeys at once. There is no other way back in, so a second passkey on another device is worth having.
@@ -156,13 +155,13 @@ The screen of an order and of a flight says it under **Did it get what it was so
 | Can't be told | It is only for some pages, devices, places or readers, and requests are counted by placement, not by page. |
 | Too few views yet | Under 50 requests, chance says more than any share. |
 
-Only days that are over count, up to a year back. For a flight with hours of its own, its part is an estimate, because no two hours are as busy. **As sold (estimate)** then means that it got anything from half to one and a half times its part. Days when nobody asked for an ad are named, and don't count against the share. It never says how many views to expect.
+Only days that are over count, up to a year back. For a flight with hours of its own, its part is an estimate, because no two hours are as busy. **As sold (estimate)** then means that it got anything from half to one and a half times its part. Days when nobody asked for an ad are named, and don't count against the share.
 
 **To show it to the sponsor**, turn on **Its results page shows the part of the views it was sold and got** on the order. Both of their pages then begin with whether they got what they bought, with the reasons in words that name nobody else, and the numbers under it.
 
 ### What came of the clicks
 
-Clicks say who was interested, not who bought. Two things can stand beside them, on the order, the ad, **Reports** under **What came of it**, and the sponsor's pages:
+Clicks say who was interested, not who bought. Two more numbers can stand beside them, on the order, the ad, **Reports** under **What came of it**, and the sponsor's pages:
 
 - **Sales the sponsor reports.** Turn it on under **For the sponsor** on their order, and their shop can tell your server when something was sold. [How it works](connections.md#hear-from-a-sponsor-what-was-sold).
 - **What your own ads led to**, such as sign-ups on the page behind them. [How to say so](implementation.md#say-what-your-own-ads-led-to).
@@ -173,11 +172,11 @@ Each says who reported it. Neither is matched to a reader or a click, and neithe
 
 A number the server can't count, such as how many people read the article an ad was in, can stand in the results too. On the order, under **For the sponsor**, open **Numbers of your own** and say what the number is, for which days, and where it is from, such as "Page views of the article, from our analytics".
 
-The sponsor's results show it under **What (your website) says**, apart from what the server counted. It is in no total, share, price or credit, and not in **Did it get what it was sold?** either. It says what has been, so days to come aren't taken. The order's **Changes** say when one was added, changed or removed.
+The sponsor's results show it under **What (your website) says**, apart from what the server counted. It is in no total, share, price or credit, and it can't be for days to come. The order's **Changes** say when one was added, changed or removed.
 
 ### Show others how an ad did
 
-An order that is over can have a public page: what was sold, on how many of its days the ad ran, and whether it got its share. It has no price and no other sponsor. Show it to someone who wonders what an ad with you is worth.
+The next sponsor will wonder what an ad with you is worth. An order that is over can have a public page to show them: what was sold, on how many of its days the ad ran, and whether it got its share. It has no price and no other sponsor.
 
 1. On the order, under **For the sponsor**, open **Public page of its results**, read what it would say and press **Ask the sponsor**.
 2. Send them the order link. Their page asks them, shows the whole page as anyone would read it, and takes their yes with their name typed. Only they can agree.

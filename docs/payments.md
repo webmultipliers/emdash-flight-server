@@ -2,18 +2,18 @@
 
 Sponsors pay you, not Flight. They press **Pay** on their private page, the money goes straight into your own Stripe account, and the booking then says by itself that it is paid.
 
-Nobody takes a part of it but Stripe, which charges its usual fees. The server never sees a card number. If you would rather be paid by bank transfer or another way, you can leave Stripe out: record each payment on the order by hand, or give the order a **Payment link** of your own.
+Nobody takes a part of it but Stripe, which charges its usual fees, and the server never sees a card number. If you would rather be paid by bank transfer or another way, record each payment on the order by hand, or give the order a **Payment link** of your own.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/money-dark.png">
   <img src="graphics/money.png" alt="The sponsor presses Pay, Stripe’s own page takes the payment, and the money lands in your Stripe account, less Stripe’s fee. Your server is beside it: it opens the page, asks whether the money arrived, and marks the order as paid." width="720">
 </picture>
 
-You need a Stripe account that can take payments. An **order**, below, is what you and a sponsor agreed: [the admin's words](admin.md#the-words-it-uses).
+An **order**, below, is what you and a sponsor agreed.
 
 ## Connect your account
 
-1. In the admin, open **Server**, **Connections**, and open **Connect your Stripe account**.
+1. You need a Stripe account that can take payments. In the admin, open **Server**, **Connections**, and open **Connect your Stripe account**.
 2. Press **Make the key in Stripe**. It opens your API keys there. Press **Create secret key** and choose **custom permissions**, not full access. Set these, and leave the others at **None**:
 
    | Permission | What it is for |
@@ -28,7 +28,7 @@ You need a Stripe account that can take payments. An **order**, below, is what y
 
 The key can't send your money anywhere or read your customers' cards. It is kept on your server only, and never shown again. A key that starts with `sk_` can do everything in your account, so the server refuses it.
 
-That is all. There is no webhook to set up.
+There is no webhook to set up.
 
 ### Try it first
 
@@ -43,6 +43,8 @@ The button isn't there when the order is cancelled, has no price or is paid, whe
 A sponsor can also pay here for [more of the views](bookings.md#changes-while-an-ad-runs) while their ad runs, where the package allows it. That is a payment of its own, and the change is made once it arrived. Until then it is kept apart: it covers nothing of what the order owes, and refunding it changes nothing there. The order's payments say which one it is.
 
 A payment from a bank account can take some days. The page says that it is on its way, and a draft keeps its days in the meantime.
+
+No card is kept to charge again, so a renewal is paid like a first order. Tax isn't worked out for you: [you type it on the invoice](accounting.md#tax).
 
 ## Goes live once it is paid
 
@@ -81,11 +83,15 @@ One order can be for things that aren't worth the same, such as a sponsored post
 1. Open the order. Under **Money**, **What each line costs**, write a price for each flight and for each post or episode. Leave one empty if it comes with the others.
 2. Press **Save the prices**. They count once they add up to the order's price. Until then the screen says how much is missing or too much, and the order has one price as before.
 
+<details>
+<summary>The finer points of a price for each line</summary>
+
 - These are what the lines cost, not when the order is paid. For that, see [paid in parts](#paid-in-parts).
 - When a sponsor [changes a running order](bookings.md#changes-while-an-ad-runs), what they add goes to the flights. A break divides a flight's price by the days before and after it. A renewal copies the prices.
 - The sponsor reads them too, with the total under them: on the page of their booking, and on a proposal, an insertion order or an invoice you make from then on. While they don't add up, or when a flight that is turned off has a part of the price, they read the total alone. What a view cost is never said.
-- If you change the order's price yourself, change its lines too.
-- You can change them at any time. For a month that is closed, the difference is a correction in the month that is open.
+- You can change them at any time, and have to when you change the order's price. For a month that is closed, the difference is a correction in the month that is open.
+
+</details>
 
 ### Pay for one part and trade for another
 
@@ -96,11 +102,16 @@ A sponsor can pay for the ad and give you something else for the post, in one or
 3. Next to a traded line you can write what it would have cost. That is the value you state, for your reports. It is never a part of the order's price.
 4. Write **What you got for what is traded**, such as "Two mentions in their newsletter", and what that is worth to you. Press **Save the prices**.
 
+<details>
+<summary>How such an order is counted</summary>
+
 - The order owes only its price. Invoices list only what is paid, and credit, months, effective rates and [shares for other people](accounting.md#shares-for-other-people) go by it too.
 - The page of the booking says which part is for a trade or free. A proposal and an insertion order also say what you get in return. The sponsor never reads the values.
-- **Reports**, **Money** has the order under cash and under trades, with the part of each. They are never added together. Without a value for each traded line, it says that none was stated.
+- **Reports**, **Money** has the order under cash and under trades, with the part of each. Without a value for each traded line, it says that none was stated.
 - When a sponsor asks for [more of the views](bookings.md#changes-while-an-ad-runs) of an ad that is traded, it always waits for you.
 - For an order where nothing is paid, choose the kind **Comp or barter** instead. [Give an ad away or trade it](selling.md#give-an-ad-away-or-trade-it) has the steps.
+
+</details>
 
 ## Follow up on late payments
 
@@ -125,7 +136,7 @@ The sponsor's screen has the balance, and a line for each part that was given, u
 
 ### What credit is, and isn't
 
-Credit is no money: it isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order. Credit whose last day passed in the meantime is given again, without a last day. An order's price can't go below the credit it uses: put the credit back first, and use it again once the new price is saved.
+Credit isn't paid out, reports don't count it as cash, and two currencies are two balances. If you cancel an order that uses some, put it back on that order. Credit whose last day passed in the meantime is given again, without a last day. An order's price can't go below the credit it uses: put the credit back first, and use it again once the new price is saved.
 
 Credit is also given by itself, when a sponsor [gives up a part of the views](bookings.md#changes-while-an-ad-runs) and the package allows it. The line says so.
 
@@ -135,23 +146,23 @@ A sponsor who pays $300 in March for ads until May hasn't earned you $300 in Mar
 
 - **Earned** spreads the price of each paid order evenly over its days, whatever day it was paid. With [a price for each line](#what-each-line-costs), each flight's is spread over its own days, and a post or an episode is earned on its day. The parts of an order add up to its price.
 - **Money that came in**, **Given back** and **Credit used** are by the day they were recorded for. What was paid for [a change that isn't made](#what-a-sponsor-sees) is in the first two, and a line under the table says how much that is.
+<details>
+<summary>When a month closes, and what isn't in it</summary>
+
 - A month closes when it is over in every time zone, and what was earned in it never changes after that. When one of its orders changes later, the difference goes into the month that is open then, as a correction that says which order and what changed.
 - An order that was cancelled earned the days before that, but never more than what came in for it, credit included. It asks its sponsor for nothing more. When you agreed that they still pay for some days, record that payment on the order, and it is earned. What you give back isn't. An order you marked as paid by hand counts as paid in full.
 - An order that never ends, or has no price, isn't in it. Trades and free ads are under **Money**. An order from an [import](importing.md) counts from the month you imported it.
+- The months before you updated to 0.53.0 were closed that day, as the orders were then. A payment you record later for an earlier day changes the money of that month, not what was earned.
+
+</details>
 
 [Shares for other people](accounting.md#shares-for-other-people) and the [files for your accounting program](accounting.md#files-for-quickbooks-online-and-xero) are made of these numbers.
-
-The months before you updated to 0.53.0 were closed that day, as the orders were then. A payment you record later for an earlier day changes the money of that month, not what was earned.
 
 ## When something is wrong
 
 - **Sponsors can't pay right now** on the Connections screen means that Stripe refused the key or couldn't be reached. You get one email about it. Give the server another key, and it catches up on what it missed. Stripe keeps that for 30 days. If it was longer, you get an email with the days to compare yourself.
 - **Stripe can't take this amount** on an order: it has a least amount for each currency, and takes whole tens of the smallest unit in a few, such as Kuwaiti dinars.
 - **Write down a payment from Stripe yourself** in an email means that one payment, refund or dispute couldn't be put on its order for a day. It says what Stripe calls it. Every other one goes on as always.
-
-## What it doesn't do
-
-It works out no tax, and keeps no cards to charge again. Each renewal is paid like a first order.
 
 ## What next
 

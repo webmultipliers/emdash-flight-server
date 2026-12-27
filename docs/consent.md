@@ -1,6 +1,6 @@
 # Consent
 
-In many countries a website has to ask its readers before it lets other companies learn about them. Some ads do that and most don't. This page says which ones, and how the server holds those back until a reader says yes.
+In many countries a website has to ask its readers before it lets other companies learn about them. Some ads do that and most don't. This page says which ones, and how Flight holds those back until a reader says yes.
 
 The asking is up to your website, with a consent tool: the banner that readers answer. This server isn't one. It shows no banner, asks nobody and keeps no answer. The script on your pages only reads what your tool says.
 

@@ -2,7 +2,7 @@
 
 Somebody wants an ad with you. From here you agree on it, get the ad ready, keep an eye on it while it runs, and show the sponsor what they got for their money. Then you ask them to stay.
 
-It is the same whether the booking came through [your page for sponsors](selling.md) or you [made it yourself](admin.md#book-an-ad-yourself). To see it before you do it, [the tour](https://webmultipliers.github.io/emdash-flight-server/tour) follows a made-up booking on the sponsor's own pages.
+In Flight it is the same whether the booking came through [your page for sponsors](selling.md) or you [made it yourself](admin.md#book-an-ad-yourself). To see it before you do it, [the tour](https://webmultipliers.github.io/emdash-flight-server/tour) follows a made-up booking on the sponsor's own pages.
 
 The **order** is what you and the sponsor agreed. A **flight** is one ad in one place on your website, for some days. An order is a **draft** until you set it to **Authorized**, which is your approval: only then do its ads run. [The other words](admin.md#the-words-it-uses) are explained there.
 

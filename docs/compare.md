@@ -1,6 +1,6 @@
 # Compared with Sponsy, Broadstreet and Revive Adserver
 
-If you sell sponsorships today, you may do it in one program and show the ads with another, with a spreadsheet between them. Here they are one: what you sold decides which ad shows, and both run in your own account.
+If you sell sponsorships today, you may do it in one program and show the ads with another, with a spreadsheet between them. In Flight they are one: what you sold decides which ad shows, and both run in your own account.
 
 That isn't the best choice for everyone. This page says when one of three others is.
 
@@ -8,7 +8,7 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 
 ## In short
 
-| | This server | Sponsy | Broadstreet | Revive Adserver |
+| What to compare | Flight | Sponsy | Broadstreet | Revive Adserver |
 | --- | --- | --- | --- | --- |
 | Made for | Websites that sell to their own sponsors | [Newsletters and media companies](https://www.getsponsy.com/) that sell and organize sponsorships | [Local and B2B publishers](https://broadstreetads.com/) who sell to their own clients | [Anyone who runs an ad server](https://github.com/revive-adserver/revive-adserver), also with ad networks |
 | Puts ads on your website | Yes | We found nothing that says so. It [reads numbers from an ad server](https://www.getsponsy.com/integrations), Google Ad Manager | Yes | Yes |
@@ -42,7 +42,7 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 - **What you would miss there:** the sale. We found nothing about packages, sponsors' requests, prices or payments. You would sell somewhere else, and type in what you sold.
 - **Choose it when** you show ads from networks, need those limits, or don't want to depend on Cloudflare. If you have one and want to change, this server [reads its records](importing.md), and can [write yours for it](importing.md#leaving-for-revive-adserver).
 
-## This server
+## Flight
 
 **What is different:** one record goes all the way. A sponsor picks a package on your page, you accept it, they pay into your own Stripe account, and that booking is what the ad server reads when a page asks for an ad. If you sold 25% of a place, a quarter of its views is what the ad gets, and the report says whether it did. The software and the data are yours, and there is no fee for each sale.
 

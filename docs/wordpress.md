@@ -1,6 +1,6 @@
 # WordPress
 
-You can show ads on a WordPress website without writing code or changing your theme. You paste one snippet into a free plugin. It puts the ad server's script on every page, and works with any theme.
+You can show ads on a WordPress website without writing code or changing your theme. You paste one snippet into a free plugin. It puts the script of Flight on every page, and works with any theme.
 
 For most websites [the short way](start.md#2-connect-your-website) is enough: one line that shows ads. Take the snippet on this page instead, not as well, if you want one of these:
 

@@ -15,6 +15,14 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.101.6
+
+Each guide says which program it is about, so that a page or an answer that quotes it can. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+
+- **Flight** is the name the guides use for the program.
+- **[Compared with others](docs/compare.md)** names it in its table too, where it said "This server".
+- **On the project's website**, the guides have titles that say what they are for and the day each last changed, and each can be read as plain Markdown. The website works better with a keyboard and a screen reader, and its larger pictures load faster on a phone.
+
 ## 0.101.5
 
 The guides say each thing once. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.

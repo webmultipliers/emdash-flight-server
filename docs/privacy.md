@@ -1,6 +1,6 @@
 # What the server keeps, and for how long
 
-A reader or a sponsor may ask what you know about them. About a reader there is little to tell: the server counts ads, not people. About a sponsor there is more, because you do business with them.
+A reader or a sponsor may ask what you know about them. About a reader there is little to tell: Flight counts ads, not people. About a sponsor there is more, because you do business with them.
 
 This page also has [what to do when someone wants to be removed](#when-someone-asks-to-be-removed) and [words for your privacy policy](#words-you-can-use). It isn't legal advice.
 

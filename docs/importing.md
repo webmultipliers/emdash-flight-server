@@ -1,6 +1,6 @@
 # Bringing your bookings here
 
-You don't have to start over, or type in what you already sold. Bring your bookings from [a spreadsheet](#from-a-spreadsheet), or your sponsors, ads, orders and flights [from Google Ad Manager](#from-google-ad-manager) or [Revive Adserver](#from-revive-adserver). From [Paved](#from-paved) come your sponsors. You choose a file, look at what it would become, and import it if you like what you see.
+You don't have to start over, or type in what you already sold. Bring your bookings to Flight from [a spreadsheet](#from-a-spreadsheet), or your sponsors, ads, orders and flights [from Google Ad Manager](#from-google-ad-manager) or [Revive Adserver](#from-revive-adserver). From [Paved](#from-paved) come your sponsors. You choose a file, look at what it would become, and import it if you like what you see.
 
 Whatever you bring, it comes as drafts: nothing goes live until you open an order and set it to **Authorized**, which is your approval. Nobody is emailed about it.
 

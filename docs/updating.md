@@ -1,6 +1,6 @@
 # Updating
 
-Your server runs the version you chose until you choose another. Updating takes a few presses, and you can go back.
+Flight runs the version you chose until you choose another. Updating takes a few presses, and you can go back.
 
 In the admin, **Server**, **Version** shows what your server runs, what is newer and what that changes. You can press a button there, [merge a pull request](#getting-an-update-as-a-pull-request) on GitHub, or let updates [install by themselves](#by-itself). Each way does the same:
 

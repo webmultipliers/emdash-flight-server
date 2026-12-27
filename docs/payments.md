@@ -1,6 +1,6 @@
 # Taking payments with Stripe
 
-Sponsors pay you, not this software. They press **Pay** on their private page, the money goes straight into your own Stripe account, and the booking then says by itself that it is paid.
+Sponsors pay you, not Flight. They press **Pay** on their private page, the money goes straight into your own Stripe account, and the booking then says by itself that it is paid.
 
 Nobody takes a part of it but Stripe, which charges its usual fees. The server never sees a card number. If you would rather be paid by bank transfer or another way, you can leave Stripe out: record each payment on the order by hand, or give the order a **Payment link** of your own.
 

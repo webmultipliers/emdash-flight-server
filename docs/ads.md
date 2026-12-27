@@ -1,6 +1,6 @@
 # The kinds of ad
 
-A bakery with one good sentence needs another ad than a shop with six products. There are ten kinds here, from a line of words to a film. This page says what each is good for, what it needs, and what you see of it afterwards.
+A bakery with one good sentence needs another ad than a shop with six products. Flight has ten kinds, from a line of words to a film. This page says what each is good for, what it needs, and what you see of it afterwards.
 
 **[See all of them live, side by side](https://webmultipliers.github.io/emdash-flight-server/playground/gallery)**, on a light website and on a dark one, with the places they can go.
 

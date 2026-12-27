@@ -64,7 +64,8 @@ a {
 	color: var(--link);
 	text-underline-offset: 0.18em;
 }
-:focus-visible {
+:focus-visible,
+iframe:focus {
 	outline: 3px solid var(--link);
 	outline-offset: 2px;
 }
@@ -295,6 +296,18 @@ figcaption {
 	aspect-ratio: 40 / 25;
 	cursor: crosshair;
 }
+/* In high contrast the squares keep the sponsors' colors, which are what they say. */
+#squares,
+.key tbody th::before {
+	forced-color-adjust: none;
+}
+@media (forced-colors: active) {
+	.switch [aria-pressed="true"] {
+		background: Highlight;
+		color: HighlightText;
+		forced-color-adjust: none;
+	}
+}
 .saw {
 	display: flex;
 	flex-wrap: wrap;
@@ -342,6 +355,13 @@ figcaption {
 	position: relative;
 	padding-left: 1.4rem;
 	font-weight: 700;
+}
+/* On a narrow phone, words may break before the table leaves the page. */
+@media (max-width: 24rem) {
+	.key,
+	.band table {
+		overflow-wrap: anywhere;
+	}
 }
 .key tbody th::before {
 	position: absolute;
@@ -837,7 +857,7 @@ li > .line i {
 	border-color: #fff5;
 	color: inherit;
 }
-.desk :focus-visible {
+.desk :is(:focus-visible, iframe:focus) {
 	outline-color: #fff;
 }
 .screens {

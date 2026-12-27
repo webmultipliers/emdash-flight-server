@@ -17,7 +17,9 @@ const run = (...args) => execFileSync("pnpm", ["exec", ...args], { cwd: ROOT, st
 run("astro", "build", "--root", "website");
 run("vite", "build", "--config", "playground/vite.config.mjs");
 // GitHub Pages answers docs/ with the file in the folder, and docs with the one beside it.
-cpSync(join(OUT, "docs.html"), join(OUT, "docs/index.html"));
+// The same for every other page, so that an address with a slash at its end leads there too.
+for (const page of readdirSync(OUT, { recursive: true }).filter((name) => name.endsWith(".html") && !/^(?:index|404)\.html$|surfaces/.test(name)))
+	cpSync(join(OUT, page), join(OUT, page.replace(/\.html$/, "/index.html")));
 cpSync(join(ROOT, "dist-playground"), join(OUT, "playground"), { recursive: true });
 
 const isFile = (path) => existsSync(path) && statSync(path).isFile();

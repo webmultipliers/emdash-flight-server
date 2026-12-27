@@ -1,6 +1,6 @@
 # Ads without the script
 
-An app's own screens can't load a website's script. They can still show your sponsors' ads: the app asks your server for one, draws it, and says whether it was seen. This page is for whoever writes that app, or any other program that shows ads by itself.
+An app's own screens can't load a website's script. They can still show your sponsors' ads: the app asks Flight for one, draws it, and says whether it was seen. This page is for whoever writes that app, or any other program that shows ads by itself.
 
 A website doesn't need any of this, because [the script](implementation.md) does it all. To book ads or read results from a program, see [The API](api.md) instead.
 

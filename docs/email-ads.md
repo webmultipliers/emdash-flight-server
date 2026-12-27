@@ -1,6 +1,6 @@
 # Ads in your emails
 
-You can sell a place in your newsletter as you sell one on your website. You paste one tag into your email template once. Each time a reader opens an email, your server decides which sponsor's picture it shows, by the same bookings and days as on your website.
+You can sell a place in your newsletter as you sell one on your website. You paste one tag into your email template once. Each time a reader opens an email, Flight decides which sponsor's picture it shows, by the same bookings and days as on your website.
 
 It is always a picture: an email can't run a script, and a picture is the only thing it still asks for when it is opened.
 

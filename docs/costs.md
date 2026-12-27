@@ -1,6 +1,6 @@
 # What it costs, and how much it can take
 
-It is free to try, and $5 a month is enough for about 3.3 million ads. The software itself costs nothing: you pay Cloudflare, for what your server uses.
+Flight is free to try, and $5 a month is enough for about 3.3 million ads. The software itself costs nothing: you pay Cloudflare, for what your server uses.
 
 One ad here is an ad that is shown to a reader and seen:
 

@@ -74,8 +74,9 @@ function show(index: number): void {
 	const [winner, ad, minute, page, device, split] = readers[index];
 	const words = ads[ad];
 	slider.value = String(index + 1);
-	at("reader").textContent =
-		`Reader ${(index + 1).toLocaleString("en-US")}, at ${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}, on a ${device ? "computer" : "phone"}`;
+	const which = `Reader ${(index + 1).toLocaleString("en-US")}, at ${Math.floor(minute / 60)}:${String(minute % 60).padStart(2, "0")}, on a ${device ? "computer" : "phone"}`;
+	at("reader").textContent = which;
+	slider.setAttribute("aria-valuetext", which);
 	at("title").textContent = pages[page].title;
 	at("sponsor").textContent = words.sponsored;
 	at("desc").textContent = words.desc;

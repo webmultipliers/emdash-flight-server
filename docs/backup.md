@@ -1,6 +1,6 @@
 # Backing up and moving a server
 
-Your sponsors' orders, what they paid and every count are on your server, and nowhere else. One press puts all of it in a file that you keep. Nothing does it for you, so download one now and then, and before anything big, such as an update or a move.
+Your sponsors' orders, what they paid and every count are on your own Flight server, and nowhere else. One press puts all of it in a file that you keep. Nothing does it for you, so download one now and then, and before anything big, such as an update or a move.
 
 Only an administrator can do it, in the admin under **Server**, **Backup**. In the file is every site, sponsor, order, ad, payment, request and count, the change log, the private links, the HTML ads with their files, the films and recordings that ads play, and the pictures, also those sponsors sent with requests that wait. It is a .zip of plain JSON and pictures, so you can read it without this software.
 

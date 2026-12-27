@@ -2,13 +2,29 @@
 import Turn from "../ai/Turn.astro";
 import { booking, DAY, reader, result, rows } from "../day.ts";
 import Page from "../Page.astro";
-import { BASE, costs, missing, NAME, opening, REPOSITORY } from "../site.ts";
+import { BASE, costs, missing, NAME, opening, REPOSITORY, WHAT, whole } from "../site.ts";
 import { tour } from "../tour/surfaces.ts";
 
 const asked = (await tour()).talk.find(({ key }) => key === "delivered");
 if (!asked) throw new Error("The conversation with an AI has no question about what was delivered any more, and the home page shows it.");
 const { picture } = opening();
 const { free, paid, more, until } = costs();
+const facts = [
+	{
+		"@type": "SoftwareApplication",
+		"@id": `${whole("")}#software`,
+		name: NAME,
+		description: `${NAME} is ${WHAT}, for websites that sell their own sponsorships.`,
+		url: whole(""),
+		applicationCategory: "BusinessApplication",
+		operatingSystem: "Cloudflare Workers",
+		isAccessibleForFree: true,
+		license: `${REPOSITORY}/blob/main/LICENSE`,
+		offers: { "@type": "Offer", price: 0, priceCurrency: "USD" },
+		author: { "@type": "Organization", name: "Web Multipliers", url: "https://github.com/webmultipliers" },
+		sameAs: REPOSITORY,
+	},
+];
 const guide = (to: string) => `${BASE}docs/${to}`;
 /** Drawn as each is on a website. Every kind is in the gallery. */
 const SHOWN = { cards: "Cards", poll: "Poll", coupon: "Coupon" };
@@ -17,7 +33,7 @@ const first = reader(FIRST);
 const most = Math.max(...result.days.map(({ served }) => served));
 ---
 
-<Page title={`Sell sponsorships on your own website: ${NAME}`} description="Flight is an ad server built with EmDash and Cloudflare. Sponsors pick a package and pay you directly, and what they bought decides which ad your readers see. Free and self-hosted." path="" live>
+<Page title={`Sell sponsorships on your own website: ${NAME}`} description="Flight is an ad server built with EmDash and Cloudflare. Sponsors pick a package and pay you directly, and what they bought decides which ad your readers see. Free and self-hosted." path="" facts={facts} live>
 	<noscript><style is:inline set:html="#squares, .switch, #another, .slide, #kinds-part { display: none !important; }" /></noscript>
 	<div>
 		<section class="band hero" aria-labelledby="claim">
@@ -64,7 +80,7 @@ const most = Math.max(...result.days.map(({ served }) => served));
 				<p>
 					The server looks at who bought this page, at this hour, on this device. Then it draws, by the shares that were sold. So a week lands close to each share, not exactly on it. The check afterwards says how close.
 				</p>
-				<label class="slide"><span id="reader">Reader {FIRST}, {first.when}</span><input type="range" id="which" min="1" max="1000" value={FIRST} aria-label="Reader of the day" /></label>
+				<label class="slide"><span id="reader">Reader {FIRST}, {first.when}</span><input type="range" id="which" min="1" max="1000" value={FIRST} aria-valuetext={`Reader ${FIRST}, ${first.when}`} /></label>
 				<p class="small">Everything in this example is made up. The decisions aren’t: the server’s own code made them.</p>
 			</div>
 			<div class="paper">

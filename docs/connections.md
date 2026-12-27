@@ -1,6 +1,6 @@
 # Connecting other tools
 
-Your server can send its news to the tools you already use, such as a list of customers or your team's chat, and let a spreadsheet read its numbers. So you don't copy anything by hand.
+Flight can send its news to the tools you already use, such as a list of customers or your team's chat, and let a spreadsheet read its numbers. So you don't copy anything by hand.
 
 This page has both, and [a way for a sponsor's shop to report what it sold](#hear-from-a-sponsor-what-was-sold). To let sponsors pay through your Stripe account, see [Taking payments](payments.md). For files made for QuickBooks Online or Xero, see [Invoices, shares and your books](accounting.md#files-for-quickbooks-online-and-xero).
 

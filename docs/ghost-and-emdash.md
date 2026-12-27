@@ -4,7 +4,7 @@ If you write on Ghost, you can show your sponsors' ads by pasting one piece of c
 
 For WordPress there is [another page](wordpress.md), and any other website that takes a script works [as in the first guide](start.md#2-connect-your-website).
 
-First tell the ad server about your website and a place for an ad, which it calls a **placement**: the **Overview** asks for both. Copy the script's address there. It ends in `/flight.js`.
+First tell Flight about your website and a place for an ad, which it calls a **placement**: the **Overview** asks for both. Copy the script's address there. It ends in `/flight.js`.
 
 ## Ghost
 

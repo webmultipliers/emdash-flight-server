@@ -1,10 +1,8 @@
 # The API: let your own programs work here
 
-A program can do what you do here every week: a report your team gets each morning, a script that books a whole season, or a booking form of your own. The API is how it talks to Flight.
+A program can do what you do in Flight every week: a report your team gets each morning, a script that books a whole season, or a booking form of your own. Somebody who writes code makes a key, chooses what it may do, and sends it along with each call.
 
-It is for someone who writes code. For a tool that only listens or reads files, such as a list of customers or a spreadsheet, [Connections](connections.md) is less work. To say in words what you want done, connect [an AI app](ai.md).
-
-You make a key, choose what it may do, and send it along with each call. What a program books is a draft, unless you gave its key more.
+For a tool that only listens or reads files, such as a spreadsheet, [Connections](connections.md) is less work. To say in words what you want done, connect [an AI app](ai.md).
 
 ## Make a key
 
@@ -27,7 +25,7 @@ The key is shown once. The server keeps only a scrambled copy of it, so a key th
 
 **Keep the key secret.** Whoever has it can do what you chose for it. Never put it in a web page or an app that others download: a browser can't call the API from another website, on purpose.
 
-No key changes a site, its script, people, backups, versions, connections or other keys. Accounting files, imports and the server's own settings [aren't in the API either](#what-there-is). Those stay with administrators, and an AI app, when one of them connects it.
+No key changes a site, its script, people, backups, versions or other keys.
 
 ## Call it
 
@@ -92,7 +90,7 @@ console.log(record.state, record.served, record.clicks, days);
 
 These are the names a program calls. A key's [own description](#call-it) has every field. "Contact details" and "every site" in the second column are what the key has to have besides. Looking changes nothing.
 
-They are the same tools an AI app has, except eight that belong to administrators, because each reaches further than one key should: dropping tags or archiving old orders on every site at once, adding a site's topics, importing bookings, the file for leaving to Revive, accounting files, connections, and the server's settings.
+They are the same tools an AI app has, except eight that reach further than one key should: dropping tags or archiving old orders on every site at once, adding a site's topics, importing bookings, the file for leaving to Revive, accounting files, connections, and the server's settings.
 
 | Call | Takes a key that can | What it does |
 | --- | --- | --- |
@@ -152,7 +150,7 @@ They are the same tools an AI app has, except eight that belong to administrator
 | `notes` | Sell and book, with contact details | Notes on a record for whoever works here: read them, write one, or say that one is dealt with. |
 | `guide` | Read | The server’s own guides, page by page, as text. |
 
-What a call answers is what the tools for AI apps answer, and a person can do each of them in the admin. The log of changes names the key, with "through the API".
+The log of changes names the key, with "through the API".
 
 ## When something is wrong
 
@@ -175,7 +173,7 @@ Only repeat a change after a 503 or a lost answer when it is safe: `book` and `r
 
 - Names of calls, fields and what they mean only grow. A later version can add some to an answer, so ignore what you don't know. Something you send that the server doesn't know is refused, so that a typing mistake doesn't go unnoticed.
 - Sponsors and strangers wrote many of the words in these records. Show them as text, never as HTML, and never treat them as instructions for an AI.
-- A call is one request, and writes one row besides what it changes. [Costs](costs.md) says what that comes to. Ads cost what they did.
+- A call is one request, and writes one row besides what it changes. [Costs](costs.md) says what that comes to.
 - To hear about changes instead of asking for them, use [a message to your tool](connections.md#zapier-make-n8n-and-others).
 - Keys aren't in [a backup](backup.md). Make new ones on a new server.
 

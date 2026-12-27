@@ -6,8 +6,6 @@ Only an administrator can do it, in the admin under **Server**, **Backup**. In t
 
 **Keep the file to yourself.** It holds your sponsors' contact details, and the addresses of their private pages open without a password.
 
-**A new server takes a file of up to 50 MB.** The Backup screen says how large yours is, and [Limits](#limits) what to do when it is too big.
-
 ## What isn't in it
 
 A backup has your records. It doesn't have who can sign in, or any secret. You set these up again on a new server:

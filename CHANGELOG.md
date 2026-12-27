@@ -2,6 +2,10 @@
 
 What each version changes for someone who runs a server, and anything to do after updating to it. The newest is first. [Updating](docs/updating.md) says how a server gets one.
 
+## 0.101.2
+
+Three guides are easier to find your way in: **From nothing to a sold ad**, **Selling to sponsors** and **For developers**. Each starts with what you came to do and goes on in the order you need it, and explains the admin's own words where they first come up. What they say about the server is the same, and no tool changed, so Agent access stays as it is.
+
 ## 0.101.1
 
 The guides are easier to start with, and say where you act on it what hasn't been tried for real yet. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
@@ -301,7 +305,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 
 ## 0.86.0
 
-- **A flight can be for pages with a word on them.** Put `word:sourdough` on your site's list, and choose it on a flight. The reader's browser looks for the word in the page's title and text. The server hears only which words of your list were found. [How words are found](docs/implementation.md#targeting).
+- **A flight can be for pages with a word on them.** Put `word:sourdough` on your site's list, and choose it on a flight. The reader's browser looks for the word in the page's title and text. The server hears only which words of your list were found. [How words are found](docs/implementation.md#ads-for-some-pages-only).
 - **Your pages' own tags are topics now.** Most websites already say what an article is about, for search engines. List `topic:cooking`, and every page with the tag "Cooking" has it, with nothing to add to the page. The site's screen reads the tags of a page you name and offers them. A topic the page sets itself still wins.
 - **A flight can be for more kinds of readers:** the language of the page, how the reader came (a search engine, a social network, another website, another of your pages), a region or city, hours on the reader's own clock, and readers whose browser asks for less data, or never them. [Who a flight can be for](docs/implementation.md#who-a-flight-can-be-for). Each is in **Test a request**, and nothing about a reader is kept. A city is often wrong, so prefer regions.
 - **Reports say what your pages are read for.** Under **What the pages were about** is the part of each placement's traffic that each page, topic and word of your list had. A package for one of them can say what its share of the last 30 days came to. It is an estimate, from the day after you list it, and costs about a tenth of a database row for an ad on a busy website. [How it is counted](docs/selling.md#what-your-pages-are-read-for).

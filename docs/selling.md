@@ -1,38 +1,26 @@
 # Selling to sponsors
 
-A website can have a page where sponsors pick a package, write their ad and send it to you. They need no account, though you can [give them one](bookings.md#let-a-sponsor-or-an-agency-sign-in), and nothing runs until you say so. It is off until you turn it on. For a sponsor you agreed with some other way, [book the ad yourself](admin.md#book-an-ad-yourself).
+A sponsor wants to know what they can have, what it costs and when it is free. Your website can have a page that answers all three. They pick a package there, write their ad and send it to you. Nothing runs until you say so.
 
-What happens once a sponsor asked, from the request to their results, is in [Running a booking](bookings.md).
+They need no account, though you can [give them one](bookings.md#let-a-sponsor-or-an-agency-sign-in). For a sponsor you agreed with some other way, [book the ad yourself](admin.md#book-an-ad-yourself). What happens after a sponsor asked is in [Running a booking](bookings.md), and [the words the admin uses](admin.md#the-words-it-uses) are explained in its own guide.
 
 ## Open the page
 
-1. Under **Sales**, **Packages**, add what you offer: which placements, for how many days, at what price.
+1. Under **Sales**, **Packages**, add what you offer: which places for an ad, for how many days, at what price. The admin calls such a place a placement.
 2. Under **Inventory**, **Sites**, open your website. Under **Settings**, **Selling**, turn on **Page for sponsors** and save.
 3. Link to the page from your website. Its address is `/<site>/sponsor`, and it is on the same screen.
 
-There you can also choose a **Logo**, a **Color** for the buttons, and the terms a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
+On the same screen you can choose a **Logo**, a **Color** for the buttons, and the terms a sponsor accepts before sending. What they agreed to is kept word for word, for you and on their private page.
 
-To go further, give those pages [styles of your own](#give-the-pages-your-own-styles).
+Until something is sold, the Overview leads you through the same steps, with one button that opens the page.
 
-The steps on the Overview do the same until something is sold, with one button that opens the page.
+### The media kit
 
-## Give the pages your own styles
+A media kit is what a sponsor reads before they ask. Yours opens together with the page, at the server's own address. It has your packages and when they are free, what an ad needs, and an ad to try in place on a computer and a phone. What a sponsor writes there goes along to the form. What your placements did lately is in it only for packages where you turned that on.
 
-Under **Selling**, below the color, **Your own styles** takes CSS. It is on every page that sponsors of this website see: the media kit, the form, their private pages, proposals and invoices. The guide, the admin and the ads themselves stay as they are.
+With several sites, `/?site=<site>` is the address of each, or give each [an address of its own](own-domain.md#several-websites). While you are signed in, `/media-kit` shows what visitors see, and sites that aren't open yet.
 
-```css
-:root { --brand: #0a4d3c; --over: #fff; }
-body { background: #fbf8f1; color: #1c1c1c; color-scheme: light; font-family: Georgia, serif; }
-h1 { font-size: 2.5rem; }
-button, .button { border-radius: 2rem; }
-```
-
-- **These names stay**: `--brand` is the color of buttons and `--over` of the words on them, `--line` of thin lines, `--quiet` of small print and `--wrong` of mistakes. `.box` is a framed part, `.button` a link that looks like a button, and `.logo` your logo. Any other class can change with an update, so prefer plain elements such as `h1`, `p` and `table`.
-- **It can load nothing.** A private page's address is its only key, and a picture or font from elsewhere would tell it to someone. So `url()`, `@import`, `@font-face` and backslashes are refused when you save, and the pages wouldn't load them either. Use fonts that devices have.
-- **When a page can't be read**, turn off **Use your own styles**. Your CSS stays in the form, and the pages are as they were without it.
-- **Pages follow the reader's light or dark setting.** If you set a background, set the color of the words too, and `color-scheme`, as above.
-
-## Speak your sponsors’ language
+### Speak your sponsors’ language
 
 Under the site’s **Settings**, **Selling**, choose the **Language of what sponsors read**: English, Spanish or Arabic. Everything Flight says to that site’s sponsors is then in it: the media kit, the request form, their private pages, proposals, insertion orders, invoices, results and emails, with days, numbers and prices written as that language writes them. Pages in Arabic run from right to left.
 
@@ -43,7 +31,11 @@ Under the site’s **Settings**, **Selling**, choose the **Language of what spon
 
 The translations were written by an AI, Claude, and no native speaker has read them yet. Have someone who speaks the language open your pages before you send them out, above all the insertion order and invoices. [Say what reads wrong](https://github.com/webmultipliers/emdash-flight-server/issues), and it is put right for everyone.
 
-## A sponsor sees their ad on your website first
+## What a sponsor sends you
+
+A sponsor wants to see what readers will see before they pay for it. So the form shows their ad on your own website, and cuts their picture to every size you need.
+
+### A sponsor sees their ad on your website first
 
 The form has a button, **See it on the website**. It opens a page of your site in a new window, with the words and the picture a sponsor typed in the place of the package they chose. A second button shows it on a phone's width. The ad says that it is a preview, and nothing is counted, booked or kept.
 
@@ -53,9 +45,9 @@ The form has a button, **See it on the website**. It opens a page of your site i
 
 If a page of your site cuts itself off from the window that opened it (a `Cross-Origin-Opener-Policy` of `same-origin`), it can't show the ad and says so. If it has a content security policy, pictures need `blob:` in its `img-src`.
 
-## One picture in every size
+### One picture in every size
 
-A package can have placements of different sizes, such as a wide banner over the page and a tall one beside it. For that, turn on **Let sponsors send a picture** on the package.
+A package can have places of different sizes, such as a wide banner over the page and a tall one beside it. Few sponsors have a picture for each. So turn on **Let sponsors send a picture** on the package.
 
 1. The sponsor chooses one picture in the form. A photo from a phone works.
 2. They press on what must stay in view, and see every size as it will be. A logo or a picture with words fits better whole, with a color beside it.
@@ -66,21 +58,236 @@ The picture is cut in the sponsor's browser, and only the sizes and the whole pi
 
 **To use it again.** The sponsor's private page keeps the whole picture, the words of their ads that ran, and any logo they add, up to 30 pictures. **Sponsor … again** opens the form with them. Such a request says whose private page it came from. You see their pictures on the sponsor's screen, under **Pictures they keep**, and can copy one to your media library for an ad you make yourself.
 
-## Advertise here
+## What you can still sell
 
-A place nobody bought is seen by the readers most likely to buy it. Once the page is open and has a package, each placement, under **Inventory**, **Placements**, has a button under **When nothing is sold**: **Show “Advertise here”**. It puts an ad there with your website's name, a line of words and a link to the page.
+Before you promise somebody a week, look whether it is free. You can also see what one more sponsor would do to the ones you have.
 
-- **It fills only what nobody bought.** It is a house ad, so every sponsor keeps the part they were sold. If you sold one sponsor 40% of the views and nobody has the rest, they had all of them until now. From then on they have their 40%, and this ad has the rest. **Test a request**, under **Delivery**, shows who gets what.
-- **The words are yours.** Press **Open it** and change them like any ad's. It promises no price, no number of readers and no free days, so nothing in it goes out of date.
-- **It is there once**, however often you press. It has no last day. To stop it, open its flight and turn it off.
-- **When you turn the page for sponsors off**, the ad stops by itself, and the Overview says why. It is back when the page is.
-- **It isn't sold space.** No report counts it as something you sold.
+### What is free
 
-A placement that takes only pictures needs a picture of your own that says so. Its screen has a button that starts one with the link filled in. The ad costs what any ad does on Cloudflare, in a place that would be empty without it: [what that adds up to](costs.md#what-uses-more).
+Under **Inventory**, **Availability** is a calendar of what you can still sell. It opens on this month. The arrows go to the next ones, and **Quarter** shows three months at once, week by week. It reads like a Gantt chart: a row for each placement, the days from left to right, and a bar for each booking.
+
+- **Each placement says what is free**, such as "Free: all of it Mar 1 to Mar 9; 30% Mar 10 to Mar 31", and in a few words beside its name, such as "30% to 100% free".
+- **The blocks over its days say the same.** Green is free, and the greener the more: "All free", "30% free". Gray is sold out. Stripes along the bottom are the part that is on hold. In a quarter it is the fullest day of each week. Days that are over are hatched, and a blue line is today.
+- **A bar is a booking** over its days, with its sponsor and its share. A sponsor has the same color in every row. A dashed bar is on hold, a gray one is paused, and a bar without a round end goes on before or after what is shown. A bar that says **Kept** is no booking: its days wait for a sponsor who [can renew first](bookings.md#let-a-sponsor-renew-first). A bar that goes on says its last day, and a diamond on a dashed bar is the day its hold runs out. Press it to open the order.
+- **Press a day** to see who has it, who holds it and whose last day it is. Press it in the row at the top to see that for everything at once.
+- **Sponsored posts and podcast episodes** have a row too.
+- **Under the calendar** is what ends between today and the last day shown, and what is on hold, with the day each hold ends. The sponsors whose booking ends are the ones to ask about renewing.
+- **To move a booking, drag its bar** to other days, or press it and choose its first and last day, which is how it works on a phone. A hold moves at once. A booking that was promised to its sponsor asks first, because their order page will show the new days. The order's days go along with its flight. If the order has other flights, change its days on the order first.
+
+When ads are for some pages only, a placement's number is for the page where the most is sold, so other pages can have more left. Sponsors without a share of their own share the rest, so they don't take any of the number. House ads aren't on the calendar: they fill what is free. It only looks at bookings and never guesses how many views there will be.
+
+### When the days are taken
+
+Somebody who came too late can still tell you. The page for sponsors has a waiting list under the form, while some days of a package can't be chosen. Someone picks what they want and a first day, and leaves an email address. They write no ad, and nothing is booked.
+
+1. **The days come free**, because a booking ends early, is cancelled or its hold runs out. The server looks once an hour, by the same rules as the page.
+2. **You get one email**, and the **Overview** says so. Under **Sales**, **Requests**, the **Waiting list** names who asked first and their address.
+3. **You write to them**, with the link to your page, and press **I offered it**. Nobody holds the days for them: whoever asks first gets them.
+4. **If the days are still free three days later**, the next one who wanted them gets a turn, and you one more email.
+
+If the days are taken again before you wrote, the task goes away by itself. Nothing is sent to anyone on the list unless you write to them. An address deletes itself 90 days after you offered the days, or after the first day they wanted, and **Remove from the waiting list** does it at once. A list holds 500, and one sender can send ten forms a day.
+
+### Try a change before you sell it
+
+What would another 25% have done to everyone else? **Try a change**, under **Delivery**, takes a day of the last 30 that is over, with the bookings you had then, and splits it again with one change:
+
+- a new booking, with a share of the views or a part of what is left, or
+- another share for one you have, or the day without it. One that is still to come is tried as if it ran that day.
+
+You see each sponsor's part as it was and as it would have been, and about how many views that is. Sell more than 100%, and you see how much less everyone gets.
+
+Nothing is saved, counted or sent. **Keep it as a new flight** opens the form with the share filled in, and it is kept when you save it there. Put it in a draft order, and nothing runs until you authorize that.
+
+It looks at days that have been, and is no forecast: the next month can have more readers or fewer. For a booking on some pages or for some readers only, it says the most it could have had, because requests are counted by placement and not by page. Sponsors who are never [on one page together](admin.md#sales) are split as if they were.
+
+## What to charge
+
+The price is yours. The server helps with what it knows: how many views a place had, and what they were about.
+
+### Find a first price
+
+Open a package that sells a share of the views. Under **A price from the last 30 days** is a sum, one step on each line:
+
+1. How often a page asked for an ad in its placements.
+2. The package's share of that.
+3. The same for the days the package runs.
+4. How many of the ads served there were seen.
+5. What that is worth at your rate.
+
+The rate is yours to name: under **Settings**, **Price rules**, **What 1,000 seen ads are worth to you**, type an amount and save. Two numbers help you find it. An ad network's own report says what it pays you for 1,000 views, which is the least a sponsor should bring. And each order you had with a price says on its screen what it came to **per 1,000 seen**.
+
+The suggestion changes nothing. Type the price you want, and the screen says what it comes to for 1,000 seen, so you can compare packages. It is what happened, not a promise of what will. There is no sum for a package without a share, for some pages only, for a post alone, or until its placements were in use for 30 days. The screen says which.
+
+### What the past says about a price
+
+A placement's screen shows its last 30 days beside **the usual one**: the median of the website's placements, each number by itself. It helps when you talk about price. It needs three placements that have each been in use for 30 days.
+
+A package that sells a share of the views, which its form calls the share of voice, says what that share would have been: "From May 1 to May 30, 25% would have been about 2,500 of the 10,000 times a page asked for an ad." When the package is for another number of days, it says that too, so nobody takes 30 days for 7. You see it on the package's screen. Sponsors see it only when you turn on **Show sponsors the last 30 days** in the package, and what it said when they sent their request is kept in their summary.
+
+A package for one page, topic or word of your list says it about those pages: "The pages it is for asked for an ad about 1,200 times, and 25% of that would have been about 300. This is an estimate." It needs seven whole days since you listed that page.
+
+It never says what is to come, so don't sell it as a promise. The line isn't there when its share can't be known: for a package without a share of its own, for several pages at once, because one page can be more than one of them, or with a placement in use for less than 30 days.
+
+### What your pages are read for
+
+A flour mill pays more for the bread pages than for all of them. **Reports** says under **What the pages were about** how much of each placement's traffic went to each page, topic and word of your site's list, such as "Bread, about 12%". So you see what is worth offering by itself. A page can have several topics, so the parts can add up to more than 100%.
+
+It is an estimate. Each day the first 200 times a placement is asked for an ad are all looked at, and one in ten after that, which counts for ten. With a few thousand a day it is mostly within a few percent of the real number. A page counts from the day after you list it.
+
+The site's screen says beside each one whether it was found in the last 30 days. **Not found** after two weeks mostly means that no page says it that way: check the spelling, or read a page's tags there.
+
+### Prices that depend on the days
+
+A package has one price, and can have rules that change it:
+
+- **Months that cost more or less**, such as `December +25%, July -20%`. They count for the days in that month: a package with 10 of its 30 days in December costs a third of those 25% more.
+- **Days with little left**, such as `last 50% +10%, last 25% +20%`: a day with half or less still free costs 10% more, and one with a quarter or less 20% more. Each day counts for the smallest part it fits in. How much is free is what your bookings leave on the package's own pages, in the placement with the least. Drafts count as taken while they hold their days. A package that sells all the views never costs more this way, because its days are free or taken.
+- **Percent off for asking early**, when the first day is as many days ahead as you say.
+- **Percent off for taking all of it together**, for a package with more than one placement, or with a post too. Its price is then what the parts cost one by one.
+
+The page for sponsors says these rules with the package. Once a sponsor chooses a first day, it shows the price for their days with each step, such as "December, 25% more for 10 of 30 days: +$25.00". Nobody can send a request at a price they haven't seen: if it is another one, the form shows it and asks them to send again.
+
+The price and its steps are kept with the request, on the sponsor's private page and in their summary. Changing a package later, or booking more on those days, changes only what new requests are quoted.
+
+### Give someone a discount code
+
+A code gives a partner a better price without a package of their own.
+
+1. Under **Sales**, **Discount codes**, press **Add a discount code**.
+2. Choose the site, and write the code as a sponsor types it, such as `SPRING10`: 4 to 24 letters, digits and dashes. Capitals and spaces don't matter. **Who it is for** is a note that only you see.
+3. Say what it takes off: a percentage, or an amount. An amount works for packages in the same currency.
+4. Tick packages if it isn't for all of them, and set a last day or a number of times if it should stop by itself.
+
+The form for sponsors has a field for a code while the site has one that is on. The price for their days changes before they send, with the code as the last step. It isn't taken off a package whose price you agree on.
+
+Where a package [says what each part costs](#what-each-part-costs), the code is for the ad space only, and an amount never takes off more than that costs. Turn on **Take it from posts and episodes too** for a code that is for everything.
+
+**It is used once a request is sent.** If you decline the request, or delete it without an answer, that use is free again. A booked one counts for good, also after you delete its request. Turn a code off to stop it at once: requests already sent keep their price.
+
+A code that is wrong, over, used up or for another package says only that it doesn't work, so nobody learns which ones there are. A sender can try ten in a minute. Still, choose a longer one than `SAVE` when it takes off much.
+
+### Take offers for a place several sponsors want
+
+Usually the first who asks gets the days. For the one place everybody wants, such as the whole page in December, you can take offers instead and choose.
+
+1. Open the package and set **Take offers until** to the last day. A price in the package is the least anyone can offer. Leave it empty to take any.
+2. On the page for sponsors, the package says "Offers from $300.00", or "Make an offer". A sponsor sends their first day, their share of the views up to the package's own, and their price, with their ad as usual. A smaller share can fit on days when the full one doesn't.
+3. After the last day the package leaves the page. **Deals** and your Monday email say that it is time to choose. You can choose sooner too.
+4. Open one of the offers under **Sales**, **Requests**. It lists the others beside it, with their price, share and days. In the one you want, the others that wait for the same package can be turned down with it: the ones that want some of the same days on the same pages are ticked already. Press **Make it a draft booking**.
+
+The one you chose is an ordinary draft from then on. The others get the same plain no as any declined request, without a reason. If your site sends [emails to sponsors](emails.md), they get that by email too.
+
+**Nobody learns about another offer.** No page, email or message to a sponsor says that there are others, how many, who made them or how high they are. A sponsor who wants to change theirs sends a new one.
+
+An offer names its own price, so months, days with little left, asking early and discount codes change nothing. It is a choice you make between sponsors, and no ad is ever sold by the view to whoever pays the most. To sell the package at its price again, empty the day.
+
+## When you write to a sponsor first
+
+Many sponsorships start with an email from you. Keep track of whom to ask, send them one page with everything on it, and have them accept it.
+
+### Keep a list of who to pitch
+
+Before there is a request or an order, there is somebody you want to write to. Keep them under **Sales**, **Prospects**, so that you still know in February whom you meant to ask about March.
+
+1. Press **Add a prospect**. Only the name is needed. Say where you know them from, what you want to offer, and the day it could start. A **package** fills in a proposal and an order later.
+2. Set **Follow up on**. When that day comes, the Overview and **Deals** say so, and your Monday email lists everyone to follow up with that week.
+3. After you write or talk to them, open them and use **I was in touch today**: what came of it goes on top of your notes, and you choose the next day.
+4. **Write them a proposal** opens the package's form with their name and the day in it.
+5. When they say yes, press **Make them a sponsor**. Their contacts and your notes move to the sponsor, they leave the list, and the form for their first order opens with the days filled in, and the price too unless it depends on the days. If a sponsor of that name is there already, they get what is new.
+
+You can search the list for a name, for words in your notes, or for a month, such as `March`.
+
+**The server never writes to a prospect.** You do, from your own mailbox. They didn't ask to be here, so each one is deleted a year after your last touch or the follow-up you planned. Delete one sooner on its own screen.
+
+### Write a proposal
+
+When you ask a sponsor yourself, send them one page with everything on it, instead of writing it in an email.
+
+1. Open what you want to offer: a **package**, or an **order** that is still a draft, for something no package has. An order needs a flight or a mention first.
+2. Under **Proposals**, open **Write a proposal**. Say who it is for and until when it holds. For a package, choose the first day too, and a price if it isn't the package's own.
+3. Add a note if you like. It stands above the offer. You can also say what the placements did in the last 30 days.
+4. Press **Make the proposal**, and copy its link. To send it on paper or as a PDF, open the link and print the page.
+
+The page says the places, the share, the days, the price and your terms, and names no other sponsor. **It stays as you sent it**: a price you change later changes only new proposals. After its last day it says that it is over, and still shows what was offered.
+
+A proposal books nothing. One from a package holds no days, and the screen tells you if they are taken already. One from an order says until when the order holds its days. The page also says where to answer: the site's **Address their replies go to**. Without one, the page asks them to answer the way it reached them.
+
+Whoever has the link can read the price. **Replace its link** or **Turn its link off** stops the one you sent. **Sales**, **Deals** lists the proposals you made, without their links. People who can only read don't see the links at all. One is deleted a year after it ended.
+
+### Have a sponsor accept an insertion order
+
+Some sponsors can't pay without a document. An insertion order is that document: one booking on one page, for a finance department. It has both businesses, the places, the share, the days, the price, when to pay and your terms. If you wrote [what each line costs](payments.md#what-each-line-costs), it says that too.
+
+1. Write how to pay and how to cancel in the terms under **Inventory**, **Sites**, if you haven't. Everyone who accepts a document accepts those.
+2. Open the order. It needs a price, or to be complimentary, and a flight or a mention.
+3. Under **For the sponsor**, open **Ask the sponsor to accept one**. Write both businesses as the document should name them, such as name, address and tax number. The next order starts with what you wrote here.
+4. Press **Ask for their acceptance**, and send the sponsor the **order link**.
+
+The sponsor reads it on their booking page and types their name. You get an email, and **the exact words are kept** with the name and the time. They can print it, and you can open it on the order's screen.
+
+**If you change the order's days, places, share or price**, what each line costs, or when it is paid, the page asks the sponsor to accept a new one. It has the next number, such as 12-2, and the old one stays as it was. Send them the link again, because nobody is emailed by itself. Another ad, a new name for a placement or a pause asks for nothing.
+
+A missing acceptance stops nothing: the ad runs when you approve the order (set it to **Authorized**). It is a record of what was agreed, not a certified signature, and nobody checks who types the name. If you need more than that, ask someone who knows the law where you are.
+
+Each accepted document has a **fingerprint** of its exact words, their SHA-256. The page links to those words, so anyone can work it out again and see that no letter changed.
+
+## More than ad space
+
+Some deals have a post in them, some are paid with something other than money, and some have rules of their own.
+
+### Sell a post together with ad space
+
+A package can have a sponsored post or a podcast episode in it, beside its placements, or alone.
+
+1. Open the package and choose **Post or episode in it**. For a post alone, tick no placement and choose the site.
+2. In the form, sponsors write what it should be about. You make it with them, on your own website.
+3. When you book the request, the draft has the post as a line of its own, with a tracked link to put in it. Its day is the first day of the booking, and you can change it.
+
+Clicks on that link are an estimate. The sponsor's results show them beside what the ad did, and never add the two.
+
+#### What each part costs
+
+A post takes work and ad space doesn't, so a discount on both can cost you more than you meant. Write what the post costs, and the ad space is the rest of the price. Sponsors see each part's price.
+
+Then every price rule and every discount code changes only the ad space. With a post for $400 and ad space for $100, a code of 10% takes off $10. The booking has the post at $400 and the ad at $90, so [credit, months and shares](payments.md#what-each-line-costs) are right from the start. Ad space in several placements is divided evenly between them. You can change that on the order.
+
+A package with one price works as before: rules and codes change all of it.
+
+### Give an ad away or trade it
+
+Not every ad is paid with money. The admin calls such an order **Comp or barter**: comp is an ad you gave free, and barter one you traded. It can say what it was worth, so that a yearly report is honest about what was money and what wasn't.
+
+1. On the order, choose the kind **Comp or barter**.
+2. **What it would have cost** is the value you state for it. **What you got for it** makes it a trade, such as "Two mentions in their newsletter". Leave that empty for an ad you gave free. **What that is worth to you** is your own estimate.
+3. Under **Reports**, choose the days, such as a whole year, and open **Money**.
+
+Cash, trades and what you gave free have lines of their own, and each currency too. They are never added together. Under them is what you got for each trade. An order without a price or a value is counted on a line that says so, and never as 0.
+
+An order that is paid can also have a part that is traded or free, such as a paid ad and a post for a mention. See [pay for one part and trade for another](payments.md#pay-for-one-part-and-trade-for-another).
+
+The sponsor reads what you get in return only on a proposal or an insertion order made from the order. The values are for you. What a trade means for your tax depends on where you are, so ask someone who knows.
+
+### Sell a political ad
+
+In the EU, whoever publishes a political ad has to say on it that it is one, who is behind it and where to read more ([Regulation (EU) 2024/900](https://eur-lex.europa.eu/eli/reg/2024/900/oj), Articles 11 and 12). That counts when the ad is shown in the EU, wherever you and the sponsor are. It is about ads by or for a party, a candidate or another political actor, and about any ad made to influence an election, a vote or a law. Some countries, and some websites and companies, don't allow such ads at all. Before you take one, ask someone who knows the law where you are.
+
+1. On the order, under **Settings**, **Political ad**, turn on **It is a political ad**, and save.
+2. The order opens on **Notice**. Fill in what only you and the sponsor know: who they are, where the money is from, how the amount was worked out, what vote or law the ad is about, and where readers report a problem with it. The days, the price, the places and the counts come from the order.
+3. Press **Save the notice**.
+
+Each ad of the order then has the label **Political advertisement**, the sponsor's name and a link to the **Transparency notice**, a public page. The page has a version for programs too, as JSON.
+
+**While something is missing in the notice, its ads don't run**, and the order and its flights say what it is. Everyone can read what you write there, so write nothing that isn't meant for them. Correct it as soon as something changes: the page always shows the newest words.
+
+- **Readers' places.** In the EU, a political ad may be aimed at readers by personal data only with their explicit consent to just that. A reader's place comes from their IP address, and this server doesn't ask for such consent. So the **Notice** screen warns you when one of the order's flights is for some countries, regions or cities, or on the reader's own clock.
+- **Posts and episodes.** You write those yourself, so the label and the link in them are yours to add.
+- **How long.** The notice stays for seven years after the order's last day, and is then deleted. **Remove personal details** of its sponsor deletes it at once, so save a copy first if your law asks you to keep it.
+
+This gives you the label and the page. It doesn't check who the sponsor is, whether you may show the ad, or whether what you wrote is true and enough.
 
 ## When nobody bought a place
 
-Each placement has an order of steps for the times nobody bought. Choose them on its screen, under **Settings**, **When nothing is sold**. The first step that has something to show is the one that shows, and every sponsor gets the part they bought before any of them.
+Some views stay unsold. Each placement has an order of steps for those. Choose them on its screen, under **Settings**, **When nothing is sold**. The first step that has something to show is the one that shows, and every sponsor gets the part they bought before any of them.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/filling-dark.png">
@@ -108,36 +315,17 @@ Until you change it, a placement shows house ads and then nothing, as it always 
 
 **Reports**, **Placements** then says for the days you choose how often each placement was asked for an ad, and how that splits: sold, your own ads, another company's tags, a thank-you, or nothing. Below it, sold ads and your own are side by side with how often they were served, seen and clicked. Ads that were traded or given free count as sold, and have a row of their own. It says what was, and puts no price on what wasn't sold.
 
-## The media kit
+### Advertise here
 
-Turning the page on also opens a media kit at the server's own address. It has your packages and when they are free, what an ad needs, and an ad to try in place on a computer and a phone. What a sponsor writes there goes along to the form. It says what your placements did lately only for packages where you turned that on.
+A place nobody bought is seen by the readers most likely to buy it. Once the page is open and has a package, each placement, under **Inventory**, **Placements**, has a button under **When nothing is sold**: **Show “Advertise here”**. It puts an ad there with your website's name, a line of words and a link to the page.
 
-With several sites, `/?site=<site>` is the address of each, or give each [an address of its own](own-domain.md#several-websites). While you are signed in, `/media-kit` shows what visitors see, and sites that aren't open yet.
+- **It fills only what nobody bought.** It is a house ad, so every sponsor keeps the part they were sold. If you sold one sponsor 40% of the views and nobody has the rest, they had all of them until now. From then on they have their 40%, and this ad has the rest. **Test a request**, under **Delivery**, shows who gets what.
+- **The words are yours.** Press **Open it** and change them like any ad's. It promises no price, no number of readers and no free days, so nothing in it goes out of date.
+- **It is there once**, however often you press. It has no last day. To stop it, open its flight and turn it off.
+- **When you turn the page for sponsors off**, the ad stops by itself, and the Overview says why. It is back when the page is.
+- **It isn't sold space.** No report counts it as something you sold.
 
-## What is free
-
-**Inventory**, **Availability** is a calendar of what you can still sell. It opens on this month. The arrows go to the next ones, and **Quarter** shows three months at once, week by week. It reads like a Gantt chart: a row for each placement, the days from left to right, and a bar for each booking.
-
-- **Each placement says what is free**, such as "Free: all of it Mar 1 to Mar 9; 30% Mar 10 to Mar 31", and in a few words beside its name, such as "30% to 100% free".
-- **The blocks over its days say the same.** Green is free, and the greener the more: "All free", "30% free". Gray is sold out. Stripes along the bottom are the part that is on hold. In a quarter it is the fullest day of each week. Days that are over are hatched, and a blue line is today.
-- **A bar is a booking** over its days, with its sponsor and its share. A sponsor has the same color in every row. A dashed bar is on hold, a gray one is paused, and a bar without a round end goes on before or after what is shown. A bar that says **Kept** is no booking: its days wait for a sponsor who [can renew first](bookings.md#let-a-sponsor-renew-first). A bar that goes on says its last day, and a diamond on a dashed bar is the day its hold runs out. Press it to open the order.
-- **Press a day** to see who has it, who holds it and whose last day it is. Press it in the row at the top to see that for everything at once.
-- **Sponsored posts and podcast episodes** have a row too.
-- **Under the calendar** is what ends between today and the last day shown, and what is on hold, with the day each hold ends. The sponsors whose booking ends are the ones to ask about renewing.
-- **To move a booking, drag its bar** to other days, or press it and choose its first and last day, which is how it works on a phone. A hold moves at once. A booking that was promised to its sponsor asks first, because their order page will show the new days. The order's days go along with its flight. If the order has other flights, change its days on the order first.
-
-When ads are for some pages only, a placement's number is for the page where the most is sold, so other pages can have more left. Sponsors without a share of their own share the rest, so they don't take any of the number. House ads aren't on the calendar: they fill what is free. It only looks at bookings and never guesses how many views there will be.
-
-## When the days are taken
-
-The page for sponsors has a waiting list under the form, while some days of a package can't be chosen. Someone picks what they want and a first day, and leaves an email address. They write no ad, and nothing is booked.
-
-1. **The days come free**, because a booking ends early, is cancelled or its hold runs out. The server looks once an hour, by the same rules as the page.
-2. **You get one email**, and the **Overview** says so. Under **Sales**, **Requests**, the **Waiting list** names who asked first and their address.
-3. **You write to them**, with the link to your page, and press **I offered it**. Nobody holds the days for them: whoever asks first gets them.
-4. **If the days are still free three days later**, the next one who wanted them gets a turn, and you one more email.
-
-If the days are taken again before you wrote, the task goes away by itself. Nothing is sent to anyone on the list unless you write to them. An address deletes itself 90 days after you offered the days, or after the first day they wanted, and **Remove from the waiting list** does it at once. A list holds 500, and one sender can send ten forms a day.
+A placement that takes only pictures needs a picture of your own that says so. Its screen has a button that starts one with the link filled in. The ad costs what any ad does on Cloudflare, in a place that would be empty without it: [what that adds up to](costs.md#what-uses-more).
 
 ## Tell readers who your sponsors are
 
@@ -148,188 +336,24 @@ A website can have a page that says who sponsors it, how a sponsor's message is 
 
 The page lists a sponsor under **Sponsors now** while an ad of theirs runs on the website, and for 30 days after a post or episode of theirs. Afterwards they are under **Earlier sponsors**, if their ad was ever shown. It has their name and a link to their website, and nothing about what they bought. A sponsor you didn't choose isn't on it, and the page says that there can be others. House ads name nobody.
 
-## What your pages are read for
-
-**Reports** says under **What the pages were about** which part of each placement's traffic each page, topic and word of your site's list had, such as "Bread, about 12%". It shows what is worth offering by itself. A page can have several topics, so the parts can add up to more than 100%.
-
-It is an estimate. Each day the first 200 times a placement is asked for an ad are all looked at, and one in ten after that, which counts for ten. With a few thousand a day it is mostly within a few percent of the real number. A page counts from the day after you list it.
-
-The site's screen says beside each one whether it was found in the last 30 days. **Not found** after two weeks mostly means that no page says it that way: check the spelling, or read a page's tags there.
-
-## What the past says about a price
-
-A placement's screen shows its last 30 days beside **the usual one**: the median of the website's placements, each number by itself. It helps when you talk about price. It needs three placements that have each been in use for 30 days.
-
-A package with a share of voice says what that share would have been: "From December 12, 2026 to January 10, 2027, 25% would have been about 2,500 of the 10,000 times a page asked for an ad." When the package is for another number of days, it says that too, so nobody takes 30 days for 7. You see it on the package's screen. Sponsors see it only when you turn on **Show sponsors the last 30 days** in the package, and what it said when they sent their request is kept in their summary.
-
-A package for one page, topic or word of your list says it about those pages: "The pages it is for asked for an ad about 1,200 times, and 25% of that would have been about 300. This is an estimate." It needs seven whole days since you listed that page.
-
-It never says what is to come, so don't sell it as a promise. The line isn't there when its share can't be known: for a package without a share of its own, for several pages at once, because one page can be more than one of them, or with a placement in use for less than 30 days.
-
-## Try a change before you sell it
-
-What would another 25% have done to everyone else? **Try a change**, under **Delivery**, takes a day of the last 30 that is over, with the bookings you had then, and splits it again with one change:
-
-- a new booking, with a share of voice or a part of what is left, or
-- another share for one you have, or the day without it. One that is still to come is tried as if it ran that day.
-
-You see each sponsor's part as it was and as it would have been, and about how many views that is. Sell more than 100%, and you see how much less everyone gets.
-
-Nothing is saved, counted or sent. **Keep it as a new flight** opens the form with the share filled in, and it is kept when you save it there. Put it in a draft order, and nothing runs until you authorize that.
-
-It looks at days that have been, and is no forecast: the next month can have more readers or fewer. For a booking on some pages or for some readers only, it says the most it could have had, because requests are counted by placement and not by page. Sponsors who are never [on one page together](admin.md#sales) are split as if they were.
-
-## Find a first price
-
-Open a package that has a share of voice. Under **A price from the last 30 days** is a sum, one step on each line:
-
-1. How often a page asked for an ad in its placements.
-2. The package's share of that.
-3. The same for the days the package runs.
-4. How many of the ads served there were seen.
-5. What that is worth at your rate.
-
-The rate is yours to name: under **Settings**, **Price rules**, **What 1,000 seen ads are worth to you**, type an amount and save. Two numbers help you find it. An ad network's own report says what it pays you for 1,000 views, which is the least a sponsor should bring. And each order you had with a price says on its screen what it came to **per 1,000 seen**.
-
-The suggestion changes nothing. Type the price you want, and the screen says what it comes to for 1,000 seen, so you can compare packages. It is what happened, not a promise of what will. There is no sum for a package without a share, for some pages only, for a post alone, or until its placements were in use for 30 days. The screen says which.
-
-## Prices that depend on the days
-
-A package has one price, and can have rules that change it:
-
-- **Months that cost more or less**, such as `December +25%, July -20%`. They count for the days in that month: a package with 10 of its 30 days in December costs a third of those 25% more.
-- **Days with little left**, such as `last 50% +10%, last 25% +20%`: a day with half or less still free costs 10% more, and one with a quarter or less 20% more. Each day counts for the smallest part it fits in. How much is free is what your bookings leave on the package's own pages, in the placement with the least. Drafts count as taken while they hold their days. A package that sells all the views never costs more this way, because its days are free or taken.
-- **Percent off for asking early**, when the first day is as many days ahead as you say.
-- **Percent off for taking all of it together**, for a package with more than one placement, or with a post too. Its price is then what the parts cost one by one.
-
-The page for sponsors says these rules with the package. Once a sponsor chooses a first day, it shows the price for their days with each step, such as "December, 25% more for 10 of 30 days: +$25.00". Nobody can send a request at a price they haven't seen: if it is another one, the form shows it and asks them to send again.
-
-The price and its steps are kept with the request, on the sponsor's private page and in their summary. Changing a package later, or booking more on those days, changes only what new requests are quoted.
-
-## Sell a post together with ad space
-
-A package can have a sponsored post or a podcast episode in it, beside its placements, or alone.
-
-1. Open the package and choose **Post or episode in it**. For a post alone, tick no placement and choose the site.
-2. In the form, sponsors write what it should be about. You make it with them, on your own website.
-3. When you book the request, the draft has the post as a line of its own, with a tracked link to put in it. Its day is the first day of the booking, and you can change it.
-
-Clicks on that link are an estimate. The sponsor's results show them beside what the ad did, and never add the two.
-
-### What each part costs
-
-A post takes work and ad space doesn't, so a discount on both can cost you more than you meant. Write what the post costs, and the ad space is the rest of the price. Sponsors see each part's price.
-
-Then every price rule and every discount code changes only the ad space. With a post for $400 and ad space for $100, a code of 10% takes off $10. The booking has the post at $400 and the ad at $90, so [credit, months and shares](payments.md#what-each-line-costs) are right from the start. Ad space in several placements is divided evenly between them. You can change that on the order.
-
-A package with one price works as before: rules and codes change all of it.
-
-## Give someone a discount code
-
-A code gives a partner a better price without a package of their own.
-
-1. Under **Sales**, **Discount codes**, press **Add a discount code**.
-2. Choose the site, and write the code as a sponsor types it, such as `SPRING10`: 4 to 24 letters, digits and dashes. Capitals and spaces don't matter. **Who it is for** is a note that only you see.
-3. Say what it takes off: a percentage, or an amount. An amount works for packages in the same currency.
-4. Tick packages if it isn't for all of them, and set a last day or a number of times if it should stop by itself.
-
-The form for sponsors has a field for a code while the site has one that is on. The price for their days changes before they send, with the code as the last step. It isn't taken off a package whose price you agree on.
-
-Where a package [says what each part costs](#what-each-part-costs), the code is for the ad space only, and an amount never takes off more than that costs. Turn on **Take it from posts and episodes too** for a code that is for everything.
-
-**It is used once a request is sent.** If you decline the request, or delete it without an answer, that use is free again. A booked one counts for good, also after you delete its request. Turn a code off to stop it at once: requests already sent keep their price.
-
-A code that is wrong, over, used up or for another package says only that it doesn't work, so nobody learns which ones there are. A sender can try ten in a minute. Still, choose a longer one than `SAVE` when it takes off much.
-
-## Take offers for a place several sponsors want
-
-Usually the first who asks gets the days. For the one place everybody wants, such as the whole page in December, you can take offers instead and choose.
-
-1. Open the package and set **Take offers until** to the last day. A price in the package is the least anyone can offer. Leave it empty to take any.
-2. On the page for sponsors, the package says "Offers from $300.00", or "Make an offer". A sponsor sends their first day, their share of the views up to the package's own, and their price, with their ad as usual. A smaller share can fit on days when the full one doesn't.
-3. After the last day the package leaves the page. **Deals** and your Monday email say that it is time to choose. You can choose sooner too.
-4. Open one of the offers under **Sales**, **Requests**. It lists the others beside it, with their price, share and days. In the one you want, the others that wait for the same package can be turned down with it: the ones that want some of the same days on the same pages are ticked already. Press **Make it a draft booking**.
-
-The one you chose is an ordinary draft from then on. The others get the same plain no as any declined request, without a reason. If your site sends [emails to sponsors](emails.md), they get that by email too.
-
-**Nobody learns about another offer.** No page, email or message to a sponsor says that there are others, how many, who made them or how high they are. A sponsor who wants to change theirs sends a new one.
-
-An offer names its own price, so months, days with little left, asking early and discount codes change nothing. It is a choice you make between sponsors, and no ad is ever sold by the view to whoever pays the most. To sell the package at its price again, empty the day.
-
-## Keep a list of who to pitch
-
-Before there is a request or an order, there is somebody you want to write to. Keep them under **Sales**, **Prospects**, so that you know who you meant to ask about the March slot.
-
-1. Press **Add a prospect**. Only the name is needed. Say where you know them from, what you want to offer, and the day it could start. A **package** fills in a proposal and an order later.
-2. Set **Follow up on**. When that day comes, the Overview and **Deals** say so, and your Monday email lists everyone to follow up with that week.
-3. After you write or talk to them, open them and use **I was in touch today**: what came of it goes on top of your notes, and you choose the next day.
-4. **Write them a proposal** opens the package's form with their name and the day in it.
-5. When they say yes, press **Make them a sponsor**. Their contacts and your notes move to the sponsor, they leave the list, and the form for their first order opens with the days filled in, and the price too unless it depends on the days. If a sponsor of that name is there already, they get what is new.
-
-You can search the list for a name, for words in your notes, or for a month, such as `March`.
-
-**The server never writes to a prospect.** You do, from your own mailbox. They didn't ask to be here, so each one is deleted a year after your last touch or the follow-up you planned. Delete one sooner on its own screen.
-
-## Write a proposal
-
-When you ask a sponsor yourself, send them one page with everything on it, instead of writing it in an email.
-
-1. Open what you want to offer: a **package**, or an **order** that is still a draft, for something no package has. An order needs a flight or a mention first.
-2. Under **Proposals**, open **Write a proposal**. Say who it is for and until when it holds. For a package, choose the first day too, and a price if it isn't the package's own.
-3. Add a note if you like. It stands above the offer. You can also say what the placements did in the last 30 days.
-4. Press **Make the proposal**, and copy its link. To send it on paper or as a PDF, open the link and print the page.
-
-The page says the places, the share, the days, the price and your terms, and names no other sponsor. **It stays as you sent it**: a price you change later changes only new proposals. After its last day it says that it is over, and still shows what was offered.
-
-A proposal books nothing. One from a package holds no days, and the screen tells you if they are taken already. One from an order says until when the order holds its days. The page also says where to answer: the site's **Address their replies go to**. Without one, the page asks them to answer the way it reached them.
-
-Whoever has the link can read the price. **Replace its link** or **Turn its link off** stops the one you sent. **Sales**, **Deals** lists the proposals you made, without their links. People who can only read don't see the links at all. One is deleted a year after it ended.
-
-## Have a sponsor accept an insertion order
-
-An insertion order is one booking on one page, for a finance department: both businesses, the places, the share, the days, the price, when to pay and your terms. If you wrote [what each line costs](payments.md#what-each-line-costs), it says that too.
-
-1. Write how to pay and how to cancel in the terms under **Inventory**, **Sites**, if you haven't. Everyone who accepts a document accepts those.
-2. Open the order. It needs a price, or to be complimentary, and a flight or a mention.
-3. Under **For the sponsor**, open **Ask the sponsor to accept one**. Write both businesses as the document should name them, such as name, address and tax number. The next order starts with what you wrote here.
-4. Press **Ask for their acceptance**, and send the sponsor the **order link**.
-
-The sponsor reads it on their booking page and types their name. You get an email, and **the exact words are kept** with the name and the time. They can print it, and you can open it on the order's screen.
-
-**If you change the order's days, places, share or price**, what each line costs, or when it is paid, the page asks the sponsor to accept a new one. It has the next number, such as 12-2, and the old one stays as it was. Send them the link again, because nobody is emailed by itself. Another ad, a new name for a placement or a pause asks for nothing.
-
-A missing acceptance stops nothing: the ad runs when you authorize the order. It is a record of what was agreed, not a certified signature, and nobody checks who types the name. If you need more than that, ask someone who knows the law where you are.
-
-Each accepted document has a **fingerprint**, the SHA-256 of its exact words. The page links to those words, so anyone can work it out again and see that no letter changed.
-
-## Sell a political ad
-
-In the EU, whoever publishes a political ad has to say on it that it is one, who is behind it and where to read more ([Regulation (EU) 2024/900](https://eur-lex.europa.eu/eli/reg/2024/900/oj), Articles 11 and 12). That counts when the ad is shown in the EU, wherever you and the sponsor are. It is about ads by or for a party, a candidate or another political actor, and about any ad made to influence an election, a vote or a law. Some countries, and some websites and companies, don't allow such ads at all. Before you take one, ask someone who knows the law where you are.
-
-1. On the order, under **Settings**, **Political ad**, turn on **It is a political ad**, and save.
-2. The order opens on **Notice**. Fill in what only you and the sponsor know: who they are, where the money is from, how the amount was worked out, what vote or law the ad is about, and where readers report a problem with it. The days, the price, the places and the counts come from the order.
-3. Press **Save the notice**.
-
-Each ad of the order then has the label **Political advertisement**, the sponsor's name and a link to the **Transparency notice**, a public page. The page has a version for programs too, as JSON.
-
-**While something is missing in the notice, its ads don't run**, and the order and its flights say what it is. Everyone can read what you write there, so write nothing that isn't meant for them. Correct it as soon as something changes: the page always shows the newest words.
-
-- **Readers' places.** In the EU, a political ad may be aimed at readers by personal data only with their explicit consent to just that. A reader's place comes from their IP address, and this server doesn't ask for such consent. So the **Notice** screen warns you when one of the order's flights is for some countries, regions or cities, or on the reader's own clock.
-- **Posts and episodes.** You write those yourself, so the label and the link in them are yours to add.
-- **How long.** The notice stays for seven years after the order's last day, and is then deleted. **Remove personal details** of its sponsor deletes it at once, so save a copy first if your law asks you to keep it.
-
-This gives you the label and the page. It doesn't check who the sponsor is, whether you may show the ad, or whether what you wrote is true and enough.
-
-## Give an ad away or trade it
-
-Not every ad is paid with money. An order of the kind **Comp or barter** can say what it was worth, so that a yearly report is honest about what was money and what wasn't.
-
-1. On the order, choose the kind **Comp or barter**.
-2. **What it would have cost** is the value you state for it. **What you got for it** makes it a trade, such as "Two mentions in their newsletter". Leave that empty for an ad you gave free. **What that is worth to you** is your own estimate.
-3. Under **Reports**, choose the days, such as a whole year, and open **Money**.
-
-Cash, trades and what you gave free have lines of their own, and each currency too. They are never added together. Under them is what you got for each trade. An order without a price or a value is counted on a line that says so, and never as 0.
-
-An order that is paid can also have a part that is traded or free, such as a paid ad and a post for a mention. See [pay for one part and trade for another](payments.md#pay-for-one-part-and-trade-for-another).
-
-The sponsor reads what you get in return only on a proposal or an insertion order made from the order. The values are for you. What a trade means for your tax depends on where you are, so ask someone who knows.
+## Give the pages your own styles
+
+A logo and a color are enough for most websites. For more, somebody who knows CSS can write it into **Your own styles**, on the site's screen under **Settings**, **Selling**. It is on every page that sponsors of this website see: the media kit, the form, their private pages, proposals and invoices. The guide, the admin and the ads themselves stay as they are.
+
+```css
+:root { --brand: #0a4d3c; --over: #fff; }
+body { background: #fbf8f1; color: #1c1c1c; color-scheme: light; font-family: Georgia, serif; }
+h1 { font-size: 2.5rem; }
+button, .button { border-radius: 2rem; }
+```
+
+- **These names stay**: `--brand` is the color of buttons and `--over` of the words on them, `--line` of thin lines, `--quiet` of small print and `--wrong` of mistakes. `.box` is a framed part, `.button` a link that looks like a button, and `.logo` your logo. Any other class can change with an update, so prefer plain elements such as `h1`, `p` and `table`.
+- **It can load nothing.** A private page's address is its only key, and a picture or font from elsewhere would tell it to someone. So `url()`, `@import`, `@font-face` and backslashes are refused when you save, and the pages wouldn't load them either. Use fonts that devices have.
+- **When a page can't be read**, turn off **Use your own styles**. Your CSS stays in the form, and the pages are as they were without it.
+- **Pages follow the reader's light or dark setting.** If you set a background, set the color of the words too, and `color-scheme`, as above.
+
+## What next
+
+- [Running a booking](bookings.md) goes on from here: the request, the ad, the results and the renewal.
+- [Taking payments](payments.md) is how the money gets into your own Stripe account.
+- [The tour](https://webmultipliers.github.io/emdash-flight-server/tour) shows the page, the request and the agreement as a sponsor sees them.

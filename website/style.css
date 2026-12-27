@@ -1135,6 +1135,9 @@ figcaption {
 	padding: 0;
 	list-style: none;
 }
+.menu ul ul {
+	margin: 0 0 0.4rem 0.9rem;
+}
 .menu p {
 	margin: 0 0 0.25rem;
 	font-weight: 750;
@@ -1254,6 +1257,7 @@ pre {
 	font-size: 0.9rem;
 }
 .text table {
+	margin-block: 0 1.25rem;
 	display: block;
 	overflow-x: auto;
 	border-collapse: collapse;

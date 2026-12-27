@@ -1,10 +1,8 @@
 # Consent
 
-In many countries a website has to ask its readers before it lets other companies learn about them. Some ads do that and most don't. This page says which ones, and how Flight holds those back until a reader says yes.
+In many countries a website has to ask its readers before it lets other companies learn about them. Most ads in Flight tell no other company anything. This page says which ones do, and how they wait until a reader says yes.
 
-The asking is up to your website, with a consent tool: the banner that readers answer. This server isn't one. It shows no banner, asks nobody and keeps no answer. The script on your pages only reads what your tool says.
-
-What the law wants of you depends on where your readers are and on what you run, and it changes. This isn't legal advice: have someone who knows your law read what you decide.
+Your website does the asking, with a consent tool: the banner that readers answer. Flight reads the answer from it and keeps none. What the law wants of you depends on where your readers are and on what you run, so have someone who knows your law read what you decide.
 
 ## What each kind of ad uses
 
@@ -25,7 +23,7 @@ On a site's screen, under **Settings**, **Consent**, there is **Ads with another
 
 When it is on:
 
-- Such an ad shows only to a reader who let its companies in. For anyone else the next ad has its turn. **No reader waits for an ad**, and no request is added.
+- Such an ad shows only to a reader who let its companies in. For anyone else the next ad has its turn, without a wait.
 - When a reader says yes later, the ads asked for from then on can be such ads. When they say no, or take a yes back, those that are on the page go.
 - A sponsor who booked such an ad gets less than their share where many readers say no. [Their report and yours](bookings.md#did-they-get-what-they-bought) name that as the reason.
 
@@ -60,7 +58,7 @@ It needs a consent tool the script can read, or your page to say it. Without eit
 
 ### By itself
 
-Any tool that speaks one of the two common standards of the advertising industry, whoever makes it.
+It reads any tool that speaks one of the two common standards of the advertising industry.
 
 - **TCF**, the Transparency and Consent Framework, for Europe and the United Kingdom, through `__tcfapi`. A yes is one to storing on the device and to simple ads, purposes 1 and 2, and to each company by its number. "Legitimate interest" isn't taken for a yes.
 - **GPP**, the Global Privacy Platform, through `__gpp`, for the same, Canada and the states of the USA. There a reader who opted out of selling, sharing or targeted ads has said no.
@@ -80,7 +78,8 @@ Call it with every answer, also a later one. It counts for all companies at once
 
 Here are the lines for four common ones. They follow what the makers of each tool say in December 2026. Tools change, so try it: say no, reload the page, and look whether an ad with another company's code stays away.
 
-### Cookiebot
+<details>
+<summary>Cookiebot</summary>
 
 ```html
 <script>
@@ -91,7 +90,10 @@ Here are the lines for four common ones. They follow what the makers of each too
 </script>
 ```
 
-### CookieYes
+</details>
+
+<details>
+<summary>CookieYes</summary>
 
 In WordPress, CookieYes tells your page about answers only when its plugin is connected to the CookieYes web app.
 
@@ -104,7 +106,10 @@ In WordPress, CookieYes tells your page about answers only when its plugin is co
 </script>
 ```
 
-### OneTrust
+</details>
+
+<details>
+<summary>OneTrust</summary>
 
 OneTrust calls a function named `OptanonWrapper` when it has loaded and with each answer. If your page has one, add the last line to it. `C0004` is what OneTrust calls targeting unless you changed it.
 
@@ -118,7 +123,10 @@ OneTrust calls a function named `OptanonWrapper` when it has loaded and with eac
 </script>
 ```
 
-### WordPress
+</details>
+
+<details>
+<summary>WordPress</summary>
 
 Many consent plugins for WordPress tell others through the [WP Consent API](https://wordpress.org/plugins/wp-consent-api/), a small plugin of its own. With it active, this works with any of them:
 
@@ -130,6 +138,8 @@ Many consent plugins for WordPress tell others through the [WP Consent API](http
 	document.addEventListener( 'wp_listen_for_consent_change', tell );
 </script>
 ```
+
+</details>
 
 ## Tags that ask for the choice
 

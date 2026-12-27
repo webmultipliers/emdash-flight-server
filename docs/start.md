@@ -1,6 +1,6 @@
 # From nothing to a sold ad
 
-Six steps from here, a sponsor can buy an ad on your website and pay you for it. You write no code. You install Flight with one button, paste one script and decide on a price.
+Six steps from here, a sponsor can buy an ad on your website and pay you for it. You install Flight with one button, paste one line into your website and decide on a price. You write no code.
 
 Want to see it before you install anything? [The tour](https://webmultipliers.github.io/emdash-flight-server/tour) follows one booking to the end, and [the playground](https://webmultipliers.github.io/emdash-flight-server/playground/) lets you make one yourself.
 
@@ -28,7 +28,7 @@ The button copies the software to your GitHub account and starts it in your Clou
 3. When it is done, decide on the server's address. Sponsors will see it, and your sign-in works only at the address where you make it, so now is the easiest time.
    - Cloudflare gives you one that ends in `workers.dev`. It works, and you can move later.
    - For one of your own, open your server in Cloudflare (it is listed as a Worker), then Settings, Domains & Routes, and add one such as `sponsors.example.com`. Avoid one that starts with `ads.`, because ad blockers stop those. [Your own domain](own-domain.md) says what you need.
-4. Open that address with `/_emdash/admin` behind it. Enter the setup code and make your sign-in. You are now in the admin, where you run everything.
+4. Open that address with `/_emdash/admin` behind it. Enter the setup code and make your sign-in. This is the admin, where you run everything.
 
 ## 2. Connect your website
 
@@ -45,7 +45,7 @@ Copy the script in its step 1 and put it on your website. It is one line that le
 3. Paste the script into the Header box and press Save Changes.
 4. If you use a caching plugin, clear its cache.
 
-Leave WPCode on: without it the script is gone. This is the short way, and enough for most websites. Take [the longer snippet](wordpress.md) instead, not as well, if you want to sell ads by category or place them with a shortcode.
+Leave WPCode on: without it the script is gone. If you want to sell ads by category or place them with a shortcode, use [the longer snippet](wordpress.md) instead.
 
 **On Ghost**, paste the script under Settings, Advanced, **Code injection**. [This page](ghost-and-emdash.md) has the rest, and says where it goes on a website made with EmDash.
 
@@ -71,7 +71,7 @@ You show the server where the ad goes by clicking on your own page.
 
 ![An article with a small sponsored message under its headline](start/first-ad.png)
 
-When the Overview says "Your ad is showing on" your website, everything works. If you don't see the ad yourself, turn off your ad blocker for your website and reload the page.
+If you don't see the ad yourself, turn off your ad blocker for your website and reload the page.
 
 You can press **Hide these steps** at any point. **Show the first steps**, at the end of the Overview, brings them back.
 
@@ -111,8 +111,6 @@ The server can email sponsors that you said yes, that their ad is live, and how 
 
 ## What next
 
-That is all of it: your own server, on your own website, with a package that anyone can buy.
-
 - [Selling to sponsors](selling.md) is about the page where they ask: its prices, what is free, and what to do when nobody asks.
 - [Running a booking](bookings.md) follows a request from there to the results and the next booking.
 - [The admin](admin.md) says what each screen is for, and how to let others in.
@@ -123,5 +121,4 @@ That is all of it: your own server, on your own website, with a package that any
 - **Ask a question or report a problem** in [the project's issues](https://github.com/webmultipliers/emdash-flight-server/issues). Don't put passwords, private links or sponsors' details there.
 - **A security problem** goes [here, privately](https://github.com/webmultipliers/emdash-flight-server/security/advisories/new).
 - **Only the newest version gets fixes.** Your copy offers you each one: [Updating](updating.md).
-
-Somebody who writes code for your website finds the rest in the [guide for developers](implementation.md).
+- **Somebody who writes code for your website** finds the rest in the [guide for developers](implementation.md).

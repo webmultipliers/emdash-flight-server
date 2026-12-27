@@ -1,10 +1,10 @@
 # Bringing your bookings here
 
-You don't have to start over, or type in what you already sold. Bring your bookings to Flight from [a spreadsheet](#from-a-spreadsheet), or your sponsors, ads, orders and flights [from Google Ad Manager](#from-google-ad-manager) or [Revive Adserver](#from-revive-adserver). From [Paved](#from-paved) come your sponsors. You choose a file, look at what it would become, and import it if you like what you see.
+You don't have to type in again what you already sold. Flight takes your bookings from [a spreadsheet](#from-a-spreadsheet), [Google Ad Manager](#from-google-ad-manager) or [Revive Adserver](#from-revive-adserver), and your sponsors from [Paved](#from-paved). You choose a file, look at what it would become, and import it if you like what you see.
 
-Whatever you bring, it comes as drafts: nothing goes live until you open an order and set it to **Authorized**, which is your approval. Nobody is emailed about it.
+Everything comes as a draft. Nothing goes live until you open an order and set it to **Authorized**, and nobody is emailed about it.
 
-An administrator does this, in the admin under **Server**, **Backup**, with **Choose a file**. The same screen has a file for [leaving for Revive](#leaving-for-revive-adserver).
+An administrator does this in the admin, under **Server**, **Backup**, with **Choose a file**. The same screen lets you [leave for Revive](#leaving-for-revive-adserver).
 
 ## From a spreadsheet
 
@@ -17,9 +17,7 @@ It takes any spreadsheet with a row for each booking, up to 2,000 of them.
 5. **Answer what the file doesn't say**, if it asks. A day such as 03/04 is April 3 or March 4, so you say once for the whole file how its days are written. The same goes for days without a year.
 6. **Look at what comes**, and press **Import this**.
 
-To start from nothing, **Example spreadsheet** on the same screen is a file to fill in, with your own placements in it. It needs no choosing.
-
-What to know:
+If you have no spreadsheet yet, **Example spreadsheet** on the same screen is a file to fill in, with your own placements in it. It needs no choosing.
 
 - **Days** can be written in most ways: 2027-01-05, Jan 5, 1/5/27 or 5. Januar 2027. One cell can hold both, such as Jan 5 – 11, 2027, or a month. The last day can also say how long it runs, such as 2 weeks.
 - **A placement you don't have** is named, and its bookings stay out until you choose one of yours for it or have it made. One that is made takes text and image ads, and still has to be put on your website.
@@ -33,7 +31,7 @@ What to know:
 
 ## From Google Ad Manager
 
-Ad Manager has no file of your bookings, but a report has most of what is in them. This reads the report's columns by the names that Google documents.
+Ad Manager has no file of your bookings, but a report has most of what is in them.
 
 1. **Add your website first**, as in [From nothing to a sold ad](start.md).
 2. **Make a report.** In Ad Manager, open **Reports** and create an interactive one, for a time that has every booking you want. A line item is in it only if it had an impression or whatever else the report counts.

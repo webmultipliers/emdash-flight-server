@@ -1,8 +1,6 @@
 # Compared with Sponsy, Broadstreet and Revive Adserver
 
-If you sell sponsorships today, you may do it in one program and show the ads with another, with a spreadsheet between them. In Flight they are one: what you sold decides which ad shows, and both run in your own account.
-
-That isn't the best choice for everyone. This page says when one of three others is.
+If you sell sponsorships today, you may do it in one program and show the ads with another, with a spreadsheet between them. Flight does both, in your own account. That isn't the best choice for everyone, and this page says when one of three others is.
 
 We looked at their own pages on **December 24, 2026**, and for AI assistants on December 26. Each claim about them links to where it says so. We haven't used their paid plans. Products change, so read theirs before you decide, and [tell us](https://github.com/webmultipliers/emdash-flight-server/issues) if something here is wrong.
 
@@ -22,7 +20,7 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 
 [Sponsy](https://www.getsponsy.com/) is a calendar, a list of customers and a workflow for sponsorships, above all in newsletters.
 
-- **Better at:** newsletters and teams. It [connects to more than twenty email services](https://www.getsponsy.com/integrations), such as beehiiv, Kit and Mailchimp, and brings in their numbers by itself. This server shows [picture ads in an email](email-ads.md), but connects to no email service and brings in no numbers of one. Sponsy also connects to HubSpot and Pipedrive, and has reminders and tasks for a sales team.
+- **Better at:** newsletters and teams. It [connects to more than twenty email services](https://www.getsponsy.com/integrations), such as beehiiv, Kit and Mailchimp, and brings in their numbers by itself. Flight shows [picture ads in an email](email-ads.md), but connects to no email service. Sponsy also connects to HubSpot and Pipedrive, and has reminders and tasks for a sales team.
 - **What you would miss there:** the ads on your website. You would need an ad server next to it.
 - **Choose it when** newsletters are most of what you sell, or several people sell and prepare them together.
 
@@ -30,7 +28,7 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 
 [Broadstreet](https://broadstreetads.com/) is an ad server for publishers with local or trade advertisers, with people who help you.
 
-- **Better at:** ads that look like something, and help. It has [many ready-made ad formats](https://information.broadstreetads.com/), and its people [plan your move, train you and stay for questions](https://broadstreetads.com/). Its ads can also go [in a newsletter through a fixed code](https://information.broadstreetads.com/zones-in-email-newsletters/) that you paste once. This server does that too, [with pictures only](email-ads.md). There is nobody to call here.
+- **Better at:** ads that look like something, and help. It has [many ready-made ad formats](https://information.broadstreetads.com/), and its people [plan your move, train you and stay for questions](https://broadstreetads.com/). Its ads can also go [in a newsletter through a fixed code](https://information.broadstreetads.com/zones-in-email-newsletters/) that you paste once. Flight does that too, [with pictures only](email-ads.md).
 - **What you would miss there:** running it yourself, and its code. We also found nothing on its pages about sponsors who book and pay by themselves. Ask them, because most of it is behind a demo.
 - **Choose it when** you want a company to call, you have a sales team, and $299 a month or more is worth that.
 
@@ -40,29 +38,25 @@ We looked at their own pages on **December 24, 2026**, and for AI assistants on 
 
 - **Better at:** what an ad server for every purpose does. It can [limit how often one visitor sees an ad](https://www.revive-adserver.com/?p=126), which needs a cookie, and [shows ads in apps and video players](https://limswiki.org/index.php/Revive_Adserver). It runs on any server with [PHP and MySQL or PostgreSQL](https://www.revive-adserver.com/?p=126), so not only on Cloudflare. Many people know it.
 - **What you would miss there:** the sale. We found nothing about packages, sponsors' requests, prices or payments. You would sell somewhere else, and type in what you sold.
-- **Choose it when** you show ads from networks, need those limits, or don't want to depend on Cloudflare. If you have one and want to change, this server [reads its records](importing.md), and can [write yours for it](importing.md#leaving-for-revive-adserver).
+- **Choose it when** you show ads from networks, need those limits, or don't want to depend on Cloudflare. If you have one and want to change, Flight [reads its records](importing.md), and can [write yours for it](importing.md#leaving-for-revive-adserver).
 
 ## Flight
 
-**What is different:** one record goes all the way. A sponsor picks a package on your page, you accept it, they pay into your own Stripe account, and that booking is what the ad server reads when a page asks for an ad. If you sold 25% of a place, a quarter of its views is what the ad gets, and the report says whether it did. The software and the data are yours, and there is no fee for each sale.
+**What is different:** nobody types a sale in twice. A sponsor picks a package on your page, you accept it, they pay into your own Stripe account, and Flight shows their ad on its days. If you sold a quarter of the views, the report says whether the ad got them. The software and the records are yours, and there is no fee for each sale.
 
 **What you give up:**
 
 - Nobody runs it for you. You need a Cloudflare and a GitHub account, and you install updates or let them install themselves. Help is [on GitHub](https://github.com/webmultipliers/emdash-flight-server/issues).
 - It connects to no ad network or exchange. You can paste a network's tag for the places nobody bought, and its earnings stay in the network's own reports.
-- It can't limit how often one reader sees an ad.
+- Your readers aren't followed, so the same reader may see the same ad more than once, and you can't set a limit.
 - Its admin is in English only. What your sponsors read can be in [English, Spanish or Arabic](selling.md#speak-your-sponsors-language).
 
-**About privacy:** the server sets no cookies for your readers, and counts totals, not people. That is about the server. An HTML ad can hold another company's code, and that code can load files from their computers and tell them that somebody is there. Every other kind of ad loads nothing from anyone but your server. [Privacy](privacy.md) has the details.
+**About privacy:** the server sets no cookies for your readers, and counts totals, not people. Only an HTML ad can hold another company's code, and that company then learns that somebody is there. [Privacy](privacy.md) has the details.
 
 **Choose it when** you sell to your own sponsors, your website is what you sell, and you would rather own the program than rent it.
 
 ## What next
 
-If this sounds like yours, look at it before you install anything:
-
 - [The tour](https://webmultipliers.github.io/emdash-flight-server/tour) follows one booking from the offer to the invoice.
 - [The playground](https://webmultipliers.github.io/emdash-flight-server/playground/) lets you book an ad and watch a day of readers.
 - [From nothing to a sold ad](start.md) has the steps to install it.
-
-If one of the others fits you better, take it. That is what this page is for.

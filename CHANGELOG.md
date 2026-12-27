@@ -15,6 +15,14 @@ The exact time of each is on [the list of releases](https://github.com/webmultip
 
 **Some of what older versions added is gone again.** Selling places in a newsletter with an ad to paste, from 0.20.0 on, was taken out in 0.84.0. Ads in emails came back another way in 0.96.0, [as a picture the server chooses](docs/email-ads.md). The page **Channels** of 0.94.0 was taken out in 0.95.0. The import from a WordPress plugin was taken out in 0.34.0.
 
+## 0.101.10
+
+The guides that help you decide are shorter, and begin with what you came to do. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
+
+- **[What it costs](docs/costs.md)** starts with the answer, and how the numbers were worked out is at the end, folded.
+- **[What can never happen](docs/never.md)** has the promises alone, with the tests behind them in one list.
+- **What the server keeps about sponsors**, what the calendar's colors mean and the finer points of a running booking open where you look for them.
+
 ## 0.101.9
 
 The first pages someone reads about Flight are shorter and in plain words. Nothing in how a server works changed, and no tool did, so Agent access stays as it is.
@@ -398,7 +406,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 ## 0.83.0
 
 - **You hear about an email to a sponsor that comes back.** The **Emails** screen shows it as **Came back** with the reason, such as an address that doesn't exist, the administrators are told once, and you can send it again to another address. It takes a queue in Cloudflare that you add once: [how to add it](docs/emails.md#hear-about-an-email-that-comes-back). Without one everything works as before.
-- **The free plan carries about 30,000 ads a day, where it was 25,000.** An ad writes a little over 3 database rows instead of 4, because what the server remembers of counted ads is kept for up to 25 of them in one row. Each showing still counts once. [What an ad uses](docs/costs.md#what-an-ad-uses).
+- **The free plan carries about 30,000 ads a day, where it was 25,000.** An ad writes a little over 3 database rows instead of 4, because what the server remembers of counted ads is kept for up to 25 of them in one row. Each showing still counts once. [What an ad uses](docs/costs.md#where-the-numbers-come-from).
 - **Going back:** An ad that was counted within the last day could be counted once more after you go back to an older version, if its page is still open.
 
 ## 0.82.0
@@ -455,7 +463,7 @@ Bookings come from Google Ad Manager too, and yours can go to Revive. An ad cost
 ## 0.77.0
 
 - **An ad can have another picture for dark pages.** A black logo with nothing behind it is gone on a dark page. An image ad and a banner now take a second picture, **Image for dark pages**, and the script shows it where the page behind the ad is really dark. A page that stays light keeps the first one, whatever the reader's device is set to. When your page changes from light to dark, the ad changes with it. Newsletters keep the first picture. [For developers](docs/implementation.md#dark-pages) has the details.
-- **Every kind of ad says what it uses.** [Costs and limits](docs/costs.md#what-each-kind-of-ad-uses) has a table with the requests, rows and bytes of each.
+- **Every kind of ad says what it uses.** [Costs and limits](docs/costs.md#where-the-numbers-come-from) has a table with the requests, rows and bytes of each.
 - **The playground shows every kind of ad**, on a light page and on a dark one, with the way it looks in a newsletter.
 - **Every kind of ad is checked for people who use a keyboard or a screen reader**, on a light page and on a dark one, before each release.
 - **If you use Claude with this server,** switch Flight's **Agent access** off and on again under Plugins. A tool changed, which turns them all off.

@@ -2,11 +2,11 @@
 
 A reader or a sponsor may ask what you know about them. About a reader there is little to tell: Flight counts ads, not people. About a sponsor there is more, because you do business with them.
 
-This page also has [what to do when someone wants to be removed](#when-someone-asks-to-be-removed) and [words for your privacy policy](#words-you-can-use). It isn't legal advice.
+For your privacy policy there are [words you can use](#words-you-can-use), and for someone who wants to be removed, [the steps](#when-someone-asks-to-be-removed).
 
 ## Your readers
 
-The script sets no cookie. It stores nothing on a reader's device unless the reader asks it to, as said below. The server keeps totals: how often an ad was asked for, served, seen and clicked, for each day, placement and flight. Nothing in them is about one person.
+The script sets no cookie, and stores something on a reader's device only when they [hide a sponsor or close an ad](#what-a-reader-can-ask-for). The server keeps totals: how often an ad was asked for, served, seen and clicked, for each day, placement and flight.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/kept-dark.png">
@@ -15,7 +15,7 @@ The script sets no cookie. It stores nothing on a reader's device unless the rea
 
 ### Ads with another company's code
 
-An HTML ad is someone else's code. It runs in a frame that can't read your page or set cookies for your website or this server, and this server gives it nothing about the reader. But it can load files, tags and trackers from other companies, as on any ad server, and those then learn the reader's IP address and browser. The creative's screen names the ones its HTML mentions, though a script can add more. If you run such ads, say so in your privacy policy, and ask readers for consent where the law wants it. The server can hold them back until your consent tool says yes: [Consent](consent.md) has that, and what each kind of ad uses. Every other kind of ad loads nothing from anyone but your server.
+An HTML ad is someone else's code. It runs in a frame that can't read your page or set cookies for your website or this server, and this server gives it nothing about the reader. But it can load files, tags and trackers from other companies, as on any ad server, and those then learn the reader's IP address and browser. The creative's screen names the ones its HTML mentions, though a script can add more. If you run such ads, say so in your privacy policy, and ask readers for consent where the law wants it: the server [can hold them back](consent.md) until they say yes. Every other kind of ad loads nothing from anyone but your server.
 
 Where ads wait for consent, the script reads what your website's consent tool says and sends one word with its question for an ad: that the reader allows everyone, nobody or some companies by their number, or that there is no tool. The server also looks whether the browser sends Global Privacy Control. Both are used to choose the ad and are kept nowhere. The choice itself, as the tools write it, never reaches the server. A tag that asks for it gets it in the reader's browser.
 
@@ -27,9 +27,9 @@ Where you count how long ads stay in view, the script adds a whole number of sec
 
 Where you listed [results of your own ads](implementation.md#say-what-your-own-ads-led-to), the link of such an ad says which ad it was, such as `flight-from=12-34`: the same for every reader. When the page it opens says that a result was reached, the script sends those two numbers and the result's name, and the server adds one to the day's total. No page after that one knows of it.
 
-An answer to a poll, a copied coupon code, a press on one of several cards and a film that was played are totals too. The server keeps how many chose each answer, and not who.
+An answer to a poll, a copied coupon code, a press on one of several cards and a film that was played are totals too.
 
-A reader's IP address and browser name come with every request, as on any website. The server uses them for a moment, to limit floods and leave out known bots, and doesn't store them. It says which network the request comes from too, such as a phone company's. The server only looks whether that is one of a list of hosting companies, and adds to the day's total of such showings. Which network it was is stored nowhere. Cloudflare, which runs the server for you, handles them as [its own policy](https://www.cloudflare.com/privacypolicy/) says.
+A reader's IP address and browser name come with every request, as on any website. The server uses them for a moment, to limit floods and leave out known bots, and doesn't store them. It says which network the request comes from too, such as a phone company's. The server only looks whether that is one of a list of hosting companies, and adds to the day's total of such showings. Cloudflare, which runs the server for you, handles them as [its own policy](https://www.cloudflare.com/privacypolicy/) says.
 
 ### What an ad is chosen by
 
@@ -54,23 +54,28 @@ If your own privacy policy lists what is used to choose ads, you could write: *"
 
 Where you let readers ask why they see an ad, one who presses **Report** sends the ad's random code and one of four fixed reasons, and nothing they typed. The server keeps how often each ad was reported for each reason on a day, and the scrambled code for a little over a day, so the same showing isn't reported twice. Nothing says who reported.
 
-There, a reader can also press **Hide** with a sponsor's name. Their browser then keeps a short list for your website, in its local storage: a code for each sponsor they hid and the name they saw. It is kept until they press **Undo** or **Show again**, or clear your website's data in their browser. The script does so only for a reader who pressed that button, and the words they press say that their browser remembers it. With each question for an ad, the script sends the codes, so the server leaves those sponsors out. The server doesn't keep them: only how often each ad was left out that way on a day, as a total. A code is the same for every reader, so it tells nobody apart. Laws on cookies cover local storage too, and mostly allow what a reader has asked for themselves. Have someone who knows your law confirm it.
+There, a reader can also press **Hide** with a sponsor's name. Their browser then keeps a short list for your website, in its local storage: a code for each sponsor they hid and the name they saw. It is kept until they press **Undo** or **Show again**, or clear your website's data in their browser. With each question for an ad, the script sends the codes, so the server leaves those sponsors out. The server doesn't keep them: only how often each ad was left out that way on a day, as a total. A code is the same for every reader. Laws on cookies cover local storage too, and mostly allow what a reader has asked for themselves. Have someone who knows your law confirm it.
 
-An ad at the edge of the window, or one that shows as a reader leaves, has a button that closes it. The browser then keeps the name of that place in its session storage, so that the ad stays closed on your next pages too, and forgets it when the tab is closed. The server is never told. This and the list of hidden sponsors are the only things the script stores on a device.
+An ad at the edge of the window, or one that shows as a reader leaves, has a button that closes it. The browser then keeps the name of that place in its session storage, so that the ad stays closed on your next pages too, and forgets it when the tab is closed. The server is never told.
 
 ### Links in posts and podcasts
 
-A link in a sponsored post or a podcast passes through the server, which counts the click and opens the sponsor's page. To tell people from programs, it keeps the time, and a scrambled form of the reader's shortened IP address and of their browser's name. It deletes them once the click is counted, mostly within half an hour and at the latest after a little over two hours. The totals say nothing about who clicked.
+A link in a sponsored post or a podcast passes through the server, which counts the click and opens the sponsor's page. To tell people from programs, it keeps the time, and a scrambled form of the reader's shortened IP address and of their browser's name. It deletes them once the click is counted, mostly within half an hour and at the latest after a little over two hours.
 
 ### Readers of your emails
 
 Where you put [an ad in your emails](email-ads.md), a reader's email service asks this server for its picture. The address holds a code for the email and one for the subscriber, which your service writes. The server works out the ad from them and doesn't store them. An email address there is refused and not used.
 
-For each email, the server keeps how its readers were split between the ads, under a scrambled name made from the email's code and a secret of the server, for 400 days. For a reader whose ad changed after their email was first opened, the server keeps which ad they saw last, under a scrambled name made from the two codes and a secret of the server, for 30 days from the email's first opening. Nothing says who that is, and the name is in no backup. What is counted are totals of a day: pictures loaded, how many of them were loaded ahead or without a reader's code, and clicks.
+For each email, the server keeps how its readers were split between the ads, under a scrambled name made from the email's code and a secret of the server, for 400 days. For a reader whose ad changed after their email was first opened, the server keeps which ad they saw last, under a scrambled name made from the two codes and a secret of the server, for 30 days from the email's first opening. The name is in no backup. What is counted are totals of a day: pictures loaded, how many of them were loaded ahead or without a reader's code, and clicks.
 
 ## Your sponsors
 
 ### What is kept, and until when
+
+Most of it stays until you delete it, or press **Remove personal details** on the sponsor's screen. Some goes by itself: a request you turned down and an email to a sponsor after 90 days, a prospect a year after your last touch, and an account a year after it was last used. Orders that counted anything stay, for your books.
+
+<details>
+<summary>Everything that is kept, where it comes from and until when</summary>
 
 | What | Where from | Kept until |
 | --- | --- | --- |
@@ -103,6 +108,8 @@ For each email, the server keeps how its readers were split between the ads, und
 | Their business and address for invoices | You | You press **Remove personal details** |
 | Invoices and credit notes: the number, both businesses, what was billed and your note | You | As long as the order. **Remove personal details** leaves only the sponsor's name of who it was for, and clears the notes. If your law asks you to keep invoices as they were sent, save them first |
 | The name of someone who gets a share of what you earn, and how much | You | You press **Remove a name** under Reports, Shares. The amounts stay under a number |
+
+</details>
 
 ### Signing in, and tools you connect
 

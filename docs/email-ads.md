@@ -2,15 +2,13 @@
 
 You can sell a place in your newsletter as you sell one on your website. You paste one tag into your email template once. Each time a reader opens an email, Flight decides which sponsor's picture it shows, by the same bookings and days as on your website.
 
-It is always a picture: an email can't run a script, and a picture is the only thing it still asks for when it is opened.
-
-Send yourself a test before you sell it, as you would with any change to your template. [Two services](#the-ones-that-dont-work-yet), Kit and Substack, don't work yet.
+It is always a picture with a link, because that is the only thing an email still asks for when it is opened. It works with Mailchimp, Buttondown, beehiiv and Ghost, and [not yet with Kit or Substack](#the-ones-that-dont-work-yet).
 
 ## Set it up
 
 1. In the admin, open **Placements** and add one: that is a place for an ad. Under where it goes, choose **In an email**, and give it the one size of picture it takes, such as 600 × 200.
-2. Add the ad, called a creative, of the kind **Banner**, with a picture of that size or twice as large, and [book it](admin.md#book-an-ad-yourself) into this placement like into any other. Only banners show in an email: the kind called **Image ad** has words beside its picture, and doesn't.
-3. Open the placement. Under **In your email** is the tag for your service. Paste it where the ad should be.
+2. Add the ad, called a creative, of the kind **Banner**, with a picture of that size or twice as large, and [book it](admin.md#book-an-ad-yourself) into this placement like into any other. Only banners show in an email. The kind called **Image ad** has words beside its picture, and doesn't. Keep the file under about 200 KB.
+3. Open the placement. Under **In your email** is the tag for your service. Paste it where the ad should be, and send yourself a test.
 
 The tag is a link around a picture:
 
@@ -45,9 +43,8 @@ Each service has its own way to write those two codes.
 - **The same ad each time, while it runs.** A reader's ad follows from the two codes, not from a cookie or anything kept about them. Opening the email again, on another device too, shows the same ad.
 - **The link fits the picture.** The link and the picture are worked out the same way. When an ad stops while an email is still being opened, the readers who had it get another one, and the server remembers for 30 days which one each of them saw last, so that a click still fits.
 - **A link that keeps working.** A click on an ad whose booking is merely over still opens that sponsor's page. A click on one you took away, or whose order you paused, opens the ad that shows now, or your own website when there is none.
+- **The picture as it is.** An email says nothing about dark mode. Pictures with a see-through edge look right on both.
 - **Nothing, when nothing is sold.** The picture is then see-through and one pixel high, so the email closes up. Book a house ad to show your own instead.
-
-When a share changes, only as many readers change ad as it takes. Half of the readers of an ad that ends at 50% move on, and nobody moves between the ads that go on.
 
 ## Without the codes
 
@@ -67,18 +64,9 @@ So no "seen" is ever counted for an email. Don't promise a sponsor readers. Clic
 
 An order's screen, a flight's and the placement's say what emails did under **In emails**: loads, how many came from a program that loads pictures ahead, how many had no reader's code, and clicks. A sponsor's results page says the same in its own words. In **Reports**, an email's loads are under Served, and its Seen is 0.
 
-A goal counts loads, and can be passed by the few that come in the same moment. A mail service's server asks for the picture, not the reader, so nothing is known about the page, the device or the country. A flight that is limited to some of those doesn't show in an email. Its days and hours work.
+A stranger who knows the tag can ask for pictures. So only ten new emails a day are remembered for a placement, and more than 20,000 requests a minute from one network for a placement aren't counted. They are still answered.
 
-## What it can't do
-
-- Only banners: no text ad, image ad, native ad, HTML ad or film. A political ad doesn't show in an email, because its label and notice can't be shown there, and another company's tag doesn't either.
-- The picture is your sponsor's file as it is. Keep it under about 200 KB, and twice as wide as it shows at most.
-- Dark mode can't be answered: an email says nothing about it. Pictures with a see-through edge look right on both.
-- A stranger who knows the tag can ask for pictures. So only ten new emails a day are remembered for a placement, and more than 20,000 requests a minute from one network for a placement aren't counted. They are still answered.
-
-## What it costs
-
-A load is one request, where an ad on a website is three. On the free plan that is close to 100,000 loads a day with nothing else running. [Costs and limits](costs.md#what-an-ad-in-an-email-uses) has what was measured.
+A goal counts loads, and can be passed by the few that come in the same moment. A mail service's server asks for the picture, not the reader, so nothing is known about the page, the device or the country. A flight that is limited to some of those doesn't show in an email. Its days and hours work. A political ad doesn't show in an email either, because its label and notice can't be shown there.
 
 ## Privacy
 
@@ -86,6 +74,7 @@ The codes are never stored, only scrambled names made from them: one for each em
 
 ## What next
 
+- [Costs and limits](costs.md#what-an-ad-in-an-email-uses) has how many emails the free plan holds.
 - [Banners](ads.md#banner) says what size and shape the picture needs.
 - [Selling to sponsors](selling.md) has packages and prices, which work for an email's place too.
 - [Running a booking](bookings.md) goes from the request to the results.

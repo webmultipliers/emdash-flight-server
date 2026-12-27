@@ -1,8 +1,6 @@
 # What it costs, and how much it can take
 
-Flight is free to try, and $5 a month is enough for about 3.3 million ads. The software itself costs nothing: you pay Cloudflare, for what your server uses.
-
-One ad here is an ad that is shown to a reader and seen:
+Most small websites pay nothing. Flight itself is free, and you pay Cloudflare for what your server uses: nothing up to about 30,000 ads a day, and $5 a month up to about 3.3 million ads a month.
 
 | Your website shows | You pay Cloudflare |
 | --- | --- |
@@ -11,16 +9,86 @@ One ad here is an ad that is shown to a reader and seen:
 | Up to about 15 million a month | $0.90 more for each further million |
 | More than that | $4.20 more for each further million |
 
-If you take the $5 plan, [set a spending limit](#set-a-spending-limit) on the same day. The rest of this page is where these numbers come from.
-
-## What an ad uses
+An ad counts here when it is shown to a reader and seen. On the free plan, Cloudflare refuses more once the day is used up: no ad shows or counts until midnight UTC, and slots stay closed.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="graphics/cost-dark.png">
   <img src="graphics/cost.png" alt="A line of the monthly bill on Cloudflare’s $5 plan by ads shown: $5 up to 3.3 million, about $16 at 15 million, and about $36 at 20 million." width="720">
 </picture>
 
-Two things are billed: **requests**, each time a browser asks your server for something, and **rows**, the lines it reads and writes in its database. These were measured in December 2026 with version 0.99.15: the requests in a browser, and the rows in Cloudflare's own database. The tests count the rows of every kind of ad again on each change.
+## Set a spending limit
+
+If you take the $5 plan, set a limit on the same day, because anyone can send requests to a public address.
+
+In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter the lowest amount it takes, such as $0.01, to pay nothing but the subscription. Choose more if ads should go on showing in a month with more readers than the plan includes.
+
+At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, the storage or anything else, and Cloudflare says it isn't an exact maximum. So the server limits by itself [what a flood can write](#the-limits-that-are-there-on-purpose).
+
+### Set a budget alert too
+
+A budget alert covers the databases as well: it is Cloudflare's only warning about everything you pay for by use. Open Manage Account, Billing, **Billable Usage**, choose **Create budget alert**, and enter an amount, such as $1, and who gets the email. It [counts the whole account together](https://developers.cloudflare.com/billing/manage/budget-alerts/) for each billing period, and only sends an email: nothing stops.
+
+## Hear about it before a limit
+
+The Overview shows an administrator how much of your Cloudflare plan this server used: requests, and database rows written and read, for today on the free plan and for this month on the $5 plan. Say there which plan you have, or it goes by the free one.
+
+At 80% of a limit every administrator gets an email, and one more at the limit. Days that come near it one after the other are told once a week. It needs [emails turned on](emails.md).
+
+**It is an estimate.** Ads are worked out from what was counted, as if every reader's browser loaded the script and pictures for the first time, so the requests are a little high. The database itself says what the admin, your sponsors' pages and the server's own work used. Not in it: other Workers in your account, which share the limit, the few rows that sign-in and the media library use, bots that say what they are, and what comes after [the most that is counted](#the-limits-that-are-there-on-purpose). Cloudflare's own numbers are in its dashboard under the Worker's **Metrics** and the database's.
+
+## What uses more
+
+When the Overview says that your server uses more than you expected, it is mostly one of these:
+
+- **An ad that says “Advertise here”**, or any other ad for [what nobody bought](selling.md#when-nobody-bought-a-place), costs what a sold one does. A slot nobody bought is closed without it and writes less, so on a website with few sponsors this is most of what the server uses.
+- **The script on pages without a slot.** Each such page is still a request, so put it only on pages that show ads. Browsers keep it for five minutes.
+- **A page left open in view** asks again every five minutes.
+- **A flight with a goal** writes two rows more for each showing, so that many readers at once don’t take it past its goal. It reads two to seven rows more at each request.
+
+## How busy a website can be
+
+With 25 new readers a second, which is 2.2 million ads a day, half of them had their ad within 25 milliseconds. At 100 a second the server no longer keeps up.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="graphics/speed-dark.png">
+  <img src="graphics/speed.png" alt="Bars of how long readers waited. With 25 new readers a second, half got their ad within 25 ms and 95% within 36 ms. With 50: 108 and 161 ms. With 100: 1 and 1.3 seconds." width="720">
+</picture>
+
+<details>
+<summary>How it was measured, and the numbers</summary>
+
+On one computer with a few cores, on December 23, 2026, with `pnpm load` against `pnpm dev`: five flights in the placement, and each reader asking for one ad and seeing it. Every ad was counted, at each of these speeds.
+
+| New readers a second | Half got their ad within | 95% within | In a day, that is |
+| --- | --- | --- | --- |
+| 25 | 25 ms | 36 ms | 2.2 million ads |
+| 50 | 108 ms | 161 ms | 4.3 million ads |
+| 100 | 1 second | 1.3 seconds | 8.6 million ads: more than it keeps up with |
+
+The time to reach Cloudflare comes on top. There, many copies of the Worker run at once, and the one database is what they wait for.
+
+</details>
+
+### The limits that are there on purpose
+
+They keep a flood of requests from running up your bill or your counts.
+
+- One browser can ask for ads 300 times a minute, and everyone on one network together 3,000 times. A page that asks for several ads at once counts as that many. Counting has the same limits.
+- An ad counts 20,000 times a day in one placement, of each kind, unless you raise that on the site's screen.
+- How often a placement is asked for an ad is counted up to five times that in a day, so 100,000 times. After that ads still show, and nothing more is written for the question. **Reports** says so where it happened, because the numbers there are then too low.
+
+## What an ad in an email uses
+
+[An ad in an email](email-ads.md) is one request each time its picture loads, and one more for a click. The free plan holds about 100,000 loads a day with nothing else running, and a large list is opened within a few hours: 50,000 subscribers of whom most open the email use close to half of that day. On the $5 plan a million loads are a tenth of the month's requests.
+
+Database rows are no limit here, because counts are written together every second or two. Measured with version 0.96.0 on Cloudflare's own database, 2,000 loads wrote 206 rows, and 200 clicks wrote 30. A load that comes alone writes up to 3.
+
+## Where the numbers come from
+
+<details>
+<summary>What an ad uses, and what Cloudflare charges for it</summary>
+
+Two things are billed: **requests**, each time a browser asks your server for something, and **rows**, the lines it reads and writes in its database. Both were measured in December 2026 with version 0.99.15: the requests in a browser, and the rows in Cloudflare's own database. The tests count the rows of every kind of ad again on each change.
 
 | One text ad, shown and seen | Uses | Free plan holds | $5 plan includes |
 | --- | --- | --- | --- |
@@ -30,32 +98,14 @@ Two things are billed: **requests**, each time a browser asks your server for so
 
 Three of those rows are written for every ad: one as it is chosen, and two as it is counted. The rest is what it takes to forget a day later that it was counted. That is kept for up to 25 ads in one row, so it is 3.04 rows an ad on a busy website, and up to 4 where only a few ads an hour show, which is far from any limit.
 
-These are [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) of December 2026, and every Worker in your account shares them. Once a plan's part is used up:
-
-- **On the free plan**, Cloudflare refuses more until midnight UTC. No ad shows or counts until then, and slots stay closed.
-- **On the $5 plan**, another million requests cost $0.30, so another million ads cost about $0.90. From about 15 million ads a month, the rows that are included are used up too. Then another million rows written cost $1, so another million ads cost about $4.20.
+These are [Cloudflare's prices](https://developers.cloudflare.com/workers/platform/pricing/) of December 2026, and every Worker in your account shares them. Once what the $5 plan includes is used up, another million requests cost $0.30, so another million ads cost about $0.90. From about 15 million ads a month, the rows that are included are used up too. Then another million rows written cost $1, so another million ads cost about $4.20.
 
 Computing time is billed as well: the $5 plan includes 30 million milliseconds a month, and another million cost $0.02. The free plan allows 10 milliseconds for each request. An ad needs less. A request of an AI app needs the most, about 25 on our own computer, so on the free plan [Cloudflare can refuse one](ai.md#if-it-says-the-server-is-unavailable). The database's storage is included up to 5 GB.
 
-## Set a spending limit
+</details>
 
-On the $5 plan, set a limit, because anyone can send requests to a public address. In Cloudflare, open Billing, Spend Management, choose **Edit the spending limit** in the Workers row, and enter the lowest amount it takes, such as $0.01, to pay nothing but the subscription. It counts what comes on top of what the plan includes. Choose more if ads should go on showing on a month with more readers than that. At the limit Cloudflare stops every Worker in your account, not only this one, until the next billing period or until you raise it. It covers requests and computing time, not the databases, the storage or anything else, and Cloudflare says it isn't an exact maximum. So the server limits by itself what a flood can write: see [the limits](#how-busy-a-website-can-be).
-
-### Set a budget alert too
-
-The limit says nothing about the databases. A budget alert does. It is the only warning of Cloudflare's that covers everything you pay for by use. Open Manage Account, Billing, **Billable Usage**, choose **Create budget alert**, and enter an amount, such as $1, and who gets the email. It [counts the whole account together](https://developers.cloudflare.com/billing/manage/budget-alerts/) for each billing period, and only sends an email: nothing stops.
-
-## Hear about it before a limit
-
-The Overview shows an administrator how much of your Cloudflare plan this server used: requests, and database rows written and read, for today on the free plan and for this month on the $5 plan. Say there which plan you have. Until you do, the free one is meant.
-
-At 80% of a limit every administrator gets an email, and one more at the limit. Days that come near it one after the other are told once a week. It needs [emails turned on](emails.md).
-
-**It is an estimate.** Ads are worked out from what was counted, as if every reader's browser loaded the script and pictures for the first time, so the requests are a little high. The database itself says what the admin, your sponsors' pages and the server's own work used. Not in it: other Workers in your account, which share the limit, the few rows that sign-in and the media library use, bots that say what they are, and what comes after [the most that is counted](#how-busy-a-website-can-be). Cloudflare's own numbers are in its dashboard under the Worker's **Metrics** and the database's.
-
-## What each kind of ad uses
-
-For one showing that a reader sees, with everything it loads for the first time.
+<details>
+<summary>What each kind of ad uses</summary>
 
 | Kind of ad | Requests, at most | Rows written | Answer, at most |
 | --- | --- | --- | --- |
@@ -72,22 +122,7 @@ For one showing that a reader sees, with everything it loads for the first time.
 
 The requests are the script, the question and the count, and the ad’s files. A browser keeps those, so a returning reader costs fewer. A click is one more request and writes 2 rows. One on a card of a cards ad writes 1 more, for that card. Copying a coupon's code, answering a poll or playing a film is one request and writes 2 rows. A cards ad loads a picture only when its card comes into view, so most readers load two or three. A film is fetched in one to three requests, and only where it plays. A recording is one or two, once a reader presses play. [What a film weighs](ads.md#video) is the reader's cost more than yours.
 
-## What an ad in an email uses
-
-[An ad in an email](email-ads.md) is one request for its picture, and one more for a click. Its counts are written together every second or two, so the busier an email, the less each load writes. Measured with version 0.96.0 on Cloudflare's own database: 2,000 loads wrote 206 rows, and 200 clicks wrote 30. A load that comes alone writes up to 3.
-
-So on the free plan the requests run out first, at about 100,000 loads a day with nothing else running. A send to a large list is opened within a few hours: 50,000 subscribers of whom most open it use close to half of that day. On the $5 plan a million loads are a tenth of the month's requests.
-
-## What uses more
-
-Look here when the Overview says that your server uses more than you expected. It is mostly one of these:
-
-- **An ad that says “Advertise here”**, or any other ad for [what nobody bought](selling.md#when-nobody-bought-a-place), costs what a sold one does. A slot nobody bought is closed without it and writes less, so on a website with few sponsors this is most of what the server uses.
-- **The script on pages without a slot.** Each such page is still a request, so put it only on pages that show ads. Browsers keep it for five minutes.
-- **A page left open in view** asks again every five minutes.
-- **A flight with a goal** writes two rows more for each showing, so that many readers at once don’t take it past its goal. It reads two to seven rows more at each request.
-
-Everything else is small. Each list below opens.
+</details>
 
 <details>
 <summary>What pages and ads add</summary>
@@ -147,31 +182,6 @@ Everything else is small. Each list below opens.
 - A tool that reads your results uses rows for each day, ad and placement it asks for, each time it asks. A message to a tool reads about 20 rows and writes 3.
 
 </details>
-
-## How busy a website can be
-
-These were measured on one computer with a few cores, on December 23, 2026, with `pnpm load` against `pnpm dev`: five flights in the placement, and each reader asking for one ad and seeing it.
-
-| New readers a second | Half got their ad within | 95% within | In a day, that is |
-| --- | --- | --- | --- |
-| 25 | 25 ms | 36 ms | 2.2 million ads |
-| 50 | 108 ms | 161 ms | 4.3 million ads |
-| 100 | 1 second | 1.3 seconds | 8.6 million ads: more than it keeps up with |
-
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="graphics/speed-dark.png">
-  <img src="graphics/speed.png" alt="Bars of how long readers waited. With 25 new readers a second, half got their ad within 25 ms and 95% within 36 ms. With 50: 108 and 161 ms. With 100: 1 and 1.3 seconds." width="720">
-</picture>
-
-Every ad was counted, at each of these. The time to reach Cloudflare comes on top. There, many copies of the Worker run at once, and the one database is what they wait for.
-
-### The limits that are there on purpose
-
-They keep a flood of requests from running up your bill or your counts.
-
-- One browser can ask for ads 300 times a minute, and everyone on one network together 3,000 times. A page that asks for several ads at once counts as that many. Counting has the same limits.
-- An ad counts 20,000 times a day in one placement, of each kind, unless you raise that on the site's screen.
-- How often a placement is asked for an ad is counted up to five times that in a day, so 100,000 times. After that ads still show, and nothing more is written for the question. **Reports** says so where it happened, because the numbers there are then too low.
 
 ## What next
 
